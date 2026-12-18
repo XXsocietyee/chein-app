@@ -18,7 +18,7 @@
   const plainFill = (title, label, on) => `<div class="bw-fill"><b>${esc(title)}</b>${label ? `<button class="btn primary"${ui.attrs(on)}>${esc(label)}</button>` : ''}</div>`;
   if (!document.getElementById('bw-xcx-css')) {
     const st = document.createElement('style'); st.id = 'bw-xcx-css';
-    st.textContent = '.bw-fill{min-height:62vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}.bw-fill b{font:600 17px var(--sys)}.bw-sec{margin:10px 20px 4px;font:650 12px var(--sys);letter-spacing:.08em;color:var(--ink3)}.bw-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:0 8px 28px}.bw-cell{display:flex;flex-direction:column;align-items:center;padding:8px 8px 14px}.bw-card{width:100%;aspect-ratio:1;border-radius:15px;background:rgba(120,160,255,.16);display:grid;place-items:center;border:0;padding:14%;color:inherit}.bw-card img{width:100%;height:100%;object-fit:contain}.bw-card.quiet{background:rgba(255,255,255,.06);padding:8%}.bw-card.tilt{transform:rotate(-1.5deg)}.bw-card.tilt2{transform:rotate(1.5deg)}.bw-cell>b{margin-top:10px;font:600 16px "Songti SC","Songti SC",serif;text-align:center}.bw-cell>span{margin-top:2px;font-size:12px;color:var(--ink3)}.§ring{width:90px;height:90px}.§ring b{font:600 28px/1 "Songti SC","Songti SC",serif}.§ring i.on{background:#E2412E;transform:scale(1.15)}.bw-pin{width:148px;height:148px;object-fit:contain;display:block;margin:4px auto 8px}.bw-rar{display:inline-flex;margin:4px 20px 0;padding:2px 8px;border:1px solid currentColor;border-radius:100px;font-size:12px;background:none}.bw-desc{margin:12px 20px 0;font-size:16px;text-align:left}.bw-meta{margin:14px 16px 0;border-radius:14px;background:#2C2C2E;padding:0 14px}.bw-sm{display:flex;justify-content:space-between;align-items:center;min-height:52px;gap:12px;font-size:16px}.bw-sm+.bw-sm{border-top:.5px solid rgba(255,255,255,.1)}.bw-sm.wide{flex-direction:column;align-items:flex-start;justify-content:center;padding:12px 0;gap:4px}.bw-sm p{margin:0;color:var(--ink2)}.bw-sm b{font-weight:400;color:var(--ink2)}';
+    st.textContent = '.bw-fill{min-height:62vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}.bw-fill b{font:600 17px var(--sys)}.bw-sec{margin:10px 20px 4px;font:650 12px var(--sys);letter-spacing:.08em;color:var(--ink3)}.bw-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:0 8px 28px}.bw-cell{display:flex;flex-direction:column;align-items:center;padding:8px 8px 14px}.bw-card{width:100%;aspect-ratio:1;border-radius:15px;background:rgba(120,160,255,.16);display:grid;place-items:center;border:0;padding:14%;color:inherit}.bw-card img{width:100%;height:100%;object-fit:contain}.bw-card.quiet{background:rgba(255,255,255,.06);padding:8%}.bw-card.tilt{transform:rotate(-1.5deg)}.bw-card.tilt2{transform:rotate(1.5deg)}.bw-cell>b{margin-top:10px;font:600 16px "Songti SC","Songti SC",serif;text-align:center}.bw-cell>span{margin-top:2px;font-size:12px;color:var(--ink3)}.§ring{width:90px;height:90px}.§ring b{font:600 28px/1 "Songti SC","Songti SC",serif}.§ring i.on{background:#E2412E;transform:scale(1.15)}.bw-pin{width:148px;height:148px;object-fit:contain;display:block;margin:4px auto 8px}.bw-rar{display:inline-flex;margin:4px 20px 0;padding:2px 8px;border:1px solid currentColor;border-radius:100px;font-size:12px;background:none}.bw-desc{margin:12px 20px 0;font-size:16px;text-align:left}.bw-meta{margin:14px 16px 0;border-radius:14px;background:#2C2C2E;padding:0 14px}.bw-sm{display:flex;justify-content:space-between;align-items:center;min-height:52px;gap:12px;font-size:16px}.bw-sm+.bw-sm{border-top:.5px solid rgba(255,255,255,.1)}.bw-sm.wide{flex-direction:column;align-items:flex-start;justify-content:center;padding:12px 0;gap:4px}.bw-sm p{margin:0;color:var(--ink2)}.bw-sm b{font-weight:400;color:var(--ink2)}.al-sk{margin:8px 16px 18px}.al-sk i{display:block;height:171px;border-radius:12px;background:#1c1c1e}.al-sk b{display:block;height:12px;border-radius:6px;background:#2a2a2e;margin-top:12px;width:60%}.al-sk b.s{width:35%;height:10px}';
     document.head.appendChild(st);
   }
 
@@ -82,24 +82,20 @@
   });
 
   /* ======================= p3-stamp-album ======================= */
-  const collage = (list) => list.map((s, i) => { const x = 14 + (i % 3) * 112 + ((i * 17) % 20), y = 10 + Math.floor(i / 3) * 150 + ((i * 29) % 24); return `<div class="§perf" style="position:absolute;left:${x}px;top:${y}px;width:100px;height:124px;transform:rotate(${((i * 37) % 21) - 10}deg);cursor:pointer;z-index:${i};animation:rjin .6s var(--spring) both;animation-delay:${i * 0.06}s" data-rjact="fly" data-i="${i}" role="button" aria-label="${esc(s.place)} 的邮票"><img src="${s.src}" alt=""></div>`; }).join('');
   RJ.page({
     id: 'p3-stamp-album', title: '邮票', area: AREA, route: '/subpackageP3/pages/stamp-album/index/index',
     states: ['normal', 'loading', 'empty', 'error', 'next-page', 'page-failed', 'signed-out', 'no-permission'],
-    refs: { normal: 'B62-stamp-album-real', empty: 'B63-stamp-album-empty', error: 'B64-stamp-album-fail' },
+    refs: { normal: 'xcx/subpackageP3-stamp-album__normal', empty: 'xcx/subpackageP3-stamp-album__empty__sim', error: 'xcx/subpackageP3-stamp-album__error__sim', loading: 'xcx/subpackageP3-stamp-album__loading__sim', 'signed-out': 'xcx/subpackageP3-stamp-album__no-permission__sim' },
     nav: { title: '', clear: true },
     render: ({ state }) => {
       const head = RJ.albumHead('stamp');
-      if (state === 'signed-out') return head + RJ.empty('登录后查看自己的册子', '', '去登录', { push: 'login' }, 'person');
-      if (state === 'no-permission') return head + RJ.empty('当前身份不能查看', '', '', null, 'lock');
-      if (state === 'error') return head + RJ.err('集邮册无法打开', '重新载入');
-      if (state === 'loading') return head + ui.skeleton('cards');
-      if (state === 'empty') return head + RJ.empty('还没有邮票', '', '打开集邮相机', { push: 'p3-stamp-camera' }, 'camera');
-      const list = RJ.stamps.slice(0, state === 'normal' ? 7 : 6);
-      return `${head}<div style="margin:0 20px 6px"><span style="font:300 44px var(--sysd)">${list.length}</span><span class="small muted"> 枚</span></div>
-        <div style="position:relative;height:${Math.ceil(list.length / 3) * 150 + 40}px" data-h="stage">${collage(list)}</div>
-        ${state === 'next-page' ? '<div class="tiny faint" style="text-align:center">正在读取下一页</div>' : state === 'page-failed' ? '<div class="tiny faint" style="text-align:center;cursor:pointer" data-state="normal">这一页没读到 · 点此重试</div>' : ''}
-        <div style="height:90px"></div><button class="§fab" style="position:absolute;right:20px;bottom:40px" data-push="p3-stamp-camera" aria-label="打开集邮相机">${I('plus', 24)}</button>`;
+      if (state === 'signed-out') return head + plainFill('登录后查看自己的册子', '去登录', { push: 'login' });
+      if (state === 'no-permission') return head + plainFill('当前身份不能查看', '', null);
+      if (state === 'error') return head + artBtn('集邮册无法打开', '重新载入', { busy: '', 'busy-then': { state: 'error' } });
+      if (state === 'loading') return head + '<div class="al-sk"><i></i><b></b><b class="s"></b></div><div class="al-sk"><i></i><b></b><b class="s"></b></div>';
+      if (state === 'next-page') return head + '<div class="tiny faint" style="text-align:center;margin-top:24px">正在读取下一页</div>';
+      if (state === 'page-failed') return head + '<div class="tiny faint" style="text-align:center;margin-top:24px;cursor:pointer" data-state="normal">这一页没读到 · 点此重试</div>';
+      return head + plainFill('还没有邮票', '打开集邮相机', { push: 'p3-stamp-camera' });
     },
   });
   RJ.act('fly', (t) => {
