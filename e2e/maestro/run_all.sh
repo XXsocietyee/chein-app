@@ -16,6 +16,8 @@ set -euo pipefail
 #   E2E_SMS_BRIDGE_PORT   Local SMS bridge port (default: 18120)
 #   E2E_PHONE             Player phone (default: 13900000004)
 #   E2E_MERCHANT_PHONE    Merchant phone (default: 13900000002)
+#   E2E_INCLUDE_PLAY_LOOP Set 1 to run play-server-loop (writes TEST play progress)
+#   E2E_PLAY_ANSWER       Free-text answer play-server-loop types at stations without options
 #   MAESTRO_BIN           Maestro CLI binary (default: maestro or ~/.local/bin/maestro)
 #   E2E_RESULTS_DIR       Output directory (default: e2e/maestro/results/<timestamp>)
 #   E2E_SKIP_LOAD_CHECK   Set 1 only for diagnostics (default: 0)
@@ -162,6 +164,10 @@ FLOWS=(
 if [[ "${E2E_INCLUDE_MERCHANT:-0}" == "1" ]]; then
   FLOWS+=("merchant-ops-payout")
 fi
+# Writes real progress on the TEST player's registration; off unless E2E_INCLUDE_PLAY_LOOP=1.
+if [[ "${E2E_INCLUDE_PLAY_LOOP:-0}" == "1" ]]; then
+  FLOWS+=("play-server-loop")
+fi
 
 PASS_COUNT=0
 FAIL_COUNT=0
@@ -202,6 +208,7 @@ for journey in "${FLOWS[@]}"; do
     -e "E2E_PHONE=${PLAYER_PHONE}" \
     -e "E2E_MERCHANT_PHONE=${MERCHANT_PHONE}" \
     -e "E2E_SMS_BRIDGE_PORT=${BRIDGE_PORT}" \
+    -e "E2E_PLAY_ANSWER=${E2E_PLAY_ANSWER:-}" \
     >"${RESULTS_DIR}/logs/${journey}.log" 2>&1
   rc=$?
   set -e
