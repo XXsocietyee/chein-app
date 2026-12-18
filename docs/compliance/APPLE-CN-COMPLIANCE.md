@@ -109,7 +109,16 @@ Decide the AIGC answer by 2026-12-22; ICP number by 2026-12-31 (start now — lo
 
 ## Code facts / 代码事实
 
-_(See next section, filled from the read-only backend review.)_
+Code basis: `XXsocietyee/chengyin` @ `ce4fdadd` (read-only). `S/` = `chengyinhub-system/src/main/java/com/chengyinhub/business/`.
+
+| 事实 / Fact | 依据 / Code |
+|---|---|
+| LLM：DeepSeek `deepseek-chat` / `deepseek-flash`（视觉），覆盖创作工具与**玩家 NPC 对话** | `S/service/ai/AiSceneRouter.java:26-48`；`chengyinhub-admin/src/main/resources/application.yml:330-347` |
+| 语音克隆/合成：阿里云 DashScope CosyVoice | `chengyinhub-common/.../config/AiVoiceConfig.java:50-56,91-104` |
+| **无按地区关闭 AI 的开关**（未发现） | — |
+| 腾讯位置服务、微信支付、阿里云短信/OSS 为第三方处理者（隐私清单需列明） | `application.yml:245-296` |
+| 举报与内容安全：多入口举报 + 微信内容安全接口 | `ApiSupportController.java:27`；`application.yml:265-266` |
+| 日志：`ai_generation_log` 保留 180 天；安全评估通常要求网络日志 ≥ 6 个月（**需律师确认**是否满足） | `S/task/DataRetentionCleanupTask.java:35-60` |
 
 ---
 
