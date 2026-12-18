@@ -141,7 +141,7 @@
       if (state === 'no-permission') return ui.error({ title: '当前身份不能查看提现记录', detail: ' ', label: '重试' });
       if (state === 'loading') return `<div class="xm-wd-sk">${'<div class="sk" style="height:68px"></div>'.repeat(4)}</div>`;
       if (state === 'error') return ui.error({ title: '提现记录加载失败', detail: ' ', label: '重试' });
-      if (state === 'empty') return ui.empty({ title: '还没有发起提现' });
+      if (state === 'empty') return ui.artEmpty({ title: '还没有发起提现', fill: true, lg: true });
       const tail = state === 'normal' ? '' : wdMore;
       const fail = state === 'more-error' ? '<div class="xm-wd-fail"><b>更多提现记录加载失败</b><button class="btn primary" data-busy data-busy-then=\'{"state":"more"}\'>重试</button></div>' : '';
       return `<div class="xm-wd"><div class="xm-wd-card" data-wlist>${B.withdrawals.map(wrow).join('')}</div>${tail}${fail}</div>`;

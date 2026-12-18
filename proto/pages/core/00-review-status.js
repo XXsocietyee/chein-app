@@ -25,7 +25,7 @@
     'participation-list': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/mycanyu/mycanyu。对照 mycanyu__ready.jpg：三条已完成；点卡打开参与详情' },
     'participation-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/mycanyuinfo/mycanyuinfo。对照 mycanyuinfo__detail.jpg：圣诞颂歌已完成' },
     'points-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/points-history/index。对照 points-history__ready.jpg / __income.jpg：8 条节点打卡，获得与全部同一列表' },
-    'withdraw-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/tixianjilu/tixianjilu' },
+    'withdraw-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/tixianjilu/tixianjilu。对照 tixianjilu__empty.jpg：空插画「还没有发起提现」' },
     'invoice-list': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice/index' },
     'invoice-apply': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice-apply/index' },
     'invoice-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice-detail/index' },
