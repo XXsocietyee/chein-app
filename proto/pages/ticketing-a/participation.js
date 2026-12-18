@@ -1,4 +1,4 @@
-/* ticketing-a: 我的参与 (/subpackageMember/mycanyu/mycanyu) and 参与详情 (/subpackageMember/mycanyuinfo/mycanyuinfo). */
+/* ticketing-a: 我的参与 (mycanyu) and 参与详情 (mycanyuinfo → scene-member-participation-detail). */
 (function (P) {
   'use strict';
   const A = P.ticketingA;
@@ -7,78 +7,134 @@
   const on = A.on;
 
   const records = [
-    { id: 'r1', aid: 'a1', name: '城市夜行 · 建筑线索', state: '进行中', kind: 'green', tab: 2, date: '08.01 – 08.31', type: '城市定向', addr: '外滩观景平台', img: 'fe-night.jpg', verify: '已核销', voucher: true },
-    { id: 'r2', aid: 'a3', name: '寻宝猎人', state: '未开始', kind: 'blue', tab: 1, date: '12.14 10:00', type: '城市定向', addr: '豫园 · 九曲桥', img: 'treasure-hunter.jpg', verify: '待核销', voucher: true },
-    { id: 'r3', aid: 'a2', name: '城市相机漫步', state: '已完成', kind: 'gray', tab: 3, date: '11.23', type: '拍照玩法', addr: '武康路', img: 'city-camera.jpg', verify: '', voucher: false },
-    { id: 'r4', aid: 'a1', name: '苏州河胶片计划', state: '已完成', kind: 'gray', tab: 3, date: '11.02', type: '自由探索', addr: '苏州河', img: 'shanghai-slice.jpg', verify: '', voucher: false },
+    { id: 'r1', name: '城市夜行', state: '进行中', tab: 2, date: '08.01 – 08.31', type: '城市定向', addr: '外滩观景平台', img: 'fe-night.jpg', verify: '已核销', voucher: true, desc: '沿江完成城市线索' },
+    { id: 'r2', name: '寻宝猎人', state: '未开始', tab: 1, date: '12.14 10:00', type: '城市定向', addr: '豫园 · 九曲桥', img: 'treasure-hunter.jpg', verify: '待核销', voucher: true, desc: '' },
+    { id: 'r3', name: '城市相机漫步', state: '已完成', tab: 3, date: '11.23', type: '拍照玩法', addr: '武康路', img: 'city-camera.jpg', verify: '', voucher: false, desc: '' },
+    { id: 'r4', name: '苏州河胶片计划', state: '已完成', tab: 3, date: '11.02', type: '自由探索', addr: '苏州河', img: 'shanghai-slice.jpg', verify: '', voucher: false, desc: '' },
   ];
   A.records = records;
 
+  if (typeof document !== 'undefined' && !document.getElementById('xm-cy')) {
+    const st = document.createElement('style');
+    st.id = 'xm-cy';
+    st.textContent = `
+.xm-cy-ref{position:sticky;top:8px;z-index:2;margin:0 auto 8px;width:fit-content;padding:6px 12px;border-radius:100px;background:#2A2A2C;font-size:12px;color:#F8F8F8}
+.xm-cy{position:relative;display:flex;justify-content:flex-end;min-height:168px;margin:0 16px 24px;border-radius:16px;background:#1C1C1E;overflow:hidden;cursor:pointer}
+.xm-cy img{position:absolute;left:0;top:0;width:216px;height:100%;object-fit:cover}
+.xm-cy .tx{position:relative;width:168px;margin:16px 18px 16px 0;padding:12px;box-sizing:border-box}
+.xm-cy .st{display:inline-flex;align-items:center;min-height:20px;margin-bottom:4px;padding:0 8px;border-radius:6px;background:#2A2A2C;font:700 12px var(--sys)}
+.xm-cy b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:700 18px/1.25 var(--sysd)}
+.xm-cy .m{display:flex;align-items:center;gap:4px;margin-top:6px;color:#C7C7C7;font-size:12px}
+.xm-cy .gh{margin-top:8px;height:32px;padding:0 10px;border-radius:100px;border:1px solid rgba(255,255,255,.24);background:transparent;color:#F8F8F8;font:600 12px var(--sys);cursor:pointer}
+.xm-pd-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:16px}
+.xm-pd-top b{flex:1;min-width:0;font:700 28px/1.15 var(--sysd)}
+.xm-pd-badge{flex:none;width:126px;min-height:24px;padding:4px;box-sizing:border-box;border-radius:8px;background:#F8F8F8;color:#0A0A0A;text-align:center;font:700 12px/1.4 var(--sys)}
+.xm-pd-badge.warn{background:#D58300}
+.xm-pd-card{margin:0 16px 16px;padding:16px;border-radius:16px;background:#1C1C1E;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.xm-pd-card .row{display:flex;gap:12px}
+.xm-pd-card img.cv{width:72px;height:72px;object-fit:cover;border-radius:12px;flex:none}
+.xm-pd-card .tags{display:flex;flex-wrap:wrap;gap:6px}
+.xm-pd-card .tag{display:inline-flex;min-height:20px;align-items:center;padding:0 8px;border-radius:6px;background:#2A2A2C;font:700 12px var(--sys)}
+.xm-pd-card .ds{margin-top:8px;color:#C7C7C7;font-size:14px;line-height:1.4}
+.xm-pd-line{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-size:12px;color:#C7C7C7}
+.xm-pd-line b{color:#F8F8F8;font-weight:600}
+.xm-pd-link{margin:0 16px 12px;padding:16px;border-radius:16px;background:#1C1C1E;color:#F8F8F8;font:600 16px var(--sys);cursor:pointer}
+.xm-pd-stats{display:flex;gap:12px;margin:0 16px 16px}
+.xm-pd-stats div{flex:1;padding:12px;border-radius:16px;background:#1C1C1E}
+.xm-pd-stats span{display:block;color:#A8A8A8;font-size:12px}
+.xm-pd-stats b{font:700 28px var(--sysd)}
+.xm-pd-tpl{margin:0 16px 16px;border-radius:16px;overflow:hidden;background:#1C1C1E;cursor:pointer}
+.xm-pd-tpl img{display:block;width:100%;height:120px;object-fit:cover}
+.xm-pd-tpl .nm{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font:600 16px var(--sys)}
+.xm-pd-rule{display:flex;gap:10px;margin:0 16px 16px;color:#C7C7C7;font-size:14px;line-height:1.5}
+.xm-pd-bar{display:flex;flex-direction:column;gap:8px;padding:8px 16px 28px}
+.xm-pd-cancel,.xm-pd-contact{height:44px;border-radius:8px;background:transparent;font:600 14px var(--sys);cursor:pointer}
+.xm-pd-cancel{border:1px solid #E5484D;color:#E5484D}
+.xm-pd-contact{border:1px solid #C7C7C7;color:#F8F8F8}
+`;
+    document.head.appendChild(st);
+  }
+
+  function card(r) {
+    return `<div class="xm-cy"${on({ push: 'participation-detail', params: { id: r.id } })}>
+      <img src="assets/${r.img}" alt="">
+      <div class="tx"><span class="st">${esc(r.state)}</span><b>${esc(r.name)}</b>
+        ${r.date ? `<span class="m">${I('calendar', 12)}${esc(r.date)}</span>` : ''}
+        <span class="m">${I('pin', 12)}${esc(r.type)} · ${esc(r.addr)}</span>
+        ${r.verify ? `<span class="st" style="margin-top:6px">${esc(r.verify)}</span>` : ''}
+        ${r.voucher ? `<button class="gh"${on({ push: 'ticket-wallet', params: { focusId: r.id } })}>查看报名凭证</button>` : ''}
+      </div></div>`;
+  }
+
   P.page({
     id: 'participation-list', title: '我的参与', area: '票务 · 参与', route: '/subpackageMember/mycanyu/mycanyu',
-    states: ['normal', 'loading', 'empty', 'error', 'privacy', 'signed-out'],
-    refs: { normal: 'D08-mycanyu-card-fix', empty: 'D09-mycanyu-empty', privacy: 'D10-mycanyu-fail' },
-    nav: { title: '' },
-    sheets: {
-      privacy: () => `<h4>${I('lock', 16)} 隐私保护</h4><div class="ticketing-a-sheet"><div class="card gap8" style="background:rgba(255,255,255,.06);font-size:13px;color:var(--ink2);display:flex;flex-direction:column"><span>• 仅在你使用对应功能时收集必要信息</span><span>• 可随时在「设置 · 隐私与定位」中撤回授权</span></div>
-        <div class="tiny faint" style="margin:12px 4px">继续即表示同意 <button class="link tiny"${on({ push: 'legal' })}>《用户服务协议》</button><button class="link tiny"${on({ push: 'privacy' })}>《隐私保护指引》</button></div>
-        <button class="btn primary" data-state="normal">同意并继续</button><button class="btn secondary" style="margin-top:10px"${on({ back: '' })}>暂不同意</button></div>`,
-    },
+    states: ['normal', 'loading', 'empty', 'filter-empty', 'refreshing', 'error', 'signed-out'],
+    nav: { title: '我的参与' },
     render: ({ state }) => {
-      const head = `<div class="lt">我的参与</div>`;
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后查看你参与过的活动' });
-      const list = (tab) => {
-        if (state === 'loading') return ui.skeleton('list');
-        if (state === 'error') return ui.error({ title: '参与记录没能打开', detail: '网络异常，请稍后重试' });
-        const l = state === 'empty' ? [] : records.filter((r) => !tab || r.tab === tab);
-        if (!l.length) return ui.empty({ icon: 'flag', title: tab ? '当前筛选暂无参与记录' : '暂无参与记录', action: { label: '去看看活动', on: { push: 'activity-list' } } });
-        return l.map((r, i) => `<div class="ticketing-a-pc" style="animation-delay:${i * 60}ms"${on({ push: 'participation-detail', params: { id: r.id } })}><img src="assets/${r.img}" alt=""><div class="tx">${A.badge(r.state, r.kind)}<b>${esc(r.name)}</b><span class="m">${I('calendar', 12)}${esc(r.date)}</span><span class="m">${I('pin', 12)}${esc(r.type)} · ${esc(r.addr)}</span>${r.verify ? A.badge(r.verify, 'gray') : ''}${r.voucher ? `<button class="btn secondary small" style="height:30px;margin-top:2px"${on({ push: 'ticket-detail', params: { id: 'k1' } })}>查看报名凭证</button>` : ''}</div></div>`).join('');
-      };
-      return `${head}${ui.seg(['全部', '未开始', '进行中', '已完成'], 0, 'cy')}<div style="height:14px"></div>${[0, 1, 2, 3].map((t) => ui.pane('cy', t, list(t))).join('')}`;
+      const tabs = ui.seg(['全部', '未开始', '进行中', '已完成'], state === 'filter-empty' ? 1 : 0, 'cy');
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: ' ' });
+      if (state === 'loading') return tabs + ui.skeleton('list');
+      if (state === 'error') return tabs + ui.error({ title: '参与记录没能打开', detail: ' ', label: '重试' });
+      if (state === 'empty') return tabs + ui.empty({ icon: 'flag', title: '暂无参与记录', action: null });
+      if (state === 'filter-empty') return tabs + ui.empty({ icon: 'flag', title: '当前筛选暂无参与记录', action: null });
+      const banner = state === 'refreshing' ? '<div class="xm-cy-ref" role="status">正在更新参与记录…</div>' : '';
+      const list = (tab) => records.filter((r) => !tab || r.tab === tab).map(card).join('');
+      return `${banner}${tabs}<div style="height:12px"></div>${[0, 1, 2, 3].map((t) => ui.pane('cy', t, list(t))).join('')}`;
     },
-    bind: (root, ctx) => { if (ctx.state === 'privacy') setTimeout(() => P.openSheet('privacy'), 380); },
   });
 
-  const cancelDialog = { title: '取消报名？', msg: '取消后报名资格失效，现金退款和积分返还按本单实际支付记录处理。名额释放，已领取同行席位的同伴会同时失去游玩资格。此操作不可撤销。', ok: '取消并退款', cancel: '再想想', danger: true, then: { toast: '取消请求已受理', back: '' } };
+  const cancelDlg = {
+    title: '取消报名？',
+    msg: '取消后报名资格失效，现金退款和积分返还按本单实际支付记录处理。可免费取消至 2026-12-11 19:30。名额释放，错过后需要重新报名。已领取同行席位的同伴会同时失去游玩资格。此操作不可撤销，取消后这张票作废。',
+    ok: '取消并退款', cancel: '取消', danger: true,
+    then: { toast: '取消请求已受理，请刷新订单查看结果' },
+  };
+
+  function foot(id, kind) {
+    const scan = kind === 'host' ? '<button class="btn primary" data-toast="正在打开扫码">核验扫码</button>' : '';
+    const play = `<button class="btn primary"${on({ push: 'play-session', params: { id } })}>开始游戏</button>`;
+    const extra = kind === 'cancel'
+      ? `<button class="xm-pd-cancel"${on({ dialog: cancelDlg })}>取消参与</button>`
+      : kind === 'modify'
+        ? `<button class="btn primary"${on({ push: 'topic-merchant-apply', params: { id, mode: '1' } })}>去修改</button>`
+        : '<button class="xm-pd-contact" data-toast="正在打开客服">联系客服</button>';
+    return `<div class="xm-pd-bar">${scan}${play}${extra}</div>`;
+  }
+
   P.page({
     id: 'participation-detail', title: '参与详情', area: '票务 · 参与', route: '/subpackageMember/mycanyuinfo/mycanyuinfo',
-    states: ['normal', 'completed', 'soon', 'modify', 'contact', 'host', 'links', 'entry-error', 'loading', 'error', 'missing-param', 'signed-out'],
-    refs: { normal: 'D11-mycanyuinfo-content', 'missing-param': 'D12-mycanyuinfo-missing' },
-    nav: { title: '' },
-    sheets: {
-      cs: () => `<h4>联系客服</h4><div class="pad"><p class="muted" style="margin-top:0">场次开始前 3 天内、已开始或已结束时，紧急情况请联系客服。开始后不能退出或暂停。</p><button class="btn primary" data-toast="已打开客服会话">联系客服</button></div>`,
-    },
+    states: ['normal', 'completed', 'soon', 'cancel', 'modify', 'host', 'links', 'entry-error', 'loading', 'error', 'missing-param'],
+    nav: { title: '参与详情' },
     render: ({ state, params }) => {
-      const head = '<div class="lt">参与详情</div>';
-      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '缺少参与记录', detail: '这条链接不完整', action: { label: '返回我的参与', on: { back: '' } } });
-      if (state === 'loading') return head + `<div class="state-box"><span class="member-spin"></span><b>参与详情加载中</b></div>`;
-      /* State gap (account area): a reminder or shared link opened while signed out. */
-      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看参与详情', detail: '登录报名的账号，查看核销码、队伍和成绩' });
-      if (state === 'error') return head + ui.error({ title: '参与详情没能打开', detail: '网络异常，请稍后重试' });
+      if (state === 'missing-param') return ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'loading') return '<div class="state-box"><b>参与详情加载中</b></div>';
+      if (state === 'error') return ui.error({ title: '参与详情没能打开', detail: ' ', label: '重试' });
       const r = records.find((x) => x.id === params.id) || records[0];
       const done = state === 'completed';
       const soon = state === 'soon';
-      const host = state === 'host';
-      const links = state === 'links' || state === 'entry-error';
-      const badge = soon ? '<span class="chip" style="background:#FFD60A;color:#000">还剩 2 天</span>' : `<span class="chip" style="background:#F8F8F8;color:#000">${esc(r.date)}</span>`;
-      let bar;
-      if (done) bar = `<button class="btn secondary" style="flex:1"${on({ push: 'activity-detail', params: { id: r.aid } })}>写评价</button><button class="btn primary" data-sheet="share">分享成绩</button>`;
-      else if (state === 'modify') bar = `<button class="btn primary"${on({ push: 'topic-merchant-apply', params: { id: r.id, mode: '1' } })}>去修改</button>`;
-      else if (state === 'contact') bar = `<button class="btn secondary" data-sheet="cs">联系客服</button><button class="btn primary"${on({ push: 'play-session', params: { id: r.id } })}>开始游戏</button>`;
-      else if (soon) bar = `<button class="btn secondary"${on({ dialog: cancelDialog })}>取消参与</button><button class="btn primary"${on({ push: 'play-session', params: { id: r.id } })}>开始游戏</button>`;
-      else if (host) bar = `<button class="btn secondary" data-dialog='${esc(JSON.stringify({ title: '核验扫码', msg: '对准玩家的入场码。核销成功后，待核销人数会减少。', ok: '开始扫码', then: { toast: '已核销 1 人' } }))}'>核验扫码</button><button class="btn primary"${on({ push: 'play-session', params: { id: r.id } })}>开始游戏</button>`;
-      else bar = `<button class="btn primary"${on({ push: 'play-session', params: { id: r.id } })}>开始游戏</button>`;
-      return `${head}<div class="between" style="margin:0 16px 16px"><b style="font:700 24px var(--sysd)">${esc(r.name.split(' · ')[0])}</b>${badge}</div>
-        <div class="card" style="margin:0 16px"${on({ push: 'activity-detail', params: { id: r.aid } })}><div class="row" style="gap:8px">${A.badge('经典定向', 'blue')}<span class="small">${done ? '已完成' : '进行中'}</span></div><div style="margin:10px 0 12px">沿江完成城市线索</div>
-          <div class="ticketing-a-prog"><div class="bar"><i style="width:${done ? 100 : 40}%;background:${done ? 'var(--green)' : '#F8F8F8'}"></i></div><div class="tiny faint" style="margin-top:6px">${done ? '5 / 5 个节点 · 用时 1 小时 48 分' : '2 / 5 个节点'}</div></div>
-          ${soon ? '<div class="tiny faint" style="margin-top:10px">最终分配节点 · 外滩观景平台</div><div class="tiny faint">接待时间 · 每日 10:00–18:00</div>' : ''}</div>
-        ${links ? `<div class="group" style="margin-top:16px">${ui.cell({ icon: 'ticket', title: '自由探索权益', on: { push: 'free-explore' } })}${ui.cell({ icon: 'person', title: '我的角色卡', on: { push: 'character' } })}${ui.cell({ icon: 'flag', title: '定向成绩', on: { push: 'orient-score' } })}</div>` : ''}
-        ${state === 'entry-error' ? `<div style="margin-top:12px">${ui.error({ title: '角色卡与成绩入口暂不可用', label: '重新加载' })}</div>` : ''}
-        ${host ? `<div class="pad" style="display:flex;gap:12px"><div class="card" style="flex:1;margin:0"><div class="tiny faint">待核销</div><b style="font:700 28px var(--cond)">3</b><span class="tiny">人</span></div><div class="card" style="flex:1;margin:0"><div class="tiny faint">已核销/总订单</div><b style="font:700 28px var(--cond)">12/15</b><span class="tiny">人</span></div></div>` : ''}
-        <div class="group" style="margin-top:16px">${ui.cell({ icon: 'route', title: '城市线索', sub: done ? '全部线索已解锁' : '已解锁 2 条', on: { push: 'roam-session' } })}${ui.cell({ icon: 'ticket', title: '报名凭证', sub: '标准票 × 1', on: { push: 'ticket-detail', params: { id: 'k1' } } })}${ui.cell({ icon: 'bag', title: '订单详情', on: { push: 'order-detail', params: { id: 'o1' } } })}${done ? ui.cell({ icon: 'medal', title: '获得的徽章', sub: '外滩夜行 · 夜行者', on: { push: 'badges' } }) : ''}</div>
-        ${soon ? '<div class="pad"><p class="small muted" style="margin:0">退出与暂停规则：场次开始前 3 天可申请退出，开始后不能退出或暂停，紧急情况请联系客服。</p></div>' : ''}
-        <div style="height:24px"></div>
-        <div class="ticketing-a-bar">${bar}</div>`;
+      const badge = soon
+        ? '<span class="xm-pd-badge warn">距离路线开始还剩2天</span>'
+        : `<span class="xm-pd-badge">${esc(r.date)}</span>`;
+      const status = done ? '已完成' : (state === 'cancel' || soon ? '未开始' : r.state);
+      const lines = soon
+        ? '<div class="xm-pd-line"><span>最终分配节点</span><b>外滩观景平台</b></div><div class="xm-pd-line"><span>接待时间</span><b>每日 10:00–18:00</b></div>'
+        : '';
+      const links = (state === 'links' || state === 'entry-error')
+        ? `<div class="xm-pd-link"${on({ push: 'free-explore' })}>自由探索权益</div><div class="xm-pd-link"${on({ push: 'character' })}>我的角色卡</div><div class="xm-pd-link"${on({ push: 'orient-score' })}>定向成绩</div>`
+        : '';
+      const entryErr = state === 'entry-error' ? ui.error({ title: '角色卡与成绩入口暂不可用', detail: ' ', label: '重新加载' }) : '';
+      const stats = state === 'host'
+        ? '<div class="xm-pd-stats"><div><span>待核销</span><b>3</b><span>人</span></div><div><span>已核销/总订单</span><b>12/15</b><span>人</span></div></div>'
+        : '';
+      const tpl = state === 'host' || state === 'normal'
+        ? `<div class="xm-pd-tpl"${on({ push: 'template-detail', params: { id: 't1' } })}><img src="assets/${r.img}" alt=""><div class="nm"><span>${esc(r.name)}</span>${I('chev', 14)}</div></div>`
+        : '';
+      const rules = (state === 'soon' || state === 'cancel')
+        ? `<div class="xm-pd-rule">${I('info', 18)}<span>退出与暂停规则：场次开始前 3 天可申请退出，开始后不能退出或暂停，紧急情况请联系客服。</span></div>`
+        : '';
+      return `<div class="xm-pd-top"><b>${esc(r.name)}</b>${badge}</div>
+        <div class="xm-pd-card"><div class="row"><img class="cv" src="assets/${r.img}" alt=""><div><div class="tags"><span class="tag">${esc(r.type)}</span><span class="tag">${esc(status)}</span></div>${r.desc ? `<div class="ds">${esc(r.desc)}</div>` : ''}</div></div>${lines}</div>
+        ${links}${entryErr}${stats}${tpl}${rules}${foot(r.id, state)}`;
     },
   });
 })(window.Proto);
