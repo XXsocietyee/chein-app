@@ -193,7 +193,68 @@ public struct CYOptionSheetItem<ID: Hashable>: Identifiable {
     }
 }
 
-/// Bottom action/picker option sheet rendered inside `CYSheetContainer`.
+private struct CYOptionDialogBindingKey: EnvironmentKey {
+    static let defaultValue: Binding<Bool>? = nil
+}
+
+extension EnvironmentValues {
+    /// Set by `cyOptionSheetDialog`: an option sheet below draws as the system action sheet bound to it.
+    var cyOptionDialogBinding: Binding<Bool>? {
+        get { self[CYOptionDialogBindingKey.self] }
+        set { self[CYOptionDialogBindingKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// A–F rule: a list of choices is the system action sheet (`confirmationDialog`). Drop-in for `.cySheet` around a
+    /// `CYOptionSheet` / `MemberOptionSheet`: the content stays in the hierarchy (so it reads the locale) and its
+    /// option sheet renders as `confirmationDialog`.
+    func cyOptionSheetDialog<Content: View>(
+        isPresented: Binding<Bool>,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        background {
+            if isPresented.wrappedValue {
+                content().environment(\.cyOptionDialogBinding, isPresented)
+            }
+        }
+    }
+
+    func cyOptionSheetDialog<Item: Identifiable, Content: View>(
+        item: Binding<Item?>,
+        @ViewBuilder content: @escaping (Item) -> Content
+    ) -> some View {
+        let shown = Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+        return background {
+            if let value = item.wrappedValue {
+                content(value).environment(\.cyOptionDialogBinding, shown)
+            }
+        }
+    }
+}
+
+/// The system action sheet for an option list: one button per item (red when `isDanger`), then Cancel.
+struct CYOptionDialogAnchor<ID: Hashable>: View {
+    let title: String
+    let items: [CYOptionSheetItem<ID>]
+    let isPresented: Binding<Bool>
+    let onSelect: (ID) -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .confirmationDialog(Text(verbatim: title), isPresented: isPresented, titleVisibility: title.isEmpty ? .hidden : .visible) {
+                ForEach(items) { item in
+                    let button = Button(role: item.isDanger ? .destructive : nil) { onSelect(item.id) } label: { Text(verbatim: item.title) }
+                    if let identifier = item.identifier { button.accessibilityIdentifier(identifier) } else { button }
+                }
+                Button("action.cancel", role: .cancel, action: onClose)
+            }
+    }
+}
+
+/// Bottom action/picker option sheet rendered inside `CYSheetContainer`; under `cyOptionSheetDialog`, the system
+/// action sheet.
 public struct CYOptionSheet<ID: Hashable>: View {
     private let title: String
     private let items: [CYOptionSheetItem<ID>]
@@ -203,6 +264,7 @@ public struct CYOptionSheet<ID: Hashable>: View {
     private let closeIdentifier: String?
 
     @Environment(\.cyPalette) private var palette
+    @Environment(\.cyOptionDialogBinding) private var dialogBinding
 
     public init(
         title: String,
@@ -221,6 +283,14 @@ public struct CYOptionSheet<ID: Hashable>: View {
     }
 
     public var body: some View {
+        if let dialogBinding {
+            CYOptionDialogAnchor(title: title, items: items, isPresented: dialogBinding, onSelect: onSelect, onClose: onClose)
+        } else {
+            sheetBody
+        }
+    }
+
+    @ViewBuilder private var sheetBody: some View {
         // Older action list drawn in a sheet (no ✕, Cancel closes it). New code uses the native
         // `.cyOptionDialog(...)` (`confirmationDialog`) or `CYOptionMenu` (`Menu`), per §7.
         CYSheet(verbatim: title) {
