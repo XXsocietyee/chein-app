@@ -59,7 +59,7 @@
 .cdirect-sec b{font:700 18px/26px var(--sysd);color:var(--ink)}
 .cdirect-jump{display:inline-flex;align-items:center;gap:3px;margin-right:20px;border:0;background:none;color:var(--ink3);font:400 13px/1 var(--sys);cursor:pointer;padding:0}
 .cdirect-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
-.cdirect-stat{box-sizing:border-box;height:84px;padding:17px 14px 0;border-radius:12px;background:var(--stat)}
+.cdirect-stat{box-sizing:border-box;min-height:84px;padding:17px 14px 12px;border-radius:12px;background:var(--stat)}
 .cdirect-stat b{display:block;font:700 28px/32px var(--sysd);font-variant-numeric:tabular-nums;color:var(--ink)}
 .cdirect-stat span{display:block;margin-top:4px;font:400 12px/18px var(--sys);color:var(--ink2)}
 .cdirect-theme{display:flex;gap:12px;box-sizing:border-box;width:100%;height:116px;padding:10px;border:0;border-radius:14px;background:var(--card);color:inherit;text-align:left;cursor:pointer;font:inherit}
@@ -100,7 +100,7 @@
 .cdirect-card{border-radius:14px;background:var(--card);overflow:hidden}
 .cdirect-sheet .cdirect-card{background:var(--raised)}
 .cdirect-row{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
-.cdirect-row.two{min-height:61px}
+.cdirect-row.two{min-height:61px;padding-top:8px;padding-bottom:8px}
 .cdirect-row.h48{min-height:48px}
 .cdirect-row.h50{min-height:50px}
 div.cdirect-row{cursor:default}
@@ -119,7 +119,7 @@ div.cdirect-row{cursor:default}
 .cdirect-warn{margin:12px 0 0;text-align:center;font:400 12px/17px var(--sys);color:var(--warn)}
 .cdirect-cap{margin:22px 0 0;font:400 12px/18px var(--sys);color:var(--ink3)}
 .cdirect-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
-.cdirect-metrics div{box-sizing:border-box;height:78px;padding:17px 14px 0;border-radius:14px;background:var(--stat)}
+.cdirect-metrics div{box-sizing:border-box;min-height:78px;padding:17px 14px 10px;border-radius:14px;background:var(--stat)}
 .cdirect-metrics b{display:block;font:700 24px/28px var(--sysd);font-variant-numeric:tabular-nums}
 .cdirect-metrics span{display:block;margin-top:5px;font:400 12px/17px var(--sys);color:var(--ink2)}
 .cdirect-page .cdirect-pill{margin-top:24px}
@@ -156,8 +156,8 @@ div.cdirect-row{cursor:default}
 .cdirect-band{height:8px;margin-top:22px;background:#141416}
 /* C1 成员 / C2 商家 */
 .cdirect-counts{display:flex;gap:0;padding:0 16px;font:400 13px/18px var(--sys);color:var(--ink3)}
-.cdirect-counts span{width:70px;flex:0 0 auto}
-.cdirect-counts span:nth-child(2){width:80px}
+.cdirect-counts span{min-width:70px;padding-right:8px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap}
+.cdirect-counts span:nth-child(2){min-width:80px}
 .cdirect-counts .warn{color:var(--warn)}
 .cdirect-counts .ok{color:var(--ok)}
 .cdirect-mem{display:flex;align-items:center;gap:16px;padding:0 16px}
@@ -182,7 +182,7 @@ div.cdirect-row{cursor:default}
 .cdirect-entry .chev{color:#898989}
 /* C3 更多 */
 .cdirect-list{padding:0 16px}
-.cdirect-list .cdirect-row{padding:0;min-height:64px}
+.cdirect-list .cdirect-row{padding:10px 0;min-height:64px}
 .cdirect-list .cdirect-row+.cdirect-row::before{left:0;right:0}
 .cdirect-list .cdirect-row .tx b{font-size:16px;line-height:22px}
 .cdirect-list .cdirect-row .tx span{margin-top:2px}
