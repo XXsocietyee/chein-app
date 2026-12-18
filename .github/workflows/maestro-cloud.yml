@@ -1,0 +1,191 @@
+name: Maestro Cloud (player journeys)
+# The 18 player journeys in e2e/maestro/, in parallel on Maestro Cloud iOS simulators, against the TEST
+# backend only. Job 1 builds the Debug simulator app from `ref`; job 2 runs the flows from this workflow's
+# commit (e2e/maestro/config.yaml selects the cloud/ wrappers). Secrets: MAESTRO_CLOUD_API_KEY (required),
+# E2E_SMS_CODE (TEST fixed OTP for the player phone, needed for journeys=all); variable MAESTRO_PROJECT_ID.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or SHA to build the app from (needs the QA lane's accessibility ids)
+        required: true
+        default: qa/player-functional
+      journeys:
+        description: all = guest + signed-in (needs E2E_SMS_CODE); guest = the two signed-out journeys
+        type: choice
+        options: [all, guest]
+        default: all
+      device_model:
+        description: Maestro Cloud iOS device (maestro list-cloud-devices)
+        default: iPhone-17
+      device_os:
+        description: Maestro Cloud iOS version (maestro list-cloud-devices)
+        default: iOS-26-2
+      run_cloud:
+        description: Run the flows on Maestro Cloud (off = build the app artifact only)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: maestro-cloud-${{ inputs.ref }}
+  cancel-in-progress: true
+env:
+  E2E_TEST_HOST: https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech
+  E2E_PHONE: '13900000004'
+  MAESTRO_VERSION: 2.12.0
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    outputs:
+      sha: ${{ steps.ref.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { ref: '${{ inputs.ref }}', persist-credentials: false }
+      - id: ref
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: DerivedData-App
+          key: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-${{ steps.ref.outputs.sha }}
+          restore-keys: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-
+      - name: Generate project
+        run: python3 tools/generate_project.py
+      - name: Build app (Debug, iOS Simulator arm64, no signing)
+        run: |
+          set -o pipefail
+          xcodebuild -project Questify.xcodeproj -scheme Questify \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build 2>&1 \
+            | tee app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" app.log
+      - name: Errors
+        if: failure()
+        run: |
+          grep -oE "(App|CheinUI|Core)/[^ ]*: error: .*" app.log | sort -u | head -200 || true
+      - name: Check and zip Questify.app
+        run: |
+          app=DerivedData-App/Build/Products/Debug-iphonesimulator/Questify.app
+          plist="$app/Info.plist"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")
+          platform=$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformName' "$plist")
+          echo "bundle=$bundle platform=$platform"
+          # The flows' appId, and the DEBUG-only TEST-host override must be compiled in.
+          [ "$bundle" = invalid.example.questify.ios ]
+          [ "$platform" = iphonesimulator ]
+          lipo -archs "$app/Questify" | grep -qw arm64
+          grep -rqa -- '--e2e-test-host' "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" Questify.app.zip
+          ls -lh Questify.app.zip
+          echo "Built \`$bundle\` from \`${{ inputs.ref }}\` (${{ steps.ref.outputs.sha }})" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Questify-sim-app
+          path: Questify.app.zip
+          retention-days: 7
+          if-no-files-found: error
+
+  cloud:
+    needs: build
+    if: inputs.run_cloud
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - name: Secrets present
+        env:
+          MAESTRO_CLOUD_API_KEY: ${{ secrets.MAESTRO_CLOUD_API_KEY }}
+          E2E_SMS_CODE: ${{ secrets.E2E_SMS_CODE }}
+          JOURNEYS: ${{ inputs.journeys }}
+        run: |
+          if [ -z "$MAESTRO_CLOUD_API_KEY" ]; then
+            echo "::error::Repository secret MAESTRO_CLOUD_API_KEY is not set (handoff/CURSOR-MAESTRO-CLOUD-REPORT.md)."; exit 1
+          fi
+          if [ "$JOURNEYS" = all ] && [ -z "$E2E_SMS_CODE" ]; then
+            echo "::error::journeys=all signs in on every cloud device and needs secret E2E_SMS_CODE (TEST fixed OTP). Re-run with journeys=guest, or add the secret."; exit 1
+          fi
+      - name: TEST backend only
+        run: |
+          cd e2e/maestro
+          if grep -rn --include='*.yaml' --include='*.js' -e 'chengyinhub' .; then
+            echo "::error::A flow names the production host."; exit 1
+          fi
+          bad=$(grep -rhn --include='*.yaml' -e '"--e2e-test-host":' . | grep -vF "\"$E2E_TEST_HOST\"" || true)
+          if [ -n "$bad" ]; then echo "::error::--e2e-test-host is not the TEST host: $bad"; exit 1; fi
+          launches=$(grep -rhE --include='*.yaml' -e '-[[:space:]]*launchApp' . | wc -l)
+          hosts=$(grep -rh --include='*.yaml' -e '"--e2e-test-host":' . | wc -l)
+          if [ "$launches" -ne "$hosts" ]; then
+            echo "::error::$launches launchApp steps but $hosts pass --e2e-test-host; every launch must target TEST."; exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with: { name: Questify-sim-app }
+      - name: Install Maestro CLI
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Run flows on Maestro Cloud
+        env:
+          MAESTRO_CLOUD_API_KEY: ${{ secrets.MAESTRO_CLOUD_API_KEY }}
+          MAESTRO_PROJECT_ID: ${{ vars.MAESTRO_PROJECT_ID }}
+          E2E_SMS_CODE: ${{ secrets.E2E_SMS_CODE }}
+          JOURNEYS: ${{ inputs.journeys }}
+          DEVICE_MODEL: ${{ inputs.device_model }}
+          DEVICE_OS: ${{ inputs.device_os }}
+          APP_REF: ${{ inputs.ref }}
+          APP_SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          maestro --version
+          args=(--api-key "$MAESTRO_CLOUD_API_KEY"
+                --app-file Questify.app.zip --flows e2e/maestro/
+                --device-model "$DEVICE_MODEL" --device-os "$DEVICE_OS" --device-locale zh_CN
+                --exclude-tags local-only
+                -e "E2E_TEST_HOST=$E2E_TEST_HOST" -e "E2E_PHONE=$E2E_PHONE"
+                --name "player journeys $APP_REF ${APP_SHA:0:9}"
+                --branch "$APP_REF" --commit-sha "$APP_SHA"
+                --repo-owner "${GITHUB_REPOSITORY%%/*}" --repo-name "${GITHUB_REPOSITORY#*/}"
+                --format JUNIT --output maestro-report.xml)
+          [ -n "$MAESTRO_PROJECT_ID" ] && args+=(--project-id "$MAESTRO_PROJECT_ID")
+          if [ "$JOURNEYS" = all ]; then
+            args+=(-e "E2E_SMS_CODE=$E2E_SMS_CODE")
+          else
+            args+=(--include-tags guest)
+          fi
+          set +e
+          maestro cloud "${args[@]}" 2>&1 | tee maestro-cloud.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ -f maestro-report.xml ] && grep -qE '<(failure|error)[ >]' maestro-report.xml; then rc=1; fi
+          [ -f maestro-report.xml ] || rc=1
+          exit "$rc"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Maestro Cloud: ${{ inputs.journeys }} journeys on ${{ inputs.device_model }} / ${{ inputs.device_os }}"
+            echo "App \`${{ inputs.ref }}\` (${{ needs.build.outputs.sha }}), TEST host \`$E2E_TEST_HOST\`"
+            if [ -f maestro-report.xml ]; then
+              python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("maestro-report.xml").getroot()
+          print("\n| Flow | Result | Time (s) |\n|---|---|---|")
+          for case in root.iter("testcase"):
+              bad = case.find("failure") if case.find("failure") is not None else case.find("error")
+              result = "pass" if bad is None else "FAIL: " + (bad.get("message") or bad.text or "").strip().splitlines()[0][:160]
+              print(f"| {case.get('name')} | {result} | {case.get('time', '')} |")
+          PY
+            else
+              echo "No report written; see maestro-cloud.log."
+            fi
+            grep -oE 'https://app\.maestro\.dev/[^ ]+' maestro-cloud.log 2>/dev/null | head -1 | sed 's/^/Console: /' || true
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-cloud-results
+          path: |
+            maestro-report.xml
+            maestro-cloud.log
+            ~/.maestro/tests/
+          if-no-files-found: warn
