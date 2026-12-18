@@ -4,6 +4,44 @@
   'use strict';
   const { ui, esc } = P;
   const I = P.icon;
+  if (typeof document !== 'undefined' && !document.getElementById('xm-official')) {
+    const s = document.createElement('style');
+    s.id = 'xm-official';
+    s.textContent = `
+.xm-oi{padding:0 16px 16px}
+.xm-oi-sync{min-height:44px;display:flex;align-items:center;color:var(--ink2);font-size:11px}
+.xm-oi-card{margin-bottom:12px;padding:16px;border-radius:16px;background:var(--elev)}
+.xm-oi-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.xm-oi-event{display:block;font-size:16px;font-weight:700}
+.xm-oi-meta{display:block;margin-top:4px;font-size:11px;color:var(--ink3)}
+.xm-oi-status{flex:none;padding:4px 8px;border-radius:8px;background:var(--surface2);color:var(--ink2);font-size:11px}
+.xm-oi-note,.xm-oi-sum,.xm-oi-paused{display:block;margin-top:8px;font-size:12px;line-height:1.6;color:var(--ink2)}
+.xm-oi-paused{color:var(--ink)}
+.xm-oi-scope{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:10px;padding:8px;border-radius:12px;background:var(--surface2);color:var(--ink2);font-size:11px}
+.xm-oi-actions{display:flex;gap:8px;margin-top:12px}
+.xm-oi-actions .btn{min-height:44px;font-size:12px;font-weight:700}
+.xm-oi-wait{display:block;margin-top:6px;color:var(--ink2);font-size:11px;text-align:center}
+.xm-om{padding:0 16px}
+.xm-om-sec{margin:16px 0 10px;font-size:14px;font-weight:800}
+.xm-om-card{margin-bottom:12px;padding:12px;border-radius:16px;background:var(--elev)}
+.xm-om-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.xm-om-t{flex:1;font-size:16px;font-weight:700}
+.xm-om-sub,.xm-om-stat{display:block;margin-top:8px;padding:8px;border-radius:12px;background:var(--raised);color:var(--ink2);font-size:12px}
+.xm-om-stat{font-weight:600}
+.xm-om-link{min-height:44px;display:flex;align-items:center;margin-top:8px;padding:0 8px;border-radius:12px;background:var(--raised);color:var(--ink);font-size:12px;font-weight:600;border:0;width:100%;text-align:left;cursor:pointer}
+.xm-oo{padding:0 16px 28px}
+.xm-oo-card{margin-bottom:12px;padding:16px;border-radius:16px;background:var(--elev)}
+.xm-oo-sec{margin:16px 0 8px;font-size:14px;font-weight:800}
+.xm-oo-title{font-size:16px;font-weight:700}
+.xm-oo-meta,.xm-oo-hint{display:block;margin-top:6px;color:var(--ink2);font-size:12px;line-height:1.5}
+.xm-oo-item{display:block;margin-top:4px;color:var(--ink2);font-size:12px}
+.xm-oo-item.block{color:var(--red)}
+.xm-oo-chip{display:inline-flex;align-items:center;min-height:32px;margin:6px 6px 0 0;padding:0 10px;border-radius:999px;background:var(--raised);color:var(--ink2);border:0;font-size:12px;cursor:pointer}
+.xm-oo-chip.on{background:#F8F8F8;color:#0A0A0A}
+.xm-oo textarea{width:100%;min-height:72px;margin-top:8px;border-radius:12px;border:0;background:var(--strong);color:var(--ink);padding:10px;font:inherit}
+`;
+    document.head.appendChild(s);
+  }
 
   const ROLE_NOTE = {
     ORGANIZER: '对整场活动负责，发布、暂停和恢复由主办操作。',
@@ -23,21 +61,21 @@
     const organizer = it.role === 'ORGANIZER' && (it.status === 'ACCEPTED' || it.status === 'ACTIVE');
     let actions = '';
     if (invited) {
-      actions = `<div class="row" style="gap:8px;margin-top:12px">
-        <button class="btn secondary${busy ? ' busy' : ''}" data-oi="decline" data-id="${it.id}"${busy ? ' disabled' : ''}>${busy ? '' : '拒绝'}</button>
-        <button class="btn primary${busy ? ' busy' : ''}" data-oi="accept" data-id="${it.id}"${busy ? ' disabled' : ''}>${busy ? '' : '接受职责'}</button>
-      </div>${busy ? '<div class="tiny muted" style="margin-top:8px">正在提交，请稍候</div>' : ''}`;
+      actions = `<div class="xm-oi-actions">
+        <button class="btn secondary${busy ? ' busy' : ''}" data-oi="decline" data-id="${it.id}"${busy ? ' disabled' : ''}>${busy ? '正在拒绝…' : '拒绝'}</button>
+        <button class="btn primary${busy ? ' busy' : ''}" data-oi="accept" data-id="${it.id}"${busy ? ' disabled' : ''}>${busy ? '正在接受…' : '接受职责'}</button>
+      </div>${busy ? '<span class="xm-oi-wait">正在提交，请稍候</span>' : ''}`;
     } else if (organizer) {
-      actions = '<div class="tiny muted" style="margin-top:12px">要换主办，先邀请对方接受，再由你转交</div>';
+      actions = '<span class="xm-oi-sum">要换主办，先邀请对方接受，再由你转交</span>';
     } else {
-      actions = `<div style="margin-top:12px"><button class="btn secondary" data-oi="withdraw" data-id="${it.id}">退出本场职责</button></div>`;
+      actions = `<div class="xm-oi-actions"><button class="btn secondary" data-oi="withdraw" data-id="${it.id}">退出本场职责</button></div>`;
     }
-    return `<div class="card" style="margin:0 16px 12px;padding:14px 16px">
-      <div class="between"><div><b>${esc(it.title)}</b><div class="tiny muted">${esc(it.city)} · ${esc(it.roleLabel)}</div></div><span class="chip">${esc(it.statusLabel)}</span></div>
-      <div class="small" style="margin-top:8px">${esc(it.roleLabel)}：${esc(ROLE_NOTE[it.role] || '')}</div>
-      <div class="tiny muted" style="margin-top:6px">${esc(it.scope)} · ${esc(it.window)}${it.capacity ? ' · ' + esc(it.capacity) : ''}</div>
-      ${it.paused ? `<div class="banner" style="margin-top:8px">${esc(it.paused)}</div>` : ''}
-      ${it.summary ? `<div class="small" style="margin-top:8px">${esc(it.summary)}</div>` : ''}
+    return `<div class="xm-oi-card">
+      <div class="xm-oi-head"><div><span class="xm-oi-event">${esc(it.title)}</span><span class="xm-oi-meta">${esc(it.city)} · ${esc(it.roleLabel)}</span></div><span class="xm-oi-status">${esc(it.statusLabel)}</span></div>
+      <span class="xm-oi-note">${esc(it.roleLabel)}：${esc(ROLE_NOTE[it.role] || '')}</span>
+      <div class="xm-oi-scope"><span>${esc(it.scope)}</span><span>${esc(it.window)}</span>${it.capacity ? `<span>${esc(it.capacity)}</span>` : ''}</div>
+      ${it.paused ? `<span class="xm-oi-paused">${esc(it.paused)}</span>` : ''}
+      ${it.summary ? `<span class="xm-oi-sum">${esc(it.summary)}</span>` : ''}
       ${err ? `<div class="banner err" style="margin-top:8px">${I('warn', 16)}<span style="flex:1">这次操作没有完成</span><button class="link" data-oi="retry" data-id="${it.id}">重试</button></div><div class="tiny muted">网络异常，请重试</div>` : ''}
       ${actions}
     </div>`;
@@ -50,9 +88,9 @@
       if (state === 'loading') return ui.skeleton('list');
       if (state === 'error') return ui.error({ title: '邀约加载失败', detail: '网络异常，请重试' });
       if (state === 'empty') return ui.empty({ icon: 'tray', title: '暂无待处理的活动职责' });
-      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '登录后查看官方活动邀约' });
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '' });
       const list = (state === 'submitting' || state === 'action-error' ? INVITES.slice(0, 1) : INVITES).map((it) => inviteCard(it, state)).join('');
-      return `${state === 'refreshing' ? '<div class="banner" style="margin:8px 16px">正在同步最新邀约…</div>' : ''}${list}<div style="height:12px"></div>`;
+      return `<div class="xm-oi">${state === 'refreshing' ? '<div class="xm-oi-sync" role="status">正在同步最新邀约…</div>' : ''}${list}</div>`;
     },
     bind: (root) => {
       root.addEventListener('click', (e) => {
