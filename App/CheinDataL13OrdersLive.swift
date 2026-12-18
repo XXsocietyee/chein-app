@@ -357,7 +357,8 @@ enum L13LiveMap {
             reason: reason,
             transactionID: row.detailFacts.transactionID,
             canRefund: row.refundable,
-            facts: facts)
+            facts: facts,
+            paymentLabel: row.paymentTypeLabel.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 })
     }
 
     static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
