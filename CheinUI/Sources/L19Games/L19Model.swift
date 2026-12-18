@@ -266,8 +266,16 @@ final class L19Session: ObservableObject {
     /// nil while nothing is registered, no scope was passed, or the read has not finished.
     @Published private(set) var livePlay: L19PlayRead?
     /// True while play-session shows a state decided by the live read (signed out, sign-up, empty, ended, error,
-    /// loading) instead of the embedded local game.
+    /// loading) instead of the live run.
     @Published private(set) var livePlayGated = false
+    /// L11: the open station sheet of the live run.
+    @Published var liveStop: L19LiveStopRef?
+    /// The station whose command is in flight; one command at a time.
+    @Published var liveBusy: Int?
+    /// A live provider is registered (the signed-in app): no page may score locally.
+    var liveRegistered: Bool { CheinData.resolve(L19GamesData.self) != nil }
+    /// play-session shows the server-driven run instead of the embedded local game.
+    var liveRun: Bool { livePlay?.availability == .active && !livePlayGated }
 
     init(pageID: String, state: String, cityID: String? = nil, params: [String: String] = [:]) {
         let id = CheinLink.to(pageID)
@@ -513,7 +521,7 @@ final class L19Session: ObservableObject {
     }
 
     func solveStop() {
-        guard let stop = currentStop, !doneStops.contains(stop.id) else {
+        guard !liveRegistered, let stop = currentStop, !doneStops.contains(stop.id) else {
             shutSheets()
             show("normal")
             return
@@ -697,14 +705,19 @@ final class L19Session: ObservableObject {
         }
     }
 
-    /// play-session with a live provider and a real `activityId` / `topicId`: read the play the way the old
-    /// `PlaySessionView` did and gate the embedded game on it. Without a provider or a scope nothing changes
-    /// (the local game keeps its prototype states).
+    /// play-session with a live provider and a real `activityId` / `topicId`: read the play through the
+    /// server-authoritative runtime and show the live run. Without a provider nothing changes (previews keep the
+    /// prototype game). With a provider and no scope, Release hides the local game: it scores on the phone.
     func loadLivePlay() async {
         guard pageID == "play-session", let data = CheinData.resolve(L19GamesData.self) else { return }
         guard let scope = L19PlayScope.from(params: routeParams) else {
             livePlay = nil
+            #if DEBUG
             livePlayGated = false
+            #else
+            livePlayGated = true
+            show("missing-param")
+            #endif
             return
         }
         guard data.l19SignedIn else {
@@ -727,21 +740,89 @@ final class L19Session: ObservableObject {
             livePlay = nil
             show("error")
         case .loaded(let read):
-            livePlay = read
-            doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
-            switch read.availability {
-            case .active:
-                livePlayGated = false
-                show("normal")
-            case .completed:
-                show("success")
-            case .registrationRequired:
-                show("signup")
-            case .unavailable:
-                show("ended")
-            case .empty, .unknown:
-                show("empty")
-            }
+            accept(read)
+        }
+    }
+
+    /// Progress on the live run changes only here, from a server read or a receipt's readback.
+    private func accept(_ read: L19PlayRead) {
+        livePlay = read
+        doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
+        switch read.availability {
+        case .active:
+            livePlayGated = false
+            show("normal")
+        case .completed:
+            liveStop = nil
+            livePlayGated = true
+            show("success")
+        case .registrationRequired:
+            livePlayGated = true
+            show("signup")
+        case .unavailable:
+            livePlayGated = true
+            show("ended")
+        case .empty, .unknown:
+            livePlayGated = true
+            show("empty")
+        }
+    }
+
+    func liveStation(_ id: Int) -> L19PlayStation? {
+        livePlay?.stations.first { $0.id == id }
+    }
+
+    func openLiveStop(_ id: Int) {
+        liveStop = L19LiveStopRef(id: id)
+        pulse()
+    }
+
+    func liveArrive(_ stationID: Int) async {
+        await liveCommand(stationID) { data, scope in await data.l19Arrive(scope: scope, stationID: stationID) }
+    }
+
+    func liveAnswer(_ stationID: Int, answer: String) async {
+        let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            report(L19LiveCopy.needAnswer, haptic: .warning)
+            return
+        }
+        await liveCommand(stationID) { data, scope in await data.l19Answer(scope: scope, stationID: stationID, answer: text) }
+    }
+
+    func liveScan(_ stationID: Int, code: String) async {
+        let text = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            report(L19LiveCopy.needCode, haptic: .warning)
+            return
+        }
+        await liveCommand(stationID) { data, scope in await data.l19Scan(scope: scope, stationID: stationID, code: text) }
+    }
+
+    func liveScanner(onCode: @escaping (String) -> Void) -> AnyView? {
+        CheinData.resolve(L19GamesData.self)?.l19Scanner(onCode: onCode)
+    }
+
+    private func liveCommand(_ stationID: Int, _ send: (L19GamesData, L19PlayScope) async -> L19CommandOutcome) async {
+        guard liveBusy == nil, let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope else { return }
+        liveBusy = stationID
+        let outcome = await send(data, scope)
+        liveBusy = nil
+        guard pageID == "play-session", livePlay?.scope == scope else { return }
+        switch outcome {
+        case .confirmed(let read):
+            accept(read)
+            let done = read.stations.first { $0.id == stationID }?.done == true
+            if done, liveStop?.id == stationID { liveStop = nil }
+            report(done ? L19LiveCopy.confirmedDone : L19LiveCopy.confirmedArrived, haptic: .success)
+        case .rejected(let refusal, let read):
+            if let read { accept(read) }
+            report(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected), haptic: .warning)
+        case .pending(let read):
+            if let read { accept(read) }
+            report(L19LiveCopy.pending, haptic: .warning)
+        case .unavailable(let refusal):
+            report(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable), haptic: .warning)
         }
     }
 
@@ -846,7 +927,7 @@ final class L19Session: ObservableObject {
 
     /// Marks the stop the way the prototype does when a kit verdict lands, before 继续 closes the sheet.
     func recordKit(stopID: String, result: CheinCopy, points: Int, grantItem: Bool) {
-        guard !doneStops.contains(stopID) else { return }
+        guard !liveRegistered, !doneStops.contains(stopID) else { return }
         doneStops.insert(stopID)
         solved.insert(stopID)
         self.points += points
