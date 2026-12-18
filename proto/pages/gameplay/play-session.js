@@ -125,7 +125,7 @@
 
   P.page({
     id: 'play-session', title: '游玩', area: '玩法', route: '/pages/play/index',
-    states: ['normal', 'loading', 'intro', 'flight', 'gate', 'leg', 'hold', 'journal', 'story', 'success', 'free', 'ended', 'offline', 'need-pass', 'signup', 'signed-out', 'error', 'empty', 'missing-param', 'nav', 'nav-arrive', 'nav-reroute', 'nav-weak', 'nav-paused', 'lead-ended', 'lead', 'lead-follow', 'lead-retry', 'coupon', 'face-down', 'face-down-on', 'face-down-done', 'chapter-video', 'board-empty', 'clues-empty', 'team-consent'],
+    states: ['normal', 'loading', 'intro', 'flight', 'gate', 'leg', 'hold', 'journal', 'story', 'success', 'free', 'ended', 'offline', 'need-pass', 'signup', 'signed-out', 'error', 'empty', 'missing-param', 'nav', 'nav-arrive', 'nav-reroute', 'nav-weak', 'nav-paused', 'lead-ended', 'lead', 'lead-follow', 'lead-retry', 'coupon', 'face-down', 'face-down-on', 'face-down-done', 'chapter-video', 'board-empty', 'clues-empty', 'team-consent', 'submit-pending', 'submit-confirmed'],
     refs: { normal: 'B12-play-classic', free: 'B13-play-free' },
     nav: false,
     sheets: {
@@ -194,6 +194,8 @@
       if (state === 'ended') return finish(true);
       if (state === 'free') return free();
       const note = {
+        'submit-pending': `<div class="banner" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0" data-busy data-busy-then='{"state":"submit-confirmed"}' role="button">${I('clock', 16)}待提交确认 · 已提交，等服务器确认。不会算失败，也不会重复提交</div>`,
+        'submit-confirmed': `<div class="banner" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0">${I('check', 16)}已确认 · 服务器已记下这一站</div>`,
         offline: `<div class="banner err" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0" data-busy data-busy-then='{"state":"normal"}' role="button">${I('wifioff', 16)}路线状态暂未同步，请稍后重试</div>`,
         'lead-ended': `<div class="banner" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0">本场已结束 · 你完成了 3/8 站</div>`,
         lead: `<div class="banner" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0">到场 4/6 人 · 第一章<span style="margin-left:12px">队长带领中 · 工具在更多</span></div>`,
