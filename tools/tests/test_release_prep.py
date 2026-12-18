@@ -246,7 +246,7 @@ elif "-exportArchive" in args:
             self.assertEqual(calls.count("-authenticationKeyIssuerID"), 2)
             self.assertNotIn("CODE_SIGNING_ALLOWED=NO", calls)
             self.assertIn("CODE_SIGN_IDENTITY=Apple Distribution", calls)
-            self.assertIn("CODE_SIGN_IDENTITY[sdk=iphoneos*]=Apple Distribution", calls)
+            self.assertNotIn("CODE_SIGN_IDENTITY[sdk=", calls)
 
     def test_release_preflight_passes_on_repo_and_detects_open_switch(self):
         self.assertEqual(preflight.run_checks(ROOT), [])
