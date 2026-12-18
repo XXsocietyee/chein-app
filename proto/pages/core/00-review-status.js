@@ -9,7 +9,8 @@
     'game-import': { kind: 'new', status: 'approved', date: '12-17', note: '导入游戏：表单 + 上传方式弹层' },
     'my-templates': { kind: 'new', status: 'approved', date: '12-17', note: '我的模板：我发布的 / 收藏 / 导入的' },
     // waiting for review
-    'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '自创设计，将按小程序 活动运营(event-ops) 重做' },
+    'club-director': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/event-ops/index' },
+    'club-event-ops': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/event-ops/index' },
     'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/detail/index' },
     'club-workbench': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/workbench/index' },
     'published-coupons': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的优惠券（小程序有、原型缺）' },

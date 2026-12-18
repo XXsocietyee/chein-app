@@ -39,13 +39,56 @@
   ];
   const REC = [['ONCE', '单次'], ['WEEKLY', '每周'], ['CUSTOM_DATES', '自定义日期']];
   const days = (() => { const out = []; const d0 = new Date(2026, 11, 12); for (let i = 0; i < 60; i++) { const d = new Date(d0.getTime() + i * 864e5); out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); } return out; })();
+  const eopx = (r) => Math.round(r * 402 / 750);
+  const eoCss = document.createElement('style');
+  eoCss.textContent = `
+.screen[data-page="club-event-ops"],.screen[data-page="club-director"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-event-ops"]>.amb,.screen[data-page="club-director"]>.amb{display:none}
+.phone:has(#stack>.screen:last-child[data-page="club-event-ops"]) .status,
+.phone:has(#stack>.screen:last-child[data-page="club-director"]) .status{color:#000}
+.screen[data-page="club-event-ops"]>.nav,.screen[data-page="club-director"]>.nav{color:#000}
+.screen[data-page="club-event-ops"]>.nav .glass-btn,.screen[data-page="club-director"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-event-ops"] .clubs-b-pt,.screen[data-page="club-director"] .clubs-b-pt{margin:${eopx(48)}px ${eopx(32)}px ${eopx(16)}px;font:${eopx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0;color:#000}
+.screen[data-page="club-event-ops"] .clubs-b-sec,.screen[data-page="club-director"] .clubs-b-sec{margin:${eopx(32)}px ${eopx(32)}px ${eopx(12)}px;font:${eopx(36)}px/1.2 var(--sysd);font-weight:800;color:#000}
+.screen[data-page="club-event-ops"] .clubs-b-card,.screen[data-page="club-director"] .clubs-b-card{margin:0 ${eopx(32)}px;background:#fff;border-radius:${eopx(24)}px;color:#000}
+.screen[data-page="club-event-ops"] .clubs-b-row,.screen[data-page="club-director"] .clubs-b-row{color:#000}
+.screen[data-page="club-event-ops"] .clubs-b-row .tx b,.screen[data-page="club-director"] .clubs-b-row .tx b{font-weight:400;font-size:${eopx(28)}px;color:#000}
+.screen[data-page="club-event-ops"] .clubs-b-row .tx span,.screen[data-page="club-director"] .clubs-b-row .tx span,
+.screen[data-page="club-event-ops"] .clubs-b-row .v,.screen[data-page="club-director"] .clubs-b-row .v{color:#6B6B6B}
+.screen[data-page="club-event-ops"] .clubs-b-row .v.danger,.screen[data-page="club-director"] .clubs-b-row .v.danger{color:#D0323B}
+.screen[data-page="club-event-ops"] .clubs-b-row+.clubs-b-row::before,.screen[data-page="club-director"] .clubs-b-row+.clubs-b-row::before,
+.screen[data-page="club-event-ops"] .clubs-b-row+.clubs-b-sub::before,.screen[data-page="club-director"] .clubs-b-row+.clubs-b-sub::before,
+.screen[data-page="club-event-ops"] .clubs-b-sub+.clubs-b-row::before,.screen[data-page="club-director"] .clubs-b-sub+.clubs-b-row::before{border-top-color:#E8E8E8}
+.screen[data-page="club-event-ops"] .clubs-b-note,.screen[data-page="club-director"] .clubs-b-note{color:#6B6B6B}
+.screen[data-page="club-event-ops"] .clubs-b-note.warn,.screen[data-page="club-director"] .clubs-b-note.warn{color:#D58300}
+.screen[data-page="club-event-ops"] .clubs-b-picker,.screen[data-page="club-director"] .clubs-b-picker,
+.screen[data-page="club-event-ops"] .clubs-b-input,.screen[data-page="club-director"] .clubs-b-input{background:#EEEEEE;color:#000;border:1px solid #E8E8E8;border-radius:${eopx(16)}px}
+.screen[data-page="club-event-ops"] .eo-opts,.screen[data-page="club-director"] .eo-opts{display:flex;gap:${eopx(12)}px;margin:0 ${eopx(32)}px}
+.screen[data-page="club-event-ops"] .eo-opt,.screen[data-page="club-director"] .eo-opt{flex:1;min-height:${eopx(72)}px;border:1px solid #E8E8E8;border-radius:${eopx(16)}px;background:#fff;color:#404040;font-size:${eopx(24)}px;cursor:pointer}
+.screen[data-page="club-event-ops"] .eo-opt.on,.screen[data-page="club-director"] .eo-opt.on{border-color:#171717;background:#EAEBEE;color:#171717;font-weight:700}
+.screen[data-page="club-event-ops"] .chips,.screen[data-page="club-director"] .chips{margin:0 ${eopx(32)}px ${eopx(24)}px}
+.screen[data-page="club-event-ops"] .chips button,.screen[data-page="club-director"] .chips button{background:#fff;color:#404040;border:1px solid #E8E8E8}
+.screen[data-page="club-event-ops"] .chips button.sel,.screen[data-page="club-director"] .chips button.sel{background:#171717;color:#fff;border-color:#171717}
+.screen[data-page="club-event-ops"] .clubs-b-mark,.screen[data-page="club-director"] .clubs-b-mark{background:#EAEBEE;color:#171717}
+.screen[data-page="club-event-ops"] .clubs-b-member .tx b,.screen[data-page="club-director"] .clubs-b-member .tx b{color:#000}
+.screen[data-page="club-event-ops"] .clubs-b-call,.screen[data-page="club-director"] .clubs-b-call{background:transparent;color:#000}
+.screen[data-page="club-event-ops"] .clubs-b-mini,.screen[data-page="club-director"] .clubs-b-mini{background:#fff;color:#000;border:1px solid #E8E8E8}
+.screen[data-page="club-event-ops"] .btn.primary,.screen[data-page="club-director"] .btn.primary{background:#000;color:#fff}
+.screen[data-page="club-event-ops"] .clubs-b-cta,.screen[data-page="club-director"] .clubs-b-cta{position:static;background:none;padding:12px 16px 28px}
+.screen[data-page="club-event-ops"] .state-box,.screen[data-page="club-director"] .state-box{color:#000}
+.screen[data-page="club-event-ops"] .state-box b,.screen[data-page="club-director"] .state-box b{color:#000}
+.screen[data-page="club-event-ops"] .state-box p,.screen[data-page="club-director"] .state-box p{color:#404040}
+.screen[data-page="club-event-ops"] .toggle,.screen[data-page="club-director"] .toggle{background:#E4E4E4}
+.screen[data-page="club-event-ops"] .toggle.on,.screen[data-page="club-director"] .toggle.on{background:#171717}
+`;
+  document.head.appendChild(eoCss);
   const hh = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
   const mm = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
 
   P.page({
-    id: 'club-event-ops', title: '活动运营', area: '俱乐部 · 主理人', route: '/pages/club/event-ops/index',
-    states: ['normal', 'hub', 'editing', 'cancelled', 'cancel-failed', 'cancel-readback', 'roster-error', 'series-error', 'topics-error', 'empty', 'loading', 'error', 'offline', 'no-permission', 'missing-param'],
-    nav: { title: '', left: `<button class="glass-btn" aria-label="返回" data-dialog='${P.esc(JSON.stringify({ title: '放弃未提交的排期？', msg: '已填写的排期不会保留。', ok: '放弃', cancel: '继续编辑', danger: true, then: { back: '' } }))}'>${P.icon('back', 21)}</button>` },
+    id: 'club-event-ops', title: '活动运营', area: '俱乐部', route: '/pages/club/event-ops/index',
+    states: ['normal', 'hub', 'editing', 'cancelled', 'cancel-failed', 'cancel-readback', 'roster-error', 'series-error', 'topics-error', 'empty', 'loading', 'error', 'network-error', 'offline', 'no-permission', 'missing-param'],
+    nav: { title: '', left: `<button class="glass-btn plain" aria-label="返回" data-back>${P.icon('back', 21)}</button>` },
     sheets: {
       topic: () => B.pickSheet('主题', EO.topics.map((t) => ({ t: `${t.name} · ${t.range} · ${t.src}`, sub: t.facts })), EO.topic, 'eoTopic'),
       lead: () => B.pickSheet('默认负责人', EO.leads.map((t) => ({ t })), EO.lead, 'eoLead'),
@@ -59,8 +102,7 @@
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能运营活动', detail: '当前角色没有活动运营或本场核销权限' });
       if (state === 'error') return head + ui.error({ title: '活动运营暂时不可用', detail: '活动权限暂时不可用，请稍后重试', label: '重新加载' });
-      if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
-      if (state === 'empty') return head + ui.empty({ icon: 'calendar', title: '暂无可开场的主题', detail: '先发布或承接一个主题，再来排场次', action: { label: '发布主题', on: { push: 'publish-topic' } } });
+      if (state === 'offline' || state === 'network-error') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
       const withActivity = state !== 'hub' && state !== 'editing' && state !== 'series-error' && state !== 'topics-error';
       const editing = state === 'editing' ? (EO.editing || 's1') : null;
       let html = head;
@@ -69,8 +111,8 @@
         if (state === 'cancelled') cancelRow = `<div class="clubs-b-row static"><div class="tx"><b>本场已取消</b><span>原因：讲解员临时生病</span><span>退款任务已受理；通知已进入队列</span></div><span class="v danger">本场已取消</span></div>`;
         else if (state === 'cancel-failed') cancelRow = `<div style="padding:4px 0 14px">${B.inlineErr({ title: '本场取消未完成', sub: '取消失败，请稍后重试' })}<div class="pad" style="margin-top:10px"><button class="btn danger" data-sheet="cancel">重试取消本场</button></div></div>`;
         else if (state === 'cancel-readback') cancelRow = `<div style="padding:4px 0 14px">${B.inlineErr({ title: '本场取消未完成', sub: '取消状态刷新失败，请重试' })}<div class="pad" style="margin-top:10px"><button class="btn secondary"${B.cb('eoReadback')}>刷新</button></div></div>`;
-        else cancelRow = B.row({ title: '取消本场', on: { sheet: 'cancel' }, danger: true });
-        html += `${B.sec('本场管理')}<div class="clubs-b-card">${B.row({ title: '主持小费', value: '暂不可开通', on: { toast: '主持小费暂不可开通' } })}${cancelRow}</div>`;
+        else cancelRow = B.row({ title: '取消本场', on: { sheet: 'cancel' }, chev: false });
+        html += `${B.sec('本场管理')}<div class="clubs-b-card">${B.row({ title: '主持小费', value: '暂不可开通' })}${cancelRow}</div>`;
         // roster
         const list = EO.roster[EO.tab];
         const total = EO.roster.registered.length + EO.roster.arrived.length + EO.roster.noShow.length;
@@ -78,9 +120,13 @@
         if (state === 'roster-error') rosterBody = B.inlineErr({ title: '名册加载失败', sub: '网络异常，请重试', action: '重试', on: { state: 'normal' } });
         else if (!list.length) rosterBody = `<div class="clubs-b-card" style="padding:22px;text-align:center"><span class="small muted">这一段暂时没有成员</span></div>`;
         else rosterBody = `<div class="clubs-b-card" id="clubs-b-roster">${list.map((m) => `<div class="clubs-b-member clubs-b-ins" data-mid="${m.id}">${B.mark(m.name)}<div class="tx"><b>${esc(m.name)}</b><span>${esc(EO.tab === 'waitlist' ? m.state : m.phone || '未留号码')}</span></div>${m.phone ? `<button class="clubs-b-call"${B.at({ asheet: B.phoneSheet(m.name, m.phone) })} aria-label="拨打 ${esc(m.name)} 的电话">${I('handset', 17)}</button>` : ''}${EO.tab !== 'waitlist' ? `<button class="clubs-b-mini${EO.tab === 'arrived' ? '' : ' pri'}"${B.cb('eoMark', m.id)}${state === 'cancelled' ? ' disabled' : ''}>${EO.tab === 'arrived' ? '更正未到' : '标记到场'}</button>` : ''}</div>`).join('')}</div>`;
-        html += `${B.sec(`本场名册${state === 'roster-error' ? '' : ` · ${total} 人`}`, '<button class="link" data-push="club-customers">全部客户 ' + B.chev() + '</button>')}
+        html += `${B.sec(`本场名册${state === 'roster-error' ? '' : ` · ${total} 人`}`)}
           <div class="clubs-b-note warn" style="margin:-2px 16px 10px">签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30</div>
           <div class="chips" role="tablist" style="margin-bottom:10px">${ROSTER_TABS.map(([k, l]) => `<button class="${EO.tab === k ? 'sel' : ''}" role="tab" aria-selected="${EO.tab === k}"${B.cb('eoTab', k)}>${l}${EO.roster[k].length ? ' ' + EO.roster[k].length : ''}</button>`).join('')}</div>${rosterBody}`;
+      }
+      if (state === 'empty') {
+        html += ui.empty({ icon: 'calendar', title: '暂无可开场的主题', action: { label: '发布主题', on: { push: 'publish-topic' } } });
+        return html;
       }
       // date list (series)
       let series;
@@ -97,7 +143,7 @@
       form += `<label class="clubs-b-field-l">主题<i>*</i></label>${editing ? `<div class="clubs-b-picker locked">${esc(t.name)}<small>已锁定</small></div>` : `<button class="clubs-b-picker" data-sheet="topic">${esc(t.name)} · ${t.range} · ${t.src}${I('chev', 14)}</button>`}
         <div class="clubs-b-note">${esc(t.facts)}</div>${t.pay ? `<div class="clubs-b-note warn">${esc(t.pay)}</div>` : ''}
         <label class="clubs-b-field-l">重复方式<i>*</i></label>
-        <div class="pad"><div class="seg" data-seg style="margin:0"><span class="thumb"></span>${REC.map(([k, l]) => `<button class="${EO.rec === k ? 'sel' : ''}"${B.cb('eoRec', k)} aria-pressed="${EO.rec === k}">${l}</button>`).join('')}</div></div>`;
+        <div class="eo-opts">${REC.map(([k, l]) => `<button class="eo-opt${EO.rec === k ? ' on' : ''}"${B.cb('eoRec', k)} aria-pressed="${EO.rec === k}">${l}</button>`).join('')}</div>`;
       if (EO.rec !== 'CUSTOM_DATES') form += `<label class="clubs-b-field-l">首次日期<i>*</i></label><button class="clubs-b-picker"${B.cb('eoPickDate', -1)}>${EO.startDate}${I('chev', 14)}</button>`;
       if (EO.rec === 'WEEKLY') form += `<label class="clubs-b-field-l">场次数<i>*</i></label><div class="row pad"><input class="clubs-b-input" id="clubs-b-eo-count" style="margin:0;flex:1" inputmode="numeric" value="${esc(EO.count)}" placeholder="1–64" aria-label="场次数"><div class="stepper"><button${B.cb('eoCount', -1)} aria-label="减少">−</button><button${B.cb('eoCount', 1)} aria-label="增加">+</button></div></div>`;
       if (EO.rec === 'CUSTOM_DATES') form += `<label class="clubs-b-field-l">日期清单<i>*</i></label><div class="gap8">${EO.customDates.map((d, i) => `<div class="row pad clubs-b-ins"><button class="clubs-b-picker" style="margin:0;flex:1"${B.cb('eoPickDate', i)}>${d}${I('chev', 14)}</button><button class="clubs-b-mini danger"${EO.customDates.length <= 1 ? ' disabled' : ''}${B.cb('eoRemoveDate', i)} aria-label="移除 ${d}">移除</button></div>`).join('')}</div><div class="pad" style="margin-top:8px"><button class="btn secondary small"${B.cb('eoAddDate')}>${I('plus', 14)}添加日期</button></div>`;
@@ -117,6 +163,8 @@
       Object.keys(map).forEach((id) => { const el = root.querySelector('#' + id); if (el) el.addEventListener('input', () => { EO[map[id]] = el.value.replace(/\D/g, ''); }); });
     },
   });
+  const eventOpsPage = P.pages['club-event-ops'];
+  P.page(Object.assign({}, eventOpsPage, { id: 'club-director', title: '活动运营', area: '俱乐部', route: '/pages/club/event-ops/index' }));
   B.fn.eoTab = (k) => { EO.tab = k; B.rr(); };
   B.fn.eoMark = (id, el) => {
     const from = EO.tab; const to = from === 'arrived' ? 'noShow' : 'arrived';
