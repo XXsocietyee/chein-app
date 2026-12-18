@@ -1138,3 +1138,33 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 .phone.reduce-transparency .sheet.tall,.phone.reduce-transparency .sheet.tall.collapsed>.tall-hd{background:#1C1C1E!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .phone.reduce-motion>.stack,.phone.reduce-motion .sheet.tall .tall-inline{transition:none!important}
 @media (prefers-reduced-motion:reduce){.stack{transition:none!important}}
+
+/* ===== owner 12-18 review fixes (pop-ups v3) =====
+   1) .rv-btn.sec collided with the page section-header class .sec (margin 24px 16px, flex) — that pushed the
+      second pill right, out of the card, and opened a gap above it.
+   2) Centred alert + action-sheet card read as opaque: lighter tint, lower alpha, so the page shows through
+      as frosted glass (owner ref: Revolut centred card). */
+.dialog .rv-btn.sec,.asheet .rv-btn.sec,.asheet button.rv-btn.sec{margin:0!important;display:block!important;width:100%!important;justify-content:initial}
+.dialog .acts,.asheet .rv-acts{display:flex!important;flex-direction:column;gap:10px!important;margin:18px 0 0!important;padding:0!important}
+.dialog .acts>.rv-btn,.asheet .rv-acts>.rv-btn{margin:0!important;width:100%!important}
+.dialog,.asheet .rv-card{
+  background:linear-gradient(180deg,rgba(120,120,128,.26),rgba(60,60,67,.22))!important;
+  backdrop-filter:blur(22px) saturate(190%) brightness(1.08)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(190%) brightness(1.08)!important;
+  border:.5px solid rgba(255,255,255,.18)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 24px 60px rgba(0,0,0,.28)!important;
+}
+.phone:has(.dialog.on) .scrim,.phone:has(.asheet.on) .scrim{background:rgba(0,0,0,.18)!important}
+.dialog .rv-btn.sec,.asheet .rv-btn.sec,.asheet button.rv-btn.sec{background:rgba(255,255,255,.16)!important}
+/* an alert / action sheet over an open sheet dims that sheet too (iOS dims everything under an alert) */
+.phone:has(.dialog.on) .sheet.on,.phone:has(.asheet.on) .sheet.on{filter:brightness(.55);transition:filter .25s}
+/* stacked sheets (owner 12-18): iOS sheet-over-sheet. The covered sheet shrinks and its top edge peeks above the
+   new one; the top sheet is solid so nothing ghosts through it. */
+.sheet.tall,.sheet.full{background:#1C1C1E!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.sheet.behind{transform-origin:50% 0!important;transform:scale(calc(1 - var(--depth,1) * .06)) translateY(calc(var(--depth,1) * -4px))!important;filter:brightness(.6)!important;background:#1C1C1E!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;overflow:hidden!important}
+.phone:has(.sheet.behind) .sheet.on:not(.behind){top:auto}
+.phone:has(.sheet.behind) .sheet.tall.on:not(.behind),.phone:has(.sheet.behind) .sheet.full.on:not(.behind){top:76px!important}
+.phone:has(.sheet.behind) .scrim{background:rgba(0,0,0,.5)!important}
+/* field cards inside a sheet: one step lighter than the #1C1C1E sheet, or the field disappears */
+.sheet .field>label+input,.sheet .field>label+textarea,.sheet .field>label+select,.sheet .field>label+.row input,.sheet .field>input,.sheet .field>textarea,.sheet .field>select{background:#2C2C2E!important}
+.sheet .field>label+input:focus,.sheet .field>label+textarea:focus,.sheet .field>input:focus,.sheet .field>textarea:focus{background:#3A3A3C!important}
