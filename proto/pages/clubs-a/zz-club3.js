@@ -5,31 +5,76 @@
   const I = P.icon;
   const J = (o) => esc(JSON.stringify(o));
 
+  const jpx = (r) => Math.round(r * 402 / 750);
+  const jrCss = document.createElement('style');
+  jrCss.textContent = `
+.screen[data-page="club-join-requests"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-join-requests"]>.amb{display:none}
+.screen[data-page="club-join-requests"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-join-requests"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-join-requests"]>.nav::before,.screen[data-page="club-join-requests"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-join-requests"].scrolled>.nav::after{display:none!important}
+.phone:has(#stack>.screen:last-child[data-page="club-join-requests"]) .status{color:#000}
+.screen[data-page="club-join-requests"] .lt{margin:${jpx(48)}px ${jpx(32)}px ${jpx(16)}px;color:#000;font:${jpx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0}
+.screen[data-page="club-join-requests"] .jr-intro{margin:0 ${jpx(32)}px ${jpx(24)}px;color:#404040;font-size:${jpx(24)}px}
+.screen[data-page="club-join-requests"] .jr-list{padding:0 ${jpx(32)}px}
+.screen[data-page="club-join-requests"] .jr-row{margin-bottom:${jpx(16)}px;padding:${jpx(24)}px;border-radius:${jpx(32)}px;background:#fff}
+.screen[data-page="club-join-requests"] .jr-top{display:flex;align-items:center;gap:${jpx(20)}px}
+.screen[data-page="club-join-requests"] .jr-ava{flex:none;width:${jpx(88)}px;height:${jpx(88)}px;border-radius:999px;object-fit:cover;background:#EAEBEE}
+.screen[data-page="club-join-requests"] .jr-main{flex:1;min-width:0}
+.screen[data-page="club-join-requests"] .jr-main b{display:block;font-size:${jpx(28)}px;font-weight:600}
+.screen[data-page="club-join-requests"] .jr-main span{display:block;margin-top:${jpx(8)}px;color:#404040;font-size:${jpx(22)}px}
+.screen[data-page="club-join-requests"] .jr-msg{display:block;margin-top:${jpx(16)}px;font-size:${jpx(28)}px;line-height:1.4}
+.screen[data-page="club-join-requests"] .jr-body{position:relative}
+.screen[data-page="club-join-requests"] .jr-refresh{position:absolute;left:50%;top:0;z-index:2;transform:translateX(-50%);padding:${jpx(8)}px ${jpx(24)}px;border-radius:999px;background:#fff;white-space:nowrap;color:#404040;font-size:${jpx(22)}px}
+.screen[data-page="club-join-requests"] .jr-acts{display:flex;flex-direction:row;align-items:center;gap:${jpx(12)}px;flex:none}
+.screen[data-page="club-join-requests"] .jr-acts button{min-height:${jpx(88)}px;padding:0 ${jpx(32)}px;border-radius:${jpx(24)}px;font-size:${jpx(24)}px;font-weight:400;white-space:nowrap;cursor:pointer}
+.screen[data-page="club-join-requests"] .jr-no{border:${Math.max(1, jpx(2))}px solid #DBDBDB;background:#fff;color:#000}
+.screen[data-page="club-join-requests"] .jr-ok{border:0;background:#000;color:#fff}
+.screen[data-page="club-join-requests"] .jr-sk{padding:${jpx(24)}px ${jpx(32)}px}
+.screen[data-page="club-join-requests"] .jr-sk i{display:block;height:${jpx(120)}px;margin-bottom:${jpx(16)}px;border-radius:${jpx(32)}px;background:#ECEFF3}
+.screen[data-page="club-join-requests"] .state-box,.screen[data-page="club-join-requests"] .state-box b{color:#000}
+.screen[data-page="club-join-requests"] .btn.primary{background:#000;color:#fff}
+.screen[data-page="club-join-requests"] .jr-stale{margin:0 ${jpx(32)}px ${jpx(24)}px}
+.screen[data-page="club-join-requests"] .jr-card-err{margin-top:${jpx(16)}px}
+.screen[data-page="club-join-requests"] .jr-inline{display:flex;flex-wrap:wrap;align-items:center;gap:${jpx(24)}px;min-height:${jpx(88)}px;padding:${jpx(16)}px ${jpx(24)}px;box-sizing:border-box;border-radius:${jpx(24)}px;background:rgba(37,99,235,.10);color:#000}
+.screen[data-page="club-join-requests"] .jr-inline.net{background:rgba(150,97,10,.12)}
+.screen[data-page="club-join-requests"] .jr-inline-ico{flex:none;width:${jpx(48)}px;height:${jpx(48)}px;display:flex;align-items:center;justify-content:center;color:#2563EB}
+.screen[data-page="club-join-requests"] .jr-inline.net .jr-inline-ico{color:#96610A}
+.screen[data-page="club-join-requests"] .jr-inline-tx{flex:1 1 auto;min-width:${jpx(240)}px}
+.screen[data-page="club-join-requests"] .jr-inline-tx b{display:block;font-size:${jpx(28)}px;font-weight:600;line-height:1.25}
+.screen[data-page="club-join-requests"] .jr-inline-tx span{display:block;margin-top:${jpx(8)}px;color:#404040;font-size:${jpx(22)}px;font-weight:400;line-height:1.4}
+.screen[data-page="club-join-requests"] .jr-inline-act{flex:none;min-width:${jpx(144)}px;height:${jpx(88)}px;padding:0 ${jpx(24)}px;border:0;border-radius:999px;background:transparent;color:#000;font-size:${jpx(24)}px;font-weight:600;cursor:pointer}
+.screen[data-page="club-join-requests"] .jr-row.gone{opacity:0;pointer-events:none}
+`;
+  document.head.appendChild(jrCss);
   const REQS = [
-    { n: '小满', a: 'assets/member/memoji-2.webp', note: '想拍外滩夜景，周五晚上都有空', when: '10 分钟前', mutual: '阿柚 等 2 位成员是好友' },
-    { n: 'Kiki', a: 'assets/member/memoji-1.webp', note: '苏州河摄影社的，想一起走夜行线', when: '1 小时前', mutual: '' },
-    { n: '阿北', a: 'assets/avatar.jpg', note: '', when: '昨天', mutual: '杭州 · 第一次来上海' },
+    { n: '小满', a: 'assets/member/memoji-2.webp', note: '想拍外滩夜景，周五晚上都有空', when: '2026-12-17 18:20' },
+    { n: 'Kiki', a: 'assets/member/memoji-1.webp', note: '苏州河摄影社的，想一起走夜行线', when: '2026-12-17 16:02' },
+    { n: '阿北', a: 'assets/avatar.jpg', note: '', when: '2026-12-16 21:40' },
   ];
   P.page({
     id: 'club-join-requests', title: '入会申请', area: '俱乐部', route: '/pages/club/join-requests/index',
-    // loading … no-permission were lost when this page replaced the ops.js registration; restored (state gap).
-    states: ['normal', 'empty', 'all-done', 'loading', 'error', 'offline', 'action-failed', 'no-permission', 'missing-param'],
+    states: ['normal', 'empty', 'loading', 'error', 'network-error', 'action-failed', 'stale', 'refreshing', 'missing-param'],
+    nav: { title: '', left: `<button class="glass-btn plain" aria-label="返回" data-back>${P.icon('back', 21)}</button>` },
+    large: false,
     render: ({ state }) => {
-      if (state === 'loading') return `<div role="status" aria-label="正在加载入会申请">${ui.skeleton('list')}</div>`;
-      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
-      if (state === 'error') return ui.error({ title: '入会申请加载失败', detail: '入会申请暂时不可用', label: '重新加载' });
-      if (state === 'offline') return ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
-      if (state === 'no-permission') return ui.noPermission({ title: '只有主理人和管理员可以审核', detail: '你的管理员身份可能已被调整，回到俱乐部看看', action: { label: '返回俱乐部', on: { back: '' } } });
-      const top = state === 'action-failed' ? `<div class="banner err" role="alert">${I('warn', 16)}没能通过「小满」的申请，网络不稳定，请再试一次</div>` : '';
-      const list = ['normal', 'action-failed'].includes(state) ? REQS : [];
-      if (!list.length) return ui.empty({ icon: 'people', title: state === 'all-done' ? '都处理完了' : '暂无待审申请', detail: state === 'all-done' ? '新的入会申请会出现在这里，也会在频道 #公告 提醒管理员' : '' });
-      return `${top}<div class="between" style="margin:0 16px 8px"><span class="small muted" data-jr-n>${list.length} 条待处理</span><button class="link small" data-jr-all>全部通过</button></div>
-        <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" data-name="${esc(r.n)}" data-when="${esc(r.when)}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)} 的入会申请">拒绝</button><button class="btn small" style="background:#0A84FF;color:#fff" data-jr-ok aria-label="通过 ${esc(r.n)} 的入会申请">通过</button></div></div>`).join('')}</div>
-        <div class="group-foot">通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以填写理由，可不填。</div>`;
+      const head = `<div class="lt">入会申请</div>`;
+      if (state === 'loading') return head + `<div class="jr-sk" role="status" aria-label="正在加载入会申请">${'<i></i>'.repeat(3)}</div>`;
+      if (state === 'missing-param') return head + ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'error') return head + ui.error({ title: '入会申请加载失败', detail: '入会申请暂时不可用', label: '重新加载' });
+      if (state === 'network-error') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
+      const list = state === 'empty' ? [] : REQS;
+      if (!list.length) return head + ui.empty({ icon: 'people', title: '暂无待审申请' });
+      const inline = (kind, title, sub, action) => `<div class="jr-inline${kind === 'network' ? ' net' : ''}" role="alert"><span class="jr-inline-ico" aria-hidden="true">${I(kind === 'network' ? 'warn' : 'info', jpx(36))}</span><div class="jr-inline-tx"><b>${esc(title)}</b><span>${esc(sub)}</span></div><button type="button" class="jr-inline-act" data-state="normal">${esc(action)}</button></div>`;
+      const stale = state === 'stale' ? `<div class="jr-stale">${inline('network', '入会申请暂未更新', '入会申请更新失败，请检查网络后重试', '重试更新')}</div>` : '';
+      const float = state === 'refreshing' ? `<div class="jr-refresh" role="status">正在更新入会申请…</div>` : '';
+      return `${head}<div class="jr-body">${float}<div class="jr-intro" data-jr-n>${list.length} 条待审</div>${stale}
+        <div class="jr-list">${list.map((r, i) => `<div class="jr-row" data-name="${esc(r.n)}" data-when="${esc(r.when)}" role="group" aria-label="${esc(r.n)} 的入会申请"><div class="jr-top"><img class="jr-ava" src="${r.a}" alt=""><div class="jr-main"><b>${esc(r.n)}</b><span>申请于 ${esc(r.when)}</span></div><div class="jr-acts"><button class="jr-no" data-jr-no aria-label="拒绝 ${esc(r.n)} 的入会申请">拒绝</button><button class="jr-ok" data-jr-ok aria-label="通过 ${esc(r.n)} 的入会申请">通过</button></div></div>${r.note ? `<span class="jr-msg">${esc(r.note)}</span>` : ''}${state === 'action-failed' && i === 0 ? `<div class="jr-card-err">${inline('data', '这次处理没有完成', '这次处理没有完成，请重试', '重试')}</div>` : ''}</div>`).join('')}</div></div>`;
     },
     bind: (root) => {
       const left = () => root.querySelectorAll('.jr-row:not(.gone)').length;
-      const done = (row, ok) => { row.classList.add('gone', ok ? 'ok' : 'no'); setTimeout(() => { row.remove(); const n = left(); const el = root.querySelector('[data-jr-n]'); if (el) el.textContent = n + ' 条待处理'; if (!n) P.nav.setState('all-done'); }, 360); };
+      const done = (row, ok) => { row.classList.add('gone', ok ? 'ok' : 'no'); setTimeout(() => { row.remove(); const n = left(); const el = root.querySelector('[data-jr-n]'); if (el) el.textContent = n + ' 条待审'; if (!n) { if (el) el.remove(); P.nav.setState('empty'); } }, 360); };
       const ask = (title, msg, ok, fn) => {
         P.openDialog({ title, msg, ok, cancel: '取消', then: { close: '' } });
         const btn = document.querySelector('#dialog .acts .rv-btn.pri');
@@ -57,9 +102,6 @@
             },
           });
         }
-        if (e.target.closest('[data-jr-all]')) {
-          ask('通过全部入会申请', '通过后，对方将成为正式成员，可查看成员名单并使用成员功能。', '通过', () => { root.querySelectorAll('.jr-row').forEach((r) => done(r, true)); P.toast('已全部通过'); });
-        }
       });
     },
   });
@@ -83,9 +125,6 @@
     },
   });
 
-  const css = `.jr-row{align-items:flex-start;transition:transform .35s var(--ease),opacity .3s}
-.jr-row .tx span{white-space:normal}
-.jr-acts{display:flex;flex-direction:column;gap:6px}
-.jr-row.gone.ok{transform:translateX(40px);opacity:0}.jr-row.gone.no{transform:translateX(-40px);opacity:0}`;
+  const css = `.screen[data-page="club-join-requests"] .jr-row{transition:opacity .2s var(--ease)}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })(window.Proto);
