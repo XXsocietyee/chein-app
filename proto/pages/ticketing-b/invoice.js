@@ -191,40 +191,66 @@
   });
 
   /* ======================= 发票详情 invoice-detail ======================= */
+  if (typeof document !== 'undefined' && !document.getElementById('xm-id')) {
+    const st = document.createElement('style');
+    st.id = 'xm-id';
+    st.textContent = `
+.xm-id{padding:0 16px 24px}
+.xm-id-note{margin-top:16px;padding:14px 16px;border-radius:20px;background:#1C1C1E}
+.xm-id-note .h{display:flex;align-items:center;gap:12px}
+.xm-id-note b{flex:1;font:600 14px var(--sys)}
+.xm-id-note .tag{font:600 12px var(--sys);color:#A8A8A8}
+.xm-id-note .tag.warn{color:#D58300}.xm-id-note .tag.ok{color:#22C55E}.xm-id-note .tag.info{color:#4C86FF}
+.xm-id-note p{margin:8px 0 0;color:#A8A8A8;font-size:12px}
+.xm-id-sec{margin:24px 0 12px;font:600 17px var(--sys)}
+.xm-id-card{padding:0 16px;border-radius:20px;background:#1C1C1E}
+.xm-id-row{display:flex;align-items:flex-start;gap:12px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.xm-id-row:last-child{border-bottom:0}
+.xm-id-row .k{flex:none;color:#A8A8A8;font:500 12px var(--sys)}
+.xm-id-row .v{flex:1;min-width:0;text-align:right;color:#F8F8F8;font:500 12px var(--sys);word-break:break-all}
+.xm-id-row.total .k{color:#F8F8F8;font-weight:600;font-size:12px}
+.xm-id-row.total .v{font:600 17px var(--sys)}
+.xm-id-acts{display:flex;flex-direction:column;gap:8px;margin:16px 0 12px}
+.xm-id-acts button{height:32px;border-radius:12px;font:600 12px var(--sys);cursor:pointer}
+.xm-id-acts .danger{color:#E5484D;background:transparent;border:1px solid #E5484D}
+.xm-id-acts .solid{color:#0A0A0A;background:#F8F8F8;border:0}`;
+    document.head.appendChild(st);
+  }
   const STATE_KEY = { issued: 'issued', rejected: 'rejected', paused: 'paused', cancelled: 'cancelled' };
+  const NOTICE = {
+    ing: ['发票开具中', '开具中', 'info'],
+    issued: ['发票已开具', '已开具', 'ok'],
+    rejected: ['申请被驳回', '已驳回', ''],
+    paused: ['开票已暂停', '退款核对中', 'warn'],
+    cancelled: ['申请已撤回', '已撤回', ''],
+  };
   P.page({
     id: 'invoice-detail', title: '发票详情', area: '发票', route: '/subpackageMember/invoice-detail/index',
     states: ['normal', 'issued', 'rejected', 'paused', 'cancelled', 'cancel-pending', 'loading', 'error', 'signed-out', 'unavailable', 'missing-param'],
-    refs: { 'signed-out': 'D12h-invoice-detail-login' },
-    nav: { title: '' },
-    sheets: {
-      cs: B.csSheet,
-      send: () => `<h4>发送电子发票</h4><div class="field"><label>邮箱</label><input type="email" value="tanxz@example.com" aria-label="邮箱"></div><div class="pad"><button class="btn primary" data-busy data-busy-then='{"toast":"已发送到邮箱"}'>发送</button></div>`,
-    },
+    nav: { title: '发票详情' },
     render: ({ state, params }) => {
-      const head = `<div class="ticketing-b-lt">发票详情</div>`;
-      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '缺少发票信息', detail: '链接不完整，请从「我的发票」重新打开', action: { label: '返回', on: { back: '' } } });
-      if (state === 'signed-out') return head + signed('登录后查看发票');
-      if (state === 'unavailable') return head + unavailable();
-      if (state === 'loading') return head + `<div class="pad gap12"><div class="sk" style="height:70px"></div><div class="sk" style="height:180px"></div><div class="sk" style="height:120px"></div></div>`;
-      if (state === 'error') return head + ui.error({ title: '发票申请加载失败' });
+      if (state === 'missing-param') return ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'signed-out') return ui.empty({ icon: 'lock', title: '登录后查看发票', action: { label: '微信登录', on: { push: 'login' } } });
+      if (state === 'unavailable') return ui.empty({ icon: 'lock', title: '发票功能暂未开放' });
+      if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:72px"></div><div class="sk" style="height:160px"></div></div>`;
+      if (state === 'error') return ui.error({ title: '发票申请加载失败', detail: ' ', label: '重试' });
       const base = B.invoices.find((x) => x.id === params.id) || B.invoices[0];
       const key = STATE_KEY[state] || base.key;
       const inv = Object.assign({}, base, key === 'issued' && !base.invoiceNo ? { invoiceNo: '26312000000041183572', issued: '12月11日 10:22' } : {}, key === 'rejected' && !base.reason ? { reason: '抬头名称与付款人信息不一致，请核对后重新申请' } : {});
       const t = title(inv.title);
       const pend = state === 'cancel-pending';
-      const banner = pend ? ['撤回结果未确认', '待确认', 'warn'] : { ing: ['发票开具中', '开具中', 'warn'], issued: ['发票已开具', '已开具', 'ok'], rejected: ['申请被驳回', '已驳回', 'err'], paused: ['开票已暂停', '退款核对中', 'warn'], cancelled: ['申请已撤回', '已撤回', 'mute'] }[key];
-      const r = (k, v, on) => `<div class="ticketing-b-row${on ? ' tap' : ''}"${on ? A(on) : ''}><span>${k}</span><span>${v}</span></div>`;
-      const submitted = key === 'ing' && !pend;
-      return `${head}<div class="ticketing-b-notice" style="margin-top:0"><div class="h"><b>${banner[0]}</b><span class="ticketing-b-pill ${banner[2] === 'mute' ? '' : banner[2]}">${banner[1]}</span></div>${key === 'rejected' ? `<p>驳回原因：${esc(inv.reason)}</p>` : key === 'paused' ? '<p>本单有退款在处理，核对完成后继续开票</p>' : pend ? '<p>撤回请求已发出，结果确认前请勿重复操作</p>' : ''}</div>
-        <div class="ticketing-b-sec">发票信息</div><div class="ticketing-b-rows">${r('发票抬头', esc(t.name), { push: 'invoice-titles' })}${r('抬头类型', t.type === 'COMPANY' ? '单位' : '个人')}${t.masked ? r('税号', esc(t.masked)) : ''}${r('开票单位', esc(inv.issuer))}${key === 'issued' ? r('发票号', `${inv.invoiceNo} ${I('tb-copy', 12)}`, { tb: 'copy', text: inv.invoiceNo, label: '发票号已复制' }) + r('开具时间', esc(inv.issued)) : ''}</div>
-        <div class="ticketing-b-sec">包含订单</div><div class="ticketing-b-rows">${inv.orders.map((o) => r(esc(o.t), B.money0(o.a), { push: 'order-detail', params: { id: 'o1' } })).join('')}<div class="ticketing-b-row total"><span>开票金额</span><span>${B.money0(inv.total)}</span></div></div>
-        <div class="ticketing-b-sec2">
-          ${key === 'issued' ? `<div class="pair"><button class="btn primary" data-toast="已保存 PDF 到「文件」">${I('tb-doc', 16)}下载 PDF</button><button class="btn secondary" data-sheet="send">发送到邮箱</button></div>` : ''}
-          ${submitted ? `<button class="btn danger"${A({ dialog: withdrawDialog(inv) })}>撤回申请</button>` : ''}
-          ${key === 'rejected' && !pend ? '<button class="btn primary" data-push="invoice-apply">重新申请</button>' : ''}
-          ${pend ? `<button class="btn primary" data-busy data-busy-then='{"state":"cancelled","toast":"已确认撤回"}'>刷新</button>` : ''}
-          <button class="btn secondary" data-sheet="cs">联系客服</button></div><div style="height:40px"></div>`;
+      const banner = pend ? ['撤回结果未确认', '待确认', 'warn'] : NOTICE[key];
+      const row = (k, v, total) => `<div class="xm-id-row${total ? ' total' : ''}"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+      const submitted = (key === 'ing' ? base.status : inv.status) === 'SUBMITTED' && key === 'ing' && !pend;
+      return `<div class="xm-id"><div class="xm-id-note"><div class="h"><b>${banner[0]}</b><span class="tag ${banner[2]}">${banner[1]}</span></div>${key === 'rejected' && !pend && inv.reason ? `<p>驳回原因：${esc(inv.reason)}</p>` : ''}</div>
+        <div class="xm-id-sec">发票信息</div><div class="xm-id-card">${row('发票抬头', esc(t.name))}${row('抬头类型', t.type === 'COMPANY' ? '单位' : '个人')}${t.masked ? row('税号', esc(t.masked)) : ''}${row('开票单位', esc(inv.issuer))}${key === 'issued' && inv.invoiceNo ? row('发票号', esc(inv.invoiceNo)) : ''}${key === 'issued' && inv.issued ? row('开具时间', esc(inv.issued)) : ''}</div>
+        <div class="xm-id-sec">包含订单</div><div class="xm-id-card">${inv.orders.map((o) => row(esc(o.t), B.money0(o.a))).join('')}${row('开票金额', B.money0(inv.total), true)}</div>
+        <div class="xm-id-acts">
+          ${submitted ? `<button type="button" class="danger"${A({ dialog: withdrawDialog(inv) })}>撤回申请</button>` : ''}
+          ${key === 'rejected' && !pend ? '<button type="button" class="solid" data-push="invoice-apply">重新申请</button>' : ''}
+          ${pend ? '<button type="button" class="solid" data-busy data-busy-then=\'{"state":"cancelled"}\'>刷新</button>' : ''}
+          <button type="button" class="solid" data-toast="正在打开客服">联系客服</button>
+        </div></div>`;
     },
     bind: (root, ctx) => { root.__tbState = ctx.state; },
   });
