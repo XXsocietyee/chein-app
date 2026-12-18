@@ -307,81 +307,261 @@
   });
 
   /* =============================== 群发通知 =============================== */
-  const AUD = [['ALL_MEMBERS', '全部成员', false, 26], ['ADMINS', '管理员', false, 2], ['REGISTERED', '本场已报名', true, 6], ['WAITLIST', '本场候补', true, 0], ['NO_SHOW', '本场未到场', true, 1], ['INACTIVE', '近 90 天未活跃', false, 9]];
+  const nx = (r) => Math.round(r * 402 / 750);
+  const ntCss = document.createElement('style');
+  ntCss.textContent = `
+.screen[data-page="club-notify"]{background:#F3F4F4;color:#000;padding-bottom:${nx(64)}px}
+.screen[data-page="club-notify"]>.amb{display:none}
+.screen[data-page="club-notify"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-notify"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-notify"]>.nav::before,.screen[data-page="club-notify"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-notify"].scrolled>.nav::after{display:none!important}
+.phone:has(#stack>.screen:last-child[data-page="club-notify"]) .status{color:#000}
+.screen[data-page="club-notify"] .lt{margin:${nx(48)}px ${nx(32)}px ${nx(16)}px;color:#000!important;font:${nx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0}
+.screen[data-page="club-notify"] .nt-sec{margin:${nx(40)}px ${nx(32)}px 0}
+.screen[data-page="club-notify"] .lt+.nt-sec{margin-top:0}
+.screen[data-page="club-notify"] .nt-h{display:block;color:#000;font-size:${nx(28)}px;font-weight:700}
+.screen[data-page="club-notify"] .nt-head{display:flex;align-items:baseline;justify-content:space-between;gap:${nx(20)}px}
+.screen[data-page="club-notify"] .nt-card{margin-top:${nx(32)}px;padding:0 ${nx(28)}px;border-radius:${nx(32)}px;background:#fff}
+.screen[data-page="club-notify"] .nt-form{padding:${nx(8)}px ${nx(28)}px ${nx(24)}px}
+.screen[data-page="club-notify"] .nt-row{display:flex;align-items:center;gap:${nx(20)}px;padding:${nx(26)}px 0;background:transparent;border:0;width:100%;text-align:left;color:#000;font:inherit;cursor:pointer}
+.screen[data-page="club-notify"] .nt-row+.nt-row{border-top:1px solid #E8E8E8}
+.screen[data-page="club-notify"] .nt-row.off{opacity:.45;pointer-events:none}
+.screen[data-page="club-notify"] .nt-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:${nx(8)}px}
+.screen[data-page="club-notify"] .nt-tx b{overflow:hidden;color:#000;font-size:${nx(28)}px;font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.screen[data-page="club-notify"] .nt-tx span{color:#6B6B6B;font-size:${nx(22)}px;font-weight:400;line-height:1.5}
+.screen[data-page="club-notify"] .nt-count{flex:none;margin-right:${nx(16)}px;color:#6B6B6B;font-size:${nx(22)}px;font-variant-numeric:tabular-nums}
+.screen[data-page="club-notify"] .nt-pick{flex:none;color:#6B6B6B;font-size:${nx(24)}px;font-weight:400;white-space:nowrap}
+.screen[data-page="club-notify"] .nt-row.on .nt-pick{color:#33363C;font-weight:700}
+.screen[data-page="club-notify"] .nt-lab{display:block;margin:${nx(24)}px 0 ${nx(12)}px;color:#6B6B6B;font-size:${nx(24)}px;font-weight:600}
+.screen[data-page="club-notify"] .nt-req{margin-left:${nx(8)}px;color:#D0323B}
+.screen[data-page="club-notify"] .nt-in,.screen[data-page="club-notify"] .nt-ta{width:100%;box-sizing:border-box;padding:${nx(20)}px;border:1px solid #E8E8E8;border-radius:${nx(16)}px;background:#f8fafc!important;color:#000!important;font-size:${nx(28)}px;font-family:inherit}
+.screen[data-page="club-notify"] .nt-in{height:${nx(84)}px}
+.screen[data-page="club-notify"] .nt-ta{height:${nx(240)}px;line-height:1.55;resize:none}
+.screen[data-page="club-notify"] .nt-in::placeholder,.screen[data-page="club-notify"] .nt-ta::placeholder{color:#6F6F6F}
+.screen[data-page="club-notify"] .nt-ferr{margin-top:${nx(8)}px;color:#D0323B;font-size:${nx(22)}px;font-weight:400}
+.screen[data-page="club-notify"] .nt-pcta{margin-top:${nx(24)}px}
+.screen[data-page="club-notify"] .nt-prev{display:flex;align-items:center;gap:${nx(12)}px;margin-top:${nx(16)}px;padding:${nx(20)}px;border-radius:${nx(16)}px;background:#f8fafc}
+.screen[data-page="club-notify"] .nt-prev>b{color:#33363C;font-size:${nx(32)}px;font-weight:900;font-variant-numeric:tabular-nums}
+.screen[data-page="club-notify"] .nt-prev>span{flex:1;color:#6B6B6B;font-size:${nx(22)}px;line-height:1.45}
+.screen[data-page="club-notify"] .nt-prev.err{justify-content:space-between}
+.screen[data-page="club-notify"] .nt-inline{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:${nx(24)}px;min-height:${nx(88)}px;padding:${nx(16)}px ${nx(24)}px;box-sizing:border-box;border-radius:${nx(24)}px;background:rgba(37,99,235,.10);color:#000}
+.screen[data-page="club-notify"] .nt-inline i{flex:none;width:${nx(48)}px;height:${nx(48)}px;display:flex;align-items:center;justify-content:center;color:#2563EB}
+.screen[data-page="club-notify"] .nt-inline b{display:block;font-size:${nx(28)}px;font-weight:600}
+.screen[data-page="club-notify"] .nt-inline span{display:block;margin-top:${nx(8)}px;color:#404040;font-size:${nx(22)}px;font-weight:400}
+.screen[data-page="club-notify"] .nt-link{flex:none;border:0;background:transparent;color:#33363C;font-size:${nx(22)}px;font-weight:700;cursor:pointer}
+.screen[data-page="club-notify"] .nt-val{flex:none;color:#6B6B6B;font-size:${nx(24)}px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.screen[data-page="club-notify"] .nt-val.pri{color:#000}
+.screen[data-page="club-notify"] .nt-val.ok{color:#0B7A57}
+.screen[data-page="club-notify"] .nt-val.bad{color:#D0323B}
+.screen[data-page="club-notify"] .nt-retry{margin-top:${nx(24)}px}
+.screen[data-page="club-notify"] .nt-send{margin:${nx(40)}px ${nx(32)}px 0}
+.screen[data-page="club-notify"] .nt-btn{width:100%;min-height:${nx(88)}px;border:0;border-radius:${nx(24)}px;cursor:pointer}
+.screen[data-page="club-notify"] .nt-btn.sec{background:#EEEEEE;color:#000;font-size:${nx(24)}px;font-weight:600}
+.screen[data-page="club-notify"] .nt-btn.pri{background:#000;color:#fff;font-size:${nx(28)}px;font-weight:700}
+.screen[data-page="club-notify"] .nt-btn.sm{font-size:${nx(24)}px}
+.screen[data-page="club-notify"] .nt-sk{padding:${nx(24)}px ${nx(32)}px}
+.screen[data-page="club-notify"] .nt-sk i{display:block;height:${nx(72)}px;margin-bottom:${nx(16)}px;border-radius:${nx(16)}px;background:#ECEFF3}
+.screen[data-page="club-notify"] .state-box,.screen[data-page="club-notify"] .state-box b{color:#000}
+.screen[data-page="club-notify"] .state-box p{color:#404040}
+.screen[data-page="club-notify"] .btn.primary{background:#000;color:#fff}
+`;
+  document.head.appendChild(ntCss);
+  const NT_AUD = [
+    { v: 'ALL_MEMBERS', l: '全部成员', ev: false, n: 26 },
+    { v: 'ADMINS', l: '管理员', ev: false, n: 2 },
+    { v: 'REGISTERED', l: '本场已报名', ev: true, n: 6 },
+    { v: 'WAITLIST', l: '本场候补', ev: true, n: 0 },
+    { v: 'NO_SHOW', l: '本场未到场', ev: true, n: 1 },
+    { v: 'INACTIVE', l: '近 90 天未活跃', ev: false, n: 9 },
+  ];
+  const NT_FILL = { title: '周五集合点改到老码头东门', content: '本周五 19:30 老码头东门集合，记得带充电宝和一件外套，江边风大。' };
+  function ntMode(state) {
+    const base = { event: false, lock: false, sel: 'ALL_MEMBERS', preview: 'idle', camp: '', fill: false, field: false, sending: false, refreshing: false };
+    const map = {
+      event: { event: true, sel: 'REGISTERED' },
+      'event-locked': { event: true, lock: true },
+      preview: { preview: 'ready', fill: true },
+      'preview-empty': { event: true, sel: 'WAITLIST', preview: 'empty', fill: true },
+      'preview-error': { preview: 'error', fill: true },
+      'preview-loading': { preview: 'loading', fill: true },
+      'field-error': { field: true },
+      delivered: { preview: 'ready', camp: 'done', fill: true },
+      partial: { preview: 'ready', camp: 'partial', fill: true },
+      processing: { preview: 'ready', camp: 'processing', fill: true },
+      sending: { preview: 'ready', fill: true, sending: true },
+      refreshing: { preview: 'ready', camp: 'done', fill: true, refreshing: true },
+    };
+    return Object.assign(base, map[state] || {});
+  }
   P.page({
     id: 'club-notify', title: '群发通知', area: '俱乐部', route: '/pages/club/notify/index',
-    states: ['normal', 'previewed', 'sending', 'delivered', 'partial-failed', 'loading', 'error', 'offline', 'no-permission'],
-    
-    nav: { title: '' },
-    render: ({ state, params }) => {
-      const ev = !!(params && params.activityId);
-      const head = A.pageTitle('群发通知', ev ? '外滩夜行档案 · 12月12日 19:30 场' : '');
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'no-permission') return head + box('lock', '当前身份不能发通知', '', '<button class="btn primary" data-back>返回</button>');
-      if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重试', label: '重新加载' });
-      if (state === 'error') return head + ui.error({ title: '通知工具暂时不可用', detail: '服务暂时不可用', label: '重新加载' });
-      const filled = state !== 'normal';
-      return `${head}<div class="group-title" style="margin-top:4px">选择受众</div><div class="clubs-a-aud">${AUD.map(([k, t, evOnly], i) => `<button class="${i === 0 ? 'on' : ''}" data-ca="aud" data-i="${i}"${evOnly && !ev ? ' disabled title="仅在场次通知里可选"' : ''}>${t}</button>`).join('')}</div>
-        ${ev ? '' : '<div class="group-foot" style="margin-top:2px">「本场」三类受众只在场次工具里发通知时可选</div>'}
-        <div class="group-title">内容</div>
-        <div class="field" data-fbox="title"><label>标题</label><input data-f="title" maxlength="90" placeholder="例如：周六集合提醒" value="${filled ? '周五集合点改到老码头东门' : ''}"><div class="hint"><span data-ferr="title"></span><span data-cnt="title">${filled ? 12 : 0}/80</span></div></div>
-        <div class="field" data-fbox="content"><label>内容</label><textarea data-f="content" maxlength="1100" placeholder="写清集合时间、地点与需要准备的物品">${filled ? '本周五 19:30 老码头东门集合，记得带充电宝和一件外套，江边风大。' : ''}</textarea><div class="hint"><span data-ferr="content"></span><span data-cnt="content">${filled ? 32 : 0}/1000</span></div></div>
-        <div class="pad" style="margin-bottom:6px"><button class="btn secondary" data-ca="preview">预览受众</button></div><div data-preview>${filled ? previewHtml(26) : ''}</div>
-        <div data-deliv>${['delivered', 'partial-failed', 'sending'].includes(state) ? '' : ''}</div>
-        <div class="clubs-a-bottom"><button class="btn primary" data-ca="send" aria-disabled="${filled ? 'false' : 'true'}">发送站内通知</button><div class="tiny faint" style="text-align:center;margin-top:8px">站内通知会出现在成员的消息中心；不会发微信订阅消息</div></div>`;
+    states: ['normal', 'event', 'event-locked', 'preview', 'preview-empty', 'preview-error', 'preview-loading', 'field-error', 'delivered', 'partial', 'processing', 'sending', 'refreshing', 'loading', 'missing-param', 'no-permission', 'error', 'network-error'],
+    nav: { title: '', left: `<button class="glass-btn plain" aria-label="返回" data-back>${P.icon('back', 21)}</button>` },
+    large: false,
+    render: ({ state }) => {
+      const head = A.pageTitle('群发通知');
+      if (state === 'loading') return head + `<div class="nt-sk" role="status">${'<i></i>'.repeat(4)}</div>`;
+      if (state === 'missing-param') return head + ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'no-permission') return head + ui.empty({ icon: 'lock', title: '当前身份不能发通知', action: { label: '返回', on: { back: '' } } });
+      if (state === 'network-error') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
+      if (state === 'error') return head + ui.error({ title: '通知工具暂时不可用', detail: '通知权限暂时不可用', label: '重新加载' });
+      const m = ntMode(state);
+      const rows = NT_AUD.filter((a) => m.event || !a.ev).map((a) => {
+        const locked = m.lock && a.ev;
+        const on = a.v === m.sel;
+        return `<button type="button" class="nt-row${on ? ' on' : ''}${locked ? ' off' : ''}" data-ca="aud" data-v="${a.v}" data-n="${a.n}" aria-pressed="${on ? 'true' : 'false'}"><span class="nt-tx"><b>${esc(a.l)}</b>${locked ? '<span>当前角色没有本场通知权限</span>' : ''}</span><span class="nt-count">${a.n} 人</span><span class="nt-pick">${on ? '已选' : '选择'}</span></button>`;
+      }).join('');
+      const title = m.fill ? NT_FILL.title : '';
+      const content = m.fill ? NT_FILL.content : '';
+      const ferr = (show, text) => show ? `<div class="nt-ferr" data-ferr>${esc(text)}</div>` : '<div class="nt-ferr" data-ferr hidden></div>';
+      let preview = '';
+      if (m.preview === 'error') {
+        preview = `<div class="nt-prev err" data-preview><div class="nt-inline" role="alert"><i aria-hidden="true">${I('info', nx(36))}</i><div><b>受众预览失败</b><span>受众预览不可用</span></div></div><button type="button" class="nt-link" data-ca="preview">重试</button></div>`;
+      } else if (m.preview === 'empty') {
+        preview = `<div class="nt-prev" data-preview><b>0 人</b><span>该分群暂无成员</span></div>`;
+      } else if (m.preview === 'ready') {
+        const n = (NT_AUD.find((a) => a.v === m.sel) || NT_AUD[0]).n;
+        preview = `<div class="nt-prev" data-preview data-ready="1"><b>${n} 人</b></div>`;
+      } else preview = '<div data-preview hidden></div>';
+      const selN = (NT_AUD.find((a) => a.v === m.sel) || NT_AUD[0]).n;
+      const camp = ntCamp(m.camp, selN);
+      const campHtml = camp ? `<div class="nt-sec" data-camp><div class="nt-head"><b class="nt-h">投递状态</b><button type="button" class="nt-link" data-ca="refresh">${m.refreshing ? '刷新中…' : '刷新'}</button></div><div class="nt-card">${[
+        ['状态', camp.status, ''],
+        ['总人数', String(camp.total), 'pri'],
+        ['已送达站内', String(camp.success), 'ok'],
+        ['待投递', String(camp.pending), '', camp.processing ? '投递中' : ''],
+        ['失败', String(camp.failed), camp.failed ? 'bad' : ''],
+      ].map(([l, v, k, d]) => `<div class="nt-row" style="cursor:default"><span class="nt-tx"><b>${l}</b>${d ? `<span>${d}</span>` : ''}</span><span class="nt-val${k ? ' ' + k : ''}">${v}</span></div>`).join('')}</div>${camp.failed > 0 ? `<div class="nt-retry"><button type="button" class="nt-btn pri sm" data-ca="retry">只重试失败项</button></div>` : ''}</div>` : '';
+      return `${head}<div class="nt-sec"><b class="nt-h">选择受众</b><div class="nt-card">${rows}</div></div>
+        <div class="nt-sec"><b class="nt-h">内容</b><div class="nt-card nt-form">
+          <label class="nt-lab">标题<span class="nt-req" aria-hidden="true">*</span></label>
+          <input class="nt-in" data-f="title" maxlength="80" placeholder="例如：周六集合提醒" value="${esc(title)}">
+          ${ferr(m.field, '标题需为 1–80 字')}
+          <label class="nt-lab">内容<span class="nt-req" aria-hidden="true">*</span></label>
+          <textarea class="nt-ta" data-f="content" maxlength="1000" placeholder="写清集合时间、地点与需要准备的物品">${esc(content)}</textarea>
+          ${ferr(m.field, '内容需为 1–1000 字')}
+        </div>
+        <div class="nt-pcta"><button type="button" class="nt-btn sec" data-ca="preview">${m.preview === 'loading' ? '正在预览…' : '预览受众'}</button></div>
+        ${preview}</div>${campHtml}
+        <div class="nt-send"><button type="button" class="nt-btn pri" data-ca="send">${m.sending ? '正在投递…' : '发送站内通知'}</button></div>`;
     },
     bind: (root, ctx) => {
-      const ev = !!(ctx.params && ctx.params.activityId);
-      const st = { aud: 0, previewed: ctx.state !== 'normal', previewFail: true };
-      const sendBtn = () => root.querySelector('[data-ca="send"]');
-      const invalidate = () => { st.previewed = false; root.querySelector('[data-preview]').innerHTML = ''; sendBtn().setAttribute('aria-disabled', 'true'); };
-      const validate = () => {
-        const t = root.querySelector('[data-f="title"]').value.trim(); const c = root.querySelector('[data-f="content"]').value.trim();
-        const te = !t || t.length > 80 ? '标题需为 1–80 字' : ''; const ce = !c || c.length > 1000 ? '内容需为 1–1000 字' : '';
-        [['title', te], ['content', ce]].forEach(([f, e]) => { root.querySelector(`[data-fbox="${f}"]`).classList.toggle('err', !!e); root.querySelector(`[data-ferr="${f}"]`).textContent = e; });
+      const terminal = ['loading', 'missing-param', 'no-permission', 'error', 'network-error'].includes(ctx.state);
+      if (terminal) return;
+      const st = { previewed: ntMode(ctx.state).preview === 'ready', camp: !!ntMode(ctx.state).camp };
+      const fields = () => ({ title: (root.querySelector('[data-f="title"]') || {}).value || '', content: (root.querySelector('[data-f="content"]') || {}).value || '' });
+      const showErr = (titleErr, contentErr) => {
+        const boxes = root.querySelectorAll('[data-ferr]');
+        if (boxes[0]) { boxes[0].hidden = !titleErr; boxes[0].textContent = titleErr || ''; }
+        if (boxes[1]) { boxes[1].hidden = !contentErr; boxes[1].textContent = contentErr || ''; }
+      };
+      const valid = () => {
+        const f = fields();
+        const te = !f.title.trim() || f.title.trim().length > 80 ? '标题需为 1–80 字' : '';
+        const ce = !f.content.trim() || f.content.trim().length > 1000 ? '内容需为 1–1000 字' : '';
+        showErr(te, ce);
         return !te && !ce;
       };
-      const deliver = (fail) => {
-        const total = AUD[st.aud][3]; const d = root.querySelector('[data-deliv]');
-        sendBtn().setAttribute('aria-disabled', 'true');
-        let done = 0; const bad = fail ? 3 : 0;
-        const draw = (status) => { d.innerHTML = `<div class="group-title">投递状态</div><div class="clubs-a-status" style="padding:12px 16px"><div class="kv"><span>状态</span><b>${status}</b></div><div class="kv"><span>总人数</span><b>${total} 人</b></div></div><div class="clubs-a-bar"><i style="width:${total ? Math.round((done / total) * 100) : 100}%"></i></div><div class="clubs-a-deliv"><div><b>${done}</b><span>已送达站内</span></div><div><b>${Math.max(0, total - done - (status === '投递中' ? 0 : bad))}</b><span>待投递</span></div><div><b style="color:${bad && status !== '投递中' ? '#FF6961' : 'inherit'}">${status === '投递中' ? 0 : bad}</b><span>失败</span></div></div>${bad && status !== '投递中' ? '<div class="pad"><button class="btn secondary" data-ca="retry-failed">只重试失败项</button></div>' : ''}`; };
-        draw('投递中');
-        const h = setInterval(() => { done = Math.min(total - bad, done + Math.ceil(total / 6)); draw(done >= total - bad ? (bad ? '部分失败' : '已送达') : '投递中'); if (done >= total - bad) { clearInterval(h); if (!bad) P.toast('已送达 ' + total + ' 人'); } }, 350);
-        if (!total) draw('已送达');
+      const clearPreview = () => {
+        st.previewed = false;
+        const p = root.querySelector('[data-preview]');
+        if (p) { p.hidden = true; p.innerHTML = ''; p.removeAttribute('data-ready'); }
+      };
+      const drawPreview = (n) => {
+        const p = root.querySelector('[data-preview]');
+        if (!p) return;
+        p.hidden = false;
+        p.className = 'nt-prev';
+        if (!n) { p.innerHTML = '<b>0 人</b><span>该分群暂无成员</span>'; p.removeAttribute('data-ready'); st.previewed = false; return; }
+        p.innerHTML = `<b>${n} 人</b>`;
+        p.setAttribute('data-ready', '1');
+        st.previewed = true;
       };
       A.mount(root, null, {}, () => '', {
-        aud: (el) => { root.querySelectorAll('.clubs-a-aud button').forEach((b) => b.classList.toggle('on', b === el)); st.aud = +el.dataset.i; invalidate(); },
-        preview: (el) => {
-          if (!validate()) return;
-          const p = root.querySelector('[data-preview]'); p.innerHTML = '<div class="sk" style="height:56px;margin:0 16px 10px"></div>';
-          A.busy(el, 700, () => {
-            if (st.previewFail && ctx.state === 'normal' && st.aud === 5) { st.previewFail = false; p.innerHTML = A.inlineErr('受众预览失败', '受众预览不可用', '重试', 'data-ca="preview"'); return; }
-            const n = AUD[st.aud][3]; p.innerHTML = previewHtml(n, AUD[st.aud][1]); st.previewed = n > 0; sendBtn().setAttribute('aria-disabled', String(!st.previewed));
+        aud: (el) => {
+          if (el.classList.contains('off') || st.sending) return;
+          root.querySelectorAll('.nt-row[data-ca="aud"]').forEach((b) => {
+            const on = b === el;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            const pick = b.querySelector('.nt-pick');
+            if (pick) pick.textContent = on ? '已选' : '选择';
           });
+          clearPreview();
+        },
+        preview: (el) => {
+          if (!valid() || el.textContent === '正在预览…' || st.sending) return;
+          const row = root.querySelector('.nt-row.on');
+          const n = row ? Number(row.dataset.n) : 0;
+          const label = el.textContent;
+          el.textContent = '正在预览…';
+          A.busy(el, 500, () => { el.textContent = el.classList.contains('nt-link') ? '重试' : (label === '正在预览…' ? '预览受众' : label); drawPreview(n); });
         },
         send: (el) => {
-          if (!st.previewed) { if (validate()) P.toast('先预览受众，确认发给多少人'); return; }
-          A.confirm({ title: '发送给 ' + AUD[st.aud][3] + ' 人？', msg: '发出后不能撤回', ok: '发送' }, () => deliver(ctx.state === 'partial-failed'));
+          if (!valid() || st.sending) return;
+          if (!st.previewed) { const p = root.querySelector('[data-ca="preview"]'); if (p) p.click(); return; }
+          st.sending = true;
+          el.textContent = '正在投递…';
+          A.later(700, () => {
+            if (!document.body.contains(root)) return;
+            st.sending = false; st.camp = true; el.textContent = '发送站内通知';
+            const n = Number((root.querySelector('.nt-row.on') || {}).dataset.n || 0);
+            const html = ntCampHtml('done', n, false);
+            const old = root.querySelector('[data-camp]');
+            if (old) old.outerHTML = html; else root.querySelector('.nt-send').insertAdjacentHTML('beforebegin', html);
+            P.toast('站内通知已发送');
+          });
         },
-        'retry-failed': (el) => A.busy(el, 900, () => { const d = root.querySelector('[data-deliv]'); d.querySelector('.clubs-a-deliv div:nth-child(3) b').textContent = '0'; d.querySelector('.clubs-a-deliv div:nth-child(3) b').style.color = ''; d.querySelector('.clubs-a-deliv div:first-child b').textContent = String(AUD[st.aud][3]); d.querySelector('.kv b').textContent = '已送达'; d.querySelector('.clubs-a-bar i').style.width = '100%'; el.parentNode.remove(); P.toast('失败项已重新送达'); }),
-      }, (t) => { const f = t.dataset.f; const c = root.querySelector(`[data-cnt="${f}"]`); if (c) c.textContent = t.value.length + (f === 'title' ? '/80' : '/1000'); root.querySelector(`[data-fbox="${f}"]`).classList.remove('err'); root.querySelector(`[data-ferr="${f}"]`).textContent = ''; invalidate(); });
-      if (ctx.state === 'sending' || ctx.state === 'delivered' || ctx.state === 'partial-failed') deliver(ctx.state === 'partial-failed');
-      if (!ev) root.querySelectorAll('.clubs-a-aud button[disabled]').forEach((b) => b.addEventListener('click', () => P.toast('仅在场次通知里可选')));
+        retry: (el) => A.busy(el, 700, () => {
+          const vals = root.querySelectorAll('[data-camp] .nt-val');
+          if (vals[0]) vals[0].textContent = '已投递完成';
+          if (vals[1] && vals[2]) { vals[2].textContent = vals[1].textContent; vals[2].className = 'nt-val ok'; }
+          if (vals[3]) vals[3].textContent = '0';
+          if (vals[4]) { vals[4].textContent = '0'; vals[4].className = 'nt-val'; }
+          if (el.parentNode) el.parentNode.remove();
+          P.toast('失败项已重试');
+        }),
+        refresh: (el) => {
+          if (el.dataset.busy) return;
+          el.dataset.busy = '1';
+          el.textContent = '刷新中…';
+          A.later(600, () => { if (document.body.contains(el)) { el.textContent = '刷新'; delete el.dataset.busy; } P.toast('投递状态已更新'); });
+        },
+      }, (t) => {
+        const boxes = root.querySelectorAll('[data-ferr]');
+        const i = t.dataset.f === 'content' ? 1 : 0;
+        if (boxes[i]) { boxes[i].hidden = true; boxes[i].textContent = ''; }
+        clearPreview();
+      });
       const bar = root.querySelector('.nav');
       if (bar) bar.addEventListener('click', (e) => {
-        if (!e.target.closest('[data-back], [aria-label="返回"]')) return;
-        const title = (root.querySelector('[data-f="title"]') || {}).value || '';
-        const content = (root.querySelector('[data-f="content"]') || {}).value || '';
-        if (!(title.trim() || content.trim()) || ['sending', 'delivered', 'partial-failed'].includes(ctx.state)) return;
+        if (!e.target.closest('[data-back]')) return;
+        const f = fields();
+        if (!(f.title.trim() || f.content.trim()) || st.camp) return;
         e.stopPropagation(); e.preventDefault();
-        A.confirm({ title: '放弃未发送的通知？', msg: '已填写的标题和正文不会保留。', ok: '放弃', cancel: '继续编辑', danger: true }, () => P.nav.pop());
+        A.confirm({ title: '放弃未发送的通知？', msg: '已填写的标题和正文不会保留。', ok: '放弃', cancel: '继续编辑' }, () => P.nav.pop());
       }, true);
     },
   });
-  function previewHtml(n, label) {
-    return `<div class="clubs-a-status clubs-a-rise" style="padding:12px 16px">${n ? `<div class="kv"><span>${esc(label || '全部成员')}</span><b>${n} 人</b></div><div class="row">${A.members.slice(0, Math.min(n, 6)).map((m) => `<img class="avatar" src="${m.avatar}" width="26" height="26" alt="" style="margin-right:-6px;border:2px solid var(--elev)">`).join('')}</div>` : '<div class="kv"><span>0 人</span><b>该分群暂无成员</b></div>'}</div>`;
+  function ntCamp(kind, total) {
+    if (kind === 'done') return { status: '已投递完成', total, success: total, pending: 0, failed: 0, processing: false };
+    if (kind === 'partial') return { status: '部分未送达', total, success: Math.max(total - 3, 0), pending: 0, failed: Math.min(3, total), processing: false };
+    if (kind === 'processing') return { status: '投递中', total, success: Math.min(4, total), pending: Math.max(total - 4, 0), failed: 0, processing: true };
+    return null;
   }
+  function ntCampHtml(kind, total, refreshing) {
+    const camp = ntCamp(kind, total);
+    if (!camp) return '';
+    return `<div class="nt-sec" data-camp><div class="nt-head"><b class="nt-h">投递状态</b><button type="button" class="nt-link" data-ca="refresh">${refreshing ? '刷新中…' : '刷新'}</button></div><div class="nt-card">${[
+      ['状态', camp.status, ''],
+      ['总人数', String(camp.total), 'pri'],
+      ['已送达站内', String(camp.success), 'ok'],
+      ['待投递', String(camp.pending), '', camp.processing ? '投递中' : ''],
+      ['失败', String(camp.failed), camp.failed ? 'bad' : ''],
+    ].map(([l, v, k, d]) => `<div class="nt-row" style="cursor:default"><span class="nt-tx"><b>${l}</b>${d ? `<span>${d}</span>` : ''}</span><span class="nt-val${k ? ' ' + k : ''}">${v}</span></div>`).join('')}</div></div>`;
+  }
+
 
   /* =============================== 我的 / 附近俱乐部 (/pages/talent/list 俱乐部分区) =============================== */
   A.clubs.c4 = { id: 'c4', name: '武康路城市相机', type: '内容创作团队', city: '上海', members: 31, joinPolicy: 0, leader: 'Kiki', cover: 'assets/city-camera.jpg', logo: 'assets/city-camera.jpg', intro: '用一卷胶片记住一座城。每周六下午武康路出发。', welcome: '', topics: 2, pending: 0 };
