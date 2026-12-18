@@ -72,7 +72,8 @@ enum L08LiveMap {
             symbol: "text.bubble",
             showsImage: !live.imageURL.isEmpty,
             avatar: "",
-            picture: live.imageURL
+            picture: live.imageURL,
+            authorID: live.authorID
         )
     }
 

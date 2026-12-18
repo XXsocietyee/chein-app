@@ -339,10 +339,13 @@ public struct L08LivePost: Sendable, Equatable, Identifiable {
     public let edited: Bool
     /// Club notice (公告) rather than an ordinary post.
     public let notice: Bool
+    /// Author member id, for block (nil when the server left it out).
+    public let authorID: Int?
 
     public init(id: String, author: String, when: String, text: String, imageURL: String, likes: Int, liked: Bool,
-                pinned: Bool, edited: Bool, notice: Bool) {
+                pinned: Bool, edited: Bool, notice: Bool, authorID: Int? = nil) {
         self.id = id
+        self.authorID = authorID
         self.author = author
         self.when = when
         self.text = text
