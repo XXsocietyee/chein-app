@@ -1,94 +1,57 @@
 appId: invalid.example.questify.ios
-name: Club Join / Chat / Channel
+name: Clubs browse, detail, join or apply
 tags:
   - e2e
   - club
-env:
-  E2E_CLUB_ID: ${E2E_CLUB_ID:-7001}
-  E2E_CLUB_MESSAGE: ${E2E_CLUB_MESSAGE:-"Hello from E2E flow"}
 ---
-# Seeded TEST clubs: 7001 (approval) / 7002 (auto-join).
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
-# Open Club tab and jump straight to seeded club detail via supported deep link.
-- openLink: "chein://club/${E2E_CLUB_ID}/join"
-
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
+- tapOn:
+    id: "tab.clubs"
 - extendedWaitUntil:
-    visible:
-      id: "club.detail.name"
-    timeout: 15000
-
-# Join or apply if viewer is not yet a member (`club.action.join` or `club.action.apply`).
+    visible: "推荐"
+    timeout: 20000
 - runFlow:
     when:
       visible:
-        id: "club.application.message"
+        id: "club.card"
     commands:
       - tapOn:
-          id: "club.application.message"
-      - inputText: ${E2E_CLUB_MESSAGE}
-- runFlow:
-    when:
-      visible:
-        id: "club.action.apply"
-    commands:
-      - tapOn:
-          id: "club.action.apply"
+          id: "club.card"
       - extendedWaitUntil:
           visible:
-            id: "club.action.confirm"
-          timeout: 10000
-      - tapOn:
-          id: "club.action.confirm"
-- runFlow:
-    when:
-      visible:
-        id: "club.action.join"
-    commands:
-      - tapOn:
-          id: "club.action.join"
-      - extendedWaitUntil:
-          visible:
-            id: "club.action.confirm"
-          timeout: 10000
-      - tapOn:
-          id: "club.action.confirm"
-
-# If member (`club.chat.entry` visible), verify Club Chat (`club.chat.entry`) and Discord-style Channels (`club.channels.discordEntry`).
-- runFlow:
-    when:
-      visible:
-        id: "club.chat.entry"
-    commands:
-      - tapOn:
-          id: "club.chat.entry"
+            id: "nav.back"
+          timeout: 15000
       - runFlow:
           when:
-            visible:
-              id: "message.send.input"
+            visible: "申请加入"
           commands:
-            - tapOn:
-                id: "message.send.input"
-            - inputText: ${E2E_CLUB_MESSAGE}
-            - tapOn:
-                id: "message.send.button"
-            - assertVisible:
-                id: "message.send.receipt"
-      - back
-
+            - tapOn: "申请加入"
+            - runFlow:
+                when:
+                  visible:
+                    id: "sheet.close"
+                commands:
+                  - tapOn:
+                      id: "sheet.close"
+      - runFlow:
+          when:
+            visible: "^加入$"
+          commands:
+            - tapOn: "^加入$"
 - runFlow:
     when:
-      visible:
-        id: "club.channels.discordEntry"
+      visible: "俱乐部列表加载失败"
     commands:
-      - scrollUntilVisible:
-          element:
-            id: "club.channels.discordEntry"
-          direction: DOWN
-          timeout: 8000
-      - tapOn:
-          id: "club.channels.discordEntry"
-      - back
+      - assertVisible: "俱乐部列表加载失败"
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: club

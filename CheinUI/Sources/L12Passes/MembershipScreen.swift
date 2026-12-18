@@ -255,7 +255,12 @@ struct MarketMembershipScreen: View {
         return session.plan == "YEAR" ? L12Copy.days365 : L12Copy.days30
     }
 
+    /// Purchases stay off in this release. The price pill is replaced by the closed line so the
+    /// entry cannot be read as a checkout.
+    private var purchasesClosed: Bool { feed?.purchasesEnabled == false }
+
     private var buyLabel: CheinCopy {
+        if purchasesClosed { return L12Copy.notOpen }
         if active {
             return session.plan == "YEAR" ? L12Copy.renewYear : L12Copy.renewMonth
         }
@@ -334,6 +339,8 @@ struct MarketMembershipScreen: View {
             .accessibilityAddTraits(session.agreed ? .isSelected : [])
             // .ticketing-a-pill: gold gradient pill, dark ink, scale .96 on press; busy = 处理中… at 70 % opacity
             L12MemberPill(title: busy ? L12Copy.processing.text(lang) : buyLabel.text(lang), busy: busy) { buy() }
+                .accessibilityIdentifier(purchasesClosed ? "market.purchases.off" : "market.membership.buy")
+                .disabled(purchasesClosed)
         }
     }
 

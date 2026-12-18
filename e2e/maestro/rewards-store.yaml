@@ -1,63 +1,54 @@
 appId: invalid.example.questify.ios
-name: Rewards Store (Browse, Pledge & Presentation)
+name: Pass market with purchases closed
 tags:
   - e2e
   - rewards
 ---
-# Assumes signed-in session (run after login.yaml).
+# Payments are off. The membership control must be disabled and must not quote a price.
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
-# Navigate to Passport tab via native tab bar ID.
-- extendedWaitUntil:
-    visible:
-      id: "rootTabBar.tab.player.3"
-    timeout: 15000
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
 - tapOn:
-    id: "rootTabBar.tab.player.3"
-
-# Scroll down Passport (`AccountView` hosts `AccountCollectionAccountLinks` -> `rewards.open`) and open Rewards Store.
+    id: "tab.posts"
+# The pass card sits under the title. Do not require it to be centered.
 - scrollUntilVisible:
     element:
-      id: "rewards.open"
+      id: "posts.pass"
     direction: DOWN
-    timeout: 15000
+    timeout: 20000
+- assertVisible: "通行证暂未开放"
 - tapOn:
-    id: "rewards.open"
-
-# Verify Rewards view renders (`rewards.row.<id>` or empty/unavailable state).
+    id: "posts.pass"
+# "通行证" is inside the feed row we just tapped. Wait for the market page.
+- extendedWaitUntil:
+    visible: "礼品|登录后查看可购买的通行证和你的订单"
+    timeout: 20000
 - runFlow:
     when:
       visible:
-        id: "rewards.pledge.read"
+        id: "market.membership"
     commands:
       - tapOn:
-          id: "rewards.pledge.read"
-
-- runFlow:
-    when:
-      visible:
-        id: "rewards.row\\..*"
-    commands:
-      - tapOn:
-          id: "rewards.row\\..*"
+          id: "market.membership"
+      # The feed row already says 通行证暂未开放. The detail page can fail to load
+      # (no platform-pass reader) and still must not offer a purchase.
+      - extendedWaitUntil:
+          visible: "加载失败|通行证暂未开放"
+          timeout: 20000
       - runFlow:
           when:
             visible:
-              id: "rewards.present"
+              id: "market.purchases.off"
           commands:
-            - tapOn:
-                id: "rewards.present"
-            - assertVisible:
-                id: "rewards.presentation"
-            - tapOn:
-                id: "rewards.close"
-      - runFlow:
-          when:
-            visible:
-              id: "rewards.pledge.confirm"
-          commands:
-            - assertVisible:
-                id: "rewards.pledge.catalog"
+            - assertVisible: "通行证暂未开放"
+      - assertNotVisible: "开通通行证"
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: rewards-store

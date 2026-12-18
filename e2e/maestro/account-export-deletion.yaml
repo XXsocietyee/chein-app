@@ -1,65 +1,116 @@
 appId: invalid.example.questify.ios
-name: Account Export / Deletion (Roam Export, NPC Chat Data, Account Cancellation)
+name: Settings, export entry, deletion entry, logout
 tags:
   - e2e
   - account
-  - export
-  - deletion
 ---
-# Covers Roam exploration export (`roam.export.screen`), NPC chat data (`npcData.screen`),
-# and account cancellation (`compliance.open.cancellation`, non-destructive precheck check).
-# Signed-out run uses `welcome.more` -> `welcome.settings`; signed-in runs can also reach
-# Settings via `rootTabBar.tab.player.3` -> `account.settings`.
-# Known TEST backend gap (docs/release/workflows.md B5):
-# - Account deregistration / cancellation API returns UNAVAILABLE on TEST.
+# Language is switched and restored. Deletion is opened and not confirmed. Logout is last.
 - launchApp:
-    clearState: true
-    clearKeychain: true
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
+- tapOn:
+    id: "dock.avatar"
+- tapOn:
+    id: "me.settings"
 - extendedWaitUntil:
-    visible:
-      id: "welcome.more"
+    visible: "设置"
     timeout: 15000
-- tapOn:
-    id: "welcome.more"
+- scrollUntilVisible:
+    element: "语言"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn: "语言"
 - extendedWaitUntil:
-    visible:
-      id: "welcome.settings"
-    timeout: 5000
+    visible: "English"
+    timeout: 8000
+- tapOn: "English"
+# Switching language rebuilds the list at the top. The row sits in 通用.
+- scrollUntilVisible:
+    element: "Language"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+- tapOn: "Language"
+- tapOn: "简体中文"
+- extendedWaitUntil:
+    visible: "设置"
+    timeout: 8000
+# The language switch rebuilds the list at the top. 隐私与定位 is the next section down.
+- scrollUntilVisible:
+    element: "隐私与定位"
+    direction: DOWN
+    timeout: 15000
+    centerElement: true
+- tapOn: "隐私与定位"
+- extendedWaitUntil:
+    visible: "查看《用户隐私保护指引》"
+    timeout: 8000
 - tapOn:
-    id: "welcome.settings"
-
-# 1. Account deletion / cancellation compliance entry (`compliance.open.cancellation`).
+    id: "sheet.close"
+- scrollUntilVisible:
+    element: "活动提醒"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+- assertVisible: "活动提醒"
+- scrollUntilVisible:
+    element: "AI 对话记录"
+    direction: UP
+    timeout: 12000
+    centerElement: true
+- tapOn: "AI 对话记录"
+- extendedWaitUntil:
+    visible: "导出对话记录"
+    timeout: 8000
+- tapOn:
+    id: "sheet.close"
+# The row is the second-to-last cell, so it cannot be centered.
+- scrollUntilVisible:
+    element: "账号注销"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "账号注销"
+- extendedWaitUntil:
+    visible: "确认申请注销|登录后查看账号注销条件|我已阅读并理解注销后果"
+    timeout: 15000
+# The button is pinned to the bottom of the page, so it cannot be centered.
+- scrollUntilVisible:
+    element: "确认申请注销"
+    direction: DOWN
+    timeout: 15000
+- runFlow:
+    when:
+      visible: "确认申请注销"
+    commands:
+      - tapOn: "确认申请注销"
+      - runFlow:
+          when:
+            visible: "确认注销账号？"
+          commands:
+            - tapOn: "取消"
+- tapOn:
+    id: "nav.back"
 - scrollUntilVisible:
     element:
-      id: "compliance.open.cancellation"
+      id: "settings.signOut"
     direction: DOWN
-    timeout: 10000
+    timeout: 20000
 - tapOn:
-    id: "compliance.open.cancellation"
+    id: "settings.signOut"
 - extendedWaitUntil:
-    visible:
-      id: "compliance.serverStatus"
-    timeout: 10000
-- assertNotVisible:
-    id: "compliance.error"
-- back
-
-# 2. NPC chat data export/delete screen (`npcData.open`).
-- scrollUntilVisible:
-    element:
-      id: "npcData.open"
-    direction: DOWN
-    timeout: 10000
-- tapOn:
-    id: "npcData.open"
+    visible: "退出登录"
+    timeout: 8000
+- tapOn: "退出登录"
 - extendedWaitUntil:
-    visible:
-      id: "npcData.screen"
+    visible: "已退出"
     timeout: 10000
-- back
-
-# 3. Roam data export entry (`roam.export.open` in RoamPassportToolsViews.swift:65 and
-#    `roamSub.w208.history.tool.export` in RoamSubpageParityViews.swift:130) requires a signed-in session.
+- takeScreenshot: account-export-deletion

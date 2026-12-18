@@ -10,10 +10,18 @@ import SwiftUI
     @ObservedObject var session: AppSession
     @Environment(\.scenePhase) private var personalShareScenePhase
     @State private var pastFirstFrame = false
+    @State private var reachability = NetworkReachability()
 
     func body(content: Content) -> some View {
         chain4(chain3(chain2(chain1(content))))
+            .offlineCapsule(reachability)
             .onAppear {
+                reachability.start()
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--e2e-force-offline") {
+                    reachability.setSimulatedOffline(true)
+                }
+                #endif
                 session.setPrivateHomePresentationActive(true)
                 session.setOwnerDraftPresentationActive(true)
                 session.setWorkshopOwnedPresentationActive(true)

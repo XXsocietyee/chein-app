@@ -1,94 +1,65 @@
 appId: invalid.example.questify.ios
-name: Discover -> Activity Sign-Up
+name: Activity list and sign-up
 tags:
   - e2e
   - discover
-  - registration
-env:
-  E2E_ACTIVITY_QUERY: ${E2E_ACTIVITY_QUERY:-992031}
-  E2E_ACTIVITY_ID: ${E2E_ACTIVITY_ID:-992031}
 ---
-# Assumes player session already signed in (run after login.yaml).
+# Opens the official activity list. Sign-up is optional when the TEST list is empty.
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
-# Verify Home feed renders discovery entry points, then open Global Search.
-- extendedWaitUntil:
-    visible:
-      id: "homeIndex.hero.searchEntry"
-    timeout: 15000
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
+- scrollUntilVisible:
+    element:
+      id: "home.menu.activity-list"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
 - tapOn:
-    id: "homeIndex.hero.searchEntry"
-
-# Search for seeded TEST activity (default 992031).
+    id: "home.menu.activity-list"
 - extendedWaitUntil:
-    visible:
-      id: "searchMap.keyword"
-    timeout: 10000
-- tapOn:
-    id: "searchMap.keyword"
-- inputText: ${E2E_ACTIVITY_QUERY}
-- tapOn:
-    id: "searchMap.submit"
-
-# Open the discovered activity result card (`searchMap.result.activity-<id>`).
-- extendedWaitUntil:
-    visible:
-      id: "searchMap.result.activity-${E2E_ACTIVITY_ID}"
-    timeout: 15000
-- tapOn:
-    id: "searchMap.result.activity-${E2E_ACTIVITY_ID}"
-
-# Wait for ActivityDetailView to load.
-- extendedWaitUntil:
-    visible:
-      id: "activity.detail.content"
-    timeout: 15000
-- assertNotVisible:
-    id: "activity.detail.error"
-
-# If player already holds a registration (e.g., 9004 holds reg 75 / action is primaryAction),
-# otherwise open registration sheet via activity.openRegistration.
+    visible: "官方活动"
+    timeout: 20000
+# The reviewed composition does not select a public official-event source, so this
+# GET is refused (notConfigured) and the list shows the failure card. That card is
+# a known gap: assert it, and only walk sign-up when the list actually loads.
 - runFlow:
     when:
-      visible:
-        id: "activity.openRegistration"
+      visible: "活动列表没能打开"
     commands:
-      - tapOn:
-          id: "activity.openRegistration"
-      - extendedWaitUntil:
-          visible:
-            id: "registration.form.sheet"
-          timeout: 10000
-      - scrollUntilVisible:
-          element:
-            id: "registration.form.consent"
-          direction: DOWN
-          timeout: 10000
-      - tapOn:
-          id: "registration.form.consent"
-      - scrollUntilVisible:
-          element:
-            id: "registration.form.review"
-          direction: DOWN
-          timeout: 10000
-      - tapOn:
-          id: "registration.form.review"
-      # Known TEST backend gap (docs/release/workflows.md / E2E-20261113b.md):
-      # - api/registration/payment-readiness is blocked/unready on TEST where payment-readiness fails.
+      - assertVisible: "重试"
+- runFlow:
+    when:
+      notVisible: "活动列表没能打开"
+    commands:
       - runFlow:
           when:
             visible:
-              id: "registration.form.confirm"
+              id: "activity.card"
           commands:
             - tapOn:
-                id: "registration.form.confirm"
-      - runFlow:
-          when:
-            visible:
-              id: "registration.form.close"
-          commands:
-            - tapOn:
-                id: "registration.form.close"
+                id: "activity.card"
+            - extendedWaitUntil:
+                visible:
+                  id: "nav.back"
+                timeout: 15000
+            - runFlow:
+                when:
+                  visible:
+                    id: "activity.signup"
+                commands:
+                  - tapOn:
+                      id: "activity.signup"
+                  - extendedWaitUntil:
+                      visible: "已报名"
+                      timeout: 8000
+                      optional: true
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: discover-activity-signup

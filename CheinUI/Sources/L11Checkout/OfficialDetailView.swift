@@ -641,6 +641,7 @@ struct OfficialDetailView: View {
                         store.pulse(.success)
                     }
                 }
+                .accessibilityIdentifier("activity.signup")
             }
         }
         .padding(.horizontal, CheinSpace.side)

@@ -12,6 +12,10 @@ import QuestifyCore
     private(set) var lastConnectedAt: Date? = Date()
     private(set) var stillOfflineAfterRecheck = false
     @ObservationIgnored private var monitor: NWPathMonitor?
+    #if DEBUG
+    /// `--e2e-force-offline` keeps the banner up on a simulator that still has a network path.
+    private var simulateOffline = false
+    #endif
 
     func start() {
         guard monitor == nil else { return }
@@ -19,7 +23,14 @@ import QuestifyCore
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status != .unsatisfied
             Task { @MainActor [weak self] in
-                self?.applyConnectivity(online: online)
+                guard let self else { return }
+                #if DEBUG
+                if self.simulateOffline {
+                    self.applyConnectivity(online: false)
+                    return
+                }
+                #endif
+                self.applyConnectivity(online: online)
             }
         }
         monitor.start(queue: DispatchQueue(label: "chein.reachability"))
@@ -53,6 +64,7 @@ import QuestifyCore
 
     #if DEBUG
     func setSimulatedOffline(_ offline: Bool) {
+        simulateOffline = offline
         applyConnectivity(online: !offline)
     }
     #endif

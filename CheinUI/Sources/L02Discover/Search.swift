@@ -112,6 +112,7 @@ struct L02Search: View {
                     .submitLabel(.search)
                     .onSubmit { go(query) }
                     .accessibilityLabel(Text(L02Copy.search.l02(lang)))
+                    .accessibilityIdentifier("search.query")
                 if !query.isEmpty {
                     clearButton
                         .transition(.scale.combined(with: .opacity))
@@ -169,6 +170,7 @@ struct L02Search: View {
         .buttonStyle(L02SearchPressStyle())
         .l02Glass()
         .accessibilityLabel(Text(L02Copy.filter.l02(lang)))
+        .accessibilityIdentifier("search.filter")
     }
 
     // MARK: history / keywords
@@ -1299,7 +1301,7 @@ struct L02FilterSheet: View {
                 session.filter = draft
                 session.say(CheinCopy(zh: "已重置筛选", en: "Filters reset"), lang)
             }
-            CheinButton(L02Copy.search.l02(lang)) {
+            CheinButton(L02Copy.search.l02(lang), identifier: "search.apply") {
                 session.filter = draft
                 if map {
                     let shown = L02SRMemo.label(draft, lang)

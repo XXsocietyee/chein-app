@@ -1,77 +1,31 @@
 appId: invalid.example.questify.ios
-name: IM DM + Preview
+name: Channels and message list
 tags:
   - e2e
-  - messaging
   - im
-env:
-  E2E_DM_TEXT: ${E2E_DM_TEXT:-"E2E IM test message"}
 ---
-# Assumes player session already signed in (run after login.yaml).
+# Avatar expands the dock. 频道 opens the message list. No message is sent.
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
-# Navigate to Passport tab via native tab bar ID.
-- extendedWaitUntil:
-    visible:
-      id: "rootTabBar.tab.player.3"
-    timeout: 15000
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
 - tapOn:
-    id: "rootTabBar.tab.player.3"
-
-# Open Messages from Passport quick actions (`passport.action.messages`).
+    id: "dock.avatar"
 - extendedWaitUntil:
     visible:
-      id: "passport.action.messages"
-    timeout: 15000
+      id: "dock.channel"
+    timeout: 8000
 - tapOn:
-    id: "passport.action.messages"
-
-# Wait for MessagingHomeView to load (`messaging.list.scope` / `im.full.startEntry`).
+    id: "dock.channel"
 - extendedWaitUntil:
-    visible:
-      id: "messaging.list.scope"
-    timeout: 15000
-
-# Verify or open an existing conversation row (`messaging.conversation.<id>`), else test IM start entry.
-- runFlow:
-    when:
-      visible:
-        id: "messaging.conversation\\..*"
-    commands:
-      - tapOn:
-          id: "messaging.conversation\\..*"
-      - runFlow:
-          when:
-            visible:
-              id: "im.preview\\..*"
-          commands:
-            - assertVisible:
-                id: "im.preview.line\\..*"
-      - runFlow:
-          when:
-            visible:
-              id: "message.send.input"
-          commands:
-            - tapOn:
-                id: "message.send.input"
-            - inputText: ${E2E_DM_TEXT}
-            - tapOn:
-                id: "message.send.button"
-            - extendedWaitUntil:
-                visible:
-                  id: "message.send.receipt"
-                timeout: 10000
-      - back
-
-- runFlow:
-    when:
-      visible:
-        id: "im.full.startEntry"
-    commands:
-      - tapOn:
-          id: "im.full.startEntry"
-      - assertVisible:
-          id: "im.full.start"
+    visible: "消息"
+    timeout: 20000
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: im-dm-preview

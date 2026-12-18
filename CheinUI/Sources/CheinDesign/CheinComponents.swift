@@ -14,6 +14,7 @@ public struct CheinButton: View {
     private let isEnabled: Bool
     private let disabledReason: String?
     private let haptic: CheinHaptic
+    private let identifier: String?
     private let action: () -> Void
     @State private var taps = 0
 
@@ -23,6 +24,7 @@ public struct CheinButton: View {
         enabled: Bool = true,
         disabledReason: String? = nil,
         haptic: CheinHaptic = .medium,
+        identifier: String? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -30,6 +32,7 @@ public struct CheinButton: View {
         self.isEnabled = enabled
         self.disabledReason = disabledReason
         self.haptic = haptic
+        self.identifier = identifier
         self.action = action
     }
 
@@ -46,6 +49,7 @@ public struct CheinButton: View {
             .buttonStyle(CheinButtonPressStyle(kind: kind))
             .disabled(!isEnabled)
             .cheinHaptic(haptic, trigger: taps)
+            .modifier(CheinOptionalIdentifier(identifier: identifier))
 
             if !isEnabled, let disabledReason, !disabledReason.isEmpty {
                 Text(disabledReason)
@@ -53,6 +57,18 @@ public struct CheinButton: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+    }
+}
+
+private struct CheinOptionalIdentifier: ViewModifier {
+    var identifier: String?
+
+    func body(content: Content) -> some View {
+        if let identifier, !identifier.isEmpty {
+            content.accessibilityIdentifier(identifier)
+        } else {
+            content
         }
     }
 }
@@ -93,6 +109,7 @@ public struct CheinBackButton: View {
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
+        .accessibilityIdentifier("nav.back")
         .cheinHaptic(.selection, trigger: taps)
     }
 }

@@ -1,37 +1,38 @@
 appId: invalid.example.questify.ios
-name: Offline Banner (OfflineCapsule NWPathMonitor State)
+name: Offline capsule
 tags:
   - e2e
   - offline
-env:
-  E2E_EXPECT_OFFLINE: ${E2E_EXPECT_OFFLINE:-"0"}
 ---
-# `OfflineCapsule` (`App/OfflineCapsule.swift`, id `"offline.capsule"`) observes system NWPathMonitor.
-# On iOS Simulator, NWPathMonitor follows host macOS network reachability (no in-app simulator offline toggle).
-# - Default sequential run (`E2E_EXPECT_OFFLINE=0`): verifies banner stays hidden while online.
-# - Offline verification run (`E2E_EXPECT_OFFLINE=1` while host network / NLC is dropped): verifies `offline.capsule` renders.
+# Online first, then one launch with --e2e-force-offline. The Mac network stays up.
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
+- assertNotVisible:
+    id: "offline.capsule"
+- takeScreenshot: offline-online
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--uitesting-reset-language": "YES"
+      "--e2e-force-offline": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
 - extendedWaitUntil:
     visible:
-      id: "homeIndex.hero.searchEntry"
+      id: "offline.capsule"
     timeout: 15000
-
-- runFlow:
-    when:
-      true: ${E2E_EXPECT_OFFLINE == "1"}
-    commands:
-      - extendedWaitUntil:
-          visible:
-            id: "offline.capsule"
-          timeout: 10000
-
-- runFlow:
-    when:
-      true: ${E2E_EXPECT_OFFLINE != "1"}
-    commands:
-      - assertNotVisible:
-          id: "offline.capsule"
+- takeScreenshot: offline-banner

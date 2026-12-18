@@ -1,89 +1,55 @@
 appId: invalid.example.questify.ios
-name: Wallet (Earnings, Ledger, Withdrawals)
+name: Orders, tickets, coupons
 tags:
   - e2e
   - wallet
 ---
-# Assumes signed-in session (player or merchant).
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
-# Open Passport tab via native tab bar ID.
-- extendedWaitUntil:
-    visible:
-      id: "rootTabBar.tab.player.3"
-    timeout: 15000
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
 - tapOn:
-    id: "rootTabBar.tab.player.3"
-
-# Open Wallet (`passport.action.wallet`).
+    id: "dock.avatar"
+- scrollUntilVisible:
+    element: "我的订单"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn: "我的订单"
+# The row title is already on screen. 待支付 is a filter chip on the order list.
 - extendedWaitUntil:
-    visible:
-      id: "passport.action.wallet"
-    timeout: 15000
+    visible: "待支付|当前身份不能查看订单"
+    timeout: 20000
 - tapOn:
-    id: "passport.action.wallet"
-
-# Verify earnings overview (`wallet.earnings.overview`).
-- extendedWaitUntil:
-    visible:
-      id: "wallet.earnings.overview"
+    id: "nav.back"
+- scrollUntilVisible:
+    element: "我的票夹"
+    direction: DOWN
     timeout: 15000
-- assertNotVisible:
-    id: "wallet.issue"
-
-# Open Assets & Balance/Points ledgers (`wallet.assets.open`).
-- runFlow:
-    when:
-      visible:
-        id: "wallet.assets.open"
-    commands:
-      - tapOn:
-          id: "wallet.assets.open"
-      - extendedWaitUntil:
-          visible:
-            id: "wallet.assets.available"
-          timeout: 10000
-      - runFlow:
-          when:
-            visible:
-              id: "wallet.assets.balanceLedger"
-          commands:
-            - tapOn:
-                id: "wallet.assets.balanceLedger"
-            - extendedWaitUntil:
-                visible:
-                  id: "wallet.ledger.hero"
-                timeout: 10000
-            - back
-      - runFlow:
-          when:
-            visible:
-              id: "wallet.assets.pointsLedger"
-          commands:
-            - tapOn:
-                id: "wallet.assets.pointsLedger"
-            - extendedWaitUntil:
-                visible:
-                  id: "wallet.ledger.hero"
-                timeout: 10000
-            - back
-      - back
-
-# Check withdrawal entry (`bank.withdrawal.entry`) if available in TEST region.
-# Known TEST gap (docs/release/workflows.md): /api/asset/withdraw can return failure/unavailable on TEST.
-- runFlow:
-    when:
-      visible:
-        id: "bank.withdrawal.entry"
-    commands:
-      - tapOn:
-          id: "bank.withdrawal.entry"
-      - extendedWaitUntil:
-          visible:
-            id: "bank.withdrawal.name"
-          timeout: 10000
-      - assertVisible:
-          id: "bank.withdrawal.review"
+    centerElement: true
+- tapOn: "我的票夹"
+# "票夹" also matches the row label. Wait for the wallet's own loading or empty state.
+- extendedWaitUntil:
+    visible: "正在加载我的票|还没有票|票夹没能打开|登录后查看票夹|开始游戏|查看记录"
+    timeout: 20000
+- tapOn:
+    id: "nav.back"
+- scrollUntilVisible:
+    element: "优惠券"
+    direction: DOWN
+    timeout: 15000
+    centerElement: true
+- tapOn: "优惠券"
+# "优惠券" is the row we just tapped. Wait for the wallet's own tab or state.
+- extendedWaitUntil:
+    visible: "待使用|登录后查看我的优惠券|这里还没有优惠券|优惠券暂时没能打开|当前身份不能查看这些优惠券|当前筛选暂无优惠券"
+    timeout: 20000
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: wallet

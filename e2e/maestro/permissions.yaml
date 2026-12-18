@@ -1,88 +1,65 @@
 appId: invalid.example.questify.ios
-name: Permissions (Usage Consent Launch Gate + Privacy & Notification Settings)
+name: Permissions (usage consent, privacy, notifications)
 tags:
   - e2e
   - permissions
-  - privacy
 ---
-# Pass `--uitesting-usage-consent-pending` alongside `--e2e-test-host` so UsageConsentEnvironment
-# surfaces the real launch consent gate (`UsageConsentGateView`).
+# Forces the launch consent sheet, opens the privacy guide, then checks settings.
 - launchApp:
     clearState: true
     clearKeychain: true
+    stopApp: true
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-      "--uitesting-usage-consent-pending": "1"
-
-# 1. Usage Consent Gate checks.
+      "--uitesting-usage-consent-pending": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
 - extendedWaitUntil:
     visible:
-      id: "authEntry.gate.checkbox"
-    timeout: 15000
-- tapOn:
-    id: "authEntry.gate.details"
+      id: "authEntry.gate.agree"
+    timeout: 20000
 - assertVisible:
-    id: "authEntry.gate.body"
+    id: "authEntry.gate.privacyGuide"
 - tapOn:
     id: "authEntry.gate.privacyGuide"
 - extendedWaitUntil:
     visible:
       id: "usageConsent.legal.close"
-    timeout: 8000
+    timeout: 10000
 - tapOn:
     id: "usageConsent.legal.close"
 - tapOn:
-    id: "authEntry.gate.checkbox"
-- tapOn:
     id: "authEntry.gate.agree"
-
-# 2. Signed-out WelcomeView -> More -> Settings (`welcome.more` -> `welcome.settings`)
-#    exposes Location Privacy, Notification Permission, and Usage Consent Evidence.
-#    (Signed-in sessions can also open Settings via `account.settings` on Passport.)
 - extendedWaitUntil:
     visible:
-      id: "welcome.more"
+      id: "tab.home"
+    timeout: 20000
+- runFlow: subflows/allow-system.yaml
+- tapOn:
+    id: "dock.avatar"
+- extendedWaitUntil:
+    visible:
+      id: "me.settings"
     timeout: 10000
 - tapOn:
-    id: "welcome.more"
-- extendedWaitUntil:
-    visible:
-      id: "welcome.settings"
-    timeout: 5000
-- tapOn:
-    id: "welcome.settings"
-
-# Notification permission screen (`notification.permission.entry`).
+    id: "me.settings"
 - scrollUntilVisible:
-    element:
-      id: "notification.permission.entry"
+    element: "隐私与定位"
     direction: DOWN
-    timeout: 10000
-- tapOn:
-    id: "notification.permission.entry"
+    timeout: 15000
+    centerElement: true
+- tapOn: "隐私与定位"
 - extendedWaitUntil:
-    visible:
-      id: "notification.permission.status"
+    visible: "查看《用户隐私保护指引》"
     timeout: 8000
-- back
-
-# Location & privacy settings (`settings.privacyLocation`).
-- scrollUntilVisible:
-    element:
-      id: "settings.privacyLocation"
-    direction: DOWN
-    timeout: 10000
 - tapOn:
-    id: "settings.privacyLocation"
-- assertVisible:
-    id: "settings.privacyLocation"
-- back
-
-# Usage consent evidence (`settings.usageConsentEvidence`).
+    id: "sheet.close"
 - scrollUntilVisible:
-    element:
-      id: "settings.usageConsentEvidence"
+    element: "活动提醒"
     direction: DOWN
-    timeout: 10000
-- assertVisible:
-    id: "settings.usageConsentEvidence"
+    timeout: 12000
+    centerElement: true
+- assertVisible: "活动提醒"
+- assertVisible: "俱乐部与频道消息"
+- takeScreenshot: permissions

@@ -190,8 +190,8 @@ struct PostFeedPage: View {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
                 } else {
                     if shown == "refreshing" { refreshDot }
-                    // Owner 2026-12-01 / 2026-12-17: v1 sells no pass. The prototype card stays for previews.
-                    if (shown == "normal" || shown == "refreshing"), L01Live.provider == nil { storeCard }
+                    // v1 sells no pass. The live card stays when the list fails or is empty and does not quote a price.
+                    if shown == "normal" || shown == "refreshing" || shown == "error" || shown == "empty" { storeCard }
                     L01FeedComposeRow()
                         .padding(.top, CheinRadius.xs)
                     if shown == "loading" {
@@ -298,16 +298,24 @@ struct PostFeedPage: View {
                     }
                 }
                 HStack {
-                    Text(verbatim: "¥99.00")
-                        .font(.chein(.subhead, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Spacer(minLength: CheinSpace.side)
-                    Text(CheinCopy(zh: "获取通票", en: "Get a combo pass").text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .padding(.horizontal, CheinRadius.s)
-                        .frame(minHeight: 32)
-                        .background(CheinColor.primaryFill, in: Capsule())
+                    if source == .preview {
+                        Text(verbatim: "¥99.00")
+                            .font(.chein(.subhead, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Spacer(minLength: CheinSpace.side)
+                        Text(CheinCopy(zh: "获取通票", en: "Get a combo pass").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .padding(.horizontal, CheinRadius.s)
+                            .frame(minHeight: 32)
+                            .background(CheinColor.primaryFill, in: Capsule())
+                    } else {
+                        // Purchases are off. The live card opens the pass page and does not quote a price.
+                        Text(CheinCopy(zh: "通行证暂未开放", en: "Pass not available yet").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                        Spacer(minLength: 0)
+                    }
                 }
             }
             .padding(CheinSpace.side)
@@ -316,6 +324,7 @@ struct PostFeedPage: View {
             .padding(.top, CheinRadius.s)
         }
         .buttonStyle(L01PressStyle())
+        .accessibilityIdentifier("posts.pass")
     }
 
     private func chip(_ zh: String) -> String {
@@ -368,6 +377,7 @@ private struct L01FeedComposeRow: View {
         .buttonStyle(L01FeedRowPress())
         .overlay(alignment: .bottom) { L01ClubsHairline() }
         .accessibilityLabel(Text(CheinCopy(zh: "发布帖文", en: "publish your post").text(lang)))
+        .accessibilityIdentifier("posts.compose")
     }
 }
 

@@ -435,6 +435,7 @@ struct L01ShellBody: View {
             .contentShape(Capsule())
         }
         .buttonStyle(L01PressStyle())
+        .accessibilityIdentifier(id == "channel" ? "dock.channel" : "dock.publish")
     }
 
     private var avatar: some View {
@@ -460,6 +461,7 @@ struct L01ShellBody: View {
             }
             .buttonStyle(L01PressStyle(scale: 0.9))
             .accessibilityLabel(Text(CheinCopy(zh: "我的", en: "Profile").text(lang)))
+            .accessibilityIdentifier("dock.avatar")
         }
         .overlay(alignment: .topTrailing) {
             if session.statusOpen {

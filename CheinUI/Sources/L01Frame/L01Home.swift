@@ -104,6 +104,7 @@ struct HomePage: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L01PressStyle())
+                .accessibilityIdentifier("home.city")
                 .accessibilityLabel(Text(CheinCopy(zh: "切换城市：\(cityKey)", en: "Switch city: \(L01HomeCity.short(cityKey, .en))").text(lang)))
             }
             Spacer(minLength: CheinSpace.side)
@@ -118,6 +119,7 @@ struct HomePage: View {
                     .contentShape(Circle())
             }
             .buttonStyle(L01PressStyle(scale: 0.9))
+            .accessibilityIdentifier("home.profile")
             .accessibilityLabel(Text(CheinCopy(zh: "我的", en: "Profile").text(lang)))
         }
     }
@@ -158,20 +160,20 @@ struct HomePage: View {
                 }
                 let menu = L01Fixtures.homeMenu.filter { loginHost.isPreview || $0.page != "merchant-intro" }
                 ForEach(Array(menu.enumerated()), id: \.offset) { index, item in
-                    menuItem(item.title, item.eyebrow, big: false, index: index) { session.open(item.page) }
+                    menuItem(item.title, item.eyebrow, big: false, index: index, id: "home.menu.\(item.page)") { session.open(item.page) }
                 }
                 if state != "error" {
                     // `<div style="height:6px">` between the last row's 12 pt margin and `.hm.big`'s 22 pt margin.
                     Color.clear.frame(height: 6 + L01HomeMetric.rowInset).accessibilityHidden(true)
-                    menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: menu.count) {
+                    menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: menu.count, id: "home.explore") {
                         session.open("roam")
                     }
                     if source.profileState(state) == "signed-out" {
-                        menuItem(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"), "SIGN IN", big: true, index: menu.count + 1) {
+                        menuItem(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"), "SIGN IN", big: true, index: menu.count + 1, id: "home.signIn") {
                             session.open("login")
                         }
                     } else {
-                        menuItem(CheinCopy(zh: "我的票夹", en: "My tickets"), "MY TICKETS", big: true, index: menu.count + 1) {
+                        menuItem(CheinCopy(zh: "我的票夹", en: "My tickets"), "MY TICKETS", big: true, index: menu.count + 1, id: "home.tickets") {
                             session.open("ticket-wallet")
                         }
                     }
@@ -181,7 +183,7 @@ struct HomePage: View {
     }
 
     /// `.hm`: zh title + condensed English eyebrow on one baseline; `.hm.big` stacks them.
-    private func menuItem(_ title: CheinCopy, _ eyebrow: String, big: Bool, index: Int, action: @escaping () -> Void) -> some View {
+    private func menuItem(_ title: CheinCopy, _ eyebrow: String, big: Bool, index: Int, id: String, action: @escaping () -> Void) -> some View {
         Button {
             taps += 1
             action()
@@ -204,6 +206,7 @@ struct HomePage: View {
             .contentShape(Rectangle().inset(by: big ? 0 : -(CheinHit.minimum - L01HomeMetric.rowPitch) / 2))
         }
         .buttonStyle(L01HomeFadeStyle())
+        .accessibilityIdentifier(id)
         // `.hm.big { margin-top: 22px }` (collapses with the 12 pt bottom margin of the row above).
         .padding(.top, big ? L01HomeMetric.heroSide : 0)
         .modifier(L01HomeRise(index: index))
@@ -312,9 +315,10 @@ struct HomePage: View {
                         .frame(minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(L01HomeFadeStyle())
+                    .accessibilityIdentifier("home.feed")
                     Spacer(minLength: 0)
-                    L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
-                    L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
+                    L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search"), identifier: "home.search") { session.open("search") }
+                    L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), identifier: "home.notifications") { session.open("notifications") }
                 }
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, L01HomeMetric.heroSide)

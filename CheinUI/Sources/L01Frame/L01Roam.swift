@@ -357,7 +357,7 @@ struct RoamPage: View {
                     pin("flag.fill", x: 0.22, y: 0.30, page: "activity-detail", in: geo.size)
                     pin("camera.fill", x: 0.80, y: 0.24, page: "activity-detail", in: geo.size)
                     pin("star.fill", x: 0.68, y: 0.70, page: "activity-detail", in: geo.size)
-                    pin("point.topleft.down.to.point.bottomright.curvepath", x: 0.32, y: 0.72, page: "roam-start", in: geo.size)
+                    pin("point.topleft.down.to.point.bottomright.curvepath", x: 0.32, y: 0.72, page: "roam-start", id: "roam.startPin", in: geo.size)
                 }
             }
         }
@@ -367,7 +367,7 @@ struct RoamPage: View {
         .accessibilityLabel(Text(CheinCopy(zh: "地图", en: "Maps").text(lang)))
     }
 
-    private func pin(_ symbol: String, x: CGFloat, y: CGFloat, page: String, in size: CGSize) -> some View {
+    private func pin(_ symbol: String, x: CGFloat, y: CGFloat, page: String, id: String? = nil, in size: CGSize) -> some View {
         Button {
             taps += 1
             session.open(page)
@@ -384,6 +384,7 @@ struct RoamPage: View {
         }
         .buttonStyle(L01PressStyle(scale: 0.88))
         .accessibilityLabel(Text(CheinCopy(zh: "地图标记", en: "Map marker").text(lang)))
+        .modifier(L01OptionalIdentifier(id: id))
         .position(x: size.width * x, y: size.height * y)
     }
 

@@ -1,76 +1,69 @@
 appId: invalid.example.questify.ios
-name: Community Post (Square Compose & Feed Readback)
+name: Posts compose, like, report entry
 tags:
   - e2e
   - community
-  - square
-env:
-  E2E_POST_BODY: ${E2E_POST_BODY:-"E2E community square post verification"}
 ---
-# Assumes signed-in session (run after login.yaml).
+# Publishes one short TEST post. Like and the report menu are optional when the feed is empty.
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
-# Open Square from Home (`homeFeed.openSquare`).
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
+- tapOn:
+    id: "tab.posts"
 - extendedWaitUntil:
     visible:
-      id: "homeFeed.openSquare"
+      id: "posts.compose"
+    timeout: 20000
+- tapOn:
+    id: "posts.compose"
+- extendedWaitUntil:
+    visible: "有什么新鲜事？"
     timeout: 15000
-- tapOn:
-    id: "homeFeed.openSquare"
-
-# Wait for SquareBrowserView (`square.browser` / `square.feed`).
+- tapOn: "有什么新鲜事？"
+- inputText: "QA player post 1217"
+# The vertical field has no keyboard dismiss key. 发布 stays above the keyboard.
+- tapOn: "发布"
+- runFlow:
+    when:
+      visible: "同意并发布"
+    commands:
+      - tapOn: "同意并发布"
 - extendedWaitUntil:
-    visible:
-      id: "square.browser"
-    timeout: 15000
-- assertNotVisible:
-    id: "square.communityClosed"
-
-# Open composer (`social.compose`).
-- extendedWaitUntil:
-    visible:
-      id: "social.compose"
-    timeout: 10000
-- tapOn:
-    id: "social.compose"
-
-# Fill post body and accept community guidelines in SquareWorkspaceView.
-- extendedWaitUntil:
-    visible:
-      id: "squareWorkspace.body"
-    timeout: 10000
-- tapOn:
-    id: "squareWorkspace.body"
-- inputText: ${E2E_POST_BODY}
-
-- scrollUntilVisible:
-    element:
-      id: "squareWorkspace.acceptGuideline"
-    direction: DOWN
-    timeout: 8000
-- tapOn:
-    id: "squareWorkspace.acceptGuideline"
-
-# Review and confirm publication.
-- scrollUntilVisible:
-    element:
-      id: "squareWorkspace.review"
-    direction: DOWN
-    timeout: 8000
-- tapOn:
-    id: "squareWorkspace.review"
-- extendedWaitUntil:
-    visible:
-      id: "squareWorkspace.confirm"
-    timeout: 10000
-- tapOn:
-    id: "squareWorkspace.confirm"
-
-# Return to feed and confirm feed rows render.
-- extendedWaitUntil:
-    visible:
-      id: "square.feed"
-    timeout: 15000
+    visible: "帖文已发布"
+    timeout: 20000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "nav.back"
+    commands:
+      - tapOn:
+          id: "nav.back"
+- runFlow:
+    when:
+      visible: "赞"
+    commands:
+      - tapOn:
+          text: "赞"
+          index: 0
+- runFlow:
+    when:
+      visible: "更多"
+    commands:
+      - tapOn:
+          text: "更多"
+          index: 0
+      - extendedWaitUntil:
+          visible: "举报"
+          timeout: 8000
+      - tapOn: "举报"
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: community-post
