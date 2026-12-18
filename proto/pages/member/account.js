@@ -213,32 +213,110 @@
     },
   });
 
-  /* ============ user-profile · /pages/userinfo/userinfo ============ */
+  /* ============ user-profile · /pages/userinfo/userinfo ============
+     xcx parity: userinfo.wxml → cy-profile viewer="other" (subpackageMember/components/cy/profile). Nav: back · 主页.
+     Fixed blurred cover (mer1.jpg) fading to black; id card (66px ringed avatar + dot, name, Lv line, 📍城市; 关注 | 粉丝);
+     actions 关注 (white) + ··· (member-more-menu: 分享主页 / 举报); cy-tabs fill 帖文 · 成就 · 关于.
+     Public 成就 = three tiles 发布内容 / 获赞 / 粉丝; 关于 = 个人介绍 card (+ 兴趣标签 / 探索作品 when present).
+     No 1v1 发消息 on another player's profile (removed in the mini-program for WeChat review). Missing userId →
+     cy-nav-bar + 个人主页 title + cy-empty missing-param 「返回」. */
+  if (!document.getElementById('xp-up-css')) {
+    const st = document.createElement('style'); st.id = 'xp-up-css';
+    st.textContent = `
+    .xp-pfbg{position:absolute;left:0;right:0;top:0;height:450px;overflow:hidden;z-index:0;pointer-events:none}
+    .xp-pfbg img{width:110%;height:110%;margin:-5%;object-fit:cover;filter:blur(5px);opacity:.92;transform:scale(1.02)}
+    .xp-pfbg i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,1,4,0) 0%,rgba(2,1,4,0) 56%,rgba(2,1,4,.10) 66%,rgba(2,1,4,.26) 75%,rgba(2,1,4,.46) 82%,rgba(2,1,4,.66) 88%,rgba(2,1,4,.84) 93%,rgba(2,1,4,.95) 97%,#000 100%)}
+    .xp-pf{position:relative;z-index:1;padding:0 16px 90px}
+    .xp-pf .idc{padding-top:4px;margin-bottom:16px}
+    .xp-pf .gm{display:flex;gap:12px;padding:10px 4px 14px;align-items:flex-start}
+    .xp-pf .avw{position:relative;flex:none}
+    .xp-pf .ring{width:66px;height:66px;border-radius:50%;padding:2px;box-sizing:border-box;background:linear-gradient(135deg,#F8F8F8,rgba(255,255,255,.16))}
+    .xp-pf .ring img{width:100%;height:100%;border-radius:50%;border:1.5px solid #000;box-sizing:border-box;display:block;object-fit:cover;background:#141416}
+    .xp-pf .dot{position:absolute;right:3px;bottom:3px;width:11px;height:11px;border-radius:50%;background:#F8F8F8;border:2px solid #000}
+    .xp-pf .mn{flex:1;min-width:0}
+    .xp-pf .nm{font:700 18px/1.2 var(--sysd);color:#F8F8F8}
+    .xp-pf .lv{margin-top:4px;font:600 12px var(--sys);color:#C7C7C7}
+    .xp-pf .meta{margin-top:5px;display:flex;gap:8px;font-size:11px;color:#F8F8F8}
+    .xp-pf .meta span{display:inline-flex;align-items:center;gap:4px}
+    .xp-pf .st{display:flex;align-items:center;padding:12px 0}
+    .xp-pf .st div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+    .xp-pf .st b{font:700 18px var(--sysd);color:#F8F8F8;font-variant-numeric:tabular-nums}
+    .xp-pf .st span{font-size:11px;color:#F8F8F8}
+    .xp-pf .st i{width:0;height:26px;border-left:1px solid #A8A8A8;flex:none}
+    .xp-pf .acts{display:flex;gap:8px;margin:6px 0 10px}
+    .xp-pf .acts button{height:44px;border-radius:16px;border:0;font:700 14px var(--sys);display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;transition:transform .2s var(--spring),background .25s,color .25s}
+    .xp-pf .acts button:active{opacity:.88}
+    .xp-pf .acts .fo{flex:1;background:#F8F8F8;color:#000}
+    .xp-pf .acts .fo.on{background:#141416;color:#C7C7C7}
+    .xp-pf .acts .fo.busy{opacity:.72;transform:scale(.985)}
+    .xp-pf .acts .mo{width:44px;flex:none;background:rgba(255,255,255,.8);color:#000}
+    .xp-pf .cyt-fill{border-bottom:0;margin-bottom:16px}
+    .xp-pf .cyt-fill button{color:rgba(255,255,255,.82);text-shadow:0 1px 6px rgba(0,0,0,.75)}
+    .xp-pf .cyt-fill button.sel{color:#F8F8F8}
+    .xp-pf .pub{display:flex;gap:8px;padding:12px 0}
+    .xp-pf .pub div{flex:1;min-height:80px;border-radius:16px;background:#141416;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+    .xp-pf .pub b{font:700 18px var(--sysd);color:#F8F8F8}.xp-pf .pub span{font-size:11px;color:#C7C7C7}
+    .xp-pf .sect{font:700 18px var(--sysd);color:#F8F8F8;margin:14px 0 8px}.xp-pf .sect.flush{margin-top:0}
+    .xp-pf .icard{background:#141416;border:.5px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.55;color:#C7C7C7;margin-bottom:4px}
+    .xp-pf .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+    .xp-pf .tags span{font-size:12px;padding:4px 9px;border-radius:999px;background:#0A0A0B;border:1px solid rgba(255,255,255,.08);color:#C7C7C7}
+    .xp-pf .works{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+    .xp-pf .works img{width:75px;height:75px;border-radius:8px;object-fit:cover;background:#141416;cursor:zoom-in}
+    .xp-pf .post{display:flex;gap:10px;padding:12px 0;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
+    .xp-pf .post>img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
+    .xp-pf .post .mn b{font-size:14px;color:#F8F8F8}.xp-pf .post .mn small{margin-left:6px;font-size:12px;color:#A8A8A8}
+    .xp-pf .post p{margin:4px 0 8px;font-size:14px;line-height:1.5;color:#F8F8F8}
+    .xp-pf .post .ph{height:180px;border-radius:12px;background:center/cover #141416}
+    .xp-upmiss{display:flex;flex-direction:column;min-height:calc(100% - 160px);padding:0 16px}
+    `;
+    document.head.appendChild(st);
+  }
+  const pin = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8z"/></svg>';
+  const moreIc = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
   P.page({
-    id: 'user-profile', title: '个人主页', area: '我的', route: '/pages/userinfo/userinfo',
-    states: ['normal', 'self', 'empty', 'loading', 'error', 'missing-param', 'blocked'],
-    refs: { normal: 'A42-userinfo-other', empty: 'A42-userinfo-other' },
-    nav: ({ state }) => ({ title: '', right: state === 'missing-param' || state === 'self' ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'share' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '举报', push: 'report', params: { target: '用户' } }, { t: '拉黑', destructive: true, dialog: { title: '拉黑阿柚？', msg: '拉黑后对方不能关注你、给你发消息，也看不到你的帖文', danger: true, ok: '拉黑', then: { state: 'blocked' } } }] } } }] }),
+    id: 'user-profile', title: '主页', area: '我的', route: '/pages/userinfo/userinfo',
+    // cy-profile (viewer=other): loading placeholder (cy-profile-loading), posts empty / list / load error,
+    // follow submitting → 已关注; userinfo.js missingUser → missing-param.
+    states: ['normal', 'posts', 'about', 'achievements', 'followed', 'loading', 'error', 'missing-param'],
+    refs: { normal: 'A42-userinfo-other' },
+    large: false,
+    nav: ({ state }) => (state === 'missing-param' ? { title: '' } : { title: '主页' }),
+    sheets: {
+      // member-more-menu (cy-scene-sheet): 分享主页 · 举报 — 「屏蔽」 is not offered (no write path yet)
+      more: () => `<h4>更多</h4>${M.xpCell({ title: '分享主页', arrow: false, on: { sheet: 'share' } })}${M.xpCell({ title: '举报', arrow: false, on: { push: 'report', params: { target: '用户' } } })}<div style="height:8px"></div>`,
+    },
     render: ({ state, params }) => {
-      if (state === 'missing-param') return `<div class="lt">个人主页</div>${ui.empty({ icon: 'person', title: '链接已失效', detail: '这个主页链接缺少用户信息', action: { label: '返回', on: { back: '' } } })}`;
-      if (state === 'loading') return ui.skeleton('profile');
-      if (state === 'error') return ui.error({ title: '资料加载失败' });
-      const self = state === 'self' || params.self;
-      const u = self ? { name: S.profile.name, a: S.profile.avatar, sub: 'Lv.1 城市探索者' } : (M.people.find((p) => p.id === params.id) || M.people[0]);
-      const fid = u.id || 'u2';
-      const on = !!S.following[fid];
-      if (state === 'blocked') return `<div class="member-ptop"><img src="${u.a}" alt="" style="filter:grayscale(1)"><b style="font:700 20px var(--sysd)" data-hero-title>${esc(u.name)}</b></div>${ui.empty({ icon: 'lock', title: '你已拉黑对方', detail: '对方不能关注你或给你发消息', action: { label: '解除拉黑', on: { dialog: { title: '解除拉黑？', ok: '解除', then: { state: 'normal' } } } } })}`;
-      const posts = state === 'empty' ? ui.empty({ icon: 'bubble', title: '还没有帖文' }) : P.data.posts.map((p) => `<div class="card" style="margin:0 16px 12px" data-push="post-detail" data-params='{"id":"${p.id}"}'><div class="tiny faint">${p.where} · ${p.when}</div><p style="margin:6px 0 10px">${p.text}</p><div class="pcard" style="height:150px;background-image:url(${p.img})"></div></div>`).join('');
-      return `<div class="member-ptop"><img src="${u.a}" alt="头像"><b style="font:700 20px var(--sysd)" data-hero-title>${esc(u.name)}</b><span class="small muted">${esc(u.sub)}</span><span class="tiny faint">${I('pin', 12)} 上海</span></div>
-        <div class="stat" style="margin:0 16px 16px"><div data-push="follow-list"${A({ params: { who: u.name } })} style="cursor:pointer"><b>${self ? M.profileStats.following : 86}</b><span>关注</span></div><div data-push="follow-list"${A({ params: { who: u.name, tab: 1 } })} style="cursor:pointer"><b>${self ? M.profileStats.fans : 212 + (on ? 1 : 0)}</b><span>粉丝</span></div><div style="cursor:default"><b>1,024</b><span>获赞</span></div></div>
-        <div class="pad row" style="margin-bottom:18px">${self ? `<button class="btn primary" data-push="profile-edit">编辑资料</button>` : `<button class="btn ${on ? 'secondary' : 'primary'}" data-mact="followBig" data-id="${fid}">${on ? I('check', 16) + '已关注' : '关注'}</button><button class="btn secondary" data-push="im-chat"${A({ params: { name: u.name } })}>${I('bubble', 16)}发消息</button>`}</div>
-        ${ui.seg(['帖文', '成就', '关于'], 0, 'ups')}<div style="height:14px"></div>
-        ${ui.pane('ups', 0, posts)}
-        ${ui.pane('ups', 1, `<div class="group">${ui.cell({ icon: 'medal', title: '徽章 6 枚', sub: '夜行者 · 初探 · 开始在场', on: { push: 'badges' } })}${ui.cell({ icon: 'm-trophy', title: '总积分榜 · 第 4 名', sub: '本周 +320 EXP', on: { push: 'leaderboard' } })}</div>`)}
-        ${ui.pane('ups', 2, `<div class="group">${ui.cell({ title: '个人介绍', sub: self ? (S.profile.intro || '未填写') : '喜欢胶片和老街的人。', on: self ? { push: 'profile-edit' } : { asheet: { items: [{ t: '复制简介', toast: '已复制简介' }] } } })}${ui.cell({ title: '路线偏好', value: (self ? S.profile.prefs : ['摄影', '夜游']).join(' · '), on: { push: 'topic-list' } })}${ui.cell({ title: '加入俱乐部', value: '苏州河摄影社', on: { push: 'club-detail', params: { id: 'c2' } } })}</div>`)}`;
+      if (state === 'missing-param') return `<div class="lt xp-lt">个人主页</div><div class="xp-upmiss">${M.xpEmpty({ glyph: 'info', title: '链接已失效', cta: '返回', on: { back: '' } })}</div>`;
+      const bg = `<div class="xp-pfbg" aria-hidden="true"><img src="${XA}profile-hero.jpg" alt=""><i></i></div>`;
+      if (state === 'loading') return `${bg}<div class="xp-pf">${ui.skeleton('profile')}</div>`;
+      const u = M.people.find((p) => p.id === params.id) || { id: 'u0', name: '探索者', a: XA + 'd_profile.png' };
+      const busyFollow = state === 'followed' ? 1 : 0;
+      const on = !!S.following[u.id] || !!busyFollow;
+      const tab = state === 'about' ? 2 : state === 'achievements' ? 1 : 0;
+      const hasPosts = state === 'posts';
+      const posts = state === 'error' ? M.xpEmpty({ glyph: 'info', title: '帖文加载失败', cta: '重试', on: { state: 'normal' } })
+        : hasPosts ? P.data.posts.map((p) => `<div class="post" data-push="post-detail" data-params='{"id":"${p.id}"}'><img src="${u.a}" alt=""><div class="mn" style="flex:1;min-width:0"><b>${esc(u.name)}</b><small>${esc(p.when)}</small><p>${esc(p.text)}</p>${p.img ? `<div class="ph" style="background-image:url(${p.img})"></div>` : ''}</div></div>`).join('')
+        : M.xpEmpty({ title: '还没有帖文', sm: true });
+      const intro = params.id ? '喜欢胶片和老街的人。' : '';
+      return `${bg}<div class="xp-pf">
+        <div class="idc">
+          <div class="gm"><div class="avw"><div class="ring"><img src="${u.a}" alt=""></div><span class="dot" aria-hidden="true"></span></div>
+            <div class="mn"><div class="nm">${esc(u.name)}</div><div class="lv">Lv.1 城市探索者</div><div class="meta"><span>${pin}上海</span></div></div></div>
+          <div class="st"><div data-push="follow-list"${A({ params: { who: u.name } })}><b>${params.id ? 86 : 0}</b><span>关注</span></div><i></i><div data-push="follow-list"${A({ params: { who: u.name, tab: 1 } })}><b>${(params.id ? 212 : 0) + (on ? 1 : 0)}</b><span>粉丝</span></div></div>
+        </div>
+        <div class="acts"><button class="fo${on ? ' on' : ''}" data-mact="followBig" data-id="${u.id}" aria-label="${on ? '已关注' : '关注'}">${on ? I('check', 16) : ''}<span>${on ? '已关注' : '关注'}</span></button><button class="mo" data-sheet="more" aria-label="打开更多操作">${moreIc}</button></div>
+        ${ui.seg(['帖文', '成就', '关于'], tab, 'ups')}
+        ${ui.pane('ups', 0, posts, tab)}
+        ${ui.pane('ups', 1, `<div class="pub"><div><b>0</b><span>发布内容</span></div><div><b>0</b><span>获赞</span></div><div><b>${on ? 1 : 0}</b><span>粉丝</span></div></div>`, tab)}
+        ${ui.pane('ups', 2, `<div class="sect flush">个人介绍</div><div class="icard">${esc(intro || '还没有个人介绍')}</div>${params.id ? `<div class="sect">兴趣标签</div><div class="tags"><span>摄影</span><span>夜游</span></div><div class="sect">探索作品</div><div class="works">${['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/city-camera.jpg'].map((s) => `<img src="${s}" alt="查看大图" data-toast="查看大图">`).join('')}</div>` : ''}`, tab)}
+      </div>`;
     },
   });
-  M.act.followBig = (el) => { const id = el.dataset.id; M.busy(el, 600, () => { S.following[id] = !S.following[id]; M.rerender(); P.toast(S.following[id] ? '已关注' : '已取消关注'); }); };
+  M.act.followBig = (el) => {
+    const id = el.dataset.id; if (el.classList.contains('busy')) return;
+    el.classList.add('busy'); el.querySelector('span').textContent = '处理中…';
+    setTimeout(() => { S.following[id] = !(S.following[id] || el.classList.contains('on')); M.rerender(M.curState() === 'followed' ? 'normal' : undefined); }, 600);
+  };
 
   /* ============ follow-list (app-only: 关注 / 粉丝) ============ */
   P.page({
