@@ -79,9 +79,15 @@ fi
 
 # This Mac compiles @Observable / @State only with the plugin sandbox off, and only one
 # xcodebuild may run at a time. Callers wrap this script in lockf on
-# /Volumes/iOS_Dev_Drive/chein-build/.build.lock. The flags match ../xb.sh.
-DERIVED_DATA_PATH="${QUESTIFY_DERIVED_DATA_PATH:-/Volumes/iOS_Dev_Drive/chein-build/dd-launch}"
-CAS_PATH="${QUESTIFY_CAS_PATH:-/Volumes/iOS_Dev_Drive/chein-build/CompilationCache.noindex}"
+# ~/Library/Caches/chein-build/.build.lock. The external drive disconnects, so DerivedData
+# stays on the internal disk: one lane folder, no second compilation cache.
+DERIVED_DATA_PATH="${QUESTIFY_DERIVED_DATA_PATH:-$HOME/Library/Caches/chein-build/dd-launch}"
+case "$DERIVED_DATA_PATH" in
+  /Volumes/iOS_Dev_Drive|/*/iOS_Dev_Drive/*)
+    echo "error: refusing DerivedData on /Volumes/iOS_Dev_Drive ($DERIVED_DATA_PATH)" >&2
+    exit 1
+    ;;
+esac
 
 echo "==> Archiving $SCHEME ($CONFIGURATION, generic/platform=iOS, arm64, version=$MARKETING_VERSION ($BUILD_NUMBER), team=$TEAM_ID)"
 xcodebuild \
@@ -92,20 +98,13 @@ xcodebuild \
   -scheme "$SCHEME" \
   -configuration "$CONFIGURATION" \
   -destination "generic/platform=iOS" \
+  ARCHS=arm64 \
   -derivedDataPath "$DERIVED_DATA_PATH" \
   -archivePath "$ARCHIVE_PATH" \
   -allowProvisioningUpdates \
   ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} \
-  ARCHS=arm64 \
   ONLY_ACTIVE_ARCH=YES \
-  COMPILATION_CACHE_ENABLE_CACHING=YES \
-  COMPILATION_CACHE_CAS_PATH="$CAS_PATH" \
-  SWIFT_ENABLE_PREFIX_MAPPING=YES \
-  SWIFT_ENABLE_PROJECT_PREFIX_MAPPING=YES \
-  CLANG_ENABLE_PREFIX_MAPPING=YES \
-  CLANG_ENABLE_PROJECT_PREFIX_MAPPING=YES \
-  SWIFT_OTHER_PREFIX_MAPPINGS="$ROOT=/^wt" \
-  CLANG_OTHER_PREFIX_MAPPINGS="$ROOT=/^wt" \
+  COMPILATION_CACHE_ENABLE_CACHING=NO \
   COMPILER_INDEX_STORE_ENABLE=NO \
   INDEX_ENABLE_DATA_STORE=NO \
   VALIDATE_CAS_EXEC=/usr/bin/true \
