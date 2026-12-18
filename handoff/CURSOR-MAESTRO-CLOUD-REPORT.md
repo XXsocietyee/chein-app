@@ -86,32 +86,130 @@ The QA lane's flow files are untouched. `run_all.sh` runs single files, so it ig
    app.maestro.dev, then run:
    `gh variable set MAESTRO_PROJECT_ID -R XXsocietyee/chein-app -b <id>`
    It is a variable, not a secret.
-3. **Make the workflow dispatchable.** GitHub only dispatches workflows that exist on the default branch
-   (`gh workflow run` returned 404). Merge `.github/workflows/maestro-cloud.yml` into `main`; the rest of the
-   branch is not needed there.
-   - Until then, a push to `cursor/maestro-cloud` that edits the workflow file runs the build job only. That
-     is how run 50306950227 ran.
-   - Once the file is on `main`, dispatch with `--ref cursor/maestro-cloud`. GitHub then runs that branch's
-     copy of the workflow, and the cloud job takes the flows, `config.yaml` and `cloud/` wrappers from it.
-     Input `ref` still picks the app build. Dispatching from `main` works only after the whole branch is merged.
-4. **First cloud run, guest only.** This needs only the API key:
-   `gh workflow run maestro-cloud.yml -R XXsocietyee/chein-app --ref cursor/maestro-cloud -f ref=qa/player-functional -f journeys=guest`
-5. **Signed-in journeys.** This is a backend decision for the TEST stack only. Production must not change.
-   - Give the player test phone `13900000004` a fixed verification code on TEST.
-   - Exempt that phone from the per-minute and daily send limits (`sms_limit_phone_*`,
-     `sms_send_phone_day_*`). Up to 16 cloud devices request a code within the same minute.
-   - Confirm that TEST allows several concurrent sessions for one account, and that logout ends only that
-     device's token. `account-export-deletion` signs out at its end and never confirms deletion.
-
-   Then add the code with `gh secret set E2E_SMS_CODE -R XXsocietyee/chein-app`, and run
-   `gh workflow run maestro-cloud.yml -R XXsocietyee/chein-app --ref cursor/maestro-cloud -f ref=qa/player-functional -f journeys=all`.
-   - If the backend cannot do this, keep `journeys=guest` in the cloud. The signed-in journeys then stay on
-     `run_all.sh` locally.
-   - The alternative would be a pool of TEST player accounts, one per journey, which needs backend work.
+3. **Dispatch.** No merge to `main` is needed. The first push run registered the workflow (id `459286789`),
+   and dispatching it by id on the lane branch works. The cloud job takes the flows, `config.yaml` and the
+   `cloud/` wrappers from the dispatched branch; input `ref` picks the app build.
+   `gh workflow run 459286789 -R XXsocietyee/chein-app --ref cursor/maestro-cloud -f ref=qa/player-functional -f journeys=guest`
+   (Dispatching by file name, `maestro-cloud.yml`, still returns 404 until the file is on `main`.)
+4. **Guest run.** This needs only the API key. It was dispatched on 12-18; see "Guest run on Maestro Cloud" below.
+5. **Signed-in journeys.** These need the TEST-only backend change in "Backend: SMS login for the cloud" below.
+   After it is deployed to TEST, add the code with `gh secret set E2E_SMS_CODE -R XXsocietyee/chein-app` and run
+   `gh workflow run 459286789 -R XXsocietyee/chein-app --ref cursor/maestro-cloud -f ref=qa/player-functional -f journeys=all`.
+   Until then, keep `journeys=guest` in the cloud; the signed-in journeys stay on `run_all.sh` locally.
 6. **Maestro Cloud plan.** The number of flows that run at once depends on the plan; 18 flows in parallel need a
    plan with enough concurrent devices. That is billing, so it is the owner's choice.
 
 `community-post` publishes one short TEST post on every run, as it already does locally.
+
+## Backend: SMS login for the cloud
+
+I read `XXsocietyee/chengyin` read-only, as a shallow clone of `master` at e7bc5b7b in `/tmp`. Nothing was
+changed, deployed, or pointed at production.
+
+**Answer: no.** The TEST backend has no config switch for a fixed code or a test-phone allowlist. Neither a
+`sys_config` key nor an environment variable does it. A code change is needed.
+
+### What the code does today
+
+The endpoints are `POST /api/sms/send` and `POST /api/login/phone` in
+`chengyinhub-admin/.../web/controller/api/ApiLoginController.java` (lines 496 and 507). Both call
+`chengyinhub-framework/.../web/service/SmsVerificationService.java`.
+
+`send(phone, ip)`:
+- It blocks while `CHENGYIN_RESTORE_MODE` is set (`RestoreDispatchGuard`).
+- It needs complete SMS config:
+  - environment variables `CHENGYIN_SMS_ACCESS_KEY_ID` and `CHENGYIN_SMS_ACCESS_KEY_SECRET`;
+  - `CHENGYIN_SMS_SIGN_NAME`, or `sys_config` key `sms.aliyun.signName`;
+  - `CHENGYIN_SMS_TEMPLATE_CODE`, or `sys_config` key `sms.aliyun.templateCode`.
+- None of these keys changes the code or skips the limits.
+- The limits are hard-coded constants:
+
+  | Redis key | Limit |
+  | --- | --- |
+  | `sms_limit_phone_<phone>` | 1 send per phone per 60 s |
+  | `sms_send_ip_window_<ip>` | 10 sends per IP per 60 s |
+  | `sms_send_phone_day_<phone>` | 10 sends per phone per day |
+
+- The code is always `SecureRandom`, 100000–999999. The only sender is `AliyunSmsCodeSender`; there is no
+  stub or test profile.
+- The code is stored as `sms_<phone>_code` for 5 minutes.
+
+`verify(phone, code, ip)`:
+- It allows 5 attempt slots per phone per 5 minutes (`sms_verify_attempt_phone_<phone>_<n>`) and 100 attempts
+  per IP per 5 minutes.
+- It checks the code with `compareAndDelete`, so a code works once.
+
+There is also no captcha on this path. The RuoYi image captcha is used only by the admin console.
+
+### Why no config workaround exists
+
+- Pre-setting `sms_<phone>_code` in TEST Redis (for example with no TTL) does not help:
+  - the first successful login deletes it;
+  - every `获取验证码` tap overwrites it with a new random code.
+- Even with one shared code, a full cloud run (16 logins of one phone within about a minute) still fails:
+  - the 60-second lock means one send per minute;
+  - the daily limit is 10;
+  - each code works only once.
+
+### What is already fine
+
+- Concurrent sessions for one account are allowed. `AppLoginService.loginByMember` reuses the member's
+  session epoch (`currentOrCreateEpoch`) and does not evict other tokens.
+- Logout (`AppTokenService.delLoginAppUser`) deletes only that device's token.
+- So 16 parallel sessions of 13900000004 do not knock each other out.
+
+### Smallest TEST-only change (proposed, not applied)
+
+One environment variable, read only in `SmsVerificationService`. When it is absent, which is the case on
+production, behaviour is byte-for-byte unchanged.
+
+| Key | TEST value | Production |
+| --- | --- | --- |
+| `CHENGYIN_SMS_TEST_FIXED_CODE` | `13900000004=<6 digits chosen by the backend owner>` | never set |
+
+- For that one phone, `send` returns success without calling Aliyun and without touching the rate-limit keys.
+- `verify` accepts the configured code without consuming it.
+- Every other phone, and a wrong code for that phone, takes the existing path, including the attempt slots.
+
+```java
+// SmsVerificationService.java
+private static final String TEST_FIXED_CODE_ENV = "CHENGYIN_SMS_TEST_FIXED_CODE"; // "<phone>=<6 digits>", TEST only
+
+private String testFixedCode(String phone)
+{
+    String value = trimToNull(environment.getProperty(TEST_FIXED_CODE_ENV));
+    if (value == null) return null;
+    String[] parts = value.split("=", 2);
+    return parts.length == 2 && parts[0].trim().equals(phone) && parts[1].trim().matches("^\\d{6}$")
+            ? parts[1].trim() : null;
+}
+
+// send(): after the phone-format check, before loadConfiguration()
+if (testFixedCode(phone) != null)
+{
+    return SendResult.success("验证码已发送");
+}
+
+// verify(): after the empty checks, before acquireAttemptSlot(...)
+String fixed = testFixedCode(phone);
+if (fixed != null && fixed.equals(code))
+{
+    return true;
+}
+```
+
+Plus one unit test in `SmsVerificationServiceTest`, covering four cases:
+- With the variable unset, send and verify behave as today.
+- With it set, the configured phone sends without the sender being called and verifies the fixed code twice.
+- A wrong code for that phone still uses a slot.
+- Another phone is unaffected.
+
+Rollout belongs to the backend owner, via the `chengyin-deploy` path: set the variable on the TEST container
+only, then redeploy TEST. Then put the same 6 digits in the chein-app secret `E2E_SMS_CODE`. With no code
+sent, the cloud run also stops using Aliyun SMS quota.
+
+Fallback if that change is refused: a pool of 16 TEST player phones (one per signed-in journey) avoids the
+per-phone limits. It still needs a readable code per phone from the cloud, so it is not smaller.
 
 ## Xcode Cloud
 
