@@ -31,13 +31,13 @@
 .xf-reco{flex:none;position:relative;width:331px;height:100%;border-radius:10px;overflow:hidden;background:#1C1C1E;cursor:pointer}
 .xf-reco img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .xf-reco::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15) 35%,rgba(2,1,5,.94) 100%)}
-.xf-reco .b{position:absolute;left:16px;right:16px;bottom:18px;z-index:1}
-.xf-reco .tg{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
-.xf-reco .tg span{padding:4px 9px;border-radius:999px;font:500 11px var(--sys)}
-.xf-reco .tg .beta{background:rgba(10,132,255,.2);color:#F8F8F8;font-weight:700}
-.xf-reco .tg .acc{background:#1C1C1E;border:.5px solid #F8F8F8;color:#C7C7C7}
-.xf-reco .t{font:700 29px/1.16 var(--sysd);color:#F8F8F8}
-.xf-reco .m{margin-top:8px;font-size:12px;color:#C7C7C7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xf-reco .xf-b{position:absolute;left:16px;right:16px;bottom:18px;z-index:1}
+.xf-reco .xf-tg{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.xf-reco .xf-tg span{padding:4px 9px;border-radius:999px;font:500 11px var(--sys)}
+.xf-reco .xf-tg .beta{background:rgba(10,132,255,.2);color:#F8F8F8;font-weight:700}
+.xf-reco .xf-tg .acc{background:#1C1C1E;border:.5px solid #F8F8F8;color:#C7C7C7}
+.xf-reco .xf-t{font:700 29px/1.16 var(--sysd);color:#F8F8F8}
+.xf-reco .xf-m{margin-top:8px;font-size:12px;color:#C7C7C7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xf-bar{position:absolute;left:21px;top:85%;width:119px;height:3px;background:rgba(255,255,255,.25);z-index:2}
 .xf-bar i{display:block;height:100%;background:#fff;transition:transform .2s linear}
 .${K}page .${K}rail.xf-ev{gap:23px;padding:0 21px}
@@ -53,7 +53,7 @@
 .${K}page .${K}copy .bd{font-size:14.5px}
 .xf-photo-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,.35) 55%,rgba(0,0,0,.85) 100%)}
 .xf-xmas{background:#000}
-.xf-xmas .fd{position:absolute;left:0;right:0;height:30%;z-index:1}.xf-xmas .fd.t{top:0;background:linear-gradient(180deg,#000,rgba(0,0,0,.75) 35%,rgba(0,0,0,0))}.xf-xmas .fd.b{bottom:0;background:linear-gradient(0deg,#000,rgba(0,0,0,.7) 35%,rgba(0,0,0,0))}
+.xf-xmas .xf-fd{position:absolute;left:0;right:0;height:30%;z-index:1}.xf-xmas .xf-fd.t{top:0;background:linear-gradient(180deg,#000,rgba(0,0,0,.75) 35%,rgba(0,0,0,0))}.xf-xmas .xf-fd.b{bottom:0;background:linear-gradient(0deg,#000,rgba(0,0,0,.7) 35%,rgba(0,0,0,0))}
 .xf-xrail{position:absolute;left:0;right:0;top:28.4%;height:58%;z-index:2;display:flex;gap:13.5px;overflow-x:auto;padding:0 21px;scrollbar-width:none;scroll-snap-type:x mandatory}
 .xf-xrail::-webkit-scrollbar{display:none}
 .xf-xrail .${K}xc{width:288px;border-radius:19px}
@@ -80,30 +80,30 @@
 .xf-sync{position:absolute;left:50%;transform:translateX(-50%);top:31%;z-index:5;padding:6px 14px;border-radius:999px;background:rgba(28,28,30,.82);font-size:11px;color:#A8A8A8;white-space:nowrap}
 .xf-loc{margin:16px 16px 0;padding:16px;border-radius:20px;background:#141416;display:flex;flex-direction:column;gap:8px}
 .xf-loc b{font:700 18px var(--sysd);color:#F8F8F8}.xf-loc p{margin:0;font-size:14px;line-height:1.6;color:#C7C7C7}
-.xf-loc .acts{display:flex;gap:12px;margin-top:8px}.xf-loc .acts button{flex:1;min-height:44px;border:0;border-radius:12px;font:600 14px var(--sys);background:#0A0A0B;color:#F8F8F8;cursor:pointer}.xf-loc .acts button.p{background:#F8F8F8;color:#0A0A0A}
+.xf-loc .xf-acts{display:flex;gap:12px;margin-top:8px}.xf-loc .xf-acts button{flex:1;min-height:44px;border:0;border-radius:12px;font:600 14px var(--sys);background:#0A0A0B;color:#F8F8F8;cursor:pointer}.xf-loc .xf-acts button.p{background:#F8F8F8;color:#0A0A0A}
 .xf-ov{position:sticky;top:0;height:0;z-index:60}
 .xf-ov>div{position:absolute;left:0;top:0;width:100%;height:874px}
 .xf-splash,.xf-pop{position:absolute;inset:0}
 .xf-splash{background:#000}
 .xf-splash img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.xf-splash .prog{position:absolute;left:16px;right:110px;top:60px;display:flex;gap:4px;z-index:2}
-.xf-splash .prog i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}.xf-splash .prog i.on{background:#fff}
-.xf-splash .nm{position:absolute;left:21px;bottom:110px;display:flex;flex-direction:column;font:700 50px/1 var(--cond);color:#fff;text-transform:uppercase;z-index:2}
-.xf-splash .nm small{margin-top:6px;font-size:21px;letter-spacing:.04em}
-.xf-splash .skip{position:absolute;right:16px;bottom:60px;height:38px;padding:0 21px;border-radius:19px;border:1.5px solid #fff;background:rgba(0,0,0,.35);color:#fff;font:400 14.5px var(--sys);z-index:2;cursor:pointer}
+.xf-splash .xf-prog{position:absolute;left:16px;right:110px;top:60px;display:flex;gap:4px;z-index:2}
+.xf-splash .xf-prog i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}.xf-splash .xf-prog i.on{background:#fff}
+.xf-splash .xf-nm{position:absolute;left:21px;bottom:110px;display:flex;flex-direction:column;font:700 50px/1 var(--cond);color:#fff;text-transform:uppercase;z-index:2}
+.xf-splash .xf-nm small{margin-top:6px;font-size:21px;letter-spacing:.04em}
+.xf-splash .xf-skip{position:absolute;right:16px;bottom:60px;height:38px;padding:0 21px;border-radius:19px;border:1.5px solid #fff;background:rgba(0,0,0,.35);color:#fff;font:400 14.5px var(--sys);z-index:2;cursor:pointer}
 .xf-pop{background:rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:21px}
-.xf-pop .cd{position:relative;width:307px;height:350px;border-radius:23px;overflow:hidden;background:#F3EBDD}
-.xf-pop .dt{position:absolute;left:0;right:0;top:0;height:46%;background-image:radial-gradient(#2340A8 30%,transparent 32%);background-size:7px 7px}
-.xf-pop .dt::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(243,235,221,0) 40%,#F3EBDD)}
-.xf-pop .bg{position:absolute;left:19px;top:21px;display:flex;flex-direction:column;padding:6px 10px 2px;background:#F3EBDD;color:#2340A8;font:700 50px/.92 var(--cond)}
-.xf-pop .pb{position:absolute;left:19px;right:19px;top:200px;display:flex;flex-direction:column;color:#2340A8}
-.xf-pop .pb small{font:700 13.5px var(--sys)}.xf-pop .pb b{margin:4px 0 15px;font:700 23px var(--sysd)}
-.xf-pop .pb button{height:46px;border:0;border-radius:23px;background:#2340A8;color:#F3EBDD;font:700 15.5px var(--sys);cursor:pointer}
-.xf-pop .x{width:44px;height:44px;border-radius:22px;border:2px solid #fff;background:none;color:#fff;font-size:25px;line-height:1;cursor:pointer}
+.xf-pop .xf-cd{position:relative;width:307px;height:350px;border-radius:23px;overflow:hidden;background:#F3EBDD}
+.xf-pop .xf-dt{position:absolute;left:0;right:0;top:0;height:46%;background-image:radial-gradient(#2340A8 30%,transparent 32%);background-size:7px 7px}
+.xf-pop .xf-dt::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(243,235,221,0) 40%,#F3EBDD)}
+.xf-pop .xf-bg{position:absolute;left:19px;top:21px;display:flex;flex-direction:column;padding:6px 10px 2px;background:#F3EBDD;color:#2340A8;font:700 50px/.92 var(--cond)}
+.xf-pop .xf-pb{position:absolute;left:19px;right:19px;top:200px;display:flex;flex-direction:column;color:#2340A8}
+.xf-pop .xf-pb small{font:700 13.5px var(--sys)}.xf-pop .xf-pb b{margin:4px 0 15px;font:700 23px var(--sysd)}
+.xf-pop .xf-pb button{height:46px;border:0;border-radius:23px;background:#2340A8;color:#F3EBDD;font:700 15.5px var(--sys);cursor:pointer}
+.xf-pop .xf-x{width:44px;height:44px;border-radius:22px;border:2px solid #fff;background:none;color:#fff;font-size:25px;line-height:1;cursor:pointer}
 `);
   const homeOv = (state) => {
-    if (state === 'splash') return `<div class="xf-splash" data-hsfeed="splash"><img data-hsfeed="ad" src="assets/fe-night.jpg" alt="">${P.xcx && P.xcx.snow ? P.xcx.snow() : ''}<div class="prog"><i class="on"></i><i></i><i></i><i></i></div><div class="nm"><span>CHEIN</span><small>MERRY CHRISTMAS</small></div><button class="skip" data-state="normal" aria-label="跳过开屏">跳过</button></div>`;
-    if (state === 'promo') return `<div class="xf-pop" role="dialog" aria-label="圣诞活动"><div class="cd"><div class="dt"></div><div class="bg"><span>MERRY</span><span>CHRISTMAS</span></div><div class="pb"><small>12.20 — 12.26</small><b>圣诞颂歌 · 城市夜游</b><button data-hs="promoGo" aria-label="去看看圣诞颂歌">去看看</button></div></div><button class="x" data-state="normal" aria-label="关闭">×</button></div>`;
+    if (state === 'splash') return `<div class="xf-splash" data-hsfeed="splash"><img data-hsfeed="ad" src="assets/fe-night.jpg" alt="">${P.xcx && P.xcx.snow ? P.xcx.snow() : ''}<div class="xf-prog"><i class="on"></i><i></i><i></i><i></i></div><div class="xf-nm"><span>CHEIN</span><small>MERRY CHRISTMAS</small></div><button class="xf-skip" data-state="normal" aria-label="跳过开屏">跳过</button></div>`;
+    if (state === 'promo') return `<div class="xf-pop" role="dialog" aria-label="圣诞活动"><div class="xf-cd"><div class="xf-dt"></div><div class="xf-bg"><span>MERRY</span><span>CHRISTMAS</span></div><div class="xf-pb"><small>12.20 — 12.26</small><b>圣诞颂歌 · 城市夜游</b><button data-hs="promoGo" aria-label="去看看圣诞颂歌">去看看</button></div></div><button class="xf-x" data-state="normal" aria-label="关闭">×</button></div>`;
     return '';
   };
   P.xcx = P.xcx || {}; P.xcx.homeOv = (state) => { const h = homeOv(state); return h ? `<div class="xf-ov"><div>${h}</div></div>` : ''; };
@@ -120,13 +120,13 @@
       /* overlays: hx-splash 开屏 / hx-pop 圣诞弹窗 (the home hero draws them itself, above the hero) */
       const ov = ctx.embedded ? '' : homeOv(state);
       /* x-fix6 L2-1 首页城市定位同意 —— 非阻塞卡片 */
-      const loc = state === 'locate' ? `<div class="xf-loc"><b>首页城市定位</b><p>精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。</p><div class="acts"><button data-hs="locNo">暂不定位</button><button class="p" data-busy data-busy-then='{"state":"normal"}' data-hs-after="已定位到上海市">同意定位</button></div></div>` : '';
+      const loc = state === 'locate' ? `<div class="xf-loc"><b>首页城市定位</b><p>精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。</p><div class="xf-acts"><button data-hs="locNo">暂不定位</button><button class="p" data-busy data-busy-then='{"state":"normal"}' data-hs-after="已定位到上海市">同意定位</button></div></div>` : '';
 
       /* 推荐主题 — hidden entirely when there is nothing (wx:if recoCards.length || err || loading) */
       let reco;
       if (loading) reco = `<div style="padding:0 21px">${'<div class="sk" style="height:100%;min-height:340px;border-radius:22px"></div>'}</div>`;
       else if (error) reco = box(X.error({ title: '推荐主题加载失败' }));
-      else reco = `<div class="${K}rail" data-hsfeed="rail" style="gap:13.5px;padding:0 21px">${hs.reco.map((t) => `<div class="xf-reco"${a({ push: 'topic-detail', params: { id: t.id } })}><img src="${t.img}" alt=""><div class="b"><div class="tg">${t.beta ? '<span class="beta">Beta 试玩</span>' : ''}<span class="acc">${esc(t.tag)}</span></div><div class="t">${esc(t.title)}</div><div class="m">${esc(t.metaLine)}</div></div></div>`).join('')}</div>`;
+      else reco = `<div class="${K}rail" data-hsfeed="rail" style="gap:13.5px;padding:0 21px">${hs.reco.map((t) => `<div class="xf-reco"${a({ push: 'topic-detail', params: { id: t.id } })}><img src="${t.img}" alt=""><div class="xf-b"><div class="xf-tg">${t.beta ? '<span class="beta">Beta 试玩</span>' : ''}<span class="acc">${esc(t.tag)}</span></div><div class="xf-t">${esc(t.title)}</div><div class="xf-m">${esc(t.metaLine)}</div></div></div>`).join('')}</div>`;
       const recoSec = empty ? '' : `<section class="${K}page" data-sec="reco"><div class="${K}head"><span class="${K}zh">推荐主题</span><span class="${K}en">EDITOR'S PICKS</span></div><div class="${K}label"><span>主题 THEMES</span><button class="xf-link" data-push="ticket-wallet" aria-label="票夹">票夹</button></div>${refreshing ? '<div class="xf-sync" role="status">正在更新推荐主题…</div>' : ''}<div class="${K}body">${reco}</div>${!loading && !error ? `<div class="xf-bar"><i data-hsfeed="bar" style="width:${100 / hs.reco.length}%"></i></div>` : ''}${chev}</section>`;
 
       /* 附近活动 */
@@ -142,7 +142,7 @@
       const shop = photo('shop', 'assets/home-search/shop.jpg', '成为商家', 'MERCHANTS', '让你的店成为城市据点。', '玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。', '申请入驻', { push: 'merchant-intro' });
       const pub = `<section class="${K}page" data-sec="pub"><div class="${K}head"><span class="${K}zh">发布你的城市主题</span><span class="${K}en">PUBLISH YOUR CITY THEME</span></div><div class="xf-kt" data-hsfeed="conf">${dots(40, ['#FF453A', '#FFD60A', '#30D158', '#0A84FF', '#BF5AF2', '#F8F8F8'])}</div><div class="xf-pubcopy"><span class="bd">在一座城里挑几个地点，给每个地点配一个玩法——解谜、拍照打卡、问答、寻物，多个玩法串成一条路线，再写一段只属于那里的故事，就是你的城市主题。</span><button class="${K}wbtn" data-tab="publish" aria-label="去发布">去发布</button></div>${chev}</section>`;
       const pac = `<div class="${K}xc" data-push="xmas-intro" aria-label="圣诞寻树，选一座城" style="background:#000"><div class="${K}pac" data-hsfeed="pac" style="height:336px">${Array.from({ length: 9 }, (_, i) => `<i class="${i % 4 === 3 ? 'big' : ''}" style="left:${24 + i * 28}px;top:168px;background:${i % 4 === 3 ? '#FF6A1F' : '#F4D6B0'}"></i>`).join('')}<span class="pm" style="left:4px;top:160px"></span></div><div class="ft" style="top:336px;padding-top:12px;justify-content:flex-start;background:linear-gradient(180deg,rgba(0,0,0,0),#000 45%)"><b>选一座城，去找圣诞树</b><p>${XC.length} 座城、${XTREES} 棵树，一路走一路收集。往左滑选城。</p><small>改编自狄更斯《圣诞颂歌》（1843）</small></div></div>`;
-      const xmas = `<section class="${K}page xf-xmas" data-sec="xmas"><div class="fd t"></div><div class="fd b"></div><div class="${K}head"><span class="${K}zh">圣诞颂歌</span><span class="${K}en">CHRISTMAS CAROL</span></div><div class="xf-xrail" data-hsfeed="xrail">${pac}${XC.map((c) => `<div class="${K}xc"><img class="${K}fill" src="${c.img}" alt="" loading="lazy"><span class="no">${c.no} / ${XC.length}</span><div class="ft"><b>${esc(c.name)}</b><p>${esc(c.blurb)}</p><div class="m"><span>${c.trees} 棵树</span><span>${esc(c.best)}</span></div><button class="${K}xbtn"${a({ push: 'xmas-hunt', params: { city: c.id } })} aria-label="进入${esc(c.name)}">进入</button></div></div>`).join('')}</div><div class="xf-dots" data-hsfeed="xdots"><i class="on"></i>${'<i></i>'.repeat(XC.length)}</div></section>`;
+      const xmas = `<section class="${K}page xf-xmas" data-sec="xmas"><div class="xf-fd t"></div><div class="xf-fd b"></div><div class="${K}head"><span class="${K}zh">圣诞颂歌</span><span class="${K}en">CHRISTMAS CAROL</span></div><div class="xf-xrail" data-hsfeed="xrail">${pac}${XC.map((c) => `<div class="${K}xc"><img class="${K}fill" src="${c.img}" alt="" loading="lazy"><span class="no">${c.no} / ${XC.length}</span><div class="ft"><b>${esc(c.name)}</b><p>${esc(c.blurb)}</p><div class="m"><span>${c.trees} 棵树</span><span>${esc(c.best)}</span></div><button class="${K}xbtn"${a({ push: 'xmas-hunt', params: { city: c.id } })} aria-label="进入${esc(c.name)}">进入</button></div></div>`).join('')}</div><div class="xf-dots" data-hsfeed="xdots"><i class="on"></i>${'<i></i>'.repeat(XC.length)}</div></section>`;
 
       /* #sec-feed 主题 / 活动 (cy-tabs variant=wide) */
       const feedList = (arr, kind, noun) => {
@@ -176,7 +176,7 @@
       const pac = root.querySelector('[data-hsfeed="pac"]');
       if (pac) { let step = 0; const pm = pac.querySelector('.pm'); const ds = pac.querySelectorAll('i'); const t = setInterval(() => { if (!alive()) return clearInterval(t); step = (step + 1) % (ds.length + 2); pm.style.left = (4 + step * 28) + 'px'; ds.forEach((d, i) => { d.style.opacity = i < step ? 0 : 1; }); }, 420); }
       // splash: four clips, progress bars fill one after another, then the home shows (nextSplash / endSplash)
-      if (ctx.state === 'splash') { const ads = ['assets/fe-night.jpg', 'assets/home-search/fog.jpg', 'assets/home-search/friends.jpg', 'assets/city-camera.jpg']; let i = 0; const t = setInterval(() => { if (!alive() || ctx.state !== 'splash') return clearInterval(t); i++; if (i >= ads.length) { clearInterval(t); P.nav.setState('normal'); return; } const img = root.querySelector('[data-hsfeed="ad"]'); const bars = root.querySelectorAll('.xf-splash .prog i'); if (img) img.src = ads[i]; if (bars[i]) bars[i].classList.add('on'); }, 3000); }
+      if (ctx.state === 'splash') { const ads = ['assets/fe-night.jpg', 'assets/home-search/fog.jpg', 'assets/home-search/friends.jpg', 'assets/city-camera.jpg']; let i = 0; const t = setInterval(() => { if (!alive() || ctx.state !== 'splash') return clearInterval(t); i++; if (i >= ads.length) { clearInterval(t); P.nav.setState('normal'); return; } const img = root.querySelector('[data-hsfeed="ad"]'); const bars = root.querySelectorAll('.xf-splash .xf-prog i'); if (img) img.src = ads[i]; if (bars[i]) bars[i].classList.add('on'); }, 3000); }
       // infinite feed: when the end marker scrolls into view, append the next page once
       const more = root.querySelector('[data-hsfeed="more"][data-kind="t"]');
       if (more) {
