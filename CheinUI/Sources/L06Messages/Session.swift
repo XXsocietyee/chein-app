@@ -233,8 +233,15 @@ final class L06Session: ObservableObject {
     }
 
     func copyLink() {
-        L06Paste.copy(text(CheinCopy(zh: "https://chein.app/share", en: "https://chein.app/share")))
+        guard let link = CheinShareLink.link("share") else { return }
+        L06Paste.copy(link)
         toast("已复制链接", "Link copied")
+    }
+
+    /// 复制链接 for a menu; nil when no share base is configured.
+    var copyLinkItem: L06MenuItem? {
+        guard CheinShareLink.isAvailable else { return nil }
+        return L06MenuItem("复制链接", "Copy link") { [weak self] in self?.copyLink() }
     }
 }
 
