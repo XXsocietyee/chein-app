@@ -146,7 +146,21 @@ Platform training + real-name verification; ≤ 20 participants per leader (reco
 
 ## Code facts / 代码事实
 
-_(Filled from the read-only review of `XXsocietyee/chengyin` — see next section.)_
+Code basis: `XXsocietyee/chengyin` @ `ce4fdadd` (read-only). `S/` = `chengyinhub-system/src/main/java/com/chengyinhub/business/`.
+
+| 事实 / Fact | 依据 / Code |
+|---|---|
+| 人数上限字段：`oms_ticket.min_people/max_people/team_size/signup_deadline`、集合点 lat/lng、`refund_rule`、`need_audit`；`cms_registration_merchant.limit_num`；`club_leader.max_event_size`；队伍默认上限 4 人 | `sql/base_schema_20260818.sql:3700-3713, 1179, 717`；`S/service/impl/PlayTeamServiceImpl.java:111-124` |
+| **无 1,000 人许可门槛校验**（未发现） / no permit gate for ≥ 1,000 found | — |
+| 场次票退款：开始前 > 24 h 退 100%，24 h 内退 50%，开始后不退；缺锚点时间转人工 | `S/util/RefundPolicy.java:29-42` |
+| ⚠️ 同文件第 16 行注释仍写「24 小时内不退」，与代码矛盾，用户文案须以代码与 `SESSION_REFUND_RULE_TEXT` 为准 / stale Javadoc contradicts code | `S/util/RefundPolicy.java:16` |
+| 主办方/天气取消：已付订单全额退；部分核销转人工 | `S/service/impl/TeamGroupServiceImpl.java:768-777` |
+| 天气：仅人工 `weather_block` 开关，无自动预警接入 / manual flag only | `orient_safety_rule`, `chengyinhub-admin/sql/migration_orient_geo_ar_team_20261022.sql:96-109` |
+| 保险：`insurance_required` 只接受 0（不可强制投保）；报名无保险字段 | `S/service/impl/OrientSafetyServiceImpl.java:70-72` |
+| 领队：`club_leader`（资质、导游证、等级）、`club_lead_state`、`club_lead_checkin`（仅 member_id + arrived_at） | `sql/base_schema_20260818.sql:681-740` |
+| 未成年人：开关默认关闭；开启后定向赛对未成年人一律拦截 | `S/service/compliance/ComplianceFeatureSwitches.java:18-20`；`OrientSafetyServiceImpl.java:126-128` |
+
+**与本草案的差距 / Gaps vs this draft:** §5 建议 48 h 档位而代码为 24 h——由负责人二选一（**保留代码 24 h/50% 亦可**，只需文案一致）；需新增 ≥ 1,000 人发布拦截、天气预警自动接入、保险可选字段。
 
 ---
 
