@@ -322,7 +322,7 @@ import QuestifyCore
             }, onSecondary: { showingLocationPriming = false })
         }.cySheet(detents: [.large]) }
         .cySheet(isPresented: $confirmFinish) { finishConfirmSheet }
-        .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.large]) }
+        .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.medium, .large]) }
         .sheet(item: $topicShop) { target in
             Group { RoamLiveTopicSheet(target: target, service: roamGap, topicDestination: discoverDestinations?.topic) }
                 .cySheet(detents: [.large])
