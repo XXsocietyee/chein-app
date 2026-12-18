@@ -353,88 +353,198 @@
     },
   });
 
+  /* 模板 = pages/template/index.wxml + pages/templatedetail/shelf (业主定稿原型 v21):
+     顶栏(左上铃铛 · 居中「模板」)→ 立体图标 tab 主题 / 玩法 + 搜索药丸 → 主题:横版精选大卡 + 点 → 标签行(吸顶)→ 货架
+     (全部主题 3 行一列 · 两小时内玩完 / 科幻异常 / 城市记忆 / 一个人也能玩 中卡);玩法:App Store 游戏卡 → 标签 → 到店互动 / 小队协作 / 城市探索.
+     点标签 = 分类页;「全部分类」半屏;商家态浅色 + 悬浮发布钮 + 发布半屏(自由探索 / 城市定向 / 互动). */
+  X.css('xcx-template', `
+.screen[data-page="template"]{background:#000}
+.screen[data-page="template"]:has(.xt.light){background:#F3F4F4}
+.screen[data-page="template"]>.nav .t{font:700 18px var(--sysd)}
+.screen[data-page="template"]:has(.xt.light)>.nav .t{color:#111114}
+.screen[data-page="template"]:has(.xt.light)>.nav .xc-bell img{filter:none}
+.xt{--fg:#F8F8F8;--fg2:rgba(255,255,255,.55);--fg3:rgba(255,255,255,.45);--fill:rgba(255,255,255,.08);--card:#17171a;--tile:#1C1C1E;--line:rgba(255,255,255,.1);--on-bg:#F8F8F8;--on-fg:#0A0A0A;--pg:#000;position:relative;color:var(--fg);padding-bottom:110px}
+.xt.light{--fg:#111114;--fg2:rgba(17,17,20,.55);--fg3:rgba(17,17,20,.45);--fill:rgba(17,17,20,.06);--card:#E9E9EE;--tile:#F2F2F5;--line:rgba(17,17,20,.1);--on-bg:#111114;--on-fg:#fff;--pg:#F3F4F4}
+.xt-glow{position:absolute;left:0;right:0;top:-306px;height:670px;pointer-events:none;z-index:0;background:radial-gradient(130% 75% at 50% 30%,var(--glow,rgba(0,0,0,0)) 0,rgba(0,0,0,0) 72%);transition:background .6s ease}
+.xt-top{position:relative;z-index:1;display:flex;align-items:center;gap:14px;padding:4px 16px 0}
+.xt-tabs{display:flex;gap:16px}
+.xt-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 0 9px;border:0;background:none;color:var(--fg);opacity:.5;font:600 12px var(--sys);cursor:pointer;transition:opacity .25s}
+.xt-tabs button img{width:40px;height:40px;transform:scale(.9);transition:transform .45s var(--spring)}
+.xt-tabs button.sel{opacity:1}.xt-tabs button.sel img{transform:none}
+.xt-tabs button.sel::after{content:"";position:absolute;left:50%;bottom:0;width:24px;height:2.5px;margin-left:-12px;border-radius:2px;background:var(--fg)}
+.xt-search{flex:1;min-width:0;height:44px;margin-bottom:3px;display:flex;align-items:center;border:0;background:none;padding:0;cursor:pointer}
+.xt-search span{flex:1;min-width:0;height:34px;padding:0 12px;border-radius:999px;background:var(--fill);display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg3);white-space:nowrap;overflow:hidden}
+.xt-search img{width:16px;height:16px;opacity:.6;filter:invert(1)}.xt.light .xt-search img{filter:none}
+.xt-rail{position:relative;z-index:1;display:flex;gap:10px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none;scroll-snap-type:x mandatory}
+.xt-rail::-webkit-scrollbar{display:none}
+.xt-lc{flex:0 0 311px;height:184px;border-radius:20px;overflow:hidden;position:relative;background:var(--card);cursor:pointer;scroll-snap-align:start}
+.xt-lc img{width:100%;height:100%;object-fit:cover;display:block}
+.xt-lc .xt-cap{position:absolute;left:0;right:0;bottom:0;padding:44px 14px 12px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.78));display:flex;flex-direction:column}
+.xt-lc .xt-ty{font:600 11px var(--sys);letter-spacing:.02em}.ty-free{color:#8BE6C4}.ty-city{color:#CBB8FF}
+.xt-lc .xt-nm{font:700 18px var(--sysd);margin-top:2px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xt-lc .xt-mt{font-size:12px;color:rgba(255,255,255,.75);margin-top:2px}
+.xt-dots{position:relative;z-index:1;display:flex;justify-content:center;gap:6px;padding-top:10px}
+.xt-dots i{width:6px;height:6px;border-radius:3px;background:rgba(128,128,128,.4);transition:background .25s}.xt-dots i.on{width:16px;background:var(--fg);opacity:.85}
+.xt-tags{position:sticky;top:100px;z-index:15;display:flex;gap:6px;overflow-x:auto;padding:10px 16px 8px;background:var(--pg);scrollbar-width:none}
+.xt-tags::-webkit-scrollbar{display:none}
+.xt-tg{flex-shrink:0;height:30px;padding:0 13px;border-radius:15px;display:inline-flex;align-items:center;border:0;font:500 13px var(--sys);color:var(--fg);opacity:.92;background:var(--fill);cursor:pointer}
+.xt-tg.on{background:var(--on-bg);color:var(--on-fg);font-weight:600;opacity:1}
+.xt-tg img{width:26px;height:26px;margin:-4px 18px -4px -8px;flex-shrink:0}
+.xt-tg.more{color:var(--fg2)}
+.xt-h5{display:flex;align-items:center;gap:2px;padding:22px 16px 0;font:700 19px var(--sysd)}
+.xt-h5 img{width:17px;height:17px}.xt:not(.light) .xt-h5 img{filter:invert(1)}
+.xt-col{flex:0 0 311px;display:flex;flex-direction:column}
+.xt-r5{display:flex;align-items:center;gap:12px;padding:7px 0;cursor:pointer}
+.xt-r5 img{width:104px;height:64px;border-radius:12px;flex-shrink:0;object-fit:cover;background:var(--card)}
+.xt-r5 .xt-tx{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;border-bottom:.5px solid var(--line);padding-bottom:7px;margin-bottom:-7px}
+.xt-r5:last-child .xt-tx{border-bottom:0}
+.xt-r5 b{font:600 14.5px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xt-r5 .xt-sb{font-size:12.5px;color:var(--fg3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xt-r5 .xt-mt{font-size:11px;color:var(--fg3);margin-top:4px;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.xt-tb{font:700 10.5px/1.2 var(--sys);padding:2px 6px;border-radius:5px}
+.tb-free{background:rgba(111,216,176,.14);color:#7FE0BB}.tb-city{background:rgba(183,155,255,.16);color:#C9B5FF}
+.xt.light .tb-free{color:#3FBF8E}.xt.light .tb-city{color:#A68BFF}
+.xt-mc{flex:0 0 212px;cursor:pointer}
+.xt-mc img{width:212px;height:119px;border-radius:14px;display:block;object-fit:cover;background:var(--card)}
+.xt-mc b{display:block;font:600 14px var(--sys);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xt-mc span{display:block;font-size:11.5px;color:var(--fg3);margin-top:2px}
+.xt-ap{flex:0 0 318px;cursor:pointer;scroll-snap-align:start}
+.xt-ap .xt-eb{display:block;font:600 12px var(--sys)}
+.xt-ap .xt-bl{margin-top:2px;font-size:20px;line-height:1.25;height:2.5em;color:var(--fg2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.xt-ap .xt-bl b{color:var(--fg);font-weight:400}
+.xt-ap .xt-cd{margin-top:10px;height:204px;border-radius:16px;position:relative;overflow:hidden;background:var(--tile);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.xt-ap .xt-cd>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xt-ap .xt-bz{position:absolute;left:0;right:0;bottom:0;height:46%;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 50%);mask-image:linear-gradient(to bottom,transparent,#000 50%)}
+.xt-ap .xt-tn{position:absolute;left:0;right:0;bottom:0;height:46%}
+.xt-ap .xt-br{position:absolute;left:0;right:0;bottom:0;height:62px;display:flex;align-items:center;gap:10px;padding:0 12px;color:#fff}
+.xt-ap .xt-br>img{width:40px;height:40px;flex-shrink:0}
+.xt-ap .xt-br div{flex:1;min-width:0;display:flex;flex-direction:column}.xt-ap .xt-br b{font:600 14px var(--sys)}.xt-ap .xt-br small{font-size:12px;color:rgba(255,255,255,.75)}
+.xt-ap .xt-br span{flex-shrink:0;height:28px;padding:0 18px;border-radius:14px;display:flex;align-items:center;font:700 14px var(--sys);color:#007AFF;background:rgba(235,235,245,.92)}
+.xt-col.g{flex:0 0 290px;overflow:hidden}
+.xt-r16{display:flex;align-items:center;gap:12px;padding:7px 0;cursor:pointer}
+.xt-r16 img{width:60px;height:60px;padding:4px;box-sizing:border-box;border-radius:50%;flex-shrink:0;background:radial-gradient(closest-side,rgba(255,255,255,.12),rgba(255,255,255,0))}
+.xt-r16 div{flex:1;min-width:0;display:flex;flex-direction:column}.xt-r16 b{font:500 15px var(--sys)}.xt-r16 small{font-size:13px;color:var(--fg2);margin-top:2px}
+.xt-ch9{display:flex;align-items:center;gap:12px;padding:16px 16px 6px}
+.xt-ch9 img{width:64px;height:64px;padding:6px;box-sizing:border-box;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.14),rgba(255,255,255,0))}
+.xt-ch9 b{font:700 22px var(--sysd);letter-spacing:-.01em}
+.xt-tci{margin:16px 16px 0;display:block;cursor:pointer}
+.xt-tci>img{width:100%;height:193px;border-radius:16px;display:block;object-fit:cover;background:var(--card)}
+.xt-tci .xt-tx{padding:10px 2px 14px;border-bottom:.5px solid var(--line);display:flex;flex-direction:column}
+.xt-tci .xt-ty{font:600 11.5px var(--sys)}.xt-tci b{font:700 18px var(--sysd);margin-top:3px}.xt-tci .xt-sb{font-size:13px;color:var(--fg2);margin-top:2px}.xt-tci p{margin:6px 0 0;font-size:13px;line-height:1.55;color:var(--fg3)}
+.xt-gg{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px;padding:14px 16px 0}
+.xt-gg>div{min-width:0;display:flex;flex-direction:column;cursor:pointer}
+.xt-gg .xt-im{width:100%;padding-top:100%;position:relative;border-radius:14px;overflow:hidden;background:var(--tile)}
+.xt-gg .xt-im img{position:absolute;left:19%;top:19%;width:62%;height:62%;object-fit:contain}
+.xt-gg b{font:600 15px var(--sys);margin-top:8px}.xt-gg small{font-size:12.5px;color:var(--fg2);margin-top:2px}
+.xt-note{display:block;margin:8px 16px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.08);color:#F8F8F8;font-size:13px;border:0;text-align:left;width:calc(100% - 32px);cursor:pointer}
+.xt-fab{position:sticky;bottom:96px;margin:-42px 16px 0 auto;z-index:30;width:42px;height:42px;border-radius:999px;border:0;background:#F8F8F8;color:#0A0A0A;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}
+.xt.light ~ .xt-fab,.xt-fab.dk{background:#111114;color:#fff}
+.xt-at h5{margin:16px 0 8px;font:600 11px var(--sys);color:#C7C7C7}.xt-at .xt-w{display:flex;flex-wrap:wrap;gap:8px 6px}
+.xt-at .xt-tg{background:rgba(255,255,255,.1);color:#F8F8F8}
+`);
+  const PROP = (k) => `assets/xcx/props/${k}.png`;
+  const TT = () => data.topics.map((t, i) => Object.assign({}, t, {
+    type: t.tag === '自由探索' ? 'free' : 'city', typeName: t.tag === '玩法' ? '城市定向' : t.tag,
+    hours: [4, 5, 6, 3, 3, 2][i] || 3, glow: ['hsla(31,35%,34%,.85)', 'hsla(18,42%,34%,.85)', 'hsla(209,35%,34%,.85)', 'hsla(26,35%,34%,.85)', 'hsla(97,35%,34%,.85)', 'hsla(211,35%,34%,.85)'][i],
+    desc: t.sub + '。' + t.meta + '，跟着线索走完一条城市路线。',
+  }));
+  // art.js TOPIC_TAG_GROUPS / TOPIC_ROW, matched to the prototype's six topics (tags with nothing under them do not show)
+  const TOPIC_TAGS = [
+    ['类型', [['explore', '城市探索', 'cat-city', ['t1', 't2', 't4']], ['survival', '生存逃脱', 'tag-firstaid', ['t3']], ['life', '生活实用', 'cat-life', ['t6']]]],
+    ['风格', [['nostalgia', '怀旧人文', 'tag-lamp', ['t2', 't5']], ['calm', '治愈放松', 'cat-indoor', ['t4', 't5']]]],
+    ['适合谁', [['solo', '一个人', 'cat-solo', ['t1', 't2', 't3', 't4', 't5', 't6']], ['date', '约会', 'tag-balloon', ['t1', 't2']], ['newcomer', '初来上海', 'tag-suitcase', ['t1', 't2']]]],
+    ['时长', [['t2h', '两小时内', 'cat-quick', ['t6']], ['halfday', '半天', 'tag-clocktower', ['t1', 't2', 't3', 't4', 't5']]]],
+  ];
+  const TOPIC_ROW = ['explore', 'survival', 'nostalgia', 'solo', 't2h'];
+  // game-covers.js GAMES + art.js FEATURED_GAMES
+  const GAMES = [['今晚的暗号', 'secret-code', 'shop', '说出暗号拿奖励'], ['老板的秘密题', 'secret-question', 'shop', '答对店铺小问题'], ['拍下这一刻', 'photo-moment', 'city', '一张照片过关'], ['收集这枚风味印章', 'flavor-stamp', 'shop', '到店集印章'], ['新品盲测局', 'blind-test', 'shop', '抢先试新品'], ['今日搭配任务', 'style-mission', 'shop', '搭出今日风格'], ['集合点亮', 'gather', 'team', '到点领身份'], ['小队竞速点亮', 'team-race', 'team', '抢先点亮目标'], ['街角谜题', 'street-puzzle', 'city', '找线索解暗号'], ['城市取景任务', 'city-camera', 'city', '按主题拍一张'], ['城市接力棒', 'relay', 'team', '解题传给下一队'], ['今日角色任务', 'role-mission', 'team', '抽身份做任务'], ['招牌菜限时盲猜', 'signature-dish', 'shop', '限时猜菜名'], ['咖啡风味人格', 'coffee-personality', 'shop', '两题测风味'], ['分支故事接力', 'branch-story', 'team', '轮流讲故事'], ['细节观察挑战', 'detail-observation', 'city', '90 秒找细节'], ['一桌任务宾果', 'table-bingo', 'team', '同桌破冰'], ['小队能量接力', 'team-energy', 'team', '小队答题接力'], ['闭眼味觉师', 'blind-taste', 'shop', '闭眼猜味道'], ['沉默点单', 'silent-order', 'shop', '不说话点单'], ['便利店调酒师', 'diy-drink', 'shop', '调一杯起个名'], ['治愈音乐角', 'music-corner', 'shop', '听完一首歌'], ['午夜电台', 'midnight-radio', 'shop', '只在深夜开放'], ['低碳行动', 'low-carbon', 'city', '步数换爪印'], ['今日城市签', 'daily-city-sign', 'city', '每天一张签']];
+  const FEAT = [['一桌任务宾果', '三项任务，一桌人。', '等餐时抽三张卡，同桌一起完成。', '#2f3636'], ['分支故事接力', '轮到你讲下一段。', '2–4 人接力，故事走向由你们决定。', '#423c23'], ['招牌菜限时盲猜', '60 秒猜出招牌。', '看三条线索，抢先说出店里的招牌菜。', '#4e4a4a'], ['闭眼味觉师', '闭上眼，尝一口。', '从四个选项里猜出杯里是什么。', '#764a22'], ['城市取景任务', '拍下今天的城市。', '按主题找画面，一张照片就过关。', '#483933'], ['小队竞速点亮', '谁先到，谁点亮。', '和队友分头出发，抢先点亮目标点。', '#262f3f'], ['拍下这一刻', '把这一刻拍下来。', '一张照片，完成今天的城市任务。', '#392b3a'], ['咖啡风味人格', '测测你的咖啡人格。', '两道选择题，抽一张专属风味卡。', '#373d41']];
+  const GRP = { shop: ['到店互动', '#FF9F0A'], team: ['小队协作', '#0A84FF'], city: ['城市探索', '#30D158'] };
+  const GAME_TAGS = [
+    ['用途', [['promo', '营销引流', 'tag-promo', ['今晚的暗号', '老板的秘密题', '收集这枚风味印章', '新品盲测局', '招牌菜限时盲猜', '咖啡风味人格']], ['plugin', '插件玩法', 'tag-map', ['拍下这一刻', '集合点亮', '今日角色任务', '城市接力棒', '今日城市签', '午夜电台', '治愈音乐角']], ['icebreak', '社交破冰', 'tag-icebreak', ['一桌任务宾果', '分支故事接力', '便利店调酒师', '今日搭配任务']], ['teambuild', '团建', 'tag-teambuild', ['小队能量接力', '小队竞速点亮', '一桌任务宾果', '分支故事接力']]]],
+    ['玩法', [['riddle', '解谜', 'tag-puzzle', ['街角谜题', '今晚的暗号', '老板的秘密题', '细节观察挑战']], ['quiz', '问答抢答', 'tag-quiz', ['老板的秘密题', '招牌菜限时盲猜', '咖啡风味人格', '小队能量接力']], ['blind', '盲猜盲测', 'tag-blind', ['闭眼味觉师', '新品盲测局', '招牌菜限时盲猜']], ['photo', '拍照打卡', 'tag-photo', ['拍下这一刻', '城市取景任务']]]],
+    ['题材', [['sport', '运动', 'tag-ball', ['低碳行动', '小队竞速点亮']], ['versus', '竞技对抗', 'tag-trophy', ['小队竞速点亮', '小队能量接力', '招牌菜限时盲猜']], ['taste', '味觉', 'tag-taste', ['闭眼味觉师', '便利店调酒师', '咖啡风味人格']], ['music', '音乐', 'tag-music', ['治愈音乐角', '午夜电台']]]],
+    ['时间', [['quick', '5 分钟内', 'tag-quick', ['拍下这一刻', '今日城市签', '咖啡风味人格', '招牌菜限时盲猜']], ['night', '深夜限定', 'tag-night', ['午夜电台']], ['daily', '每日一次', 'tag-daily', ['今日城市签', '今日搭配任务', '今日角色任务']]]],
+  ];
+  const GAME_ROW = ['promo', 'plugin', 'riddle', 'sport', 'versus', 'icebreak', 'taste', 'quick'];
+  const flat = (g) => g.reduce((a2, x) => a2.concat(x[1]), []);
+  const tagBtn = (t, on, kind) => `<button class="xt-tg${on ? ' on' : ''}" data-xt-tag="${t[0]}" data-xt-kind="${kind}" aria-label="${esc(t[1])}"><img src="${PROP(t[2])}" alt="">${esc(t[1])}</button>`;
+  const r5 = (t) => `<div class="xt-r5" data-push="template-detail" data-params='{"id":"${t.id}"}' role="button" aria-label="${esc(t.title)}"><img src="${t.img}" alt="" loading="lazy"><div class="xt-tx"><b>${esc(t.title)}</b><span class="xt-sb">${esc(t.sub)}</span><span class="xt-mt"><span class="xt-tb tb-${t.type}">${esc(t.typeName)}</span><span>${esc(t.meta)}</span></span></div></div>`;
+  const mc = (t) => `<div class="xt-mc" data-push="template-detail" data-params='{"id":"${t.id}"}' role="button" aria-label="${esc(t.title)}"><img src="${t.img}" alt="" loading="lazy"><b>${esc(t.title)}</b><span>${esc(t.meta)}</span></div>`;
+  const gameRow = (g) => `<div class="xt-r16" data-push="template-detail" data-params='${esc(JSON.stringify({ id: 'g-' + g[1] }))}' role="button" aria-label="${esc(g[0])}"><img src="${PROP(g[1])}" alt="" loading="lazy"><div><b>${esc(g[0])}</b><small>${esc(g[3])}</small></div></div>`;
+  const cols = (arr2, n) => { const out = []; for (let i = 0; i < arr2.length; i += n) out.push(arr2.slice(i, i + n)); return out; };
+  const topicPane = (tf) => {
+    const T = TT();
+    const feat = `<div class="xt-rail" data-xt="rail">${T.map((t) => `<div class="xt-lc" data-push="template-detail" data-params='{"id":"${t.id}"}' data-glow="${t.glow}" role="button" aria-label="${esc(t.title)}"><img src="${t.img}" alt=""><div class="xt-cap"><span class="xt-ty ty-${t.type}">${esc(t.typeName)}</span><span class="xt-nm">${esc(t.title)}</span><span class="xt-mt">${esc(t.meta)}</span></div></div>`).join('')}</div><div class="xt-dots" data-xt="dots">${T.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>`;
+    const all = flat(TOPIC_TAGS);
+    const tags = `<div class="xt-tags"><button class="xt-tg${tf ? '' : ' on'}" data-xt-tag="all" data-xt-kind="topic">全部</button>${TOPIC_ROW.map((k) => tagBtn(all.find((x) => x[0] === k), tf === k, 'topic')).join('')}<button class="xt-tg more" data-sheet="xtAll" data-params='{"kind":"topic"}' aria-label="全部分类">全部分类</button></div>`;
+    let body;
+    if (tf) {
+      const tag = all.find((x) => x[0] === tf);
+      body = `<div class="xt-ch9"><img src="${PROP(tag[2])}" alt=""><b>${esc(tag[1])}</b></div>${T.filter((t) => tag[3].includes(t.id)).map((t) => `<div class="xt-tci" data-push="template-detail" data-params='{"id":"${t.id}"}' role="button" aria-label="${esc(t.title)}"><img src="${t.img}" alt="" loading="lazy"><div class="xt-tx"><span class="xt-ty ty-${t.type}">${esc(t.typeName)} · ${esc(t.meta)}</span><b>${esc(t.title)}</b><span class="xt-sb">${esc(t.sub)}</span><p>${esc(t.desc)}</p></div></div>`).join('')}`;
+    } else {
+      const shelves = [['两小时内玩完', T.filter((t) => t.hours <= 2)], ['科幻异常', []], ['城市记忆', T.filter((t) => ['t2', 't5'].includes(t.id))], ['一个人也能玩', T]].filter((x) => x[1].length);
+      body = `<div class="xt-h5"><span>全部主题</span><img src="assets/xcx/tpl-chev.svg" alt=""></div><div class="xt-rail">${cols(T, 3).map((c) => `<div class="xt-col">${c.map(r5).join('')}</div>`).join('')}</div>${shelves.map(([h, it]) => `<div class="xt-h5"><span>${h}</span><img src="assets/xcx/tpl-chev.svg" alt=""></div><div class="xt-rail">${it.map(mc).join('')}</div>`).join('')}`;
+    }
+    return feat + tags + body;
+  };
+  const gamePane = (gf) => {
+    const byT = (t) => GAMES.find((g) => g[0] === t);
+    const feat = `<div class="xt-rail">${FEAT.map(([t, lead, rest, tint]) => { const g = byT(t); return `<div class="xt-ap" data-push="template-detail" data-params='${esc(JSON.stringify({ id: 'g-' + g[1] }))}' role="button" aria-label="${esc(t)}"><span class="xt-eb" style="color:${GRP[g[2]][1]}">${GRP[g[2]][0]}</span><div class="xt-bl"><b>${esc(lead)}</b>${esc(rest)}</div><div class="xt-cd"><img src="assets/topic-template/covers/game-${g[1]}.jpg" alt="" loading="lazy"><span class="xt-bz"></span><span class="xt-tn" style="background:linear-gradient(to bottom,rgba(0,0,0,0),${tint}cc 45%,${tint})"></span><div class="xt-br"><img src="${PROP(g[1])}" alt=""><div><b>${esc(t)}</b><small>${esc(g[3])}</small></div><span>使用</span></div></div></div>`; }).join('')}</div>`;
+    const all = flat(GAME_TAGS);
+    const tags = `<div class="xt-tags"><button class="xt-tg${gf ? '' : ' on'}" data-xt-tag="all" data-xt-kind="game">全部</button>${GAME_ROW.map((k) => tagBtn(all.find((x) => x[0] === k), gf === k, 'game')).join('')}<button class="xt-tg more" data-sheet="xtAll" data-params='{"kind":"game"}' aria-label="全部分类">全部分类</button></div>`;
+    let body;
+    if (gf) {
+      const tag = all.find((x) => x[0] === gf);
+      body = `<div class="xt-ch9"><img src="${PROP(tag[2])}" alt=""><b>${esc(tag[1])}</b></div><div class="xt-gg">${GAMES.filter((g) => tag[3].includes(g[0])).map((g) => `<div data-push="template-detail" data-params='${esc(JSON.stringify({ id: 'g-' + g[1] }))}' role="button" aria-label="${esc(g[0])}"><div class="xt-im"><img src="${PROP(g[1])}" alt="" loading="lazy"></div><b>${esc(g[0])}</b><small>${esc(g[3])}</small></div>`).join('')}</div>`;
+    } else body = Object.keys(GRP).map((k) => `<div class="xt-h5"><span>${GRP[k][0]}</span><img src="assets/xcx/tpl-chev.svg" alt=""></div><div class="xt-rail">${cols(GAMES.filter((g) => g[2] === k), 3).map((c) => `<div class="xt-col g">${c.map(gameRow).join('')}</div>`).join('')}</div>`).join('');
+    return feat + tags + body;
+  };
   P.page({
-    id: 'template', title: '模板', area: '核心', route: '/pages/template/index',
-    states: ['normal', 'loading', 'empty', 'error', 'merchant', 'merchant-locked', 'merchant-error', 'publish-error'],
-    refs: { normal: 'B59-template-index', empty: 'B45-template-intro' },
-    bg: () => data.topics[0] && data.topics[0].img,
-    nav: { left: `<button class="glass-btn" data-push="im-list" aria-label="消息">${P.icon('bell', 21)}</button>`, right: [{ icon: 'tray', label: '我的模板', on: { push: 'my-templates' } }, { icon: 'search', label: '搜索', on: { push: 'search' } }] },
-    dockHide: true, plus: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }, { t: '导入游戏', push: 'game-import' }] } },
-    bind: (root) => {
-      const tg = root.querySelector('.tgtabs .seg');
-      if (tg) {
-        const n = [data.topics.length, (data.games || data.templates || []).length || 8];
-        [...tg.querySelectorAll('button')].forEach((bt, i) => bt.insertAdjacentHTML('beforeend', `<i class="tgc">${n[i]}</i>`));
-        const th = tg.querySelector('.thumb');
-        tg.querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { if (!th || bt.classList.contains('sel') && !th.classList.contains('moving')) return; th.classList.add('moving'); clearTimeout(th._t); th._t = setTimeout(() => th.classList.remove('moving'), 300); }, true));
-      }
-      // AUDIT-5 P1-9: the tag chips really filter both lists (sections with nothing left hide; an empty tag shows the empty state)
-      const chipRow = root.querySelector('.chips');
-      const TAGS = [null, ['t1', 't2', 't4', 't6'], ['t3'], ['t2', 't5', 't6'], ['t1', 't2', 't6']];
-      if (chipRow) chipRow.addEventListener('click', (e) => {
-        const b = e.target.closest('button'); if (!b) return;
-        const allow = TAGS[[...chipRow.querySelectorAll('button')].indexOf(b)] || null;
-        if (P.haptic) P.haptic('selection');
-        root.querySelectorAll('[data-pane-for="tm"]').forEach((pn) => {
-          let total = 0; let sec = null; let secN = 0;
-          const close = () => { if (sec) sec.hidden = secN === 0; };
-          [...pn.children].forEach((el) => {
-            if (el.classList.contains('sec')) { close(); sec = el; secN = 0; return; }
-            if (!el.classList.contains('lrow')) return;
-            let id = ''; try { id = JSON.parse(el.dataset.params || '{}').id; } catch (_) { /* no params */ }
-            const on = !allow || allow.includes(id); el.hidden = !on; if (on) { secN++; total++; }
-          });
-          close();
-          const old = pn.querySelector('.tpl-fempty'); if (old) old.remove();
-          if (!total) pn.insertAdjacentHTML('beforeend', `<div class="tpl-fempty">${ui.empty({ icon: 'sparkle', title: '这个分类还没有模板', detail: '换个分类看看，或者自己发布一个' })}</div>`);
-        });
-      });
-      // the top carousel auto-advances every 3s and the page's blurred background follows the current cover
-      const rail = root.querySelector('.hscroll'); const amb = root.querySelector('.amb > i');
-      if (!rail || !amb) return;
-      const cards = [...rail.children]; const dots = [...root.querySelectorAll('.dots i')]; let i = 0;
-      const show = (k) => {
-        i = k; dots.forEach((d, j) => d.classList.toggle('on', j === k));
-        const img = (cards[k].style.backgroundImage || '').match(/url\(["']?(.*?)["']?\)/); if (!img) return;
-        const b = document.createElement('b'); b.style.backgroundImage = `url("${img[1]}")`; b.style.opacity = '0'; amb.appendChild(b);
-        requestAnimationFrame(() => requestAnimationFrame(() => { b.style.opacity = '1'; }));
-        setTimeout(() => { [...amb.querySelectorAll('b')].slice(0, -1).forEach((x) => x.remove()); }, 950);
+    id: 'template', title: '模板', area: '核心', route: '/pages/template/index', large: false,
+    states: ['normal', 'game', 'category', 'loading', 'empty', 'error', 'merchant', 'merchant-locked', 'merchant-error', 'publish-error'],
+    refs: { normal: 'B59-template-index' },
+    nav: { title: '模板', keepLeft: true, left: `<button class="xc-bell" data-push="im-list" aria-label="消息"><img src="assets/xcx/icon_bell.svg" alt=""></button>` },
+    dockHide: true, plus: { sheet: 'xtPub' },
+    sheets: {
+      // components/cy/publish-sheet: 自由探索 / 城市定向 / 互动
+      xtPub: (ctx) => { const tn = ctx.state === 'publish-error' ? '发布信息尚未就绪，请稍后重试' : ''; return `${P.ui.sheetHead ? P.ui.sheetHead('发布', false) : '<h4>发布</h4>'}<div class="group" style="margin:0 16px 20px">${[['自由探索', 'publish-topic'], ['城市定向', 'publish-topic'], ['互动', 'publish-template']].map(([t, to]) => ui.cell({ title: t, on: tn ? { toast: tn } : { push: to } })).join('')}</div>`; },
+      // shelf「全部分类」:按组列出当前 tab 的全部标签
+      xtAll: (ctx) => { const kind = (ctx.params && ctx.params.kind) || (document.querySelector('.screen[data-page="template"] .xt[data-kind]') || { dataset: {} }).dataset.kind || 'topic'; const G = kind === 'game' ? GAME_TAGS : TOPIC_TAGS; return `${P.ui.sheetHead ? P.ui.sheetHead('全部分类', false) : '<h4>全部分类</h4>'}<div class="pad xt-at" style="padding-bottom:20px">${G.map(([g, tags]) => `<h5>${g}</h5><div class="xt-w">${tags.map((t) => tagBtn(t, false, kind)).join('')}</div>`).join('')}</div>`; },
+    },
+    bind: (root, ctx) => {
+      const wrap = root.querySelector('.xt'); if (!wrap) return;
+      const draw = (kind, tag) => { wrap.dataset.kind = kind; wrap.dataset.tag = tag || ''; const pane = wrap.querySelector('[data-xt="pane"]'); pane.innerHTML = kind === 'game' ? gamePane(tag) : topicPane(tag); wrap.querySelectorAll('.xt-tabs button').forEach((b) => b.classList.toggle('sel', b.dataset.xtTab === kind)); hook(); };
+      const hook = () => {
+        const rail = wrap.querySelector('[data-xt="rail"]'); const dots = wrap.querySelectorAll('[data-xt="dots"] i');
+        const glow = (k) => { const c = rail && rail.children[k]; wrap.style.setProperty('--glow', wrap.dataset.kind === 'game' || !c ? 'rgba(0,0,0,0)' : c.dataset.glow); };
+        glow(0);
+        if (rail) rail.addEventListener('scroll', () => { const k = Math.round(rail.scrollLeft / 321); dots.forEach((d, i) => d.classList.toggle('on', i === k)); glow(k); }, { passive: true });
       };
-      let paused = false; rail.addEventListener('pointerdown', () => { paused = true; setTimeout(() => { paused = false; }, 5000); });
-      rail.addEventListener('scroll', () => { const k = Math.round(rail.scrollLeft / (cards[0].offsetWidth + 12)); if (k !== i && cards[k]) show(k); }, { passive: true });
-      const t = setInterval(() => {
-        if (!root.isConnected) { clearInterval(t); return; }
-        if (paused || root.classList.contains('under')) return;
-        const k = (i + 1) % cards.length; rail.scrollTo({ left: cards[k].offsetLeft - 16, behavior: 'smooth' }); show(k);
-      }, 3000);
+      wrap.addEventListener('click', (e) => {
+        const tb = e.target.closest('[data-xt-tab]'); if (tb) { draw(tb.dataset.xtTab, ''); return; }
+        const tg = e.target.closest('[data-xt-tag]'); if (tg) { const t = tg.dataset.xtTag; draw(tg.dataset.xtKind, t === 'all' ? '' : t); root.scrollTo({ top: 0, behavior: 'smooth' }); }
+      });
+      // tags picked inside the 全部分类 sheet
+      const sh = (e) => { const tg = e.target.closest('#sheet [data-xt-tag]'); if (!tg || !root.isConnected) return; P.closeOverlays(); draw(tg.dataset.xtKind, tg.dataset.xtTag); };
+      document.addEventListener('click', sh, true);
+      hook();
     },
     render: ({ state }) => {
-      // owner 12-12: Telegram folder tabs — text in one glass capsule, count badges, a dark see-through pill that travels as a lens
-      const top = `<div class="tgtabs">${ui.seg(['主题', '玩法'], 0, 'tm', 'tg')}</div>`;
-      if (state === 'loading') return top + ui.skeleton('cards');
-      if (state === 'error') return top + ui.error({ detail: '模板没有加载出来，检查网络后重试' });
-      if (state === 'empty') return top + ui.empty({ icon: 'sparkle', title: '还没有可用的模板', detail: '换个分类看看，或者自己发布一个', action: { label: '发布模板', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } } });
-      const quick = (toast) => ({ asheet: { title: '发布', items: toast
-        ? [{ t: '自由探索', toast }, { t: '城市定向', toast }, { t: '互动', toast }]
-        : [{ t: '自由探索', push: 'publish-topic' }, { t: '城市定向', push: 'publish-topic' }, { t: '互动', push: 'publish-template' }] } });
-      const note = state === 'merchant-error'
-        ? `<button class="banner" data-busy data-busy-then='{"state":"merchant"}' style="margin:12px 16px;width:calc(100% - 32px);text-align:left">岗位权限没加载出来，点此重试</button>`
-        : state === 'publish-error'
-          ? `<button class="banner" data-busy data-busy-then='{"toast":"发布信息加载失败，请重试"}' style="margin:12px 16px;width:calc(100% - 32px);text-align:left">发布信息没加载出来，点此重试</button>`
-          : state === 'merchant-locked'
-            ? `<div class="banner" style="margin:12px 16px">仅店主、店长可发布和复制</div>`
-            : '';
-      const pub = state === 'merchant' || state === 'publish-error'
-        ? `<div style="margin:8px 16px 0"><button class="btn primary"${ui.attrs(quick(state === 'publish-error' ? '发布信息尚未就绪，请稍后重试' : ''))}>发布</button></div>`
-        : state === 'merchant-locked'
-          ? `<div style="margin:8px 16px 0"><button class="btn primary" data-toast="当前身份不能发布项目">发布</button></div>`
-          : '';
-      const list = (arr) => arr.map((t) => `<div class="lrow" data-push="template-detail" data-params='{"id":"${t.id}"}'><img src="${t.img}" alt=""><div class="tx"><b>${t.title}</b><div class="s">${t.sub}</div><div class="m"><span class="chip green">${t.tag}</span>${t.meta}</div></div></div>`).join('');
-      return `${note}${pub}${top}<div class="hscroll">${data.topics.slice(0, 3).map((t) => `<div class="pcard" style="width:300px;height:190px;background-image:url(${t.img})" data-push="template-detail" data-params='{"id":"${t.id}"}'><div class="cap"><span class="chip green">${t.tag}</span><b style="margin-top:6px">${t.title}</b><span>${t.meta}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>
-        ${ui.chips(['全部', '城市探索', '生存逃脱', '怀旧', '约会'])}
-        ${ui.pane('tm', 0, `<div class="sec"><h3>全部主题</h3><button class="link" data-push="topic-list">更多 ${P.icon('chev', 14)}</button></div>${list(data.topics.slice(0, 5))}<div class="sec"><h3>两小时内玩完</h3></div>${list(data.topics.slice(3))}`)}
-        ${ui.pane('tm', 1, `<div class="sec"><h3>全部玩法</h3></div>${list(data.topics.slice(5).concat(data.topics.slice(0, 2)))}`)}
-        `;
+      const merchant = /^merchant|publish-error/.test(state);
+      const kind = state === 'game' ? 'game' : 'topic';
+      const tag = state === 'category' ? 'explore' : '';
+      const top = `<div class="xt-glow" aria-hidden="true"></div><div class="xt-top"><div class="xt-tabs" role="tablist">${[['topic', '主题', 'assets/core/tpl-tab-topic.svg'], ['game', '玩法', 'assets/core/tpl-tab-game.svg']].map(([k, t, ic]) => `<button role="tab" class="${k === kind ? 'sel' : ''}" data-xt-tab="${k}" aria-label="${t}"><img src="${ic}" alt="">${t}</button>`).join('')}</div><button class="xt-search" data-push="search" aria-label="${merchant ? '搜索主题与玩法模板' : '搜索主题与玩法'}"><span><img src="assets/xcx/tpl-search.svg" alt="">${merchant ? '搜索主题与玩法模板' : '搜索主题与玩法'}</span></button></div>`;
+      const note = state === 'merchant-error' ? `<button class="xt-note" data-busy data-busy-then='{"state":"merchant"}'>岗位权限没加载出来，点此重试</button>`
+        : state === 'publish-error' ? `<button class="xt-note" data-busy data-busy-then='{"state":"merchant"}'>发布信息没加载出来，点此重试</button>`
+          : state === 'merchant-locked' ? '<div class="xt-note" style="cursor:default">仅店主、店长可发布和复制</div>' : '';
+      let pane;
+      if (state === 'loading') pane = `<div style="min-height:240px;padding-top:12px">${X.skList(3)}</div>`;
+      else if (state === 'error') pane = `<div style="min-height:240px">${X.error({ size: 'lg', title: '模板加载失败' })}</div>`;
+      else if (state === 'empty') pane = `<div style="min-height:240px">${X.empty({ size: 'lg', glyph: 'tray', title: '还没有主题' })}</div>`;
+      else pane = kind === 'game' ? gamePane('') : topicPane(tag);
+      const fab = state === 'merchant' || state === 'publish-error' ? `<button class="xt-fab dk" data-sheet="xtPub" aria-label="发布">${I('plus', 22)}</button>` : state === 'normal' ? `<button class="xt-fab" data-sheet="xtPub" aria-label="发布">${I('plus', 22)}</button>` : '';
+      return `${note}<div class="xt" data-kind="${kind}" data-tag="${tag}">${top}<div data-xt="pane">${pane}</div></div>${fab}`;
     },
   });
 
@@ -443,7 +553,7 @@
      cy-tabs fill 我的 / 帖文 / 成就 / 关于;积分任务半屏(如何获取积分). */
   X.css('xcx-me', `
 .screen[data-page="me"]{background:#000}
-.screen[data-page="me"]>.nav .t{font:700 18px var(--sysd);letter-spacing:.5px}
+.screen[data-page="me"]>.nav .xm-t{font:700 18px var(--sysd);letter-spacing:.5px}
 .xm-set{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;padding:0;cursor:pointer}
 .xm-set img{width:18px;height:18px;filter:brightness(0) invert(1)}
 .xm-hero{position:sticky;top:0;height:0;z-index:-1;pointer-events:none}
@@ -502,27 +612,27 @@
 .xm-asset .h{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#A8A8A8}
 .xm-asset .v{margin-top:8px;font:700 32px/1.1 var(--sysd);color:#F8F8F8;font-variant-numeric:tabular-nums}
 .xm-gs{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 10px}
-.xm-gs .m{display:flex;align-items:center;gap:6px;cursor:pointer}
+.xm-gs .xm-m{display:flex;align-items:center;gap:6px;cursor:pointer}
 .xm-gs .g{width:22px;height:22px;border-radius:50%;background:#141416;border:1px solid rgba(255,255,255,.16);font:600 11px var(--sys);display:grid;place-items:center}
 .xm-gs .n{font:600 28px/1 var(--sysd)}
 .xm-gs button{min-height:44px;font-size:12px;color:#A8A8A8;background:none;border:0;cursor:pointer;padding:0 4px}
 .xm-rank{border-radius:12px;padding:14px 16px;margin-bottom:12px;background:#1C1C1E;cursor:pointer}
 .xm-rank .tt{display:block;margin-bottom:9px;font-size:12px;color:rgba(255,255,255,.92)}
 .xm-rank .bd{display:flex;align-items:center}
-.xm-rank .l{flex:1}.xm-rank .l b{font:600 22px/1.1 var(--sysd)}.xm-rank .l small,.xm-rank .r em{display:block;margin-top:3px;font-size:12px;color:#B8F5D8;font-style:normal}
+.xm-rank .xm-l{flex:1}.xm-rank .xm-l b{font:600 22px/1.1 var(--sysd)}.xm-rank .xm-l small,.xm-rank .xm-r em{display:block;margin-top:3px;font-size:12px;color:#B8F5D8;font-style:normal}
 .xm-rank .sp{width:1px;height:32px;background:rgba(255,255,255,.25);margin:0 12px}
-.xm-rank .r{flex:1;text-align:right}.xm-rank .r small{display:block;font-size:11px;color:rgba(255,255,255,.8)}.xm-rank .r b{display:block;margin-top:3px;font:600 14px var(--sys)}
+.xm-rank .xm-r{flex:1;text-align:right}.xm-rank .xm-r small{display:block;font-size:11px;color:rgba(255,255,255,.8)}.xm-rank .xm-r b{display:block;margin-top:3px;font:600 14px var(--sys)}
 .xm-rank .cmp{margin-top:10px;height:36px;border-radius:999px;background:rgba(0,0,0,.22);font:600 12px var(--sys);display:flex;align-items:center;justify-content:center;gap:4px}
 .xm-album{margin-top:8px;padding:8px 0 16px}
-.xm-album .hd{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:12px;color:#C7C7C7;cursor:pointer}
-.xm-album .row{display:flex;gap:8px;margin-top:8px}
+.xm-album .xm-hd{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:12px;color:#C7C7C7;cursor:pointer}
+.xm-album .xm-row{display:flex;gap:8px;margin-top:8px}
 .xm-pile{position:relative;flex:1;height:118px;perspective:320px;cursor:pointer}
 .xm-pile .p3{position:absolute;left:0;right:0;top:0;height:88px;transform-style:preserve-3d;transform:rotateX(10deg) rotateY(-12deg);transition:transform .35s var(--ease)}
 .xm-pile:active .p3{transform:rotateX(0) rotateY(6deg)}
 .xm-pile .c{position:absolute;left:50%;top:4px;width:62px;height:76px;margin-left:-31px;display:flex;align-items:center;justify-content:center}
 .xm-pile .c img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 7px rgba(0,0,0,.35))}
 .xm-pile .c0{transform:translate3d(-11px,2px,-18px) rotate(-8deg);opacity:.4}.xm-pile .c1{transform:translate3d(9px,1px,-9px) rotate(6deg);opacity:.65}
-.xm-pile .t{position:absolute;left:0;right:0;bottom:0;text-align:center;font:600 12px var(--sys)}
+.xm-pile .xm-t{position:absolute;left:0;right:0;bottom:0;text-align:center;font:600 12px var(--sys)}
 .xm-pub{display:flex;gap:8px;padding:12px 0}
 .xm-pub div{flex:1;min-height:80px;border-radius:16px;background:#141416;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .xm-pub b{font:700 18px var(--sysd)}.xm-pub span{font-size:11px;color:#C7C7C7}
@@ -571,7 +681,7 @@
     render: ({ state }) => {
       const hero = `<div class="xm-hero" aria-hidden="true"><div><img src="assets/xcx/member-hero.jpg" alt=""></div><i></i></div>`;
       if (state === 'signed-out' || state === 'denied') return hero + `<div style="min-height:620px;display:flex;flex-direction:column;justify-content:center">${X.empty({ size: 'lg', glyph: 'lock', title: state === 'denied' ? '当前身份不能查看主页' : '登录后查看我的主页', cta: state === 'denied' ? '重试' : '登录', on: state === 'denied' ? { busy: '', 'busy-then': { state: 'normal' } } : { push: 'login' } })}</div>`;
-      if (state === 'loading') return hero + `<div class="pad gap12" style="padding-top:12px"><div class="row" style="gap:12px"><div class="sk" style="width:66px;height:66px;border-radius:50%"></div><div class="gap8" style="flex:1"><div class="sk" style="height:20px;width:50%"></div><div class="sk" style="height:12px;width:40%"></div></div></div><div class="sk" style="height:44px;border-radius:16px"></div><div class="sk" style="height:150px;border-radius:20px"></div></div>`;
+      if (state === 'loading') return hero + `<div class="pad gap12" style="padding-top:12px"><div class="xm-row" style="gap:12px"><div class="sk" style="width:66px;height:66px;border-radius:50%"></div><div class="gap8" style="flex:1"><div class="sk" style="height:20px;width:50%"></div><div class="sk" style="height:12px;width:40%"></div></div></div><div class="sk" style="height:44px;border-radius:16px"></div><div class="sk" style="height:150px;border-radius:20px"></div></div>`;
       const empty = state === 'empty';
       const me = data.me;
       const tabSel = state === 'tab-post' || state === 'posts-empty' ? 1 : /tab-achv|achv-|points-loading/.test(state) ? 2 : state === 'tab-about' ? 3 : 0;
@@ -592,9 +702,9 @@
       /* ===== TAB · 成就 ===== */
       const achv = state === 'achv-empty' ? X.empty({ glyph: 'tray', title: '成长记录从第一次探索开始' })
         : state === 'achv-error' ? X.error({ title: '成长记录加载失败', retry: '重新加载' })
-          : `<div class="xm-gs"><div class="m" data-push="points-history" role="button" aria-label="城瘾积分 128"><span class="g">G</span><span class="n">128</span></div><button data-sheet="points" aria-label="如何获取积分">如何获取积分</button></div>
-        <div class="xm-rank" data-push="growth" role="button" aria-label="总积分排名 12，查看成长中心详情"><span class="tt">总积分排名</span><div class="bd"><div class="l"><b>12</b><small>↑ 3</small></div><span class="sp"></span><div class="r"><small>累计打卡</small><b>12 处</b><em>本周 +80 EXP</em></div></div><div class="cmp">查看详情${arr(14)}</div></div>
-        <div class="xm-album"><div class="hd" data-push="badges" role="button" aria-label="打开收集册"><span>收集册</span>${arr(16)}</div><div class="row">${[['medal', '勋章', 'badges'], ['stamp', '邮票', 'roam-passport'], ['object', '藏品', 'badges']].map(([k, t, to]) => `<div class="xm-pile" data-push="${to}" role="button" aria-label="收集册 · ${t}"><div class="p3"><span class="c c0"><img src="assets/xcx/album-${k}-3d.png" alt=""></span><span class="c c1"><img src="assets/xcx/album-${k}-3d.png" alt=""></span><span class="c"><img src="assets/xcx/album-${k}-3d.png" alt=""></span></div><span class="t">${t}</span></div>`).join('')}</div></div>`;
+          : `<div class="xm-gs"><div class="xm-m" data-push="points-history" role="button" aria-label="城瘾积分 128"><span class="g">G</span><span class="n">128</span></div><button data-sheet="points" aria-label="如何获取积分">如何获取积分</button></div>
+        <div class="xm-rank" data-push="growth" role="button" aria-label="总积分排名 12，查看成长中心详情"><span class="tt">总积分排名</span><div class="bd"><div class="xm-l"><b>12</b><small>↑ 3</small></div><span class="sp"></span><div class="xm-r"><small>累计打卡</small><b>12 处</b><em>本周 +80 EXP</em></div></div><div class="cmp">查看详情${arr(14)}</div></div>
+        <div class="xm-album"><div class="xm-hd" data-push="badges" role="button" aria-label="打开收集册"><span>收集册</span>${arr(16)}</div><div class="xm-row">${[['medal', '勋章', 'badges'], ['stamp', '邮票', 'roam-passport'], ['object', '藏品', 'badges']].map(([k, t, to]) => `<div class="xm-pile" data-push="${to}" role="button" aria-label="收集册 · ${t}"><div class="p3"><span class="c c0"><img src="assets/xcx/album-${k}-3d.png" alt=""></span><span class="c c1"><img src="assets/xcx/album-${k}-3d.png" alt=""></span><span class="c"><img src="assets/xcx/album-${k}-3d.png" alt=""></span></div><span class="xm-t">${t}</span></div>`).join('')}</div></div>`;
       /* ===== TAB · 关于 ===== */
       const about = `<div class="xm-ah"><div class="xm-st flush">个人介绍</div><button data-push="profile-edit" aria-label="编辑个人介绍">${I('pencil', 14)}编辑</button></div><div class="xm-card">还没有个人介绍</div>
         <div class="xm-st">兴趣标签</div><div class="xm-tags"><span class="xm-tag" data-push="profile-edit" role="button" aria-label="添加兴趣">+ 添加兴趣</span></div>
