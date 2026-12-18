@@ -416,38 +416,104 @@
   });
 
   /* =============================== 编辑资料 =============================== */
+  const ce = (r) => Math.round(r * 402 / 750);
+  if (typeof document !== 'undefined' && !document.getElementById('cle-css')) {
+    const st = document.createElement('style');
+    st.id = 'cle-css';
+    st.textContent = `
+.screen[data-page="club-edit"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-edit"]>.amb{display:none}
+.phone:has(#stack>.screen:last-child[data-page="club-edit"]) .status{color:#000}
+.screen[data-page="club-edit"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-edit"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-edit"]>.nav::before,.screen[data-page="club-edit"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important}
+.screen[data-page="club-edit"].scrolled>.nav::after{display:none!important}
+.screen[data-page="club-edit"] .btn.primary{background:#000;color:#fff}
+.screen[data-page="club-edit"] .cle-title{margin:${ce(48)}px ${ce(32)}px ${ce(16)}px;font:800 ${ce(58)}px/1.22 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-edit"] .cle{padding:0 ${ce(32)}px ${ce(48)}px}
+.screen[data-page="club-edit"] .cle-sec{margin:${ce(32)}px 0 ${ce(16)}px;font-size:${ce(24)}px;color:#6B6B6B}
+.screen[data-page="club-edit"] .cle-sec.danger{color:#D0323B}
+.screen[data-page="club-edit"] .cle-card{background:#fff;border-radius:${ce(32)}px;padding:${ce(8)}px ${ce(32)}px}
+.screen[data-page="club-edit"] .cle-row{display:flex;align-items:center;min-height:${ce(104)}px;border-bottom:1px solid #E8E8E8;gap:12px}
+.screen[data-page="club-edit"] .cle-row.last{border-bottom:0}
+.screen[data-page="club-edit"] .cle-row b{font-size:${ce(32)}px;font-weight:500}
+.screen[data-page="club-edit"] .cle-row .req{color:#D0323B;margin-left:2px}
+.screen[data-page="club-edit"] .cle-row input{flex:1;min-width:0;border:0;background:transparent;text-align:right;color:#000;font:${ce(28)}px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;outline:none}
+.screen[data-page="club-edit"] .cle-row input::placeholder{color:#6B6B6B}
+.screen[data-page="club-edit"] .cle-ava{width:${ce(96)}px;height:${ce(96)}px;margin-left:auto;border:0;border-radius:50%;background:#EEEEEE center/cover;padding:0}
+.screen[data-page="club-edit"] .cle-cover{width:${ce(160)}px;height:${ce(90)}px;margin-left:auto;border:0;border-radius:${ce(24)}px;background:#EEEEEE center/cover;padding:0}
+.screen[data-page="club-edit"] .cle-hint{display:block;font-size:${ce(22)}px;color:#6B6B6B;font-weight:400}
+.screen[data-page="club-edit"] .cle-val{margin-left:auto;color:#404040;font-size:${ce(28)}px}
+.screen[data-page="club-edit"] .cle-ta{width:100%;min-height:${ce(180)}px;border:0;background:transparent;color:#000;font:${ce(28)}px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;resize:none;outline:none;padding:${ce(16)}px 0}
+.screen[data-page="club-edit"] .cle-cnt{text-align:right;color:#6B6B6B;font-size:${ce(22)}px;padding-bottom:${ce(16)}px}
+.screen[data-page="club-edit"] .cle-danger{display:flex;flex-direction:column;gap:${ce(16)}px;padding:${ce(28)}px;border-radius:${ce(32)}px;background:rgba(208,50,59,.10)}
+.screen[data-page="club-edit"] .cle-danger b{color:#D0323B;font-size:${ce(32)}px}
+.screen[data-page="club-edit"] .cle-danger p{margin:0;color:#404040;font-size:${ce(24)}px;line-height:1.6}
+.screen[data-page="club-edit"] .cle-danger button{min-height:${ce(88)}px;border:1px solid #D0323B;border-radius:999px;background:transparent;color:#D0323B;font:600 ${ce(24)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-edit"] .cle-lock b{display:block;font-size:${ce(32)}px}
+.screen[data-page="club-edit"] .cle-lock p{margin:6px 0 0;color:#6B6B6B;font-size:${ce(24)}px}
+.screen[data-page="club-edit"] .cle-draft{margin-bottom:${ce(24)}px;padding:${ce(24)}px;border-radius:${ce(24)}px;background:#EEEEEE}
+.screen[data-page="club-edit"] .cle-draft p{margin:0 0 10px;font-size:${ce(28)}px;line-height:1.6}
+.screen[data-page="club-edit"] .cle-draft .btn{margin-top:8px}
+.screen[data-page="club-edit"] .cle-draft .sec{background:#fff}
+.screen[data-page="club-edit"] .cle-bottom{position:sticky;bottom:0;margin:0 -${ce(32)}px;padding:${ce(20)}px ${ce(32)}px ${ce(24)+28}px;background:#fff;box-shadow:0 -4px 12px rgba(0,0,0,.04)}
+.screen[data-page="club-edit"] .cle-bottom .btn.primary{height:${ce(88)}px;border-radius:999px;font:700 ${ce(28)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-edit"] .cle-bottom .btn.primary[aria-disabled="true"]{opacity:1!important;background:#f8fafc!important;color:#6F6F6F!important}
+.screen[data-page="club-edit"] .cle-gate{min-height:520px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px ${ce(32)}px}
+.screen[data-page="club-edit"] .cle-gate b{font-size:${ce(36)}px;font-weight:600}
+.screen[data-page="club-edit"] .cle-gate p{margin:8px 0 0;color:#404040;font-size:${ce(28)}px;line-height:1.6}
+.screen[data-page="club-edit"] .cle-gate .btn{margin-top:16px;width:auto;padding:0 24px;height:${ce(88)}px;border-radius:999px}
+.screen[data-page="club-edit"] .cle-sk i{display:block;height:72px;margin:0 ${ce(32)}px 12px;border-radius:16px;background:#ECEFF3}
+.screen[data-page="club-edit"] .cle-err{margin:12px 0;padding:12px;border-radius:12px;background:rgba(208,50,59,.10)}
+.screen[data-page="club-edit"] .cle-err b{display:block}
+.screen[data-page="club-edit"] .cle-err button{margin-top:8px;height:40px;border:0;border-radius:999px;background:transparent;color:#000;font:600 14px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+`;
+    document.head.appendChild(st);
+  }
   const DISSOLVE_ITEMS = [['外滩夜行档案 · 12月12日场', '6 笔报名未结束 · ¥408.00', '去退款'], ['老码头咖啡 · 合作分润', '待商家确认 · ¥120.00', '去处理']];
   P.page({
     id: 'club-edit', title: '编辑资料', area: '俱乐部', route: '/pages/club/edit/index',
-    states: ['normal', 'draft', 'save-failed', 'dissolve', 'loading', 'error', 'offline', 'no-permission', 'missing-param', 'gate-login', 'gate-deny'],
-    
-    nav: { title: '', left: backBtn },
+    large: false,
+    states: ['normal', 'draft', 'save-failed', 'dissolve', 'admin', 'loading', 'error', 'offline', 'no-permission', 'missing-param', 'gate-login', 'gate-deny'],
+    nav: () => ({ title: '', left: backBtn }),
     render: ({ state, params }) => {
       const cl = A.club(params);
-      if (state === 'loading') return A.pageTitle('编辑资料') + `<div role="status" aria-label="正在读取俱乐部资料">${ui.skeleton('detail')}</div>`;
-      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
-      if (state === 'gate-login') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后查看</b><p>请登录后查看俱乐部信息</p><button class="btn primary" data-push="login">登录</button></div>`;
-      if (state === 'gate-deny') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>暂时不能查看</b><p>当前身份不能进入该俱乐部</p></div>`;
-      if (state === 'no-permission') return A.pageTitle('编辑资料') + ui.noPermission({ title: '暂无编辑权限', detail: '只有该俱乐部主理人或管理员可以编辑资料，请返回俱乐部页', action: { label: '返回俱乐部', on: { back: '' } } });
-      if (state === 'error') return A.pageTitle('编辑资料') + ui.error({ title: '编辑资料没能打开', detail: '资料加载失败，请重试', label: '重新加载' });
-      if (state === 'offline') return A.pageTitle('编辑资料') + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络异常，请重试', label: '重新加载' });
-      const g = (t) => `<div class="group-title">${t}</div>`;
-      const row = (f, label, v, ph, req) => `<div class="cell" style="cursor:text"><div class="tx" style="flex:0 0 72px"><b>${label}${req ? '<span class="clubs-a-req">*</span>' : ''}</b></div><input data-f="${f}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${label}" style="flex:1;background:none;border:0;color:var(--ink);font:15px var(--sys);outline:none;text-align:right;min-width:0"></div>`;
-      return `${A.pageTitle('编辑资料')}
-        ${state === 'draft' ? `<div class="banner info" data-draft>${I('info', 16)}<span style="flex:1">本机有一份未保存的草稿（12月10日 22:41）</span></div><div class="row pad" data-draft style="gap:8px;margin:-4px 0 10px"><button class="btn secondary small" data-ca="draft-restore">恢复草稿</button><button class="btn secondary small" data-ca="draft-drop">放弃本机草稿，读取当前资料</button></div>` : ''}
-        ${g('俱乐部形象')}<div class="clubs-a-imgs" style="margin-top:0"><button class="lg has" data-ca="pick" data-k="logo" style="background-image:url(${cl.logo || A.img('d_logo.png')})" aria-label="更换俱乐部头像"></button><button class="cv has" data-ca="pick" data-k="cover" style="background-image:url(${cl.cover || A.img('club_cover_default.jpg')})" aria-label="更换俱乐部封面"></button></div>
-        <div class="row" style="margin:-8px 16px 0;gap:10px;color:var(--ink3);font-size:12px"><span style="width:${A.px(260)}px;text-align:center">头像</span><span style="flex:1;text-align:center">封面</span></div>
-        ${g('基础信息')}<div class="group">${row('name', '名称', cl.name, '俱乐部名称', true)}${row('city', '城市', cl.city, '所在城市', true)}${row('keywords', '关键词', '城市探索、解谜', '如：城市探索、解谜（选填）')}${row('style', '风格', '轻松', '如：轻松、沉浸、硬核（选填）')}</div>
-        <div data-ferr="name" style="margin:0 20px"></div>
-        <div class="field" style="margin-top:12px"><label>俱乐部介绍</label><textarea data-f="intro" maxlength="200" placeholder="简单介绍你的俱乐部，以及你希望创造怎样的活动体验。" aria-label="俱乐部介绍，最多 200 字">${esc(cl.intro)}</textarea><div class="hint"><span></span><span data-cnt="intro">${cl.intro.length}/200</span></div></div>
-        ${g('定位')}<div class="group"><div class="cell" data-ca="type"><div class="tx"><b>俱乐部类型</b></div><span class="val" data-v="type">${esc(cl.type)}</span>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div><div class="cell" data-ca="prefs"><div class="tx"><b>活动倾向</b></div><span class="val" data-v="prefs">城市定向、解谜路线</span>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div></div>
-        ${g('会员经营配置')}<div class="group"><div class="cell" style="cursor:default"><div class="tx"><b>当前：公开加入 · 成员保留 4 个名额</b><span>仅主理人可设置</span></div></div>${ui.cell({ title: '成员优先报名', toggle: true })}${ui.cell({ title: '入会需要审批', toggle: cl.joinPolicy === 1 })}
-          <div class="cell" style="cursor:default"><div class="tx"><b>成员保留名额</b></div><span class="val" data-quota>4 个</span><div class="stepper" style="margin-left:8px"><button data-ca="quota" data-d="-1" aria-label="减少">−</button><button data-ca="quota" data-d="1" aria-label="增加">+</button></div></div></div>
-        <div class="group-foot">只有主理人能改经营配置</div>
-        ${g('危险操作')}<div class="group"><div class="cell destructive" data-ca="dissolve"><div class="tx"><b>解散俱乐部</b><span>成员将失去俱乐部与群聊入口，已报名不会自动退款。</span></div></div></div>
-        <div style="height:24px"></div>
-        <div data-saveerr>${state === 'save-failed' ? A.inlineErr('保存失败', '网络异常，请重试', '重新保存', 'data-ca="save"') + '<div class="pad" style="margin-top:8px"><button class="btn secondary" data-ca="save-stay">继续编辑</button></div>' : ''}</div>
-        <div class="clubs-a-bottom"><button class="btn primary" data-ca="save" aria-disabled="${state === 'save-failed' ? 'false' : 'true'}">保存修改</button></div>`;
+      const title = '<h1 class="cle-title">编辑资料</h1>';
+      if (state === 'loading') return `${title}<div class="cle-sk" role="status" aria-label="正在读取俱乐部资料"><i></i><i></i><i></i></div>`;
+      if (state === 'missing-param') return `${title}<div class="cle-gate"><b>链接已失效</b><button class="btn primary" data-back>返回</button></div>`;
+      if (state === 'gate-login') return `<div class="cle-gate"><b>登录后查看</b><p>请登录后查看俱乐部信息</p><button class="btn primary" data-push="login">登录</button></div>`;
+      if (state === 'gate-deny') return `<div class="cle-gate"><b>暂时不能查看</b><p>当前身份不能查看这项内容</p></div>`;
+      if (state === 'no-permission') return `${title}<div class="cle-gate"><b>暂无编辑权限</b><p>只有该俱乐部主理人或管理员可以编辑资料，请返回俱乐部页</p><button class="btn primary" data-back>返回俱乐部</button></div>`;
+      if (state === 'error') return `${title}<div class="cle-gate"><b>编辑资料没能打开</b><p>资料加载失败，请重试</p><button class="btn primary" data-state="normal">重新加载</button></div>`;
+      if (state === 'offline') return `${title}<div class="cle-gate"><b>网络连接失败</b><p>网络异常，请重试</p><button class="btn primary" data-state="normal">重新加载</button></div>`;
+      const owner = state !== 'admin';
+      const row = (f, label, v, ph, req, aria) => `<div class="cle-row"><b>${label}${req ? '<i class="req" aria-hidden="true">*</i>' : ''}</b><input data-f="${f}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(aria || label)}"></div>`;
+      const ops = owner
+        ? `<div class="cle-card"><div class="cle-row"><b>成员优先报名</b><span class="toggle on" role="switch" aria-checked="true" style="margin-left:auto"></span></div><div class="cle-row"><b>入会需要审批</b><span class="toggle${cl.joinPolicy === 1 ? ' on' : ''}" role="switch" aria-checked="${cl.joinPolicy === 1}" style="margin-left:auto"></span></div><div class="cle-row last"><b>成员保留名额</b><input data-f="memberReservedQuota" value="4" inputmode="numeric" aria-label="成员保留名额" style="width:72px;flex:none;margin-left:auto"><span>个</span></div></div>`
+        : `<div class="cle-card cle-lock"><b>只有主理人能改经营配置</b><p>仅主理人可设置</p><p>当前：公开加入 · 成员保留 4 个名额</p></div>`;
+      return `${title}<div class="cle">
+        ${state === 'draft' ? `<div class="cle-draft" data-draft><p>本机有一份未保存的草稿（12月10日 22:41）</p><button class="btn primary" data-ca="draft-restore">恢复草稿</button><button class="btn sec" data-ca="draft-drop">放弃本机草稿，读取当前资料</button></div>` : ''}
+        <div class="cle-sec">俱乐部形象</div>
+        <div class="cle-card">
+          <div class="cle-row"><b>头像</b><button class="cle-ava" data-ca="pick" data-k="logo" style="background-image:url(${cl.logo || A.img('d_logo.png')})" aria-label="更换俱乐部头像"></button></div>
+          <div class="cle-row last"><span><b>封面</b><span class="cle-hint">已上传</span></span><button class="cle-cover" data-ca="pick" data-k="cover" style="background-image:url(${cl.cover || A.img('club_cover_default.jpg')})" aria-label="更换俱乐部封面"></button></div>
+        </div>
+        <div class="cle-sec">基础信息</div>
+        <div class="cle-card">${row('name', '名称', cl.name, '俱乐部名称', true, '俱乐部名称，必填')}${row('city', '城市', cl.city, '所在城市', true, '所在城市，必填')}${row('keywords', '关键词', '城市探索、解谜', '如：城市探索、解谜（选填）', false, '俱乐部关键词，选填')}<div class="cle-row last"><b>风格</b><input data-f="style" value="轻松" placeholder="如：轻松、沉浸、硬核（选填）" aria-label="俱乐部风格，选填"></div></div>
+        <div data-ferr="name"></div>
+        <div class="cle-sec">俱乐部介绍</div>
+        <div class="cle-card"><textarea class="cle-ta" data-f="intro" maxlength="200" placeholder="简单介绍你的俱乐部，以及你希望创造怎样的活动体验。" aria-label="俱乐部介绍，最多 200 字">${esc(cl.intro || '')}</textarea><div class="cle-cnt" data-cnt="intro">${(cl.intro || '').length} / 200</div></div>
+        <div class="cle-sec">定位</div>
+        <div class="cle-card">
+          <div class="cle-row" data-ca="type" role="button" aria-label="俱乐部类型，当前 ${esc(cl.type || '未选择')}"><b>俱乐部类型</b><span class="cle-val" data-v="type">${esc(cl.type || '未选择')}</span></div>
+          <div class="cle-row last" data-ca="prefs" role="button" aria-label="活动倾向，已选 2 个"><b>活动倾向</b><span class="cle-val" data-v="prefs" data-raw="城市定向、解谜路线">城市定向 +1</span></div>
+        </div>
+        <div class="cle-sec">会员经营配置</div>
+        ${ops}
+        ${owner ? `<div class="cle-sec danger">危险操作</div><div class="cle-danger"><b>解散俱乐部</b><p>成员将失去俱乐部与群聊入口，已报名不会自动退款。</p><button type="button" data-ca="dissolve">解散俱乐部</button></div>` : ''}
+        <div class="cle-saveerr" data-saveerr>${state === 'save-failed' ? '<div class="cle-err"><b>保存失败</b><p>网络异常，修改仍保留在本页，请重试</p><button type="button" data-ca="save">重新保存</button><button type="button" data-ca="save-stay">继续编辑</button></div>' : ''}</div>
+        <div class="cle-bottom"><button class="btn primary" data-ca="save" aria-disabled="${state === 'save-failed' ? 'false' : 'true'}">保存修改</button></div>
+      </div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state === 'gate-deny') setTimeout(() => { if (root.isConnected) P.nav.pop(); }, 2000);
@@ -484,16 +550,17 @@
           pick: (b) => { root.querySelector('[data-v="type"]').textContent = b.dataset.v; P.closeOverlays(); mark(); },
         }),
         prefs: () => {
-          const sel = root.querySelector('[data-v="prefs"]').textContent.split('、').filter((x) => x && x !== '未选择');
+          const node = root.querySelector('[data-v="prefs"]');
+          const sel = (node.dataset.raw || '').split('、').filter((x) => x && x !== '未选择');
           A.openSheet(`<h4>活动倾向</h4><div class="clubs-a-chips">${DIRS.map(([t, ic]) => `<button class="${sel.includes(t) ? 'on' : ''}" data-cas="t" data-v="${t}"><img src="${A.img('tags/' + ic + '.svg')}" alt="">${t}</button>`).join('')}</div><div class="clubs-a-count" data-pc>已选 ${sel.length} 个</div><div class="pad"><button class="btn primary" data-cas="apply">应用</button></div>`, {
             t: (b) => { const v = b.dataset.v; const i = sel.indexOf(v); if (i >= 0) sel.splice(i, 1); else if (sel.length >= 3) { P.toast('最多选 3 个'); return; } else sel.push(v); b.classList.toggle('on', sel.includes(v)); document.querySelector('[data-pc]').textContent = '已选 ' + sel.length + ' 个'; },
-            apply: () => { root.querySelector('[data-v="prefs"]').textContent = sel.join('、') || '未选择'; P.closeOverlays(); mark(); },
+            apply: () => { node.dataset.raw = sel.join('、'); node.textContent = !sel.length ? '未选择' : sel.length === 1 ? sel[0] : `${sel[0]} +${sel.length - 1}`; P.closeOverlays(); mark(); },
           });
         },
         quota: (el) => { st.quota = Math.max(0, Math.min(20, st.quota + +el.dataset.d)); root.querySelector('[data-quota]').textContent = st.quota + ' 个'; mark(); },
         dissolve: () => A.confirm({ title: '解散「' + cl.name + '」？', msg: '成员将失去俱乐部与群聊入口，已报名不会自动退款。解散前需要先处理完所有资金。', ok: '检查解散条件', danger: true }, () => setTimeout(dissolveSheet, 320)),
         save: (el) => {
-          if (el.closest('.clubs-a-ierr')) el = root.querySelector('[data-ca="save"].btn');
+          if (el.closest('.cle-saveerr')) el = root.querySelector('[data-ca="save"].btn');
           if (!st.dirty) { P.toast('还没有修改'); return; }
           const n = root.querySelector('[data-f="name"]').value.trim(); const c = root.querySelector('[data-f="city"]').value.trim();
           if (!n || !c) { root.querySelector('[data-ferr="name"]').innerHTML = A.fieldErr(!n ? '请填写俱乐部名称' : '请填写所在城市'); return; }
