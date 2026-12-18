@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 /// journey-settle (结算四步): normal → rank → rate (→ rated pop-up) → share. Prototype: roam-journey/journey.js.
 struct JourneySettlePage: View {
@@ -192,8 +193,10 @@ struct JourneySettlePage: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub").text(lang)))
                 .padding(.vertical, CheinSpace.side)
                 .l05RptRise(5)
-            L05HitButton(action: { l05.open(CheinLink.to("market")) }) { passRow }
-                .l05RptRise(6)
+            if !CheinData.liveFlag {
+                L05HitButton(action: { l05.open(CheinLink.to("market")) }) { passRow }
+                    .l05RptRise(6)
+            }
         }
         .padding(.horizontal, column)
     }

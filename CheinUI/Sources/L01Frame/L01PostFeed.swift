@@ -190,7 +190,8 @@ struct PostFeedPage: View {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
                 } else {
                     if shown == "refreshing" { refreshDot }
-                    if shown == "normal" || shown == "refreshing" { storeCard }
+                    // Owner 2026-12-01 / 2026-12-17: v1 sells no pass. The prototype card stays for previews.
+                    if (shown == "normal" || shown == "refreshing"), L01Live.provider == nil { storeCard }
                     L01FeedComposeRow()
                         .padding(.top, CheinRadius.xs)
                     if shown == "loading" {

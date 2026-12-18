@@ -123,13 +123,17 @@ struct MarketMembershipScreen: View {
                         session.open(CheinLink.to("market-library"))
                     }
                 }
-                plans
+                if feed?.purchasesEnabled != false {
+                    plans
+                }
                 facts
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .safeAreaInset(edge: .bottom, spacing: L12Metric.none) {
-            pay.padding(.bottom, -CheinSpace.side)
+            if feed?.purchasesEnabled != false {
+                pay.padding(.bottom, -CheinSpace.side)
+            }
         }
     }
 

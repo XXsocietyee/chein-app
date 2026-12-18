@@ -38,7 +38,7 @@ struct MarketScreen: View {
                         L12Status(
                             symbol: "person",
                             title: L12Copy.signInTitle.text(lang),
-                            detail: L12Copy.marketSigned.text(lang),
+                            detail: (L12Live.data == nil ? L12Copy.marketSigned : L12Copy.marketSignedHeld).text(lang),
                             actionTitle: L12Copy.login.text(lang)
                         ) { session.signIn() }
                     } else {
@@ -46,7 +46,7 @@ struct MarketScreen: View {
                             balance
                         }
                         L12Tabs(
-                            titles: [L12Copy.tabBuy.text(lang), L12Copy.tabOrders.text(lang), L12Copy.tabGifts.text(lang)],
+                            titles: [(selling ? L12Copy.tabBuy : L12Copy.tabHeld).text(lang), L12Copy.tabOrders.text(lang), L12Copy.tabGifts.text(lang)],
                             selection: $tab
                         )
                         pane
@@ -108,6 +108,12 @@ struct MarketScreen: View {
     private var products: [L12Product] {
         guard let feed else { return L12Data.products }
         return feed.purchasesEnabled ? feed.products.map(L12Live.product) : []
+    }
+
+    /// Previews still sell sample passes. A registered live reader does not (v1 has no in-app purchase).
+    private var selling: Bool {
+        if let feed { return feed.purchasesEnabled }
+        return L12Live.data == nil
     }
 
     private var memberActive: Bool { feed?.memberActive ?? session.membershipActive }
@@ -234,6 +240,7 @@ struct MarketScreen: View {
 
     private var buyList: some View {
         VStack(spacing: CheinSpace.cardGap) {
+            if selling {
             Button {
                 session.open(CheinLink.to("market-membership"))
             } label: {
@@ -266,6 +273,7 @@ struct MarketScreen: View {
             }
             .buttonStyle(L12PressStyle())
             .padding(.horizontal, CheinSpace.side)
+            }
             ForEach(Array(products.enumerated()), id: \.element.id) { index, product in
                 Button {
                     session.open(CheinLink.to("market-pass"), params: ["id": product.id])

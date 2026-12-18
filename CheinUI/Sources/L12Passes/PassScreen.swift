@@ -133,7 +133,9 @@ struct MarketPassScreen: View {
                         }
                         .padding(.bottom, CheinSpace.sectionTop)
                     }
-                    .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { payBar }
+                    .safeAreaInset(edge: .bottom, spacing: L12Metric.none) {
+                        if live != "unavailable" { payBar }
+                    }
                 default:
                     EmptyView()
                 }

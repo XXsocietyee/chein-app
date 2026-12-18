@@ -635,7 +635,10 @@ struct ClubMinePage: View {
             HStack(spacing: CheinRadius.s - 2) {
                 pill(CheinCopy(zh: "创建俱乐部", en: "Create club"), "club-create")
                 pill(CheinCopy(zh: "成为主理人", en: "Become a club host"), "club-apply")
-                pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market")
+                // The live app does not sell a combo pass. Previews keep the prototype pill.
+                if data == nil {
+                    pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market")
+                }
             }
             .padding(.horizontal, CheinSpace.side)
         }
