@@ -9,6 +9,11 @@
     'game-import': { kind: 'new', status: 'approved', date: '12-17', note: '导入游戏：表单 + 上传方式弹层' },
     'my-templates': { kind: 'new', status: 'approved', date: '12-17', note: '我的模板：我发布的 / 收藏 / 导入的' },
     // waiting for review
+    // Bets 1 + 4 (12-18): passport 2.0 + recaps — references in pages/bets-passport/REFERENCES.md
+    'passport-sets': { kind: 'new', status: 'pending', date: '12-18', note: '季节印章：限时 / 常驻 / 已结束（参考 Apple 健身奖章 + Me+ 徽章格）' },
+    'stamp-set': { kind: 'new', status: 'pending', date: '12-18', note: '冬季·老城 12 枚：进度环、隐藏款剪影、商家彩色版、印章详情高弹层（参考 Vestiaire 进度 + 健身奖章详情 + 北京地铁集章）' },
+    'stamp-earn': { kind: 'new', status: 'pending', date: '12-18', note: '盖章：定位 + 扫站牌码（免费）；到店核销解锁商家彩色版（全屏覆盖）' },
+    'set-reward': { kind: 'new', status: 'pending', date: '12-18', note: '集齐奖励：限量编号徽章 / 明信片，白卡 / 金卡，取件码 + 商家地址，已领完（参考 Pikmin 明信片分级）' },
     'popup-rules': { kind: 'new', status: 'pending', date: '12-18', note: '弹层规范：六种弹层类型（HIG）+ 高弹层状态变体（发布方 / 玩法 / 状态 / 查看者）' },
     'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '按小程序还原：topic-detail 导演台' },
     'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '俱乐部按身份区分：访客 / 成员 / 管理员 / 主理人（含各阶段）；弹层类型按 HIG 调整' },
