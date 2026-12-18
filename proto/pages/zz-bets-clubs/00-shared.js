@@ -31,6 +31,21 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', regionBox); else regionBox();
 
+  /* ---------- review panel: NEW · why (which approved bet, adds to or replaces a mini-program page) ---------- */
+  function whyBox() {
+    const title = document.getElementById('pp-title'); if (!title) return;
+    const paint = () => {
+      const r = (P.review || {})[X.top().id]; let b = document.getElementById('pp-why');
+      if (!r || !r.why) { if (b) b.remove(); return; }
+      if (!b) { b = document.createElement('div'); b.id = 'pp-why'; }
+      const anchor = document.getElementById('pp-review') || title; if (anchor.nextSibling !== b) anchor.after(b);
+      b.innerHTML = `<b>NEW · why</b><span>${esc(r.why.bet)}</span><span>${esc(r.why.rel)}</span>${r.why.text ? `<small>${esc(r.why.text)}</small>` : ''}`;
+    };
+    new MutationObserver(paint).observe(title, { childList: true, characterData: true, subtree: true });
+    paint();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', whyBox); else whyBox();
+
   /* ---------- several actions on one tap (close the pop-up, then state / sheet / toast) ---------- */
   X.then = (o) => ({ bcthen: o });
   document.addEventListener('click', (e) => {
@@ -103,6 +118,11 @@
 
   const st = document.createElement('style');
   st.textContent = `
+#pp-why{margin-top:8px;padding:8px 10px;border-radius:10px;border:1.5px dashed rgba(255,214,10,.6);background:rgba(255,214,10,.08);color:#FFD60A;font-size:12px;line-height:1.45;display:flex;flex-direction:column;gap:2px}
+#pp-why b{font-size:11px;letter-spacing:.4px}#pp-why small{color:rgba(255,255,255,.7);font-size:11.5px}
+.bc-add{margin:14px 16px;padding:12px 12px 6px;border:1.5px dashed rgba(255,214,10,.55);border-radius:22px;position:relative}
+.bc-add-tag{display:inline-block;margin:0 0 10px 2px;padding:2px 8px;border-radius:6px;background:#FFD60A;color:#000;font:700 11px var(--sys)}
+.bc-add .group.bc-g{margin:10px 0 6px!important}
 .bc-pad{padding:0 16px 16px}
 .bc-pad .field{margin:0!important}
 .bc-f{display:flex;flex-direction:column;gap:8px}.bc-f>label{font:500 13px var(--sys);color:var(--ink3);margin:0 4px}

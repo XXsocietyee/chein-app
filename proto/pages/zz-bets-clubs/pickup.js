@@ -1,4 +1,4 @@
-/* Bet 3 · 找队友 (pick-up teams) on one game: open teams of 2–5, join / leave, the team dissolves when the game
+/* Bet 3 · 找队友 (pick-up teams) on one game: open teams of 2–4 (backend default max 4), join / leave, the team dissolves when the game
    ends, verified-identity badge, safety copy. Follows Pokémon GO Party Play (host gets a code / QR, others join by
    scan or code, size cap, the party ends on its own, summary at the end) and the existing team pages
    (pages/team/*: seat circles, 队长 badge, 公开招募 / 仅邀请, "退队不会同步退票"). Teams are never larger than 5. */
@@ -9,9 +9,9 @@
   const GAME = { title: '外滩夜行档案', sub: '城市定向 · 5 站 · 12月20日 19:30 场', img: 'assets/fe-night.jpg' };
   const TEAMS = [
     { id: 1, name: '慢慢走拍照队', lead: '小鹿', size: 4, have: 2, tags: ['新手友好', '拍照党'], v: true },
-    { id: 2, name: '冲榜小分队', lead: 'Leo', size: 5, have: 3, tags: ['想冲排名'], v: true },
+    { id: 2, name: '冲榜小分队', lead: 'Leo', size: 4, have: 3, tags: ['想冲排名'], v: true },
     { id: 3, name: '下班顺路组', lead: '豆豆', size: 3, have: 2, tags: ['慢慢走'], v: false },
-    { id: 4, name: '老码头集合', lead: 'Momo', size: 5, have: 5, tags: ['已满'], v: true },
+    { id: 4, name: '老码头集合', lead: 'Momo', size: 4, have: 4, tags: ['已满'], v: true },
   ];
   const vLabel = () => (X.cn() ? '已实名' : '已验证');
   const vBadge = (on) => (on ? `<span class="bc-vb">${I('check', 11)}${vLabel()}</span>` : '');
@@ -24,10 +24,10 @@
     nav: ({ state }) => ({ title: '找队友', right: ['ended', 'no-ticket'].includes(state) ? [] : [{ icon: 'qr', label: '输入加入码', on: { sheet: 'pk-code' } }] }),
     render: ({ state }) => {
       const game = `<div class="bc-pk-game"><img src="${GAME.img}" alt=""><div><b>${GAME.title}</b><span>${GAME.sub}</span></div></div>`;
-      if (state === 'no-ticket') return game + ui.empty({ icon: 'ticket', title: '先报名这一场', detail: '找队友只对持本场票的玩家开放，这样队友都在同一场。', action: { label: '去报名', on: { push: 'club-event', pstate: 'paid' } } });
+      if (state === 'no-ticket') return game + ui.empty({ icon: 'ticket', title: '先报名这一场', detail: '找队友只对持本场票的玩家开放，这样队友都在同一场。', action: { label: '去报名', on: { push: 'topic-detail', params: { via: 'session' } } } });
       if (state === 'ended') {
         return `${game}<div class="state-box" style="padding-top:20px"><span class="ico">${I('people', 26)}</span><b>队伍已解散</b><p>这一场结束了，队伍和队伍群聊已自动关闭。</p></div>
-          <div class="bc-sum"><div><b>5/5</b><span>一起完成</span></div><div><b>3.2</b><span>公里</span></div><div><b>1:46</b><span>用时</span></div></div>
+          <div class="bc-sum"><div><b>4/4</b><span>一起完成</span></div><div><b>3.2</b><span>公里</span></div><div><b>1:46</b><span>用时</span></div></div>
           <div class="bc-hd"><b>这次的队友</b></div><div class="group bc-gl">${['小鹿', '阿哲', '林夏'].map((n, i) => `<div class="cell"><img class="avatar" src="${X.AV[i]}" width="36" height="36" alt=""><div class="tx"><b>${n} ${vBadge(true)}</b></div><button class="btn secondary small"${at({ toast: `已向 ${n} 发出好友申请` })}>加好友</button></div>`).join('')}</div>
           <div class="group bc-g">${ui.cell({ icon: 'warn', title: '举报队友', sub: '只有你和安全团队能看到', on: { push: 'report' } })}</div>
           <div class="bc-pad" style="margin-top:14px"><button class="btn primary"${at({ push: 'club-calendar' })}>看下一场</button></div><div class="spacer"></div>`;
@@ -61,10 +61,10 @@
     },
     sheets: {
       'pk-create': () => `<h4>发起一队</h4><div class="bc-pad gap12">
-        <div class="bc-step"><span>队伍人数</span><div class="stepper" data-bcstep data-min="2" data-max="5"><button aria-label="减少">−</button><b>4</b><button aria-label="增加">+</button></div></div>
+        <div class="bc-step"><span>队伍人数</span><div class="stepper" data-bcstep data-min="2" data-max="4"><button aria-label="减少">−</button><b>4</b><button aria-label="增加">+</button></div></div>
         <div class="group" style="margin:0">${ui.cell({ title: '只让已认证的人加入', toggle: true })}${ui.cell({ title: '公开招募', sub: '关掉就只能用加入码加入', toggle: true })}</div>
         <div class="chips">${['新手友好', '慢慢走', '拍照党', '想冲排名'].map((t, i) => `<button class="${i === 0 ? 'sel' : ''}">${t}</button>`).join('')}</div>
-        <p class="legal-pin">最多 5 人一队。队伍在这一场结束后自动解散。</p>
+        <p class="legal-pin">最多 4 人一队。队伍在这一场结束后自动解散。</p>
         <button class="btn primary"${at(X.then({ state: 'leader', toast: '队伍已发起 · 附近持票的玩家能看到' }))}>发起</button></div>`,
       'pk-code': () => `<h4>输入加入码</h4><div class="bc-pad gap12"><div class="field"><input placeholder="队长给你的 6 位加入码" maxlength="6" style="text-align:center;font:600 22px var(--mono);letter-spacing:4px"></div><button class="btn primary"${at(X.then({ state: 'joined', toast: '已加入队伍' }))}>加入</button><button class="btn line"${at({ toast: '打开扫码' })}>扫队长的二维码</button></div>`,
       'pk-share': () => `<h4>加入码</h4><div class="bc-pad gap12" style="align-items:center;text-align:center"><div class="bc-code">7K3Q9M</div><div class="bc-qr">${I('qr', 130)}</div><p class="bc-p0">让队友扫码，或在「找队友」右上角输入加入码。</p><button class="btn primary"${at({ toast: '已复制加入码' })}>复制加入码</button></div>`,
@@ -74,7 +74,7 @@
       document.addEventListener('click', (e) => {
         const b = e.target.closest('[data-bcstep] button'); if (!b) return;
         const s = b.closest('[data-bcstep]'); const v = s.querySelector('b'); const n = +v.textContent + (b.textContent.trim() === '+' ? 1 : -1);
-        if (n < +s.dataset.min || n > +s.dataset.max) { P.toast(n > +s.dataset.max ? '最多 5 人一队' : '至少 2 人'); return; }
+        if (n < +s.dataset.min || n > +s.dataset.max) { P.toast(n > +s.dataset.max ? '最多 4 人一队' : '至少 2 人'); return; }
         v.textContent = String(n); P.haptic && P.haptic('selection');
       });
     },

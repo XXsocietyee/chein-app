@@ -11,15 +11,16 @@
     // waiting for review
     'popup-rules': { kind: 'new', status: 'pending', date: '12-18', note: '弹层规范：六种弹层类型（HIG）+ 高弹层状态变体（发布方 / 玩法 / 状态 / 查看者）' },
     // Bets 3 + 5 (12-18): club loop + creator mini-templates (references: pages/zz-bets-clubs/REFERENCES.md)
-    'club-event': { kind: 'new', status: 'pending', date: '12-18', note: '俱乐部活动卡 / 回复（我去 · 感兴趣 · 下次吧），分享链接免安装打开，活动后照片墙。参考 BFF RSVP、Partiful、Luma、Apple Invites' },
-    'club-calendar': { kind: 'new', status: 'pending', date: '12-18', note: '订阅俱乐部日历（iOS 日历订阅 / 城瘾内关注）+ 接下来的活动。参考 Luma 日历' },
-    'meetup-checkin': { kind: 'new', status: 'pending', date: '12-18', note: '到场签到（集合点 200 米内）→「亲临现场」印章 + 勋章等级 + 领队勋章。参考 Pokémon GO Campfire 签到' },
-    'station-legend': { kind: 'new', status: 'pending', date: '12-18', note: '常客：近 90 天到访最多的玩家，据点卡上显示「你 4 次 · 常客 9 次」，商家可加福利。参考 Strava Local Legend' },
-    'pickup-teams': { kind: 'new', status: 'pending', date: '12-18', note: '找队友：本场公开队伍 2–5 人，加入 / 退出，游戏结束自动解散，实名徽章，安全提示。参考 Pokémon GO Party Play' },
-    'mini-template': { kind: 'new', status: 'pending', date: '12-18', note: '迷你模板：3–5 站，约 10 分钟发布（选点 → 任务 → 信息 → 预览 → 审核）。参考 komoot、AllTrails、Placify、Adventure Lab' },
-    'walk-record': { kind: 'new', status: 'pending', date: '12-18', note: '边走边录：录一段路，路上放站，做成迷你模板；轨迹单独同意、可删除。参考 Pokémon GO Routes、komoot 录制' },
-    'template-fork': { kind: 'new', status: 'pending', date: '12-18', note: '用这个模板：复制到我的城市，署名链「基于 @作者」不可删，「正在 N 个城市运行」。参考 Mario Maker / Roblox 复制 + 署名' },
-    'creator-page': { kind: 'new', status: 'pending', date: '12-18', note: '创作者主页：我的模板、游玩、完成、城市、被复用。参考 Mario Maker 作者页、Roblox 创作者面板' },
+    'club-event': { kind: 'new', status: 'pending', date: '12-18', note: '俱乐部活动邀请页：分享链接免安装打开（可能不是成员），一屏不滚动 · 我去 / 打开俱乐部。参考 Partiful、Luma', why: { bet: 'Bet 3 · 俱乐部闭环（club loop）', rel: '新增 · 小程序没有；只做「分享链接打开的邀请页」，不替换任何页面', text: '对方可能还不是成员：一屏不滚动，封面、俱乐部、时间、地点、谁会去，一个「我去」，次按钮「打开俱乐部」。成员看活动仍用小程序的主题详情（topic/index，via=session）' } },
+    'club-calendar': { kind: 'new', status: 'pending', date: '12-18', note: '订阅俱乐部日历（iOS 日历订阅 / 城瘾内关注）+ 接下来的活动。参考 Luma 日历', why: { bet: 'Bet 3 · 俱乐部闭环（club loop）', rel: '新增 · 小程序没有，不替换页面', text: '订阅俱乐部日历 + 接下来的活动；点一场进入小程序的主题详情（成员视图）' } },
+    'meetup-checkin': { kind: 'new', status: 'pending', date: '12-18', note: '到场签到（集合点 200 米内）→「亲临现场」印章 + 勋章等级 + 领队勋章。参考 Pokémon GO Campfire 签到', why: { bet: 'Bet 3 · 俱乐部闭环（club loop）', rel: '新增 · 小程序没有，不替换页面', text: '到场签到领「亲临现场」印章；从主题详情的新增块进入' } },
+    'station-legend': { kind: 'new', status: 'pending', date: '12-18', note: '常客：近 90 天到访最多的玩家，据点卡上显示「你 4 次 · 常客 9 次」，商家可加福利。参考 Strava Local Legend', why: { bet: 'Bet 3 · 俱乐部闭环（club loop）', rel: '新增 · 小程序没有；在原据点卡（poi-detail）上加一行入口', text: '常客：近 90 天到访最多' } },
+    'pickup-teams': { kind: 'new', status: 'pending', date: '12-18', note: '找队友：本场公开队伍 2–4 人（后端默认上限 4），加入 / 退出，游戏结束自动解散，实名徽章，安全提示。参考 Pokémon GO Party Play', why: { bet: 'Bet 3 · 俱乐部闭环（club loop）', rel: '新增 · 小程序没有；组队本身仍用原 team-detail / team-join', text: '找队友：本场公开队伍 2–4 人（后端默认上限 4）' } },
+    'mini-template': { kind: 'new', status: 'pending', date: '12-18', note: '迷你模板：3–5 站，约 10 分钟发布（选点 → 任务 → 信息 → 预览 → 审核）。参考 komoot、AllTrails、Placify、Adventure Lab', why: { bet: 'Bet 5 · 创作者（creators）', rel: '新增 · 原完整编辑器（publish-topic）保留为进阶入口，不替换', text: '3–5 站，约 10 分钟发布' } },
+    'walk-record': { kind: 'new', status: 'pending', date: '12-18', note: '边走边录：录一段路，路上放站，做成迷你模板；轨迹单独同意、可删除。参考 Pokémon GO Routes、komoot 录制', why: { bet: 'Bet 5 · 创作者（creators）', rel: '新增 · 小程序没有，不替换页面', text: '边走边录，做成迷你模板' } },
+    'template-fork': { kind: 'new', status: 'pending', date: '12-18', note: '用这个模板：复制到我的城市，署名链「基于 @作者」不可删，「正在 N 个城市运行」。参考 Mario Maker / Roblox 复制 + 署名', why: { bet: 'Bet 5 · 创作者（creators）', rel: '新增 · 小程序没有；原主题 / 模板详情不改', text: '复制到我的城市 + 署名链' } },
+    'creator-page': { kind: 'new', status: 'pending', date: '12-18', note: '创作者主页：我的模板、游玩、完成、城市、被复用。参考 Mario Maker 作者页、Roblox 创作者面板', why: { bet: 'Bet 5 · 创作者（creators）', rel: '新增 · 小程序没有；原「我的模板」不改', text: '创作者主页' } },
+    'team-create': { kind: 'redesign', status: 'pending', date: '12-18', note: '队伍人数上限改为 4（后端默认），可选 2 / 3 / 4 人' },
     'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '按小程序还原：topic-detail 导演台' },
     'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '俱乐部按身份区分：访客 / 成员 / 管理员 / 主理人（含各阶段）；弹层类型按 HIG 调整' },
     'published-coupons': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon/coupon。对照 subpackageMember-coupon__denied.jpg、__loading__sim.jpg' },
@@ -83,6 +84,6 @@
     'my-likes': { kind: 'redesign', status: 'pending', date: '12-18', note: '弹层类型按 HIG 调整' },
     'privacy': { kind: 'redesign', status: 'pending', date: '12-18', note: '弹层类型按 HIG 调整' },
     'official-detail': { kind: 'redesign', status: 'pending', date: '12-18', note: '弹层类型按 HIG 调整' },
-    'topic-detail': { kind: 'redesign', status: 'pending', date: '12-18', note: '弹层类型按 HIG 调整' },
+    'topic-detail': { kind: 'redesign', status: 'pending', date: '12-18', note: '弹层类型按 HIG 调整；成员从俱乐部进活动（via=session）时加一块黄色虚线「新增」：本场、谁会去、加到日历、到场签到、找队友、邀请朋友，活动后照片墙。状态 club-session / club-ended', why: { bet: 'Bet 3 · 俱乐部闭环（club loop）', rel: '加到小程序原页面（topic/index）上，不替换；新增部分用黄色虚线框标出', text: '成员看俱乐部活动就用这一页，不另做活动页' } },
   };
 })(window.Proto);
