@@ -310,7 +310,7 @@ private final class PlayExperienceTestTransport: HTTPTransport {
     }
     func testLegacyThreeArgumentConstructionKeepsAbsentMetadata() throws {
         let output = PlayDeviceOutput.location(116.4, 39.9, coordinateSystem: "GCJ02")
-        guard case .location(_, _, _, let accuracy, let time, _) = output else { return XCTFail() }
+        guard case .location(_, _, _, let accuracy, let time) = output else { return XCTFail() }
         XCTAssertNil(accuracy); XCTAssertNil(time)
         let legacy = PlayCompletionEvidence.location(longitude: 116.4, latitude: 39.9, coordinateSystem: "GCJ02")
         XCTAssertEqual(legacy, evidence(nil, time: nil))

@@ -122,7 +122,7 @@ public struct PlayPrefabRuntimeRecord: Codable, Equatable {
         do {
             let context = try PlayDeviceContext(session: session, scope: scope, nodeID: station.id)
             let output = try await provider.capture(.location, context: context); try check(session, generation)
-            guard case .location(let longitude, let latitude, let coordinateSystem, let accuracyMeters, let measuredAt, _) = output, coordinateSystem == "GCJ02" else { throw PlayExperienceError.unsupported }
+            guard case .location(let longitude, let latitude, let coordinateSystem, let accuracyMeters, let measuredAt) = output, coordinateSystem == "GCJ02" else { throw PlayExperienceError.unsupported }
             let evidence = PlayCompletionEvidence.location(longitude: longitude, latitude: latitude, coordinateSystem: coordinateSystem, accuracyMeters: accuracyMeters, measuredAt: measuredAt)
             let receipt = try await service.completePreparingJournal(scope: scope, nodeID: station.id, evidence: evidence, token: session.token) {
                 try self.check(session, generation)

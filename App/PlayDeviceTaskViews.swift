@@ -40,7 +40,7 @@ import SwiftUI
                     case .scan(let code):
                         Text("playx.device.scanCaptured")
                         CYPillButton("playx.review") { onEvidence(.scan(code), outputContext) }.listRowBackground(Color.clear).disabled(!model.canReviewOutput).accessibilityIdentifier("playx.device.review")
-                    case .location(let longitude, let latitude, let coordinateSystem, let accuracyMeters, let measuredAt, _):
+                    case .location(let longitude, let latitude, let coordinateSystem, let accuracyMeters, let measuredAt):
                         Text("playx.device.locationCaptured")
                         Text(verbatim: coordinateSystem).cyText(.meta)
                         if let accuracyMeters, accuracyMeters.isFinite {

@@ -23,7 +23,7 @@ import CoreLocation
         let provider = RuntimePlayDeviceProvider(native: native, location: location, grants: [.location], isCurrent: { current })
         let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "fixture", token: "synthetic")
         let context = try PlayDeviceContext(session: session, scope: .topic(4), nodeID: 8)
-        guard case .location(let lng, let lat, let datum, let accuracy, let measuredAt, _) = try await provider.capture(.location, context: context) else { return XCTFail() }
+        guard case .location(let lng, let lat, let datum, let accuracy, let measuredAt) = try await provider.capture(.location, context: context) else { return XCTFail() }
         XCTAssertEqual(datum, "GCJ02"); XCTAssertNotEqual(lng, 116.397128); XCTAssertNotEqual(lat, 39.916527)
         XCTAssertEqual(accuracy, 5); XCTAssertEqual(measuredAt, location.measuredAt)
         XCTAssertEqual(location.calls, 1); XCTAssertFalse(native.showingCamera)
@@ -113,7 +113,7 @@ import CoreLocation
         XCTAssertEqual(old.requests, 1); XCTAssertEqual(next.requests, 1); XCTAssertNotNil(next.delegate)
         let measurement = fix()
         provider.locationManager(next, didUpdateLocations: [measurement])
-        guard case .location(let lng, let lat, let datum, let accuracy, let time, _) = try await second.value else { return XCTFail() }
+        guard case .location(let lng, let lat, let datum, let accuracy, let time) = try await second.value else { return XCTFail() }
         XCTAssertEqual(lng, measurement.coordinate.longitude); XCTAssertEqual(lat, measurement.coordinate.latitude)
         XCTAssertEqual(datum, "WGS84"); XCTAssertEqual(accuracy, 81); XCTAssertEqual(time, measurement.timestamp)
         XCTAssertNil(next.delegate); XCTAssertEqual(next.stops, 1)
