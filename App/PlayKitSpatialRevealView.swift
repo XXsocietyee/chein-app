@@ -396,7 +396,7 @@ import simd
             if let image = prepared.image.cgImage, let texture = try? TextureResource.generate(from: image, options: .init(semantic: .color)) {
                 material.color = .init(tint: .white, texture: .init(texture))
             }
-            material.blending = .transparent(opacity: 1)
+            material.blending = .transparent(opacity: 1.0)
             if #available(iOS 18.0, *) { material.faceCulling = .none }
             return material
         }
