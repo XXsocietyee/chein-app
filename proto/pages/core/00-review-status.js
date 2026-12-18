@@ -9,6 +9,8 @@
     'game-import': { kind: 'new', status: 'approved', date: '12-17', note: '导入游戏：表单 + 上传方式弹层' },
     'my-templates': { kind: 'new', status: 'approved', date: '12-17', note: '我的模板：我发布的 / 收藏 / 导入的' },
     // waiting for review
+    'station-reveal': { kind: 'new', status: 'pending', date: '12-18', note: '显形站 AR + 导入 3D 模型：不开 / 放在地上 / 认一张图；从「文件」或扫描 App 导入 GLB / USDZ，预览、审核状态、删除；导入说明为高弹层' },
+    'ar-reveal': { kind: 'new', status: 'pending', date: '12-18', note: '玩家显形 AR：对准码 → 放在地上 / 认一张图 → 看不到时改成叠图（按小程序 ar-gate）' },
     'popup-rules': { kind: 'new', status: 'pending', date: '12-18', note: '弹层规范：六种弹层类型（HIG）+ 高弹层状态变体（发布方 / 玩法 / 状态 / 查看者）' },
     'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '按小程序还原：topic-detail 导演台' },
     'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '俱乐部按身份区分：访客 / 成员 / 管理员 / 主理人（含各阶段）；弹层类型按 HIG 调整' },
