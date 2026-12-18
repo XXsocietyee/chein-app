@@ -102,6 +102,17 @@
   });
 
   /* ======================= 申请开票 invoice-apply ======================= */
+  if (typeof document !== 'undefined' && !document.getElementById('xm-ap')) {
+    const st = document.createElement('style');
+    st.id = 'xm-ap';
+    st.textContent = `
+.xm-ap{padding:8px 16px 24px}
+.xm-ap-set{display:flex;align-items:center;justify-content:space-between;min-height:44px;font:600 16px var(--sys);cursor:pointer}
+.xm-ap-title{margin:0 0 8px;padding:12px;border-radius:16px;background:#1C1C1E;cursor:pointer}
+.xm-ap-title b{display:block;font:600 16px var(--sys)}
+.xm-ap-title span{display:block;margin-top:4px;color:#C7C7C7;font-size:12px}`;
+    document.head.appendChild(st);
+  }
   const GROUPS = [
     { id: 'g1', name: '外滩夜行俱乐部', rows: [{ id: 'o1', name: '外滩夜行 · 成人票', amount: 126 }] },
     { id: 'g2', name: '城瘾官方', rows: [{ id: 'o5', name: '中年的一天 · 成人票', amount: 39 }, { id: 'o3x', name: '街头寻味猎人 · 单人通行证', amount: 39 }, { id: 'o10', name: '城市相机 · 胶片包', amount: 25 }] },
@@ -109,51 +120,52 @@
   ];
   const AP = { title: 'h1', sel: {}, issuer: null };
   function apTotals() { let n = 0; let t = 0; GROUPS.forEach((g) => g.rows.forEach((r) => { if (AP.sel[r.id]) { n++; t += r.amount; } })); return { n, t }; }
+  const apBack = () => {
+    P.nav.pop();
+    setTimeout(() => { const top = B.top(); if (!top || top.dataset.page !== 'invoice-list') P.nav.push('invoice-list'); }, 40);
+  };
   P.page({
     id: 'invoice-apply', title: '申请开票', area: '发票', route: '/subpackageMember/invoice-apply/index',
-    states: ['normal', 'loading', 'error', 'signed-out', 'unavailable', 'no-title', 'empty', 'submitting', 'success', 'failed', 'max', 'unknown'],
+    states: ['normal', 'loading', 'error', 'signed-out', 'unavailable', 'no-title', 'empty', 'submitting', 'failed', 'max', 'unknown'],
+    large: false,
     nav: { title: '申请开票' },
     sheets: {
-      cs: B.csSheet,
-      pick: () => ({ html: `<h4>选择发票抬头</h4>${B.titles.length ? `<div class="group">${B.titles.map((t) => `<div class="ticketing-b-tcell sel" data-tb="ap-title" data-id="${t.id}" role="radio" aria-checked="${AP.title === t.id}"><div class="tx"><b>${esc(t.name)}</b><span>${esc(B.titleLine(t))}</span></div>${AP.title === t.id ? I('check', 18).replace('<svg', '<svg class="ck"') : ''}</div>`).join('')}</div>` : ui.empty({ icon: 'tb-doc', title: '还没有发票抬头' })}<div class="pad" style="margin-top:16px"><button class="btn secondary" data-push="invoice-titles">管理发票抬头</button></div>` }),
+      pick: () => ({ html: `<h4>选择发票抬头</h4>${B.titles.length ? `<div class="group">${B.titles.map((t) => `<div class="ticketing-b-tcell sel" data-tb="ap-title" data-id="${t.id}" role="radio" aria-checked="${AP.title === t.id}"><div class="tx"><b>${esc(t.name)}</b><span>${esc(B.titleLine(t))}</span></div>${AP.title === t.id ? I('check', 18).replace('<svg', '<svg class="ck"') : ''}</div>`).join('')}</div>` : ui.empty({ title: '还没有发票抬头' })}<div class="pad" style="margin-top:16px"><button class="btn primary" data-push="invoice-titles">管理发票抬头</button></div>` }),
     },
     render: ({ state, params }) => {
-      if (state === 'signed-out') return signed('登录后申请开票');
-      if (state === 'unavailable') return unavailable();
+      if (state === 'signed-out') return ui.empty({ icon: 'lock', title: '登录后申请开票', action: { label: '微信登录', on: { push: 'login' } } });
+      if (state === 'unavailable') return ui.empty({ icon: 'lock', title: '发票功能暂未开放' });
       if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:84px"></div><div class="sk" style="height:200px"></div></div>`;
-      if (state === 'error') return ui.error({ title: '开票信息加载失败' });
-      if (state === 'success') {
-        const { n, t } = apTotals();
-        return `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>申请已提交</b><p>${n || 1} 笔订单 · 开票金额 ${B.money(t || 126)}<br>开票单位处理后，电子发票会发到「我的发票」</p></div><div class="pad gap12"><button class="btn primary"${A({ push: 'invoice-detail', params: { id: 'i1' } })}>查看发票申请</button><button class="btn secondary" data-push="invoice-list">返回我的发票</button></div>`;
-      }
+      if (state === 'error') return ui.error({ title: '开票信息加载失败', detail: ' ', label: '重试' });
       if (params.order && !Object.keys(AP.sel).length) { AP.sel.o1 = true; AP.issuer = 'g1'; }
       const t = state === 'no-title' ? null : title(AP.title);
       const titleBlock = t
-        ? `<div class="ticketing-b-rows"><div class="ticketing-b-tcell sel" data-sheet="pick"><div class="tx"><b>${esc(t.name)}</b><span>${esc(B.titleLine(t))}</span></div>${I('chev', 14)}</div></div>`
-        : `<div class="banner" style="margin:0 16px">${I('warn', 16)}还没有发票抬头<button class="link" style="margin-left:auto" data-push="invoice-title-edit">新增抬头</button></div>`;
-      const groups = state === 'empty' ? ui.empty({ icon: 'tray', title: '暂无可开票订单', detail: '已支付且未开票的订单会出现在这里' }) : GROUPS.map((g) => {
-        const all = !g.blocked && g.rows.length > 1;
-        return `<div class="ticketing-b-grph"><span>${g.blocked ? '暂不可申请' : '开票单位 · ' + esc(g.name)}</span>${all ? `<button data-tb="ap-all" data-g="${g.id}">全选本单位</button>` : ''}</div>
+        ? `<div class="xm-ap-title" data-sheet="pick"><b>${esc(t.name)}</b><span>${esc(B.titleLine(t))}</span></div>`
+        : '<div class="xm-iv-rec"><b>还没有发票抬头</b><button type="button" data-push="invoice-title-edit">新增抬头</button></div>';
+      const chosen = Object.values(AP.sel).some(Boolean);
+      const groups = state === 'empty' ? ui.empty({ title: '暂无可开票订单' }) : GROUPS.map((g) => {
+        const showAll = !g.blocked && (!chosen || AP.issuer === g.id);
+        return `<div class="ticketing-b-grph"><span>${g.blocked ? '暂不可申请' : '开票单位 · ' + esc(g.name)}</span>${showAll ? `<button type="button" data-tb="ap-all" data-g="${g.id}">全选本单位</button>` : ''}</div>
           <div class="ticketing-b-rows">${g.rows.map((r) => `<div class="ticketing-b-pick${AP.sel[r.id] ? ' on' : ''}${g.blocked ? ' blocked' : ''}" data-tb="ap-row" data-id="${r.id}" data-g="${g.id}" role="checkbox" aria-checked="${!!AP.sel[r.id]}">${I(AP.sel[r.id] ? 'tb-radio-on' : 'tb-radio', 22)}<span class="nm">${esc(r.name)}</span><span class="am">${B.money0(r.amount)}</span></div>`).join('')}</div>`;
       }).join('');
-      const { n, t: total } = apTotals();
-      const err = state === 'max' ? `<div class="banner err">${I('warn', 16)}一次最多合并 50 笔订单<button class="link" style="margin-left:auto" data-state="normal">重新选择</button></div>`
-        : state === 'failed' ? `<div class="banner err">${I('warn', 16)}<span>申请未提交<br><small>订单有变化，请重新选择</small></span><button class="link" style="margin-left:auto" data-tb="ap-reset">重新选择</button></div>`
-        : state === 'unknown' ? `<div class="banner">${I('warn', 16)}<span>这次申请结果未确认<br><small>确认前请勿重复提交</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"success"}'>查询结果</button></div>` : '';
-      const blocked = !!err || !t || !n;
-      return `<div class="ticketing-b-sec" style="margin-top:6px">发票抬头</div>${titleBlock}${groups}
-        ${state === 'empty' ? '' : `<div class="ticketing-b-sec">开票金额</div><div class="ticketing-b-rows"><div class="ticketing-b-row"><span>已选订单</span><span data-apn>${P.lang() === 'en' ? `${n} ${n === 1 ? 'order' : 'orders'}` : `${n} 笔`}</span></div><div class="ticketing-b-row total"><span>总计</span><span data-apt>${B.money(total)}</span></div></div>`}
-        <div style="height:12px"></div>${err}
-        <div class="ticketing-b-foot"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-tb="ap-submit"${blocked && state !== 'submitting' ? ' disabled' : ''}>${state === 'submitting' ? '' : '提交申请'}</button></div>
-        <div class="pad" style="display:flex;gap:8px;justify-content:center;margin-bottom:30px"><button class="ticketing-b-dev" style="margin:0" data-state="failed">模拟：提交失败</button><button class="ticketing-b-dev" style="margin:0" data-state="max">模拟：超 50 笔</button></div>`;
+      const { n, total } = (() => { const x = apTotals(); return { n: x.n, total: x.t }; })();
+      const locked = state === 'max' || state === 'failed' || state === 'unknown';
+      const err = state === 'max' ? '<div class="xm-iv-rec"><b>一次最多合并 50 笔订单</b><button type="button" data-tb="ap-reset">重新选择</button></div>'
+        : state === 'failed' ? '<div class="xm-iv-rec"><b>申请未提交</b><span>订单有变化，请重新选择</span><button type="button" data-tb="ap-reset">重新选择</button></div>'
+        : state === 'unknown' ? '<div class="xm-iv-rec"><b>这次申请结果未确认</b><span>确认前请勿重复提交</span><button type="button" data-tb="ap-query">查询结果</button></div>' : '';
+      const amount = state === 'empty' ? '' : `<div class="ticketing-b-sec">开票金额</div><div class="ticketing-b-rows"><div class="ticketing-b-row"><span>已选订单</span><span data-apn>${n} 笔</span></div><div class="ticketing-b-row total"><span>总计</span><span data-apt>${B.money0(total)}</span></div></div>`;
+      return `<div class="xm-ap"><div class="xm-ap-set" data-sheet="pick"><span>发票抬头</span>${I('chev', 16)}</div>${titleBlock}${groups}${amount}${err}</div>
+        <div class="ticketing-b-foot"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-tb="ap-submit"${(locked || !t || !n) && state !== 'submitting' ? ' disabled' : ''}>${state === 'submitting' ? '' : '提交申请'}</button></div>`;
     },
     bind: (root, ctx) => {
-      if (ctx.state === 'submitting') { setTimeout(() => { if (B.alive(root)) P.nav.setState('success'); }, 1200); return; }
+      if (ctx.state === 'submitting') { setTimeout(() => { if (B.alive(root)) apBack(); }, 800); return; }
       const sync = () => {
         const { n, t } = apTotals();
-        const a = root.querySelector('[data-apn]'); if (a) a.textContent = P.lang() === 'en' ? `${n} ${n === 1 ? 'order' : 'orders'}` : n + ' 笔';
-        const b = root.querySelector('[data-apt]'); if (b) b.textContent = B.money(t);
-        root.querySelectorAll('[data-tb="ap-row"]').forEach((r) => { const on = !!AP.sel[r.dataset.id]; r.classList.toggle('on', on); r.setAttribute('aria-checked', String(on)); r.querySelector('svg').outerHTML = I(on ? 'tb-radio-on' : 'tb-radio', 22); });
+        const a = root.querySelector('[data-apn]'); if (a) a.textContent = n + ' 笔';
+        const b = root.querySelector('[data-apt]'); if (b) b.textContent = B.money0(t);
+        const chosen = Object.values(AP.sel).some(Boolean);
+        root.querySelectorAll('[data-tb="ap-all"]').forEach((btn) => { btn.hidden = chosen && AP.issuer !== btn.dataset.g; });
+        root.querySelectorAll('[data-tb="ap-row"]').forEach((r) => { const on = !!AP.sel[r.dataset.id]; r.classList.toggle('on', on); r.setAttribute('aria-checked', String(on)); const svg = r.querySelector('svg'); if (svg) svg.outerHTML = I(on ? 'tb-radio-on' : 'tb-radio', 22); });
         const btn = root.querySelector('[data-tb="ap-submit"]');
         if (btn) btn.disabled = !n || ctx.state === 'no-title' || ['max', 'failed', 'unknown'].includes(ctx.state);
       };
@@ -165,13 +177,15 @@
       });
       B.act('ap-all', (el) => {
         const g = GROUPS.find((x) => x.id === el.dataset.g);
+        if (!g || g.blocked) return;
         if (AP.issuer && AP.issuer !== g.id && Object.values(AP.sel).some(Boolean)) { P.toast('不同开票单位需分开申请'); return; }
         const allOn = g.rows.every((r) => AP.sel[r.id]);
         g.rows.forEach((r) => { AP.sel[r.id] = !allOn; }); AP.issuer = allOn ? null : g.id; sync();
       });
-      B.act('ap-title', (el) => { AP.title = el.dataset.id; P.closeOverlays(); P.toast('已选择抬头'); P.nav.setState(ctx.state === 'no-title' ? 'normal' : ctx.state); });
+      B.act('ap-title', (el) => { AP.title = el.dataset.id; P.closeOverlays(); P.nav.setState(ctx.state === 'no-title' ? 'normal' : ctx.state); });
       B.act('ap-reset', () => { AP.sel = {}; AP.issuer = null; P.nav.setState('normal'); });
-      B.act('ap-submit', () => { if (!apTotals().n) { P.toast('请选择要开票的订单'); return; } P.nav.setState('submitting'); });
+      B.act('ap-query', () => apBack());
+      B.act('ap-submit', () => { if (!apTotals().n || ctx.state === 'no-title') return; P.nav.setState('submitting'); });
       sync();
     },
   });
