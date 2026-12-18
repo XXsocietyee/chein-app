@@ -212,7 +212,7 @@ There is no `project.yml`. `tools/generate_project.py` writes the Release config
 
 ### 3. Archive, export, seal, upload
 
-Not run yet in this note.
+The manual archive started after preflight. `xcodebuild clean archive` uses `-jobs 6`, the shared `lockf` build lock, and DerivedData `~/Library/Caches/chein-build/dd-launch`. The archive path is `~/Library/Caches/chein-build/release-24/Questify.xcarchive`. The command does not pass `-allowProvisioningUpdates`, an API key, `CODE_SIGN_IDENTITY`, or `PROVISIONING_PROFILE_SPECIFIER`. Export, the `codesign` seal check, and the internal upload had not finished when this note was written. The log is `~/Library/Caches/chein-build/launch-archive-24-manual.log`.
 
 ## Still open in this tree
 
