@@ -328,7 +328,7 @@ import CoreImage.CIFilterBuiltins
                     .toolbar { Button(t("返回修改", "Back to edit")) { clearReview() } }
                 }.privacySensitive()
             }
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
     }
 
