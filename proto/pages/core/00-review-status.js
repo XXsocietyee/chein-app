@@ -31,5 +31,7 @@
     'p3-stamp-album': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageP3/pages/stamp-album/index/index' },
     'tools-goals': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageTools/exploration-goals/index' },
     'tools-monthly-recap': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageTools/monthly-recap/index' },
+    'poi-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/poi-detail/index' },
+    'growth': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageP3/pages/growthcenter/index/index' },
   };
 })(window.Proto);
