@@ -35,7 +35,7 @@
   // the city collection (Shanghai). found = date string; n = collector number
   const ITEMS = [
     { id: 'c1', art: 'kettle', name: '河畔铜壶', shop: '河畔咖啡', addr: '静安区南苏州路 1247 号', d: '静安', rar: 'common', story: '老板从苏州河边的旧货摊淘来的手冲壶，每天第一壶都用它。', found: '12月18日 15:42', n: 23 },
-    { id: 'c2', art: 'lantern', name: '走马灯', shop: '豫园灯铺', addr: '黄浦区福佑路 168 号', d: '黄浦', rar: 'limited', win: '12月20日 – 1月5日', story: '灯铺第三代手艺，转起来是一整条老城厢。', found: '12月10日 19:05', n: 58 },
+    { id: 'c2', art: 'lantern', name: '走马灯', shop: '豫园灯铺', addr: '黄浦区福佑路 168 号', d: '黄浦', rar: 'limited', win: '12月1日 – 12月15日', story: '灯铺第三代手艺，转起来是一整条老城厢。', found: '12月10日 19:05', n: 58 },
     { id: 'c3', art: 'teapot', name: '青花茶壶', shop: '湖心亭茶楼', addr: '黄浦区豫园路 257 号', d: '黄浦', rar: 'common', story: '九曲桥上那座茶楼，柜台后面摆了四十年的一把壶。', found: '12月10日 17:20', n: 211 },
     { id: 'c4', art: 'lion', name: '门口石狮', shop: '和平饭店', addr: '黄浦区南京东路 20 号', d: '黄浦', rar: 'common', story: '左边这只脚下踩着绣球，摸它的人多，头顶已经发亮。', found: '12月6日 21:12', n: 340 },
     { id: 'c5', art: 'vinyl', name: '第一张黑胶', shop: '武康路唱片行', addr: '徐汇区武康路 99 号', d: '徐汇', rar: 'common', story: '店里卖出的第一张唱片，老板后来又花三倍价钱买了回来。', found: '11月29日 14:30', n: 87 },
