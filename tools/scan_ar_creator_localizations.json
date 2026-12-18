@@ -184,8 +184,8 @@
     "上传 3D 模型"
   ],
   "scanAR.model.hint": [
-    "With a model, players see the model; without one, the reveal image stands up as a card.",
-    "有模型放模型，没模型就把显形图做成立牌。"
+    "With a model, players see the model; without one, the reveal image stands up as a card. USDZ, GLB or Reality, up to 50 MB.",
+    "有模型放模型，没模型就把显形图做成立牌。支持 USDZ、GLB、Reality，最大 50MB。"
   ],
   "scanAR.model.done": [
     "3D model uploaded",
@@ -216,12 +216,12 @@
     "文件已提交审核，通过后请重试此文件"
   ],
   "scanAR.review.reviewing": [
-    "In review",
-    "审核中"
+    "Pending review",
+    "待审核"
   ],
   "scanAR.review.approved": [
     "Approved",
-    "审核通过"
+    "已通过"
   ],
   "scanAR.review.rejected": [
     "Media review didn't pass. You can submit it again.",
@@ -264,12 +264,12 @@
     "同意并上传"
   ],
   "scanAR.file.type": [
-    "Choose a supported file type: glb",
-    "请选择支持的文件类型：glb"
+    "Choose a .usdz, .glb or .reality file",
+    "请选择 .usdz、.glb 或 .reality 文件"
   ],
   "scanAR.file.oversize": [
-    "The file is too large. Compress it or choose another file (10MB max per file).",
-    "文件过大，请压缩或更换文件后上传（单个文件最大10MB）"
+    "The file is over 50 MB. Reduce it in the scanning app and export again.",
+    "文件超过 50MB，请在扫描 App 里降低精度后重新导出"
   ],
   "scanAR.error.kind": [
     "A scan reply can only be text, voice, image, reveal or none",
@@ -350,5 +350,301 @@
   "scanAR.error.modelSize": [
     "The model size must be between 1 and 800 cm",
     "模型尺寸要在 1 到 800 厘米之间"
+  ],
+  "scanAR.review.rejectedLabel": [
+    "Not approved",
+    "未通过"
+  ],
+  "scanAR.review.local": [
+    "On this iPhone only",
+    "仅在本机"
+  ],
+  "scanAR.model.import": [
+    "Import from Files",
+    "从「文件」导入"
+  ],
+  "scanAR.model.scan": [
+    "Scan with iPhone",
+    "用 iPhone 扫描"
+  ],
+  "scanAR.model.howTo": [
+    "How to make a 3D model",
+    "怎么做 3D 模型"
+  ],
+  "scanAR.model.replace": [
+    "Replace",
+    "替换"
+  ],
+  "scanAR.model.view": [
+    "View in 3D / AR",
+    "在 3D / AR 里看"
+  ],
+  "scanAR.model.preparing": [
+    "Preparing the model",
+    "正在处理模型"
+  ],
+  "scanAR.model.converted": [
+    "Converted from GLB to USDZ",
+    "已从 GLB 转成 USDZ"
+  ],
+  "scanAR.model.faces %lld": [
+    "%lld faces",
+    "%lld 面"
+  ],
+  "scanAR.model.incoming %@": [
+    "Received %@ — use it for this station?",
+    "收到 %@，用作这一站的模型？"
+  ],
+  "scanAR.model.incoming.use": [
+    "Use",
+    "使用"
+  ],
+  "scanAR.model.serverPending": [
+    "Chein can't store this format yet, so only you can try it in AR for now. To publish today, export GLB.",
+    "城瘾暂时还不能保存这种格式，现在只能你自己在 AR 里试放。要马上发布，请导出 GLB。"
+  ],
+  "scanAR.model.unreadable": [
+    "This model can't be opened. Export it again as USDZ or GLB (no Draco compression).",
+    "这个模型打不开，请重新导出为 USDZ 或 GLB（不要用 Draco 压缩）"
+  ],
+  "scanAR.model.convertFailed": [
+    "The GLB couldn't be converted. Export USDZ from the scanning app instead.",
+    "GLB 转换失败，请在扫描 App 里直接导出 USDZ"
+  ],
+  "scanAR.model.removeTitle": [
+    "Delete the 3D model?",
+    "删除 3D 模型？"
+  ],
+  "scanAR.model.removeBody": [
+    "Players will see the reveal image as a card instead.",
+    "删除后玩家会看到显形图立牌。"
+  ],
+  "scanAR.budget.warn.faces": [
+    "Over 100,000 faces: older iPhones may stutter. Reduce detail in the scanning app if you can.",
+    "超过 10 万面，旧款 iPhone 可能会卡，能的话在扫描 App 里降低精度"
+  ],
+  "scanAR.budget.warn.texture": [
+    "Textures over 2048 px use a lot of memory. 2048 px is enough on a phone.",
+    "贴图超过 2048 像素会很占内存，手机上 2048 就够了"
+  ],
+  "scanAR.budget.warn.bytes": [
+    "This file is large and slow to download.",
+    "文件较大，下载会比较慢"
+  ],
+  "scanAR.budget.block.faces": [
+    "Over 300,000 faces is too heavy for phones. Reduce detail and export again.",
+    "超过 30 万面，手机带不动，请降低精度后重新导出"
+  ],
+  "scanAR.budget.block.texture": [
+    "Textures over 4096 px are too large for phones. Export with 2048 px textures.",
+    "贴图超过 4096 像素，手机放不下，请用 2048 贴图重新导出"
+  ],
+  "scanAR.budget.block.bytes": [
+    "The file is over 50 MB. Reduce it in the scanning app and export again.",
+    "文件超过 50MB，请在扫描 App 里降低精度后重新导出"
+  ],
+  "scanAR.image.takeOrChoose": [
+    "Take or choose a photo",
+    "拍一张或从相册选"
+  ],
+  "scanAR.image.take": [
+    "Take photo",
+    "拍一张"
+  ],
+  "scanAR.image.pick": [
+    "Choose from Photos",
+    "从相册选"
+  ],
+  "scanAR.marker.hint": [
+    "Shoot it straight on, filling the frame, in even light. Flat, detailed pictures work best.",
+    "正对着拍、占满画面、光线均匀。平整、花纹多的图最好认。"
+  ],
+  "scanAR.marker.small": [
+    "This photo is too small to recognise. Use one at least 480 px on the short side.",
+    "这张图太小，认不出来，请用短边至少 480 像素的照片"
+  ],
+  "scanAR.marker.untrackable": [
+    "iPhone can't find enough detail in this photo. Choose one with more texture and contrast.",
+    "这张图细节太少，手机认不出来，换一张花纹多、对比强的"
+  ],
+  "scanAR.marker.width": [
+    "Real width of the picture",
+    "识别图实际宽度"
+  ],
+  "scanAR.marker.widthPrompt": [
+    "e.g. 21",
+    "例如 21"
+  ],
+  "scanAR.marker.widthHint": [
+    "Measure the printed picture on site. Leave empty and iPhone estimates it, less precisely.",
+    "量一下现场那张图有多宽。不填的话手机会自己估，没那么准。"
+  ],
+  "scanAR.unit.cm": [
+    "cm",
+    "厘米"
+  ],
+  "scanAR.size.title": [
+    "Model size",
+    "模型大小"
+  ],
+  "scanAR.size.fit": [
+    "Fit",
+    "自动"
+  ],
+  "scanAR.size.real": [
+    "Real size",
+    "真实尺寸"
+  ],
+  "scanAR.size.prompt": [
+    "Longest side, e.g. 30",
+    "最长边，例如 30"
+  ],
+  "scanAR.size.fitHint": [
+    "About 40 cm on the ground, or a little smaller than the picture.",
+    "放在地上约 40 厘米，认图时比图略小。"
+  ],
+  "scanAR.size.realHint": [
+    "The model's longest side in real life.",
+    "模型最长的一边在现实里有多长。"
+  ],
+  "scanAR.tryOut": [
+    "Try it in AR",
+    "在 AR 里试放"
+  ],
+  "scanAR.tryOut.hint": [
+    "Opens the camera the way players will see it. Nothing is published.",
+    "用玩家看到的样子打开相机试一下，不会发布。"
+  ],
+  "scanAR.tryOut.failed": [
+    "AR stopped on this iPhone. Try again in a brighter place.",
+    "AR 在这台手机上停了，换个亮一点的地方再试"
+  ],
+  "scanAR.capture.introTitle": [
+    "Scan an object",
+    "扫描一件实物"
+  ],
+  "scanAR.capture.introBody": [
+    "Put it on a plain table or floor with room to walk around it. iPhone takes photos as you circle it, then builds the model on this phone.",
+    "把它放在干净的桌面或地上，四周留出能走一圈的空间。绕着它走，手机会自动拍照，然后在本机生成模型。"
+  ],
+  "scanAR.capture.tipLight": [
+    "Even, soft light; no harsh shadows",
+    "光线均匀柔和，别有强烈阴影"
+  ],
+  "scanAR.capture.tipCircle": [
+    "Walk slowly all the way around, at its height",
+    "慢慢绕一整圈，手机和它差不多高"
+  ],
+  "scanAR.capture.tipStill": [
+    "Don't move the object while scanning",
+    "扫描时别挪动它"
+  ],
+  "scanAR.capture.start": [
+    "Start",
+    "开始"
+  ],
+  "scanAR.capture.detect": [
+    "Find the object",
+    "框住这件东西"
+  ],
+  "scanAR.capture.capture": [
+    "Start scanning",
+    "开始扫描"
+  ],
+  "scanAR.capture.finish": [
+    "Done",
+    "完成"
+  ],
+  "scanAR.capture.hint.initializing": [
+    "Getting the camera ready",
+    "正在准备相机"
+  ],
+  "scanAR.capture.hint.ready": [
+    "Point at the object, then tap Find the object",
+    "对准它，再点「框住这件东西」"
+  ],
+  "scanAR.capture.hint.detecting": [
+    "Adjust the box to fit it, then start scanning",
+    "调整框的大小正好包住它，然后开始扫描"
+  ],
+  "scanAR.capture.hint.capturing": [
+    "Walk slowly around it until the ring fills",
+    "慢慢绕着走，直到圆环填满"
+  ],
+  "scanAR.capture.hint.finishing": [
+    "Saving the photos",
+    "正在保存照片"
+  ],
+  "scanAR.capture.processingTitle": [
+    "Building the model",
+    "正在生成模型"
+  ],
+  "scanAR.capture.processingBody": [
+    "This takes a few minutes. Keep this page open and the phone unlocked.",
+    "需要几分钟，请别离开这个页面，也别锁屏。"
+  ],
+  "scanAR.capture.failedTitle": [
+    "Couldn't build the model",
+    "没能生成模型"
+  ],
+  "scanAR.capture.failedBody": [
+    "Usually there weren't enough clear photos. Scan again in better light and circle slowly.",
+    "通常是清楚的照片不够。换个亮一点的地方，慢慢绕一圈再扫。"
+  ],
+  "scanAR.capture.again": [
+    "Scan again",
+    "再扫一次"
+  ],
+  "scanAR.howTo.title": [
+    "How to make a 3D model",
+    "怎么做 3D 模型"
+  ],
+  "scanAR.howTo.scanTitle": [
+    "Scan it with this iPhone",
+    "用这台 iPhone 扫描"
+  ],
+  "scanAR.howTo.scanBody": [
+    "Tap Scan with iPhone, circle the object, and the model is built on this phone.",
+    "点「用 iPhone 扫描」，绕着实物走一圈，模型就在本机生成。"
+  ],
+  "scanAR.howTo.scanUnsupported": [
+    "In-app scanning needs an iPhone with LiDAR (iPhone 12 Pro or a later Pro). Use a scanning app below instead.",
+    "App 内扫描需要带 LiDAR 的 iPhone（iPhone 12 Pro 及之后的 Pro 机型），也可以用下面的扫描 App。"
+  ],
+  "scanAR.howTo.appsTitle": [
+    "Use a scanning app",
+    "用扫描 App"
+  ],
+  "scanAR.howTo.appsBody": [
+    "Scaniverse, Polycam or KIRI Engine: scan the object, export USDZ (or GLB), then share it to Chein or save it to Files.",
+    "Scaniverse、Polycam 或 KIRI Engine：扫好后导出 USDZ（或 GLB），再分享到城瘾，或存到「文件」。"
+  ],
+  "scanAR.howTo.fileTitle": [
+    "File requirements",
+    "文件要求"
+  ],
+  "scanAR.howTo.fileBody": [
+    "USDZ, GLB or Reality, up to 50 MB. Best under 100,000 faces with 2048 px textures; over 300,000 faces or 4096 px can't be used.",
+    "USDZ、GLB 或 Reality，最大 50MB。最好不超过 10 万面、贴图 2048；超过 30 万面或贴图 4096 无法使用。"
+  ],
+  "scanAR.howTo.noTitle": [
+    "Not accepted for now",
+    "暂不接受"
+  ],
+  "scanAR.howTo.noBody": [
+    "Models generated by AI from images or text, because of the generative-AI filing rules.",
+    "用 AI 从图片或文字生成的模型（生成式 AI 备案要求）。"
+  ],
+  "scanAR.howTo.reviewTitle": [
+    "Review",
+    "审核"
+  ],
+  "scanAR.howTo.reviewBody": [
+    "Every model is reviewed before players see it: Pending review, Approved or Not approved.",
+    "每个模型都要审核后玩家才看得到：待审核、已通过或未通过。"
+  ],
+  "scanAR.howTo.terms": [
+    "Only upload things you made or have the right to use.",
+    "只上传你自己做的、或有权使用的内容。"
   ]
 }

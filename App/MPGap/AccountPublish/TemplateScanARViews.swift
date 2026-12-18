@@ -291,6 +291,29 @@ struct TemplateScanSheetSession: Identifiable {
             model.editScan { $0["overlayScale"] = .number((value / 5).rounded() * 5) }
         })
     }
+    private var markerWidth: Double? { model.scanFields["markerWidthCm"]?.number }
+    /// A centimetre field: digits and one decimal point; empty removes the key (fit / ARKit estimates).
+    private func centimeters(_ field: String) -> Binding<String> {
+        Binding(get: {
+            guard let value = model.scanFields[field]?.number else { return model.scanFields[field]?.string ?? "" }
+            return value.rounded() == value ? String(Int(value)) : String(value)
+        }, set: { raw in
+            var text = String(raw.filter { $0.isNumber || $0 == "." }.prefix(6))
+            if text.filter({ $0 == "." }).count > 1 { text = String(text.dropLast()) }
+            model.editScan { scan in
+                if text.isEmpty { scan.removeValue(forKey: field) }
+                else if text.hasSuffix(".") { scan[field] = .string(text) }
+                else { scan[field] = .number(Double(text) ?? 0) }
+            }
+        })
+    }
+    @State private var realSizeChosen = false
+    private var realSize: Binding<Bool> {
+        Binding(get: { realSizeChosen || model.scanFields["modelSizeCm"] != nil }, set: { on in
+            realSizeChosen = on
+            if !on { model.editScan { $0.removeValue(forKey: "modelSizeCm") } }
+        })
+    }
     private var xp: Binding<String> {
         Binding(get: { model.scanText("xp") }, set: { value in
             let digits = String(value.filter(\.isNumber).prefix(3))
@@ -331,10 +354,44 @@ struct TemplateScanSheetSession: Identifiable {
                     TemplateScanChoiceTiles(choices: TemplateScanChoices.arModes, selected: arMode) { model.pickScanARMode($0) }
                 }
                 if arMode == "MARKER" {
-                    section("scanAR.marker.title", required: true) { TemplateScanImageField(model: model, field: "markerUrl") }
+                    section("scanAR.marker.title", required: true) {
+                        TemplateScanImageField(model: model, field: "markerUrl", camera: true,
+                                               check: { [width = markerWidth] in await TemplateScanMarkerCheck.problem($0, widthCm: width) })
+                        Text("scanAR.marker.hint").cyText(.caption).foregroundStyle(CYDS.Tone.text2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    section("scanAR.marker.width") {
+                        HStack(spacing: CYDS.Space.x2) {
+                            TextField(text: centimeters("markerWidthCm"), prompt: Text("scanAR.marker.widthPrompt")) { Text("scanAR.marker.width") }
+                                .keyboardType(.decimalPad)
+                                .accessibilityIdentifier("scanAR.markerWidth")
+                            Text("scanAR.unit.cm").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        }
+                        Text("scanAR.marker.widthHint").cyText(.caption).foregroundStyle(CYDS.Tone.text2).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 if arMode != "NONE" || !model.scanText("modelUrl").isEmpty {
                     section("scanAR.model.title") { TemplateScanModelField(model: model) }
+                    section("scanAR.size.title") {
+                        Picker(selection: realSize) {
+                            Text("scanAR.size.fit").tag(false)
+                            Text("scanAR.size.real").tag(true)
+                        } label: { Text("scanAR.size.title") }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("scanAR.size")
+                        if realSize.wrappedValue {
+                            HStack(spacing: CYDS.Space.x2) {
+                                TextField(text: centimeters("modelSizeCm"), prompt: Text("scanAR.size.prompt")) { Text("scanAR.size.real") }
+                                    .keyboardType(.decimalPad)
+                                    .accessibilityIdentifier("scanAR.modelSize")
+                                Text("scanAR.unit.cm").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            }
+                        }
+                        Text(realSize.wrappedValue ? "scanAR.size.realHint" : "scanAR.size.fitHint").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if arMode != "NONE" {
+                    TemplateScanARTryOutButton(model: model)
                 }
             default:
                 EmptyView()
@@ -436,7 +493,12 @@ private enum TemplateScanConsent {
 @MainActor struct TemplateScanImageField: View {
     @ObservedObject var model: TemplateAuthoringModel
     let field: String
+    /// 认一张图: take the photo on the spot as well as pick one.
+    var camera = false
+    /// A problem with the picture itself (the marker must be trackable); checked before upload.
+    var check: ((UIImage) async -> TemplateScanMessage?)?
     @Environment(\.templateScanMediaSource) private var source
+    @State private var capturing = false
     @State private var picking = false
     @State private var asking = false
     @State private var item: PhotosPickerItem?
@@ -453,7 +515,7 @@ private enum TemplateScanConsent {
                     .accessibilityLabel(Text("scanAR.image.set"))
                     .accessibilityIdentifier("scanAR.image." + field)
                 HStack(spacing: CYDS.Space.x2) {
-                    Button(action: start) { Text("scanAR.image.replace") }
+                    chooser { Text("scanAR.image.replace") }
                         .buttonStyle(.cy(.secondary, fullWidth: false, busy: busy))
                         .disabled(source == nil || busy)
                     Button(role: .destructive) { model.editScan(media: true) { $0[field] = .string("") } } label: { Text("scanAR.image.remove") }
@@ -461,8 +523,8 @@ private enum TemplateScanConsent {
                         .accessibilityIdentifier("scanAR.image.remove." + field)
                 }
             } else {
-                Button(action: start) {
-                    Label { Text(LocalizedStringKey(busy ? "scanAR.upload.busy" : "scanAR.image.choose")) } icon: { Image(systemName: "photo.badge.plus") }
+                chooser {
+                    Label { Text(LocalizedStringKey(busy ? "scanAR.upload.busy" : camera ? "scanAR.image.takeOrChoose" : "scanAR.image.choose")) } icon: { Image(systemName: camera ? "camera" : "photo.badge.plus") }
                 }
                 .buttonStyle(.cy(.secondary, busy: busy))
                 .disabled(source == nil || busy)
@@ -474,23 +536,48 @@ private enum TemplateScanConsent {
             }
         }
         .photosPicker(isPresented: $picking, selection: $item, matching: .images)
-        .templateScanUploadConsent($asking) { picking = true }
+        .templateScanUploadConsent($asking) { if wantsCamera { capturing = true } else { picking = true } }
+        .fullScreenCover(isPresented: $capturing) {
+            CityCameraCapture(onCapture: { image in
+                capturing = false
+                Task { await upload(image.jpegData(compressionQuality: 0.92)) }
+            }, onCancel: { capturing = false })
+            .ignoresSafeArea()
+        }
         .onChange(of: item) { _, picked in
             guard let picked else { return }
             item = nil
-            Task { await upload(picked) }
+            Task { await upload(try? await picked.loadTransferable(type: Data.self)) }
         }
     }
 
-    private func start() { if TemplateScanConsent.agreed { picking = true } else { asking = true } }
+    @State private var wantsCamera = false
+    @ViewBuilder private func chooser<Content: View>(@ViewBuilder label: () -> Content) -> some View {
+        if camera && CityCameraCapture.isAvailable {
+            Menu {
+                Button { start(camera: true) } label: { SwiftUI.Label("scanAR.image.take", systemImage: "camera") }
+                Button { start(camera: false) } label: { SwiftUI.Label("scanAR.image.pick", systemImage: "photo.on.rectangle") }
+            } label: { label() }
+        } else {
+            Button { start(camera: false) } label: { label() }
+        }
+    }
 
-    private func upload(_ picked: PhotosPickerItem) async {
+    private func start(camera: Bool) {
+        wantsCamera = camera
+        if TemplateScanConsent.agreed { if camera { capturing = true } else { picking = true } } else { asking = true }
+    }
+
+    private func upload(_ raw: Data?) async {
         guard let source else { return }
         busy = true; message = nil
         defer { busy = false }
         do {
-            guard let raw = try await picked.loadTransferable(type: Data.self), let encoded = Self.encode(raw) else {
+            guard let raw, let encoded = Self.encode(raw) else {
                 message = .key("scanAR.image.invalid"); return
+            }
+            if let check, let image = UIImage(data: encoded.data), let problem = await check(image) {
+                message = problem; CYHaptic.error(); return
             }
             switch try await source.upload(encoded.data, kind: .image(png: encoded.png)) {
             case .approved(let url):
@@ -522,17 +609,22 @@ private enum TemplateScanConsent {
     }
 }
 
-// MARK: - 3D 模型 (.glb)
+// MARK: - 3D 模型 (USDZ / GLB / Reality)
 
-/// What this device knows about the model it uploaded for a draft: the file, and the review the server holds.
+/// What this device knows about the model it prepared for a draft: the file, its cost, and the review the server holds.
 struct TemplateScanModelRecord: Codable, Equatable {
-    enum State: String, Codable { case reviewing, approved, rejected }
+    /// `local`: prepared on this phone, not on the server (format not stored there yet, or the upload did not go).
+    enum State: String, Codable { case local, reviewing, approved, rejected }
     var fileName: String
     var byteSize: Int
     var assetID: String
     var state: State
     var reason: String?
     var url: String?
+    var faces: Int?
+    var texture: Int?
+    var localExt: String?
+    var converted: Bool?
 
     static func key(_ draft: UUID) -> String { "cy_scan_model_" + draft.uuidString }
     static func load(_ draft: UUID) -> TemplateScanModelRecord? {
@@ -542,256 +634,306 @@ struct TemplateScanModelRecord: Codable, Equatable {
         if let record, let data = try? JSONEncoder().encode(record) { UserDefaults.standard.set(data, forKey: key(draft)) }
         else { UserDefaults.standard.removeObject(forKey: key(draft)) }
     }
+    var measure: TemplateScanModelBudget.Measure { .init(faces: faces ?? 0, longestTexture: texture, bytes: byteSize) }
 }
 
-/// MP `uploadScanModel` / `clearScanModel`: one .glb from Files, rejected before upload when it is not .glb or is
-/// over 10 MB, uploaded on the creator media channel, held for review, then written to `scan.modelUrl`.
+/// The 3D model row (proto `station-reveal`): import from Files or another app, scan on a LiDAR iPhone, or read how to
+/// make one; then one card with the file, its cost, the review label (待审核 / 已通过 / 未通过), AR Quick Look and remove.
 @MainActor struct TemplateScanModelField: View {
     @ObservedObject var model: TemplateAuthoringModel
+    @ObservedObject private var incoming = TemplateScanIncomingModel.shared
     @Environment(\.templateScanMediaSource) private var source
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var importing = false
     @State private var asking = false
-    @State private var busy = false
+    @State private var afterConsent: (() -> Void)?
+    @State private var busy: LocalizedStringKey?
     @State private var message: TemplateScanMessage?
     @State private var record: TemplateScanModelRecord?
-    @State private var localBytes: Data?
-    @State private var preview: SCNScene?
-    @State private var previewing = false
-    @State private var previewFailed = false
-
-    static let types: [UTType] = [UTType("org.khronos.glb"), UTType(filenameExtension: "glb", conformingTo: .data),
-                                  UTType(mimeType: "model/gltf-binary")].compactMap { $0 }
+    @State private var howTo = false
+    @State private var scanning = false
+    @State private var confirmRemove = false
 
     private var draftID: UUID { model.coordinator.identity.draftID }
+    private var store: TemplateScanModelStore { .init(draftID: draftID) }
     private var modelURL: String { model.scanText("modelUrl") }
     private var shownRecord: TemplateScanModelRecord? {
         guard let record else { return nil }
         if !modelURL.isEmpty { return record.url == modelURL ? record : nil }
         return record.state == .approved ? nil : record
     }
+    private var localFile: URL? { store.existing(shownRecord?.localExt) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            if !modelURL.isEmpty {
-                uploadedRow
-            } else if let pending = shownRecord {
-                pendingRow(pending)
+            if let pending = incoming.pending, busy == nil {
+                incomingBanner(pending)
+            }
+            if let shown = shownRecord {
+                card(shown)
+            } else if !modelURL.isEmpty {
+                card(.init(fileName: URL(string: modelURL)?.lastPathComponent ?? "", byteSize: 0, assetID: "", state: .approved, url: modelURL))
             } else {
-                Button(action: start) {
-                    Label { Text(LocalizedStringKey(busy ? "scanAR.upload.busy" : "scanAR.model.upload")) } icon: { Image(systemName: "plus") }
-                }
-                .buttonStyle(.cy(.secondary, busy: busy))
-                .disabled(source == nil || busy)
-                .accessibilityLabel(Text("scanAR.model.upload.a11y"))
-                .accessibilityIdentifier("scanAR.model.upload")
-                Text("scanAR.model.hint").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if source == nil { Text("scanAR.upload.unavailable").cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
+                emptyRow
+            }
+            if let busy {
+                HStack(spacing: CYDS.Space.x2) { ProgressView(); Text(busy).cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("scanAR.model.busy")
             }
             if let message {
                 message.text.cyText(.caption).foregroundStyle(CYColor.dangerText).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("scanAR.model.message")
             }
-            if previewing {
-                if let preview {
-                    TemplateScanModelPreview(scene: preview, spins: !reduceMotion)
-                        .accessibilityIdentifier("scanAR.model.preview")
-                } else if previewFailed {
-                    Text("scanAR.model.previewFailed").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    ProgressView()
-                }
-            }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: Self.types, allowsMultipleSelection: false) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: TemplateScanModelPipeline.importTypes, allowsMultipleSelection: false) { result in
             guard case .success(let urls) = result, let url = urls.first else { return }
-            Task { await importFile(url) }
+            Task { await take(url) }
         }
-        .templateScanUploadConsent($asking) { importing = true }
+        .templateScanUploadConsent($asking) { afterConsent?(); afterConsent = nil }
+        .cySheet(isPresented: $howTo) {
+            TemplateScanModelHowTo(importFile: { howTo = false; gate { importing = true } }, close: { howTo = false })
+        }
+        .fullScreenCover(isPresented: $scanning) {
+            TemplateScanObjectCaptureFlow(finish: { url in
+                scanning = false
+                if let url { Task { await take(url) } }
+            })
+        }
+        .alert(Text("scanAR.model.removeTitle"), isPresented: $confirmRemove) {
+            Button("scanAR.model.remove", role: .destructive, action: remove)
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("scanAR.model.removeBody")
+        }
         .onAppear {
             record = TemplateScanModelRecord.load(draftID)
             if let record, record.state == .reviewing, modelURL.isEmpty { Task { await refresh(record, retry: false) } }
         }
     }
 
-    private var uploadedRow: some View {
+    // MARK: Rows
+
+    private var emptyRow: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(spacing: CYDS.Space.x3) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(CYDS.Tone.text).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Text("scanAR.model.done").cyText(.bodyMedium, weight: .semibold).foregroundStyle(CYDS.Tone.text)
-                    fileLine(name: shownRecord?.fileName ?? URL(string: modelURL)?.lastPathComponent ?? "", size: shownRecord?.byteSize)
-                    Text("scanAR.review.approved").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-                }
-                Spacer(minLength: CYDS.Space.x2)
-                Button(action: remove) {
-                    Image(systemName: "xmark").cyText(.meta, weight: .bold).frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("scanAR.model.remove"))
-                .accessibilityIdentifier("scanAR.model.remove")
+            Button { gate { importing = true } } label: {
+                Label { Text("scanAR.model.import") } icon: { Image(systemName: "folder") }
             }
-            .padding(CYDS.Space.x3)
-            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("scanAR.model.uploaded")
-            Button(action: togglePreview) { Text(LocalizedStringKey(previewing ? "scanAR.model.hidePreview" : "scanAR.model.preview")) }
+            .buttonStyle(.cy(.secondary))
+            .disabled(!model.canEdit || busy != nil)
+            .accessibilityLabel(Text("scanAR.model.upload.a11y"))
+            .accessibilityIdentifier("scanAR.model.upload")
+            if TemplateScanObjectCapture.isSupported {
+                Button { gate { scanning = true } } label: {
+                    Label { Text("scanAR.model.scan") } icon: { Image(systemName: "cube.transparent") }
+                }
+                .buttonStyle(.cy(.secondary))
+                .disabled(!model.canEdit || busy != nil)
+                .accessibilityIdentifier("scanAR.model.scan")
+            }
+            Button { howTo = true } label: { Text("scanAR.model.howTo") }
                 .buttonStyle(.cy(.text, fullWidth: false))
-                .accessibilityIdentifier("scanAR.model.previewToggle")
+                .accessibilityIdentifier("scanAR.model.howTo")
+            Text("scanAR.model.hint").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            if source == nil { Text("scanAR.upload.unavailable").cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
         }
     }
 
-    private func pendingRow(_ pending: TemplateScanModelRecord) -> some View {
+    private func incomingBanner(_ file: URL) -> some View {
+        HStack(spacing: CYDS.Space.x3) {
+            Image(systemName: "square.and.arrow.down").foregroundStyle(CYDS.Tone.text).accessibilityHidden(true)
+            Text("scanAR.model.incoming \(file.lastPathComponent)").cyText(.caption).foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button { gate { if let url = incoming.take() { Task { await take(url) } } } } label: { Text("scanAR.model.incoming.use") }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .disabled(!model.canEdit)
+            Button { incoming.discard() } label: { Image(systemName: "xmark").frame(width: CYDS.Size.touch, height: CYDS.Size.touch) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("common.cancel"))
+        }
+        .padding(CYDS.Space.x3)
+        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("scanAR.model.incoming")
+    }
+
+    private func card(_ shown: TemplateScanModelRecord) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(spacing: CYDS.Space.x3) {
-                Image(systemName: pending.state == .rejected ? "exclamationmark.triangle.fill" : "clock")
-                    .foregroundStyle(pending.state == .rejected ? CYColor.dangerText : CYDS.Tone.text2).accessibilityHidden(true)
+            HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                Image(systemName: "cube.fill").cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text)
+                    .frame(width: CYDS.Size.chip, height: CYDS.Size.chip)
+                    .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    fileLine(name: pending.fileName, size: pending.byteSize)
-                    if pending.state == .rejected {
-                        (pending.reason.map { Text(verbatim: $0) } ?? Text("scanAR.review.rejected"))
-                            .cyText(.caption).foregroundStyle(CYColor.dangerText)
-                    } else {
-                        Text("scanAR.review.reviewing").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                    Text(verbatim: shown.fileName).cyText(.bodyMedium, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1).truncationMode(.middle)
+                    costLine(shown)
+                    reviewLabel(shown)
+                    if shown.converted == true {
+                        Text("scanAR.model.converted").cyText(.micro, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
                     }
                 }
                 Spacer(minLength: CYDS.Space.x2)
-                Button(action: remove) {
-                    Image(systemName: "xmark").cyText(.meta, weight: .bold).frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
+                Button { confirmRemove = true } label: {
+                    Image(systemName: "trash").cyText(.meta, weight: .semibold).frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
                 }
                 .buttonStyle(.plain)
+                .disabled(!model.canEdit)
                 .accessibilityLabel(Text("scanAR.model.remove"))
+                .accessibilityIdentifier("scanAR.model.remove")
             }
-            .padding(CYDS.Space.x3)
-            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("scanAR.model.pending")
+            if case .heavy(let notes) = TemplateScanModelBudget.verdict(shown.measure) {
+                ForEach(notes, id: \.self) { note in
+                    Label { Text(LocalizedStringKey(note.warnKey)) } icon: { Image(systemName: "exclamationmark.triangle") }
+                        .cyText(.caption).foregroundStyle(CYDS.Tone.text2).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("scanAR.model.heavy")
+            }
+            if shown.state == .local, let ext = shown.localExt, !TemplateScanAR.serverModelExtensions.contains(ext == "usdz" && shown.converted == true ? "glb" : ext) {
+                Text("scanAR.model.serverPending").cyText(.caption).foregroundStyle(CYDS.Tone.text2).fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: CYDS.Space.x2) {
-                if pending.state == .rejected {
-                    Button { Task { await refresh(pending, retry: true) } } label: { Text("scanAR.review.resubmit") }
-                        .buttonStyle(.cy(.secondary, fullWidth: false, busy: busy))
-                } else {
-                    Button { Task { await refresh(pending, retry: false) } } label: { Text("scanAR.review.refresh") }
-                        .buttonStyle(.cy(.secondary, fullWidth: false, busy: busy))
-                        .accessibilityIdentifier("scanAR.review.refresh")
-                }
-                if localBytes != nil {
-                    Button(action: togglePreview) { Text(LocalizedStringKey(previewing ? "scanAR.model.hidePreview" : "scanAR.model.preview")) }
+                Button(action: quickLook) { Label { Text("scanAR.model.view") } icon: { Image(systemName: "arkit") } }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .disabled(busy != nil)
+                    .accessibilityIdentifier("scanAR.model.quickLook")
+                switch shown.state {
+                case .reviewing:
+                    Button { Task { await refresh(shown, retry: false) } } label: { Text("scanAR.review.refresh") }
                         .buttonStyle(.cy(.text, fullWidth: false))
+                        .disabled(source == nil || busy != nil)
+                        .accessibilityIdentifier("scanAR.review.refresh")
+                case .rejected:
+                    Button { Task { await refresh(shown, retry: true) } } label: { Text("scanAR.review.resubmit") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .disabled(source == nil || busy != nil)
+                default:
+                    Menu {
+                        Button { gate { importing = true } } label: { Label("scanAR.model.import", systemImage: "folder") }
+                        if TemplateScanObjectCapture.isSupported {
+                            Button { gate { scanning = true } } label: { Label("scanAR.model.scan", systemImage: "cube.transparent") }
+                        }
+                        Button { howTo = true } label: { Label("scanAR.model.howTo", systemImage: "questionmark.circle") }
+                    } label: { Text("scanAR.model.replace") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .disabled(!model.canEdit || busy != nil)
+                        .accessibilityIdentifier("scanAR.model.replace")
                 }
             }
-            .disabled(source == nil || busy)
+        }
+        .padding(CYDS.Space.x3)
+        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(shown.state == .approved ? "scanAR.model.uploaded" : "scanAR.model.pending")
+    }
+
+    private func costLine(_ shown: TemplateScanModelRecord) -> some View {
+        var line = Text(verbatim: shown.byteSize > 0 ? ByteCountFormatter.string(fromByteCount: Int64(shown.byteSize), countStyle: .file) : "")
+        if let faces = shown.faces { line = line + Text(verbatim: shown.byteSize > 0 ? " · " : "") + Text("scanAR.model.faces \(faces)") }
+        if let texture = shown.texture { line = line + Text(verbatim: " · \(texture) px") }
+        return line.cyText(.caption, monospacedDigit: true).foregroundStyle(CYDS.Tone.text2)
+    }
+
+    @ViewBuilder private func reviewLabel(_ shown: TemplateScanModelRecord) -> some View {
+        switch shown.state {
+        case .approved: Text("scanAR.review.approved").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+        case .reviewing: Text("scanAR.review.reviewing").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+        case .rejected:
+            VStack(alignment: .leading, spacing: 2) {
+                Text("scanAR.review.rejectedLabel").cyText(.caption, weight: .semibold).foregroundStyle(CYColor.dangerText)
+                if let reason = shown.reason { Text(verbatim: reason).cyText(.caption).foregroundStyle(CYColor.dangerText) }
+            }
+        case .local: Text("scanAR.review.local").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
         }
     }
 
-    private func fileLine(name: String, size: Int?) -> some View {
-        let sizeText = size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
-        return Text(verbatim: [name, sizeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-            .cyText(.caption).foregroundStyle(CYDS.Tone.text2).lineLimit(1).truncationMode(.middle)
+    // MARK: Actions
+
+    /// The privacy gate once per device before anything leaves the phone.
+    private func gate(_ next: @escaping () -> Void) {
+        if TemplateScanConsent.agreed { next() } else { afterConsent = next; asking = true }
     }
 
-    private func start() { if TemplateScanConsent.agreed { importing = true } else { asking = true } }
-
-    private func importFile(_ url: URL) async {
-        message = nil
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let name = url.lastPathComponent
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
-        if let issue = TemplateScanAR.checkModelFile(name: name, size: size) { message = .key(issue.labelKey); CYHaptic.error(); return }
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { message = .key("scanAR.upload.failed"); return }
-        if let issue = TemplateScanAR.checkModelFile(name: name, size: data.count) { message = .key(issue.labelKey); CYHaptic.error(); return }
-        // Server MimeTypeUtils: a glTF 2.0 binary starts with "glTF" and little-endian version 2.
-        guard data.count >= 8, data.prefix(4) == Data("glTF".utf8), data[data.startIndex + 4] == 2 else {
-            message = .key("scanAR.model.notGLB"); CYHaptic.error(); return
+    private func take(_ url: URL) async {
+        message = nil; busy = "scanAR.model.preparing"
+        defer { busy = nil }
+        let candidate: TemplateScanModelCandidate
+        do { candidate = try await TemplateScanModelPipeline.prepare(url, draftID: draftID) }
+        catch {
+            message = .key((error as? TemplateScanModelPipeline.Failure)?.labelKey ?? "scanAR.model.unreadable"); CYHaptic.error(); return
         }
-        await upload(data, name: name)
-    }
-
-    private func upload(_ data: Data, name: String) async {
-        guard let source else { return }
-        busy = true
-        defer { busy = false }
-        localBytes = data; preview = nil; previewing = false; previewFailed = false
+        if case .blocked(let note) = candidate.verdict { message = .key(note.blockKey); CYHaptic.error(); store.clear(); return }
+        if !modelURL.isEmpty { model.editScan(media: true) { $0["modelUrl"] = .string("") } }
+        var next = TemplateScanModelRecord(fileName: candidate.fileName, byteSize: candidate.measure.bytes, assetID: "", state: .local,
+                                           faces: candidate.measure.faces, texture: candidate.measure.longestTexture,
+                                           localExt: candidate.localFile.pathExtension, converted: candidate.converted)
+        save(next)
+        guard let upload = candidate.upload else { return }
+        guard let source else { message = .key("scanAR.upload.unavailable"); return }
+        busy = "scanAR.upload.busy"
         do {
-            let outcome = try await source.upload(data, kind: .model(fileName: name))
-            apply(outcome, fileName: name, byteSize: data.count)
+            let outcome = try await source.upload(upload.data, kind: .model(fileName: upload.name))
+            next = apply(outcome, to: next)
         } catch { message = .failure(error) }
     }
 
     private func refresh(_ pending: TemplateScanModelRecord, retry: Bool) async {
         guard let source else { return }
-        busy = true; message = nil
-        defer { busy = false }
-        do { apply(try await source.status(pending.assetID, retry: retry), fileName: pending.fileName, byteSize: pending.byteSize) }
+        busy = "scanAR.upload.busy"; message = nil
+        defer { busy = nil }
+        do { _ = apply(try await source.status(pending.assetID, retry: retry), to: pending) }
         catch { message = .failure(error) }
     }
 
-    private func apply(_ outcome: TemplateScanMediaUploader.Outcome, fileName: String, byteSize: Int) {
-        let next: TemplateScanModelRecord
+    @discardableResult private func apply(_ outcome: TemplateScanMediaUploader.Outcome, to base: TemplateScanModelRecord) -> TemplateScanModelRecord {
+        var next = base
         switch outcome {
         case .approved(let url):
-            guard TemplateScanAR.isGLB(url) else { message = .key(TemplateScanAR.Issue.modelGLB.labelKey); return }
-            next = .init(fileName: fileName, byteSize: byteSize, assetID: record?.assetID ?? "", state: .approved, url: url)
+            guard TemplateScanAR.modelExtension(url) != nil else { message = .key(TemplateScanAR.Issue.modelGLB.labelKey); return base }
+            next.state = .approved; next.url = url; next.reason = nil
             model.editScan(media: true) { $0["modelUrl"] = .string(url) }
             CYHaptic.success()
         case .reviewing(let id):
-            next = .init(fileName: fileName, byteSize: byteSize, assetID: id, state: .reviewing)
+            next.assetID = id; next.state = .reviewing
             message = .key("scanAR.review.pending")
         case .rejected(let id, let reason):
-            next = .init(fileName: fileName, byteSize: byteSize, assetID: id, state: .rejected, reason: reason)
+            next.assetID = id; next.state = .rejected; next.reason = reason
         }
-        record = next
-        TemplateScanModelRecord.save(next, draftID)
+        save(next)
+        return next
     }
 
-    /// MP `clearScanModel`: the field goes empty; this device forgets the upload.
+    private func save(_ next: TemplateScanModelRecord) { record = next; TemplateScanModelRecord.save(next, draftID) }
+
+    /// MP `clearScanModel`: the field goes empty; this device forgets the upload and its local file.
     private func remove() {
-        if !modelURL.isEmpty { model.editScan(media: true) { $0["modelUrl"] = .string("") } }
-        record = nil; localBytes = nil; preview = nil; previewing = false; message = nil
-        TemplateScanModelRecord.save(nil, draftID)
+        if !modelURL.isEmpty { model.editScan(media: true) { $0["modelUrl"] = .string(""); $0.removeValue(forKey: "modelSizeCm") } }
+        record = nil; message = nil
+        TemplateScanModelRecord.save(nil, draftID); store.clear()
     }
 
-    private func togglePreview() {
-        previewing.toggle()
-        guard previewing, preview == nil else { return }
-        previewFailed = false
-        let bytes = localBytes, remote = URL(string: modelURL)
+    private func quickLook() {
+        if let localFile { TemplateScanQuickLook.present(localFile); return }
+        guard let remote = URL(string: modelURL), let host = remote.host else { return }
         Task {
-            do {
-                let data: Data
-                if let bytes { data = bytes }
-                else if let remote, let host = remote.host { data = try await PlayKitGLBDownloader().load(remote, approvedHosts: [host]) }
-                else { throw PlayKitSpatialError.assetUnavailable }
-                preview = try await PlayKitGLBDecoder().scene(from: data)
-            } catch { previewFailed = true }
+            busy = "scanAR.model.preparing"; defer { busy = nil }
+            guard let file = await TemplateScanModelRemote.local(remote, host: host, draftID: draftID) else { message = .key("scanAR.model.previewFailed"); return }
+            var next = shownRecord ?? .init(fileName: remote.lastPathComponent, byteSize: 0, assetID: "", state: .approved, url: modelURL)
+            next.localExt = file.pathExtension; next.converted = remote.pathExtension.lowercased() == "glb"
+            save(next)
+            TemplateScanQuickLook.present(file)
         }
     }
 }
 
-/// The same GLTFKit2 → SceneKit scene the player AR places, turning slowly so the creator sees every side.
-/// Drag to rotate; Reduce Motion keeps it still.
-struct TemplateScanModelPreview: View {
-    let scene: SCNScene
-    let spins: Bool
-
-    var body: some View {
-        SceneView(scene: prepared, options: [.allowsCameraControl, .autoenablesDefaultLighting])
-            .aspectRatio(4.0 / 3.0, contentMode: .fit)
-            .background(CYDS.Tone.raised)
-            .clipShape(.rect(cornerRadius: CYDS.Radius.inner, style: .continuous))
-            .accessibilityLabel(Text("scanAR.model.preview"))
-    }
-
-    private var prepared: SCNScene {
-        let key = "scanAR.spin"
-        if spins, scene.rootNode.action(forKey: key) == nil {
-            scene.rootNode.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 12)), forKey: key)
-        } else if !spins {
-            scene.rootNode.removeAction(forKey: key)
-        }
-        return scene
+/// An approved model on another device (or after a reinstall): fetched once into this draft's folder.
+@MainActor enum TemplateScanModelRemote {
+    static func local(_ remote: URL, host: String, draftID: UUID) async -> URL? {
+        guard let ext = TemplateScanAR.modelExtension(remote.absoluteString), ext != "reality",
+              let data = try? await PlayKitGLBDownloader(format: ext == "usdz" ? .usdz : .glb).load(remote, approvedHosts: [host]) else { return nil }
+        let staged = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ext)
+        guard (try? data.write(to: staged)) != nil else { return nil }
+        defer { try? FileManager.default.removeItem(at: staged) }
+        return try? await TemplateScanModelPipeline.prepare(staged, draftID: draftID).localFile
     }
 }

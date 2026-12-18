@@ -43,7 +43,8 @@ final class PlayKitSpatialTests: XCTestCase {
         let approval=PlayKitSpatialApproval(modes:[.marker],artworkHosts:["example.com"],markerWidthsMeters:["https://example.com/marker.png":0.23])
         let request=try PlayKitSpatialRequest(segment:segment(mode:"MARKER"),approval:approval)
         XCTAssertEqual(request.markerWidthMeters,0.23);XCTAssertEqual(request.cardWidthMeters,0.23)
-        XCTAssertThrowsError(try PlayKitSpatialRequest(segment:segment(mode:"MARKER",marker:"https://example.com/other.png"),approval:approval))
+        let other=try PlayKitSpatialRequest(segment:segment(mode:"MARKER",marker:"https://example.com/other.png"),approval:approval)
+        XCTAssertTrue(other.markerScaleEstimated,"another photo never borrows this calibration")
     }
     func testInvalidMarkerDimensionsCannotStartRecognition() {
         for value in [0.0,-1,11,.infinity,.nan] {

@@ -31,7 +31,11 @@ import SwiftUI
                 session.setOwnerDraftPresentationActive(false)
                 session.setWorkshopOwnedPresentationActive(false)
             }
-            .onOpenURL { session.receiveNativeURL($0) }
+            .onOpenURL { url in
+                // "Open in 城瘾" for a .usdz / .glb / .reality: held for the 显形 station's 3D model row.
+                if TemplateScanIncomingModel.shared.receive(url) { return }
+                session.receiveNativeURL(url)
+            }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { session.receiveUniversalLink($0) }
             .usageConsentLaunchGate(signedIn: session.account != nil, market: session.operationalMarket, onDecline: {})
             .sessionExpiryNotice(session: session, onContinueAsGuest: {})

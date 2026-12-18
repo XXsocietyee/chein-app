@@ -16,6 +16,9 @@ public enum TemplateScanAR {
     public static let maximumModelBytes = 50 * 1024 * 1024
     /// USDZ is the app's format; GLB is converted to USDZ on device for preview, `.reality` plays as is.
     public static let modelExtensions = ["usdz", "glb", "reality"]
+    /// What the backend stores today (`AppUploadService.OSS_EXTENSIONS`, `AdvancedGameConfigValidator` "只支持 .glb").
+    /// USDZ / .reality are prepared and tried in AR on device, and upload once the backend change in the AR report ships.
+    public static let serverModelExtensions: Set<String> = ["glb"]
     /// 认一张图: the printed photo's real width, so the model grows at the right size (ARKit needs it).
     public static let markerWidthRangeCm: ClosedRange<Double> = 3...300
     /// Real size of the model's longest side; absent = fit it to the card.
