@@ -626,8 +626,8 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
                     .accessibilityIdentifier("externalGame.safetyMenu")
                 }
             }
-            .confirmationDialog(W8Text.t("屏蔽后将关闭并无法再导入或运行此游戏及其创作者的其他游戏包。", "Blocking closes this game and stops you importing or running it or other packages from its creator."),
-                                isPresented: $confirmsBlock, titleVisibility: .visible) {
+            .alert(W8Text.t("屏蔽后将关闭并无法再导入或运行此游戏及其创作者的其他游戏包。", "Blocking closes this game and stops you importing or running it or other packages from its creator."),
+                                isPresented: $confirmsBlock) {
                 Button(W8Text.t("屏蔽", "Block"), role: .destructive) { store.block(game.manifest) }
                 Button(W8Text.t("取消", "Cancel"), role: .cancel) {}
             }
