@@ -2,7 +2,7 @@
 
 **Branch:** `cursor/popup-kit` (base `1941667b6`, from `origin/swift/cheinui-only`). Every commit is pushed; nothing is merged.
 
-**Compile:** `cheinui-compile.yml` run [50333958481](https://github.com/XXsocietyee/chein-app/actions/runs/50333958481) is **green** (`BUILD SUCCEEDED`) at `27116e2f4`, the last code commit on the branch. The first pass was green earlier at `e35e75545` (run [50307394336](https://github.com/XXsocietyee/chein-app/actions/runs/50307394336)). I ran no xcodebuild and no simulator on this Mac.
+**Compile:** `cheinui-compile.yml` run [50377360355](https://github.com/XXsocietyee/chein-app/actions/runs/50377360355) is **green** (`BUILD SUCCEEDED`) at `d424a3150`, which contains every code change on the branch, including the App/ second pass. Earlier green runs: [50371149678](https://github.com/XXsocietyee/chein-app/actions/runs/50371149678) at `fe921ce32` and [50333958481](https://github.com/XXsocietyee/chein-app/actions/runs/50333958481) at `27116e2f4`. Runs on this branch cancel the one before them (workflow concurrency), so the cancelled runs in between are not failures. I ran no xcodebuild and no simulator on this Mac.
 
 **Spec used:**
 - `handoff/LANE-POPUPS-TALL.md` §1–§2 on `origin/proto/popups-tall`;
