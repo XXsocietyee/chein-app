@@ -189,6 +189,31 @@ The capability settings for `APP_GROUPS` came back null. The App Store Connect s
 
 `Config/Questify.entitlements` and `Config/QuestifyAssociatedDomains.entitlements` request push, Sign in with Apple, and the app group. They do not request `com.apple.developer.in-app-payments`. `Config/QuestifyLiveActivity.entitlements` is the app group only. `aps-environment` stays `development` in the source file. A store profile rewrites it to `production` at signing. The sealed check for a later IPA has to see `production`.
 
+## Build 24 manual signing
+
+Automatic signing kept using the expired Apple ID session, so this route does not use it. `-allowProvisioningUpdates` is not passed. `scripts/release/archive.sh` still maps `ASC_*` and `APP_STORE_CONNECT_API_*` onto `APP_STORE_CONNECT_KEY_*` when those are unset. The env file sets the `ASC_*` and `APP_STORE_CONNECT_API_*` names, and the two sets match. `APP_STORE_CONNECT_KEY_*` is not in the env file.
+
+### 1. Capabilities and profiles
+
+Read again with the API key. `com.chengyinhub.chengyinApp` (`88M768NMZT`) has `APPLE_ID_AUTH`, `PUSH_NOTIFICATIONS`, and `APP_GROUPS`. `com.chengyinhub.chengyinApp.LiveActivity` (`3BU9X4X7HB`) has `APP_GROUPS` only. Sign in with Apple and Push are not on the extension id. Apple Pay is not on either id. `APP_GROUPS` settings are still null. A PATCH that named `group.com.chengyinhub.chengyinApp` was rejected: that string is not a valid settings key.
+
+The keychain identity `Apple Distribution: Shanghai Chengyin Technology Co., Ltd. (9VHY8N755R)`, valid through 2027-11-18, matches distribution certificate `RHM355T6GM`. Two App Store profiles were created with that certificate and installed under `~/Library/MobileDevice/Provisioning Profiles` (and Xcode's UserData profiles folder):
+
+| Profile | UUID | State |
+| --- | --- | --- |
+| Chengyin AppStore 1218 | `7f61a876-7328-4980-a71a-f644bf651f34` | `ACTIVE` |
+| Chengyin LiveActivity AppStore 1218 | `fec5d471-82df-43b8-b75c-0ec5a86b2301` | `ACTIVE` |
+
+Neither profile lists devices. The app profile has `aps-environment=production`, Sign in with Apple `Default`, and `com.apple.security.application-groups` as an empty array. It does not have `com.apple.developer.in-app-payments`. The Live Activity profile has the same empty app-group array and does not have Sign in with Apple or push. A direct `codesign` of a tiny probe with `Config/Questify.entitlements` still sealed `group.com.chengyinhub.chengyinApp`. That probe kept `aps-environment=development` because it did not go through Xcode's profile rewrite. The exported app has to show `production`.
+
+### 2. Release target settings
+
+There is no `project.yml`. `tools/generate_project.py` writes the Release configurations of Questify and QuestifyLiveActivity with `CODE_SIGN_STYLE=Manual`, `CODE_SIGN_IDENTITY=Apple Distribution`, `DEVELOPMENT_TEAM=9VHY8N755R`, and the profile name for that target. Debug is unchanged. `Config/Base.xcconfig` still says `CODE_SIGN_STYLE=Automatic`, which is what the release preflight resolves. `xcodebuild -showBuildSettings` for Release shows Manual and the matching profile name on each target. The profile specifier is not passed on the xcodebuild command line. `scripts/release/preflight.sh` passed after regeneration, including scaffold equivalence and the release assertions.
+
+### 3. Archive, export, seal, upload
+
+Not run yet in this note.
+
 ## Still open in this tree
 
 1. **Signature gap above.** Build 23 is the uploaded binary. Its sealed signature has no Sign in with Apple, no push, and no Live Activity app group. Build 24 is the source version and has no IPA. The three archive attempts above did not produce one.
