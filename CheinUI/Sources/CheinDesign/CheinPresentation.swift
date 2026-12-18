@@ -21,17 +21,18 @@ public enum CheinPresentationKind: String, CaseIterable, Sendable {
     case cover
 }
 
-/// Values defined by the HTML tall sheet (proto.css, "Pop-ups v3 — tall sheet").
+/// Values defined by the HTML pop-ups (proto.css "Pop-ups v3 — tall sheet" and the owner 12-18 review fixes).
 public enum CheinPresentationStyle {
     /// `.sh-x` round close and secondary header button.
     public static let buttonFill = Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255)
+    /// Field cards inside a sheet: one step lighter than the #1C1C1E sheet; `fieldFocus` while editing.
+    public static let fieldFill = Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255)
+    public static let fieldFocus = Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255)
     /// `.legal-pin` terms and `.tall-sub` subtitle.
     public static let grey = Color(red: 142 / 255, green: 142 / 255, blue: 147 / 255)
-    /// `.sheet` glass of the medium sheet (C).
+    /// `.sheet` glass of a medium sheet (C) opened from a page. Stacked and tall sheets are solid `CheinColor.surface`.
     public static let glass = Color(red: 30 / 255, green: 30 / 255, blue: 34 / 255)
     public static let glassOpacity = 0.66
-    /// `.sheet.tall` surface (D) over the same blur.
-    public static let surfaceOpacity = 0.94
     public static let headerOpacity = 0.9
     public static let hairline = Color.white.opacity(0.1)
     public static let buttonSize: CGFloat = 36
@@ -47,53 +48,149 @@ public enum CheinPresentationStyle {
     public static let dockGap: CGFloat = 10
     public static let dockBottom: CGFloat = 4
     public static let dockFade: CGFloat = 22
+
+    // A alert / B action card: light frosted glass so the page shows through.
+    public static let cardGlassTop = Color(red: 120 / 255, green: 120 / 255, blue: 128 / 255).opacity(0.26)
+    public static let cardGlassBottom = Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.22)
+    public static let cardEdge = Color.white.opacity(0.18)
+    public static let cardHighlight = Color.white.opacity(0.28)
+    public static let cardShadow = Color.black.opacity(0.28)
+    public static let cardShadowRadius: CGFloat = 30
+    public static let cardShadowY: CGFloat = 24
+    /// `.rv-btn` grey pill, `.rv-btn.sec` cancel pill on the glass card, `.rv-grab`.
+    public static let pillFill = Color(red: 72 / 255, green: 72 / 255, blue: 76 / 255)
+    public static let cancelFill = Color.white.opacity(0.16)
+    public static let cardGrab = Color.white.opacity(0.22)
+    public static let pillHeight: CGFloat = 54
+    public static let pillGap: CGFloat = 10
+    public static let alertSide: CGFloat = 18
+    public static let alertInsetTop: CGFloat = 30
+    public static let alertInset: CGFloat = 22
+    public static let cardSide: CGFloat = 10
+    public static let cardInsetTop: CGFloat = 10
+    public static let cardInset: CGFloat = 18
+    public static let grabSize = CGSize(width: 40, height: 5)
+    public static let grabGap: CGFloat = 14
+    public static let titleGap: CGFloat = 8
+    public static let actionsTop: CGFloat = 18
+    /// Scrim under A / B over a page; over a sheet it is darker, so the sheet dims too (`.sheet` brightness .55).
+    public static let scrimPage = 0.18
+    public static let scrimSheet = 0.45
+    public static let alertGrow: CGFloat = 1.08
 }
 
 // MARK: - Container (C / D)
 
+private enum CheinSheetDepthKey: EnvironmentKey {
+    static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    /// How many kit sheets sit under this view: 0 on a page, 1 inside a sheet, 2 in a sheet opened from a sheet.
+    /// Kit surfaces, field fills and the alert scrim read it.
+    public var cheinSheetDepth: Int {
+        get { self[CheinSheetDepthKey.self] }
+        set { self[CheinSheetDepthKey.self] = newValue }
+    }
+}
+
 extension View {
     /// The container of a sheet's content: detents, grabber, sheet radius and surface.
     /// `.medium` opens at half height and drags to large; `.tall` is large only. Other kinds leave the content as is.
-    @ViewBuilder
+    /// A sheet opened from a sheet uses the native stack (the covered sheet shrinks and peeks above, dimmed) and is
+    /// always solid, so two translucent sheets never overlap.
     public func cheinPresentation(_ kind: CheinPresentationKind) -> some View {
+        modifier(CheinSheetContainer(kind: kind))
+    }
+}
+
+private struct CheinSheetContainer: ViewModifier {
+    let kind: CheinPresentationKind
+    @Environment(\.cheinSheetDepth) private var depth
+
+    func body(content: Content) -> some View {
         switch kind {
         case .medium, .tall:
-            presentationDetents(kind == .tall ? [.large] : [.medium, .large])
+            content
+                .environment(\.cheinSheetDepth, depth + 1)
+                .presentationDetents(kind == .tall ? [.large] : [.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(CheinRadius.sheet)
-                .presentationBackground {
-                    if kind == .tall {
-                        CheinPresentationSurface()
-                    } else {
-                        CheinPresentationSurface(fill: CheinPresentationStyle.glass, opacity: CheinPresentationStyle.glassOpacity)
-                    }
-                }
+                .presentationBackground { CheinPresentationSurface(glass: kind == .medium && depth == 0) }
         case .alert, .actionSheet, .cover:
-            self
+            content
         }
     }
 }
 
-/// Sheet surface: a tint over blur, solid #1C1C1E under Reduce Transparency.
+/// Sheet surface: solid #1C1C1E, or the `.sheet` glass for a medium sheet over a page.
+/// Reduce Transparency is always solid.
 public struct CheinPresentationSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    private let fill: Color
+    private let glass: Bool
     private let opacity: Double
 
-    public init(fill: Color = CheinColor.surface, opacity: Double = CheinPresentationStyle.surfaceOpacity) {
-        self.fill = fill
+    public init(glass: Bool = false, opacity: Double = CheinPresentationStyle.glassOpacity) {
+        self.glass = glass
         self.opacity = opacity
     }
 
     public var body: some View {
-        if reduceTransparency {
-            CheinColor.surface
-        } else {
+        if glass && !reduceTransparency {
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
-                fill.opacity(opacity)
+                CheinPresentationStyle.glass.opacity(opacity)
             }
+        } else {
+            CheinColor.surface
         }
+    }
+}
+
+// MARK: - Fields in sheets
+
+extension View {
+    /// Field card fill: `fieldFill` (#2C2C2E, `fieldFocus` while editing) inside a kit sheet, so it stays visible on
+    /// the #1C1C1E sheet; `CheinColor.surface` on a page.
+    public func cheinFieldBackground<S: Shape>(_ shape: S, focused: Bool = false) -> some View {
+        modifier(CheinFieldBackground(shape: shape, focused: focused))
+    }
+}
+
+private struct CheinFieldBackground<S: Shape>: ViewModifier {
+    let shape: S
+    let focused: Bool
+    @Environment(\.cheinSheetDepth) private var depth
+
+    func body(content: Content) -> some View {
+        content.background(fill, in: shape)
+    }
+
+    private var fill: Color {
+        guard depth > 0 else { return CheinColor.surface }
+        return focused ? CheinPresentationStyle.fieldFocus : CheinPresentationStyle.fieldFill
+    }
+}
+
+/// `CheinField` with the sheet-aware fill: use it for text fields inside sheets.
+public struct CheinSheetField: View {
+    private let title: String
+    @Binding private var text: String
+    @FocusState private var focused: Bool
+
+    public init(_ title: String, text: Binding<String>) {
+        self.title = title
+        self._text = text
+    }
+
+    public var body: some View {
+        TextField(title, text: $text)
+            .focused($focused)
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(minHeight: CheinSpace.fieldHeight)
+            .padding(.horizontal, CheinSpace.side)
+            .cheinFieldBackground(CheinRadius.continuous(CheinRadius.m), focused: focused)
     }
 }
 
@@ -113,8 +210,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Apply to a sheet's content. While `isDirty`, swipe-down and × first show the action sheet
-    /// 放弃修改 (destructive) / 保存草稿 (only with `onSaveDraft`) / 继续编辑.
+    /// Apply to a sheet's content, inside `cheinPresentation`. While `isDirty`, swipe-down and × first show the action
+    /// card 放弃修改 (destructive) / 保存草稿 (only with `onSaveDraft`) / 继续编辑.
     public func cheinDirtyGuard(_ isDirty: Binding<Bool>, onSaveDraft: (() -> Void)? = nil) -> some View {
         modifier(CheinDirtyGuard(isDirty: isDirty, onSaveDraft: onSaveDraft))
     }
@@ -134,24 +231,26 @@ private struct CheinDirtyGuard: ViewModifier {
             #if os(iOS)
             .background { CheinDismissAttempt { if isDirty { asking = true } } }
             #endif
-            .confirmationDialog(
-                CheinCopy(zh: "放弃修改", en: "Discard changes").text(lang),
+            .cheinActions(
                 isPresented: $asking,
-                titleVisibility: .hidden
-            ) {
-                Button(CheinCopy(zh: "放弃修改", en: "Discard changes").text(lang), role: .destructive) {
-                    isDirty = false
-                    dismiss()
-                }
-                if let onSaveDraft {
-                    Button(CheinCopy(zh: "保存草稿", en: "Save draft").text(lang)) {
-                        onSaveDraft()
-                        isDirty = false
-                        dismiss()
-                    }
-                }
-                Button(CheinCopy(zh: "继续编辑", en: "Continue editing").text(lang), role: .cancel) {}
-            }
+                actions: choices,
+                cancel: CheinCopy(zh: "继续编辑", en: "Continue editing").text(lang)
+            )
+    }
+
+    private var choices: [CheinPopupAction] {
+        var list = [CheinPopupAction(CheinCopy(zh: "放弃修改", en: "Discard changes").text(lang), role: .destructive) {
+            isDirty = false
+            dismiss()
+        }]
+        if let onSaveDraft {
+            list.append(CheinPopupAction(CheinCopy(zh: "保存草稿", en: "Save draft").text(lang)) {
+                onSaveDraft()
+                isDirty = false
+                dismiss()
+            })
+        }
+        return list
     }
 
     private func request() {
@@ -231,50 +330,307 @@ private struct CheinDismissAttempt: UIViewControllerRepresentable {
 
 // MARK: - A · B
 
+/// One pill on the A alert or B action card.
+public struct CheinPopupAction: Identifiable {
+    public enum Role: Sendable {
+        case standard
+        case destructive
+    }
+
+    public let id = UUID()
+    public let title: String
+    public let role: Role
+    public let action: () -> Void
+
+    public init(_ title: String, role: Role = .standard, action: @escaping () -> Void = {}) {
+        self.title = title
+        self.role = role
+        self.action = action
+    }
+}
+
 extension View {
-    /// A — the system alert. On iOS 26 it already renders as Liquid Glass; SwiftUI offers no styling hook, so it is
-    /// used as is. Use only for a decision; information alone belongs in a toast or banner.
-    public func cheinAlert<Actions: View, Message: View>(
+    /// A — centred frosted-glass alert, for a decision needed now. The first action is the white primary pill (red text
+    /// when destructive), any second one grey, Cancel last; all full width, stacked. Tapping outside does nothing.
+    /// Information alone belongs in a toast or banner. Over a sheet it dims the sheet as well.
+    public func cheinAlert(
         _ title: String,
+        message: String? = nil,
         isPresented: Binding<Bool>,
-        @ViewBuilder actions: () -> Actions,
-        @ViewBuilder message: () -> Message
+        actions: [CheinPopupAction],
+        cancel: String? = nil,
+        showsCancel: Bool = true
     ) -> some View {
-        alert(title, isPresented: isPresented, actions: actions, message: message)
-    }
-
-    public func cheinAlert<Actions: View>(
-        _ title: String,
-        isPresented: Binding<Bool>,
-        @ViewBuilder actions: () -> Actions
-    ) -> some View {
-        alert(title, isPresented: isPresented, actions: actions)
-    }
-
-    /// B — the system action sheet. List the destructive row first; Cancel is added at the bottom by the system.
-    public func cheinActions<Actions: View>(
-        _ title: String,
-        isPresented: Binding<Bool>,
-        showsTitle: Bool = false,
-        @ViewBuilder actions: () -> Actions
-    ) -> some View {
-        confirmationDialog(title, isPresented: isPresented, titleVisibility: showsTitle ? .visible : .hidden, actions: actions)
-    }
-
-    public func cheinActions<Actions: View, Message: View>(
-        _ title: String,
-        isPresented: Binding<Bool>,
-        showsTitle: Bool = true,
-        @ViewBuilder actions: () -> Actions,
-        @ViewBuilder message: () -> Message
-    ) -> some View {
-        confirmationDialog(
-            title,
+        modifier(CheinPopupHost(
             isPresented: isPresented,
-            titleVisibility: showsTitle ? .visible : .hidden,
+            placement: .center,
+            title: title,
+            message: message,
+            actions: Array(actions.prefix(2)),
+            cancel: cancel,
+            showsCancel: showsCancel
+        ))
+    }
+
+    /// B — frosted-glass action card at the bottom, for choices about an action just started (≤ 6; more is a D list).
+    /// Destructive rows move to the top in red; Cancel is the last pill. A single non-destructive choice is the white
+    /// primary. Tapping outside cancels.
+    public func cheinActions(
+        _ title: String? = nil,
+        message: String? = nil,
+        isPresented: Binding<Bool>,
+        actions: [CheinPopupAction],
+        cancel: String? = nil
+    ) -> some View {
+        modifier(CheinPopupHost(
+            isPresented: isPresented,
+            placement: .bottom,
+            title: title,
+            message: message,
+            actions: actions.filter { $0.role == .destructive } + actions.filter { $0.role != .destructive },
+            cancel: cancel,
+            showsCancel: true
+        ))
+    }
+}
+
+private enum CheinPopupPlacement {
+    case center
+    case bottom
+}
+
+/// Hosts the card in a clear full-screen cover (no slide), so it sits above sheets and the dock.
+/// The tapped action runs after the cover is gone, so it may dismiss or present.
+private struct CheinPopupHost: ViewModifier {
+    @Binding var isPresented: Bool
+    let placement: CheinPopupPlacement
+    let title: String?
+    let message: String?
+    let actions: [CheinPopupAction]
+    let cancel: String?
+    let showsCancel: Bool
+
+    @Environment(\.cheinSheetDepth) private var depth
+    @Environment(\.cheinLang) private var lang
+    @State private var hosting = false
+    @State private var pending: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isPresented, initial: true) { _, on in
+                guard on, !hosting else { return }
+                withTransaction(\.disablesAnimations, true) { hosting = true }
+            }
+            #if os(iOS)
+            .fullScreenCover(isPresented: $hosting, onDismiss: finish) { stage }
+            #else
+            .overlay { if hosting { stage } }
+            #endif
+    }
+
+    private var stage: some View {
+        CheinPopupStage(
+            isPresented: $isPresented,
+            placement: placement,
+            title: title,
+            message: message,
             actions: actions,
-            message: message
-        )
+            cancel: showsCancel ? (cancel ?? CheinCopy(zh: "取消", en: "Cancel").text(lang)) : nil,
+            scrim: depth > 0 ? CheinPresentationStyle.scrimSheet : CheinPresentationStyle.scrimPage
+        ) { then in
+            pending = then
+            withTransaction(\.disablesAnimations, true) { hosting = false }
+            #if !os(iOS)
+            finish()
+            #endif
+        }
+        .environment(\.cheinLang, lang)
+        .environment(\.colorScheme, .dark)
+        .presentationBackground(.clear)
+    }
+
+    private func finish() {
+        isPresented = false
+        let then = pending
+        pending = nil
+        then?()
+    }
+}
+
+private struct CheinPopupStage: View {
+    @Binding var isPresented: Bool
+    let placement: CheinPopupPlacement
+    let title: String?
+    let message: String?
+    let actions: [CheinPopupAction]
+    let cancel: String?
+    let scrim: Double
+    let close: ((() -> Void)?) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var closing = false
+
+    private typealias Style = CheinPresentationStyle
+
+    var body: some View {
+        ZStack(alignment: placement == .center ? .center : .bottom) {
+            Color.black
+                .opacity(shown ? scrim : 0)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { if placement == .bottom { leave(nil) } }
+                .accessibilityHidden(true)
+            if shown {
+                card
+                    .padding(.horizontal, placement == .center ? Style.alertSide : Style.cardSide)
+                    .padding(.bottom, placement == .center ? 0 : Style.cardSide)
+                    .ignoresSafeArea(edges: placement == .center ? [] : .bottom)
+                    .transition(transition)
+            }
+        }
+        .onAppear { withAnimation(motion) { shown = true } }
+        .onChange(of: isPresented) { _, on in
+            if !on { leave(nil) }
+        }
+        .accessibilityAction(.escape) { if cancel != nil { leave(nil) } }
+    }
+
+    private var motion: Animation {
+        if reduceMotion { return .easeOut(duration: 0.2) }
+        return placement == .center ? CheinMotion.pop : CheinMotion.sheet
+    }
+
+    private var transition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return placement == .center
+            ? .opacity.combined(with: .scale(scale: Style.alertGrow))
+            : .move(edge: .bottom).combined(with: .opacity)
+    }
+
+    private func leave(_ then: (() -> Void)?) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(motion) { shown = false } completion: { close(then) }
+    }
+
+    private var card: some View {
+        VStack(spacing: 0) {
+            if placement == .bottom {
+                Capsule()
+                    .fill(Style.cardGrab)
+                    .frame(width: Style.grabSize.width, height: Style.grabSize.height)
+                    .padding(.bottom, Style.grabGap)
+                    .accessibilityHidden(true)
+            }
+            if let title, !title.isEmpty {
+                Text(title)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if let message, !message.isEmpty {
+                Text(message)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.top, title == nil ? 0 : Style.titleGap)
+            }
+            VStack(spacing: Style.pillGap) {
+                ForEach(Array(actions.enumerated()), id: \.element.id) { index, item in
+                    CheinPopupPill(title: item.title, look: look(index), destructive: item.role == .destructive) {
+                        leave(item.action)
+                    }
+                }
+                if let cancel {
+                    CheinPopupPill(title: cancel, look: .cancel, destructive: false) { leave(nil) }
+                }
+            }
+            .padding(.top, title == nil && message == nil ? 0 : Style.actionsTop)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, placement == .center ? Style.alertInset : Style.cardInset)
+        .padding(.top, placement == .center ? Style.alertInsetTop : Style.cardInsetTop)
+        .padding(.bottom, placement == .center ? Style.alertInset : Style.cardInset)
+        .background { CheinPopupGlass() }
+        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.sheet).strokeBorder(Style.cardEdge, lineWidth: 0.5)
+        }
+        .overlay {
+            CheinRadius.continuous(CheinRadius.sheet)
+                .strokeBorder(LinearGradient(colors: [Style.cardHighlight, .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: Style.cardShadow, radius: Style.cardShadowRadius, y: Style.cardShadowY)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private func look(_ index: Int) -> CheinPopupPill.Look {
+        switch placement {
+        case .center: return index == 0 ? .primary : .standard
+        case .bottom: return actions.count == 1 && actions[0].role != .destructive ? .primary : .standard
+        }
+    }
+}
+
+private struct CheinPopupPill: View {
+    enum Look {
+        case primary
+        case standard
+        case cancel
+    }
+
+    let title: String
+    let look: Look
+    let destructive: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+                .frame(maxWidth: .infinity, minHeight: CheinPresentationStyle.pillHeight)
+                .background(fill, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.cheinPill)
+    }
+
+    private var ink: Color {
+        if destructive { return CheinColor.destructive }
+        return look == .primary ? CheinColor.primaryText : CheinColor.textPrimary
+    }
+
+    private var fill: Color {
+        switch look {
+        case .primary: return CheinColor.primaryFill
+        case .standard: return CheinPresentationStyle.pillFill
+        case .cancel: return CheinPresentationStyle.cancelFill
+        }
+    }
+}
+
+/// Light frosted glass of the A / B card; solid #1C1C1E under Reduce Transparency.
+private struct CheinPopupGlass: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        if reduceTransparency {
+            CheinColor.surface
+        } else {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                LinearGradient(
+                    colors: [CheinPresentationStyle.cardGlassTop, CheinPresentationStyle.cardGlassBottom],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
     }
 }
 
@@ -293,8 +649,8 @@ extension View {
     ) -> some View {
         sheet(isPresented: isPresented, onDismiss: onDismiss) {
             content()
-                .cheinPresentation(kind)
                 .cheinDirtyGuard(isDirty, onSaveDraft: onSaveDraft)
+                .cheinPresentation(kind)
         }
     }
 
@@ -308,8 +664,8 @@ extension View {
     ) -> some View {
         sheet(item: item, onDismiss: onDismiss) { value in
             content(value)
-                .cheinPresentation(kind)
                 .cheinDirtyGuard(isDirty, onSaveDraft: onSaveDraft)
+                .cheinPresentation(kind)
         }
     }
 
@@ -441,7 +797,7 @@ public struct CheinTallSheet<Lead: View, Content: View, Dock: View>: View {
         .frame(maxWidth: .infinity)
         .background {
             if collapsed {
-                CheinPresentationSurface(opacity: CheinPresentationStyle.headerOpacity)
+                CheinPresentationSurface(glass: true, opacity: CheinPresentationStyle.headerOpacity)
                     .overlay(alignment: .bottom) {
                         CheinPresentationStyle.hairline.frame(height: 0.5)
                     }
@@ -610,6 +966,8 @@ private struct CheinPresentationGallery: View {
     @State private var cover = false
     @State private var dirty = false
     @State private var note = ""
+    @State private var stacked = false
+    @State private var stackedAlert = false
 
     var body: some View {
         VStack(spacing: CheinSpace.cardGap) {
@@ -623,16 +981,16 @@ private struct CheinPresentationGallery: View {
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground)
-        .cheinAlert("退出俱乐部？", isPresented: $alert) {
-            Button("退出", role: .destructive) {}
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("退出后需要重新申请才能加入。")
-        }
-        .cheinActions("更多", isPresented: $actions) {
-            Button("举报", role: .destructive) {}
-            Button("分享") {}
-        }
+        .cheinAlert(
+            "退出俱乐部？",
+            message: "退出后需要重新申请才能加入。",
+            isPresented: $alert,
+            actions: [CheinPopupAction("退出", role: .destructive)]
+        )
+        .cheinActions(isPresented: $actions, actions: [
+            CheinPopupAction("分享"),
+            CheinPopupAction("举报", role: .destructive),
+        ])
         .cheinSheet(isPresented: $medium) {
             CheinTallSheet(title: "退改规则") {
                 Text("开场前 24 小时可免费退改。")
@@ -649,10 +1007,28 @@ private struct CheinPresentationGallery: View {
             legal: Text("报名即表示同意《活动规则》和《退改规则》")
         ) {
             VStack(spacing: 0) {
+                VStack(spacing: CheinPresentationStyle.pillGap) {
+                    CheinButton("选择场次（弹层叠弹层）", kind: .secondary) { stacked = true }
+                    CheinButton("取消报名（弹窗压在弹层上）", kind: .secondary) { stackedAlert = true }
+                }
+                .padding(.horizontal, CheinSpace.side)
                 ForEach(0..<24, id: \.self) { index in
                     CheinRow("第 \(index + 1) 站", subtitle: "到店礼 · 一杯咖啡")
                 }
             }
+            .cheinSheet(isPresented: $stacked) {
+                CheinTallSheet(title: "选择场次") {
+                    CheinSheetField("搜索场次", text: $note)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+            }
+            .cheinAlert(
+                "取消报名？",
+                message: "名额会释放给候补的人。",
+                isPresented: $stackedAlert,
+                actions: [CheinPopupAction("取消报名", role: .destructive)],
+                cancel: "再想想"
+            )
         } dock: {
             CheinButton("立即报名") { tall = false }
         }
@@ -662,7 +1038,7 @@ private struct CheinPresentationGallery: View {
             isDirty: $dirty,
             onSaveDraft: {}
         ) {
-            CheinField("原因", text: $note)
+            CheinSheetField("原因", text: $note)
                 .padding(.horizontal, CheinSpace.side)
                 .onChange(of: note) { _, value in dirty = !value.isEmpty }
         } dock: {
