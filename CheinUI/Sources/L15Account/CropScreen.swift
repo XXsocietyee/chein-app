@@ -9,8 +9,12 @@ struct CropScreen: View {
     let state: String
     let params: [String: String]
     @State private var phase: String
-    @State private var offset: CGSize = .zero
-    @State private var base: CGSize = .zero
+    @State private var offsetX: CGFloat = 0
+    @State private var offsetY: CGFloat = 0
+    @State private var baseX: CGFloat = 0
+    @State private var baseY: CGFloat = 0
+    @State private var panning = false
+    @State private var limitArmed = false
     @State private var scale: CGFloat = AccountMetrics.cropMin
     @State private var pinchBase: CGFloat = AccountMetrics.cropMin
     /// Live: the crop window's side on screen, so 选取 can map the window onto the picked photo's pixels.
@@ -41,10 +45,15 @@ struct CropScreen: View {
         return hero ? AccountMetrics.cropImage * 386 / 520 : AccountMetrics.cropImage
     }
 
+    private var offset: CGSize { CGSize(width: offsetX, height: offsetY) }
     private var hero: Bool { params["from"] == "hero" }
     private var round: Bool { params["round"] == "1" }
     private var source: String { hero ? "home-bg.jpg" : "avatar.jpg" }
-    private var title: CheinCopy { hero ? C("裁剪背景", "Crop background") : C("裁剪头像", "Crop avatar") }
+    private var title: CheinCopy {
+        if phase == "queue" { return C("裁剪 2/3", "Crop 2/3") }
+        if hero { return C("裁剪背景", "Crop background") }
+        return C("裁剪头像", "Crop avatar")
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -87,7 +96,7 @@ struct CropScreen: View {
     @ViewBuilder private var stage: some View {
         ZStack {
             switch phase {
-            case "normal", "submitting", "failed":
+            case "normal", "submitting", "failed", "queue":
                 cropper
             case "missing-param":
                 AccountStatus(systemImage: "photo", title: C("没有可裁剪的图片", "No image to crop"))
@@ -95,7 +104,7 @@ struct CropScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("图片没能打开", "Couldn't open image"),
-                    detail: C("图片文件可能已损坏或被删除", "The image file may be damaged or deleted"),
+                    detail: C("这张图片暂时无法读取，请重试或使用原图", "This image can't be read right now — retry or use the original"),
                     actionTitle: C("重试", "Retry")
                 ) {
                     withAnimation(CheinMotion.glass) { phase = "normal" }
@@ -135,6 +144,7 @@ struct CropScreen: View {
                     AccountBanner(
                         tone: .failure,
                         text: liveFailure.map { C("头像没有上传：" + $0.zh, "Avatar not uploaded: " + $0.en) } ?? C("裁剪没有完成", "Cropping wasn’t completed"),
+                        detail: liveFailure == nil ? C("裁剪结果没有生成，请重试或使用原图", "The crop wasn't created — retry or use the original") : nil,
                         actionTitle: livePhoto != nil ? C("重试上传", "Retry upload") : C("使用原图", "Use original")
                     ) {
                         if livePhoto != nil {
@@ -212,18 +222,48 @@ struct CropScreen: View {
     private var drag: some Gesture {
         DragGesture()
             .onChanged { value in
-                offset = CGSize(width: base.width + value.translation.width, height: base.height + value.translation.height)
+                if panning == false {
+                    panning = true
+                    baseX = offsetX
+                    baseY = offsetY
+                }
+                let lim = AccountMetrics.cropPan * scale
+                let rawX = baseX + value.translation.width
+                let rawY = baseY + value.translation.height
+                let outside = abs(rawX) > lim || abs(rawY) > lim
+                if outside, limitArmed == false {
+                    limitArmed = true
+                    hub.pulse(.rigid)
+                } else if outside == false {
+                    limitArmed = false
+                }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    offsetX = L15Feel.resist(rawX, range: -lim...lim)
+                    offsetY = L15Feel.resist(rawY, range: -lim...lim)
+                }
             }
             .onEnded { value in
-                let next = CGSize(width: base.width + value.translation.width, height: base.height + value.translation.height)
+                panning = false
                 let lim = AccountMetrics.cropPan * scale
-                let clamped = CGSize(
-                    width: min(lim, max(-lim, next.width)),
-                    height: min(lim, max(-lim, next.height))
-                )
-                base = clamped
-                withAnimation(CheinMotion.push) { offset = clamped }
+                let predX = baseX + value.predictedEndTranslation.width
+                let predY = baseY + value.predictedEndTranslation.height
+                let clampedX = min(lim, max(-lim, predX))
+                let clampedY = min(lim, max(-lim, predY))
+                if (abs(predX) > lim || abs(predY) > lim), limitArmed == false {
+                    hub.pulse(.rigid)
+                }
+                limitArmed = false
+                baseX = clampedX
+                baseY = clampedY
+                withAnimation(panMotion(value.velocity.width)) { offsetX = clampedX }
+                withAnimation(panMotion(value.velocity.height)) { offsetY = clampedY }
             }
+    }
+
+    private func panMotion(_ velocity: CGFloat) -> Animation {
+        velocity == 0 ? CheinMotion.push : L15Feel.spring(response: 0.36, dampingFraction: 0.86, velocity: velocity)
     }
 
     private var pinch: some Gesture {
@@ -289,11 +329,13 @@ struct CropScreen: View {
             }
             .buttonStyle(AccountPressStyle())
             if !stacked { Spacer(minLength: 0) }
-            if ["normal", "failed", "submitting"].contains(phase) {
+            if ["normal", "failed", "submitting", "queue"].contains(phase) {
                 Button {
                     withAnimation(CheinMotion.push) {
-                        offset = .zero
-                        base = .zero
+                        offsetX = 0
+                        offsetY = 0
+                        baseX = 0
+                        baseY = 0
                         scale = AccountMetrics.cropMin
                         pinchBase = AccountMetrics.cropMin
                     }
@@ -364,8 +406,10 @@ struct CropScreen: View {
     }
 
     private func resetCrop() {
-        offset = .zero
-        base = .zero
+        offsetX = 0
+        offsetY = 0
+        baseX = 0
+        baseY = 0
         scale = AccountMetrics.cropMin
         pinchBase = AccountMetrics.cropMin
     }

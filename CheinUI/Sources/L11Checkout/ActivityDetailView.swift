@@ -146,6 +146,23 @@ struct ActivityDetailView: View {
             roster
             templates
             tickets
+            if state == "review-failed" {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    Text(pair("评价没有发布", "Review was not published")).font(.chein(.subhead, weight: .semibold))
+                    Text(pair("网络异常，评分和文案已保留，请重试", "Network error. The score and text are kept. Try again.")).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+                    CheinButton(pair("重试", "Retry"), kind: .secondary) { store.sheet = .review }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+            if state == "cancel-blocked" {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    Text(pair("取消活动", "Cancel event")).font(.chein(.subhead, weight: .bold))
+                    Text(pair("暂不能取消这场活动", "This event can't be cancelled right now")).font(.chein(.footnote))
+                    Text(pair("当前不能取消这场活动", "This event can't be cancelled right now")).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+                    CheinButton(pair("重新检查", "Recheck"), kind: .secondary) { store.ownerForm = true }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
             reviews
             if store.ownerForm {
                 ownerForm
@@ -380,9 +397,15 @@ struct ActivityDetailView: View {
 
     private var tickets: some View {
         L11Section(title: pair("票种", "Ticket type"), eventSpacing: true) {
-            ForEach(Array(activity.tickets.enumerated()), id: \.element.id) { index, ticket in
-                ticketCard(ticket)
-                    .l11Stagger(index, step: 0.06)
+            if state == "no-tickets" {
+                Text(pair("暂无票种", "No ticket types"))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+            } else {
+                ForEach(Array(activity.tickets.enumerated()), id: \.element.id) { index, ticket in
+                    ticketCard(ticket)
+                        .l11Stagger(index, step: 0.06)
+                }
             }
         }
         .id("tickets")
@@ -622,7 +645,7 @@ struct ActivityDetailView: View {
                 kind: .destructive,
                 dimmed: empty && store.ownerBusy == false,
                 busy: store.ownerBusy,
-                haptic: .warning
+                haptic: .light
             ) {
                 guard store.ownerBusy == false else { return }
                 store.submitOwnerCancel(lang: lang)
@@ -666,7 +689,7 @@ struct ActivityDetailView: View {
                 reason: pair("主办方已取消本场，已报名的人会自动全额退款", "The host cancelled this session. Everyone signed up gets a full refund automatically.")
             )
         case "owner":
-            L11Pill(title: pair("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .warning) {
+            L11Pill(title: pair("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) {
                 store.ownerForm = true
                 store.pulse(.warning)
             }

@@ -5,18 +5,18 @@ import SwiftUI
 public enum L15Account {
     /// Titles and states are the prototype registrations in proto/pages/member.
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "profile-edit", title: "个人资料", states: ["normal", "editing", "empty", "loading", "error", "submitting", "success", "failed", "signed-out"]),
-        CheinPageSpec(id: "crop", title: "裁剪", states: ["normal", "missing-param", "loading", "error", "submitting", "failed"]),
+        CheinPageSpec(id: "profile-edit", title: "个人资料", states: ["normal", "editing", "empty", "loading", "error", "submitting", "success", "failed", "signed-out", "offline", "refreshing", "save-taken", "avatar-rejected", "nick-checking", "nick-error"]),
+        CheinPageSpec(id: "crop", title: "裁剪", states: ["normal", "missing-param", "loading", "error", "submitting", "failed", "queue"]),
         CheinPageSpec(id: "user-profile", title: "个人主页", states: ["normal", "self", "empty", "loading", "error", "missing-param", "blocked"]),
         CheinPageSpec(id: "follow-list", title: "关注与粉丝", states: ["normal", "loading", "empty", "error", "signed-out"]),
-        CheinPageSpec(id: "address-list", title: "参与人信息", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing"]),
-        CheinPageSpec(id: "address-edit", title: "参与人信息", states: ["normal", "edit", "invalid", "loading", "error", "submitting", "success", "failed", "missing-param", "signed-out"]),
-        CheinPageSpec(id: "settings", title: "设置", states: ["normal", "signed-out", "no-permission", "club", "offline"]),
+        CheinPageSpec(id: "address-list", title: "参与人信息", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "delete-failed"]),
+        CheinPageSpec(id: "address-edit", title: "参与人信息", states: ["normal", "edit", "invalid", "loading", "error", "submitting", "success", "failed", "missing-param", "signed-out", "offline", "bound-phone"]),
+        CheinPageSpec(id: "settings", title: "设置", states: ["normal", "signed-out", "no-permission", "club", "offline", "logout-failed", "club-load-error", "privacy-error", "gov-loading", "gov-error", "gov-empty", "gov-signed-out"]),
         CheinPageSpec(id: "about", title: "关于", states: ["normal", "update"]),
         CheinPageSpec(id: "marketing", title: "营销消息与优惠券", states: ["normal", "loading", "empty", "error", "failed", "signed-out"]),
-        CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out"]),
+        CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out", "agree-error", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
-        CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission"])
+        CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"])
     ]
 }
 

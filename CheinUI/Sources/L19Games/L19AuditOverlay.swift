@@ -129,7 +129,7 @@ struct L19AuditOverlay: View {
                     .padding(.top, 8)
                 }
                 if state == "face-down-done" {
-                    CheinButton(CheinCopy(zh: "继续", en: "Continue").text(lang), haptic: .success) {
+                    CheinButton(CheinCopy(zh: "继续", en: "Continue").text(lang), haptic: .light) {
                         model.show("normal")
                     }
                     .padding(.top, 8)

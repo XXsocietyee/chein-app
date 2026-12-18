@@ -211,7 +211,7 @@ struct PlayMerchantPage: View {
                         style: .footnote,
                         role: .secondary
                     )
-                    Tap(action: { session.dialog = .withdrawAuth }, haptic: .warning) {
+                    Tap(action: { session.dialog = .withdrawAuth }, haptic: .light) {
                         Text(L20Copy.s("撤回授权").text(lang))
                             .font(.chein(.footnote))
                             .underline()
@@ -496,7 +496,7 @@ struct MerchantCodeSheet: View {
                 Txt("\(session.shop.name) · 到店有礼", en: "\(L20Copy.s(session.shop.name).en) · a gift for coming in", weight: .bold, align: .center)
                 Txt("出示给店员扫码 · 5 分钟内有效", role: .secondary, align: .center)
                 Txt("等待店员扫码…", role: .secondary, align: .center)
-                Tap(action: { session.dialog = .withdrawAuth }, haptic: .warning) {
+                Tap(action: { session.dialog = .withdrawAuth }, haptic: .light) {
                     Txt("撤回授权", role: .secondary)
                         .frame(minHeight: CheinHit.minimum)
                 }
@@ -551,7 +551,7 @@ struct MerchantRateSheet: View {
             .frame(maxWidth: .infinity)
             NoteField(prompt: "填写本次体验（2～1000字）", text: $session.reviewText, minHeight: CheinSpace.fieldHeight * 2)
             if ready {
-                FidCBusyPill(zh: "提交评价", haptic: .success) {
+                FidCBusyPill(zh: "提交评价") {
                     laneClose(session, laneNav)
                     session.report("评价已提交，审核通过后公开")
                 }

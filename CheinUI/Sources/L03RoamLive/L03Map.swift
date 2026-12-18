@@ -728,7 +728,7 @@ struct L03L03MapPressStyle: ButtonStyle {
 
 struct L03DragActions {
     var changed: (CGFloat) -> Void = { _ in }
-    var ended: (CGFloat) -> Void = { _ in }
+    var ended: (CGFloat, CGFloat) -> Void = { _, _ in }
 }
 
 private struct L03MapDragKey: EnvironmentKey {
@@ -771,7 +771,7 @@ private struct L03HeaderDrag: ViewModifier {
         content.gesture(
             DragGesture(minimumDistance: 6)
                 .onChanged { drag.changed($0.translation.height) }
-                .onEnded { drag.ended($0.predictedEndTranslation.height) }
+                .onEnded { drag.ended($0.predictedEndTranslation.height, $0.velocity.height) }
         )
     }
 }
@@ -807,11 +807,15 @@ private struct L03EdgeBack: ViewModifier {
     @State private var drag: CGFloat = 0
     @State private var dragging = false
     @State private var width: CGFloat = 0
+    @State private var releaseV: CGFloat = 0
+    @State private var snapIn = false
+    @State private var snapTick = 0
 
     func body(content: Content) -> some View {
         content
-            .offset(x: enabled ? max(0, drag) : 0)
+            .offset(x: enabled ? drag : 0)
             .animation(edgeAnimation, value: drag)
+            .cheinHaptic(.selection, trigger: snapTick)
             .background(
                 GeometryReader { geo in
                     Color.clear
@@ -828,14 +832,28 @@ private struct L03EdgeBack: ViewModifier {
                         .gesture(
                             DragGesture(minimumDistance: 8)
                                 .onChanged { value in
-                                    dragging = true
-                                    drag = max(0, value.translation.width)
+                                    let limit = max(width, 1)
+                                    let inside = value.translation.width > limit * 0.5
+                                    if inside && !snapIn {
+                                        snapIn = true
+                                        snapTick += 1
+                                    } else if !inside {
+                                        snapIn = false
+                                    }
+                                    var tx = Transaction()
+                                    tx.disablesAnimations = true
+                                    withTransaction(tx) {
+                                        dragging = true
+                                        drag = L03Feel.resist(value.translation.width, range: 0...limit)
+                                    }
                                 }
                                 .onEnded { value in
                                     dragging = false
-                                    let limit = width * 0.5
-                                    if value.predictedEndTranslation.width > limit, width > 0 {
-                                        drag = width
+                                    snapIn = false
+                                    releaseV = value.velocity.width
+                                    let limit = max(width, 1)
+                                    if value.predictedEndTranslation.width > limit * 0.5, width > 0 {
+                                        drag = limit
                                         chrome.pop()
                                     } else {
                                         drag = 0
@@ -848,7 +866,12 @@ private struct L03EdgeBack: ViewModifier {
 
     private var edgeAnimation: Animation? {
         guard enabled, !dragging else { return nil }
-        return drag > width * 0.5 ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel
+        if releaseV == 0 {
+            return drag > width * 0.5 ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel
+        }
+        return drag > width * 0.5
+            ? L03Feel.spring(response: 0.32, dampingFraction: 1, velocity: releaseV)
+            : L03Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: releaseV)
     }
 }
 
@@ -862,6 +885,10 @@ struct L03DragSheet<Content: View>: View {
     @State private var dragging = false
     @State private var presented = false
     @State private var height: CGFloat = 1
+    @State private var releaseV: CGFloat = 0
+    @State private var snapIn = false
+    @State private var snapTick = 0
+    @State private var dismissTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
@@ -891,37 +918,54 @@ struct L03DragSheet<Content: View>: View {
                 height = sheetHeight
                 presented = true
             }
-            .animation(dragging ? nil : CheinMotion.sheet, value: drag)
-            .animation(dragging ? nil : CheinMotion.sheet, value: presented)
+            .animation(dragging ? nil : dragMotion, value: drag)
+            .animation(dragging ? nil : dragMotion, value: presented)
             .animation(CheinMotion.sheet, value: covered)
+            .cheinHaptic(.selection, trigger: snapTick)
             .environment(\.l03Drag, L03DragActions(
-                changed: { next in
+                changed: { next in track(next, limit: sheetHeight) },
+                ended: { predicted, velocity in
                     guard !covered else { return }
-                    dragging = true
-                    drag = next
-                },
-                ended: { predicted in
-                    guard !covered else { return }
-                    finish(predicted, sheetHeight)
+                    finish(predicted, sheetHeight, velocity: velocity)
                 }
             ))
             .allowsHitTesting(!covered)
         }
     }
 
+    private var dragMotion: Animation {
+        releaseV == 0 ? CheinMotion.sheet : L03Feel.spring(response: 0.33, dampingFraction: 1, velocity: releaseV)
+    }
+
     @Environment(\.cheinLang) private var lang
 
     private var finger: some Gesture {
         DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                guard !covered else { return }
-                dragging = true
-                drag = value.translation.height
-            }
+            .onChanged { value in track(value.translation.height, limit: height) }
             .onEnded { value in
                 guard !covered else { return }
-                finish(value.predictedEndTranslation.height, height)
+                finish(value.predictedEndTranslation.height, height, velocity: value.velocity.height)
             }
+    }
+
+    private func track(_ raw: CGFloat, limit: CGFloat) {
+        guard !covered else { return }
+        dismissTask?.cancel()
+        let cap = max(limit, 1)
+        let inside = raw > cap * 0.5
+        if inside && !snapIn {
+            snapIn = true
+            snapTick += 1
+        } else if !inside {
+            snapIn = false
+        }
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            dragging = true
+            presented = true
+            drag = L03Feel.resist(raw, range: 0...cap)
+        }
     }
 
     private func scrim(_ sheetHeight: CGFloat) -> Double {
@@ -931,12 +975,16 @@ struct L03DragSheet<Content: View>: View {
         return Double(progress) * 0.5
     }
 
-    private func finish(_ predicted: CGFloat, _ sheetHeight: CGFloat) {
+    private func finish(_ predicted: CGFloat, _ sheetHeight: CGFloat, velocity: CGFloat = 0) {
+        dismissTask?.cancel()
+        snapIn = false
         dragging = false
+        releaseV = velocity
         if predicted > sheetHeight * 0.5 {
             drag = sheetHeight
-            Task {
+            dismissTask = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(330))
+                guard !Task.isCancelled else { return }
                 onDismiss()
             }
         } else {
@@ -1076,7 +1124,7 @@ struct L03ConfirmBox: View {
                         .foregroundStyle(confirm.destructive ? CheinColor.textPrimary : CheinColor.primaryText)
                 }
                 .buttonStyle(L03L03MapPressStyle())
-                .cheinHaptic(confirm.destructive ? .warning : .success, trigger: taps)
+                .cheinHaptic(.light, trigger: taps)
                 Button {
                     shut(run: false)
                 } label: {

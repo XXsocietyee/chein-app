@@ -231,7 +231,7 @@ struct AppealSheet: View {
         SheetScaffold(title: "申诉这次到达", complete: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写清当时发生了什么", onConfirm: {
             session.sheet = nil
             session.setState("appeal-sent")
-            session.report("申诉已提交")
+            session.report("申诉已提交", haptic: .success)
         }) {
             Txt("说明你当时就在现场。附一张能看出站点的照片会快很多。人工复核一般在 24 小时内完成，结果会通知你。")
             Txt("发生了什么", style: .footnote, weight: .semibold, role: .secondary)
@@ -243,10 +243,10 @@ struct AppealSheet: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .accessibilityLabel(Text(L20Copy.s("已附现场照片").text(lang)))
-            PButton("提交申诉", enabled: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, reason: "先写清当时发生了什么", haptic: .success) {
+            PButton("提交申诉", enabled: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, reason: "先写清当时发生了什么", haptic: .light) {
                 session.sheet = nil
                 session.setState("appeal-sent")
-                session.report("申诉已提交")
+                session.report("申诉已提交", haptic: .success)
             }
         }
     }
@@ -757,14 +757,14 @@ struct AppealPhotoSheet: View {
     @ViewBuilder var body: some View {
         SheetScaffold(title: "申诉这次判定", complete: true, missing: "", onConfirm: {
             session.sheet = nil
-            session.report("已提交申诉 · 结果会通知你")
+            session.report("已提交申诉 · 结果会通知你", haptic: .success)
         }) {
             Txt("我们会请人工再看一次照片，24 小时内给结果。")
             Txt("补充说明（选填）", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：年份在门牌最下面一行", text: $note)
-            PButton("提交", haptic: .success) {
+            PButton("提交", haptic: .light) {
                 session.sheet = nil
-                session.report("已提交申诉 · 结果会通知你")
+                session.report("已提交申诉 · 结果会通知你", haptic: .success)
             }
         }
     }

@@ -46,22 +46,22 @@ public enum L08Clubs {
         CheinPageSpec(
             id: "club-badges",
             title: "俱乐部勋章",
-            states: ["normal", "member", "empty", "loading", "error", "stale"]
+            states: ["normal", "member", "empty", "loading", "error", "stale", "create-unknown"]
         ),
         CheinPageSpec(
             id: "club-apply",
             title: "成为主理人",
-            states: ["normal", "step1", "step2", "step3", "step4", "submitting", "failed", "success", "loading", "error", "signed-out", "merchant"]
+            states: ["normal", "step1", "step2", "step3", "step4", "submitting", "failed", "success", "loading", "error", "signed-out", "merchant", "status-unconfirmed", "merchant-inactive"]
         ),
         CheinPageSpec(
             id: "club-create",
             title: "创建俱乐部",
-            states: ["normal", "step1", "step2", "step3", "step4", "name-taken", "success", "review", "loading", "error", "signed-out", "no-permission", "limit"]
+            states: ["normal", "step1", "step2", "step3", "step4", "name-taken", "success", "review", "loading", "error", "signed-out", "no-permission", "limit", "submit-failed", "redirecting"]
         ),
         CheinPageSpec(
             id: "club-edit",
             title: "编辑资料",
-            states: ["normal", "draft", "save-failed", "dissolve", "loading", "error", "offline", "no-permission"]
+            states: ["normal", "draft", "save-failed", "dissolve", "loading", "error", "offline", "no-permission", "missing-param", "gate-login", "gate-deny"]
         ),
         CheinPageSpec(
             id: "club-enroll",
@@ -71,7 +71,7 @@ public enum L08Clubs {
         CheinPageSpec(
             id: "club-join-requests",
             title: "入会申请",
-            states: ["normal", "empty", "all-done", "loading", "error", "offline", "action-failed", "no-permission"]
+            states: ["normal", "empty", "all-done", "loading", "error", "offline", "action-failed", "no-permission", "missing-param"]
         ),
         CheinPageSpec(
             id: "club-roles",

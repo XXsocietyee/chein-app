@@ -337,6 +337,47 @@
     .topic-template-pa-consent i svg{width:12px;height:12px}
     .topic-template-pa-bar .btn.secondary{flex:0 0 96px}
     .topic-template-pa-bar .btn.primary.is-off{opacity:.45}
+    .screen[data-page="publish-activity"]{background:#F3F4F4;color:#000}
+    .phone:has(.stack>.screen[data-page="publish-activity"]:last-child) .status{color:#000}
+    .screen[data-page="publish-activity"] .lt{color:#000!important;margin-top:20px!important;margin-bottom:8px!important;font:800 29px/1.22 var(--sysd)!important}
+    .screen[data-page="publish-activity"] .nav .glass-btn{color:#000;background:transparent;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+    .screen[data-page="publish-activity"] .topic-template-pa-dot{color:#6B6B6B;font:400 11px var(--sys)}
+    .screen[data-page="publish-activity"] .topic-template-pa-dot i{width:6px;height:6px;background:#DBDBDB}
+    .screen[data-page="publish-activity"] .topic-template-pa-dot.cur{color:#000;font-weight:600}
+    .screen[data-page="publish-activity"] .topic-template-pa-dot.cur i,.screen[data-page="publish-activity"] .topic-template-pa-dot.done i{width:6px;background:#000}
+    .screen[data-page="publish-activity"] .topic-template-pa-f>label{color:#000;font:600 14px var(--sys)}
+    .screen[data-page="publish-activity"] .topic-template-pa-f>label em{color:#E5484D}
+    .screen[data-page="publish-activity"] .topic-template-pa-c{background:#fff;border:1px solid #E8E8E8;border-radius:8px;box-shadow:none}
+    .screen[data-page="publish-activity"] .topic-template-pa-c input,.screen[data-page="publish-activity"] .topic-template-pa-c textarea,.screen[data-page="publish-activity"] .topic-template-pa-c .v{color:#000}
+    .screen[data-page="publish-activity"] .topic-template-pa-c .ph,.screen[data-page="publish-activity"] .topic-template-pa-c input::placeholder,.screen[data-page="publish-activity"] .topic-template-pa-c textarea::placeholder{color:#737373}
+    .screen[data-page="publish-activity"] .topic-template-bar{background:#F3F4F4;border-top:1px solid #E8E8E8;backdrop-filter:none;-webkit-backdrop-filter:none}
+    .screen[data-page="publish-activity"] .topic-template-pa-bar .btn.secondary{flex:0 0 85px;height:44px;background:#EEEEEE;color:#000;border:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-bar .btn.primary{height:44px;background:#000;color:#fff}
+    .screen[data-page="publish-activity"] .topic-template-pa-bar .btn.primary.is-off{background:#fff;color:#C4C4C4;opacity:1}
+    .screen[data-page="publish-activity"] .sk{background:#E4E4E4}
+    .topic-template-pa-gate{display:flex;flex-direction:column;align-items:center;text-align:center;padding:72px 16px 24px;color:#000}
+    .topic-template-pa-gate b{font:600 14px/1.4 var(--sys);color:#000}
+    .topic-template-pa-gate .sub{margin-top:8px;font-size:14px;color:#6B6B6B;line-height:1.4}
+    .topic-template-pa-gate .btn{margin-top:12px;height:44px;width:auto;padding:0 22px;background:#000;color:#fff;font:600 15px var(--sys)}
+    .topic-template-pa-fill{flex:1;display:flex;min-height:0}
+    .topic-template-pa-fill>.topic-template-pa-gate{flex:1;justify-content:center;padding:24px 16px}
+    .topic-template-pa-gate.lg b{font-size:18px}
+    .screen[data-page="publish-activity"] .topic-template-pa-cover{min-height:88px;padding:12px;align-items:flex-start;justify-content:flex-start}
+    .screen[data-page="publish-activity"] .topic-template-pa-plus,.screen[data-page="publish-activity"] .topic-template-pa-thumb{width:80px;height:80px;border-radius:8px;border:1px dashed #C8C8C8;background:#F3F4F4;color:#8A8A8A;display:grid;place-items:center;position:relative;overflow:hidden;padding:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-thumb img{width:100%;height:100%;object-fit:cover}
+    .screen[data-page="publish-activity"] .topic-template-pa-thumb .x{position:absolute;top:-2px;right:-2px;width:22px;height:22px;border-radius:11px;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
+    .screen[data-page="publish-activity"] .topic-template-pa-co-box{background:#fff;border:1px solid #E8E8E8;border-radius:8px;min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+    .screen[data-page="publish-activity"] .topic-template-pa-co-box.has{align-items:stretch}
+    .screen[data-page="publish-activity"] .topic-template-pa-addmore{width:100%;min-height:44px;background:none;border:0;color:#111;font:400 14px var(--sys);display:flex;align-items:center;justify-content:center;gap:4px}
+    .screen[data-page="publish-activity"] .topic-template-pa-co-box.has .topic-template-pa-addmore{border-top:1px solid #E8E8E8}
+    .screen[data-page="publish-activity"] .topic-template-pa-tk{margin:0;padding:0;background:none;border-radius:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-split{display:flex;gap:10px;margin:0 16px}
+    .screen[data-page="publish-activity"] .topic-template-pa-split>.topic-template-pa-f{flex:1;min-width:0;margin-left:0;margin-right:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-review{margin:4px 16px 8px;padding:12px 14px;border-radius:12px;background:#F0F0F0;border:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-review b{color:#000;font:700 13px var(--sys)}
+    .screen[data-page="publish-activity"] .topic-template-pa-review p{color:#6B6B6B;font-size:12px;line-height:1.45}
+    .screen[data-page="publish-activity"] .topic-template-pa-addtk{display:flex;align-items:center;justify-content:center;gap:4px;margin:8px auto 18px;height:40px;padding:0 18px;background:#EEEEEE;color:#000;border:0;border-radius:999px;font:600 14px var(--sys)}
+    .screen[data-page="publish-activity"] .topic-template-pa-c textarea{min-height:110px}
     .topic-template-pa-tsw{display:flex;align-items:stretch;gap:8px;padding:0 16px 12px}
     .topic-template-pa-tp{flex:1;border-radius:12px;background:rgba(255,255,255,.06);border:1.5px solid transparent;padding:10px 12px;cursor:pointer;text-align:left;color:var(--ink)}
     .topic-template-pa-tp small{display:block;font-size:12px;color:var(--ink3)}
@@ -361,6 +402,28 @@
     .topic-template-pa-tcard span{font-size:12px;color:var(--ink3)}
     .topic-template-pa-tcard .rv{position:absolute;top:8px;left:8px;font-size:12px;padding:2px 8px;border-radius:8px;background:rgba(255,159,10,.9);color:#000;font-weight:600}
     .topic-template-pa-tcard.rev{opacity:.6}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page){background:#F3F4F4;color:#000}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page)>.amb{display:none}
+    .phone:has(.stack>.screen[data-page="template-editor"]:last-child:has(.tt-fresh-page)) .status{color:#000}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .nav .t,.screen[data-page="template-editor"]:has(.tt-fresh-page) .glass-btn{color:#000}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-sec b{color:#000;font:700 15px var(--sys)}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-pill{background:transparent;color:#6B6B6B;font-weight:400;height:auto;padding:0}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-box{background:#fff!important;border-radius:12px;color:#000}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-box .topic-template-pt-pill{background:#EEEEEE;color:#000;height:28px;padding:0 10px;border-radius:14px;font-weight:500}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-row .tx b{color:#000}
+    #sheet:has([data-pt-sheet="game"]){background:#fff!important;color:#000;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-color:#E8E8E8;max-height:78%}
+    #sheet:has([data-pt-sheet="game"]) .grab::before{background:#fff!important}
+    #sheet:has([data-pt-sheet="game"]) .grab::after{background:#DBDBDB}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-eh b,#sheet:has([data-pt-sheet="game"]) .topic-template-pt-eh button{color:#000}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-eh button.done{font-weight:600}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-gtabs button{background:#F2F2F2;color:#000}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-gtabs button.sel{background:#000;color:#fff}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-grow{border-bottom-color:#F0F0F0}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-grow .tx b{color:#000}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-grow .tx span{color:#8A8A8A}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-ck{border-color:#D0D0D0}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-sfoot{color:#6B6B6B;border-top-color:#F0F0F0}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-pill{background:#F2F2F2;color:#000}
     @media (prefers-reduced-motion: reduce){
       .topic-template-pi,.topic-template-pi-field,.topic-template-pi-copy,.topic-template-pi-cta{animation:none!important;transition:none!important}
       .topic-template-pt-res .big,.topic-template-pt-pvroll,.topic-template-pt-pvdone .ok{animation:none}
@@ -551,12 +614,10 @@
 
   P.page({
     id: 'publish-template', title: '创建节点玩法', area: '发布', route: '/pages/publish/template-intro/index',
-    states: ['normal', 'loading', 'error', 'empty', 'failed', 'signed-out'],
+    states: ['normal', 'loading', 'error', 'empty', 'failed'],
     refs: { normal: 'B45-template-intro' },
-    nav: { title: '', clear: true, right: [{ icon: 'info', label: '说明', on: { dialog: { title: '创建节点玩法', msg: '把你玩过的一段路，做成别人也能走的玩法。开始创建后直接进入编辑器，名字在编辑器顶部填写。', cancel: false, ok: '知道了' } } }] },
+    nav: { title: '', clear: true },
     render: ({ state }) => {
-      // state gap (create area): creating a play needs an account — guests see the sign-in box, not a form they cannot save
-      if (state === 'signed-out') return `<div style="height:60px"></div>${ui.signedOut({ detail: '登录后创建节点玩法，草稿会保存在你的账号里' })}`;
       const showField = state === 'normal' || state === 'failed';
       const stage = state === 'loading'
         ? `<div class="topic-template-pi-stage" aria-busy="true">${'<div class="sk" style="height:80px"></div>'.repeat(3)}</div>`
@@ -617,7 +678,7 @@
     ['互动', ['estimate', 'hidden', 'profile', 'mixer', 'note', 'dailySign', 'album']],
     ['挑战', ['steps', 'react', 'shake', 'quiet', 'compass', 'shout', 'countdown', 'stopwatch', 'typeIn']]];
   const MP_ALL = []; MP_ORDER.forEach(([cat, keys]) => keys.forEach((k) => { if (GAMES[k]) { GAMES[k].cat = cat; MP_ALL.push(GAMES[k]); } }));
-  const PICK_TABS = [{ title: '全部', items: MP_ALL }].concat(['问答', '推理', '互动', '挑战'].map((t) => ({ title: t, items: MP_ALL.filter((x) => x.cat === t) })));
+  const PICK_TABS = GAME_GROUPS.map((gr) => ({ title: gr.title, tint: gr.tint, items: gr.items }));
   const PARTICIPATION = [{ key: 'direct', label: '直接参与', sub: '直接开始' }, { key: 'gps', label: '定位到达', sub: '到达节点后开始' }, { key: 'scan', label: '扫码参与', sub: '扫现场码后开始' }];
   const PRESENT = [{ key: 'inline', label: '内嵌故事流' }, { key: 'fullscreen', label: '整屏' }];
   const DIFF = [{ key: 'easy', label: '简单' }, { key: 'medium', label: '中等' }, { key: 'hard', label: '困难' }];
@@ -725,7 +786,7 @@
 
   function gameRow() {
     const gm = gameOf();
-    if (!gm) return `<div class="${C}row" role="button"${act('gamesheet')}><div class="tx"><b>选择玩法</b>${ED.errors.finish ? `<span style="color:#FF6961">${esc(ED.errors.finish)}</span>` : '<span>问答、推理、互动、挑战四类</span>'}</div><span class="${C}pill">选择${I('chev', 13)}</span></div>`;
+    if (!gm) return `<div class="${C}row" role="button"${act('gamesheet')}><div class="tx"><b>选择玩法</b>${ED.errors.finish ? `<span style="color:#FF6961">${esc(ED.errors.finish)}</span>` : ''}</div><span class="${C}pill">选择${I('chev', 13)}</span></div>`;
     return `<div class="${C}row${ins('game')}" data-ptid="game" role="button"${act('gamesheet')}><span class="${C}gi ${gm.tint}">${I(gm.icon, 22)}</span><div class="tx"><b>${esc(gm.label)}</b><span>${esc(gm.group)} · ${esc(gm.sub)}</span></div><span class="${C}pill">更换</span></div>`;
   }
   function stp(path, val, min, max, step, unit) {
@@ -993,13 +1054,20 @@
   ACTS.pick = (el) => { const inSheet = !!el.closest('#sheet'); const cfg = PICKS[el.dataset.what](); cfg.back = inSheet ? 'mod' : ''; if (inSheet) { P.closeOverlays(); setTimeout(() => openChoice(cfg), 320); } else openChoice(cfg); };
   /* game sheet */
   const GS = { tab: 0, pick: '' };
-  ACTS.gamesheet = (el) => { const inSheet = !!el.closest('#sheet'); GS.pick = ED.game; GS.tab = 0; GS.back = inSheet; if (inSheet) { P.closeOverlays(); setTimeout(() => P.openSheet('game'), 320); } else P.openSheet('game'); };
+  ACTS.gamesheet = (el) => {
+    const inSheet = !!el.closest('#sheet');
+    GS.pick = ED.game;
+    const found = PICK_TABS.findIndex((t) => t.items.some((it) => it.key === ED.game));
+    GS.tab = ED.game && found >= 0 ? found : 2;
+    GS.back = inSheet;
+    if (inSheet) { P.closeOverlays(); setTimeout(() => P.openSheet('game'), 320); } else P.openSheet('game');
+  };
   SHEETS.game = () => {
     const gr = PICK_TABS[GS.tab] || PICK_TABS[0]; const sel = GS.pick ? GAMES[GS.pick] : null;
-    return `<div data-pt-sheet="game"><div class="${C}eh"><button class="tt-gx" data-close-own${act('gameexit')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>选择玩法</b><button class="tt-gc"${act('gamedone')} aria-label="完成">${P.icon('check', 18)}</button></div>
+    return `<div data-pt-sheet="game"><div class="${C}eh"><button data-close-own${act('gameexit')}>退出</button><b>选择玩法</b><button class="done"${act('gamedone')}>完成</button></div>
       <div class="${C}gtabs" role="tablist">${PICK_TABS.map((x, i) => `<button role="tab" aria-selected="${i === GS.tab}" class="${i === GS.tab ? 'sel' : ''}"${act('gtab', { i })}>${x.title}</button>`).join('')}</div>
-      <div class="${C}glist">${gr.items.map((it) => `<div class="${C}grow${it.reason ? ' off' : ''}" role="radio" aria-checked="${GS.pick === it.key}"${act('gpick', { k: it.key })}><span class="${C}gi grey">${I(it.icon, 22)}</span><div class="tx"><b>${it.label}</b><span>${esc(it.reason || it.sub)}</span></div><span class="${C}ck${GS.pick === it.key ? ' on' : ''}">${GS.pick === it.key ? I('check', 13) : ''}</span></div>`).join('')}</div>
-      <div class="${C}sfoot"><div class="grow">${sel ? `<b>${sel.label}</b>${esc(sel.sub)}` : '<b>还没选玩法</b>点一行选中'}</div>${sel ? `<button class="${C}pill"${act('gprev')}>预览</button>` : `<button class="${C}pill"${act('gprevnone')}>预览</button>`}</div></div>`;
+      <div class="${C}glist">${gr.items.map((it) => `<div class="${C}grow${it.reason ? ' off' : ''}" role="radio" aria-checked="${GS.pick === it.key}"${it.reason ? '' : ''}${act('gpick', { k: it.key })}><span class="${C}gi ${gr.tint || 'plain'}">${I(it.icon, 22)}</span><div class="tx"><b>${it.label}</b><span>${esc(it.reason || it.sub)}</span></div><span class="${C}ck${GS.pick === it.key ? ' on' : ''}">${GS.pick === it.key ? I('check', 13) : ''}</span></div>`).join('')}</div>
+      <div class="${C}sfoot"><div class="grow">${sel ? `<b>${sel.label}</b>${esc(sel.reason || sel.sub)}` : '选一个玩法'}</div><button class="${C}pill"${sel ? act('gprev') : act('gprevnone')}>预览</button></div></div>`;
   };
   ACTS.gtab = (el) => { GS.tab = +el.dataset.i; repaintSheet(); };
   ACTS.gpick = (el) => { const it = GAMES[el.dataset.k]; if (it.reason) { P.toast(it.reason); return; } GS.pick = el.dataset.k; repaintSheet(); };
@@ -1189,24 +1257,41 @@
 
   P.page({
     id: 'template-editor', title: '编辑玩法模板', area: '发布', route: '/pages/publish/temp/index',
-    states: ['normal', 'loading', 'error', 'draft', 'submitting', 'review', 'rejected', 'failed', 'signed-out'],
+    states: ['normal', 'loading', 'error', 'load-access', 'load-op', 'load-invalid', 'draft', 'submitting', 'review', 'rejected', 'failed', 'signed-out'],
     refs: { normal: 'B52-temp-init' },
-    nav: ({ state }) => ({
+    nav: ({ state }) => {
+      const fresh = state === 'normal' && !ED.game && !ED.title && !ED.from && !ED.dirty;
+      return {
       title: state === 'review' ? '' : '编辑玩法模板',
-      left: `<button class="glass-btn" aria-label="返回"${state === 'review' || state === 'signed-out' || state === 'loading' || state === 'error' ? ' data-back' : act('back')}>${I('back', 21)}</button>`,
-      right: ['normal', 'draft', 'rejected', 'failed'].includes(state) ? [state === 'draft' ? `<span class="${C}badge">${I('doc', 13)}草稿</span>` : '', { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看预览', ttact: 'pt-preview2' }, { t: '保存草稿', ttact: 'pt-draft' }, { t: '分享给合作者', sheet: 'share' }, { t: '放弃编辑', destructive: true, dialog: { title: '放弃未保存的玩法？', msg: '本次修改尚未保存为草稿。', ok: '放弃', danger: true, then: { ttact: 'pt-discard' } } }] } } }] : [],
-    }),
+      left: `<button class="glass-btn plain" aria-label="返回"${state === 'review' || state === 'signed-out' || state === 'loading' || state === 'error' || fresh ? ' data-back' : act('back')}>${I('back', 21)}</button>`,
+      right: fresh ? [] : ['normal', 'draft', 'rejected', 'failed'].includes(state) ? [state === 'draft' ? `<span class="${C}badge">${I('doc', 13)}草稿</span>` : '', { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看预览', ttact: 'pt-preview2' }, { t: '保存草稿', ttact: 'pt-draft' }, { t: '分享给合作者', sheet: 'share' }, { t: '放弃编辑', destructive: true, dialog: { title: '放弃未保存的玩法？', msg: '本次修改尚未保存为草稿。', ok: '放弃', danger: true, then: { ttact: 'pt-discard' } } }] } } }] : [],
+    }; },
     sheets: { choice: () => SHEETS.choice(), game: () => SHEETS.game(), tools: () => SHEETS.tools(), cats: () => SHEETS.cats(), collab: () => SHEETS.collab(), mod: () => ({ html: SHEETS.mod(), full: true }), addmod: () => SHEETS.addmod(), preview: () => ({ html: SHEETS.preview(), full: true }) },
     render: ({ state, params }) => {
       if (params && params.from && ED.from !== params.from) ED = fromGame(D.findGame(params.from));
       if (['draft', 'rejected', 'failed', 'submitting', 'review'].includes(state)) ensureSample();
       if (state === 'loading') return `<div class="${C}ed">${ui.skeleton('detail')}</div>`;
-      if (state === 'error') return `<div class="${C}ed">${ui.error({ title: '玩法详情加载失败', detail: '网络开小差了，请稍后重试', label: '重新加载' })}</div>`;
-      if (state === 'signed-out') return `<div class="${C}ed"><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后编辑玩法模板</b><p>登录后可以保存草稿、发布到你的模板库</p><button class="btn primary" data-push="login">去登录</button></div></div>`;
+      if (state === 'error') return `<div class="${C}ed">${ui.error({ title: '玩法详情加载失败', detail: '请重新读取玩法详情', label: '重新加载' })}</div>`;
+      if (state === 'load-access') return `<div class="${C}ed">${ui.error({ title: '当前请求无法读取玩法', detail: ' ', label: '重新加载' })}</div>`;
+      if (state === 'load-op') return `<div class="${C}ed">${ui.error({ title: '采用尚未确认', detail: ' ', label: '重新加载' })}<div class="pad"><button class="btn secondary" data-push="my-templates">查看我的玩法</button></div></div>`;
+      if (state === 'load-invalid') return `<div class="${C}ed">${ui.error({ title: '玩法详情加载失败', detail: '模板编号无效，请返回后重试', label: '重新加载' })}</div>`;
+      if (state === 'signed-out') return `<div class="${C}ed"><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后编辑玩法模板</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
       if (state === 'review') return reviewBody();
+      if (state === 'normal' && !ED.title && !ED.game && !ED.from && !ED.dirty) {
+        const join = PARTICIPATION.find((p) => p.key === ED.join) || PARTICIPATION[1];
+        return `<div class="${C}ed tt-fresh-page">${secH('pt-mod-finish', '玩法', { rm: 'finish' })}<div class="${C}box">${gameRow()}</div>${secH('', '参与方式')}<div class="${C}box"><div class="${C}row" role="button"${act('pick', { what: 'join' })}><div class="tx"><b>${esc(join.label)}</b></div>${I('chev', 14)}</div></div></div>`;
+      }
       return editorBody(state);
     },
-    bind: (root, { state }) => { root.dataset.ptState = state; },
+    bind: (root, { state }) => {
+      root.dataset.ptState = state;
+      if (state === 'normal' && !ED.game && !ED.title && !ED.from && !ED.dirty && !root.dataset.gameOpened) {
+        root.dataset.gameOpened = '1';
+        GS.pick = '';
+        GS.tab = 2;
+        setTimeout(() => { if (root.isConnected) P.openSheet('game'); }, 60);
+      }
+    },
   });
   ACTS.preview2 = () => { P.closeOverlays(); setTimeout(() => openPreview('', 'arrival'), 320); };
 
@@ -1215,8 +1300,8 @@
   const STEP_STATE = ['normal', 'step2', 'step3'];
   const ACT_CATS = ['城市漫步', '解谜探案', '美食探店', '摄影外拍', '户外运动', '亲子活动', '文化讲座', '夜游', '手作体验'];
   const POIS = [{ key: '外滩源', label: '外滩源', sub: '黄浦区圆明园路 169 号' }, { key: '武康大楼', label: '武康大楼', sub: '徐汇区淮海中路 1850 号' }, { key: '豫园', label: '豫园', sub: '黄浦区福佑路 168 号' }, { key: '思南公馆', label: '思南公馆', sub: '黄浦区复兴中路 505 号' }, { key: '苏州河 · 四行仓库', label: '苏州河 · 四行仓库', sub: '静安区光复路 1 号' }];
-  const ticket = (name, price, stock) => ({ id: uid('t'), name: name || '', price: price == null ? '' : String(price), stock: stock == null ? 20 : stock });
-  const freshAC = () => ({ name: '', addr: '', start: null, end: null, cats: [], desc: '', cover: '', tpl: '', collabs: [], tickets: [ticket('', '', 20)], realName: '', idCard: '', consent: false, registered: false, errors: {}, dirty: false, just: '' });
+  const ticket = (name, price, stock) => ({ id: uid('t'), name: name || '', price: price == null ? '' : String(price), stock: stock == null ? 0 : stock });
+  const freshAC = () => ({ name: '', addr: '', start: null, end: null, cats: [], desc: '', cover: '', tpl: '', collabs: [], tickets: [ticket('', '', 0)], realName: '', idCard: '', consent: false, registered: false, identityRequired: false, errors: {}, dirty: false, just: '' });
   let AC = freshAC();
   ROOTS.ac = () => AC;
   const DAYS = (() => { const out = []; const base = new Date(2026, 11, 11); for (let i = 0; i < 60; i++) { const d = new Date(base.getTime() + i * 86400000); out.push({ y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), w: '日一二三四五六'[d.getDay()] }); } return out; })();
@@ -1246,7 +1331,7 @@
         if (t.price === '' || isNaN(+t.price) || +t.price < 0) e['tp' + i] = '请填写不小于 0 的有效票价';
         if (!(+t.stock > 0)) e['ts' + i] = '请填写有效的库存数量';
       });
-      if (!AC.registered) {
+      if (AC.identityRequired && !AC.registered) {
         if (!AC.realName.trim()) e.realName = '请填写真实姓名';
         if (!/^\d{17}[\dXx]$/.test(AC.idCard)) e.idCard = '请填写 18 位身份证号';
         if (!AC.consent) e.consent = '请先同意实名核验说明';
@@ -1265,60 +1350,57 @@
   function activityForm(step, state) {
     const e = AC.errors;
     if (step === 0) {
-      const clubLock = AC.clubName ? paF('club', '归属俱乐部', `<div class="topic-template-pa-c"><span class="v">${esc(AC.clubName)}</span></div>`, '', { optional: true }) : '';
-      return clubLock + paF('name', '活动标题', `<div class="topic-template-pa-c"><input data-ptf="ac.name" data-errk="name" maxlength="30" value="${esc(AC.name)}" placeholder="活动标题" aria-label="活动标题"></div>`, e.name)
-        + paF('addr', '活动地点', `<div class="topic-template-pa-c" role="button" aria-label="选择活动地点"${act('acaddr')}>${AC.addr ? `<span class="v">${esc(AC.addr)}</span>` : '<span class="ph">选择活动地点</span>'}${I('pin', 16)}</div>`, e.addr)
-        + paF('date', '活动日期', `<div class="topic-template-pa-c" role="button" aria-label="设置活动时间"${act('actime')}><div class="topic-template-pa-dates"><span class="${AC.start ? '' : 'ph'}">${AC.start ? fmtT(AC.start) : '开始日期'}</span><span class="ph" style="flex:0">–</span><span class="${AC.end ? '' : 'ph'}">${AC.end ? fmtT(AC.end) : '结束日期'}</span></div>${I('calendar', 16)}</div>`, e.date)
+      return paF('name', '活动标题', `<div class="topic-template-pa-c"><input data-ptf="ac.name" data-errk="name" maxlength="30" value="${esc(AC.name)}" placeholder="活动标题" aria-label="活动标题"></div>`, e.name)
+        + paF('addr', '活动地点', `<div class="topic-template-pa-c" role="button" aria-label="选择活动地点"${act('acaddr')}>${AC.addr ? `<span class="v">${esc(AC.addr)}</span>` : '<span class="ph">选择活动地点</span>'}</div>`, e.addr)
+        + paF('date', '活动日期', `<div class="topic-template-pa-c" role="button" aria-label="设置活动时间"${act('actime')}><div class="topic-template-pa-dates"><span class="${AC.start ? '' : 'ph'}">${AC.start ? fmtT(AC.start) : '开始日期'}</span><span class="ph" style="flex:0">-</span><span class="${AC.end ? '' : 'ph'}">${AC.end ? fmtT(AC.end) : '结束日期'}</span></div>${I('calendar', 16)}</div>`, e.date)
         + paF('cats', '活动类型', `<div class="topic-template-pa-c" role="button" aria-label="选择活动类型"${act('accats')}>${AC.cats.length ? `<span class="v">${esc(AC.cats.join('、'))}</span>` : '<span class="ph">请选择活动类型</span>'}${I('chev', 14)}</div>`, e.cats);
     }
     if (step === 1) {
       const tpl = AC.tpl ? D.findGame(AC.tpl) : null;
       return paF('desc', '活动说明', `<div class="topic-template-pa-c"><textarea data-ptf="ac.desc" data-errk="desc" placeholder="活动说明" aria-label="活动说明">${esc(AC.desc)}</textarea></div>`, e.desc)
-        + paF('cover', '活动封面', `<button class="topic-template-pa-upl" aria-label="${AC.cover ? '更换活动封面' : '上传活动封面'}"${act('accover')}>${AC.cover ? `<img src="${AC.cover}" alt=""><span class="x" role="button" aria-label="删除活动封面"${act('accoverrm')}>${I('xmark', 12)}</span>` : `${I('camera', 24)}上传封面`}</button>`, e.cover)
+        + paF('cover', '活动封面', `<div class="topic-template-pa-c topic-template-pa-cover">${AC.cover ? `<button class="topic-template-pa-thumb" aria-label="更换活动封面"${act('accover')}><img src="${AC.cover}" alt=""><span class="x" role="button" aria-label="删除活动封面"${act('accoverrm')}>${I('xmark', 12)}</span></button>` : `<button class="topic-template-pa-plus" aria-label="添加图片"${act('accover')}>${I('plus', 22)}</button>`}</div>`, e.cover)
         + paF('tpl', '选择模板', `<div class="topic-template-pa-c" role="button" aria-label="选择模板"${act('actpl')}>${tpl ? `<img src="${tpl.cover}" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover"><span class="v">${esc(tpl.title)}</span>` : '<span class="ph">请选择模板</span>'}${I('chev', 14)}</div>`, '', { optional: true });
     }
-    const owner = { name: P.data.me.name, avatar: P.data.me.avatar };
-    const dateText = AC.start ? fmtT(AC.start) + (AC.end ? ' 至 ' + fmtT(AC.end) : '') : '日期待定';
-    return `${paF('co', '合作者', `<div class="${C}box" style="margin:0;padding:4px 0">
-        <div class="topic-template-pa-co">${avatarEl(owner, 'av')}<b>${esc(owner.name)}</b><span class="own">主理人</span></div>
-        ${AC.collabs.map((id) => { const p = PEOPLE.find((x) => x.id === id); return `<div class="topic-template-pa-co topic-template-insert">${avatarEl(p, 'av')}<b>${esc(p.name)}</b><button class="${C}ib del" aria-label="移除合作者 ${esc(p.name)}"${act('acco_rm', { id })}>${I('xmark', 15)}</button></div>`; }).join('')}
-        <div style="padding:4px 14px 10px"><button class="${C}add"${act('acco')}>${I('plus', 15)}添加合作者</button></div></div>`, '')}
-      ${AC.tickets.map((t, i) => `<div class="topic-template-pa-tk${AC.just === t.id ? ' topic-template-insert' : ''}${e['tn' + i] || e['tp' + i] || e['ts' + i] ? ' is-err' : ''}" data-ptid="${t.id}" id="pa-tk${i}">
-        <div class="topic-template-pa-tkhd"><span>票单名称${i + 1}<span class="${C}req">*</span></span>${i > 0 ? `<button class="btn danger small"${act('actkrm', { i })}>删除</button>` : ''}</div>
-        ${field(`ac.tickets.${i}.name`, t.name, '请输入票单名称', { errk: 'tn' + i, label: `票单名称${i + 1}` })}${errMsg(e['tn' + i])}
-        <div class="topic-template-pa-tkrow"><div><small>票面价格（元）*</small>${numBox(`ac.tickets.${i}.price`, t.price, 1, '票面价格')}${errMsg(e['tp' + i])}</div><div><small>票单库存 *</small>${numBox(`ac.tickets.${i}.stock`, t.stock, 1, '票单库存')}${errMsg(e['ts' + i])}</div></div></div>`).join('')}
-      <div class="topic-template-pa-review"><b>发布前摘要</b><p data-pa-summary>${esc(`${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`)}</p></div>
-      <div style="display:flex;justify-content:center;margin:0 16px 18px"><button class="btn secondary small"${act('actkadd')}>${I('plus', 14)} 添加票单</button></div>
-      <div class="${C}sec" style="margin-top:6px"><b>发布者实名</b></div>
-      ${AC.registered ? `<p class="small muted" style="margin:0 20px 14px">已登记。如需变更实名信息，请联系平台客服。</p>` : paF('realName', '真实姓名', `<div class="topic-template-pa-c"><input data-ptf="ac.realName" data-errk="realName" maxlength="20" value="${esc(AC.realName)}" placeholder="与身份证一致" aria-label="真实姓名，必填"></div>`, e.realName)
-        + paF('idCard', '身份证号', `<div class="topic-template-pa-c"><input data-ptf="ac.idCard" data-errk="idCard" maxlength="18" value="${esc(AC.idCard)}" placeholder="18 位" aria-label="身份证号，必填"></div>`, e.idCard)}
-      ${state === 'failed' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>活动尚未发布</b>发布失败，请重试<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}
-      ${state === 'net-fail' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>保存失败，请重试</b>还没确认是否保存成功，再提交一次即可，不会重复保存<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}`;
+    const dateText = AC.start ? fmtT(AC.start) + (AC.end ? ' 至 ' + fmtT(AC.end) : '') : '时间待补充';
+    const people = AC.collabs.map((id) => PEOPLE.find((x) => x.id === id)).filter(Boolean);
+    return `${paF('co', '合作者', `<div class="topic-template-pa-co-box${people.length ? ' has' : ''}">
+        ${people.map((p) => `<div class="topic-template-pa-co topic-template-insert">${avatarEl(p, 'av')}<b>${esc(p.name)}</b><button class="${C}ib del" aria-label="移除合作者 ${esc(p.name)}"${act('acco_rm', { id: p.id })}>${I('xmark', 15)}</button></div>`).join('')}
+        <button class="topic-template-pa-addmore"${act('acco')}>${I('plus', 16)}添加合作者</button></div>`, '')}
+      ${AC.tickets.map((t, i) => `<div class="${AC.just === t.id ? 'topic-template-insert' : ''}" data-ptid="${t.id}" id="pa-tk${i}">
+        ${paF('tn' + i, `票单名称${i + 1}`, `<div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.name" data-errk="tn${i}" value="${esc(t.name)}" placeholder="请输入票单名称" aria-label="票单名称${i + 1}"></div>${i > 0 ? `<button class="btn danger small" style="margin-top:8px"${act('actkrm', { i })}>删除</button>` : ''}`, e['tn' + i])}
+        <div class="topic-template-pa-split">
+          ${paF('tp' + i, '票面价格', `<div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.price" inputmode="numeric" value="${esc(t.price)}" placeholder="请输入价格" aria-label="票面价格"></div>`, e['tp' + i])}
+          ${paF('ts' + i, '票单库存', `<div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.stock" inputmode="numeric" value="${esc(t.stock)}" placeholder="请输入库存" aria-label="票单库存"></div>`, e['ts' + i])}
+        </div></div>`).join('')}
+      <div class="topic-template-pa-review"><b>${AC.editing ? '修改摘要' : '发布前摘要'}</b><p data-pa-summary>${esc(`${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`)}</p>${AC.editing ? '<p>本次保存只更新上面这些内容，不会改变活动的公开范围。</p>' : ''}</div>
+      <button class="topic-template-pa-addtk"${act('actkadd')}>${I('plus', 14)} 添加票单</button>
+      ${AC.identityRequired ? `<div class="topic-template-pa-f" style="margin-top:8px"><label style="font-weight:700">发布者实名</label></div>
+      ${AC.registered ? `<p class="small" style="margin:0 20px 14px;color:#6B6B6B">已登记。如需变更实名信息，请联系平台客服。</p>` : paF('realName', '真实姓名', `<div class="topic-template-pa-c"><input data-ptf="ac.realName" data-errk="realName" maxlength="20" value="${esc(AC.realName)}" placeholder="与身份证一致" aria-label="真实姓名，必填"></div>`, e.realName)
+        + paF('idCard', '身份证号', `<div class="topic-template-pa-c"><input data-ptf="ac.idCard" data-errk="idCard" maxlength="18" value="${esc(AC.idCard)}" placeholder="18 位" aria-label="身份证号，必填"></div>`, e.idCard)
+        + `<button class="topic-template-pa-consent${AC.consent ? ' on' : ''}" role="checkbox" aria-checked="${AC.consent}"${act('acconsent')}><i>${AC.consent ? I('check', 12) : ''}</i><span>同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示</span></button>${e.consent ? `<div style="margin:-8px 16px 14px">${errMsg(e.consent)}</div>` : ''}`}` : ''}
+      ${state === 'failed' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>${AC.editing ? '修改没有保存' : '活动尚未发布'}</b>${AC.editing ? '保存失败，请重试' : '发布失败，请重试'}<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}
+      ${state === 'net-fail' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>${AC.editing ? '修改没有保存' : '活动尚未发布'}</b>还没确认是否保存成功，再提交一次即可，不会重复保存<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}`;
   }
   function activityBody(state) {
-    if (state === 'loading') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.skeleton('cards')}</div>`;
-    if (state === 'load-error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '活动加载失败', detail: '网络异常，请重试' })}</div>`;
+    const pageTitle = AC.editing ? '编辑活动' : '发布活动';
+    if (state === 'loading' || state === 'checking') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.skeleton('cards')}</div>`;
+    if (state === 'load-error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '活动加载失败', detail: '活动加载失败，请重试' })}</div>`;
     if (state === 'error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '暂时无法确认身份', detail: '身份校验失败，请重试' })}</div>`;
-    if (state === 'signed-out') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后发布活动</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
-    if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.noPermission({ title: '暂时不能发布活动', detail: '发布单场活动需要俱乐部主理人身份。', action: { label: '返回', on: { back: '' } } })}<div style="display:flex;justify-content:center;margin-top:-20px"><button class="btn secondary small" data-push="club-apply">申请成为俱乐部主理人</button></div></div>`;
-    if (state === 'review' || state === 'success' || state === 'updated') {
-      const ok = state === 'success' || state === 'updated';
-      const title = state === 'updated' ? '活动已更新' : state === 'success' ? '活动已发布' : '活动已提交审核';
-      const sub = state === 'updated' ? '保存成功，活动已进入项目列表。' : state === 'success' ? '发布成功，活动已进入项目列表。' : '审核通过后在活动列表展示，结果会通过消息通知你。';
-      return `<div class="topic-template-pa"><div class="${C}res"><div class="big${ok ? ' ok' : ''}">${I(ok ? 'check' : 'clock', 40)}</div><h2>${title}</h2><p>${sub}</p></div>
-        <div class="${C}sum" role="button" data-push="activity-detail" data-params='{"id":"a1"}'><img src="${AC.cover || 'assets/fe-night.jpg'}" alt=""><div style="flex:1;min-width:0"><b>${esc(AC.name || '外滩夜行 · 周五场')}</b><span>${esc((AC.start ? fmtT(AC.start) : '12月18日 19:30') + ' · ' + AC.tickets.length + ' 个票种')}</span></div>${I('chev', 14)}</div>
-        <div class="${C}acts"><button class="btn primary" data-push="my-projects" data-params='{"tab":"activity"}'>查看我的项目</button><button class="btn secondary"${act('acnew')}>再发一场</button></div></div>`;
+    if (state === 'signed-out') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="topic-template-pa-gate"><b>登录后发布活动</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
+    if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="topic-template-pa-fill"><div class="topic-template-pa-gate lg"><b>暂时不能发布活动</b><span class="sub">发布单场活动需要俱乐部主理人身份。</span><button class="btn primary" data-back>返回</button></div></div></div>`;
+    if (state === 'success' || state === 'updated') {
+      const updated = state === 'updated' || AC.editing;
+      const meta = (AC.start ? fmtT(AC.start) + ' · ' : '') + AC.tickets.length + ' 个票种';
+      return `<div class="topic-template-pa"><div class="lt">${updated ? '编辑活动' : '发布活动'}</div><div class="${C}res"><div class="big ok">${I('check', 40)}</div><h2>${updated ? '活动已更新' : '活动已发布'}</h2><p>${updated ? '保存成功，活动已进入项目列表。' : '发布成功，活动已进入项目列表。'}</p><p class="small muted">${esc(meta)}</p></div></div>`;
     }
-    const step = state === 'step2' ? 1 : state === 'step3' || state === 'submitting' || state === 'failed' || state === 'editing' || state === 'net-fail' ? 2 : 0;
+    const step = state === 'step2' ? 1 : state === 'step3' || state === 'identity' || state === 'submitting' || state === 'failed' || state === 'editing' || state === 'net-fail' ? 2 : 0;
     const busy = state === 'submitting';
-    const stepErr = stepErrors(step);
-    const canGo = !Object.keys(stepErr).length;
-    const legal = step === 2 && !AC.registered ? `<button class="topic-template-pa-consent legal-pin${AC.consent ? ' on' : ''}" role="checkbox" aria-checked="${AC.consent}"${act('acconsent')}><i>${AC.consent ? I('check', 12) : ''}</i><span>同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示</span></button>${stepErr.consent ? errMsg(stepErr.consent) : ''}` : '';
-    return `<div class="topic-template-pa${busy ? ' is-busy' : ''}"><div class="lt">发布活动</div>
+    const canGo = !Object.keys(stepErrors(step)).length;
+    return `<div class="topic-template-pa${busy ? ' is-busy' : ''}"><div class="lt">${pageTitle}</div>
       <div class="topic-template-pa-dots" role="tablist">${STEPS.map((s, i) => `<button class="topic-template-pa-dot ${i === step ? 'cur' : i < step ? 'done' : ''}" role="tab" aria-selected="${i === step}"${act('acgo', { i })}><i></i>${s.title}</button>`).join('')}</div>
       <div style="${busy ? 'opacity:.5;pointer-events:none' : ''}">${activityForm(step, state)}</div>
-      <div class="${step === 2 ? 'dock-legal topic-template-pa-bar' : 'topic-template-bar topic-template-pa-bar'}">${legal}<div style="display:flex;gap:10px;width:100%">${step === 0 ? `<button class="btn secondary"${act('accancel')}>取消</button>` : `<button class="btn secondary"${busy ? ' disabled' : ''}${act('acgo', { i: step - 1 })}>上一步</button>`}
-        ${step < 2 ? `<button class="btn primary${canGo ? '' : ' is-off'}"${act('acgo', { i: step + 1 })}>下一步</button>` : `<button class="btn primary${busy ? ' busy' : ''}${canGo ? '' : ' is-off'}"${act('acsubmit')}>发布</button>`}</div></div></div>`;
+      <div class="topic-template-bar topic-template-pa-bar">${step === 0 ? `<button class="btn secondary"${act('accancel')}>取消</button>` : `<button class="btn secondary"${busy ? ' disabled' : ''}${act('acgo', { i: step - 1 })}>上一步</button>`}
+        ${step < 2 ? `<button class="btn primary${canGo ? '' : ' is-off'}"${act('acgo', { i: step + 1 })}>下一步</button>` : `<button class="btn primary${busy ? ' busy' : ''}${canGo ? '' : ' is-off'}"${act('acsubmit')}>${AC.editing ? '保存' : '发布'}</button>`}</div></div>`;
   }
   const curStep = () => { const s = screenOf('publish-activity'); const st = s ? s.dataset.ptState : 'normal'; return st === 'step2' ? 1 : (st === 'step3' || st === 'failed' || st === 'submitting') ? 2 : 0; };
   function refreshBar() {
@@ -1326,7 +1408,7 @@
     const b = scr.querySelector('.topic-template-pa-bar .btn.primary'); if (!b) return;
     const ok = !Object.keys(stepErrors(curStep())).length; b.classList.toggle('is-off', !ok);
     const sm = scr.querySelector('[data-pa-summary]');
-    if (sm) { const dateText = AC.start ? fmtT(AC.start) + (AC.end ? ' 至 ' + fmtT(AC.end) : '') : '日期待定'; sm.textContent = `${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`; }
+    if (sm) { const dateText = AC.start ? fmtT(AC.start) + (AC.end ? ' 至 ' + fmtT(AC.end) : '') : '时间待补充'; sm.textContent = `${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`; }
   }
   document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('[data-ptf^="ac."]')) { AC.dirty = true; refreshBar(); } });
   ACTS.acgo = (el) => {
@@ -1355,7 +1437,6 @@
     P.openDialog({ title: '放弃未发布的活动？', msg: '已填写的活动内容不会保留。', ok: '放弃', cancel: '继续编辑', danger: true, then: { ttact: 'pt-acdiscard' } });
   };
   ACTS.acdiscard = () => { P.closeOverlays(); AC = freshAC(); P.nav.pop(); };
-  ACTS.acnew = () => { AC = freshAC(); P.nav.setState('normal'); };
   ACTS.acaddr = () => openChoice({ title: '选择活动地点', options: POIS, value: AC.addr, pick: (k) => { AC.addr = k; AC.dirty = true; delete AC.errors.addr; paintAC(); } });
   const ACS = { sel: [] };
   ACTS.accats = () => { ACS.sel = AC.cats.slice(); P.openSheet('accats'); };
@@ -1385,7 +1466,7 @@
   ACTS.acco = () => { CP.target = 'ac'; CP.q = ''; P.openSheet('collab'); };
   ACTS.acco_rm = (el) => { AC.collabs = AC.collabs.filter((x) => x !== el.dataset.id); P.toast('已移除合作者'); paintAC(); };
   ACTS.acnum = (el) => { const cur = +getPath(el.dataset.k) || 0; const v = Math.max(0, cur + +el.dataset.d); setPath(el.dataset.k, String(v)); AC.dirty = true; const m = el.dataset.k.match(/tickets\.(\d+)\.(\w+)/); if (m) delete AC.errors[(m[2] === 'price' ? 'tp' : 'ts') + m[1]]; paintAC(); };
-  ACTS.actkadd = () => { const t = ticket('', '', 20); AC.tickets.push(t); AC.just = t.id; paintAC(); AC.just = ''; const el = document.querySelector(`[data-ptid="${t.id}"]`); if (el) scrollToEl(el); };
+  ACTS.actkadd = () => { const t = ticket('', '', 0); AC.tickets.push(t); AC.just = t.id; paintAC(); AC.just = ''; const el = document.querySelector(`[data-ptid="${t.id}"]`); if (el) scrollToEl(el); };
   ACTS.actkrm = (el) => { const i = +el.dataset.i; const t = AC.tickets[i]; PENDING = () => animateOut(document.querySelector(`[data-ptid="${t.id}"]`), () => { AC.tickets.splice(i, 1); AC.errors = {}; paintAC(); }); P.openDialog({ title: `删除票单${i + 1}？`, msg: t.name ? `「${t.name}」会被删除。` : '这个票单会被删除。', ok: '删除', danger: true, then: { ttact: 'pt-confirm' } }); };
   ACTS.acconsent = () => { AC.consent = !AC.consent; delete AC.errors.consent; paintAC(); };
   ACTS.acsubmit = () => {
@@ -1445,7 +1526,7 @@
 
   P.page({
     id: 'publish-activity', title: '发布活动', area: '发布', route: '/pages/publish/activity/index',
-    states: ['normal', 'step2', 'step3', 'no-permission', 'submitting', 'success', 'updated', 'review', 'failed', 'net-fail', 'loading', 'load-error', 'error', 'signed-out', 'editing', 'tpl-loading', 'tpl-error', 'tpl-empty', 'collab-error', 'collab-empty', 'collab-more'],
+    states: ['normal', 'step2', 'step3', 'identity', 'no-permission', 'submitting', 'success', 'updated', 'failed', 'net-fail', 'checking', 'loading', 'load-error', 'error', 'signed-out', 'editing', 'tpl-loading', 'tpl-error', 'tpl-empty', 'collab-error', 'collab-empty', 'collab-more'],
     refs: { normal: 'B53-pubactivity-init', 'no-permission': 'B53-pubactivity-init' },
     nav: ({ state }) => ({ title: '', left: `<button class="glass-btn" aria-label="返回"${['normal', 'step2', 'step3', 'failed', 'editing', 'net-fail'].includes(state) ? act('accancel') : ' data-back'}>${I('back', 21)}</button>` }),
     sheets: { choice: () => SHEETS.choice(), accats: () => SHEETS.accats(), actpl: () => SHEETS.actpl(), collab: () => SHEETS.collab(), time: () => SHEETS.time() },
@@ -1455,21 +1536,36 @@
         AC.clubId = params.clubId;
         AC.clubName = (named && named.name) || AC.clubName || '';
       }
-      if (state === 'step2') sampleAC();
-      if (['step3', 'submitting', 'failed', 'success', 'review', 'editing', 'updated', 'net-fail'].includes(state)) sampleAC3();
-      AC.editing = state === 'editing';
+      AC.identityRequired = state === 'identity';
+      if (['submitting', 'failed', 'success', 'editing', 'updated', 'net-fail'].includes(state)) sampleAC3();
+      if (state === 'editing') AC.editing = true;
+      else if (!['failed', 'net-fail', 'submitting', 'success', 'updated'].includes(state)) AC.editing = false;
       if (state === 'editing') AC.dirty = true;
       if (state === 'step3' || state === 'failed') { /* keep real errors only after a submit attempt */ }
       return activityBody(state);
     },
     bind: (root, { state }) => {
       root.dataset.ptState = state;
+      if (state === 'success' || state === 'updated') {
+        setTimeout(() => { if (root.isConnected && !root.classList.contains('leave') && root.dataset.ptState === state) P.nav.push('my-projects', { tab: 'activity' }); }, 2000);
+      }
       const openTpl = { 'tpl-loading': 'loading', 'tpl-error': 'error', 'tpl-empty': 'empty' }[state];
       const openCp = { 'collab-error': 'error', 'collab-empty': 'empty', 'collab-more': 'more' }[state];
       if (openTpl) { TS.mode = openTpl; setTimeout(() => { if (root.isConnected) P.openSheet('actpl'); }, 400); }
       else TS.mode = '';
       if (openCp) { CP.mode = openCp; CP.target = 'ac'; setTimeout(() => { if (root.isConnected) P.openSheet('collab'); }, 400); }
       else if (!openTpl) CP.mode = '';
+    },
+  });
+
+  /* pages/publishkit/index：分包占位。误入后 wx.reLaunch 回首页。不画发布界面。 */
+  P.page({
+    id: 'publishkit', title: '发布', area: '发布', route: '/pages/publishkit/index/index',
+    states: ['normal'],
+    nav: false,
+    render: () => '',
+    bind: (root) => {
+      setTimeout(() => { if (root.isConnected && !root.classList.contains('leave')) P.nav.switchTab('home'); }, 0);
     },
   });
 })(window.Proto);

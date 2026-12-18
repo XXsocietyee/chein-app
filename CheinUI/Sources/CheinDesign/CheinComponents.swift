@@ -43,7 +43,7 @@ public struct CheinButton: View {
                     .font(.chein(.body, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             }
-            .buttonStyle(CheinPressStyle(kind: kind))
+            .buttonStyle(CheinButtonPressStyle(kind: kind))
             .disabled(!isEnabled)
             .cheinHaptic(haptic, trigger: taps)
 
@@ -57,7 +57,7 @@ public struct CheinButton: View {
     }
 }
 
-private struct CheinPressStyle: ButtonStyle {
+private struct CheinButtonPressStyle: ButtonStyle {
     let kind: CheinButton.Kind
 
     func makeBody(configuration: Configuration) -> some View {

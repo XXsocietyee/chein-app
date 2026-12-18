@@ -214,6 +214,8 @@ struct TopicEditorScreen: View {
                     .id(ask.title.zh + ask.message.zh)
                     .zIndex(5)
             }
+            L18TopicAuditLayer(mode: mode, state: live, openProjects: { openPage("my-projects") }, settle: { live = "normal" })
+                .zIndex(8)
             if drag != nil {
                 VStack {
                     Spacer(minLength: 0)
@@ -990,7 +992,7 @@ struct TopicEditorScreen: View {
     private var statusBanner: some View {
         if live == "failed" {
             VStack(alignment: .leading, spacing: 0) {
-                L18TopicEdResult(tone: .bad, title: c("这次还没有保存", "Not saved yet"), message: liveFail ?? c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish.")) {
+                L18TopicEdResult(tone: .bad, title: mode == .publish ? c("这次还没有发布出去", "This didn't publish") : c("这次还没有保存", "Not saved yet"), message: liveFail ?? (mode == .publish ? c("修改后重试", "Edit and try again") : c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish."))) {
                     L18TopicEdPill(title: L18Copy.retry, kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
                         .accessibilityLabel(c("重新发布", "Republish").text(lang))
                 }
@@ -1013,7 +1015,7 @@ struct TopicEditorScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(c("为什么会这样", "Why this happened").text(lang))
                 if failWhy {
-                    L18Label(copy: c("草稿已存本机，可稍后重试", "Draft saved on this device; try again later"), style: .footnote, color: CheinColor.textSecondary)
+                    L18Label(copy: mode == .publish ? c("草稿仍在本机", "The draft is still on this device") : c("草稿已存本机，可稍后重试", "Draft saved on this device; try again later"), style: .footnote, color: CheinColor.textSecondary)
                         .padding(.horizontal, CheinSpace.side)
                         .transition(.l18TopicInsert)
                 }

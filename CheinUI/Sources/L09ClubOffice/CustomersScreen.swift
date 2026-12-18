@@ -147,14 +147,13 @@ struct CustomersScreen: View {
                 OfficeLoading(label: CheinCopy(zh: "正在加载客户名单", en: "Loading customer list"))
             case "signed-out":
                 L09SignedOutStatus(
-                    detail: CheinCopy(zh: "登录后查看俱乐部客户", en: "Sign in to view your club's customers"),
+                    detail: CheinCopy(zh: "请登录后查看俱乐部信息", en: "Sign in to view this club"),
                     onSignIn: { signingIn = true }
                 )
             case "missing-param":
                 OfficeStatus(
                     symbol: "exclamationmark.triangle",
-                    title: CheinCopy(zh: "缺少俱乐部信息", en: "Club info is missing"),
-                    detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
+                    title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
                     primary: false,
                     hugAction: true,
@@ -569,7 +568,7 @@ fileprivate struct L09CustomersRowPress: ButtonStyle {
 }
 
 #Preview("club-customers") {
-    OfficeStateGallery(states: ["normal", "loading", "empty", "no-match", "error", "offline", "no-permission", "missing-param"]) {
+    OfficeStateGallery(states: ["normal", "loading", "empty", "no-match", "error", "offline", "no-permission", "missing-param", "signed-out"]) {
         CustomersScreen(state: $0)
     }
 }

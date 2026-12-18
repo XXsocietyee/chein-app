@@ -19,7 +19,7 @@ struct DeregisterScreen: View {
     @State private var refreshing = false
     @State private var rechecking = false
     @State private var showingTickets = false
-    @State private var cancelling = false
+    @State private var formBusy = false
     @State private var meter: CGFloat = 0
     /// Live facts; all nil / false while no live data is registered (prototype values).
     @State private var liveApple = false
@@ -34,7 +34,10 @@ struct DeregisterScreen: View {
 
     private var wechat: Bool { phase == "wechat" }
     private var codeOK: Bool { code.filter(\.isNumber).count == 6 }
-    private var complete: Bool { agreed && (wechat || codeOK) }
+    private var complete: Bool {
+        if phase == "verify-unavailable" { return false }
+        return agreed && (wechat || codeOK)
+    }
 
     private var missing: CheinCopy {
         if !agreed { return C("请先勾选「我已阅读并理解注销后果」", "Confirm that you have read and understand what deletion means") }
@@ -69,7 +72,7 @@ struct DeregisterScreen: View {
                                     confirm: C("确认注销", "Confirm deletion"),
                                     destructive: true
                                 ) {
-                                    guard phase == "normal" || phase == "wechat", complete else { return }
+                                    guard ["normal", "wechat", "sms-error", "apply-error"].contains(phase), complete else { return }
                                     formPhase = phase
                                     withAnimation(CheinMotion.glass) { phase = "submitting" }
                                 }
@@ -90,6 +93,7 @@ struct DeregisterScreen: View {
                                 .opacity(complete ? 1 : AccountMetrics.dim)
                         }
                         .buttonStyle(LanePressStyle())
+                        .disabled(phase == "verify-unavailable")
                         if let formNote {
                             Text(formNote)
                                 .font(.chein(.footnote))
@@ -112,7 +116,7 @@ struct DeregisterScreen: View {
         .onDisappear {
             if phase == "submitting" { phase = formPhase }
             sending = false
-            cancelling = false
+            formBusy = false
             retrying = false
             refreshing = false
             rechecking = false
@@ -149,30 +153,6 @@ struct DeregisterScreen: View {
             smsHint = C("验证码已发送至尾号 8001 的手机号（演示：123456）", "Verification code sent to the phone ending in 8001 (demo: 123456)")
             cooldown = 60
             hub.pulse(.success)
-        }
-        .task(id: cancelling) {
-            guard cancelling else { return }
-            if let data = L15SettingsSource.data {
-                let stage: L15SettingsDeregisterStage = await data.deregisterCancel()
-                cancelling = false
-                if case .form = stage {
-                    agreed = false
-                    code = ""
-                    sent = false
-                    smsHint = nil
-                    hub.say(C("已撤销注销申请，账号已恢复", "Account deletion canceled; your account is restored"))
-                } else if case .failed(let message) = stage {
-                    hub.say(C(message, message), haptic: .warning)
-                    return
-                }
-                apply(stage)
-                return
-            }
-            try? await Task.sleep(for: .seconds(0.6))
-            guard !Task.isCancelled, cancelling else { return }
-            cancelling = false
-            withAnimation(CheinMotion.pop) { phase = "normal" }
-            hub.say(C("已撤销注销申请，账号已恢复", "Account deletion canceled; your account is restored"))
         }
         .task(id: cooldown) {
             guard cooldown > 0 else { return }
@@ -249,7 +229,7 @@ struct DeregisterScreen: View {
     }
 
     private var showsConfirm: Bool {
-        ["normal", "wechat", "submitting"].contains(phase)
+        ["normal", "wechat", "submitting", "sms-error", "apply-error", "verify-unavailable"].contains(phase)
     }
 
     @ViewBuilder private var content: some View {
@@ -272,7 +252,7 @@ struct DeregisterScreen: View {
                 requirementStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("注销条件核验失败", "Deletion condition check failed"),
-                    detail: liveError.map { C($0, $0) } ?? C("网络超时，请重试", "Network timed out. Please try again"),
+                    detail: liveError.map { C($0, $0) } ?? C("网络异常，注销条件没有核验成功", "Network error, couldn't check deletion conditions"),
                     actionTitle: retrying ? nil : C("重试", "Retry")
                 ) {
                     if !retrying { retrying = true }
@@ -303,11 +283,25 @@ struct DeregisterScreen: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-        case "pending", "cooling-ended":
+        case "unknown":
+            VStack(spacing: CheinSpace.side) {
+                requirementStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("账号状态待确认", "Account status unconfirmed"),
+                    actionTitle: retrying ? nil : C("重试", "Retry")
+                ) {
+                    if !retrying { retrying = true }
+                }
+                if retrying {
+                    AccountSpinner()
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        case "pending", "cooling-ended", "cancel-error":
             cooling
         case "blocked":
             blocked
-        case "normal", "wechat", "submitting":
+        case "normal", "wechat", "submitting", "sms-error", "apply-error", "verify-unavailable":
             form
         case "completed":
             requirementStatus(
@@ -372,31 +366,34 @@ struct DeregisterScreen: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             Color.clear.frame(height: CheinSpace.side - AccountMetrics.stackGap)
-            Button {
-                deck.dialog(
-                    C("撤销注销申请？", "Cancel account deletion request?"),
-                    message: C("撤销后账号立即恢复正常使用", "Once undone, your account returns to normal immediately"),
-                    confirm: C("撤销申请", "Cancel request")
+            if phase == "cancel-error" {
+                AccountBanner(
+                    tone: .failure,
+                    text: C("撤销没有完成", "Withdrawal didn't finish"),
+                    detail: C("网络异常，撤销申请没有完成", "Network error, the withdrawal didn't finish"),
+                    actionTitle: C("重试", "Retry"),
+                    busy: formBusy
                 ) {
-                    // proto deregCancel: M.busy(600), then the form returns.
-                    guard !cancelling, phase == "pending" || phase == "cooling-ended" else { return }
-                    cancelling = true
+                    retryForm(to: "pending")
                 }
+                .padding(.horizontal, -CheinSpace.side)
+            }
+            Button {
+                let fail: CheinCopy? = phase == "cancel-error"
+                    ? C("网络异常，撤销申请没有完成", "Network error, the withdrawal didn't finish")
+                    : nil
+                deck.danger(.cancelDeletion(failOnce: fail) {
+                    await self.performCancel()
+                })
             } label: {
-                HStack(spacing: AccountMetrics.tight) {
-                    Text(hub.text(C("撤销注销申请", "Cancel account deletion request")))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if cancelling {
-                        AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.m + 2)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.secondaryFill, in: Capsule())
+                Text(hub.text(C("撤销注销申请", "Cancel account deletion request")))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
             }
             .buttonStyle(LanePressStyle())
-            .disabled(cancelling)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.side + 2)
@@ -592,7 +589,13 @@ struct DeregisterScreen: View {
             .buttonStyle(LanePressStyle())
             .accessibilityAddTraits(agreed ? .isSelected : [])
             .padding(.horizontal, CheinSpace.side)
-            if wechat {
+            if phase == "verify-unavailable" {
+                Text(hub.text(C("身份验证暂不可用，请重新核验注销条件。", "Identity check is unavailable, please re-check the deletion conditions.")))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+            } else if wechat {
                 Text(hub.text(liveApple
                     ? C("此账号未绑定手机号，提交时将通过 Apple 重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity with Apple on submit.")
                     : C("此账号未绑定手机号，提交时将通过微信重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity through WeChat on submit.")))
@@ -601,6 +604,17 @@ struct DeregisterScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
             } else {
+                if phase == "sms-error" {
+                    AccountBanner(
+                        tone: .failure,
+                        text: C("验证码没有发送", "Code not sent"),
+                        detail: C("网络异常，验证码没有发送", "Network error, the code wasn't sent"),
+                        actionTitle: C("重试", "Retry"),
+                        busy: formBusy
+                    ) {
+                        retryForm(to: "normal")
+                    }
+                }
                 HStack(spacing: AccountMetrics.tight) {
                     TextField(hub.text(C("短信验证码", "SMS verification code")), text: $code)
                         .font(.chein(.body))
@@ -651,6 +665,30 @@ struct DeregisterScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                 }
             }
+            if phase == "apply-error" {
+                AccountBanner(
+                    tone: .failure,
+                    text: C("注销申请没有提交", "Deletion request not submitted"),
+                    detail: C("网络异常，验证码和确认状态已保留，请重试", "Network error; your code and confirmation are kept, please retry"),
+                    actionTitle: C("重试", "Retry"),
+                    busy: formBusy
+                ) {
+                    retryForm(to: "normal")
+                }
+            }
+        }
+    }
+
+    /// Audit banners: a short wait, then the page returns to the state the HTML busy-then names.
+    private func retryForm(to next: String) {
+        guard !formBusy else { return }
+        formBusy = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
+            guard !Task.isCancelled, formBusy else { return }
+            formBusy = false
+            withAnimation(CheinMotion.pop) { phase = next }
+            hub.pulse(.success)
         }
     }
 
@@ -682,6 +720,26 @@ extension DeregisterScreen {
         if !["blocked", "pending", "cooling-ended"].contains(phase) { phase = "loading" }
         let stage: L15SettingsDeregisterStage = await data.deregisterStatus()
         apply(stage)
+    }
+
+    /// Danger confirm for 撤销注销申请. Nil lets the done card stand in for the old toast.
+    @MainActor fileprivate func performCancel() async -> CheinCopy? {
+        if let data = L15SettingsSource.data {
+            let stage: L15SettingsDeregisterStage = await data.deregisterCancel()
+            if case .failed(let message) = stage {
+                return C(message, message)
+            }
+            if case .form = stage {
+                agreed = false
+                code = ""
+                sent = false
+                smsHint = nil
+            }
+            apply(stage)
+            return nil
+        }
+        withAnimation(CheinMotion.pop) { phase = "normal" }
+        return nil
     }
 
     fileprivate func apply(_ stage: L15SettingsDeregisterStage) {

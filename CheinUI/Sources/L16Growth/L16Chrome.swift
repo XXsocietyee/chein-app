@@ -163,6 +163,28 @@ final class L16Bus: ObservableObject {
     func pop() { popToken += 1 }
 }
 
+enum L16Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+}
+
 struct L16Press: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -427,7 +449,7 @@ struct L16FillTabs: View {
                                     .frame(height: CheinRadius.xs / 2)
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L16Press())
                     .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
                 }
             }
@@ -462,7 +484,7 @@ struct L16Segment: View {
                         .padding(.horizontal, CheinSpace.side)
                         .background(index == i ? CheinColor.primaryFill : Color.clear, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L16Press())
                 .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
             }
         }
@@ -911,7 +933,7 @@ final class L16Covers: ObservableObject {
 
 private struct L16SheetControl {
     var move: (CGFloat) -> Void
-    var end: (CGFloat) -> Void
+    var end: (CGFloat, CGFloat) -> Void
     var close: () -> Void
 }
 
@@ -1014,6 +1036,10 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     @State private var level = 0
     @State private var counted = false
     @State private var dismisses = 0
+    @State private var dragOrigin: CGFloat = 0
+    @State private var tracking = false
+    @State private var snapArmed = false
+    @State private var dismissToken = 0
 
     var body: some View {
         base
@@ -1042,15 +1068,42 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
                                 .environment(\.l16SheetControl, L16SheetControl(
                                     move: { translation in
                                         guard !covered else { return }
-                                        drag = max(0, translation)
-                                    },
-                                    end: { projected in
-                                        guard !covered else { return }
-                                        if projected > panel * 0.45 {
+                                        if tracking == false {
+                                            tracking = true
+                                            dragOrigin = drag
+                                            dismissToken += 1
+                                            if open == false {
+                                                var reveal = Transaction()
+                                                reveal.disablesAnimations = true
+                                                withTransaction(reveal) { open = true }
+                                            }
+                                        }
+                                        let raw = dragOrigin + translation
+                                        var transaction = Transaction()
+                                        transaction.disablesAnimations = true
+                                        withTransaction(transaction) {
+                                            drag = L16Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                                        }
+                                        let inZone = raw > panel * 0.45
+                                        if inZone, snapArmed == false {
+                                            snapArmed = true
                                             dismisses += 1
-                                            dismissSheet()
+                                        } else if inZone == false {
+                                            snapArmed = false
+                                        }
+                                    },
+                                    end: { projected, velocity in
+                                        guard !covered else { return }
+                                        let origin = tracking ? dragOrigin : drag
+                                        tracking = false
+                                        if origin + projected > panel * 0.45 {
+                                            if snapArmed == false { dismisses += 1 }
+                                            snapArmed = false
+                                            dismissSheet(velocity: velocity)
                                         } else {
-                                            withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                                            snapArmed = false
+                                            let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L16Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
+                                            withAnimation(motion) { drag = 0 }
                                         }
                                     },
                                     close: { dismissSheet() }
@@ -1073,10 +1126,10 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
                                 .offset(y: y)
                         }
                         .animation(reduceMotion ? nil : CheinMotion.sheet, value: covers.depth)
-                        .allowsHitTesting(open && !covered)
+                        .allowsHitTesting(!covered)
                     }
                 }
-                .allowsHitTesting(open)
+                .allowsHitTesting(mounted != nil)
                 .ignoresSafeArea(.container)
             }
             .cheinHaptic(.light, trigger: dismisses)
@@ -1103,13 +1156,16 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
         withAnimation(reduceMotion ? nil : CheinMotion.sheet) { open = true }
     }
 
-    private func dismissSheet() {
+    private func dismissSheet(velocity: CGFloat = 0) {
         guard open else { return }
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+        dismissToken += 1
+        let token = dismissToken
+        let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L16Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
+        withAnimation(motion, completionCriteria: .logicallyComplete) {
             drag = 0
             open = false
         } completion: {
-            guard !open else { return }
+            guard token == dismissToken, open == false else { return }
             mounted = nil
             if counted {
                 covers.depth = max(0, covers.depth - 1)
@@ -1223,7 +1279,7 @@ struct L16Sheet<Content: View>: View {
                 control?.move(value.translation.height)
             }
             .onEnded { value in
-                control?.end(value.translation.height + value.velocity.height * 0.2)
+                control?.end(value.predictedEndTranslation.height, value.velocity.height)
             }
     }
 }
@@ -1326,7 +1382,7 @@ struct L16DialogView: View {
                             .background(CheinColor.destructive, in: Capsule())
                     }
                     .buttonStyle(L16Press())
-                    .cheinHaptic(.warning, trigger: taps)
+                    .cheinHaptic(.light, trigger: taps)
                 } else {
                     CheinButton(spec.confirm.text(lang)) {
                         let action = spec.onConfirm
@@ -1408,6 +1464,11 @@ public struct L16Screen: View {
     @State private var leaving = false
     @State private var swipeFinish = 0
     @State private var swipeCancel = 0
+    @State private var dragOrigin: CGFloat = 0
+    @State private var snapArmed = false
+    @State private var crossed = false
+    @State private var popToken = 0
+    @State private var popTask: Task<Void, Never>?
 
     public init(pageID: String, state: String = "normal", param: String? = nil) {
         _stack = State(initialValue: [L16Dest(pageID: pageID, state: state, param: param)])
@@ -1427,7 +1488,7 @@ public struct L16Screen: View {
                         page(dest)
                             .opacity(isTop || dest.id == underID ? 1 : 0)
                             .offset(x: isTop ? dragX : -pageWidth * 0.3 * (1 - progress))
-                            .allowsHitTesting(isTop && !leaving)
+                            .allowsHitTesting(isTop)
                             .accessibilityHidden(!isTop)
                             .gesture(backSwipe(pageWidth), including: isTop ? (covers.depth > 0 ? .subviews : .all) : .none)
                     }
@@ -1475,11 +1536,14 @@ public struct L16Screen: View {
     }
 
     private func finishPop(animation: Animation) {
-        guard !leaving else { return }
+        popTask?.cancel()
+        popToken += 1
+        let token = popToken
         leaving = true
         withAnimation(reduceMotion ? nil : animation) { dragX = width }
-        Task { @MainActor in
+        popTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 360_000_000)
+            guard Task.isCancelled == false, token == popToken else { return }
             if stack.count > 1 { stack.removeLast() }
             dragX = 0
             leaving = false
@@ -1489,22 +1553,48 @@ public struct L16Screen: View {
     private func backSwipe(_ pageWidth: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 12)
             .onChanged { value in
-                guard stack.count > 1, covers.depth == 0, bus.dialog == nil, !leaving else { return }
+                guard stack.count > 1, covers.depth == 0, bus.dialog == nil else { return }
                 guard value.startLocation.x < CheinSpace.titleToContent else { return }
-                if !swiping, abs(value.translation.width) < abs(value.translation.height) { return }
-                swiping = true
-                dragX = max(0, value.translation.width)
+                if swiping == false {
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    swiping = true
+                    popTask?.cancel()
+                    popToken += 1
+                    leaving = false
+                    dragOrigin = dragX
+                }
+                let raw = dragOrigin + value.translation.width
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    dragX = L16Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let inZone = raw > pageWidth * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    crossed = true
+                    swipeFinish += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 guard swiping else { return }
                 swiping = false
-                let projected = value.translation.width + value.velocity.width * 0.2
+                let projected = dragOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
                 if projected > pageWidth * 0.5 {
-                    swipeFinish += 1
-                    finishPop(animation: CheinMotion.swipeBackFinish)
+                    if crossed == false { swipeFinish += 1 }
+                    crossed = false
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L16Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    finishPop(animation: motion)
                 } else {
-                    swipeCancel += 1
-                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { dragX = 0 }
+                    if crossed == false { swipeCancel += 1 }
+                    crossed = false
+                    snapArmed = false
+                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackCancel : L16Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity))
+                    withAnimation(motion) { dragX = 0 }
                 }
             }
     }

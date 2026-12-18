@@ -6,8 +6,8 @@ public enum L06Messages {
     /// Page order matches the L06 contract. Titles and states are the prototype registrations.
     /// im-list is the single consolidated 消息 list (proto/pages/channel/zz-messages.js, owner 12-12).
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "im-list", title: "消息", states: ["normal", "loading", "empty", "error", "signed-out", "refresh-error", "offline", "outbox"]),
-        CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out"]),
+        CheinPageSpec(id: "im-list", title: "消息", states: ["normal", "loading", "empty", "error", "signed-out", "refresh-error", "offline", "outbox", "merchant", "invite-error", "alert-on", "alert-off", "alert-unsupported"]),
+        CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out", "review", "review-loading", "review-error", "routes-loading", "routes-error"]),
         CheinPageSpec(id: "im-new", title: "新消息", states: ["normal", "empty"]),
         CheinPageSpec(id: "friend-profile", title: "主页", states: ["normal", "empty", "loading", "following", "blocked", "missing", "signed-out", "error"]),
         CheinPageSpec(id: "blocked-users", title: "黑名单", states: ["normal", "empty"]),

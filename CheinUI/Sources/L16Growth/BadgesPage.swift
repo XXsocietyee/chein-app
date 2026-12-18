@@ -552,11 +552,16 @@ struct Badge3DPage: View {
                     dragging = true
                 }
                 angle = dragStart + value.translation.width * 0.8
-                syncFace()
             }
-            .onEnded { _ in
-                dragStart = angle
+            .onEnded { value in
+                let raw = dragStart + value.predictedEndTranslation.width * 0.8
+                let settled = (raw / 180).rounded() * 180
+                let velocity = value.velocity.width * 0.8
+                let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.pop : L16Feel.spring(response: 0.36, dampingFraction: 0.78, velocity: velocity))
+                withAnimation(motion) { angle = settled }
+                dragStart = settled
                 dragging = false
+                syncFace()
             }
     }
 

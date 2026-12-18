@@ -24,7 +24,7 @@ struct AddressListScreen: View {
             ScrollView {
                 AccountLargeTitle(
                     title: C("参与人信息", "Attendee info"),
-                    subtitle: params["pick"] == "1" ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
+                    subtitle: choosing ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
                 )
                 if phase == "refreshing" {
                     AccountBanner(tone: .info, text: C("正在更新参与人信息…", "Updating participant info…"), busy: true)
@@ -114,7 +114,7 @@ struct AddressListScreen: View {
                 title: C("还没有参与人信息", "No participant info yet"),
                 detail: C("添加后，报名时一键填入", "Once added, fill it in with one tap when signing up")
             )
-        } else if phase == "normal" || phase == "refreshing" {
+        } else if phase == "normal" || phase == "refreshing" || phase == "delete-failed" {
             AccountGroup(rise: 0) {
                 ForEach(Array(hub.addresses.enumerated()), id: \.element.id) { index, person in
                     row(person)
@@ -146,6 +146,7 @@ struct AddressListScreen: View {
             Button {
                 picked = person.id
                 hub.say(selectedCopy(person.name), haptic: .selection)
+                if choosing { hub.back() }
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
                     // proto .member-row .main b: 500 15 pt name, the phone 15 pt --ink2 10 pt after it.
@@ -179,32 +180,7 @@ struct AddressListScreen: View {
             }
             .buttonStyle(LanePressStyle())
             Button {
-                deck.dialog(
-                    C("删除参与人信息？", "Delete attendee info?"),
-                    message: deleteMessage(person.name),
-                    confirm: C("删除", "Delete"),
-                    destructive: true
-                ) {
-                    if let data = L15ALive.data {
-                        Task { @MainActor in
-                            let result: L15AWriteResult = await data.deleteParticipant(id: person.id)
-                            if result == .done {
-                                withAnimation(CheinMotion.push) {
-                                    hub.addresses.removeAll { $0.id == person.id }
-                                }
-                                hub.say(C("已删除", "Deleted"))
-                                if hub.addresses.isEmpty { phase = "empty" }
-                            } else {
-                                hub.say(L15ALive.copy(result), haptic: .warning)
-                            }
-                        }
-                        return
-                    }
-                    withAnimation(CheinMotion.push) {
-                        hub.addresses.removeAll { $0.id == person.id }
-                    }
-                    hub.say(C("已删除", "Deleted"))
-                }
+                delete(person)
             } label: {
                 // proto .member-x: 30 pt circle at 8 % white, 14 pt glyph; 44 pt hit.
                 Image(systemName: "xmark")
@@ -222,6 +198,31 @@ struct AddressListScreen: View {
         .padding(.horizontal, CheinSpace.side)
         .background(picked == person.id ? CheinColor.accent.opacity(0.14) : Color.clear)
         .animation(CheinMotion.glass, value: picked)
+    }
+
+    /// 报名页 ?mode=participant (and the older pick=1 link) hands the row back and closes.
+    private var choosing: Bool {
+        params["mode"] == "participant" || params["pick"] == "1"
+    }
+
+    private func delete(_ person: AccountAddress) {
+        let fail = phase == "delete-failed" ? C("网络错误，请重试", "Network error, please try again") : nil
+        deck.danger(.addressDelete(failOnce: fail) {
+            await self.finishDelete(person)
+        })
+    }
+
+    private func finishDelete(_ person: AccountAddress) async -> CheinCopy? {
+        // The audit state fails once in the card, then removes the row the old dialog removed.
+        if let data = L15ALive.data, phase != "delete-failed" {
+            let result: L15AWriteResult = await data.deleteParticipant(id: person.id)
+            guard result == .done else { return L15ALive.copy(result) }
+        }
+        withAnimation(CheinMotion.push) {
+            hub.addresses.removeAll { $0.id == person.id }
+        }
+        if hub.addresses.isEmpty { phase = "empty" }
+        return nil
     }
 }
 
@@ -256,10 +257,11 @@ struct AddressEditScreen: View {
     private var phoneOK: Bool { AccountSample.validMobile(phone) }
     private var complete: Bool { nameOK && phoneOK }
 
+    private var boundPhone: Bool { phase == "bound-phone" }
+
     private var missing: CheinCopy {
-        if !nameOK { return C("请填写姓名", "Enter your name") }
-        if phone.filter(\.isNumber).count >= 11 { return C("手机号格式不正确", "Phone number format is incorrect") }
-        return C("请输入 11 位手机号", "Enter an 11-digit phone number")
+        if !nameOK { return C("请输入姓名", "Enter a name") }
+        return C("请输入正确的手机号", "Enter a valid phone number")
     }
 
     var body: some View {
@@ -282,11 +284,20 @@ struct AddressEditScreen: View {
                 AccountLargeTitle(title: heading)
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
-                    title: C("参与人信息读取失败", "Couldn't read attendee info"),
-                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    title: C("参与人信息暂时不可用", "Participant info is unavailable right now"),
+                    detail: C("返回内容不完整，请重新加载", "The response was incomplete, please reload"),
                     actionTitle: C("重新加载", "Reload")
                 ) {
                     if L15ALive.data != nil { reloadTick += 1 } else { phase = "reloading" }
+                }
+            } else if phase == "offline" {
+                AccountLargeTitle(title: heading)
+                AccountStatus(
+                    systemImage: "wifi.slash",
+                    title: C("网络没连上", "Not connected to the network"),
+                    actionTitle: C("重新加载", "Reload")
+                ) {
+                    if L15ALive.data != nil { reloadTick += 1 } else { phase = editing ? "edit" : "normal" }
                 }
             } else if phase == "missing-param" {
                 // State gap (account area): deleted on another device, or a stale link.
@@ -305,7 +316,7 @@ struct AddressEditScreen: View {
                     detail: C("登录后管理常用参与人信息", "Sign in to manage frequent participant info"),
                     actionTitle: C("登录", "Sign in")
                 ) { hub.go(CheinLink.to("login")) }
-            } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" {
+            } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" || phase == "bound-phone" {
                 ScrollView {
                     AccountLargeTitle(title: heading)
                         .padding(.bottom, -AccountMetrics.hair)
@@ -313,10 +324,10 @@ struct AddressEditScreen: View {
                         title: C("姓名", "Name"),
                         placeholder: C("输入姓名", "Enter your name"),
                         text: $name,
-                        hint: phase == "invalid" && !nameOK ? C("请填写姓名", "Enter your name") : C("", ""),
+                        hint: phase == "invalid" && !nameOK ? C("请输入姓名", "Enter a name") : C("", ""),
                         error: nameError,
                         limit: 20,
-                        focusEmptyHint: C("请填写姓名", "Enter your name")
+                        focusEmptyHint: C("请输入姓名", "Enter a name")
                     )
                     ParticipantField(
                         title: C("手机号", "Phone number"),
@@ -325,9 +336,10 @@ struct AddressEditScreen: View {
                         hint: phoneHint,
                         error: phoneError,
                         limit: 11,
-                        phone: true
+                        phone: true,
+                        locked: boundPhone
                     )
-                    if L15ALive.data == nil {
+                    if L15ALive.data == nil && !boundPhone {
                     AccountGroup(rise: 1) {
                         AccountDetailCell(
                             title: C("使用本机号码", "Use this device's number"),
@@ -345,7 +357,12 @@ struct AddressEditScreen: View {
                         } else if phase == "success" {
                             AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
                         } else if phase == "failed" {
-                            AccountBanner(tone: .failure, text: liveFailure.map { C("参与人信息没有保存：" + $0.zh, "Attendee info wasn't saved: " + $0.en) } ?? C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
+                            AccountBanner(
+                                tone: .failure,
+                                text: C("参与人信息没有保存", "Attendee info wasn't saved"),
+                                detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection, check your network and retry"),
+                                actionTitle: C("重试保存", "Retry saving")
+                            ) {
                                 save()
                             }
                         }
@@ -422,18 +439,19 @@ struct AddressEditScreen: View {
     }
 
     private var phoneError: Bool {
+        if boundPhone { return false }
         let count = phone.filter(\.isNumber).count
         if count >= 11 && !phoneOK { return true }
         return phase == "invalid" && !phoneOK
     }
 
     private var phoneHint: CheinCopy {
-        let count = phone.filter(\.isNumber).count
-        if count >= 11 && !phoneOK {
-            return C("手机号格式不正确", "Phone number format is incorrect")
+        if boundPhone {
+            return C("使用微信绑定的手机号", "Use the phone number linked to WeChat")
         }
-        if phase == "invalid" && !phoneOK {
-            return C("请输入 11 位手机号", "Enter an 11-digit phone number")
+        let count = phone.filter(\.isNumber).count
+        if (count >= 11 && !phoneOK) || (phase == "invalid" && !phoneOK) {
+            return C("请输入正确的手机号", "Enter a valid phone number")
         }
         return C("仅用于活动当天联系", "Used only to contact you on the event day")
     }
@@ -444,6 +462,9 @@ struct AddressEditScreen: View {
         if phase == "invalid" {
             name = ""
             phone = "1380000"
+        } else if boundPhone {
+            name = existing?.name ?? ""
+            phone = AccountSample.devicePhone
         } else if let existing {
             name = existing.name
             phone = existing.phone
@@ -571,6 +592,7 @@ private struct ParticipantField: View {
     let error: Bool
     let limit: Int
     var phone = false
+    var locked = false
     var focusEmptyHint: CheinCopy?
     @FocusState private var focused: Bool
 
@@ -597,26 +619,35 @@ private struct ParticipantField: View {
                 .padding(.leading, CheinRadius.card - 4)
                 .padding(.top, CheinRadius.s - 2)
                 .allowsHitTesting(false)
-                TextField(hub.text(placeholder), text: $text, prompt: Text(hub.text(placeholder)).foregroundColor(CheinColor.textSecondary))
-                    .focused($focused)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.bottom, CheinRadius.s)
-                    .padding(.horizontal, CheinRadius.card - 4)
-                    #if os(iOS)
-                    .keyboardType(phone ? .phonePad : .default)
-                    .textContentType(phone ? UITextContentType.telephoneNumber : UITextContentType.name)
-                    #endif
-                    .onChange(of: text) { _, newValue in
-                        if newValue.count > limit {
-                            text = String(newValue.prefix(limit))
-                        }
+                Group {
+                    if locked {
+                        Text(text.isEmpty ? hub.text(placeholder) : text)
+                            .font(.chein(.body))
+                            .foregroundStyle(text.isEmpty ? CheinColor.textSecondary : CheinColor.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        TextField(hub.text(placeholder), text: $text, prompt: Text(hub.text(placeholder)).foregroundColor(CheinColor.textSecondary))
+                            .focused($focused)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            #if os(iOS)
+                            .keyboardType(phone ? .phonePad : .default)
+                            .textContentType(phone ? UITextContentType.telephoneNumber : UITextContentType.name)
+                            #endif
+                            .onChange(of: text) { _, newValue in
+                                if newValue.count > limit {
+                                    text = String(newValue.prefix(limit))
+                                }
+                            }
                     }
+                }
+                .padding(.bottom, CheinRadius.s)
+                .padding(.horizontal, CheinRadius.card - 4)
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 4, alignment: .topLeading)
             .background(fill, in: CheinRadius.continuous(CheinRadius.card))
             .contentShape(CheinRadius.continuous(CheinRadius.card))
-            .onTapGesture { focused = true }
+            .onTapGesture { if !locked { focused = true } }
             .animation(CheinMotion.glass, value: focused)
             .animation(CheinMotion.glass, value: error)
             if !hub.text(shownHint).isEmpty {
@@ -655,14 +686,6 @@ private func deleteName(_ name: String) -> CheinCopy {
     }
 }
 
-private func deleteMessage(_ name: String) -> CheinCopy {
-    switch name {
-    case "林野": return C("删除「林野」后，报名时需要重新填写", "Delete “ Lin Ye”, you'll need to fill it in again when signing up")
-    case "周小满": return C("删除「周小满」后，报名时需要重新填写", "Delete “ Zhou Xiaoman”, you'll need to fill it in again when signing up")
-    default: return C("删除「\(name)」后，报名时需要重新填写", "Delete “ \(name)”, you'll need to fill it in again when signing up")
-    }
-}
-
 private struct AccountBusyBar: View {
     var destructive = false
 
@@ -672,6 +695,85 @@ private struct AccountBusyBar: View {
             .background(destructive ? CheinColor.destructive.opacity(AccountMetrics.dim) : CheinColor.primaryFill, in: Capsule())
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, AccountMetrics.tight)
+    }
+}
+
+/// Three-step danger confirm from proto danger-actions.js: ask, spin in place, then a result card.
+struct LaneDanger {
+    var title: CheinCopy
+    var line: CheinCopy?
+    var consequences: [CheinCopy]
+    var confirm: CheinCopy
+    var doneTitle: CheinCopy
+    var doneLine: CheinCopy?
+    /// Shown once. The next attempt (重试) runs `run`.
+    var failOnce: CheinCopy?
+    /// Nil when the action finished. A copy opens the failure card instead.
+    var run: @MainActor () async -> CheinCopy?
+
+    static func addressDelete(failOnce: CheinCopy? = nil, run: @escaping @MainActor () async -> CheinCopy?) -> LaneDanger {
+        LaneDanger(
+            title: C("删除这条参与人信息？", "Delete this participant?"),
+            line: C("姓名和手机号只用于报名联系与到场核验，删除只影响之后报名时选用。", "Name and phone are only used for sign-up contact and check-in; deleting only affects future sign-ups."),
+            consequences: [
+                C("此操作不可撤销，删除后需要重新填写参与人资料", "This can't be undone; you'll need to fill in the participant again"),
+                C("已经产生的报名不会因此取消，历史报名记录仍然有效", "Existing sign-ups are not cancelled; past sign-up records stay valid")
+            ],
+            confirm: C("删除参与人信息", "Delete participant"),
+            doneTitle: C("参与人信息已删除", "Participant deleted"),
+            doneLine: C("历史报名记录不受影响。", "Past sign-ups are not affected."),
+            failOnce: failOnce,
+            run: run
+        )
+    }
+
+    static func logout(failOnce: CheinCopy? = nil, run: @escaping @MainActor () async -> CheinCopy?) -> LaneDanger {
+        LaneDanger(
+            title: C("退出当前账号？", "Sign out of this account?"),
+            line: nil,
+            consequences: [
+                C("本机登录态清除，下次进入需要重新登录", "You'll be signed out on this device and need to sign in next time"),
+                C("已购通行证、订单和券都保留在账号里，不会丢", "Passes, orders and coupons stay in your account")
+            ],
+            confirm: C("退出登录", "Sign out"),
+            doneTitle: C("已退出", "Signed out"),
+            doneLine: nil,
+            failOnce: failOnce,
+            run: run
+        )
+    }
+
+    static func cancelDeletion(failOnce: CheinCopy? = nil, run: @escaping @MainActor () async -> CheinCopy?) -> LaneDanger {
+        LaneDanger(
+            title: C("撤销注销申请？", "Cancel account deletion request?"),
+            line: C("撤销后账号立即恢复正常使用。", "Your account goes back to normal right away."),
+            consequences: [
+                C("账号恢复正常，登录与购买不受影响", "Your account is back to normal; sign-in and purchases work as usual"),
+                C("之后需要注销可以再次申请", "You can apply to delete the account again later")
+            ],
+            confirm: C("撤销申请", "Cancel request"),
+            doneTitle: C("已撤销注销申请", "Deletion request withdrawn"),
+            doneLine: C("账号已恢复正常使用。", "Your account is back to normal."),
+            failOnce: failOnce,
+            run: run
+        )
+    }
+
+    static func clearChats(run: @escaping @MainActor () async -> CheinCopy?) -> LaneDanger {
+        LaneDanger(
+            title: C("清除我的对话记录？", "Clear my chat history?"),
+            line: C("会删除你与 AI 向导、店铺形象的全部对话记录，立即生效。", "Deletes all your chats with AI guides and shop personas, effective immediately."),
+            consequences: [
+                C("范围是你账号下所有 AI 对话(漫游向导和店铺形象)，不只是当前这一段", "Covers every AI chat on your account (roam guides and shop personas), not just this one"),
+                C("不影响你的漫游足迹、邮票、订单等其他数据", "Your roam footprints, stamps, orders and other data are not affected"),
+                C("此操作不可撤销，删除后无法恢复这些对话", "This can't be undone; deleted chats can't be recovered")
+            ],
+            confirm: C("清除对话记录", "Clear chat history"),
+            doneTitle: C("对话记录已清除", "Chat history cleared"),
+            doneLine: C("AI 对话记录已从你的账号删除，当前对话也已清空。", "AI chat history has been deleted from your account and the current chat cleared."),
+            failOnce: nil,
+            run: run
+        )
     }
 }
 
@@ -687,6 +789,7 @@ struct LaneCard: Identifiable {
         case sheet(AnyView)
         case menu(CheinCopy?, [LaneItem])
         case dialog(CheinCopy, CheinCopy?, CheinCopy, CheinCopy?, Bool, () -> Void)
+        case danger(LaneDanger)
     }
 
     let id = UUID()
@@ -757,6 +860,11 @@ final class LaneDeck: ObservableObject {
         cover = 1
         layers.append(LaneCard(kind: .dialog(title, message, confirm, cancel, destructive, action)))
     }
+
+    func danger(_ spec: LaneDanger) {
+        cover = 1
+        layers.append(LaneCard(kind: .danger(spec)))
+    }
 }
 
 struct LanePressStyle: ButtonStyle {
@@ -772,7 +880,9 @@ struct LaneChrome: ViewModifier {
     @EnvironmentObject private var deck: LaneDeck
     @EnvironmentObject private var hub: AccountHub
     @State private var swipe: CGFloat = 0
+    @State private var swipeOrigin: CGFloat = 0
     @State private var edge = false
+    @State private var snapArmed = false
 
     func body(content: Content) -> some View {
         let base = content
@@ -815,6 +925,8 @@ struct LaneChrome: ViewModifier {
                             action: action
                         )
                     }
+                case .danger(let spec):
+                    if !behind { LaneDangerPanel(spec: spec) }
                 }
             }
         }
@@ -827,22 +939,43 @@ struct LaneChrome: ViewModifier {
                 if !edge {
                     guard value.startLocation.x < 24, abs(value.translation.width) > abs(value.translation.height) else { return }
                     edge = true
+                    swipeOrigin = swipe
                 }
-                swipe = max(0, value.translation.width)
+                let raw = swipeOrigin + value.translation.width
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    swipe = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let width = max(value.startLocation.x + abs(value.translation.width), 1)
+                let inZone = raw > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    hub.pulse(.selection)
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 defer { edge = false }
                 guard edge else { return }
                 let width = max(value.startLocation.x + abs(value.translation.width), 1)
-                if value.predictedEndTranslation.width > width * 0.5 {
-                    withAnimation(CheinMotion.swipeBackFinish) {
+                let projected = swipeOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
+                if projected > width * 0.5 {
+                    let armed = snapArmed
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L15Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) {
                         swipe = width
                     } completion: {
                         swipe = 0
-                        hub.back()
+                        hub.back(haptic: !armed)
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { swipe = 0 }
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L15Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { swipe = 0 }
                 }
             }
     }
@@ -857,6 +990,10 @@ private struct LaneSheetPanel<Content: View>: View {
     @State private var material = false
     @State private var closing = false
     @State private var height: CGFloat = 1
+    @State private var tracking = false
+    @State private var dragOrigin: CGFloat = 0
+    @State private var snapArmed = false
+    @State private var closeToken = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -877,25 +1014,13 @@ private struct LaneSheetPanel<Content: View>: View {
             .opacity(material ? 1 : 0)
             .environment(\.laneDrag, LaneDragHooks(
                 changed: { value in
-                    guard !behind else { return }
-                    deck.drag = value
-                    deck.cover = max(0, 1 - max(0, deck.drag) / max(height, 1))
+                    track(value)
                 },
-                ended: { translation, predicted in
-                    guard !behind else { return }
-                    let limit = height * 0.5
-                    if predicted > limit || translation > limit {
-                        hub.pulse(.light)
-                        close()
-                    } else {
-                        withAnimation(CheinMotion.sheet) {
-                            deck.drag = 0
-                            deck.cover = 1
-                        }
-                    }
+                ended: { predicted, velocity in
+                    settle(predicted: predicted, velocity: velocity)
                 }
             ))
-            .environment(\.laneDismiss, close)
+            .environment(\.laneDismiss, { close() })
             .onChange(of: deck.closeToken) { _, _ in
                 if !behind { close() }
             }
@@ -935,36 +1060,70 @@ private struct LaneSheetPanel<Content: View>: View {
                 guard !behind else { return }
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    deck.drag = value.translation.height
-                    deck.cover = max(0, 1 - max(0, deck.drag) / max(height, 1))
-                }
+                withTransaction(transaction) { track(value.translation.height) }
             }
             .onEnded { value in
-                guard !behind else { return }
-                let limit = height * 0.5
-                if value.predictedEndTranslation.height > limit || value.translation.height > limit {
-                    hub.pulse(.light)
-                    close()
-                } else {
-                    withAnimation(CheinMotion.sheet) {
-                        deck.drag = 0
-                        deck.cover = 1
-                    }
-                }
+                settle(predicted: value.predictedEndTranslation.height, velocity: value.velocity.height)
             }
     }
 
-    private func close() {
-        guard !closing else { return }
+    private func track(_ translation: CGFloat) {
+        guard !behind else { return }
+        if tracking == false {
+            tracking = true
+            dragOrigin = deck.drag
+            if closing {
+                closeToken += 1
+                closing = false
+                shown = true
+                material = true
+            }
+        }
+        let raw = dragOrigin + translation
+        deck.drag = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+        deck.cover = max(0, 1 - max(0, deck.drag) / max(height, 1))
+        let inZone = raw > height * 0.5
+        if inZone, snapArmed == false {
+            snapArmed = true
+            hub.pulse(.light)
+        } else if inZone == false {
+            snapArmed = false
+        }
+    }
+
+    private func settle(predicted: CGFloat, velocity: CGFloat) {
+        guard !behind else { return }
+        let origin = tracking ? dragOrigin : deck.drag
+        tracking = false
+        let limit = height * 0.5
+        if origin + predicted > limit {
+            let armed = snapArmed
+            snapArmed = false
+            if armed == false { hub.pulse(.light) }
+            close(velocity: velocity)
+        } else {
+            snapArmed = false
+            let motion = velocity == 0 ? CheinMotion.sheet : L15Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+            withAnimation(motion) {
+                deck.drag = 0
+                deck.cover = 1
+            }
+        }
+    }
+
+    private func close(velocity: CGFloat = 0) {
+        closeToken += 1
+        let token = closeToken
         closing = true
         let uncovered = deck.layers.count <= 1
+        let motion = velocity == 0 ? CheinMotion.sheet : L15Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
         withAnimation(CheinMotion.glass) { material = false }
-        withAnimation(CheinMotion.sheet) {
+        withAnimation(motion) {
             shown = false
             deck.drag = 0
             if uncovered { deck.cover = 0 }
         } completion: {
+            guard token == closeToken else { return }
             deck.pop()
         }
     }
@@ -1004,7 +1163,7 @@ struct LaneSheetTitle: View {
                     withTransaction(transaction) { drag.changed(value.translation.height) }
                 }
                 .onEnded { value in
-                    drag.ended(value.translation.height, value.predictedEndTranslation.height)
+                    drag.ended(value.predictedEndTranslation.height, value.velocity.height)
                 }
         )
     }
@@ -1148,6 +1307,216 @@ private struct LaneDialogPanel: View {
         withAnimation(CheinMotion.pop) { shown = false } completion: {
             deck.pop()
             action?()
+        }
+    }
+}
+
+private struct LaneDangerPanel: View {
+    @EnvironmentObject private var deck: LaneDeck
+    @EnvironmentObject private var hub: AccountHub
+    let spec: LaneDanger
+    @State private var step = "ask"
+    @State private var failLine: CheinCopy?
+    @State private var problem: CheinCopy?
+    @State private var shown = false
+    @State private var material = false
+    @State private var closing = false
+    @State private var generation = 0
+
+    var body: some View {
+        Group {
+            if step == "done" {
+                doneCard
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, CheinSpace.side)
+            } else if step == "failed" {
+                failedCard
+            } else {
+                askCard
+            }
+        }
+        .padding(.horizontal, step == "done" ? CheinSpace.side : CheinSpace.sectionTop)
+        .scaleEffect(shown ? 1 : (step == "done" ? 0.96 : 1.08))
+        .opacity(material ? 1 : 0)
+        .animation(CheinMotion.pop, value: step)
+        .onAppear {
+            failLine = spec.failOnce
+            withAnimation(CheinMotion.glass) { material = true }
+            withAnimation(CheinMotion.pop) { shown = true }
+        }
+        .onDisappear { closing = true }
+        .onChange(of: deck.closeToken) { _, _ in
+            if step != "working" { dismiss() }
+        }
+    }
+
+    private var askCard: some View {
+        VStack(spacing: CheinSpace.side) {
+            Text(hub.text(spec.title))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let line = spec.line, !hub.text(line).isEmpty {
+                Text(hub.text(line))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                ForEach(spec.consequences.indices, id: \.self) { index in
+                    let line = spec.consequences[index]
+                    let warn = hub.text(line).contains("不可撤销") || line.zh.contains("不可撤销")
+                    HStack(alignment: .top, spacing: AccountMetrics.tight) {
+                        Circle()
+                            .fill(warn ? CheinColor.destructive : CheinColor.textSecondary)
+                            .frame(width: 6, height: 6)
+                            .padding(.top, AccountMetrics.stackGap)
+                        Text(hub.text(line))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(warn ? CheinColor.destructive : CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            HStack(spacing: CheinSpace.side) {
+                Button {
+                    dismiss()
+                } label: {
+                    Text(hub.text(C("取消", "Cancel")))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .opacity(step == "working" ? AccountMetrics.dim : 1)
+                }
+                .buttonStyle(LanePressStyle())
+                .disabled(step == "working")
+                Button(action: begin) {
+                    HStack(spacing: AccountMetrics.hair) {
+                        if step == "working" {
+                            AccountSpinner(color: Color.white, size: CheinRadius.m)
+                        }
+                        Text(hub.text(step == "working" ? C("处理中…", "Processing…") : spec.confirm))
+                            .font(.chein(.body, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .background(CheinColor.swipeDelete, in: Capsule())
+                }
+                .buttonStyle(LanePressStyle())
+                .disabled(step == "working")
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+    }
+
+    private var failedCard: some View {
+        VStack(spacing: CheinSpace.side) {
+            Text(hub.text(C("没能完成", "That didn't finish")))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let problem {
+                Text(hub.text(problem))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: CheinSpace.side) {
+                Button(action: begin) {
+                    Text(hub.text(C("重试", "Retry")))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .background(CheinColor.swipeDelete, in: Capsule())
+                }
+                .buttonStyle(LanePressStyle())
+                Button {
+                    dismiss()
+                } label: {
+                    Text(hub.text(C("先不弄了", "Leave it")))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(LanePressStyle())
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+    }
+
+    private var doneCard: some View {
+        VStack(spacing: AccountMetrics.tight) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.success)
+                .accessibilityHidden(true)
+            Text(hub.text(spec.doneTitle))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let doneLine = spec.doneLine, !hub.text(doneLine).isEmpty {
+                Text(hub.text(doneLine))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+    }
+
+    private func begin() {
+        guard step != "working" else { return }
+        step = "working"
+        generation += 1
+        let token = generation
+        Task { @MainActor in
+            let started = Date()
+            let failure: CheinCopy?
+            if let staged = failLine {
+                failure = staged
+                failLine = nil
+            } else {
+                failure = await spec.run()
+            }
+            let remain = AccountMetrics.busy - Date().timeIntervalSince(started)
+            if remain > 0 {
+                try? await Task.sleep(for: .seconds(remain))
+            }
+            guard token == generation, !closing else { return }
+            if let failure {
+                problem = failure
+                step = "failed"
+                hub.pulse(.error)
+                return
+            }
+            step = "done"
+            hub.pulse(.success)
+            try? await Task.sleep(for: .seconds(1.2))
+            guard token == generation, step == "done", !closing else { return }
+            dismiss()
+        }
+    }
+
+    private func dismiss() {
+        guard !closing else { return }
+        closing = true
+        let uncovered = deck.layers.count <= 1
+        withAnimation(CheinMotion.glass) { material = false }
+        withAnimation(CheinMotion.pop) { shown = false } completion: {
+            if uncovered { deck.cover = 0 }
+            deck.pop()
         }
     }
 }

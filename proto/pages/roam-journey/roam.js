@@ -218,52 +218,64 @@
   });
 
   /* ======================= roam-history (/subpackageRoam/history) ======================= */
-  const runCard = (s, i) => `${s.month ? `<span class="§month">${s.month}</span>` : ''}<div class="§rc" style="animation-delay:${i * 0.06}s" data-push="roam-record" data-params='{"ts":"${s.ts}"}' role="button" aria-label="${s.dateCard} ${esc(s.title)}，${s.km} km"><div class="§rcmap">${RJ.map({ route: s.route, walked: 1, labels: false, lit: RJ.litBy([s.route]), viewBox: '20 200 360 360' })}</div><div class="§rcb"><div class="between"><div class="row" style="gap:6px">${I('route', 16)}<b>${esc(s.title)}</b></div><span class="tiny faint">${s.dateCard}</span></div><div class="§rcst"><div><b>${s.km}</b><span>km</span></div><div><b>${s.shops}</b><span>探店</span></div><div><b>${s.time}</b><span>用时</span></div></div>${s.medals.length || s.stamps ? `<div class="row" style="margin-top:10px">${s.medals.map(() => `<span class="§hex gold">${I('star', 14)}</span>`).join('')}${s.stamps ? `<span class="chip">${s.stamps} 枚邮票</span>` : ''}</div>` : ''}</div></div>`;
+  /* Captured account (history__normal + scroll1): 0.1 km, 3 trips, no fog map, single-point thumbs. */
+  const HIST = [
+    { ts: 'h1', month: '2026年10月', title: '城市漫游', date: '10月29日 周四 · 下午', km: '0.0', shops: '0', time: '0:02' },
+    { ts: 'h2', title: '城市漫游', date: '10月22日 周四 · 下午', km: '0.1', shops: '0', time: '97:04' },
+    { ts: 'h3', month: '2026年8月', title: '城市漫游', date: '8月20日 周四 · 下午', km: '0.0', shops: '—', time: '0:00' },
+  ];
+  const histCard = (s, i) => `${s.month ? `<span class="§month">${esc(s.month)}</span>` : ''}<div class="§rc" style="animation-delay:${i * 0.06}s" data-push="roam-record" data-params='{"ts":"${s.ts}"}' role="button" aria-label="${esc(s.date)} ${esc(s.title)}，${s.km} km"><div class="§rcmap"><i class="§only"></i></div><div class="§rcb"><div class="between"><div class="row" style="gap:5px;min-width:0">${I('route', 18)}<b>${esc(s.title)}</b></div><span class="tiny faint">${esc(s.date)}</span></div><div class="§rcst"><div><b>${esc(s.km)}</b><span>km</span></div><div><b>${esc(s.shops)}</b><span>探店</span></div><div><b>${esc(s.time)}</b><span>用时</span></div></div></div></div>`;
   RJ.page({
     id: 'roam-history', title: '漫游记录', route: '/subpackageRoam/history/index',
-    states: ['normal', 'loading', 'error', 'partial', 'empty', 'in-progress', 'signed-out'],
-    refs: {},
+    states: ['normal', 'loading', 'error', 'partial', 'local', 'empty', 'in-progress', 'signed-out', 'more'],
+    refs: { normal: 'xcx/subpackageRoam-history__normal', error: 'xcx/subpackageRoam-history__error__sim' },
     render: ({ state }) => {
       const head = RJ.lt('漫游记录');
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后查看你的漫游记录' });
+      if (state === 'signed-out') return head + ui.empty({ icon: 'lock', title: '登录后查看', action: { label: '登录', on: { push: 'login' } } });
       if (state === 'error') return head + RJ.err('漫游记录加载失败');
-      if (state === 'loading') return head + `<div class="pad small muted" role="status">正在读取漫游记录…</div>${ui.skeleton('cards')}`;
-      const tools = `<div class="§tools"><button class="§tool" data-push="tools-anniversary">${I('calendar', 24)}那年今日</button><button class="§tool" data-push="tools-monthly-recap">${I('filter', 24)}月度回顾</button><button class="§tool" data-push="tools-export">${I('down', 24)}导出</button></div>`;
-      if (state === 'empty' || state === 'in-progress') return head + tools + (state === 'in-progress' ? RJ.empty('正在漫游中', '结束后收录', '回到地图', { push: 'roam-session' }, 'route') : RJ.empty('还没有漫游记录', '', '出发第一次漫游', { push: 'roam-start' }, 'route'));
-      const list = state === 'partial' ? RJ.sessions.slice(0, 2) : RJ.sessions;
+      if (state === 'loading') return head + `<div class="pad small muted" role="status" style="text-align:center;padding-top:48px">正在读取漫游记录…</div>`;
+      const dl = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14"/></svg>';
+      const tools = `<div class="§tools"><button class="§tool" data-push="tools-anniversary">${I('calendar', 16)}那年今日</button><button class="§tool" data-push="tools-monthly-recap">${I('filter', 16)}月度回顾</button><button class="§tool" data-push="tools-export">${dl}导出</button></div>`;
+      if (state === 'empty') return head + tools + xcxArt('还没有漫游记录') + `<div style="display:flex;justify-content:center;margin-top:12px"><button class="btn primary" data-back>出发第一次漫游</button></div>`;
+      if (state === 'in-progress') return head + tools + `<div class="xcx-err" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 24px;text-align:center"><span style="width:56px;height:56px;border-radius:50%;background:var(--raised);display:grid;place-items:center">${I('clock', 26)}</span><b>正在漫游中</b><p class="small muted" style="margin:0">结束后收录</p><button class="btn primary" data-back>回到地图</button></div>`;
       return `${head}
         ${state === 'partial' ? `<div class="§msg" role="button" data-state="normal" style="cursor:pointer">漫游记录读取失败，当前仅显示已读取记录。点此重试</div>` : ''}
-        <div class="§tot"><div class="§big">13.6<span class="§unit">km</span></div><div class="§totrow"><div><b>4</b><span>次漫游</span></div><div><b>10</b><span>家店</span></div><div><b>5:11</b><span>用时</span></div></div></div>
+        ${state === 'local' ? `<div class="§msg">本机补充记录暂时无法读取</div>` : ''}
+        <div class="§tot"><div class="§big" style="font-size:45px">0.1<span class="§unit">km</span></div><div class="§totrow"><div><b>3</b><span>次漫游</span></div><div><b>—</b><span>家店</span></div><div><b>97:07</b><span>用时</span></div></div></div>
         ${tools}
-        <div class="§fogmap" data-push="roam-map">${RJ.map({ lit: RJ.litBy(['live', 'c', 'a', 'b']), routes: [{ key: 'live', col: 'rgba(255,214,10,.8)' }, { key: 'c', col: 'rgba(255,214,10,.6)' }], labels: false, viewBox: '0 160 400 520' })}<div class="§legend"><span><i style="background:#FFC44D"></i>已点亮区域</span><span><i style="background:#555"></i>仍有迷雾</span></div></div>
-        ${list.map(runCard).join('')}
-        ${state === 'partial' ? '' : `<div class="§msg" style="background:rgba(255,255,255,.06);color:var(--ink2);cursor:pointer;justify-content:center" data-rjact="moreRuns">加载更多漫游记录</div>`}<div style="height:40px"></div>`;
+        ${HIST.map(histCard).join('')}
+        ${state === 'more' ? `<div class="§msg" style="background:rgba(255,255,255,.06);color:var(--ink2);cursor:pointer;justify-content:center" data-rjact="moreRuns">加载更多漫游记录</div>` : ''}<div style="height:40px"></div>`;
     },
   });
-  RJ.act('moreRuns', (t) => { t.textContent = '正在读取漫游记录…'; setTimeout(() => { t.insertAdjacentHTML('beforebegin', X(runCard({ ts: 's5', title: '武康路慢走', dateCard: '10月30日', km: '2.4', shops: 2, time: '0:58', medals: [], stamps: 1, route: 'd', month: '2026年10月' }, 0))); t.remove(); }, 700); });
+  RJ.act('moreRuns', (t) => { t.textContent = '正在读取漫游记录…'; setTimeout(() => { if (t.isConnected) t.remove(); }, 700); });
 
   /* ======================= roam-record (/subpackageRoam/session) ======================= */
   RJ.page({
     id: 'roam-record', title: '本次漫游', route: '/subpackageRoam/session/index',
-    states: ['normal', 'loading', 'error', 'missing-param', 'shared-loading', 'gone', 'share-open-error', 'share-drawing', 'share-no-track', 'share-private', 'share-nolink', 'share-fail', 'share-unmade', 'share-denied'],
-    refs: { 'missing-param': 'B09-session-notfound' },
+    states: ['normal', 'loading', 'error', 'missing-param', 'notfound', 'shared-loading', 'gone', 'no-track', 'server-fact', 'no-places', 'no-rewards', 'share-open-error', 'share-drawing', 'share-no-track', 'share-private', 'share-nolink', 'share-fail', 'share-unmade', 'share-denied'],
+    refs: { 'missing-param': 'xcx/subpackageRoam-session__notfound', notfound: 'xcx/subpackageRoam-session__notfound' },
     render: ({ state, params }) => {
       const s = RJ.sessions.find((x) => x.ts === params.ts) || RJ.sessions[0];
-      const head = RJ.lt('本次漫游', state === 'normal' ? s.dateFull + ' · ' + s.start : '');
+      const head = RJ.lt('本次漫游');
       if (state === 'loading') return head + `<div class="pad small muted" role="status">正在读取本次漫游</div><div class="pad gap12" style="margin-top:12px">${'<div class="sk" style="height:48px"></div>'.repeat(3)}</div>`;
       if (state === 'shared-loading') return head + `<div class="pad small muted" role="status">正在打开朋友分享的足迹</div>` + ui.skeleton('detail');
       if (state === 'error') return head + RJ.err('这次漫游无法打开');
       if (state === 'share-open-error') return head + RJ.err('这条足迹无法打开');
-      if (state === 'missing-param') return head + RJ.empty('找不到这次漫游', '', '返回漫游历史', { back: '' }, 'route');
+      if (state === 'missing-param' || state === 'notfound') return head + ui.empty({ icon: 'info', title: '找不到这次漫游', action: { label: '返回漫游历史', on: { back: '' } } });
       if (state === 'gone') return head + RJ.empty('这条足迹已不再公开', '', '去漫游看看', { tab: 'roam' }, 'lock');
+      const noRoute = state === 'no-track' || state === 'server-fact';
+      const medals = state === 'no-rewards' ? [] : s.medals;
+      const placeIds = state === 'no-places' ? [] : ['p1', 'p2', 'p3'].slice(0, Math.max(1, s.shops));
+      const mapBlock = noRoute
+        ? `<div class="pad small muted" style="min-height:120px;display:grid;place-items:center;text-align:center">${state === 'server-fact' ? '这台设备没有本次路线；仅显示平台记录的完成统计' : '这次没有记录到连续轨迹'}</div>`
+        : `<div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet' })}</div><div style="padding:12px 0 14px"><div class="§track"><div class="§fill" style="width:0"></div></div><div class="tiny muted" style="margin:8px 16px 0" data-h="rp"></div></div>`;
       return `${head}
-        <div class="§replay"><div class="§replayhd"><div><div class="tiny faint">本次路线</div><b>${s.dateFull}</b></div><button class="§pill" data-rjact="replay">回放路线 ${I('play', 14)}</button></div>
-          <div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet' })}</div>
-          <div style="padding:12px 0 14px"><div class="§track"><div class="§fill" style="width:100%"></div></div><div class="tiny muted" style="margin:8px 16px 0" data-h="rp">路线回放完成</div></div></div>
-        <div class="§kv" style="margin-top:12px">${[['总距离', s.km + ' km'], ['时长', s.time], ['探店', s.shops + ' 家'], ['到达', P.lang() === 'en' ? `${s.foot} ${s.foot === 1 ? 'place' : 'places'}` : s.foot + ' 处'], ['探索度', s.pct + '%']].map(([k, v]) => `<div class="§kvr"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}</div>
-        <div class="§sech">解锁奖励</div>${s.medals.length ? s.medals.map((m) => `<div class="§rwr" data-push="p3-badge-wall" style="cursor:pointer"><div class="§hex gold §hexl">${I('star', 26)}</div><div><b>${esc(m)}</b><span>成就</span></div></div>`).join('') : '<div class="pad small muted">这次没有解锁新奖励</div>'}
-        <div class="§sech">点亮地点</div>${['p1', 'p2', 'p3'].slice(0, Math.max(1, s.shops)).map((id) => { const p = RJ.poi(id); return `<div class="§rwr" data-push="poi-detail" data-params='{"id":"${id}"}' style="cursor:pointer"><div class="§hex §hexl">${I('pin', 24)}</div><div><b>${esc(p.name)}</b><span>${esc(p.kind)}</span></div></div>`; }).join('')}
-        <div class="pad" style="margin:24px 0 40px"><button class="btn primary" data-sheet="sharecard">分享足迹卡</button></div>`;
+        <div class="§replay"><div class="§replayhd"><div><div class="tiny faint">本次路线</div><b>${s.dateFull}</b></div>${noRoute ? '' : `<button class="§pill" data-rjact="replay">回放路线 ${I('play', 14)}</button>`}</div>
+          ${mapBlock}</div>
+        <div class="§kv" style="margin-top:12px">${[['总距离', s.km + ' km'], ['时长', s.time], ['探店', s.shops + ' 家'], ['到达', s.foot + ' 处'], ['探索度', s.pct + '%']].map(([k, v]) => `<div class="§kvr"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}</div>
+        <div class="§sech">解锁奖励</div>${medals.length ? medals.map((m) => `<div class="§rwr"><div class="§hex gold §hexl">${I('star', 26)}</div><div><b>${esc(m)}</b><span>成就</span></div></div>`).join('') : '<div class="pad small muted">这次没有解锁新奖励</div>'}
+        <div class="§sech">点亮地点</div>${placeIds.length ? placeIds.map((id) => { const p = RJ.poi(id); return `<div class="§rwr"><div class="§hex §hexl">${I('pin', 24)}</div><div><b>${esc(p.name)}</b><span>点亮</span></div></div>`; }).join('') : '<div class="pad small muted">这次没有点亮新地点</div>'}
+        ${state === 'server-fact' ? '' : '<div class="pad" style="margin:24px 0 40px"><button class="btn primary" data-sheet="sharecard">分享足迹卡</button></div>'}`;
     },
     sheets: {
       sharecard: (c) => {
@@ -300,12 +312,12 @@
   RJ.page({
     id: 'poi-detail', title: '据点详情', route: '/subpackageRoam/poi-detail/index',
     states: ['normal', 'loading', 'error', 'unavailable', 'missing-param', 'catalog', 'completed', 'pending', 'merchant-error', 'review-fail'],
-    refs: {},
-    nav: { right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
+    refs: { error: 'xcx/subpackageRoam-poi-detail__error' },
+    nav: ({ state }) => state === 'error' ? false : { right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
     render: ({ state, params }) => {
       const p = RJ.poi(params.id || 'p1');
       if (state === 'loading') return ui.skeleton('detail');
-      if (state === 'error') return RJ.err('节点无法打开', '重试');
+      if (state === 'error') return `<div style="position:absolute;inset:0;background:#000;z-index:5;display:flex;flex-direction:column"><div style="display:flex;align-items:center;justify-content:space-between;padding:58px 16px 8px"><span style="width:32px"></span><b style="font:700 17px var(--sysd)">节点详情</b><button class="glass-btn" data-back aria-label="关闭">${I('xmark', 16)}</button></div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px"><b style="font:700 17px var(--sysd)">节点无法打开</b><p class="small muted" style="margin:0;max-width:28ch">请求参数类型不匹配，参数[id]要求类型为：'Long'，但输入值为：'sh-shanyin-road'</p><button class="btn primary" data-busy data-busy-then='{"state":"error"}'>重试</button></div></div>`;
       if (state === 'unavailable') return RJ.empty('节点未开放或已下线', '', '返回地图', { back: '' }, 'lock');
       if (state === 'missing-param') return RJ.empty('找不到这个节点', '', '返回地图', { back: '' }, 'pin');
       const catalog = state === 'catalog', done = state === 'completed' || state === 'review-fail', pending = state === 'pending';
@@ -345,38 +357,70 @@
   });
 
   /* ======================= official-routes / official-route ======================= */
+  /* Captured list (subpackageRoam-official-routes__normal.jpg + scroll1).
+     Preset routes open official-route; platform topics open the topic page.
+     外滩夜线 is id 1, the route the detail screenshot loaded. */
+  const XCX_ROUTES = [
+    { id: 'xmas', kind: 'topic', name: '圣诞寻树', meta: '10 座城 · 88 棵圣诞树 · 一个狄更斯的圣诞故事', cover: 'assets/xcx/route-xmas.jpg' },
+    { id: '1', kind: 'preset', name: '外滩夜线', meta: '上海 · 2.4 公里 · 2 小时', cover: '', nodes: [
+      { order: 1, name: '外滩观景台', address: '上海市黄浦区中山东一路', stay: '30 分钟' },
+      { order: 2, name: '外白渡桥', address: '上海市黄浦区中山东一路北端', stay: '25 分钟' },
+      { order: 3, name: '东方明珠对岸', address: '上海市黄浦区中山东二路', stay: '30 分钟' },
+      { order: 4, name: '十六铺码头', address: '上海市黄浦区中山东二路501号', stay: '35 分钟' },
+    ] },
+    { id: 'wukang', kind: 'preset', name: '武康路文艺线', meta: '上海 · 1.8 公里 · 1 小时 30 分', cover: '' },
+    { id: 'yuyuan', kind: 'preset', name: '豫园老城线', meta: '上海 · 1.5 公里 · 1 小时 20 分', cover: '' },
+    { id: 'winter', kind: 'topic', name: '末日寒冬', meta: '上海', cover: 'assets/xcx/route-winter.jpg' },
+    { id: 'grad', kind: 'topic', name: '毕业清仓', meta: '厦门', cover: 'assets/xcx/route-grad.jpg' },
+    { id: 'band', kind: 'topic', name: '乐队重聚', meta: '西安', cover: 'assets/xcx/route-band.jpg' },
+    { id: 'cat', kind: 'topic', name: '一猫三主', meta: '上海', cover: 'assets/xcx/route-cat.jpg' },
+    { id: 'mask', kind: 'topic', name: '冒牌货', meta: '上海', cover: 'assets/xcx/route-mask.jpg' },
+  ];
+  const xcxArt = (title) => `<div class="xcx-art"><div class="fig"><i></i><img src="assets/xcx/empty_state_figure.svg" alt=""></div><b>${esc(title)}</b></div>`;
+  const feedSkel = (n) => `<div class="xcx-feedsk" role="status" aria-label="正在读取">${Array.from({ length: n }, () => '<div class="c"><i></i><div class="t"><b></b><b></b><b class="s"></b><span><em></em><em class="z"></em></span></div></div>').join('')}</div>`;
+  if (!document.getElementById('xcx-art-css')) {
+    const st = document.createElement('style');
+    st.id = 'xcx-art-css';
+    st.textContent = '.xcx-art{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px 8px}.xcx-art .fig{position:relative;width:168px;height:150px}.xcx-art .fig i{position:absolute;inset:8px 6px 0;background:url(assets/xcx/empty_state_bg.svg) center/contain no-repeat}.xcx-art .fig img{position:relative;width:100%;height:100%;object-fit:contain}.xcx-art b{margin-top:18px;font:600 15px var(--sys)}.xcx-feedsk{display:flex;flex-direction:column;gap:16px;padding:4px 16px 16px}.xcx-feedsk .c{border-radius:16px;overflow:hidden;background:#1c1c1e}.xcx-feedsk i{display:block;height:171px;background:#141416}.xcx-feedsk .t{padding:16px}.xcx-feedsk b{display:block;height:12px;border-radius:6px;background:#2e2e32;margin-top:8px}.xcx-feedsk b:first-child{width:70%;margin-top:0}.xcx-feedsk b.s{width:85%}.xcx-feedsk span{display:flex;gap:8px;margin-top:14px}.xcx-feedsk em{display:block;width:60px;height:22px;border-radius:99px;background:#2e2e32}.xcx-feedsk em.z{width:44px}.screen[data-page="official-routes"] .§orl{border-radius:16px}.screen[data-page="official-routes"] .§orl img{height:171px;aspect-ratio:auto}.screen[data-page="official-routes"] .§orlb b{font-weight:600;font-size:16px}.screen[data-page="official-route"] .§no{border-color:var(--ink);color:var(--ink);width:30px;height:30px}.screen[data-page="official-route"] .§node b{font:600 15px var(--sys)}.screen[data-page="official-route"] .xcx-sec{font:600 15px var(--sys);color:var(--ink2);margin:0 16px}';
+    document.head.appendChild(st);
+  }
   RJ.page({
     id: 'official-routes', title: '官方线路', route: '/subpackageRoam/official-routes/index',
     states: ['normal', 'loading', 'error', 'empty'],
-    refs: { normal: 'B90-official-routes-content' },
+    refs: { normal: 'xcx/subpackageRoam-official-routes__normal', empty: 'xcx/subpackageRoam-official-routes__empty__sim', error: 'xcx/subpackageRoam-official-routes__error__sim', loading: 'xcx/subpackageRoam-official-routes__loading__sim' },
     render: ({ state }) => {
       const head = RJ.lt('官方线路');
-      if (state === 'loading') return head + ui.skeleton('cards');
+      if (state === 'loading') return head + feedSkel(3);
       if (state === 'error') return head + RJ.err('线路加载失败');
-      if (state === 'empty') return head + RJ.empty('还没有上架的官方线路');
-      return `${head}<div class="§orl §xm" data-push="journey-xmas" role="button" aria-label="圣诞寻树"><div class="cv" style="background:url(assets/fe-night.jpg) center/cover;position:relative"><div class="§snow">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${4 + (i % 5)}s;animation-delay:-${i * 0.7}s"></i>`).join('')}</div></div><div class="§orlb"><b>圣诞寻树</b><span>10 座城 · 88 棵圣诞树 · 一个狄更斯的圣诞故事</span></div></div>
-        ${RJ.officialRoutes.map((r, i) => `<div class="§orl" style="animation-delay:${(i + 1) * 0.06}s" data-push="official-route" data-params='{"id":"${r.id}"}' role="button" aria-label="查看线路 ${esc(r.name)}">${i ? `<img src="${r.cover}" alt="">` : ''}<div class="§orlb"><b>${esc(r.name)}</b><span>${r.city} · ${r.km} km · ${RJ.hm(r.mins)}</span></div></div>`).join('')}`;
+      if (state === 'empty') return head + xcxArt('还没有上架的官方线路');
+      return `${head}${XCX_ROUTES.map((r, i) => {
+        const go = r.kind === 'topic'
+          ? `data-push="topic-detail" data-params='{"id":"${r.id}"}'`
+          : `data-push="official-route" data-params='{"id":"${r.id}"}'`;
+        return `<div class="§orl" style="animation-delay:${i * 0.06}s" ${go} role="button" aria-label="查看线路 ${esc(r.name)}">${r.cover ? `<img src="${r.cover}" alt="">` : ''}<div class="§orlb"><b>${esc(r.name)}</b><span>${esc(r.meta)}</span></div></div>`;
+      }).join('')}`;
     },
   });
   RJ.page({
     id: 'official-route', title: '线路详情', route: '/subpackageRoam/official-route/index',
     states: ['normal', 'loading', 'error', 'notfound', 'no-nodes'],
-    refs: { normal: 'B91-official-route-content' },
-    nav: { right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '分享', sheet: 'share' }, { t: '复制线路名', toast: '已复制' }] } } }] },
+    refs: { normal: 'xcx/subpackageRoam-official-route__normal', loading: 'xcx/subpackageRoam-official-route__loading__sim', error: 'xcx/subpackageRoam-official-route__error__sim', notfound: 'xcx/subpackageRoam-official-route__notfound__sim' },
     render: ({ state, params }) => {
-      const r = RJ.officialRoutes.find((x) => x.id === params.id) || RJ.officialRoutes[0];
-      if (state === 'loading') return RJ.lt('线路详情') + ui.skeleton('cards');
-      if (state === 'error') return RJ.lt('线路详情') + RJ.err('线路加载失败');
-      if (state === 'notfound') return RJ.lt('线路详情') + RJ.empty('这条线路不存在或已下架');
-      const nodes = state === 'no-nodes' ? [] : r.nodes;
-      return `${RJ.lt(r.name, r.city + ' · ' + r.km + ' km')}
-        <div style="margin:0 16px 16px;height:180px;border-radius:16px;overflow:hidden;background:#2b2f36">${RJ.map({ route: 'live', walked: 1, lit: RJ.litBy(['live']), pins: ['p1', 'p2', 'p3', 'p4'], pinSheet: 'rjpoi', viewBox: '40 240 320 440', labels: false })}</div>
-        <div style="font:600 15px var(--sys);color:var(--ink2);margin:0 20px 10px">节点（${nodes.length}）</div>
-        ${nodes.length ? nodes.map((n, i) => `<div class="§node${n.lat !== null ? ' loc' : ''}"${n.lat !== null ? ` data-rjact="sheet" data-name="node" data-arg="${i}"` : ''} role="button" aria-label="第${i + 1}站 ${esc(n.name)}${n.lat !== null ? '，点击查看位置' : ''}"><span class="§no">${i + 1}</span><div><b>${esc(n.name)}</b><div class="tiny muted">${esc(n.address)}</div><div class="tiny muted">参考停留 ${n.stay}</div></div>${n.img ? `<img src="${n.img}" alt="">` : ''}</div>`).join('') : '<div class="pad small muted">这条线路还没有节点</div>'}
-        <div class="spacer"></div><div class="cta"><button class="btn primary" data-push="roam-start" data-params='{"id":"${r.id}"}'>沿这条线路漫游</button></div>`;
-    },
-    sheets: {
-      node: () => { const r = RJ.officialRoutes[0]; const n = r.nodes[+RJ.arg] || r.nodes[0]; return `<h4>第${+RJ.arg + 1}站 · ${esc(n.name)}</h4><div style="height:180px;margin:0 16px 12px;border-radius:16px;overflow:hidden;background:#2b2f36">${RJ.map({ pins: ['p2'], labels: true, viewBox: '200 380 200 220', pinSheet: 'rjpoi' })}</div><div class="pad gap12"><div class="small muted">${esc(n.address)} · 参考停留 ${n.stay}</div><button class="btn primary" data-asheet='{"title":"导航到${esc(n.name)}","items":[{"t":"开始导航","gp":"tn-open","tn":"roam"},{"t":"苹果地图","toast":"打开苹果地图"},{"t":"高德地图","toast":"打开高德地图"}]}'>导航</button></div>`; },
+      const id = (params && params.id) || '';
+      const preset = XCX_ROUTES.find((x) => x.kind === 'preset' && x.id === id);
+      const captured = XCX_ROUTES.find((x) => x.id === '1');
+      /* error / loading / notfound shots were setData on the already open 外滩夜线 page, so the title stays. */
+      const coldMiss = id && !preset;
+      const shown = coldMiss ? null : (preset || captured);
+      const head = RJ.lt(shown ? shown.name : '线路详情', shown ? shown.meta : '');
+      if (state === 'loading') return head + feedSkel(2);
+      if (state === 'error') return head + RJ.err('线路加载失败');
+      if (state === 'notfound' || (state === 'normal' && coldMiss)) return head + xcxArt('这条线路不存在或已下架');
+      const nodes = state === 'no-nodes' || !shown.nodes ? [] : shown.nodes;
+      const cover = shown.cover ? `<img src="${shown.cover}" alt="" style="width:calc(100% - 32px);height:171px;object-fit:cover;border-radius:16px;margin:0 16px;display:block">` : '';
+      return `${head}${cover}
+        <div class="xcx-sec">节点（${nodes.length}）</div>
+        ${nodes.length ? nodes.map((n) => `<div class="§node"><span class="§no">${n.order}</span><div><b>${esc(n.name)}</b>${n.address ? `<div class="tiny muted">${esc(n.address)}</div>` : ''}<div class="tiny muted">参考停留 ${esc(n.stay)}</div></div></div>`).join('') : xcxArt('这条线路还没有节点')}`;
     },
   });
 
@@ -384,28 +428,27 @@
   const qr = (seed) => { let h = seed * 9301 + 49297; const cells = []; for (let i = 0; i < 625; i++) { const x = i % 25, y = (i / 25) | 0; const finder = (a, b) => x >= a && x < a + 7 && y >= b && y < b + 7; let on; if (finder(0, 0) || finder(18, 0) || finder(0, 18)) { const fx = x >= 18 ? x - 18 : x, fy = y >= 18 ? y - 18 : y; on = fx === 0 || fx === 6 || fy === 0 || fy === 6 || (fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4); } else { h = (h * 9301 + 49297) % 233280; on = h / 233280 > 0.52; } cells.push(`<i${on ? ' class="b"' : ''}></i>`); } return cells.join(''); };
   RJ.page({
     id: 'citynode-code', title: '核销码', route: '/subpackageRoam/citynode-code/index',
-    states: ['normal', 'loading', 'error', 'missing-param', 'signed-out'],
-    refs: { 'missing-param': 'B10-citynode-code-missing' },
+    states: ['normal', 'loading', 'error', 'error-issue', 'error-qr', 'error-ttl', 'missing-param', 'signed-out'],
+    refs: { 'missing-param': 'xcx/subpackageRoam-citynode-code__missing', loading: 'xcx/subpackageRoam-citynode-code__loading__sim' },
     nav: ({ state }) => (state === 'missing-param' || state === 'signed-out') ? { title: '' } : { title: '', left: '<span></span>' },
-    render: ({ state, params }) => {
-      if (state === 'signed-out') return ui.signedOut({ detail: '登录后出示核销码领券' });
-      if (state === 'missing-param') return RJ.empty('这个核销码打不开', '', '返回', { back: '' }, 'qr');
-      const name = RJ.poi(params.poiId || 'p1').name;
-      if (state === 'error') return `<div class="§qrcard" style="background:var(--elev);color:var(--ink)"><button class="§qrx" data-back aria-label="关闭">${I('xmark', 14)}</button><div style="margin:20px 0 10px">${I('tray', 60)}</div><b>出码失败</b><div class="small muted" style="margin:6px 0 16px">网络开小差了</div><button class="btn primary" style="height:44px" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+    render: ({ state }) => {
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '' });
+      if (state === 'missing-param') return RJ.empty('链接已失效', '', '返回', { back: '' }, 'info');
+      const errText = { error: '网络异常，请稍后重试', 'error-issue': '暂时无法生成核销码，请稍后重试', 'error-qr': '核销码二维码没能生成，请重试', 'error-ttl': '核销码有效期未确认，请重新生成' }[state];
+      if (errText) return `<div class="§qrcard" style="background:var(--elev);color:var(--ink)"><button class="§qrx" data-back aria-label="关闭">${I('xmark', 14)}</button><div style="margin:20px 0 10px">${I('tray', 60)}</div><b>${esc(errText)}</b><button class="btn primary" style="height:44px;margin-top:16px" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
       const loading = state === 'loading';
-      return `<div class="§qrcard"><button class="§qrx" data-back aria-label="关闭">${I('xmark', 14)}</button><b style="font:700 20px var(--sysd)">${esc(name)}</b>
-        <div class="§qr" data-h="qr">${loading ? '<div style="grid-column:1/-1;display:grid;place-items:center;background:#f2f2f2;border-radius:12px"><span class="btn busy" style="background:none;color:#888"></span></div>' : qr(7) + `<span class="§qrlogo">${I('logo', 24)}</span>`}</div>
-        <div class="tiny" style="color:#888" data-h="cd">${loading ? '正在出码…' : '30s 后自动刷新'}</div><div class="tiny" style="color:#555;margin-top:4px;font-family:var(--mono)" data-h="code">${loading ? '' : 'CY 7012 8834'}</div></div>
-        <div style="text-align:center;margin-top:14px;color:rgba(255,255,255,.72);font-size:13px">出示给商家扫码领券</div>
-        <div class="pad" style="margin-top:28px"><button class="btn secondary" data-busy data-busy-then='{"toast":"已刷新核销码"}' data-rjact="qrNow">立即刷新</button></div>`;
+      return `<div class="§qrcard"><button class="§qrx" data-back aria-label="关闭">${I('xmark', 14)}</button>
+        <div class="§qr" data-h="qr" aria-label="${loading ? '二维码加载中' : '核销码'}">${loading ? '<div style="grid-column:1/-1;display:grid;place-items:center;background:#f2f2f2;border-radius:12px"><span class="btn busy" style="background:none;color:#888"></span></div>' : qr(7) + `<span class="§qrlogo">${I('logo', 24)}</span>`}</div>
+        ${loading ? '' : '<div class="tiny" style="color:#888" data-h="cd">30s 后自动刷新</div>'}</div>
+        <div style="text-align:center;margin-top:14px;color:rgba(255,255,255,.72);font-size:13px">出示给商家扫码领券</div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state !== 'normal') return;
       let n = 30, seed = 7;
       const iv = setInterval(() => {
         if (!RJ.alive(root)) { clearInterval(iv); return; }
-        n -= 1; if (n <= 0) { n = 30; seed += 1; root.querySelector('[data-h="qr"]').innerHTML = X(qr(seed) + `<span class="§qrlogo">${I('logo', 24)}</span>`); root.querySelector('[data-h="code"]').textContent = 'CY 70' + (10 + seed) + ' ' + (8834 + seed * 7); }
-        root.querySelector('[data-h="cd"]').textContent = n + 's 后自动刷新';
+        n -= 1; if (n <= 0) { n = 30; seed += 1; root.querySelector('[data-h="qr"]').innerHTML = X(qr(seed) + `<span class="§qrlogo">${I('logo', 24)}</span>`); }
+        const cd = root.querySelector('[data-h="cd"]'); if (cd) cd.textContent = n + 's 后自动刷新';
       }, 1000);
       RJ.qrReset = () => { n = 31; seed += 1; root.querySelector('[data-h="qr"]').innerHTML = X(qr(seed) + `<span class="§qrlogo">${I('logo', 24)}</span>`); };
     },
@@ -413,34 +456,36 @@
   RJ.act('qrNow', () => { if (RJ.qrReset) RJ.qrReset(); });
 
   /* ======================= city-stamp (/subpackageRoam/citystamp) ======================= */
-  const sgNav = () => `<div class="§sgnav"><button class="glass-btn" data-back aria-label="返回">${I('back', 20)}</button><div class="t"><b>今日城市签</b><span>12.11 · 芙城公园 · 老门柱</span></div><span style="width:44px"></span></div>`;
+  const sgNav = () => `<div class="§sgnav"><button class="glass-btn" data-back aria-label="返回">${I('back', 20)}</button><div class="t"><b>今日城市签</b><span>12.17 · 山阴路</span></div><span style="width:44px"></span></div>`;
   RJ.page({
     id: 'city-stamp', title: '今日城市签', route: '/subpackageRoam/citystamp/index',
-    states: ['cam', 'normal', 'sending', 'print', 'print-empty', 'cam-denied', 'album-denied', 'mail-fail', 'save-miss', 'exchange-fail', 'print-guard', 'print-noimg'],
-    refs: { normal: 'B65b-citystamp-write', sending: 'B65b-citystamp-write', print: 'B65c-citystamp-print' },
+    states: ['cam', 'cam-denied', 'cam-fail', 'cam-full', 'normal', 'sending', 'print', 'print-empty', 'album-denied', 'mail-fail', 'save-miss', 'exchange-fail', 'print-guard', 'print-noimg'],
+    refs: { normal: 'xcx/subpackageRoam-citystamp__write__sim', print: 'xcx/subpackageRoam-citystamp__print__sim', cam: 'xcx/subpackageRoam-citystamp__cam', 'print-empty': 'xcx/subpackageRoam-citystamp__print-empty__sim' },
     nav: false,
     render: ({ state }) => {
-      if (state === 'cam' || state === 'cam-denied') return `<div class="§sg">${RJ.map({ lit: RJ.litBy(['live']), labels: false, pins: ['p3'] })}</div>
-        <div class="§cam" style="background-image:url(${RJ.covers[2]})">${state === 'cam-denied' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>需要相机权限</b><span class="small muted">在设置里允许城瘾使用相机，才能拍城市签</span><button class="btn primary small" data-dialog='{"title":"打开设置？","ok":"去设置","then":{"state":"cam"}}'>去设置里开启</button></div>` : '<div class="live"></div><div class="§hint">对准你到达的地方 · 1:1</div><div class="flash" data-h="flash"></div>'}</div>
-        <button class="glass-btn §camx" data-back aria-label="关闭">${I('xmark', 18)}</button>
-        ${state === 'cam' ? `<button class="§campad" style="left:40px" data-toast="全屏取景" aria-label="全屏">${I('phone', 18)}</button><button class="§shutter" data-rjact="shutter" aria-label="拍照"></button><button class="§campad" style="right:40px" data-toast="已翻转镜头" aria-label="翻转">${I('camera', 18)}</button>` : ''}`;
+      if (state === 'cam' || state === 'cam-denied' || state === 'cam-fail' || state === 'cam-full') {
+        const camErr = state === 'cam-denied' ? '相机没授权，去设置里打开' : state === 'cam-fail' ? '相机无法打开，去设置里检查权限' : '正在打开相机';
+        return `<div class="§sg">${RJ.map({ lit: RJ.litBy(['live']), labels: false, pins: ['p3'] })}</div>
+        <div class="xcxn-cam${state === 'cam-full' ? ' full' : ''}" style="top:140px"><div class="off">${camErr}</div><button class="x" data-back aria-label="关闭取景框">${I('xmark', 14)}</button><button class="fs" data-state="${state === 'cam-full' ? 'cam' : 'cam-full'}" aria-label="${state === 'cam-full' ? '退出全屏' : '全屏放大'}">${I(state === 'cam-full' ? 'down' : 'plus', 16)}</button><button class="fl" aria-label="翻转镜头">${I('camera', 16)}</button><button class="shutter" data-state="normal" aria-label="拍照"></button></div>`;
+      }
       if (state === 'normal' || state === 'sending' || state === 'mail-fail') return `<div class="§sg">${state === 'mail-fail' ? '<div class="banner err" style="margin:8px 16px">图没传上去，回去重试一次</div>' : ''}${sgNav()}
-        <div class="§note${state === 'sending' ? ' sent' : ''}" data-h="note"><div class="§noteh"><div><b>给下一个来这里的人留一句</b><small data-h="cnt">10/30</small></div><span class="§shot has" data-push="city-stamp" data-pstate="cam" aria-label="重拍"><img src="${RJ.covers[2]}" alt=""></span></div>
-          <textarea maxlength="30" placeholder="比如：巷口那家豆浆七点才开，别去早了" aria-label="留一句给下一个人">巷口那家豆浆七点才开</textarea><div class="§notem"><span>芙城公园 · 老门柱</span><span>21:12</span></div></div>
-        <div class="§box" data-h="box"><img src="${RJ.A('mailbox.png')}" alt="信箱"></div>
+        <div class="§note${state === 'sending' ? ' sent' : ''}" data-h="note"><div class="§noteh"><div><b>给下一个来这里的人留一句</b><small data-h="cnt">5/30</small></div><span class="§shot has" data-push="city-stamp" data-pstate="cam" aria-label="重拍"><img src="assets/xcx/stamp-route.svg" alt=""></span></div>
+          <textarea maxlength="30" placeholder="比如：巷口那家豆浆七点才开，别去早了" aria-label="留一句给下一个人">山阴路的风</textarea><div class="§notem"><span>山阴路</span><span>18:27</span></div></div>
+        <div class="§box" data-h="box" hidden></div>
         <div class="§sghint" data-h="hint">${state === 'sending' ? '投进去了' : '把它拖进信箱，或点下面'}</div>
         <div class="§sgfoot"><button class="btn primary${state === 'sending' ? ' busy' : ''}" data-rjact="mail">${state === 'sending' ? '换 TA 那张…' : '投进信箱'}</button></div></div>`;
       if (state === 'print-empty') return `<div class="§sg">${sgNav()}<div class="§printer"></div><div class="§center" style="margin-top:60px"><b style="font:700 20px var(--sysd)">还没有可以换的票</b><p class="muted small">你留的那句已经投进去了，等下一个人来换。</p></div><div class="§sgfoot"><button class="btn primary" data-back>收下，出发</button></div></div>`;
       const bars = Array.from({ length: 46 }, (_, i) => `<i style="width:${1 + ((i * 7) % 3)}px;margin-right:${1 + ((i * 5) % 3)}px"></i>`).join('');
       const slip = state === 'save-miss' ? '没存上，回去重试一次' : state === 'exchange-fail' ? '换的时候断了，回去重试一次' : '';
       const saveBtn = state === 'print-noimg' ? '<button class="link" data-toast="这张没有图可存">保存到相册</button>' : '<button class="link" data-busy data-busy-then=\'{"toast":"已保存到相册"}\'>保存到相册</button>';
-      const take = state === 'print-guard' ? '<button class="btn primary" data-toast="先刮开 TA 留的那句">收下，出发</button>' : '<button class="btn primary" data-h="done" disabled data-rjact="takeIt">收下，出发</button>';
+      const shown = state === 'print';
+      const take = state === 'print-guard' ? '<button class="btn primary" data-toast="先刮开 TA 留的那句">收下，出发</button>' : shown ? '<button class="btn primary" data-rjact="takeIt">收下，出发</button>' : '<button class="btn primary" data-h="done" disabled data-rjact="takeIt">收下，出发</button>';
       return `<div class="§sg" style="overflow-y:auto">${slip ? `<div class="banner err" style="margin:8px 16px">${slip}</div>` : ''}${sgNav()}<div class="§printer"></div>
-        <div class="§paperwrap"><div class="§paper" data-h="paper"><div class="between" style="align-items:flex-start"><div><div class="§slk">出发</div><b style="font-size:15px">芙城公园 · 老门柱</b><div class="§slk">21:12</div></div><div style="text-align:right"><div class="§slk">签号</div><div class="§slbig">NO. 0012</div></div></div><div class="§slhr"></div>
-          <div class="row" style="gap:40px"><div><div class="§slk">留签人</div><b class="small">这一站的某个人</b></div><div><div class="§slk">留于</div><b class="small">12.09 18:40</b></div></div><div class="§slhr"></div>
-          <img src="${RJ.covers[5]}" alt="" style="width:100%;height:150px;object-fit:cover;display:block"><div class="§slhr"></div><div class="§slk" style="margin-bottom:6px">留给你的一句</div>
-          <div class="§poem"><span>雨天走后门，屋檐能躲雨</span><canvas data-h="scratch" aria-label="刮开 TA 留给你的那句"></canvas></div><div class="§slhr"></div><div class="§bars">${bars}</div></div></div>
-        <div style="text-align:center;font-size:12px;color:var(--ink2);margin:10px 0" data-h="hint">刮开 TA 留给你的那句</div>
+        <div class="§paperwrap"><div class="§paper" data-h="paper"><div class="between" style="align-items:flex-start"><div><div class="§slk">出发</div><b style="font-size:18px">山阴路</b><div class="§slk">18:27</div></div><div style="text-align:right"><div class="§slk">签号</div><div class="§slbig">NO. 0007</div></div></div><div class="§slhr"></div>
+          <div class="row" style="gap:40px"><div><div class="§slk">留签人</div><b class="small">这一站的某个人</b></div><div><div class="§slk">留于</div><b class="small">12.17 18:20</b></div></div><div class="§slhr"></div>
+          <img src="assets/xcx/stamp-route.svg" alt="" style="width:100%;height:140px;object-fit:cover;display:block;border-radius:4px"><div class="§slhr"></div><div class="§slk" style="margin-bottom:6px">留给你的一句</div>
+          <div class="§poem"><span>山阴路的风</span>${shown ? '' : '<canvas data-h="scratch" aria-label="刮开 TA 留给你的那句"></canvas>'}</div><div class="§slhr"></div><div class="§bars">${bars}</div></div></div>
+        <div style="text-align:center;font-size:12px;color:var(--ink2);margin:10px 0" data-h="hint">${shown ? '把它拖进信箱，或点下面' : '刮开 TA 留给你的那句'}</div>
         <div class="pad gap8" style="align-items:center;padding-bottom:30px">${saveBtn}${take}</div></div>`;
     },
     bind: (root, ctx) => {
@@ -459,7 +504,9 @@
       if (s === 'print' || s === 'album-denied' || s === 'save-miss' || s === 'exchange-fail' || s === 'print-noimg') {
         const paper = root.querySelector('[data-h="paper"]');
         setTimeout(() => paper.classList.add('out'), 150);
-        const cv = root.querySelector('[data-h="scratch"]'), btn = root.querySelector('[data-h="done"]'), hint = root.querySelector('[data-h="hint"]');
+        const cv = root.querySelector('[data-h="scratch"]');
+        if (!cv) return;
+        const btn = root.querySelector('[data-h="done"]'), hint = root.querySelector('[data-h="hint"]');
         const setup = () => {
           const r = cv.getBoundingClientRect(); if (!r.width) { setTimeout(setup, 200); return; }
           cv.width = r.width; cv.height = r.height; const g = cv.getContext('2d');
@@ -482,36 +529,164 @@
   RJ.act('takeIt', () => { P.toast('城市签已收进集邮册'); P.nav.pop(); });
 
   /* ======================= roam-nearby (/subpackageRoam/nearby) ======================= */
-  const TEAMS = [
-    { id: 'tm1', name: '外滩夜行 · 三缺一', sub: '今晚 19:30 · 外滩源出发 · 3/4 人', at: RJ.geo.V[4][3], faces: 3 },
-    { id: 'tm2', name: '苏州河胶片小队', sub: '周六 14:00 · 四行仓库 · 2/5 人', at: RJ.geo.V[2][2], faces: 2 },
+  const NB = [
+    { kind: 'team', id: 'tm1', name: '外滩夜行', sub: '城市定向 · 外滩源集合 · 距你 800 m', badge: '3/4', tone: 'team', img: RJ.covers[0], round: false, members: '队长 玩家 · 已组 3 人 · 还差 1 人满员', faces: 3 },
+    { kind: 'team', id: 'tm2', name: '苏州河胶片小队', sub: '自由探索 · 四行仓库附近 · 距你 1.2 km', badge: '2/5', tone: 'team', img: RJ.covers[1], round: false, members: '队长 玩家 · 已组 2 人 · 还差 3 人满员', faces: 2 },
+    { kind: 'poi', id: 'shanyin', name: '山阴路', sub: '上海市虹口区山阴路', badge: '里弄建筑', tone: 'place', img: RJ.covers[2], round: true, chip: '里弄建筑', letter: '里', color: '#34C759', address: '上海市虹口区山阴路', desc: '看里弄与老公寓的门窗细节，把阅读上海的起点放在居民日常里。', tags: '里弄建筑 · 街巷漫步', sources: ['https://touch.shio.gov.cn/jsp/whjljd_detail.jsp?id=89', 'https://www.shhk.gov.cn/qyfwy/030002/030002002/030002002002/20181206/7cc9807d-1b83-42ec-8803-c81449ed54c5.html'] },
   ];
+  if (!document.getElementById('xcx-nearby-css')) {
+    const st = document.createElement('style');
+    st.id = 'xcx-nearby-css';
+    st.textContent = `
+.xcxn{position:absolute;inset:0;overflow:hidden;color:#fff;background:#0c1014}
+.xcxn-back{position:absolute;z-index:40;left:12px;top:62px;width:36px;height:36px;border:0;border-radius:50%;background:#000;color:#fff;display:grid;place-items:center}
+.xcxn-top{position:absolute;z-index:20;left:12px;right:12px;top:108px;display:flex;align-items:center;gap:8px}
+.xcxn-top.is-hide{opacity:0;pointer-events:none}
+.xcxn-chips{flex:1;min-width:0;display:flex;gap:6px;overflow:auto;scrollbar-width:none}
+.xcxn-chip{flex:none;height:35px;padding:0 11px;border:0;border-radius:17px;background:rgba(28,28,30,.88);color:#fff;font:400 13px var(--sys);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1);display:inline-flex;align-items:center;gap:4px}
+.xcxn-chip.on{background:#fff;color:#000;font-weight:600}
+.xcxn-caret{width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-1px) rotate(45deg)}
+.xcxn-caret.up{transform:translateY(2px) rotate(225deg)}
+.xcxn-mode{flex:none;height:35px;padding:2px;border-radius:18px;background:rgba(28,28,30,.92);display:flex}
+.xcxn-mode button{width:34px;border:0;border-radius:16px;background:transparent;color:rgba(255,255,255,.6);display:grid;place-items:center}
+.xcxn-mode button.on{background:#fff;color:#000}
+.xcxn-list{position:absolute;z-index:15;left:0;right:0;bottom:0;top:164px;overflow:auto;background:#000;border-radius:22px 22px 0 0;padding:0 16px 40px}
+.xcxn-sec{padding:16px 2px 6px;font-size:13px;color:#8A93A0}
+.xcxn-row{display:flex;align-items:center;gap:12px;margin-top:10px;padding:13px;border-radius:16px;background:#18181A}
+.xcxn-row img{width:51px;height:51px;border-radius:13px;object-fit:cover;flex:none}
+.xcxn-row img.r{border-radius:50%}
+.xcxn-row b{display:block;font:600 16px var(--sysd)}
+.xcxn-row span{display:block;margin-top:4px;font-size:12px;color:#8A93A0}
+.xcxn-badge{flex:none;padding:4px 9px;border-radius:100px;font:600 12px var(--sys)}
+.xcxn-badge.team{background:rgba(10,132,255,.18);color:#5AA9FF}
+.xcxn-badge.place{background:rgba(124,240,160,.16);color:#7CF0A0}
+.xcxn-badge.shop{background:rgba(255,159,10,.16);color:#FFB547}
+.xcxn-strip{position:absolute;z-index:18;left:0;right:0;bottom:0;padding:0 0 28px}
+.xcxn-head{display:inline-flex;align-items:center;height:29px;margin:0 0 8px 16px;padding:0 12px;border-radius:15px;background:rgba(28,28,30,.88);font:600 13px var(--sys)}
+.xcxn-cards{display:flex;gap:12px;overflow:auto;padding:0 16px 8px;scrollbar-width:none}
+.xcxn-card{position:relative;flex:none;width:350px;height:139px;border-radius:14px;overflow:hidden;background:#2C2C2E}
+.xcxn-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xcxn-card .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.8))}
+.xcxn-card .cp{position:absolute;left:14px;right:14px;bottom:12px;display:flex;flex-direction:column}
+.xcxn-card em{font:700 11px var(--sys);font-style:normal}
+.xcxn-card em.team{color:#64D2FF}.xcxn-card em.place{color:#7CF0A6}.xcxn-card em.shop{color:#FFB340}
+.xcxn-card b{font:700 15px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xcxn-card small{margin-top:2px;font-size:11px;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xcxn-empty{margin:0 16px;padding:16px 16px 18px;border-radius:16px;background:#000;text-align:center;display:flex;flex-direction:column;align-items:center}
+.xcxn-empty .fig{position:relative;width:132px;height:118px}.xcxn-empty .fig i{position:absolute;inset:6px 4px 0;background:url(assets/xcx/empty_state_bg.svg) center/contain no-repeat}.xcxn-empty .fig img{position:relative;width:100%;height:100%;object-fit:contain}
+.xcxn-empty b{margin-top:6px;font:600 13px var(--sys);color:#8A93A0}
+.xcxn-light{background:#e7e2d8}.xcxn-light>img{width:100%;height:100%;object-fit:cover;display:block}
+.xcxn-me{position:absolute;left:50%;top:46%;width:34px;height:34px;margin-left:-17px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.28);background:#fff}
+.xcxn-me img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.xcxn-me:after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-5px;border:5px solid transparent;border-top-color:#fff}
+.xcxn-corners{position:absolute;z-index:20;left:16px;right:16px;display:flex;justify-content:space-between}
+.xcxn-corner{width:44px;height:44px;border:0;border-radius:22px;background:#000;color:#fff;display:grid;place-items:center}
+.xcxn-err{position:absolute;z-index:22;left:24px;right:24px;top:180px;padding:22px 16px;border-radius:16px;background:#1C1C1E;text-align:center}
+.xcxn-err b{display:block;margin-bottom:12px}
+.xcxn-dim{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.62)}
+.xcxn-sheet{position:absolute;z-index:70;left:0;right:0;bottom:0;max-height:78%;overflow:auto;padding:8px 20px 28px;border-radius:28px 28px 0 0;background:#1C1C1E;color:#fff}
+.xcxn-grab{width:40px;height:4px;border-radius:2px;margin:6px auto 0;background:rgba(255,255,255,.28)}
+.xcxn-x{position:absolute;right:16px;top:16px;width:32px;height:32px;border:0;background:transparent;color:#C4CBD4}
+.xcxn-h{margin:18px 0 0;font:700 20px var(--sysd)}
+.xcxn-mem{display:flex;align-items:center;gap:8px;margin-top:12px;color:#C4CBD4;font-size:13px}
+.xcxn-mem img{width:28px;height:28px;border-radius:50%;margin-left:-8px;border:2px solid #1C1C1E}
+.xcxn-mem img:first-child{margin-left:0}
+.xcxn-note{margin-top:16px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.4}
+.xcxn-note.plain{background:#1A1A1A;color:#C4CBD4}
+.xcxn-note.ok{background:rgba(74,222,128,.14);color:#4ADE80}
+.xcxn-note.wait{background:rgba(150,97,10,.28);color:#F5B446}
+.xcxn-note.bad{background:rgba(248,113,113,.14);color:#F87171}
+.xcxn-btn{display:flex;align-items:center;justify-content:center;height:48px;margin-top:18px;border:0;border-radius:999px;background:#fff;color:#000;font:600 16px var(--sys);width:100%}
+.xcxn-btn.s{background:#2C2C2E;color:#fff}
+.xcxn-foot{display:block;margin-top:10px;text-align:center;color:#8A93A0;font-size:12px}
+.xcxn-report{display:block;margin:16px auto 0;border:0;background:none;color:#8A93A0;font-size:13px}
+.xcxn-app{display:flex;gap:10px;align-items:flex-start;margin-top:12px}
+.xcxn-app img{width:44px;height:44px;border-radius:50%}
+.xcxn-app b{display:block}.xcxn-app span{display:block;color:#8A93A0;font-size:12px}
+.xcxn-acts{display:flex;gap:8px;margin-left:auto}
+.xcxn-sbtn{height:32px;padding:0 12px;border:0;border-radius:12px;font:600 13px var(--sys)}
+.xcxn-sbtn.w{background:#fff;color:#000}.xcxn-sbtn.s{background:#2C2C2E;color:#fff}
+.xcxn-mdd{position:absolute;z-index:31;top:156px;left:16px;min-width:180px;padding:6px;border-radius:16px;background:rgba(36,36,38,.97)}
+.xcxn-mdd div{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;font-size:14px}
+.xcxn-mdd span{margin-left:auto;font-size:11px;color:#8E8E93}
+.xcxn-pc{position:absolute;z-index:65;left:50%;top:180px;width:280px;margin-left:-140px;border-radius:22px;overflow:visible;background:#1C1C1E;color:#fff}
+.xcxn-pc.x{left:12px;right:12px;top:108px;bottom:24px;width:auto;margin:0;display:flex;flex-direction:column}
+.xcxn-chip2{position:absolute;left:50%;top:-16px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 12px 4px 4px;border-radius:18px;background:#2C2C2E;font:800 15px var(--sysd);white-space:nowrap}
+.xcxn-chip2 i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--sys);font-style:normal;background:#34C759}
+.xcxn-ph{position:relative;height:168px;border-radius:22px 22px 0 0;overflow:hidden}
+.xcxn-ph img{width:100%;height:100%;object-fit:cover}
+.xcxn-ph .nm{position:absolute;left:12px;right:12px;bottom:10px}
+.xcxn-ph b{display:block;font:700 16px var(--sysd)}
+.xcxn-meta{padding:8px 14px 0;font-size:12px;color:#C4CBD4}
+.xcxn-backf{padding:16px 14px 12px}
+.xcxn-backf .ad{color:#8A93A0;font-size:13px}
+.xcxn-ft{display:flex;justify-content:space-between;padding:8px 14px 12px;color:#8A93A0;font-size:12px}
+.xcxn-game{margin-top:12px;padding:12px;border-radius:12px;background:#2C2C2E}
+.xcxn-game b{display:block;margin:4px 0}
+.xcxn-step{display:block;font-size:13px;color:#C4CBD4}
+.xcxn-row2{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:.5px solid rgba(255,255,255,.08);font-size:14px}
+.xcxn-row2 span{color:#8A93A0}
+.xcxn-cam{position:absolute;z-index:26;left:14px;right:14px;top:120px;height:360px;border-radius:22px;overflow:hidden;background:#15181C;box-shadow:0 18px 44px rgba(0,0,0,.7)}
+.xcxn-cam.full{left:0;right:0;top:0;height:100%;border-radius:0}
+.xcxn-cam .off{position:absolute;inset:0;display:grid;place-items:center;color:#8A93A0;font-size:13px}
+.xcxn-cam .x{position:absolute;left:12px;top:12px;width:32px;height:32px;border:0;border-radius:16px;background:rgba(0,0,0,.5);color:#fff}
+.xcxn-cam.full .x{top:62px}
+.xcxn-cam .fs{position:absolute;left:16px;bottom:24px;width:34px;height:34px;border:0;border-radius:17px;background:rgba(0,0,0,.5);color:#fff}
+.xcxn-cam .fl{position:absolute;right:16px;bottom:26px;width:30px;height:30px;border:0;background:transparent;color:#fff}
+.xcxn-cam .shutter{position:absolute;left:50%;bottom:18px;width:62px;height:62px;margin-left:-31px;border-radius:50%;border:4px solid rgba(255,255,255,.45);background:#fff}
+.xcxn-hint{display:block;margin-top:8px;color:#F5B446;font-size:12px}
+`;
+    document.head.appendChild(st);
+  }
+  const nbRows = (state) => (state === 'teams' ? NB.filter((r) => r.kind === 'team') : (state === 'normal' || state === 'list' || state === 'wide' || state === 'empty' || state === 'list-empty' || state === 'loading' || state === 'error' || state === 'denied' || state === 'filter' || state === 'filter-shop' ? [] : NB));
+  const nbHeader = (rows, loaded) => (!loaded ? '附近' : !rows.length ? '附近 · 0 个节点' : '附近 · ' + rows.filter((r) => r.kind === 'team').length + ' 支队伍' + (rows.some((r) => r.tone === 'place') ? ' · ' + rows.filter((r) => r.tone === 'place').length + ' 处地点' : '') + (rows.some((r) => r.tone === 'shop') ? ' · ' + rows.filter((r) => r.tone === 'shop').length + ' 家商家' : ''));
+  const TEAM_MODES = {
+    team: { notice: '加入队伍需要先持有这一场的票', tone: 'plain', primary: '去买这场的票', on: 'data-push="activity-detail"' },
+    'team-ticket': { notice: '✓ 你已持有这一场的票', tone: 'ok', primary: '申请加入', on: 'data-sheet="apply"' },
+    'team-joined': { notice: '✓ 你已在这支队伍里', tone: 'ok', primary: '进入队伍', on: 'data-push="team-detail" data-params=\'{"id":"tm1"}\'' },
+    'team-pending': { notice: '◷ 已申请 · 等队长同意', tone: 'wait', secondary: '撤回申请', foot: '开场前未处理会自动失效' },
+    'team-rejected': { notice: '不能再申请这支队伍', tone: 'bad' },
+  };
   RJ.page({
-    id: 'roam-nearby', title: '附近的局', route: '/subpackageRoam/nearby/index',
-    states: ['normal', 'list', 'loading', 'empty', 'error', 'denied', 'no-permission', 'leader', 'leader-empty'],
-    refs: {},
-    nav: { title: '附近的局', clear: true, right: [{ icon: 'plus', label: '发起组队', on: { push: 'team-create' } }] },
+    id: 'roam-nearby', title: '附近', route: '/subpackageRoam/nearby/index',
+    states: ['normal', 'list', 'teams', 'wide', 'loading', 'empty', 'list-empty', 'error', 'denied', 'team', 'team-ticket', 'team-joined', 'team-pending', 'team-rejected', 'leader', 'leader-empty', 'filter', 'filter-shop', 'poi', 'poi-back', 'poi-expand', 'poi-game', 'poi-hint', 'poi-src', 'fail', 'cam', 'cam-full'],
+    refs: { normal: 'xcx/subpackageRoam-nearby__normal', list: 'xcx/subpackageRoam-nearby__list' },
+    nav: false,
     render: ({ state }) => {
-      const extra = TEAMS.map((t) => `<g transform="translate(${t.at.join(',')})" data-rjact="sheet" data-name="team" data-arg="${t.id}" style="cursor:pointer"><circle r="22" fill="rgba(10,132,255,.25)"/><circle r="16" fill="#0A84FF" stroke="#fff" stroke-width="3"/><text y="5" text-anchor="middle" style="font:700 13px var(--sysd);fill:#fff">${t.faces}</text></g>`).join('');
-      const bad = { error: ['附近信息获取失败', '重试'], denied: ['当前内容无法查看', ''] }[state];
-      const leaderPanel = state === 'leader' || state === 'leader-empty' ? `<div class="small muted" style="margin-bottom:8px">我的队伍 · 外滩夜行 周五场</div><div class="small muted" style="margin-bottom:10px">申请加入(${state === 'leader-empty' ? 0 : 1})</div>${state === 'leader-empty' ? '<div class="small" style="text-align:center;padding:16px 0">暂无申请</div>' : `<div class="row" style="align-items:flex-start;gap:10px"><img src="${RJ.memoji[1]}" alt="" width="44" height="44" style="border-radius:50%;background:#fff"><div style="flex:1"><b>小北</b><div class="small">同场两个人，十九点半到外滩源</div></div></div><div class="row" style="gap:8px;margin-top:10px"><button class="btn secondary small" data-dialog='{"title":"拒绝这条申请？","msg":"拒绝后对方不能再申请加入这支队伍。此操作不可撤销。","ok":"拒绝申请","danger":true,"then":{"toast":"已拒绝申请"}}'>拒绝</button><button class="btn primary small" data-busy data-busy-then='{"toast":"已同意"}'>同意</button></div>`}` : '';
-      const panel = state === 'loading' ? ui.skeleton('list') : state === 'empty' ? RJ.empty('附近暂无节点', '换个范围试试，或者自己发起一个局', '发起组队', { push: 'team-create' }, 'people') : bad ? (bad[1] ? RJ.err(bad[0], bad[1]) : RJ.empty(bad[0], '', '返回', { back: '' }, 'lock')) : leaderPanel ? leaderPanel :
-        `${TEAMS.map((t) => `<div class="row card" style="margin:0 0 10px;cursor:pointer" data-rjact="sheet" data-name="team" data-arg="${t.id}"><img src="${RJ.covers[t.id === 'tm1' ? 0 : 1]}" alt="" style="width:48px;height:48px;border-radius:12px;object-fit:cover"><div style="flex:1;min-width:0"><b>${esc(t.name)}</b><div class="tiny muted">${esc(t.sub)}</div></div><span class="chip blue">主题队伍</span></div>`).join('')}
-        <div class="row card" style="margin:0 0 10px;cursor:pointer" data-push="poi-detail" data-params='{"id":"p1"}'><span class="§hex">${I('pin', 16)}</span><div style="flex:1"><b>河畔咖啡</b><div class="tiny muted">地点玩法 · 拍下你到达这里的样子</div></div><span class="chip">地点玩法</span></div>
-        <div class="row card" style="margin:0;cursor:pointer" data-push="activity-detail" data-params='{"id":"a1"}'><span class="§hex gold">${I('ticket', 16)}</span><div style="flex:1"><b>外滩夜行</b><div class="tiny muted">只读活动 · 今晚 19:30</div></div>${I('chev', 14)}</div>`;
-      return `<div class="§mapwrap">${RJ.map({ lit: RJ.litBy(['live']), pins: ['p1', 'p2', 'p6'], pinSheet: 'rjpoi', extra: state === 'normal' || state === 'list' ? extra : '', dot: state === 'no-permission' ? null : RJ.geo.V[3][2] })}</div>
-        <div style="position:absolute;top:108px;left:0;right:0;z-index:21">${ui.chips(['全部', '主题队伍', '地点玩法'])}</div>
-        ${state === 'no-permission' ? `<div style="position:absolute;left:0;right:0;top:156px;z-index:21"><div class="banner">${I('pin', 16)}开启定位后才能看到附近的局<button class="link" style="margin-left:auto" data-dialog='{"title":"允许城瘾使用你的位置？","ok":"允许","then":{"state":"normal"}}'>开启</button></div></div>` : ''}
-        <div class="§side" style="top:160px"><button class="glass-btn" data-sheet="range" aria-label="范围">${I('compass', 20)}</button><button class="glass-btn" data-sheet="style" aria-label="地图样式">${I('map', 20)}</button><button class="glass-btn" data-push="my-teams" aria-label="我的队伍" style="position:relative">${I('people', 20)}<span class="badge" style="position:absolute;top:-4px;right:-4px;background:var(--link)">2</span></button></div>
-        <div class="§dock" style="max-height:${state === 'list' || state === 'leader' || state === 'leader-empty' ? 62 : 40}%;overflow-y:auto"><div class="grab" style="margin-bottom:0;cursor:pointer" data-state="${state === 'list' ? 'normal' : 'list'}"></div><div class="tiny faint" style="text-align:center;margin-top:-6px">${state === 'list' ? '下滑收起' : '上滑展开'}</div>${panel}</div>`;
+      const list = state === 'list' || state === 'list-empty';
+      const loaded = state !== 'loading';
+      const rows = nbRows(state);
+      const sheet = TEAM_MODES[state] || state === 'leader' || state === 'leader-empty' || state.indexOf('poi') === 0;
+      const poiOpen = state.indexOf('poi') === 0;
+      const rangeAll = state === 'wide';
+      const rangeText = rangeAll ? '全部距离' : '20 公里';
+      const teamOn = state === 'teams';
+      const place = NB[2];
+      const chips = `<div class="xcxn-chips"><button class="xcxn-chip${teamOn ? '' : ' on'}" data-state="normal">全部</button><button class="xcxn-chip${teamOn ? ' on' : ''}" data-state="teams">主题队伍</button><button class="xcxn-chip" data-state="filter">地点玩法<i class="xcxn-caret${state === 'filter' ? ' up' : ''}"></i></button><button class="xcxn-chip" data-state="filter-shop">商家<i class="xcxn-caret${state === 'filter-shop' ? ' up' : ''}"></i></button></div><div class="xcxn-mode"><button class="${list ? '' : 'on'}" data-state="normal" aria-label="地图">${I('map', 18)}</button><button class="${list ? 'on' : ''}" data-state="list" aria-label="列表"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg></button></div>`;
+      const rowHtml = rows.map((r) => `<div class="xcxn-row" data-state="${r.kind === 'team' ? 'team' : 'poi'}" role="button"><img class="${r.round ? 'r' : ''}" src="${r.img}" alt=""><div style="flex:1;min-width:0"><b>${esc(r.name)}</b><span>${esc(r.sub)}</span></div><em class="xcxn-badge ${r.tone}">${esc(r.badge)}</em></div>`).join('');
+      const cards = rows.map((r) => `<div class="xcxn-card" data-state="${r.kind === 'team' ? 'team' : 'poi'}" role="button" aria-label="${esc(r.name)}，${esc(r.badge)}"><img src="${r.img}" alt=""><div class="sh"></div><div class="cp"><em class="${r.tone}">${esc(r.badge)}</em><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div></div>`).join('');
+      const listPane = list ? `<div class="xcxn-list"><div class="xcxn-sec">${rangeAll ? '范围 全部距离' : '范围 ' + rangeText + '内'} · ${loaded ? rows.length : '—'} 个</div>${rowHtml}${loaded && !rows.length ? '<div class="xcxn-foot" style="text-align:left;margin:8px 2px">附近暂无节点</div>' : ''}</div>` : '';
+      const emptyCard = '<div class="xcxn-empty"><div class="fig"><i></i><img src="assets/xcx/empty_state_figure.svg" alt=""></div><b>附近暂无节点</b></div>';
+      const mapPane = !list && !sheet ? `<div class="xcxn-strip"><div class="xcxn-head">${esc(nbHeader(rows, loaded))}</div>${loaded && !rows.length && state !== 'error' && state !== 'denied' ? emptyCard : ''}${rows.length ? `<div class="xcxn-cards">${cards}</div>` : ''}</div><div class="xcxn-corners" style="bottom:${rows.length ? 220 : 210}px"><button class="xcxn-corner" data-sheet="range" aria-label="范围：${rangeText}"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m3 11 18-8-8 18-2-8z"/></svg></button><button class="xcxn-corner" data-sheet="style" aria-label="地图样式">${I('map', 18)}</button><button class="xcxn-corner" data-push="my-teams" aria-label="我的队伍">${I('people', 18)}</button></div>` : '';
+      const err = state === 'error' || state === 'denied' ? `<div class="xcxn-err"><b>${state === 'denied' ? '当前内容无法查看' : '附近信息获取失败'}</b><button class="xcxn-btn" data-state="normal">重试</button></div>` : '';
+      const t = NB[0];
+      const mode = TEAM_MODES[state];
+      const teamSheet = mode ? `<div class="xcxn-dim" data-state="normal" aria-label="关闭"></div><div class="xcxn-sheet"><div class="xcxn-grab"></div><button class="xcxn-x" data-state="normal" aria-label="关闭">${I('xmark', 16)}</button><div class="xcxn-h">${esc(t.name)}</div><div class="xcxn-mem">${RJ.memoji.slice(0, t.faces).map((m) => `<img src="${m}" alt="">`).join('')}<span>${esc(t.members)}</span></div><div class="xcxn-note ${mode.tone}">${esc(mode.notice)}</div>${mode.primary ? `<button class="xcxn-btn" ${mode.on}>${esc(mode.primary)}</button>` : ''}${mode.secondary ? `<button class="xcxn-btn s" data-busy data-busy-then='{"state":"normal"}'>${esc(mode.secondary)}</button>` : ''}${mode.foot ? `<span class="xcxn-foot">${esc(mode.foot)}</span>` : ''}<button class="xcxn-report" data-push="report">举报队伍</button></div>` : '';
+      const leadN = state === 'leader-empty' ? 0 : 1;
+      const lead = state === 'leader' || state === 'leader-empty' ? `<div class="xcxn-dim" data-state="normal" aria-label="关闭"></div><div class="xcxn-sheet"><div class="xcxn-grab"></div><button class="xcxn-x" data-state="normal" aria-label="关闭">${I('xmark', 16)}</button><div class="xcxn-h">我的队伍 · 外滩夜行</div><div class="xcxn-sec">申请加入(${leadN})</div>${leadN ? `<div class="xcxn-app"><img src="${RJ.memoji[0]}" alt=""><div style="flex:1"><b>玩家</b><span>持本场票 · 12 分钟前申请</span></div><div class="xcxn-acts"><button class="xcxn-sbtn s" data-dialog='{"title":"拒绝这条申请？","msg":"拒绝后对方不能再申请加入这支队伍。此操作不可撤销。","ok":"拒绝申请","danger":true,"then":{"toast":"已拒绝申请"}}'>拒绝</button><button class="xcxn-sbtn w" data-busy data-busy-then='{"toast":"已同意"}'>同意</button></div></div>` : '<span class="xcxn-foot">暂无申请</span>'}</div>` : '';
+      const drop = state === 'filter' || state === 'filter-shop' ? `<div class="xcxn-dim" style="background:transparent;z-index:25" data-state="normal" aria-label="收起选项"></div><div class="xcxn-mdd" role="listbox">${(state === 'filter' ? [['全部地点', 1], ['里弄建筑', 1], ['街巷漫步', 1]] : [['全部商家', 0]]).map(([l, n]) => `<div role="option" data-state="${state === 'filter' ? 'normal' : 'teams'}"><span>${l}</span><span>${n}</span></div>`).join('')}</div>` : '';
+      const game = state === 'poi-game' || state === 'poi-hint';
+      const expanded = state === 'poi-expand' || state === 'poi-src' || game;
+      const poi = poiOpen ? `<div class="xcxn-dim" style="background:transparent" data-state="normal" aria-label="收起卡片"></div><div class="xcxn-pc${expanded ? ' x' : ''}">${state === 'poi' ? `<div class="xcxn-chip2"><i>${place.letter}</i>${esc(place.chip)}</div><div class="xcxn-ph" data-state="poi-back" role="button" aria-label="翻面看介绍"><img src="${place.img}" alt=""><div class="nm"><b>${esc(place.name)}</b></div></div><div class="xcxn-meta">${esc(place.address)}</div><div class="xcxn-ft"><span data-state="poi-expand" role="button">上滑展开</span><span>${esc(place.chip)}</span></div>` : `<div class="xcxn-backf"><div class="between"><b style="font:700 18px var(--sysd)">${esc(place.name)}</b><button class="xcxn-x" style="position:static" data-state="normal" aria-label="收起">${I('xmark', 16)}</button></div><div class="ad">${esc(place.address)}</div><p>${esc(place.desc)}</p>${game ? `<div class="xcxn-game"><div class="between"><span>地点玩法</span></div><b>地点挑战</b><span class="xcxn-step">1 到场拍照</span><span class="xcxn-step">2 观察答题</span><span class="xcxn-step">3 收藏勋章</span></div><div class="xcxn-row2" data-toast="已复制地点名"><span>小红书</span><span>复制地点名去搜笔记</span></div><div class="xcxn-row2"><span>类型</span><b>${esc(place.tags)}</b></div><div class="xcxn-row2"><span>地址</span><b>${esc(place.address)}</b></div><div class="xcxn-sec">玩家评价</div><div class="xcxn-foot">还没有评价。完成挑战后来写第一条。</div>${state === 'poi-hint' ? '<span class="xcxn-hint">需要定位才能确认你到了这里</span>' : ''}` : `<div class="xcxn-row2"><span>类型</span><b>${esc(place.tags)}</b></div><div class="xcxn-row2"><span>地址</span><b>${esc(place.address)}</b></div><button class="xcxn-report" data-state="${state === 'poi-src' ? 'poi-expand' : 'poi-src'}">资料来源 ${state === 'poi-src' ? '收起' : '展开'}</button>${state === 'poi-src' ? place.sources.map((u) => `<div class="xcxn-foot" data-toast="已复制">${esc(u)}</div>`).join('') : ''}`}${expanded ? `<button class="xcxn-btn" data-state="${game ? 'cam' : 'normal'}">${game ? '开始挑战' : '去这里'}</button>${game ? '<button class="xcxn-btn s">导航</button>' : ''}` : '<div class="xcxn-ft"><span data-state="poi-expand" role="button">上滑展开</span><span>里弄建筑</span></div>'}</div>`}</div>` : '';
+      const cam = state === 'cam' || state === 'cam-full' ? `<div class="xcxn-cam${state === 'cam-full' ? ' full' : ''}"><div class="off">正在打开相机</div><button class="x" data-state="poi-game" aria-label="关闭取景框">${I('xmark', 14)}</button><button class="fs" data-state="${state === 'cam-full' ? 'cam' : 'cam-full'}" aria-label="${state === 'cam-full' ? '退出全屏' : '全屏放大'}">${I(state === 'cam-full' ? 'down' : 'plus', 16)}</button><button class="fl" aria-label="翻转镜头">${I('camera', 16)}</button><button class="shutter" aria-label="拍照"></button></div>` : '';
+      const fail = state === 'fail' ? `<div class="xcxn-dim" data-state="normal"></div><div class="xcxn-sheet"><div class="xcxn-h">要先买这一场的票</div><p class="xcxn-foot">请稍后再试</p><div style="display:flex;gap:10px"><button class="xcxn-btn" data-push="activity-detail">去买票</button><button class="xcxn-btn s" data-state="normal">先不买</button></div></div>` : '';
+      const mapHtml = rows.length ? `<div class="§mapwrap">${RJ.map({ lit: RJ.litBy(['live']), dot: RJ.geo.V[3][2] })}</div>` : `<div class="§mapwrap xcxn-light"><img src="assets/gameplay/map-9914601-light.jpg" alt=""><span class="xcxn-me"><img src="assets/avatar.jpg" alt=""></span></div>`;
+      return `<div class="xcxn"><div>${mapHtml}</div><button class="xcxn-back" data-back aria-label="返回">${I('back', 18)}</button><div class="xcxn-top${poiOpen ? ' is-hide' : ''}">${chips}</div>${listPane}${mapPane}${err}${teamSheet}${lead}${drop}${poi}${cam}${fail}</div>`;
     },
     sheets: {
-      team: () => { const t = TEAMS.find((x) => x.id === RJ.arg) || TEAMS[0]; return `<h4>${esc(t.name)}</h4><div class="pad gap12"><div class="row">${RJ.memoji.slice(0, t.faces).map((m, i) => `<img src="${m}" alt="" width="44" height="44" style="border-radius:50%;background:#fff;margin-left:${i ? -12 : 0}px;border:2px solid #000">`).join('')}<span class="small muted" style="margin-left:6px">${esc(t.sub)}</span></div><div class="card small muted">一起走外滩源一小圈，路上解三道谜题。新手友好。</div><div class="row"><button class="btn secondary" data-asheet='{"items":[{"t":"举报队伍","push":"report"},{"t":"复制地点名去搜笔记","toast":"已复制"}]}'>更多</button><button class="btn primary" data-sheet="apply">申请加入</button></div><button class="btn secondary" data-push="team-detail" data-params='{"id":"${t.id}"}'>查看队伍</button><button class="link" data-push="report">举报队伍</button></div>`; },
       apply: () => `<h4>申请加入这支队伍</h4><div class="field"><textarea maxlength="200" placeholder="想跟队长说一句（可选）：同场打算、几个人…" aria-label="想跟队长说一句（可选）：同场打算、几个人…"></textarea></div><div class="pad"><button class="btn primary" data-busy data-busy-then='{"toast":"已申请加入，等队长同意"}'>提交申请</button></div>`,
-      leader: (ctx) => { const empty = ctx.state === 'leader-empty'; const n = empty ? 0 : 1; return `<h4>我的队伍 · 外滩夜行 周五场</h4><div class="pad"><div class="small muted" style="margin-bottom:10px">申请加入(${n})</div>${empty ? '<div class="small" style="text-align:center;padding:24px 0">暂无申请</div>' : `<div class="row" style="align-items:flex-start;gap:10px"><img src="${RJ.memoji[1]}" alt="" width="44" height="44" style="border-radius:50%;background:#fff"><div style="flex:1"><b>小北</b><div class="small">同场两个人，十九点半到外滩源</div></div><div class="row" style="gap:6px"><button class="btn secondary small" data-dialog='{"title":"拒绝这条申请？","msg":"拒绝后对方不能再申请加入这支队伍。此操作不可撤销。","ok":"拒绝申请","danger":true,"then":{"toast":"已拒绝申请"}}'>拒绝</button><button class="btn primary small" data-busy data-busy-then='{"toast":"已同意"}'>同意</button></div></div>`}</div>`; },
-      range: () => `<h4>范围</h4><div class="group" data-pickgroup>${['1 km', '3 km', '5 km', '全城'].map((r, i) => `<div class="cell${i === 1 ? ' on' : ''}" data-rjact="pick" data-toast="范围：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
-      style: () => `<h4>地图样式</h4><div class="group" data-pickgroup>${['夜色', '标准', '卫星'].map((r, i) => `<div class="cell${i === 0 ? ' on' : ''}" data-rjact="pick" data-toast="地图样式：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
+      range: () => `<h4>范围</h4><div class="group" data-pickgroup>${['1 km', '3 km', '5 km', '10 km', '20 km'].map((r, i) => `<div class="cell${i === 4 ? ' on' : ''}" data-rjact="pick" data-toast="范围：${r}"><div class="tx"><b>${r}</b></div><span class="§chk" style="width:18px;height:18px;border-radius:50%;border:1.5px solid var(--ink3);display:grid;place-items:center">${i === 4 ? '<i style="width:8px;height:8px;border-radius:50%;background:#fff"></i>' : ''}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>确定</button></div>`,
+      style: () => `<h4>地图样式</h4><div class="group" data-pickgroup>${['白', '黑', '纸本', '2077'].map((r, i) => `<div class="cell${i === 1 ? ' on' : ''}" data-rjact="pick" data-toast="地图样式：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
     },
-    bind: (root, ctx) => { if (ctx.state === 'leader' || ctx.state === 'leader-empty') setTimeout(() => { if (RJ.alive(root)) P.openSheet('leader'); }, 400); },
   });
 })(window.Proto);

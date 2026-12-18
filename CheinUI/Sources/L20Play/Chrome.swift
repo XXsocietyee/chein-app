@@ -137,6 +137,8 @@ final class L20Session: ObservableObject {
     @Published var pageID: String
     @Published var state: String
     @Published var outcome: CheinCopy?
+    @Published var feel: CheinHaptic = .light
+    @Published var feelTick = 0
     @Published var sheet: L20Sheet?
     @Published var dialog: L20Dialog?
     @Published var heroID: String?
@@ -188,8 +190,21 @@ final class L20Session: ObservableObject {
 
     var shop: ShopSpot { Shops.all[shopID] }
 
-    func report(_ zh: String) { outcome = L20Copy.s(zh) }
-    func report(_ copy: CheinCopy) { outcome = copy }
+    func report(_ zh: String, haptic: CheinHaptic? = nil) {
+        outcome = L20Copy.s(zh)
+        pulse(haptic)
+    }
+
+    func report(_ copy: CheinCopy, haptic: CheinHaptic? = nil) {
+        outcome = copy
+        pulse(haptic)
+    }
+
+    func pulse(_ haptic: CheinHaptic?) {
+        guard let haptic else { return }
+        feel = haptic
+        feelTick += 1
+    }
 
     func setState(_ next: String) {
         state = next
@@ -234,23 +249,23 @@ final class L20Session: ObservableObject {
         switch item {
         case .merchantArrive:
             setState("arrived")
-            report("已确认到店")
+            report("已确认到店", haptic: .success)
         case .merchantConsent:
             sheet = .merchantCode
         case .withdrawAuth:
-            report("已撤回当前门店授权")
+            report("已撤回当前门店授权", haptic: .success)
         case .unlockChapter:
             chapterUnlocked = true
-            report("第四章已对全队解锁")
+            report("第四章已对全队解锁", haptic: .success)
         case .endSession:
             setState("settled")
         case .cancelBooking:
             setState("pending")
         case .waiveCancel:
-            report("已豁免取消")
+            report("已豁免取消", haptic: .success)
         case .swapShop:
             sheet = nil
-            report("已更换商家")
+            report("已更换商家", haptic: .success)
         }
     }
 
@@ -384,7 +399,7 @@ struct GateButton: View {
                 Color.clear
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .contentShape(Rectangle())
-                    .onTapGesture { session.report(missing) }
+                    .onTapGesture { session.report(missing, haptic: .warning) }
                     .accessibilityLabel(Text(L20Copy.s(missing).text(lang)))
             }
         }
@@ -408,8 +423,30 @@ struct DangerButton: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.destructive, in: Capsule())
         }
-        .buttonStyle(.plain)
-        .cheinHaptic(.warning, trigger: taps)
+        .buttonStyle(PlayPressStyle())
+        .cheinHaptic(.light, trigger: taps)
+    }
+}
+
+enum L20Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
     }
 }
 
@@ -431,7 +468,7 @@ struct Tap<Label: View>: View {
     }
 }
 
-private struct PlayPressStyle: ButtonStyle {
+struct PlayPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.72 : 1)
@@ -926,8 +963,8 @@ struct OutcomeToast: View {
 
 private struct PlaySheetDrag {
     var changed: (CGFloat) -> Void
-    var ended: (CGFloat) -> Void
-    static let idle = PlaySheetDrag(changed: { _ in }, ended: { _ in })
+    var ended: (CGFloat, CGFloat) -> Void
+    static let idle = PlaySheetDrag(changed: { _ in }, ended: { _, _ in })
 }
 
 private struct PlaySheetDragKey: EnvironmentKey {
@@ -989,7 +1026,7 @@ struct SheetScaffold<Content: View>: View {
     private var headerDrag: some Gesture {
         DragGesture(minimumDistance: CheinRadius.xs)
             .onChanged { drag.changed($0.translation.height) }
-            .onEnded { drag.ended($0.predictedEndTranslation.height) }
+            .onEnded { drag.ended($0.predictedEndTranslation.height, $0.velocity.height) }
     }
 }
 
@@ -1003,6 +1040,11 @@ struct PlaySheets: View {
     @State private var height: CGFloat = 1
     @State private var closing = false
     @State private var dismissTicks = 0
+    @State private var dragOrigin: CGFloat = 0
+    @State private var tracking = false
+    @State private var snapArmed = false
+    @State private var closeToken = 0
+    @State private var releaseVelocity: CGFloat = 0
 
     @ViewBuilder var body: some View {
         GeometryReader { geo in
@@ -1055,26 +1097,52 @@ struct PlaySheets: View {
     private var grabber: some Gesture {
         DragGesture(minimumDistance: CheinRadius.xs)
             .onChanged { follow($0.translation.height) }
-            .onEnded { release($0.predictedEndTranslation.height) }
+            .onEnded { release($0.predictedEndTranslation.height, $0.velocity.height) }
     }
 
     private func follow(_ y: CGFloat) {
         guard visible != nil else { return }
+        if tracking == false {
+            tracking = true
+            dragOrigin = drag
+            closeToken += 1
+            closing = false
+            if shown == false {
+                var reveal = Transaction()
+                reveal.disablesAnimations = true
+                withTransaction(reveal) { shown = true }
+            }
+        }
+        let raw = dragOrigin + y
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            drag = y
-            scrim = max(0, 1 - max(0, y) / max(height, 1))
+            drag = L20Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+            scrim = max(0, 1 - max(0, drag) / max(height, 1))
+        }
+        let inZone = raw > height * 0.5
+        if inZone, snapArmed == false {
+            snapArmed = true
+            dismissTicks += 1
+        } else if inZone == false {
+            snapArmed = false
         }
     }
 
-    private func release(_ projected: CGFloat) {
+    private func release(_ projected: CGFloat, _ velocity: CGFloat) {
         guard visible != nil else { return }
-        if projected > height * 0.5 {
-            dismissTicks += 1
+        let origin = tracking ? dragOrigin : drag
+        tracking = false
+        if origin + projected > height * 0.5 {
+            if snapArmed == false { dismissTicks += 1 }
+            snapArmed = false
+            releaseVelocity = velocity
             session.sheet = nil
         } else {
-            withAnimation(CheinMotion.sheet) {
+            snapArmed = false
+            releaseVelocity = 0
+            let motion = velocity == 0 ? CheinMotion.sheet : L20Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+            withAnimation(motion) {
                 drag = 0
                 scrim = 1
             }
@@ -1104,12 +1172,18 @@ struct PlaySheets: View {
             }
         } else if visible != nil {
             closing = true
+            closeToken += 1
+            let token = closeToken
+            let velocity = releaseVelocity
+            releaseVelocity = 0
+            let motion = velocity == 0 ? CheinMotion.sheet : L20Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
             let dropping = buried.isEmpty
-            withAnimation(CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+            withAnimation(motion, completionCriteria: .logicallyComplete) {
                 drag = height
                 shown = !dropping
                 if dropping { scrim = 0 }
             } completion: {
+                guard token == closeToken else { return }
                 if let prev = buried.popLast() {
                     visible = prev
                     drag = 0
@@ -1190,7 +1264,7 @@ struct ShareSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     ForEach(items, id: \.1) { icon, label, result in
-                        Tap(action: { session.report(result) }, haptic: .success) {
+                        Tap(action: { session.report(result, haptic: .success) }, haptic: .light) {
                             VStack(spacing: CheinSpace.cardGap) {
                                 Image(systemName: icon)
                                     .font(.chein(.body, weight: .semibold))
@@ -1230,7 +1304,7 @@ struct DialogCard: View {
                 if destructive {
                     DangerButton(zh: confirm) { session.perform(dialog) }
                 } else {
-                    PButton(confirm, haptic: .success) { session.perform(dialog) }
+                    PButton(confirm, haptic: .light) { session.perform(dialog) }
                 }
                 PButton("取消", kind: .secondary, haptic: .light) { session.dialog = nil }
             }
@@ -1358,6 +1432,7 @@ struct L20SheetHost: View {
 struct L20Router: View {
     @EnvironmentObject private var session: L20Session
     @State private var swipe: CGFloat = 0
+    @State private var swipeOrigin: CGFloat = 0
     @State private var swiping = false
 
     @ViewBuilder var body: some View {
@@ -1387,6 +1462,7 @@ struct L20Router: View {
             .animation(CheinMotion.push, value: session.pageID)
         }
         .background(CheinColor.ground.ignoresSafeArea())
+        .cheinHaptic(session.feel, trigger: session.feelTick)
     }
 
     private func edgeSwipe(width: CGFloat) -> some Gesture {
@@ -1397,19 +1473,25 @@ struct L20Router: View {
                 guard LaneBoard.shared.lane.isEmpty, !(session.pageID == "fe-play" && session.heroID != nil) else { return }
                 guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
                 guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                if swiping == false {
+                    swiping = true
+                    swipeOrigin = swipe
+                }
+                let raw = swipeOrigin + value.translation.width
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
-                    swiping = true
-                    swipe = max(0, value.translation.width)
+                    swipe = L20Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
                 }
             }
             .onEnded { value in
                 guard swiping else { return }
                 swiping = false
-                let projected = value.predictedEndTranslation.width
+                let projected = swipeOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
                 if projected > width * 0.5 {
-                    withAnimation(CheinMotion.swipeBackFinish, completionCriteria: .logicallyComplete) {
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L20Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion, completionCriteria: .logicallyComplete) {
                         swipe = width
                     } completion: {
                         var transaction = Transaction()
@@ -1420,7 +1502,8 @@ struct L20Router: View {
                         }
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { swipe = 0 }
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L20Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { swipe = 0 }
                 }
             }
     }
@@ -1511,7 +1594,7 @@ struct PosterSheet: View {
                     }
                 }
             }
-            PButton("保存到相册", kind: .secondary, haptic: .success) { session.report("已保存到相册") }
+            PButton("保存到相册", kind: .secondary, haptic: .light) { session.report("已保存到相册", haptic: .success) }
             PButton("分享到…", kind: .secondary) { session.sheet = .share }
             PButton("发到帖文", kind: .primary) {
                 session.sheet = nil

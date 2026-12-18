@@ -79,6 +79,18 @@
     return `<div class="state-box"><span class="ico">${P.icon(icon, 26)}</span><b>${esc(title)}</b>${detail ? `<p>${esc(detail)}</p>` : ''}${action ? `<button class="btn ${action.primary === false ? 'secondary' : 'primary'}"${attrs(action.on || { state: 'normal' })}>${esc(action.label)}</button>` : ''}${extra || ''}</div>`;
   }
   P.ui.empty = (o) => stateBox(o.icon || 'tray', o.title || '这里还没有内容', o.detail, o.action);
+  /* cy-empty kind=empty: the two-layer illustration, not the tray glyph. */
+  P.ui.artEmpty = (o) => {
+    const lg = !o || o.lg !== false;
+    const fill = !!(o && o.fill);
+    return `<div class="cy-empty${lg ? ' cy-empty--lg' : ''}${fill ? ' cy-empty--fill' : ''}"><div class="cy-empty-art" aria-hidden="true"><img class="cy-empty-art__bg" src="assets/empty/empty_state_bg.svg" alt=""><img class="cy-empty-art__figure" src="assets/empty/empty_state_figure.svg" alt=""></div><b class="cy-empty-title">${esc((o && o.title) || '')}</b>${o && o.detail ? `<p class="cy-empty-sub">${esc(o.detail)}</p>` : ''}</div>`;
+  };
+  if (typeof document !== 'undefined' && !document.getElementById('cy-empty-art')) {
+    const st = document.createElement('style');
+    st.id = 'cy-empty-art';
+    st.textContent = `.cy-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 16px;text-align:center}.cy-empty--fill{flex:1;min-height:280px}.cy-empty-art{position:relative;width:180px;height:173px;margin-bottom:12px}.cy-empty--lg .cy-empty-art{width:260px;height:250px}.cy-empty-art__bg,.cy-empty-art__figure{position:absolute;object-fit:contain}.cy-empty-art__bg{left:0;top:0;width:100%;height:100%}.cy-empty-art__figure{left:21.17%;top:14%;width:57.8%;height:72%}.cy-empty-title{font:600 16px/1.4 var(--sys);color:var(--ink)}.cy-empty--lg .cy-empty-title{font-size:18px}.cy-empty-sub{margin:6px 0 0;font-size:13px;color:var(--ink3)}`;
+    document.head.appendChild(st);
+  }
   P.ui.error = (o) => stateBox((o && o.icon) || 'warn', (o && o.title) || '加载失败', (o && o.detail) || '网络开小差了，请稍后重试', { label: (o && o.label) || '重试', on: (o && o.on) || { busy: '', 'busy-then': { state: 'normal' } } });
   P.ui.signedOut = (o) => stateBox('person', (o && o.title) || '登录后查看', (o && o.detail) || '登录城瘾，同步你的票夹、俱乐部和城市印记', { label: '登录', on: { push: 'login' } });
   P.ui.noPermission = (o) => stateBox('lock', (o && o.title) || '暂无权限', (o && o.detail) || '这个页面只对成员开放', (o && o.action) || { label: '返回', on: { back: '' } });
@@ -890,6 +902,8 @@
     const top = stack[stack.length - 1]; if (!top) return;
     const def = P.pages[top.id];
     panelTitle.textContent = (def.title || def.id) + (def.area ? ' · ' + def.area : '');
+    { const r = (P.review || {})[def.id]; let b = document.getElementById('pp-review'); if (!b) { b = document.createElement('div'); b.id = 'pp-review'; panelTitle.parentNode.appendChild(b); }
+      b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${r.note}` : ''; }
     panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id;
     panelStates.innerHTML = def.states.map((s) => `<button class="${s === top.state ? 'sel' : ''}" data-st="${esc(s)}">${esc((P.stateNames && P.stateNames[s]) || s)}</button>`).join('');
     const ref = def.refs && (def.refs[top.state] || def.refs.normal);
@@ -901,7 +915,12 @@
     const top = stack[stack.length - 1];
     const groups = {};
     P.order.forEach((id) => { const d = P.pages[id]; const hay = (id + ' ' + (d.title || '') + ' ' + (d.route || '') + ' ' + (d.area || '')).toLowerCase(); if (q && !hay.includes(q)) return; (groups[d.area || '其他'] = groups[d.area || '其他'] || []).push(d); });
-    panelList.innerHTML = Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map((d) => `<button class="${top && top.id === d.id ? 'cur' : ''}" data-open="${d.id}">${esc(d.title || d.id)}<small>${d.states.length} 态</small></button>`).join('')).join('');
+    const R = P.review || {};
+    const badge = (id) => { const r = R[id]; if (!r) return ''; return `<i class="rv-badge ${r.kind} ${r.status}">${r.kind === 'new' ? '新' : '改'}${r.status === 'pending' ? ' · 待审' : ''}</i>`; };
+    const row = (d) => `<button class="${top && top.id === d.id ? 'cur' : ''}${R[d.id] ? ' rv-' + R[d.id].status : ''}" data-open="${d.id}">${esc(d.title || d.id)}${badge(d.id)}<small>${d.states.length} 态</small></button>`;
+    const pend = P.order.filter((id) => R[id] && R[id].status === 'pending' && P.pages[id]).map((id) => P.pages[id]);
+    const head = !q && pend.length ? `<div class="area rv-area">待你审核 · 新设计 ${pend.length}</div>` + pend.map(row).join('') + '<div class="rv-sep"></div>' : '';
+    panelList.innerHTML = head + Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map(row).join('')).join('');
   }
   panelStates.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) setState(b.dataset.st); });
   panelList.addEventListener('click', (e) => {

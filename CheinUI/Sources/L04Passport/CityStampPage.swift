@@ -14,6 +14,8 @@ struct CityStampPage: View {
     @State private var note = ""
     @State private var drag: CGSize = .zero
     @State private var armed = false
+    @State private var dropTick = 0
+    @State private var noteV: CGFloat = 0
     @State private var revealed = false
     @State private var askSettings = false
     @State private var askPhotos: Bool
@@ -269,7 +271,7 @@ struct CityStampPage: View {
                 .scaleEffect(mode == "sending" ? 0.3 : (drag == .zero ? 1 : 0.88))
                 .opacity(mode == "sending" ? 0 : 1)
                 .animation(CheinMotion.push, value: mode)
-                .animation(draggingNote ? nil : CheinMotion.push, value: drag)
+                .animation(draggingNote ? nil : noteSpring, value: drag)
             if guest {
                 L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                     .padding(.top, CheinRadius.s)
@@ -400,20 +402,32 @@ struct CityStampPage: View {
         .accessibilityElement(children: .contain)
     }
 
+    private var noteSpring: Animation {
+        noteV == 0 ? CheinMotion.push : L04Feel.spring(response: 0.36, dampingFraction: 0.86, velocity: noteV)
+    }
+
     private var dragNote: some Gesture {
         DragGesture()
             .onChanged { value in
                 guard mode == "normal" else { return }
-                draggingNote = true
-                drag = value.translation
-                armed = value.translation.height > L04Metric.drop
+                let over = value.translation.height > L04Metric.drop
+                if over && !armed { dropTick += 1 }
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) {
+                    draggingNote = true
+                    drag = value.translation
+                    armed = over
+                }
             }
             .onEnded { value in
                 guard mode == "normal" else { return }
                 draggingNote = false
-                if value.translation.height > L04Metric.drop {
+                if value.predictedEndTranslation.height > L04Metric.drop {
+                    noteV = 0
                     dropIn()
                 } else {
+                    noteV = value.velocity.height
                     drag = .zero
                     armed = false
                 }
@@ -430,7 +444,7 @@ struct CityStampPage: View {
             .scaleEffect(armed ? 1.04 : 1)
             .offset(y: armed ? -CheinRadius.xs : 0)
             .animation(CheinMotion.pop, value: armed)
-            .cheinHaptic(.selection, trigger: armed)
+            .cheinHaptic(.selection, trigger: dropTick)
             .accessibilityElement()
             .accessibilityLabel(Text(L04Copy.c("信箱", "Mailbox").text(lang)))
     }

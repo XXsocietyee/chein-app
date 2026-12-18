@@ -362,7 +362,7 @@ struct FidDReplay: View {
 
     private var actions: some View {
         HStack(spacing: CheinRadius.s - 2) {
-            PButton("保存图片", kind: .secondary, haptic: .success) { session.report("已保存到相册") }
+            PButton("保存图片", kind: .secondary, haptic: .light) { session.report("已保存到相册", haptic: .success) }
             PButton("分享") { session.sheet = .share }
         }
         .padding(.horizontal, CheinSpace.side)

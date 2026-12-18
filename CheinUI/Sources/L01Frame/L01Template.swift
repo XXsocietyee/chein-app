@@ -80,11 +80,14 @@ struct TemplateRoot: View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "模板", en: "Templates")) {
+                    L01IconButton(system: "bell", label: CheinCopy(zh: "消息", en: "Messages")) { session.open("im-list") }
+                        .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "tray", label: CheinCopy(zh: "我的模板", en: "My templates")) { session.open("my-templates") }
                         .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                         .background(.ultraThinMaterial, in: Circle())
                 }
+                merchantNotes
                 L01TplFolderTabs(
                     titles: [CheinCopy(zh: "主题", en: "Themes"), CheinCopy(zh: "玩法", en: "Games")],
                     counts: loaded.map { [$0.themes.count, $0.games.count] } ?? [L01Fixtures.topics.count, L01Fixtures.gameBadgeCount],
@@ -112,6 +115,64 @@ struct TemplateRoot: View {
         }
         .onAppear { session.startCarousel() }
         .task(id: reloads) { await load() }
+    }
+
+    @ViewBuilder
+    private var merchantNotes: some View {
+        if live == nil && (shown == "merchant" || shown == "merchant-locked" || shown == "merchant-error" || shown == "publish-error") {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                if shown == "merchant-error" {
+                    L01HomeNotice(
+                        text: CheinCopy(zh: "岗位权限没加载出来，点此重试", en: "Role permissions didn't load. Tap to retry."),
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) { session.setState("template", "merchant") }
+                }
+                if shown == "publish-error" {
+                    L01HomeNotice(
+                        text: CheinCopy(zh: "发布信息没加载出来，点此重试", en: "Publish info didn't load. Tap to retry."),
+                        tone: CheinColor.destructive,
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) {
+                        session.toast(CheinCopy(zh: "发布信息加载失败，请重试", en: "Couldn't load publish info. Retry."))
+                    }
+                }
+                if shown == "merchant-locked" {
+                    L01HomeNotice(
+                        text: CheinCopy(zh: "仅店主、店长可发布和复制", en: "Only the shop owner and managers can publish and copy"),
+                        symbol: "lock.fill"
+                    )
+                }
+                CheinButton(CheinCopy(zh: "发布", en: "Publish").text(lang)) {
+                    if shown == "merchant-locked" {
+                        session.toast(CheinCopy(zh: "当前身份不能发布项目", en: "This account cannot publish a project"))
+                    } else {
+                        session.menu = merchantPublishMenu(blocked: shown == "publish-error")
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+        }
+    }
+
+    private func merchantPublishMenu(blocked: Bool) -> L01Menu {
+        let openOrBlock: (String) -> () -> Void = { page in
+            {
+                if blocked {
+                    session.toast(CheinCopy(zh: "发布信息尚未就绪，请稍后重试", en: "Publish info isn't ready. Try again later."))
+                } else {
+                    session.open(page)
+                }
+            }
+        }
+        return L01Menu(
+            title: CheinCopy(zh: "发布", en: "Publish"),
+            items: [
+                L01MenuItem(title: CheinCopy(zh: "自由探索", en: "Free Explore"), action: openOrBlock("publish-topic")),
+                L01MenuItem(title: CheinCopy(zh: "城市定向", en: "City Orienteering"), action: openOrBlock("publish-topic")),
+                L01MenuItem(title: CheinCopy(zh: "互动", en: "Social"), action: openOrBlock("publish-template"))
+            ]
+        )
     }
 
     @ViewBuilder

@@ -169,9 +169,9 @@ struct PlayLeadPage: View {
                                     .background(CheinColor.success.opacity(0.16), in: Capsule())
                                     .transition(.scale(scale: 0.8).combined(with: .opacity))
                             } else {
-                                FidCBusyPill(zh: "核销", compact: true, busy: false, haptic: .success) {
+                                FidCBusyPill(zh: "核销", compact: true, busy: false, haptic: .light) {
                                     withAnimation(CheinMotion.pop) { _ = session.verified.insert(mate.name) }
-                                    session.report(L20Copy.both("已核销 \(mate.name)", "\(L20Copy.s(mate.name).en) is redeemed"))
+                                    session.report(L20Copy.both("已核销 \(mate.name)", "\(L20Copy.s(mate.name).en) is redeemed"), haptic: .success)
                                 }
                                 .transition(.scale(scale: 0.8).combined(with: .opacity))
                             }
@@ -405,7 +405,7 @@ struct BroadcastSheet: View {
     @ViewBuilder var body: some View {
         LaneSheetCard(title: "广播给全队", complete: !session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写下要广播的内容", onConfirm: {
             laneClose(session, laneNav)
-            session.report("已广播 · 4 人收到")
+            session.report("已广播 · 4 人收到", haptic: .success)
         }) {
             Flow {
                 ForEach(presets, id: \.self) { line in
@@ -416,16 +416,16 @@ struct BroadcastSheet: View {
             }
             Txt("内容", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：19:50 在老码头 3 号门集合", text: $session.broadcastText, minHeight: CheinSpace.fieldHeight * 2)
-            PButton("发送广播", enabled: !session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, reason: "先写下要广播的内容", haptic: .success) {
+            PButton("发送广播", enabled: !session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, reason: "先写下要广播的内容", haptic: .light) {
                 laneClose(session, laneNav)
-                session.report("已广播 · 4 人收到")
+                session.report("已广播 · 4 人收到", haptic: .success)
             }
         }
         .accessibilityAction(named: Text(L20Copy.both("发送广播", "Send the broadcast").text(lang))) {
             let text = session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { session.report("先写下要广播的内容"); return }
             laneClose(session, laneNav)
-            session.report("已广播 · 4 人收到")
+            session.report("已广播 · 4 人收到", haptic: .success)
         }
     }
 }

@@ -253,7 +253,7 @@ enum L02Live {
     static var data: (any L02DiscoverData)? { CheinData.resolve(L02DiscoverData.self) }
 
     /// Pages in this part that show their own native page with live data once a provider is registered.
-    static let nativePages: Set<String> = ["home-feed", "topic-list", "activity-list", "search", "search-results", "search-map"]
+    static let nativePages: Set<String> = ["home-feed", "topic-list", "activity-list", "official-inbox", "official-mine", "official-organizer", "search", "search-results", "search-map"]
 
     static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
 

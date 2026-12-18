@@ -24,6 +24,7 @@ struct CustomerDetailScreen: View {
     @State private var draftRemark: String
     @State private var tagDraft = ""
     @State private var saveError = false
+    @State private var saveUnconfirmed = false
     @State private var saving = false
     @State private var saveFromRetry = false
     @FocusState private var tagFocused: Bool
@@ -62,13 +63,15 @@ struct CustomerDetailScreen: View {
         self.memberId = memberId
         _person = State(initialValue: person)
         _mode = State(initialValue: state)
-        let startEditing = state == "editing" || state == "save-failed"
+        let unconfirmed = state == "save-unconfirmed"
+        let startEditing = state == "editing" || state == "save-failed" || unconfirmed
         _editing = State(initialValue: startEditing)
         _tags = State(initialValue: person.tags)
         _remark = State(initialValue: person.remark)
         _draftTags = State(initialValue: person.tags)
         _draftRemark = State(initialValue: person.remark.zh)
-        _saveError = State(initialValue: state == "save-failed")
+        _saveError = State(initialValue: state == "save-failed" || unconfirmed)
+        _saveUnconfirmed = State(initialValue: unconfirmed)
     }
 
     private var isStatus: Bool {
@@ -92,7 +95,7 @@ struct CustomerDetailScreen: View {
                 L09CheckinSkeleton(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"), kind: .profile)
             case "signed-out":
                 L09SignedOutStatus(
-                    detail: CheinCopy(zh: "登录后查看客户详情", en: "Sign in to view customer details"),
+                    detail: CheinCopy(zh: "请登录后查看俱乐部信息", en: "Sign in to view this club"),
                     onSignIn: { signingIn = true }
                 )
             case "no-permission":
@@ -532,6 +535,9 @@ struct CustomerDetailScreen: View {
 
     /// The server's sentence when it gave one, an unknown outcome's note, else the prototype's retry line.
     private var saveFailureDetail: CheinCopy {
+        if saveUnconfirmed {
+            return CheinCopy(zh: "网络异常，标签与备注可能没保存成功，请重新打开确认", en: "Network error. Tags and the note may not have saved. Reopen to check.")
+        }
         if saveLocked {
             return CheinCopy(zh: "保存结果未知，请稍后刷新查看", en: "The save result is unknown. Refresh later to check")
         }
@@ -783,7 +789,7 @@ struct CustomerDetailScreen: View {
 }
 
 #Preview("club-customer-detail") {
-    OfficeStateGallery(states: ["normal", "no-amount", "no-records", "editing", "save-failed", "loading", "no-permission", "refused", "error"]) {
+    OfficeStateGallery(states: ["normal", "no-amount", "no-records", "editing", "save-failed", "loading", "no-permission", "refused", "error", "save-unconfirmed", "signed-out"]) {
         CustomerDetailScreen(state: $0)
     }
 }

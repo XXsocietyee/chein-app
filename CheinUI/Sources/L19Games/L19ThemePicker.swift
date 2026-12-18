@@ -200,6 +200,9 @@ struct L19ThemePicker: View {
 
     private func hero(_ theme: L19Theme, index: Int) -> some View {
         VStack(spacing: 0) {
+            Button {
+                model.go(CheinLink.to("template-detail"), params: ["id": theme.id])
+            } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heroNumber(index))
                     .font(.chein(.caption, weight: .semibold))
@@ -231,10 +234,8 @@ struct L19ThemePicker: View {
             .background { scene(cover(of: theme), fade: .hero) }
             .clipped()
             .contentShape(Rectangle())
-            .onTapGesture {
-                model.go(CheinLink.to("template-detail"), params: ["id": theme.id])
             }
-            .accessibilityAddTraits(.isButton)
+            .buttonStyle(L19PressStyle())
             .accessibilityLabel(Text(theme.name.text(lang)))
 
             VStack(alignment: .leading, spacing: L19PickerMetric.heroGap) {
@@ -292,7 +293,7 @@ struct L19ThemePicker: View {
                 }
                 .buttonStyle(L19PressStyle())
                 .layoutPriority(1)
-                .cheinHaptic(.success, trigger: selections)
+                .cheinHaptic(.selection, trigger: selections)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, L19PickerMetric.heroGap)

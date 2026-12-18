@@ -105,7 +105,7 @@ struct L19SheetHost: View {
             }
             HStack(spacing: CheinSpace.side) {
                 CheinButton(L19Copy.saveToAlbum.text(lang), kind: .secondary) { model.saveImage() }
-                CheinButton(L19Copy.sendChannel.text(lang), haptic: .success) {
+                CheinButton(L19Copy.sendChannel.text(lang), haptic: .light) {
                     model.go("channel-chat", outcome: L19Copy.postedChannel)
                 }
             }
@@ -224,7 +224,7 @@ struct L19SheetHost: View {
             if model.arrived {
                 L19Text(text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(stop.name.text(lang))", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
                 L19Text(text: stop.story.text(lang))
-                CheinButton(L19Copy.solveStop.text(lang), haptic: .success) { model.solveStop() }
+                CheinButton(L19Copy.solveStop.text(lang), haptic: .light) { model.solveStop() }
             } else {
                 L19Text(text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(L19Copy.ahead.text(lang))", style: .title3, weight: .bold)
                 L19Text(text: stop.name.text(lang), style: .title3, weight: .semibold)
@@ -240,7 +240,7 @@ struct L19SheetHost: View {
                         model.sheet = nil
                         model.report(CheinCopy(zh: "还没到这一站", en: "Not at this stop yet"))
                     }
-                    CheinButton(L19Copy.iArrived.text(lang), haptic: .success) { model.markArrived() }
+                    CheinButton(L19Copy.iArrived.text(lang), haptic: .light) { model.markArrived() }
                 }
             }
         } else {
@@ -257,7 +257,7 @@ struct L19SheetHost: View {
             L19Text(text: lang == .en ? "Seat \(model.seat) · good for 5 minutes" : "第 \(model.seat) 席 · 5 分钟内有效", style: .footnote, color: CheinColor.textSecondary, align: .center)
             L19Text(text: L19Copy.catCafe.text(lang), style: .body, weight: .bold, align: .center)
             L19Text(text: L19Copy.laneAddress.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
-            CheinButton(L19Copy.redeemNow.text(lang), enabled: !model.busy, haptic: .success) { model.redeemSeat() }
+            CheinButton(L19Copy.redeemNow.text(lang), enabled: !model.busy, haptic: .light) { model.redeemSeat() }
             Button { model.reseat() } label: {
                 Text(L19Copy.reseat.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -302,7 +302,7 @@ struct L19SheetHost: View {
                 .buttonStyle(L19PressStyle())
                 .opacity(ready ? 1 : 0.35)
             }
-            CheinButton(L19Copy.go.text(lang), haptic: .success) {
+            CheinButton(L19Copy.go.text(lang), haptic: .light) {
                 model.sheet = nil
                 model.show("flight")
                 model.report(CheinCopy(zh: "路线在眼前", en: "The route is in front of you"))
@@ -417,7 +417,7 @@ struct L19SheetHost: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface).frame(height: CheinSpace.rowHeight * 3)
             L19Text(text: L19Copy.evidenceBody.text(lang))
-            CheinButton(L19Copy.keepClue.text(lang), haptic: .success) { model.keepEvidence() }
+            CheinButton(L19Copy.keepClue.text(lang), haptic: .light) { model.keepEvidence() }
         }
     }
 
@@ -451,7 +451,7 @@ struct L19SheetHost: View {
                 .frame(height: CheinSpace.rowHeight * 4)
             HStack(spacing: CheinSpace.side) {
                 CheinButton(L19Copy.saveAlbum.text(lang), kind: .secondary) { model.saveImage() }
-                CheinButton(L19Copy.sendFriend.text(lang), haptic: .success) {
+                CheinButton(L19Copy.sendFriend.text(lang), haptic: .light) {
                     model.sheet = .share
                     model.pulse()
                 }
@@ -461,7 +461,7 @@ struct L19SheetHost: View {
 
     private var item: some View {
         VStack(spacing: CheinSpace.side) {
-            CheinButton(L19Copy.use.text(lang), haptic: .success) { model.useItem() }
+            CheinButton(L19Copy.use.text(lang), haptic: .light) { model.useItem() }
             CheinButton(L19Copy.keepItem.text(lang), kind: .secondary) { model.keepItem() }
             CheinButton(L19Copy.dropItem.text(lang), kind: .secondary) {
                 model.ask(
@@ -588,6 +588,8 @@ struct L19SwipeBack: ViewModifier {
     let back: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag: CGFloat = 0
+    @State private var dragOrigin: CGFloat = 0
+    @State private var tracking = false
     @State private var width: CGFloat = 1
 
     func body(content: Content) -> some View {
@@ -608,17 +610,32 @@ struct L19SwipeBack: ViewModifier {
         DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
             .onChanged { value in
                 guard enabled, value.startLocation.x <= CheinSpace.side + CheinRadius.xs else { return }
-                drag = max(0, value.translation.width)
+                if tracking == false {
+                    tracking = true
+                    dragOrigin = drag
+                }
+                let raw = dragOrigin + value.translation.width
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = L19Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
             }
             .onEnded { value in
                 guard enabled, value.startLocation.x <= CheinSpace.side + CheinRadius.xs else { return }
-                let finish = value.predictedEndTranslation.width > width * 0.5
-                if finish {
-                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackFinish) { drag = width }
+                let wasTracking = tracking
+                tracking = false
+                guard wasTracking else { return }
+                let projected = dragOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
+                if projected > width * 0.5 {
+                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackFinish : L19Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity))
+                    withAnimation(motion) { drag = width }
                     back()
                     drag = 0
                 } else {
-                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 }
+                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackCancel : L19Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity))
+                    withAnimation(motion) { drag = 0 }
                 }
             }
     }
@@ -691,6 +708,10 @@ struct L19MotionSheet<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag: CGFloat = 0
+    @State private var dragOrigin: CGFloat = 0
+    @State private var tracking = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
     @State private var shown = false
     @State private var glass = false
     @State private var panelHeight: CGFloat = 1
@@ -714,6 +735,7 @@ struct L19MotionSheet<Content: View>: View {
             withAnimation(reduceMotion ? nil : CheinMotion.glass) { glass = true }
         }
         .animation(reduceMotion ? nil : CheinMotion.sheet, value: sunk)
+        .cheinHaptic(.light, trigger: snapTick)
     }
 
     private func panel(_ travel: CGFloat) -> some View {
@@ -762,14 +784,36 @@ struct L19MotionSheet<Content: View>: View {
     private func pull(_ travel: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: CheinRadius.xs)
             .onChanged { value in
-                drag = value.translation.height
+                if tracking == false {
+                    tracking = true
+                    dragOrigin = drag
+                }
+                let raw = dragOrigin + value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { drag = raw }
+                let inZone = raw > travel * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    snapTick += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
-                if value.predictedEndTranslation.height > travel * 0.5 {
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
+                let origin = tracking ? dragOrigin : drag
+                tracking = false
+                let projected = origin + value.predictedEndTranslation.height
+                let velocity = value.velocity.height
+                let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L19Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
+                if projected > travel * 0.5 {
+                    if snapArmed == false { snapTick += 1 }
+                    snapArmed = false
+                    withAnimation(motion) { drag = travel }
                     onDismiss()
                 } else {
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                    snapArmed = false
+                    withAnimation(motion) { drag = 0 }
                 }
             }
     }

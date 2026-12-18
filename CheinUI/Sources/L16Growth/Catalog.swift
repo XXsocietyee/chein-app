@@ -7,12 +7,12 @@ public enum L16Growth {
         CheinPageSpec(
             id: "character",
             title: "我的角色卡",
-            states: ["normal", "running", "template", "loading", "missing-param", "signed-out", "no-permission", "unavailable", "error"]
+            states: ["normal", "running", "template", "loading", "missing-param", "signed-out", "session-changed", "no-permission", "unavailable", "upgrade", "error"]
         ),
         CheinPageSpec(
             id: "orient-score",
             title: "本局计分",
-            states: ["normal", "settled", "choosing", "pending", "loading", "empty", "missing-param", "no-permission", "error"]
+            states: ["normal", "settled", "choosing", "pending", "loading", "empty", "missing-param", "no-permission", "error", "board-empty", "board-error"]
         ),
         CheinPageSpec(
             id: "badges",
@@ -37,7 +37,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "video-bounty",
             title: "视频悬赏",
-            states: ["normal", "missing-param", "submitting", "loading", "empty", "error", "signed-out"]
+            states: ["normal", "missing-param", "submitting", "loading", "empty", "error", "signed-out", "invalid", "submit-error", "appeal"]
         ),
         CheinPageSpec(
             id: "collection-book",
@@ -57,7 +57,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "report-detail",
             title: "举报进度",
-            states: ["normal", "appealing", "investigating", "loading", "missing-param", "no-permission", "error"]
+            states: ["normal", "appealing", "investigating", "loading", "missing-param", "no-permission", "error", "no-timeline", "appeal-fail", "appeal-unknown"]
         ),
         CheinPageSpec(
             id: "complaint",

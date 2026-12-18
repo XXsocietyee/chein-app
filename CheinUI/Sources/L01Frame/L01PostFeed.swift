@@ -190,6 +190,7 @@ struct PostFeedPage: View {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
                 } else {
                     if shown == "refreshing" { refreshDot }
+                    if shown == "normal" || shown == "refreshing" { storeCard }
                     L01FeedComposeRow()
                         .padding(.top, CheinRadius.xs)
                     if shown == "loading" {
@@ -269,6 +270,58 @@ struct PostFeedPage: View {
                 if index == 1 && showsRecs { L01FeedRecs() }
             }
             Color.clear.frame(height: CheinSpace.titleToContent)
+        }
+    }
+
+    /// Loaded feed only: the Shanghai pass sits above compose (threads.js store card).
+    private var storeCard: some View {
+        Button { session.open("market") } label: {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                HStack {
+                    L01Text(CheinCopy(zh: "上海通票", en: "Shanghai pass"))
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Spacer(minLength: CheinSpace.side)
+                    L01Text(CheinCopy(zh: "5 个主题", en: "5 themes"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                HStack(spacing: CheinRadius.xs) {
+                    ForEach(["外滩夜行档案", "城市相机", "高温末日逃生"], id: \.self) { name in
+                        Text(chip(name))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.horizontal, CheinRadius.s)
+                            .padding(.vertical, CheinRadius.xs / 2)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                }
+                HStack {
+                    Text(verbatim: "¥99.00")
+                        .font(.chein(.subhead, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Spacer(minLength: CheinSpace.side)
+                    Text(CheinCopy(zh: "获取通票", en: "Get a combo pass").text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .padding(.horizontal, CheinRadius.s)
+                        .frame(minHeight: 32)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+        }
+        .buttonStyle(L01PressStyle())
+    }
+
+    private func chip(_ zh: String) -> String {
+        switch zh {
+        case "外滩夜行档案": return CheinCopy(zh: zh, en: "Bund Night Walk archive").text(lang)
+        case "城市相机": return CheinCopy(zh: zh, en: "City Camera").text(lang)
+        default: return CheinCopy(zh: zh, en: "Heatwave Escape").text(lang)
         }
     }
 

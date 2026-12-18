@@ -4,31 +4,53 @@
   const RJ = P.rj, I = P.icon, esc = P.esc, ui = P.ui, X = RJ.X;
   const AREA = '收集册';
   const MONO = ['#C2554B', '#3F7D5C', '#4E6BB0', '#B08A2E'];
+  /* Captured wall (subpackageP3-badge-wall__normal / __sheet). Ring is 9 of 18.
+     Only the two named enamel pins are readable. The next row is the same etching twice;
+     its names sit under the home indicator, so they are not invented. The other 14 are off-screen. */
+  const WALL = [
+    { name: '开始在场', meta: '2026-09-28', rar: '探索', col: '#34C759', desc: '我不是路过,我开始在场。', cond: '完成你的第一个有效节点', pin: 'assets/xcx/badge-arrival.png' },
+    { name: '完成一程', meta: '2026-12-18', pin: 'assets/xcx/badge-route.png' },
+    { pin: 'assets/xcx/badge-etch.jpg', quiet: 1 },
+    { pin: 'assets/xcx/badge-etch.jpg', quiet: 1 },
+  ];
+  const xcxArt = (title) => `<div class="xcx-art"><div class="fig"><i></i><img src="assets/xcx/empty_state_figure.svg" alt=""></div><b>${esc(title)}</b></div>`;
+  const artBtn = (title, label, on) => `${xcxArt(title)}<div style="display:flex;justify-content:center;margin-top:14px"><button class="btn primary"${ui.attrs(on)}>${esc(label)}</button></div>`;
+  const plainFill = (title, label, on) => `<div class="bw-fill"><b>${esc(title)}</b>${label ? `<button class="btn primary"${ui.attrs(on)}>${esc(label)}</button>` : ''}</div>`;
+  if (!document.getElementById('bw-xcx-css')) {
+    const st = document.createElement('style'); st.id = 'bw-xcx-css';
+    st.textContent = '.bw-fill{min-height:62vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}.bw-fill b{font:600 17px var(--sys)}.bw-sec{margin:10px 20px 4px;font:650 12px var(--sys);letter-spacing:.08em;color:var(--ink3)}.bw-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:0 8px 28px}.bw-cell{display:flex;flex-direction:column;align-items:center;padding:8px 8px 14px}.bw-card{width:100%;aspect-ratio:1;border-radius:15px;background:rgba(120,160,255,.16);display:grid;place-items:center;border:0;padding:14%;color:inherit}.bw-card img{width:100%;height:100%;object-fit:contain}.bw-card.quiet{background:rgba(255,255,255,.06);padding:8%}.bw-card.tilt{transform:rotate(-1.5deg)}.bw-card.tilt2{transform:rotate(1.5deg)}.bw-cell>b{margin-top:10px;font:600 16px "Songti SC","Songti SC",serif;text-align:center}.bw-cell>span{margin-top:2px;font-size:12px;color:var(--ink3)}.§ring{width:90px;height:90px}.§ring b{font:600 28px/1 "Songti SC","Songti SC",serif}.§ring i.on{background:#E2412E;transform:scale(1.15)}.bw-pin{width:148px;height:148px;object-fit:contain;display:block;margin:4px auto 8px}.bw-rar{display:inline-flex;margin:4px 20px 0;padding:2px 8px;border:1px solid currentColor;border-radius:100px;font-size:12px;background:none}.bw-desc{margin:12px 20px 0;font-size:16px;text-align:left}.bw-meta{margin:14px 16px 0;border-radius:14px;background:#2C2C2E;padding:0 14px}.bw-sm{display:flex;justify-content:space-between;align-items:center;min-height:52px;gap:12px;font-size:16px}.bw-sm+.bw-sm{border-top:.5px solid rgba(255,255,255,.1)}.bw-sm.wide{flex-direction:column;align-items:flex-start;justify-content:center;padding:12px 0;gap:4px}.bw-sm p{margin:0;color:var(--ink2)}.bw-sm b{font-weight:400;color:var(--ink2)}.al-sk{margin:8px 16px 18px}.al-sk i{display:block;height:171px;border-radius:12px;background:#1c1c1e}.al-sk b{display:block;height:12px;border-radius:6px;background:#2a2a2e;margin-top:12px;width:60%}.al-sk b.s{width:35%;height:10px}';
+    document.head.appendChild(st);
+  }
 
   /* ======================= p3-badge-wall ======================= */
   RJ.page({
     id: 'p3-badge-wall', title: '勋章', area: AREA, route: '/subpackageP3/pages/badge-wall/index/index',
     states: ['normal', 'loading', 'empty', 'error', 'partial', 'signed-out'],
-    refs: { normal: 'B66-badge-wall-webgl-real', empty: 'B67-badge-wall-empty' },
+    refs: { normal: 'xcx/subpackageP3-badge-wall__normal', empty: 'xcx/subpackageP3-badge-wall__empty__sim', error: 'xcx/subpackageP3-badge-wall__error__sim', sheet: 'xcx/subpackageP3-badge-wall__sheet' },
     nav: { title: '', clear: true },
     render: ({ state }) => {
       const head = RJ.albumHead('medal');
-      if (state === 'loading') return head + `<div class="pad small muted">正在加载勋章</div>` + ui.skeleton('list');
-      if (state === 'signed-out') return head + RJ.err('登录后查看我的勋章', '登录', { push: 'login' });
-      if (state === 'error') return head + RJ.err('勋章数据没有到达', '重试');
-      if (state === 'partial') return head + RJ.err('部分勋章数据未到达，当前结果不完整', '重试');
-      if (state === 'empty') return head + RJ.empty('还没有点亮勋章', '', '去探索', { push: 'roam-start' }, 'star');
-      const B = RJ.badges; const lit = B.filter((b) => !b.locked).length;
-      const dots = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2; return `<i data-i="${i}" style="left:${50 + 46 * Math.cos(a)}%;top:${50 + 46 * Math.sin(a)}%;transition-delay:${i * 40}ms"></i>`; }).join('');
-      const groups = [...new Set(B.map((b) => b.g))];
-      return `${head}<div class="§ring" data-lit="${Math.round(lit / B.length * 24)}">${dots}<div><b>${lit}</b><span>${P.lang() === 'en' ? `of ${B.length}` : `共 ${B.length}`}</span></div></div>
-        ${groups.map((g) => `<div style="font:700 15px var(--sysd);color:var(--ink2);margin:18px 16px 10px">${g}</div><div class="§grid3">${B.map((b, i) => b.g !== g ? '' : `<div class="§rise" style="animation-delay:${i * 0.04}s"><div class="§bcard${b.locked ? ' locked' : ''}" style="background:${MONO[b.tone]}22;transform:rotate(${i % 2 ? 1.5 : -1.5}deg)" data-rjact="sheet" data-name="badge" data-arg="${i}" role="button" aria-label="${esc(b.name)}"><div class="§mono" style="background:${MONO[b.tone]}">${esc(b.glyph)}</div></div><b class="small" style="display:block;margin-top:6px">${esc(b.name)}</b><span class="tiny faint">${b.locked ? esc(b.cond) : esc(b.meta)}</span></div>`).join('')}</div>`).join('')}<div class="spacer"></div>`;
+      const retry = { busy: '', 'busy-then': { state: state === 'partial' ? 'partial' : 'error' } };
+      if (state === 'loading') return `<div class="pad small muted">正在加载勋章</div>` + ui.skeleton('list');
+      if (state === 'signed-out') return artBtn('登录后查看我的勋章', '登录', { push: 'login' });
+      if (state === 'error') return head + artBtn('勋章数据没有到达', '重试', retry);
+      if (state === 'partial') return head + artBtn('部分勋章数据未到达，当前结果不完整', '重试', retry);
+      if (state === 'empty') return plainFill('还没有点亮勋章', '去探索', { push: 'home' });
+      const dots = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2; return `<i style="left:${50 + 46 * Math.cos(a)}%;top:${50 + 46 * Math.sin(a)}%;transition-delay:${i * 40}ms"></i>`; }).join('');
+      const cards = WALL.map((b, i) => `<div class="bw-cell">${b.quiet ? `<div class="bw-card quiet ${i % 2 ? 'tilt2' : 'tilt'}"><img src="${b.pin}" alt=""></div>` : `<button class="bw-card ${i % 2 ? 'tilt2' : 'tilt'}" data-rjact="sheet" data-name="badge" data-arg="${i}" aria-label="${esc(b.name)}"><img src="${b.pin}" alt=""></button><b>${esc(b.name)}</b><span>${esc(b.meta)}</span>`}</div>`).join('');
+      return `${head}<div class="§ring" data-lit="12">${dots}<div><b>9</b><span>${P.lang() === 'en' ? 'of 18' : '共 18'}</span></div></div><div class="bw-sec">已点亮</div><div class="bw-grid">${cards}</div>`;
     },
     sheets: {
-      badge: () => { const b = RJ.badges[+RJ.arg] || RJ.badges[0]; return `<div class="between pad" style="margin-bottom:10px"><b style="font:700 20px var(--sysd)">${esc(b.name)}</b><button class="glass-btn" data-close aria-label="关闭">${I('xmark', 16)}</button></div>
-        <div class="§center" style="gap:10px"><div class="§mono" style="width:120px;background:${MONO[b.tone]};${b.locked ? 'filter:grayscale(1) brightness(.5)' : ''}">${esc(b.glyph)}</div><span class="chip" style="border:1px solid ${b.col};color:${b.col};background:none">${esc(b.rar)}</span>${b.desc ? `<p class="small muted" style="margin:0">${esc(b.desc)}</p>` : ''}</div>
-        <div class="group" style="margin-top:14px">${ui.cell({ title: '获得时间', value: b.locked ? '未点亮' : b.meta, chev: false })}${b.cond ? ui.cell({ title: b.locked ? '如何点亮' : '获得条件', sub: b.cond, chev: false }) : ''}</div>
-        ${b.locked ? `<div class="pad" style="margin-top:14px"><button class="btn primary" data-push="roam-start">去点亮</button></div>` : `<div class="pad" style="margin-top:14px"><button class="btn secondary" data-push="p3-badge-3d" data-params='{"i":${+RJ.arg}}'>查看 3D 徽章 ${I('chev', 14)}</button></div>`}`; },
+      badge: () => {
+        const b = WALL[+RJ.arg] || WALL[0];
+        if (b.quiet) return '';
+        return `<div class="between pad" style="margin-bottom:6px"><b style="font:700 20px var(--sysd)">${esc(b.name)}</b><button class="glass-btn" data-close aria-label="关闭">${I('xmark', 16)}</button></div>
+          <img class="bw-pin" src="${b.pin}" alt="">
+          ${b.rar ? `<span class="bw-rar" style="color:${b.col}">${esc(b.rar)}</span>` : ''}
+          ${b.desc ? `<p class="bw-desc">${esc(b.desc)}</p>` : ''}
+          <div class="bw-meta"><div class="bw-sm"><span>获得时间</span><b>${esc(b.meta || '—')}</b></div>${b.cond ? `<div class="bw-sm wide"><span>获得条件</span><p>${esc(b.cond)}</p></div>` : ''}</div>
+          <div class="pad" style="margin-top:16px"><button class="btn primary" data-push="p3-badge-3d" data-params='{"i":${+RJ.arg},"wall":1}'>查看 3D 徽章 ${I('chev', 14)}</button></div>`;
+      },
     },
     bind: (root) => { const r = RJ.q(root, '.§ring'); if (!r) return; const n = +r.dataset.lit; setTimeout(() => r.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i < n)), 200); },
   });
@@ -41,8 +63,9 @@
     nav: { title: '徽章' },
     render: ({ state, params }) => {
       if (state === 'missing-param') return RJ.empty('这个徽章打不开', '', '返回', { back: '' }, 'medal');
-      const b = RJ.badges[+(params.i || 0)] || RJ.badges[0];
-      const stage = state === 'loading' ? `<div class="§stage3d"><div class="sk" style="width:200px;height:200px;border-radius:50%"></div></div>` : state === 'fallback' ? `<div class="§stage3d" style="cursor:default"><div class="§mono" style="width:220px;background:${MONO[b.tone]};font-size:80px">${esc(b.glyph)}</div></div>` : `<div class="§stage3d" data-h="stage"><div class="§medal3d" data-h="medal"><div class="f">${esc(b.glyph)}</div><div class="b">CHEIN<br>${esc(b.meta)}</div></div></div>`;
+      const b = (params.wall ? WALL[+params.i] : null) || RJ.badges[+(params.i || 0)] || RJ.badges[0];
+      const face = b.pin ? `<img src="${b.pin}" alt="" style="width:78%;height:78%;object-fit:contain">` : esc(b.glyph);
+      const stage = state === 'loading' ? `<div class="§stage3d"><div class="sk" style="width:200px;height:200px;border-radius:50%"></div></div>` : state === 'fallback' ? `<div class="§stage3d" style="cursor:default"><div class="§mono" style="width:220px;background:${b.pin ? 'transparent' : MONO[b.tone || 0]};font-size:80px">${face}</div></div>` : `<div class="§stage3d" data-h="stage"><div class="§medal3d" data-h="medal"><div class="f"${b.pin ? ' style="background:#1c1c1e;box-shadow:none"' : ''}>${face}</div><div class="b">CHEIN<br>${esc(b.meta || '')}</div></div></div>`;
       const hint = { loading: '正在准备 3D 徽章…', fallback: '静态预览', reduced: '已减少动态效果', normal: '点一下转一圈，左右拖动' }[state];
       return `${stage}<div style="text-align:center;font:700 20px var(--sysd)">${esc(b.name)}</div><div style="text-align:center;margin-top:5px" class="muted">${esc(b.rar)}</div><div class="tiny faint" style="text-align:center;margin:12px 0 24px">${hint}</div>
         ${state === 'normal' || state === 'reduced' ? `<div class="pad row"><button class="btn secondary" data-sheet="share">${I('share', 18)}分享</button><button class="btn secondary" data-busy data-busy-then='{"toast":"已保存到相册"}'>保存图片</button></div>` : ''}`;
@@ -59,24 +82,20 @@
   });
 
   /* ======================= p3-stamp-album ======================= */
-  const collage = (list) => list.map((s, i) => { const x = 14 + (i % 3) * 112 + ((i * 17) % 20), y = 10 + Math.floor(i / 3) * 150 + ((i * 29) % 24); return `<div class="§perf" style="position:absolute;left:${x}px;top:${y}px;width:100px;height:124px;transform:rotate(${((i * 37) % 21) - 10}deg);cursor:pointer;z-index:${i};animation:rjin .6s var(--spring) both;animation-delay:${i * 0.06}s" data-rjact="fly" data-i="${i}" role="button" aria-label="${esc(s.place)} 的邮票"><img src="${s.src}" alt=""></div>`; }).join('');
   RJ.page({
     id: 'p3-stamp-album', title: '邮票', area: AREA, route: '/subpackageP3/pages/stamp-album/index/index',
     states: ['normal', 'loading', 'empty', 'error', 'next-page', 'page-failed', 'signed-out', 'no-permission'],
-    refs: { normal: 'B62-stamp-album-real', empty: 'B63-stamp-album-empty', error: 'B64-stamp-album-fail' },
+    refs: { normal: 'xcx/subpackageP3-stamp-album__normal', empty: 'xcx/subpackageP3-stamp-album__empty__sim', error: 'xcx/subpackageP3-stamp-album__error__sim', loading: 'xcx/subpackageP3-stamp-album__loading__sim', 'signed-out': 'xcx/subpackageP3-stamp-album__no-permission__sim' },
     nav: { title: '', clear: true },
     render: ({ state }) => {
       const head = RJ.albumHead('stamp');
-      if (state === 'signed-out') return head + RJ.empty('登录后查看自己的册子', '', '去登录', { push: 'login' }, 'person');
-      if (state === 'no-permission') return head + RJ.empty('当前身份不能查看', '', '', null, 'lock');
-      if (state === 'error') return head + RJ.err('集邮册无法打开', '重新载入');
-      if (state === 'loading') return head + ui.skeleton('cards');
-      if (state === 'empty') return head + RJ.empty('还没有邮票', '', '打开集邮相机', { push: 'p3-stamp-camera' }, 'camera');
-      const list = RJ.stamps.slice(0, state === 'normal' ? 7 : 6);
-      return `${head}<div style="margin:0 20px 6px"><span style="font:300 44px var(--sysd)">${list.length}</span><span class="small muted"> 枚</span></div>
-        <div style="position:relative;height:${Math.ceil(list.length / 3) * 150 + 40}px" data-h="stage">${collage(list)}</div>
-        ${state === 'next-page' ? '<div class="tiny faint" style="text-align:center">正在读取下一页</div>' : state === 'page-failed' ? '<div class="tiny faint" style="text-align:center;cursor:pointer" data-state="normal">这一页没读到 · 点此重试</div>' : ''}
-        <div style="height:90px"></div><button class="§fab" style="position:absolute;right:20px;bottom:40px" data-push="p3-stamp-camera" aria-label="打开集邮相机">${I('plus', 24)}</button>`;
+      if (state === 'signed-out') return head + plainFill('登录后查看自己的册子', '去登录', { push: 'login' });
+      if (state === 'no-permission') return head + plainFill('当前身份不能查看', '', null);
+      if (state === 'error') return head + artBtn('集邮册无法打开', '重新载入', { busy: '', 'busy-then': { state: 'error' } });
+      if (state === 'loading') return head + '<div class="al-sk"><i></i><b></b><b class="s"></b></div><div class="al-sk"><i></i><b></b><b class="s"></b></div>';
+      if (state === 'next-page') return head + '<div class="tiny faint" style="text-align:center;margin-top:24px">正在读取下一页</div>';
+      if (state === 'page-failed') return head + '<div class="tiny faint" style="text-align:center;margin-top:24px;cursor:pointer" data-state="normal">这一页没读到 · 点此重试</div>';
+      return head + plainFill('还没有邮票', '打开集邮相机', { push: 'p3-stamp-camera' });
     },
   });
   RJ.act('fly', (t) => {

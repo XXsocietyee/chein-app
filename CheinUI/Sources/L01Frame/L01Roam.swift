@@ -23,6 +23,7 @@ struct RoamPage: View {
     @State private var live: CheinLoad<L01LiveRoam>? = nil
     @State private var liveSignedIn = true
     @State private var reloads = 0
+    @State private var recoverBusy = false
 
     /// The prototype state, or the one the live read answers. Location permission stays the prototype's
     /// (the old roam root asks for location itself; L03 owns the live map).
@@ -142,9 +143,29 @@ struct RoamPage: View {
                             session.setState("roam", "normal")
                         }
                     }
+                } else if shown == "no-permission" {
+                    L01RoamStateBox(
+                        symbol: "location.slash",
+                        title: CheinCopy(zh: "需要定位才能开始漫游", en: "Location is required to start roaming"),
+                        detail: CheinCopy(zh: "请开启定位后重试", en: "Turn on location and try again"),
+                        actionTitle: CheinCopy(zh: "去设置", en: "Go to settings")
+                    ) {
+                        taps += 1
+                        session.askConfirm(L01Ask(
+                            title: CheinCopy(zh: "允许城瘾使用你的位置？", en: "Allow Chein to use your location?"),
+                            message: CheinCopy(zh: "用于显示附近路线和点亮城市地图", en: "Used to show nearby routes and light up the city map"),
+                            confirm: CheinCopy(zh: "允许", en: "Allow"),
+                            action: { session.setState("roam", "normal") }
+                        ))
+                    }
+                } else if shown == "denied" {
+                    L01RoamStateBox(
+                        symbol: "lock.fill",
+                        title: CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now")
+                    )
                 } else {
-                    if shown == "no-permission" {
-                        permission
+                    if shown == "recover" {
+                        recoverBanner
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinRadius.xs)
                     }
@@ -160,6 +181,9 @@ struct RoamPage: View {
                     .padding(.bottom, CheinRadius.s)
                     if session.roamTab == 0 {
                         startPane
+                            .transition(.opacity)
+                    } else if shown == "passport-error" {
+                        passportError
                             .transition(.opacity)
                     } else {
                         passport
@@ -181,6 +205,12 @@ struct RoamPage: View {
         }
         .overlay { passportZoom }
         .task(id: reloads) { await load() }
+        .onAppear {
+            if state == "passport-error" { session.roamTab = 1 }
+        }
+        .onChange(of: state) { _, next in
+            if next == "passport-error" { session.roamTab = 1 }
+        }
         .sheet(isPresented: $citySheet) {
             L01HomeCitySheet(isPresented: $citySheet)
                 .environmentObject(session)
@@ -220,19 +250,36 @@ struct RoamPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private var permission: some View {
-        L01HomeNotice(
-            text: CheinCopy(zh: "开启定位后才能点亮附近的街区", en: "Turn on location to light up nearby districts"),
-            symbol: "mappin",
-            tone: CheinColor.warning,
-            actionTitle: CheinCopy(zh: "开启", en: "Turn on")
+    private var recoverBanner: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L01Text(CheinCopy(zh: "上次漫游需要确认", en: "The last roam needs confirmation"))
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+            L01Text(CheinCopy(zh: "本机漫游记录暂时无法读取，请重试确认", en: "The roam record on this device can't be read right now. Retry the confirmation."))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+            CheinButton(CheinCopy(zh: "确认漫游记录", en: "Confirm the roam record").text(lang), enabled: !recoverBusy) {
+                recoverBusy = true
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    recoverBusy = false
+                    session.setState("roam", "normal")
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private var passportError: some View {
+        L01RoamStateBox(
+            symbol: "exclamationmark.triangle",
+            title: CheinCopy(zh: "漫游护照读取失败", en: "Couldn’t load Roam Passport"),
+            detail: CheinCopy(zh: "网络开小差了，再试一次", en: "Network hiccup, try again"),
+            actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) {
-            session.askConfirm(L01Ask(
-                title: CheinCopy(zh: "允许城瘾使用你的位置？", en: "Allow Chein to use your location?"),
-                message: CheinCopy(zh: "用于显示附近路线和点亮城市地图", en: "Used to show nearby routes and light up the city map"),
-                confirm: CheinCopy(zh: "允许", en: "Allow"),
-                action: { session.setState("roam", "normal") }
-            ))
+            taps += 1
+            session.setState("roam", "normal")
         }
     }
 
@@ -820,13 +867,13 @@ private struct L01RoamTileArt: View {
     }
 }
 
-/// Empty / signed-out `.state-box`: icon disc, title, wrapping detail, one white pill.
+/// Empty / signed-out `.state-box`: icon disc, title, optional detail, optional white pill.
 private struct L01RoamStateBox: View {
     let symbol: String
     let title: CheinCopy
-    let detail: CheinCopy
-    let actionTitle: CheinCopy
-    let action: () -> Void
+    var detail: CheinCopy? = nil
+    var actionTitle: CheinCopy? = nil
+    var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -840,21 +887,25 @@ private struct L01RoamStateBox: View {
             L01Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-            L01Text(detail)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(maxWidth: CheinSpace.rowHeight * 4)
-            Button(action: action) {
-                Text(actionTitle.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinRadius.card)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.primaryFill, in: Capsule())
+            if let detail {
+                L01Text(detail)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(maxWidth: CheinSpace.rowHeight * 4)
             }
-            .buttonStyle(L01PressStyle())
-            .padding(.top, CheinRadius.xs + 2)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(actionTitle.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinRadius.card)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(L01PressStyle())
+                .padding(.top, CheinRadius.xs + 2)
+            }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)

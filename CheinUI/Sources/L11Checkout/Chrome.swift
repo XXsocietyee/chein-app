@@ -90,6 +90,8 @@ struct L11SwipeBack: ViewModifier {
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 1
     @State private var dragging = false
+    @State private var origin: CGFloat = 0
+    @State private var settle: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
@@ -114,23 +116,32 @@ struct L11SwipeBack: ViewModifier {
                     guard value.startLocation.x < 24 else { return }
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragging = true
+                    settle?.cancel()
+                    origin = offset
                 }
-                offset = max(0, value.translation.width)
+                let next = max(0, origin + value.translation.width)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { offset = next }
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
-                let projected = value.predictedEndTranslation.width
+                let projected = origin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
                 if projected > width * 0.5 || offset > width * 0.5 {
-                    withAnimation(CheinMotion.swipeBackFinish) { offset = width }
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L11Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) { offset = width }
                     let finish = onFinish
-                    Task {
+                    settle = Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(320))
+                        guard !Task.isCancelled else { return }
                         finish()
                         offset = 0
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L11Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { offset = 0 }
                 }
             }
     }
@@ -151,7 +162,10 @@ final class L11DragRelay {
         drag = translation
     }
 
-    func finish(_ projected: CGFloat) {
+    var releaseVelocity: CGFloat = 0
+
+    func finish(_ projected: CGFloat, velocity: CGFloat = 0) {
+        releaseVelocity = velocity
         release = projected
     }
 }
@@ -178,6 +192,8 @@ struct L11SheetStage<Content: View>: View {
     @State private var presented = false
     @State private var cardHeight: CGFloat = 1
     @State private var dismissing = false
+    @State private var dismissVelocity: CGFloat = 0
+    @State private var dismissTask: Task<Void, Never>?
     @State private var relay = L11DragRelay()
 
     var body: some View {
@@ -212,14 +228,26 @@ struct L11SheetStage<Content: View>: View {
         .onChange(of: sheet?.id) { _, _ in sync() }
         .onChange(of: relay.release) { _, projected in
             guard let projected else { return }
+            let velocity = relay.releaseVelocity
             relay.release = nil
+            relay.releaseVelocity = 0
             relay.lifted = false
             let travel = max(cardHeight, 1)
             if projected > travel * 0.5 || relay.drag > travel * 0.5 {
-                requestDismiss()
+                requestDismiss(velocity: velocity)
             } else {
-                withAnimation(CheinMotion.sheet) { relay.drag = 0 }
+                let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+                withAnimation(motion) { relay.drag = 0 }
             }
+        }
+        .onChange(of: relay.lifted) { _, lifted in
+            guard lifted, dismissing else { return }
+            dismissTask?.cancel()
+            dismissTask = nil
+            dismissing = false
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { presented = true }
         }
     }
 
@@ -257,7 +285,7 @@ struct L11SheetStage<Content: View>: View {
                 .contentShape(Rectangle())
                 .gesture(headerDrag(for: item))
                 .accessibilityHidden(true)
-            content(item, requestDismiss)
+            content(item, { requestDismiss() })
         }
         .frame(maxWidth: .infinity)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
@@ -278,12 +306,20 @@ struct L11SheetStage<Content: View>: View {
     private func headerDrag(for item: L11Sheet) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { value in
-                guard item.id == front?.id, dismissing == false else { return }
+                guard item.id == front?.id else { return }
+                if dismissing {
+                    dismissTask?.cancel()
+                    dismissTask = nil
+                    dismissing = false
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { presented = true }
+                }
                 relay.move(value.translation.height)
             }
             .onEnded { value in
-                guard item.id == front?.id, dismissing == false else { return }
-                relay.finish(value.predictedEndTranslation.height)
+                guard item.id == front?.id else { return }
+                relay.finish(value.predictedEndTranslation.height, velocity: value.velocity.height)
             }
     }
 
@@ -302,10 +338,11 @@ struct L11SheetStage<Content: View>: View {
         }
     }
 
-    private func requestDismiss() {
+    private func requestDismiss(velocity: CGFloat = 0) {
         if let behind {
             let restore = behind
-            withAnimation(CheinMotion.sheet) {
+            let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+            withAnimation(motion) {
                 self.behind = nil
                 front = restore
                 relay.drag = 0
@@ -314,17 +351,23 @@ struct L11SheetStage<Content: View>: View {
             sheet = restore
             return
         }
+        dismissVelocity = velocity
         sheet = nil
     }
 
     private func beginDismiss() {
         dismissing = true
-        withAnimation(CheinMotion.sheet) {
+        let velocity = dismissVelocity
+        dismissVelocity = 0
+        let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+        withAnimation(motion) {
             presented = false
             relay.drag = 0
         }
-        Task {
+        dismissTask?.cancel()
+        dismissTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
+            guard !Task.isCancelled else { return }
             guard sheet == nil else { return }
             front = nil
             behind = nil
@@ -354,7 +397,7 @@ struct L11SheetHeader: ViewModifier {
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8, coordinateSpace: .global)
                     .onChanged { relay.move($0.translation.height) }
-                    .onEnded { relay.finish($0.predictedEndTranslation.height) }
+                    .onEnded { relay.finish($0.predictedEndTranslation.height, velocity: $0.velocity.height) }
             )
     }
 }
@@ -799,6 +842,7 @@ struct L11Prompt: View {
     @State private var drag: CGFloat = 0
     @State private var cardHeight: CGFloat = 1
     @State private var closing = false
+    @State private var closeTask: Task<Void, Never>?
 
     private var isSheet: Bool {
         switch dialog {
@@ -860,17 +904,26 @@ struct L11Prompt: View {
     private var menuDrag: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
-                guard closing == false else { return }
-                drag = value.translation.height
+                closeTask?.cancel()
+                closeTask = nil
+                closing = false
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    shown = true
+                    drag = value.translation.height
+                }
             }
             .onEnded { value in
-                guard closing == false else { return }
                 let travel = max(cardHeight, 1)
                 let projected = value.predictedEndTranslation.height
+                let velocity = value.velocity.height
                 if projected > travel * 0.5 || drag > travel * 0.5 {
-                    close(motion: CheinMotion.sheet)
+                    let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+                    close(motion: motion)
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) { drag = 0 }
                 }
             }
     }
@@ -1050,8 +1103,10 @@ struct L11Prompt: View {
             drag = 0
         }
         store.pulse(.selection)
-        Task {
+        closeTask?.cancel()
+        closeTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(360))
+            guard !Task.isCancelled else { return }
             store.dialog = nil
         }
     }
@@ -1119,7 +1174,7 @@ struct L11PromptButton: View {
     private var haptic: CheinHaptic {
         switch role {
         case .primary: .medium
-        case .danger, .plainDanger: .warning
+        case .danger, .plainDanger: .light
         case .plain: .light
         case .ghost: .selection
         }

@@ -104,7 +104,7 @@ struct FEPlayPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .opacity(session.state == "pack" ? 0 : 1)
                     if session.state == "all-done" {
-                        PButton("集满了 · 领主题奖励", haptic: .success) {
+                        PButton("集满了 · 领主题奖励", haptic: .light) {
                             let total = ExplorePack.nodes.count
                             // `P.play.finish`: the run lands at the top of the history; 本局回顾 opens on it.
                             session.playFinish(
@@ -527,6 +527,11 @@ struct FEHero: View {
     @EnvironmentObject private var session: L20Session
     @State private var yaw: Double = 0
     @State private var drag: Double = 0
+    @State private var flipTicks = 0
+    @State private var flipping = false
+    @State private var lastFace: Double = 0
+    @State private var closeTask: Task<Void, Never>?
+    @State private var closeToken = 0
     @State private var floatUp = false
     @State private var scrollY: CGFloat = 0
     @State private var busy = false
@@ -655,7 +660,6 @@ struct FEHero: View {
               }
               .offset(y: thump)
               .opacity(closing ? 0 : 1)
-              .allowsHitTesting(!closing)
                 if showSeal {
                     FidESealLayer(
                         glyph: sealGlyph,
@@ -746,16 +750,34 @@ struct FEHero: View {
             DragGesture(minimumDistance: 8)
                 .onChanged { value in
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    if flipping == false {
+                        flipping = true
+                        retakeHero()
+                        lastFace = (yaw / 180).rounded()
+                    }
                     drag = value.translation.width * 0.8
+                    let live = ((yaw + drag) / 180).rounded()
+                    if live != lastFace {
+                        lastFace = live
+                        flipTicks += 1
+                    }
                 }
                 .onEnded { value in
-                    let raw = yaw + value.translation.width * 0.8
-                    withAnimation(CheinMotion.push) {
-                        yaw = (raw / 180).rounded() * 180
+                    flipping = false
+                    let raw = yaw + value.predictedEndTranslation.width * 0.8
+                    let settled = (raw / 180).rounded() * 180
+                    let settledFace = (settled / 180).rounded()
+                    if settledFace != lastFace { flipTicks += 1 }
+                    lastFace = settledFace
+                    let velocity = value.velocity.width * 0.8
+                    let motion: Animation? = reduce ? nil : (velocity == 0 ? CheinMotion.push : L20Feel.spring(response: 0.36, dampingFraction: 0.86, velocity: velocity))
+                    withAnimation(motion) {
+                        yaw = settled
                         drag = 0
                     }
                 }
         )
+        .cheinHaptic(.medium, trigger: flipTicks)
         .accessibilityLabel(Text(L20Copy.s("左右拖可以转动卡片").text(lang)))
         .accessibilityAddTraits(.isButton)
     }
@@ -1021,17 +1043,28 @@ struct FEHero: View {
     /// Back / 看看别的店: the card shrinks back toward its tile and the layer fades (0.38 s). While a seal is
     /// still landing the layer stays mounted; the seal removes it when it reaches the passport.
     private func close() {
-        guard !closing else { return }
+        closeToken += 1
+        let token = closeToken
         withAnimation(CheinMotion.push) {
             closing = true
             landed = false
             floatUp = false
         }
-        Task {
+        closeTask?.cancel()
+        closeTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 380_000_000)
-            guard isVisible, !showSeal else { return }
+            guard Task.isCancelled == false, token == closeToken, isVisible, !showSeal else { return }
             session.heroID = nil
         }
+    }
+
+    private func retakeHero() {
+        closeTask?.cancel()
+        closeToken += 1
+        guard closing else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { closing = false }
     }
 
     /// `.gp-thump` — the screen dips 3 pt at seal contact and springs back.
@@ -1107,7 +1140,9 @@ struct LaneSheetCard<Content: View>: View {
     var onConfirm: (() -> Void)?
     @ViewBuilder var content: () -> Content
     @State private var drag: CGFloat = 0
+    @State private var dragOrigin: CGFloat = 0
     @State private var tracking = false
+    @State private var snapArmed = false
     @State private var glass = false
     @State private var dismisses = 0
 
@@ -1181,22 +1216,37 @@ struct LaneSheetCard<Content: View>: View {
     private func pull(_ panel: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .local)
             .onChanged { value in
-                tracking = true
-                let raw = value.translation.height
+                if tracking == false {
+                    tracking = true
+                    dragOrigin = drag
+                }
+                let raw = dragOrigin + value.translation.height
                 let next: CGFloat = raw < 0 ? raw / 3 : raw
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { drag = next }
-            }
-            .onEnded { _ in
-                let dismiss = drag > panel * 0.5
-                tracking = false
-                if dismiss {
+                let inZone = raw > panel * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
                     dismisses += 1
-                    withAnimation(CheinMotion.sheet) { drag = panel }
+                } else if inZone == false {
+                    snapArmed = false
+                }
+            }
+            .onEnded { value in
+                let origin = tracking ? dragOrigin : drag
+                tracking = false
+                let projected = origin + value.predictedEndTranslation.height
+                let velocity = value.velocity.height
+                let motion = velocity == 0 ? CheinMotion.sheet : L20Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+                if projected > panel * 0.5 {
+                    if snapArmed == false { dismisses += 1 }
+                    snapArmed = false
+                    withAnimation(motion) { drag = panel }
                     shut()
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    snapArmed = false
+                    withAnimation(motion) { drag = 0 }
                 }
             }
     }
@@ -1356,7 +1406,7 @@ struct LanePosterSheet: View {
                     CheinChip(L20Copy.s(name).text(lang), isOn: session.posterStyle == index) { session.posterStyle = index }
                 }
             }
-            PButton("保存到相册", kind: .secondary, haptic: .success) { session.report("已保存到相册") }
+            PButton("保存到相册", kind: .secondary, haptic: .light) { session.report("已保存到相册", haptic: .success) }
             PButton("分享到…", kind: .secondary) { laneOpen(session, laneNav, .share) }
             PButton("发到帖文", kind: .primary) {
                 laneClose(session, laneNav)
@@ -1401,7 +1451,7 @@ private struct LaneShareChoice: View {
     @ViewBuilder var body: some View {
         Button {
             taps += 1
-            session.report(result)
+            session.report(result, haptic: .success)
         } label: {
             VStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: icon)
@@ -1414,7 +1464,7 @@ private struct LaneShareChoice: View {
             }
         }
         .buttonStyle(LanePressStyle())
-        .cheinHaptic(.success, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
         .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
     }
 }
@@ -1424,6 +1474,8 @@ struct LaneSwipeBack: ViewModifier {
     @EnvironmentObject private var session: L20Session
     @ObservedObject private var board = LaneBoard.shared
     @State private var drag: CGFloat = 0
+    @State private var dragOrigin: CGFloat = 0
+    @State private var tracking = false
     @State private var width: CGFloat = 1
 
     func body(content: Content) -> some View {
@@ -1444,25 +1496,38 @@ struct LaneSwipeBack: ViewModifier {
                         DragGesture(minimumDistance: 8, coordinateSpace: .global)
                             .onChanged { value in
                                 guard canTrack else { return }
-                                let next = max(0, value.translation.width)
+                                if tracking == false {
+                                    tracking = true
+                                    dragOrigin = drag
+                                }
+                                let raw = dragOrigin + value.translation.width
                                 var transaction = Transaction()
                                 transaction.disablesAnimations = true
-                                withTransaction(transaction) { drag = next }
+                                withTransaction(transaction) {
+                                    drag = L20Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                                }
                             }
-                            .onEnded { _ in
-                                let go = drag > width * 0.5
+                            .onEnded { value in
+                                let wasTracking = tracking
+                                tracking = false
+                                guard wasTracking else { return }
+                                let projected = dragOrigin + value.predictedEndTranslation.width
+                                let velocity = value.velocity.width
+                                let go = projected > width * 0.5
                                 let page = session.pageID
                                 let state = session.state
+                                let finish = velocity == 0 ? CheinMotion.swipeBackFinish : L20Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                                let cancel = velocity == 0 ? CheinMotion.swipeBackCancel : L20Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
                                 if go {
-                                    withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                                    withAnimation(finish) { drag = width }
                                     session.back()
                                     if session.pageID == page, session.state == state {
-                                        withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                                        withAnimation(cancel) { drag = 0 }
                                     } else {
                                         drag = 0
                                     }
                                 } else {
-                                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                                    withAnimation(cancel) { drag = 0 }
                                 }
                             }
                     )
@@ -1526,7 +1591,7 @@ struct FECodeSheet: View {
                 .frame(width: PlayMeasure.code, height: CheinRadius.xs)
                 .accessibilityHidden(true)
                 Txt("每 30 秒刷新 · 已自动调亮屏幕", style: .caption, role: .secondary, align: .center)
-                PButton("添加到 Apple 钱包", kind: .secondary, haptic: .success) { session.report("已添加到 Apple 钱包") }
+                PButton("添加到 Apple 钱包", kind: .secondary, haptic: .light) { session.report("已添加到 Apple 钱包", haptic: .success) }
             }
             .frame(maxWidth: .infinity)
             .onAppear {
@@ -1773,7 +1838,7 @@ struct ExploreDateSheet: View {
                     CheinChip(time, isOn: session.reserveTime == time) { session.reserveTime = time }
                 }
             }
-            PButton("完成", haptic: .success) {
+            PButton("完成", haptic: .light) {
                 laneClose(session, laneNav)
                 session.setState("reserve")
             }

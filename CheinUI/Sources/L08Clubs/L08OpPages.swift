@@ -284,7 +284,7 @@ struct ClubRolesPage: View {
                 L08Text(copy: item.role, style: .subhead, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            L08OpMini(title: CheinCopy(zh: "撤销", en: "Revoke"), tone: .red, haptic: .warning) { askRevoke(item) }
+            L08OpMini(title: CheinCopy(zh: "撤销", en: "Revoke"), tone: .red, haptic: .light) { askRevoke(item) }
                 .accessibilityLabel(Text(CheinCopy(zh: "撤销 \(item.name.zh) 的 \(item.role.zh)", en: "Revoke \(item.name.en)'s \(item.role.en) role").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
@@ -293,9 +293,9 @@ struct ClubRolesPage: View {
 
     private func askRevoke(_ item: L08OpAssigned) {
         pop = L08Dialog(
-            title: CheinCopy(zh: "撤销 \(item.name.zh) 的 \(item.role.zh)？", en: "Revoke \(item.name.en)'s \(item.role.en) role?"),
-            message: CheinCopy(zh: "撤销后对方立刻失去这个角色的权限", en: "Once revoked, they immediately lose this role's permissions"),
-            confirmTitle: CheinCopy(zh: "撤销", en: "Revoke"),
+            title: CheinCopy(zh: "撤销「\(item.role.zh)」？", en: "Remove “\(item.role.en)”?"),
+            message: CheinCopy(zh: "撤销后对方立即失去这个范围内的权限。", en: "They lose this permission immediately."),
+            confirmTitle: CheinCopy(zh: "撤销角色", en: "Remove role"),
             cancelTitle: L08Strings.cancel,
             destructive: true,
             onConfirm: {
@@ -306,7 +306,7 @@ struct ClubRolesPage: View {
                 withAnimation(CheinMotion.push) {
                     assigned.removeAll { $0.id == item.id }
                 }
-                session.say(CheinCopy(zh: "已撤销", en: "Revoked"))
+                session.say(CheinCopy(zh: "角色已撤销", en: "Role removed"))
             }
         )
     }
@@ -323,7 +323,7 @@ struct ClubRolesPage: View {
                     assigned.removeAll { $0.id == item.id }
                 }
                 successes += 1
-                session.say(CheinCopy(zh: "已撤销", en: "Revoked"))
+                session.say(CheinCopy(zh: "角色已撤销", en: "Role removed"))
             } else {
                 session.say(L08MembersCopy.writeFailed(result))
                 if case .unknown = result { await loadLive() }
@@ -1120,7 +1120,7 @@ struct ClubNotifyPage: View {
 
     var body: some View {
         let title = CheinCopy(zh: "群发通知", en: "Broadcast notification")
-        L08Scaffold(title: title, showsTitle: false, forceBack: true) {
+        L08Scaffold(title: title, showsTitle: false, forceBack: true, onBack: askLeave) {
             L08Text(copy: title, style: .largeTitle, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, -CheinSpace.side)
@@ -1479,6 +1479,24 @@ struct ClubNotifyPage: View {
             }
             previewed = true
         }
+    }
+
+    private func askLeave() {
+        let draft = !titleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let unsent = !sending && !sent && phase != "sending" && phase != "delivered" && phase != "partial-failed"
+        guard draft, unsent else {
+            session.back()
+            return
+        }
+        pop = L08Dialog(
+            title: CheinCopy(zh: "放弃未发送的通知？", en: "Leave this unsent notice?"),
+            message: CheinCopy(zh: "已填写的标题和正文不会保留。", en: "The title and body you wrote won't be kept."),
+            confirmTitle: CheinCopy(zh: "放弃", en: "Give up"),
+            cancelTitle: CheinCopy(zh: "继续编辑", en: "Continue editing"),
+            destructive: true,
+            onConfirm: { session.back() }
+        )
     }
 
     private func send() {

@@ -333,7 +333,7 @@ struct L13OrderDetailView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13RowPressStyle())
                 .accessibilityAddTraits(session.consent == .saved ? .isSelected : [])
                 if session.consent == .saving {
                     L13Text(copy: L13Copy.saving, style: .footnote, color: CheinColor.textSecondary)
@@ -398,7 +398,8 @@ struct L13OrderDetailView: View {
                 }
                 kv(order.explore ? L13Copy.playUntil : L13Copy.benefitUntil, fact(order.facts?.validUntil, order.explore ? L13Copy.untilDec26 : L13Copy.untilDec12))
                 if status == .completed {
-                    kv(L13Copy.tickets, L13Copy.walletRecord.text(lang))
+                    let tickets = live == "expired" ? L13Copy.expiredWallet : L13Copy.walletRecord
+                    kv(L13Copy.tickets, tickets.text(lang))
                 }
             }
         }

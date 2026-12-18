@@ -59,10 +59,14 @@ final class L16SheetMotion: ObservableObject {
     @Published var offset: CGFloat = 0
     @Published var dragging = false
     @Published var releaseID = 0
+    @Published var snapTick = 0
     var releaseValue: CGFloat = 0
+    var releaseVelocity: CGFloat = 0
+    var releaseCrossed = false
     var travel: CGFloat = 1
     var screen: CGFloat = 1
     private var origin: CGFloat = 0
+    private var snapArmed = false
 
     func follow(_ value: DragGesture.Value) {
         if !dragging {
@@ -70,12 +74,23 @@ final class L16SheetMotion: ObservableObject {
             origin = offset
         }
         offset = origin + value.translation.height
+        let span = travel > 1 ? travel : screen * 0.5
+        let inZone = offset > span * 0.45
+        if inZone, snapArmed == false {
+            snapArmed = true
+            snapTick += 1
+        } else if inZone == false {
+            snapArmed = false
+        }
     }
 
     func release(_ value: DragGesture.Value) {
         guard dragging else { return }
         dragging = false
         releaseValue = origin + value.predictedEndTranslation.height
+        releaseVelocity = value.velocity.height
+        releaseCrossed = snapArmed
+        snapArmed = false
         releaseID += 1
     }
 }
@@ -132,10 +147,14 @@ private struct L16EdgeBack: ViewModifier {
     @EnvironmentObject private var bus: L16Bus
     var enabled: Bool
     @State private var drag: CGFloat = 0
+    @State private var dragOrigin: CGFloat = 0
     @State private var tracking = false
     @State private var width: CGFloat = 1
     @State private var finishPulse = 0
     @State private var cancelPulse = 0
+    @State private var snapArmed = false
+    @State private var crossed = false
+    @State private var resetTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
@@ -161,26 +180,48 @@ private struct L16EdgeBack: ViewModifier {
                     guard value.translation.width > CheinRadius.xs else { return }
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     tracking = true
+                    dragOrigin = drag
+                    resetTask?.cancel()
                 }
-                let raw = value.translation.width
-                drag = raw < 0 ? raw / 3 : raw
+                let raw = dragOrigin + value.translation.width
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = raw < 0 ? raw / 3 : raw
+                }
+                let inZone = raw > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    crossed = true
+                    finishPulse += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 guard tracking else { return }
                 tracking = false
-                let projected = value.predictedEndTranslation.width
+                let projected = dragOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
                 if projected > width * 0.5 {
-                    finishPulse += 1
-                    withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                    if crossed == false { finishPulse += 1 }
+                    crossed = false
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L16Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) { drag = width }
                     // Pop while the page is still sliding out, so it never snaps back on screen before leaving.
                     bus.pop()
-                    Task { @MainActor in
+                    resetTask = Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 720_000_000)
+                        guard Task.isCancelled == false else { return }
                         drag = 0
                     }
                 } else {
-                    cancelPulse += 1
-                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                    if crossed == false { cancelPulse += 1 }
+                    crossed = false
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L16Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { drag = 0 }
                 }
             }
     }
@@ -210,7 +251,7 @@ struct L16MotionSheet<Content: View>: View {
     @State private var popped = false
     @State private var glassOn = false
     @State private var closed = false
-    @State private var dismissPulse = 0
+    @State private var dismissTask: Task<Void, Never>?
 
     private var curve: Animation { menu ? CheinMotion.pop : CheinMotion.sheet }
 
@@ -256,7 +297,7 @@ struct L16MotionSheet<Content: View>: View {
             }
         }
         .ignoresSafeArea(edges: .bottom)
-        .cheinHaptic(.light, trigger: dismissPulse)
+        .cheinHaptic(.light, trigger: motion.snapTick)
         // Each mounted layer blocks page swipes until its exit animation finishes.
         .onAppear {
             guard !counted else { return }
@@ -268,13 +309,28 @@ struct L16MotionSheet<Content: View>: View {
             covers.depth = max(0, covers.depth - 1)
             counted = false
         }
+        .onChange(of: motion.dragging) { _, isDragging in
+            guard isDragging else { return }
+            dismissTask?.cancel()
+            if closed {
+                closed = false
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    presented = true
+                    popped = true
+                }
+            }
+        }
         .onChange(of: motion.releaseID) { _, _ in
             let projected = motion.releaseValue
+            let velocity = motion.releaseVelocity
             let travel = motion.travel > 1 ? motion.travel : motion.screen * 0.5
             if projected > travel * 0.45 {
-                dismiss()
+                dismiss(tick: !motion.releaseCrossed, velocity: velocity)
             } else {
-                withAnimation(curve) { motion.offset = 0 }
+                let animation = velocity == 0 ? curve : L16Feel.spring(response: menu ? 0.36 : 0.33, dampingFraction: menu ? 0.78 : 1, velocity: velocity)
+                withAnimation(animation) { motion.offset = 0 }
             }
         }
         .onChange(of: dismissSignal) { _, signal in
@@ -318,18 +374,21 @@ struct L16MotionSheet<Content: View>: View {
         return -CGFloat(pow(Double(-raw), 0.7))
     }
 
-    private func dismiss() {
+    private func dismiss(tick: Bool = true, velocity: CGFloat = 0) {
         guard !closed else { return }
+        dismissTask?.cancel()
         closed = true
-        dismissPulse += 1
-        withAnimation(curve) {
+        if tick { motion.snapTick += 1 }
+        let animation = velocity == 0 ? curve : L16Feel.spring(response: menu ? 0.36 : 0.33, dampingFraction: menu ? 0.78 : 1, velocity: velocity)
+        withAnimation(animation) {
             presented = false
             popped = false
             motion.offset = 0
         }
         let wait: UInt64 = menu ? 360_000_000 : 330_000_000
-        Task { @MainActor in
+        dismissTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: wait)
+            guard Task.isCancelled == false else { return }
             onDismiss()
         }
     }
@@ -386,7 +445,7 @@ struct L16MotionDialog: View {
                             .background(CheinColor.destructive, in: Capsule())
                     }
                     .buttonStyle(L16Press())
-                    .cheinHaptic(.warning, trigger: taps)
+                    .cheinHaptic(.light, trigger: taps)
                 } else {
                     CheinButton(confirm.text(lang)) {
                         onConfirm()
@@ -1032,7 +1091,7 @@ fileprivate struct L16RepTabs: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L16Press())
                 .accessibilityAddTraits(index == i ? [.isSelected, .isButton] : .isButton)
             }
         }
@@ -1798,13 +1857,15 @@ struct ReportListPage: View {
 // MARK: - report-detail
 
 private enum AppealSheet: Identifiable, Equatable {
-    case form, confirm, busy, ok
+    case form, confirm, busy, ok, fail, unknown
     var id: String {
         switch self {
         case .form: "form"
         case .confirm: "confirm"
         case .busy: "busy"
         case .ok: "ok"
+        case .fail: "fail"
+        case .unknown: "unknown"
         }
     }
 }
@@ -1883,7 +1944,7 @@ struct ReportDetailPage: View {
                         if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
-                case "normal", "appealing", "investigating":
+                case "normal", "appealing", "investigating", "no-timeline", "appeal-fail", "appeal-unknown":
                     detail
                 default:
                     EmptyView()
@@ -1892,6 +1953,7 @@ struct ReportDetailPage: View {
             .id(phase == "appealing" ? "normal" : phase)
             .transition(.opacity)
         }
+        .onAppear(perform: openEntrySheet)
         .l16EdgeBack(enabled: covers.isEmpty)
         .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.warning, trigger: warn)
@@ -1975,8 +2037,9 @@ struct ReportDetailPage: View {
             }
         case .busy:
             L16RepSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), close: closeTop) {
-                L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…"))
-                    .padding(.bottom, CheinSpace.side + CheinRadius.xs / 2)
+                L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…")) {
+                    L16RepPill(CheinCopy(zh: "提交中", en: "Submitting").text(lang), enabled: false) {}
+                }
             }
         case .ok:
             L16RepSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), close: closeTop, ok: acknowledgeAppeal, okHaptic: .light) {
@@ -1984,6 +2047,34 @@ struct ReportDetailPage: View {
                     L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light, action: acknowledgeAppeal)
                 }
             }
+        case .fail:
+            L16RepSheet(title: CheinCopy(zh: "申诉没有提交成功", en: "The appeal wasn't submitted"), close: closeTop) {
+                Text(CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light, action: closeTop)
+            }
+        case .unknown:
+            L16RepSheet(title: CheinCopy(zh: "还没确认申诉是否提交", en: "Not sure the appeal went through"), close: closeTop) {
+                Text(CheinCopy(zh: "网络异常，暂时没读到申诉记录。再试一次不会重复提交。", en: "Network error. The appeal record isn't available yet. Trying again won't submit a duplicate.").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: CheinRadius.s) {
+                    L16RepPill(CheinCopy(zh: "稍后再看", en: "Later").text(lang), kind: .secondary, haptic: .selection, action: closeTop)
+                    L16RepPill(CheinCopy(zh: "再试一次", en: "Try again").text(lang), action: retryAppeal)
+                }
+            }
+        }
+    }
+
+    private func openEntrySheet() {
+        guard covers.isEmpty else { return }
+        if state == "appeal-fail" {
+            covers = [.fail]
+        } else if state == "appeal-unknown" {
+            covers = [.unknown]
         }
     }
 
@@ -2018,7 +2109,23 @@ struct ReportDetailPage: View {
         covers.append(.busy)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_100_000_000)
-            if covers.last == .busy { covers.append(.ok) }
+            guard covers.last == .busy else { return }
+            if state == "appeal-fail" {
+                covers = [.fail]
+            } else if state == "appeal-unknown" {
+                covers = [.unknown]
+            } else {
+                covers.append(.ok)
+            }
+        }
+    }
+
+    private func retryAppeal() {
+        covers = [.busy]
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            guard covers.last == .busy else { return }
+            covers.append(.ok)
         }
     }
 
@@ -2119,7 +2226,14 @@ struct ReportDetailPage: View {
             groupTitle(CheinCopy(zh: "处理进度", en: "Progress"))
             L16Arrive(index: 3) {
                 card {
-                    L16RepTimeline(nodes: nodes)
+                    if phase == "no-timeline" {
+                        Text(CheinCopy(zh: "暂时还没有进度记录", en: "No progress yet").text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        L16RepTimeline(nodes: nodes)
+                    }
                 }
             }
             Group {

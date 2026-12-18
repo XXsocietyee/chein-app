@@ -85,20 +85,24 @@ struct L08ReadyButton: View {
     let title: CheinCopy
     var ready: Bool = true
     var busy: Bool = false
+    /// Step 4 of 成为主理人 keeps 提交中… on the pill. Other busy buttons stay spinner-only.
+    var busyKeepsTitle: Bool = false
     var kind: CheinButton.Kind = .primary
     let action: () -> Void
 
     var body: some View {
-        ZStack {
-            CheinButton(title.text(lang), kind: kind, haptic: ready && !busy ? .medium : .warning, action: action)
-                .opacity(busy ? 0 : (ready ? 1 : 0.38))
-            if busy {
+        let showTitle = !busy || busyKeepsTitle
+        return ZStack {
+            CheinButton(title.text(lang), kind: kind, haptic: .light, action: action)
+                .opacity(showTitle ? (ready || busyKeepsTitle ? 1 : 0.38) : 0)
+            if busy && !busyKeepsTitle {
                 ProgressView()
                     .tint(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             }
         }
+        .allowsHitTesting(!busy)
         .accessibilityElement(children: .combine)
     }
 }
@@ -336,6 +340,8 @@ struct L08DragSheet<Content: View>: View {
     @State private var sheetHeight: CGFloat = 400
     @State private var dismisses = 0
     @State private var generation = 0
+    @State private var snapArmed = false
+    @State private var closeTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
@@ -468,19 +474,37 @@ struct L08DragSheet<Content: View>: View {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in
                 guard !buried else { return }
-                let raw = value.translation.height
+                closeTask?.cancel()
+                closing = false
+                visible = true
                 dragging = true
-                offset = raw < 0 ? -pow(-raw, 0.7) : raw
+                let raw = value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    offset = raw < 0 ? -pow(-raw, 0.7) : raw
+                }
+                let travel = max(sheetHeight, 1)
+                let inZone = raw > travel * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    dismisses += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
                 let travel = max(sheetHeight, 1)
-                let projected = value.translation.height + value.velocity.height * 0.2
+                let projected = value.predictedEndTranslation.height
                 if projected > travel * 0.5 {
-                    requestClose(travel)
+                    requestClose(travel, velocity: value.velocity.height, tick: snapArmed == false)
                 } else {
-                    withAnimation(CheinMotion.sheet) { offset = 0 }
+                    snapArmed = false
+                    withAnimation(L08Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
+                        offset = 0
+                    }
                 }
             }
     }
@@ -502,18 +526,20 @@ struct L08DragSheet<Content: View>: View {
         }
     }
 
-    private func requestClose(_ travel: CGFloat) {
-        guard visible, !closing, !buried else { return }
+    private func requestClose(_ travel: CGFloat, velocity: CGFloat = 0, tick: Bool = true) {
+        guard visible, !buried else { return }
+        closeTask?.cancel()
         closing = true
-        dismisses += 1
+        if tick { dismisses += 1 }
+        snapArmed = false
         let ticket = generation
-        withAnimation(CheinMotion.sheet) {
+        withAnimation(L08Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: velocity)) {
             visible = false
             offset = travel
         }
-        Task { @MainActor in
+        closeTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
-            guard ticket == generation else { return }
+            guard Task.isCancelled == false, ticket == generation else { return }
             closing = false
             onDismiss()
         }
@@ -552,7 +578,7 @@ struct L08PopCard: View {
                 .opacity(shown ? 1 : 0)
         }
         .animation(CheinMotion.pop, value: shown)
-        .cheinHaptic(dialog.destructive ? .warning : .medium, trigger: confirms)
+        .cheinHaptic(.light, trigger: confirms)
         .cheinHaptic(.light, trigger: cancels)
         .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
         .accessibilityAddTraits(.isModal)
@@ -873,7 +899,7 @@ struct L08FmStateBox: View {
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, 28)
-        .cheinHaptic(.medium, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 
     @ViewBuilder private var glyph: some View {
@@ -1285,7 +1311,7 @@ struct ClubApplyPage: View {
         self.state = state
         let filled = ["step2", "step3", "step4", "failed", "submitting", "success"].contains(state)
         let step = ["step1": 1, "step2": 2, "step3": 3, "step4": 4, "failed": 4, "submitting": 4][state] ?? 1
-        let blocked = ["loading", "error", "signed-out", "merchant"].contains(state)
+        let blocked = ["loading", "error", "signed-out", "merchant", "status-unconfirmed", "merchant-inactive"].contains(state)
         _mode = State(initialValue: state == "success" ? "done" : (state == "normal" || blocked ? "intro" : "form"))
         _step = State(initialValue: step)
         _leaderName = State(initialValue: filled ? "阿柚" : "")
@@ -1330,7 +1356,7 @@ struct ClubApplyPage: View {
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "主理人资格未确认", en: "Club manager qualification unconfirmed"),
-                        detail: L08ClubCopy.hiccup,
+                        detail: CheinCopy(zh: "暂时无法确认当前账号的主理人资格，请重试", en: "Couldn't confirm this account can lead a club. Try again."),
                         primary: CheinCopy(zh: "重新检查", en: "Recheck"),
                         primaryBusy: checking,
                         onPrimary: recheck
@@ -1354,6 +1380,34 @@ struct ClubApplyPage: View {
                         title: CheinCopy(zh: "这个账号已经是商家", en: "This account is already a merchant"),
                         detail: CheinCopy(zh: "一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营", en: "One account can't be both a merchant and a club manager. Switch to the merchant side to continue."),
                         primary: CheinCopy(zh: "切换到商家端", en: "Switch to merchant view"),
+                        onPrimary: { session.leaveForm(to: CheinLink.to("merchant-intro")) },
+                        secondary: L08Strings.back,
+                        onSecondary: { session.leaveForm() }
+                    )
+                }
+            } else if !recovered && shown == "status-unconfirmed" {
+                VStack(alignment: .leading, spacing: 0) {
+                    header(showsStep: false)
+                    L08FmStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "主理人状态未确认", en: "Leader status isn't confirmed"),
+                        primary: CheinCopy(zh: "重新确认", en: "Reconfirm"),
+                        onPrimary: {
+                            withAnimation(CheinMotion.push) {
+                                recovered = true
+                                mode = "done"
+                            }
+                        }
+                    )
+                }
+            } else if shown == "merchant-inactive" {
+                VStack(alignment: .leading, spacing: 0) {
+                    header(showsStep: false)
+                    L08FmStateBox(
+                        symbol: "lock",
+                        title: CheinCopy(zh: "这个账号已经是商家", en: "This account is already a merchant"),
+                        detail: CheinCopy(zh: "这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人", en: "This account has a merchant record. One account can't be both a merchant and a club leader."),
+                        primary: CheinCopy(zh: "查看商家入驻", en: "View merchant application"),
                         onPrimary: { session.leaveForm(to: CheinLink.to("merchant-intro")) },
                         secondary: L08Strings.back,
                         onSecondary: { session.leaveForm() }
@@ -1503,9 +1557,14 @@ struct ClubApplyPage: View {
             if mode == "form" {
                 L08FmBottomBar {
                     L08ReadyButton(
-                        title: step == 4 ? CheinCopy(zh: "成为俱乐部主理人", en: "Become a club host") : CheinCopy(zh: "下一步", en: "Next"),
+                        title: step == 4
+                            ? (submitting
+                                ? CheinCopy(zh: "提交中…", en: "Submitting…")
+                                : CheinCopy(zh: "成为俱乐部主理人", en: "Become a club host"))
+                            : CheinCopy(zh: "下一步", en: "Next"),
                         ready: canNext && !submitting,
-                        busy: submitting
+                        busy: submitting,
+                        busyKeepsTitle: step == 4 && submitting
                     ) { advance() }
                 }
             } else if mode == "done" {
@@ -1789,6 +1848,16 @@ struct ClubApplyPage: View {
             }
             return
         }
+        if mode == "form" {
+            withAnimation(CheinMotion.push) {
+                mode = "intro"
+                nameError = nil
+                phoneError = nil
+                expError = nil
+                submitError = nil
+            }
+            return
+        }
         session.leaveForm()
     }
 
@@ -1807,6 +1876,10 @@ struct ClubApplyPage: View {
         nameError = nil
         phoneError = nil
         expError = nil
+        if leaderName.trimmingCharacters(in: .whitespaces) == "商家" {
+            say(CheinCopy(zh: "商家账号不能申请主理人", en: "A merchant account can't apply to lead a club"))
+            return
+        }
         if step < 4 {
             withAnimation(CheinMotion.push) {
                 step += 1
@@ -2024,21 +2097,24 @@ struct ClubCreatePage: View {
 
     init(state: String) {
         self.state = state
-        let step = ["step1": 1, "step2": 2, "step3": 3, "step4": 4, "name-taken": 4][state] ?? 1
+        let step = ["step1": 1, "step2": 2, "step3": 3, "step4": 4, "name-taken": 4, "submit-failed": 4][state] ?? 1
         let past1 = step > 1
         let past2 = step > 2 || state == "name-taken"
-        let blocked = ["loading", "error", "signed-out", "no-permission", "limit"].contains(state)
+        let blocked = ["loading", "error", "signed-out", "no-permission", "limit", "redirecting"].contains(state)
         _mode = State(initialValue: state == "success" || state == "review" ? "done" : (state == "normal" || blocked ? "intro" : "form"))
         _step = State(initialValue: step)
         _clubType = State(initialValue: past1 ? "兴趣社群" : "")
         _prefs = State(initialValue: past1 ? ["城市定向", "解谜路线"] : [])
         _name = State(initialValue: state == "name-taken" ? "外滩夜行俱乐部" : (past2 || state == "success" || state == "review" ? "北外滩夜走团" : ""))
         _about = State(initialValue: past2 ? "周末夜里一起走一条新路线" : "")
-        _city = State(initialValue: state == "name-taken" || state == "success" || state == "review" ? "上海" : "")
+        _city = State(initialValue: state == "name-taken" || state == "success" || state == "review" || state == "submit-failed" ? "上海" : "")
         _keywords = State(initialValue: "")
         _style = State(initialValue: "")
         _cover = State(initialValue: past2 ? "fe-night.jpg" : "")
         _logo = State(initialValue: past2 ? "city-camera.jpg" : "")
+        _submitError = State(initialValue: state == "submit-failed"
+            ? CheinCopy(zh: "创建没有完成，请稍后重试", en: "The club wasn't created. Try again shortly.")
+            : nil)
         _nameTaken = State(initialValue: false)
         _review = State(initialValue: state == "review")
     }
@@ -2074,7 +2150,7 @@ struct ClubCreatePage: View {
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "创建资格未确认", en: "Creation eligibility not confirmed"),
-                        detail: L08ClubCopy.hiccup,
+                        detail: CheinCopy(zh: "暂时无法确认主理人资格，请重新检查", en: "Couldn't confirm you can create a club. Check again."),
                         primary: CheinCopy(zh: "重新检查", en: "Recheck"),
                         primaryBusy: checking,
                         onPrimary: recheck,
@@ -2115,6 +2191,14 @@ struct ClubCreatePage: View {
                         onSecondary: { session.leaveForm() }
                     )
                 )
+            } else if !recovered && shown == "redirecting" {
+                blocked(
+                    L08FmStateBox(
+                        spinner: true,
+                        title: CheinCopy(zh: "正在前往主理人申请", en: "Opening the leader application"),
+                        detail: CheinCopy(zh: "即将打开申请页", en: "The application opens next")
+                    )
+                )
             } else {
                 wizard
             }
@@ -2123,7 +2207,16 @@ struct ClubCreatePage: View {
         .background {
             if mode == "form" { CheinAmbientGround() } else { CheinColor.ground }
         }
-        .onAppear(perform: localize)
+        .onAppear {
+            localize()
+            guard state == "redirecting", data == nil else { return }
+            let ticket = token
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                guard ticket == token else { return }
+                session.leaveForm(to: CheinLink.to("club-apply"))
+            }
+        }
         .task {
             guard data != nil, !liveStarted else { return }
             liveStarted = true
@@ -2379,7 +2472,7 @@ struct ClubCreatePage: View {
                     if !focused { withAnimation(CheinMotion.pop) { checkName() } }
                 }
                 .l08FmRise(2)
-            L08FmLabeled(label: CheinCopy(zh: "一句话介绍（选填）", en: "One-line intro (optional)"), text: $about, placeholder: CheinCopy(zh: "用一句话说清你的俱乐部是做什么的", en: "Describe what your club does in one sentence"), limit: 60, area: true, insetLabel: true)
+            L08FmLabeled(label: CheinCopy(zh: "一句话介绍（选填）", en: "One-line intro (optional)"), text: $about, placeholder: CheinCopy(zh: "用一句话说清你的俱乐部是做什么的", en: "Describe what your club does in one sentence"), limit: 200, area: true, insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
                 .l08FmRise(3)
         } else {
@@ -2565,7 +2658,7 @@ struct ClubCreatePage: View {
         if mode != "done" && dirty {
             pop = L08Dialog(
                 title: CheinCopy(zh: "放弃创建俱乐部？", en: "Discard club creation?"),
-                message: CheinCopy(zh: "已填写的内容不会保存", en: "What you've entered won't be saved"),
+                message: CheinCopy(zh: "已填写的信息和上传的图片不会保留。", en: "What you entered and the photos you uploaded won't be kept."),
                 confirmTitle: CheinCopy(zh: "放弃", en: "Give up"),
                 cancelTitle: CheinCopy(zh: "继续填写", en: "Continue filling out"),
                 destructive: true,
@@ -2886,8 +2979,8 @@ struct ClubEditPage: View {
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "暂无编辑权限", en: "No edit permission"),
-                        detail: CheinCopy(zh: "只有主理人和管理员可以编辑俱乐部资料", en: "Only the club manager and admins can edit club info"),
-                        primary: L08Strings.back,
+                        detail: CheinCopy(zh: "只有该俱乐部主理人或管理员可以编辑资料，请返回俱乐部页", en: "Only this club's leader or an admin can edit it. Go back to the club."),
+                        primary: CheinCopy(zh: "返回俱乐部", en: "Back to club"),
                         onPrimary: { session.leaveForm() }
                     )
                 }
@@ -2901,11 +2994,44 @@ struct ClubEditPage: View {
                             ? CheinCopy(zh: "网络连接失败", en: "Network connection failed")
                             : CheinCopy(zh: "编辑资料没能打开", en: "Couldn’t open Edit profile"),
                         detail: state == "offline"
-                            ? CheinCopy(zh: "检查网络后重新读取", en: "Check your network, then reload")
-                            : L08ClubCopy.hiccup,
-                        primary: CheinCopy(zh: "重新读取", en: "Reload"),
+                            ? CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")
+                            : CheinCopy(zh: "资料加载失败，请重试", en: "Couldn't load the profile. Try again."),
+                        primary: L08Strings.reload,
                         primaryBusy: checking,
                         onPrimary: reload
+                    )
+                }
+            } else if !recovered && state == "missing-param" {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    pageTitle
+                    L08FmStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
+                        primary: L08Strings.back,
+                        onPrimary: { session.leaveForm() }
+                    )
+                }
+            } else if !recovered && state == "gate-login" {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    pageTitle
+                    L08FmStateBox(
+                        symbol: "person",
+                        title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+                        detail: CheinCopy(zh: "请登录后查看俱乐部信息", en: "Sign in to view this club"),
+                        primary: L08ClubCopy.logIn,
+                        onPrimary: { session.leaveForm(to: CheinLink.to("login")) }
+                    )
+                }
+            } else if !recovered && state == "gate-deny" {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    pageTitle
+                    L08FmStateBox(
+                        symbol: "lock",
+                        title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"),
+                        detail: CheinCopy(zh: "当前身份不能进入该俱乐部", en: "This role can't open this club")
                     )
                 }
             } else {
@@ -2928,6 +3054,15 @@ struct ClubEditPage: View {
                     open(.dissolve)
                 }
             }
+            if state == "gate-deny" {
+                let ticket = token
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(2000))
+                    guard ticket == token else { return }
+                    session.leaveForm()
+                }
+            }
+            if live == nil && state == "save-failed" { showSaveFailure() }
         }
         .l08FmLeave {
             token = UUID()
@@ -3096,7 +3231,7 @@ struct ClubEditPage: View {
             .padding(.vertical, 6)
         }
         }
-        if saveError {
+        if saveError && live != nil {
             L08FmInlineErr(
                 title: CheinCopy(zh: "保存失败", en: "Save failed"),
                 detail: CheinCopy(zh: "网络异常，修改仍保留在本页，请重试", en: "Network error; your changes are kept on this page. Please retry"),
@@ -3337,7 +3472,7 @@ struct ClubEditPage: View {
     }
 
     private func goBack() {
-        if dirty && (recovered || !["loading", "no-permission", "error", "offline"].contains(state)) {
+        if dirty && (recovered || !["loading", "no-permission", "error", "offline", "missing-param", "gate-login", "gate-deny"].contains(state)) {
             discard = L08Dialog(
                 title: CheinCopy(zh: "放弃本轮修改", en: "Discard this round's changes"),
                 message: nil,
@@ -3381,6 +3516,7 @@ struct ClubEditPage: View {
                 failOnce = false
                 failTicks += 1
                 withAnimation(CheinMotion.pop) { saveError = true }
+                showSaveFailure()
                 return
             }
             withAnimation(CheinMotion.pop) { saveError = false }
@@ -3717,7 +3853,16 @@ struct ClubEditPage: View {
                 Button {
                     guard ready else {
                         limitTicks += 1
-                        if live != nil && (blockersFailed || blockersLoading) {
+                        if live == nil {
+                            pop = L08Dialog(
+                                title: CheinCopy(zh: "暂时不能解散", en: "Can't dissolve yet"),
+                                message: CheinCopy(zh: "解散条件未通过", en: "Dissolve checks didn't pass"),
+                                confirmTitle: CheinCopy(zh: "返回检查", en: "Back to the checks"),
+                                cancelTitle: nil,
+                                destructive: false,
+                                onConfirm: {}
+                            )
+                        } else if blockersFailed || blockersLoading {
                             say(CheinCopy(zh: "还没确认待处理的资金，请稍后再试", en: "Pending funds aren't confirmed yet. Try again shortly"))
                         } else {
                             say(CheinCopy(zh: "暂时不能解散：还有待处理的资金", en: "Can't disband yet: funds are still pending"))
@@ -3834,9 +3979,7 @@ struct ClubEditPage: View {
         }
     }
 
-    /// 解散: busy for a beat, the sheet closes on 俱乐部已解散, and 0.6 s later the stack is replaced by the 俱乐部 tab
-    /// (`P.nav.switchTab('clubs')`), so back never returns to the dissolved club. The toast is cleared on the way out,
-    /// so nothing toasts after the form is gone.
+    /// 解散: busy for a beat, then the 俱乐部已解散 card. 完成 replaces the stack with the 俱乐部 tab.
     private func dissolve() {
         guard !dissolving else { return }
         dissolving = true
@@ -3881,15 +4024,38 @@ struct ClubEditPage: View {
             sheet = nil
             savedTicks += 1
             say(CheinCopy(zh: "俱乐部已解散", en: "Club disbanded"))
-            try? await Task.sleep(for: .milliseconds(600))
-            guard ticket == token else { return }
-            session.toast = nil
-            if let rootTab {
-                rootTab("clubs", nil, nil)
-            } else {
-                let tab = CheinRoute.canOpen("clubs") ? "clubs" : "club-mine"
-                session.path = [L08Route(pageID: CheinLink.to(tab))]
-            }
+            pop = L08Dialog(
+                title: CheinCopy(zh: "俱乐部已解散", en: "Club disbanded"),
+                message: CheinCopy(zh: "成员已收到通知。未结事项仍需在合作中心逐笔处理。", en: "Members were notified. Open items still need to be settled one by one."),
+                confirmTitle: CheinCopy(zh: "完成", en: "Done"),
+                cancelTitle: nil,
+                destructive: false,
+                onConfirm: { leaveDissolved() }
+            )
+        }
+    }
+
+    /// Fixture save-failed is a dialog. Live keeps the inline error and its own toasts.
+    private func showSaveFailure() {
+        guard live == nil else { return }
+        pop = L08Dialog(
+            title: CheinCopy(zh: "保存失败", en: "Save failed"),
+            message: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
+            confirmTitle: CheinCopy(zh: "重新保存", en: "Save again"),
+            cancelTitle: CheinCopy(zh: "继续编辑", en: "Continue editing"),
+            destructive: false,
+            onConfirm: { save() }
+        )
+    }
+
+    /// 完成 on 俱乐部已解散 replaces the stack with the 俱乐部 tab, same as the old delayed leave.
+    private func leaveDissolved() {
+        session.toast = nil
+        if let rootTab {
+            rootTab("clubs", nil, nil)
+        } else {
+            let tab = CheinRoute.canOpen("clubs") ? "clubs" : "club-mine"
+            session.path = [L08Route(pageID: CheinLink.to(tab))]
         }
     }
 }

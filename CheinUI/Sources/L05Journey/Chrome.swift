@@ -2,6 +2,28 @@ import SwiftUI
 import CheinDesign
 import CheinRoute
 
+enum L05Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+}
+
 struct L05Bridge {
     var open: (String) -> Void
     var back: () -> Void
@@ -351,7 +373,7 @@ struct L05FillTabs: View {
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L05PressStyle())
             }
         }
         .overlay(alignment: .bottom) {
@@ -492,7 +514,7 @@ struct L05DestructiveButton: View {
                 .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(L05PressStyle())
-        .cheinHaptic(.warning, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
@@ -686,8 +708,10 @@ struct L05DragSheet<Content: View>: View {
     @State private var material = false
     @State private var drag: CGFloat = 0
     @State private var armed = false
-    @State private var closing = false
     @State private var dismisses = 0
+    @State private var snapIn = false
+    @State private var snapGave = false
+    @State private var dismissTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
@@ -753,39 +777,60 @@ struct L05DragSheet<Content: View>: View {
     }
 
     private func dragGesture(travel: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .local)
+        let cap = max(travel, 1)
+        return DragGesture(minimumDistance: 6, coordinateSpace: .local)
             .onChanged { value in
                 if !armed {
                     guard value.startLocation.y < CheinSpace.rowHeight * 2 else { return }
                     armed = true
                 }
+                dismissTask?.cancel()
                 let raw = value.translation.height
-                drag = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+                let inside = raw > cap * 0.5
+                if inside && !snapIn {
+                    snapIn = true
+                    snapGave = true
+                    dismisses += 1
+                } else if !inside {
+                    snapIn = false
+                }
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) {
+                    shown = true
+                    drag = L05Feel.resist(raw, range: 0...cap)
+                }
             }
             .onEnded { value in
                 let was = armed
                 armed = false
                 guard was else { return }
+                snapIn = false
                 let projected = value.predictedEndTranslation.height
-                if projected > travel * 0.5 {
-                    dismiss()
+                let velocity = value.velocity.height
+                if projected > cap * 0.5 {
+                    let tick = !snapGave
+                    snapGave = false
+                    dismiss(velocity: velocity, tick: tick)
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    snapGave = false
+                    withAnimation(L05Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)) { drag = 0 }
                 }
             }
     }
 
-    private func dismiss() {
-        guard !closing else { return }
-        closing = true
-        dismisses += 1
-        withAnimation(CheinMotion.sheet) {
+    private func dismiss(velocity: CGFloat = 0, tick: Bool = true) {
+        dismissTask?.cancel()
+        if tick { dismisses += 1 }
+        let curve: Animation = velocity == 0 ? CheinMotion.sheet : L05Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+        withAnimation(curve) {
             shown = false
             drag = 0
         }
         withAnimation(CheinMotion.glass) { material = false }
-        Task { @MainActor in
+        dismissTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 360_000_000)
+            guard !Task.isCancelled else { return }
             onDismiss()
         }
     }

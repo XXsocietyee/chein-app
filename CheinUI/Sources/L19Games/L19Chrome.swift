@@ -246,6 +246,28 @@ struct L19Stat: View {
     }
 }
 
+enum L19Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+}
+
 struct L19Press: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -359,7 +381,7 @@ struct L19DialogCard: View {
                 L19Card {
                     L19Text(text: dialog.title.text(lang), style: .title3, weight: .semibold)
                     L19Text(text: dialog.message.text(lang), style: .body, color: CheinColor.textSecondary)
-                    CheinButton(dialog.confirm.text(lang), haptic: .success) {
+                    CheinButton(dialog.confirm.text(lang), haptic: .light) {
                         model.confirmDialog()
                     }
                     if !dialog.cancel.zh.isEmpty || !dialog.cancel.en.isEmpty {
@@ -627,7 +649,7 @@ struct L19NodeKit: View {
                     }
                 } else {
                     L19Text(text: stop.story.text(lang))
-                    CheinButton(L19Copy.continueWalk.text(lang), haptic: .success) {
+                    CheinButton(L19Copy.continueWalk.text(lang), haptic: .light) {
                         model.recordKit(stopID: stop.id, result: L19Copy.solved, points: 30, grantItem: true)
                         model.continueKit()
                     }
@@ -876,7 +898,7 @@ struct L19NodeKit: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
-                CheinButton(L19Copy.resume.text(lang), haptic: .success) { model.continueKit() }
+                CheinButton(L19Copy.resume.text(lang), haptic: .light) { model.continueKit() }
             } else {
                 CheinButton(L19Copy.tryAgain.text(lang), kind: .secondary) {
                     self.verdict = nil

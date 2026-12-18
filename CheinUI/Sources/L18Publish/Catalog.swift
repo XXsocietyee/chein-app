@@ -18,17 +18,17 @@ public enum L18Publish {
         CheinPageSpec(
             id: "publish-activity",
             title: "发布活动",
-            states: ["normal", "step2", "step3", "no-permission", "submitting", "success", "review", "failed", "loading", "error", "signed-out"]
+            states: ["normal", "step2", "step3", "no-permission", "submitting", "success", "review", "failed", "loading", "error", "signed-out", "updated", "net-fail", "load-error", "editing", "tpl-loading", "tpl-error", "tpl-empty", "collab-error", "collab-empty", "collab-more"]
         ),
         CheinPageSpec(
             id: "publish-topic",
             title: "发布主题",
-            states: ["normal", "step2", "step3", "loading", "draft", "submitting", "review", "rejected", "failed", "signed-out"]
+            states: ["normal", "step2", "step3", "loading", "draft", "submitting", "review", "rejected", "failed", "signed-out", "published-ok", "published-fe", "merchant-ok", "publish-unknown", "save-unknown", "save-kept", "draft-recheck", "draft-fail", "rejected-unsaved", "saved-cloud", "draft-conflict", "resume-unknown", "exit-blocked", "resave", "remap", "onsale", "publish-warn", "copy-notice", "staging"]
         ),
         CheinPageSpec(
             id: "project-edit",
             title: "编辑主题",
-            states: ["normal", "step3", "loading", "error", "no-permission", "submitting", "review", "rejected", "published", "off-shelf", "draft"]
+            states: ["normal", "step3", "loading", "error", "no-permission", "submitting", "review", "rejected", "published", "off-shelf", "draft", "edit-published", "edit-local", "merchant-ok", "publish-unknown", "save-unknown", "save-kept", "rejected-unsaved", "draft-conflict", "resume-unknown", "exit-blocked", "resave", "remap", "copy-notice", "staging"]
         ),
         CheinPageSpec(
             id: "publish-map",

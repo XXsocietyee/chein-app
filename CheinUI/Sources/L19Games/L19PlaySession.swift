@@ -114,7 +114,7 @@ struct L19PlaySession: View {
                         }
                     }
                 }
-                CheinButton(L19Copy.seeRoute.text(lang), haptic: .success) {
+                CheinButton(L19Copy.seeRoute.text(lang), haptic: .light) {
                     model.show("flight")
                     model.report(CheinCopy(zh: "路线在眼前", en: "The route is in front of you"))
                 }
@@ -191,7 +191,7 @@ struct L19PlaySession: View {
                                 .lineLimit(nil)
                         }
                     }
-                    CheinButton(L19Copy.enterChapter.text(lang), haptic: .success) {
+                    CheinButton(L19Copy.enterChapter.text(lang), haptic: .light) {
                         model.chapterIndex = 0
                         model.show("gate")
                         model.report(CheinCopy(zh: "第一章在门口", en: "Chapter one is at the gate"))
@@ -272,7 +272,7 @@ struct L19PlaySession: View {
                         }
                     }
                     L19Text(text: stop?.address.text(lang) ?? "", style: .footnote, color: CheinColor.textSecondary)
-                    CheinButton(lang == .en ? "\(L19Copy.startThe.text(lang)) \(L19ChapterWords.mark(model.chapterIndex, lang: lang))" : "\(L19Copy.startThe.text(lang))\(L19ChapterWords.mark(model.chapterIndex, lang: lang))章", haptic: .success) {
+                    CheinButton(lang == .en ? "\(L19Copy.startThe.text(lang)) \(L19ChapterWords.mark(model.chapterIndex, lang: lang))" : "\(L19Copy.startThe.text(lang))\(L19ChapterWords.mark(model.chapterIndex, lang: lang))章", haptic: .light) {
                         model.show("gate")
                         model.report(CheinCopy(zh: "这一章可以开始了", en: "This chapter can start"))
                     }
@@ -346,7 +346,7 @@ struct L19PlaySession: View {
                         L19Card {
                             L19Text(text: (last ? L19Copy.seeEnding : L19Copy.chapterDone).text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary, align: .center)
                             L19Text(text: chapter.name.text(lang), style: .title3, weight: .bold, align: .center)
-                            CheinButton(L19Copy.continueStory.text(lang), haptic: .success) { model.advanceChapter() }
+                            CheinButton(L19Copy.continueStory.text(lang), haptic: .light) { model.advanceChapter() }
                         }
                     } else {
                         L19Text(text: L19Copy.keepGoing.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
@@ -721,7 +721,7 @@ struct L19PlaySession: View {
                 if ended {
                     CheinButton(L19Copy.continueWalk.text(lang)) { model.back() }
                 } else {
-                    CheinButton(L19Copy.viewScore.text(lang), haptic: .success) {
+                    CheinButton(L19Copy.viewScore.text(lang), haptic: .light) {
                         model.go("orient-score")
                     }
                     Button { model.back() } label: {

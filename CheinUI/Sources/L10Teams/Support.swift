@@ -87,8 +87,43 @@ private struct L10CloseKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
 
+/// Finger-release springs and rubber-band tracking for this lane. Button motion stays on `CheinMotion`.
+enum L10Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+
+    static func release(_ fallback: Animation, response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        velocity == 0 ? fallback : spring(response: response, dampingFraction: dampingFraction, velocity: velocity)
+    }
+}
+
+/// One sheet-drag sample. Predicted end decides the settle; velocity seeds only that release spring.
+struct L10SheetSample {
+    var translation: CGFloat
+    var predictedEnd: CGFloat
+    var velocity: CGFloat
+    var ended: Bool
+}
+
 private struct L10SheetDragKey: EnvironmentKey {
-    static let defaultValue: ((CGFloat, Bool) -> Void)? = nil
+    static let defaultValue: ((L10SheetSample) -> Void)? = nil
 }
 
 private struct L10SheetCoveredKey: PreferenceKey {
@@ -109,7 +144,7 @@ extension EnvironmentValues {
         set { self[L10CloseKey.self] = newValue }
     }
 
-    var l10SheetDrag: ((CGFloat, Bool) -> Void)? {
+    var l10SheetDrag: ((L10SheetSample) -> Void)? {
         get { self[L10SheetDragKey.self] }
         set { self[L10SheetDragKey.self] = newValue }
     }
@@ -132,13 +167,14 @@ struct L10SheetChrome<Content: View>: View {
     @State private var panelHeight: CGFloat = 1
     @State private var closing = false
     @State private var dismissTick = 0
+    @State private var snapArmed = false
+    @State private var dismissTask: Task<Void, Never>?
     @State private var childCovered = false
 
     var body: some View {
         GeometryReader { geo in
             let travel = geo.size.height
-            let followed = drag < 0 ? drag / 3 : drag
-            let offset = kind == .pop ? 0 : (shown ? followed : travel)
+            let offset = kind == .pop ? 0 : (shown ? drag : travel)
             let scrim = shown ? max(0, 1 - max(0, offset) / max(panelHeight, 1)) : 0
             ZStack(alignment: kind == .pop ? .center : .bottom) {
                 Color.black.opacity(0.72 * scrim)
@@ -171,7 +207,7 @@ struct L10SheetChrome<Content: View>: View {
         if kind == .pop {
             content()
                 .environment(\.l10Close, { close(animated: true) })
-                .environment(\.l10SheetDrag, { _, _ in })
+                .environment(\.l10SheetDrag, { _ in })
         } else {
             sheetPanel(in: geo)
         }
@@ -204,42 +240,78 @@ struct L10SheetChrome<Content: View>: View {
         .padding(.horizontal, full ? 0 : CheinRadius.xs)
         .padding(.bottom, full ? 0 : CheinRadius.xs)
         .environment(\.l10Close, { close(animated: true) })
-        .environment(\.l10SheetDrag, { translation, ended in
-            handleDrag(translation, ended: ended)
+        .environment(\.l10SheetDrag, { sample in
+            handleDrag(sample)
         })
         .allowsHitTesting(!covered)
     }
 
     private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .local)
-            .onChanged { value in handleDrag(value.translation.height, ended: false) }
-            .onEnded { value in handleDrag(value.translation.height, ended: true) }
+            .onChanged { value in
+                handleDrag(L10SheetSample(
+                    translation: value.translation.height,
+                    predictedEnd: value.predictedEndTranslation.height,
+                    velocity: value.velocity.height,
+                    ended: false
+                ))
+            }
+            .onEnded { value in
+                handleDrag(L10SheetSample(
+                    translation: value.translation.height,
+                    predictedEnd: value.predictedEndTranslation.height,
+                    velocity: value.velocity.height,
+                    ended: true
+                ))
+            }
     }
 
-    private func handleDrag(_ translation: CGFloat, ended: Bool) {
+    private func handleDrag(_ sample: L10SheetSample) {
         guard kind != .pop else { return }
-        if ended {
-            if translation > panelHeight * 0.5 {
-                dismissTick += 1
-                close(animated: true)
+        if sample.ended {
+            let dismiss = sample.predictedEnd > panelHeight * 0.5
+            if dismiss, snapArmed == false { dismissTick += 1 }
+            snapArmed = false
+            if dismiss {
+                close(animated: true, velocity: sample.velocity)
             } else {
-                withAnimation(CheinMotion.sheet) { drag = 0 }
+                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: sample.velocity)) {
+                    drag = 0
+                }
             }
         } else {
-            drag = translation
+            dismissTask?.cancel()
+            closing = false
+            shown = true
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                drag = L10Feel.resist(sample.translation, range: 0...CGFloat.greatestFiniteMagnitude)
+            }
+            let inZone = sample.translation > panelHeight * 0.5
+            if inZone, snapArmed == false {
+                snapArmed = true
+                dismissTick += 1
+            } else if inZone == false {
+                snapArmed = false
+            }
         }
     }
 
-    private func close(animated: Bool) {
-        guard !closing else { return }
-        closing = true
+    private func close(animated: Bool, velocity: CGFloat = 0) {
+        dismissTask?.cancel()
         if animated {
-            withAnimation(kind == .pop ? CheinMotion.pop : CheinMotion.sheet) {
+            closing = true
+            let fallback = kind == .pop ? CheinMotion.pop : CheinMotion.sheet
+            let response = kind == .pop ? 0.36 : 0.33
+            let damping = kind == .pop ? 0.78 : 1.0
+            withAnimation(L10Feel.release(fallback, response: response, dampingFraction: damping, velocity: velocity)) {
                 shown = false
                 drag = panelHeight
             }
-            Task { @MainActor in
+            dismissTask = Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 360_000_000)
+                guard Task.isCancelled == false else { return }
                 onDismiss()
             }
         } else {
@@ -638,7 +710,7 @@ struct L10Status: View {
         }
         .padding(.horizontal, boxed ? CheinSpace.side + CheinRadius.xs : 0)
         .padding(.top, boxed ? CheinSpace.sectionTop : 0)
-        .cheinHaptic(.medium, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 
     @ViewBuilder
@@ -793,7 +865,7 @@ struct L10FormButton: View {
                     .opacity(isComplete ? 1 : 0.35)
             }
             .buttonStyle(L10Press())
-            .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
+            .cheinHaptic(.light, trigger: taps)
             if let note {
                 Text(note)
                     .font(.chein(.footnote))
@@ -834,7 +906,7 @@ struct L10DangerButton: View {
         }
         .buttonStyle(L10Press())
         .allowsHitTesting(!busy)
-        .cheinHaptic(.warning, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
@@ -867,7 +939,7 @@ struct L10MiniButton: View {
         .buttonStyle(L10Press())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
-        .cheinHaptic(kind == .danger ? .warning : .light, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 
     private var foreground: Color {
@@ -1070,8 +1142,22 @@ struct L10SheetTitle: View {
 
     private var headerDrag: some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .local)
-            .onChanged { value in l10SheetDrag?(value.translation.height, false) }
-            .onEnded { value in l10SheetDrag?(value.translation.height, true) }
+            .onChanged { value in
+                l10SheetDrag?(L10SheetSample(
+                    translation: value.translation.height,
+                    predictedEnd: value.predictedEndTranslation.height,
+                    velocity: value.velocity.height,
+                    ended: false
+                ))
+            }
+            .onEnded { value in
+                l10SheetDrag?(L10SheetSample(
+                    translation: value.translation.height,
+                    predictedEnd: value.predictedEndTranslation.height,
+                    velocity: value.velocity.height,
+                    ended: true
+                ))
+            }
     }
 }
 
@@ -1191,7 +1277,7 @@ struct L10InviteSheet: View {
     private func inviteAction(_ system: String, _ title: CheinCopy, _ outcome: CheinCopy, _ haptic: CheinHaptic) -> some View {
         Button {
             if title.zh == L10Word.poster.zh {
-                session.feel(.medium)
+                session.feel(.light)
                 showsPoster = true
                 return
             }
@@ -1241,7 +1327,7 @@ struct L10IconPrimaryButton: View {
             .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(L10Press())
-        .cheinHaptic(.medium, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
@@ -1279,7 +1365,7 @@ struct L10CopyChip: View {
             .background(CheinColor.secondaryFill, in: Capsule())
         }
         .buttonStyle(L10Press())
-        .cheinHaptic(.success, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 

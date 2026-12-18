@@ -25,6 +25,8 @@ struct IMListView: View {
     @State private var appeared = false
     @State private var refreshing = false
     @State private var spotlight = false
+    @State private var inviteOpen = false
+    @State private var alertsOn = false
     /// True when the app registered live data and the page opened in its normal state:
     /// the list shows the player's real conversations instead of the prototype seed.
     @State private var live: Bool
@@ -36,6 +38,7 @@ struct IMListView: View {
         _phase = State(initialValue: liveData ? "loading" : state)
         _items = State(initialValue: liveData ? [] : L06IMListSeed.items())
         _spotlight = State(initialValue: state == "outbox")
+        _alertsOn = State(initialValue: state == "alert-on")
     }
 
     var body: some View {
@@ -195,6 +198,7 @@ struct IMListView: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
+                    merchantStrip
                     banners
                     L06Search(prompt: CheinCopy(zh: "搜索消息、通知和联系人", en: "Search messages, notifications and people"), text: $query)
                         .padding(.bottom, CheinRadius.xs)
@@ -227,6 +231,61 @@ struct IMListView: View {
                         withAnimation(CheinMotion.push) { proxy.scrollTo(first.id, anchor: .top) }
                     }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var merchantStrip: some View {
+        let merchant = ["merchant", "invite-error", "alert-on", "alert-off", "alert-unsupported"].contains(phase)
+        if merchant {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                L06Label(CheinCopy(zh: "协作邀请", en: "Collaboration invites"), style: .subhead, weight: .bold)
+                if phase == "invite-error" {
+                    L06Banner(text: CheinCopy(zh: "邀请暂时没读到", en: "Couldn't read the invite just now"))
+                }
+                if phase == "alert-unsupported" {
+                    L06Banner(text: CheinCopy(zh: "当前微信版本不支持邀约提醒", en: "This WeChat version doesn't support invitation alerts"))
+                }
+                Toggle(isOn: Binding(get: { alertsOn || phase == "alert-on" }, set: { on in
+                    guard phase != "alert-unsupported" else { return }
+                    alertsOn = on
+                    session.toast(on ? "已开启邀约提醒" : "未开启邀约提醒", on ? "Invitation alerts are on" : "Invitation alerts are off")
+                })) {
+                    L06Label(CheinCopy(zh: "邀约提醒", en: "Invitation alerts"))
+                }
+                .disabled(phase == "alert-unsupported")
+                Button {
+                    inviteOpen = true
+                } label: {
+                    L06Label(CheinCopy(zh: "外滩夜行 · 待确认", en: "Bund Night Walk · Pending"), style: .body, weight: .semibold)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    session.toast("预测待答在主办工具里", "Prediction replies live in the host tools")
+                } label: {
+                    L06Label(CheinCopy(zh: "预测待答", en: "Predictions waiting"), style: .footnote, color: CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.horizontal, CheinSpace.side)
+            .sheet(isPresented: $inviteOpen) {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    L06Label(CheinCopy(zh: "合作邀请", en: "Collaboration invite"), style: .title3, weight: .bold)
+                    L06Label(CheinCopy(zh: "分成 7:3 · 承接第 3 站 · 有效期 48 小时", en: "Split 7:3 · Continues from stop 3 · Valid for 48 hours"))
+                    CheinButton(CheinCopy(zh: "接受合作", en: "Accept collaboration").text(lang)) {
+                        inviteOpen = false
+                        session.toast("已接受", "Accepted")
+                    }
+                    CheinButton(CheinCopy(zh: "拒绝", en: "Decline").text(lang), kind: .secondary) { inviteOpen = false }
+                    CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary) { inviteOpen = false }
+                }
+                .padding(CheinSpace.side)
+                .presentationDetents([.medium])
             }
         }
     }

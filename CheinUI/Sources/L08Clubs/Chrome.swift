@@ -3,6 +3,33 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+/// Finger-release springs and rubber-band tracking for this lane. Button motion stays on `CheinMotion`.
+enum L08Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+
+    static func release(_ fallback: Animation, response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        velocity == 0 ? fallback : spring(response: response, dampingFraction: dampingFraction, velocity: velocity)
+    }
+}
+
 struct L08Route: Hashable {
     let pageID: String
     let state: String
@@ -117,13 +144,15 @@ struct L08Scaffold<Content: View>: View {
     var showsTitle: Bool = true
     var formLeave: Bool = false
     var forceBack: Bool = false
+    var onBack: (() -> Void)?
     private let content: Content
 
-    init(title: CheinCopy, showsTitle: Bool = true, formLeave: Bool = false, forceBack: Bool = false, @ViewBuilder content: () -> Content) {
+    init(title: CheinCopy, showsTitle: Bool = true, formLeave: Bool = false, forceBack: Bool = false, onBack: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.showsTitle = showsTitle
         self.formLeave = formLeave
         self.forceBack = forceBack
+        self.onBack = onBack
         self.content = content()
     }
 
@@ -134,7 +163,11 @@ struct L08Scaffold<Content: View>: View {
                 if forceBack || !isRoot || CheinRoute.hasExit {
                     HStack(spacing: 0) {
                         CheinBackButton {
-                            session.back(fromForm: formLeave)
+                            if let onBack {
+                                onBack()
+                            } else {
+                                session.back(fromForm: formLeave)
+                            }
                         }
                         Spacer(minLength: CheinSpace.side)
                     }
@@ -330,7 +363,7 @@ struct L08DangerButton: View {
             }
             .buttonStyle(L08PressStyle())
             .disabled(!enabled)
-            .cheinHaptic(.warning, trigger: taps)
+            .cheinHaptic(.light, trigger: taps)
             if !enabled, let reason {
                 L08Text(copy: reason, style: .footnote, color: CheinColor.textSecondary)
             }
@@ -409,7 +442,7 @@ struct L08DialogCard: View {
                         dialog.onConfirm()
                     }
                 } else {
-                    CheinButton(dialog.confirmTitle.text(lang), haptic: .success) {
+                    CheinButton(dialog.confirmTitle.text(lang), haptic: .light) {
                         session.dialog = nil
                         dialog.onConfirm()
                     }
@@ -738,10 +771,14 @@ struct L08SwipeBack<Content: View>: View {
     @State private var width: CGFloat = 1
     @State private var armed = false
     @State private var childHandlesBack = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
+    @State private var popToken = 0
 
     var body: some View {
         content()
-            .offset(x: max(drag, 0))
+            .offset(x: drag)
+            .cheinHaptic(.selection, trigger: snapTick)
             .background {
                 GeometryReader { geo in
                     CheinColor.ground.opacity(0)
@@ -763,8 +800,20 @@ struct L08SwipeBack<Content: View>: View {
                 if !armed {
                     guard fromEdge, horizontal, canPop, value.translation.width > 0 else { return }
                     armed = true
+                    popToken += 1
                 }
-                drag = max(0, value.translation.width)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = L08Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let inZone = value.translation.width > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    snapTick += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 let wasArmed = armed
@@ -772,15 +821,21 @@ struct L08SwipeBack<Content: View>: View {
                 guard wasArmed else { return }
                 let projected = value.predictedEndTranslation.width
                 if projected > width * 0.5 {
-                    withAnimation(CheinMotion.swipeBackFinish) {
+                    if snapArmed == false { snapTick += 1 }
+                    snapArmed = false
+                    popToken += 1
+                    let token = popToken
+                    withAnimation(L08Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: value.velocity.width)) {
                         drag = width
                     } completion: {
+                        guard token == popToken else { return }
                         drag = 0
                         guard !childHandlesBack else { return }
                         session.back()
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) {
+                    snapArmed = false
+                    withAnimation(L08Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
                         drag = 0
                     }
                 }
@@ -854,6 +909,9 @@ struct L08MotionLayer<Content: View>: View {
     @State private var drag: CGFloat = 0
     @State private var scrim: Double = 0
     @State private var sent = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
+    @State private var finishToken = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -893,6 +951,7 @@ struct L08MotionLayer<Content: View>: View {
             }
         }
         .ignoresSafeArea(edges: .bottom)
+        .cheinHaptic(.selection, trigger: snapTick)
     }
 
     private var scale: CGFloat {
@@ -934,22 +993,44 @@ struct L08MotionLayer<Content: View>: View {
         DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .global)
             .onChanged { value in
                 guard top else { return }
-                let dy = value.translation.height
-                guard dy > 0 else { return }
-                drag = dy
-                if !menu {
-                    let sheetHeight = height * 0.92
-                    scrim = max(0, 1 - Double(dy / sheetHeight))
+                if sent {
+                    finishToken += 1
+                    sent = false
+                }
+                let raw = value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = L08Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                    if !menu {
+                        let sheetHeight = height * 0.92
+                        scrim = max(0, 1 - Double(max(drag, 0) / sheetHeight))
+                    }
+                }
+                let sheetHeight = menu ? height : height * 0.92
+                let inZone = raw > sheetHeight * (menu ? 0.5 : 0.45)
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    snapTick += 1
+                } else if inZone == false {
+                    snapArmed = false
                 }
             }
             .onEnded { value in
                 guard top else { return }
                 let projected = value.predictedEndTranslation.height
                 let sheetHeight = menu ? height : height * 0.92
-                if projected > sheetHeight * (menu ? 0.5 : 0.45) {
-                    finish(height, closeAll: false)
+                let limit = sheetHeight * (menu ? 0.5 : 0.45)
+                if projected > limit {
+                    if snapArmed == false { snapTick += 1 }
+                    snapArmed = false
+                    finish(height, closeAll: false, velocity: value.velocity.height)
                 } else {
-                    withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
+                    snapArmed = false
+                    let fallback = menu ? CheinMotion.pop : CheinMotion.sheet
+                    let response = menu ? 0.36 : 0.33
+                    let damping = menu ? 0.78 : 1.0
+                    withAnimation(L08Feel.release(fallback, response: response, dampingFraction: damping, velocity: value.velocity.height)) {
                         drag = 0
                         scrim = 1
                     }
@@ -957,14 +1038,20 @@ struct L08MotionLayer<Content: View>: View {
             }
     }
 
-    private func finish(_ height: CGFloat, closeAll: Bool) {
-        guard top, !sent else { return }
+    private func finish(_ height: CGFloat, closeAll: Bool, velocity: CGFloat = 0) {
+        guard top else { return }
+        finishToken += 1
+        let token = finishToken
         sent = true
-        withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
+        let fallback = menu ? CheinMotion.pop : CheinMotion.sheet
+        let response = menu ? 0.36 : 0.33
+        let damping = menu ? 0.78 : 1.0
+        withAnimation(L08Feel.release(fallback, response: response, dampingFraction: damping, velocity: velocity)) {
             revealed = false
             scrim = 0
             if !menu { drag = height }
         } completion: {
+            guard token == finishToken else { return }
             onPop(closeAll)
         }
     }

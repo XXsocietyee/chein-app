@@ -318,7 +318,7 @@ struct L16ComplTabs: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L16ComplRowPress())
                 .accessibilityAddTraits(index == i ? .isSelected : [])
             }
         }

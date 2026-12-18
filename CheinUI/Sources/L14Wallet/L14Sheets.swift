@@ -11,7 +11,7 @@ struct L14SheetRouter: View {
     /// Tallest the panel may be at its current detent (62% medium, 92% large, or full).
     var maxHeight: CGFloat = .infinity
     var onDragChange: (CGFloat) -> Void = { _ in }
-    var onDragEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
+    var onDragEnd: (CGFloat, CGFloat, CGFloat) -> Void = { _, _, _ in }
     /// Grabber tap toggles the large detent, like `.grab` in proto.js.
     var onGrabberTap: () -> Void = {}
     /// Scrolling the content past 12pt grows a medium sheet to large.
@@ -108,7 +108,7 @@ struct L14SheetRouter: View {
             }
             .onEnded { value in
                 guard tracksDrag else { return }
-                onDragEnd(value.predictedEndTranslation.height, panelHeight)
+                onDragEnd(value.predictedEndTranslation.height, panelHeight, value.velocity.height)
             }
     }
 
@@ -558,11 +558,12 @@ struct L14SheetFace: View {
                 lift.offset = offset
                 lift.span = measured
             },
-            onDragEnd: { projected, span in
+            onDragEnd: { projected, span, velocity in
                 guard front else { return }
                 if projected > span * 0.45 {
                     session.chime(.light)
-                    withAnimation(CheinMotion.sheet) {
+                    let motion = velocity == 0 ? CheinMotion.sheet : L14Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) {
                         drag = span
                         if session.sheetBehind.isEmpty { lift.offset = span }
                         session.closeSheet(animated: false)
@@ -570,7 +571,8 @@ struct L14SheetFace: View {
                 } else {
                     let grow = projected < -CheinSpace.sectionTop - CheinRadius.s && !large && !full
                     if grow { detentTicks += 1 }
-                    withAnimation(CheinMotion.pop) {
+                    let motion = velocity == 0 ? CheinMotion.pop : L14Feel.spring(response: 0.36, dampingFraction: 0.78, velocity: velocity)
+                    withAnimation(motion) {
                         if grow { large = true }
                         drag = 0
                         lift.offset = 0
@@ -764,16 +766,19 @@ struct L14Host: View {
                 backDrag = dx
             }
             .onEnded { value in
+                let velocity = value.velocity.width
                 guard canSwipe, value.startLocation.x <= CheinSpace.side + CheinRadius.xs else {
                     if backDrag != 0 {
-                        withAnimation(CheinMotion.swipeBackCancel) { backDrag = 0 }
+                        let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L14Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                        withAnimation(motion) { backDrag = 0 }
                     }
                     return
                 }
                 let projected = value.predictedEndTranslation.width
                 if projected > screenWidth * 0.5 {
                     session.chime(.light)
-                    withAnimation(CheinMotion.swipeBackFinish) {
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L14Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) {
                         backDrag = screenWidth
                     } completion: {
                         var transaction = Transaction()
@@ -786,7 +791,8 @@ struct L14Host: View {
                     }
                 } else {
                     session.chime(.selection)
-                    withAnimation(CheinMotion.swipeBackCancel) { backDrag = 0 } completion: { peek = nil }
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L14Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { backDrag = 0 } completion: { peek = nil }
                 }
             }
     }

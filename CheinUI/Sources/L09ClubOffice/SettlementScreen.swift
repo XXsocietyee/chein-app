@@ -25,6 +25,7 @@ struct SettlementScreen: View {
     @State private var liveMessage = ""
     @State private var liveRun = 0
     @State private var signingIn = false
+    @State private var askSettle = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -101,6 +102,23 @@ struct SettlementScreen: View {
         .task(id: liveRun) { await loadLive() }
         .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
             signInSheet
+        }
+        .clubPop(isPresented: $askSettle) {
+            OfficeDialog(
+                title: CheinCopy(zh: "标记已线下结清？", en: "Mark settled offline?"),
+                confirm: CheinCopy(zh: "标记已结清", en: "Mark settled"),
+                onConfirm: {
+                    askSettle = false
+                    office.report(CheinCopy(zh: "对账表已生成", en: "Statement ready"), .success)
+                },
+                onCancel: { askSettle = false }
+            )
+        }
+        .task(id: mode) {
+            guard mode == "export-failed", live == nil else { return }
+            try? await Task.sleep(nanoseconds: OfficeWait.search)
+            guard !Task.isCancelled, mode == "export-failed" else { return }
+            office.report(CheinCopy(zh: "导出失败，请重试", en: "Export failed. Try again."), .warning)
         }
         .cheinHaptic(.success, trigger: reloaded)
         .cheinHaptic(.selection, trigger: picks)
@@ -239,8 +257,7 @@ struct SettlementScreen: View {
         case "missing-param":
             OfficeStatus(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "缺少俱乐部信息", en: "Club info is missing"),
-                detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
+                title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                 actionTitle: CheinCopy(zh: "返回", en: "Back"),
                 primary: false,
                 hugAction: true,
@@ -248,7 +265,7 @@ struct SettlementScreen: View {
             )
         case "signed-out":
             L09SignedOutStatus(
-                detail: CheinCopy(zh: "登录后查看你的俱乐部结算", en: "Sign in to see your club settlement"),
+                detail: CheinCopy(zh: "请登录后查看", en: "Log in to view"),
                 onSignIn: { signingIn = true }
             )
         case "unavailable":
@@ -352,6 +369,7 @@ struct SettlementScreen: View {
                     }
                 }
                 .padding(.top, CheinRadius.s)
+                freeRoam
             }
 
             if mode == "empty" {
@@ -365,6 +383,26 @@ struct SettlementScreen: View {
                 profit
             }
         }
+    }
+
+    /// Owner-only reference block. Marking settled only confirms; it does not write a ledger.
+    private var freeRoam: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L09SettlementSection(CheinCopy(zh: "自由探索结算（参考）", en: "Free-roam settlement (reference)"))
+            L09SettlementCard {
+                L09SettlementRow(
+                    title: CheinCopy(zh: "外滩夜行 · 老码头", en: "Bund Night Walk · Old Dock"),
+                    subtitle: CheinCopy(zh: "参考金额，平台不代收代付，由主办方与店铺线下结款", en: "Reference only. The platform does not collect or pay this. The host and the shop settle offline."),
+                    value: CheinCopy(zh: "待线下结款", en: "Settle offline")
+                ) { askSettle = true }
+            }
+            CheinButton(CheinCopy(zh: "标记已线下结清？", en: "Mark settled offline?").text(lang)) {
+                askSettle = true
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+        }
+        .padding(.top, CheinSpace.titleToContent)
     }
 
     /// 俱乐部直接付款 + the 联系客服 note.
@@ -554,7 +592,7 @@ struct SettlementScreen: View {
                         }
                     } else {
                         // Looks dimmed like the prototype, but a tap still says why it is unavailable.
-                        CheinButton(title, kind: .secondary, haptic: .warning) {
+                        CheinButton(title, kind: .secondary, haptic: .light) {
                             office.report(reason, .warning)
                         }
                         .opacity(0.45)
@@ -815,13 +853,15 @@ struct ClubSheetLayer<Content: View>: View {
     @State private var tucked = false
     @State private var sheetHeight: CGFloat = 1
     @State private var pulls = 0
+    @State private var snapArmed = false
+    @State private var hideTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
             let screen = max(geo.size.height, 1)
             let limit = sheetHeight > 1 ? sheetHeight : screen * clubSheetPortion
             let raw = screen * rest + drag
-            let travel = raw < 0 ? raw * 0.35 : max(0, raw)
+            let travel = L09Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
             let fade = max(0, 1 - min(travel, limit) / limit)
             ZStack(alignment: .bottom) {
                 if showsScrim {
@@ -891,33 +931,62 @@ struct ClubSheetLayer<Content: View>: View {
         DragGesture(minimumDistance: 8, coordinateSpace: .local)
             .onChanged { value in
                 let header = CheinSpace.rowHeight + CheinHit.minimum
-                if !card && value.startLocation.y > header { return }
+                if !card && value.startLocation.y > header && hiding == false { return }
+                if hiding {
+                    hideTask?.cancel()
+                    hiding = false
+                    rest = 0
+                }
                 dragging = true
-                drag = value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = value.translation.height
+                }
+                let inZone = value.translation.height > height * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    pulls += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
                 if value.predictedEndTranslation.height > height * 0.5 {
-                    requestDismiss()
+                    requestDismiss(tick: snapArmed == false, velocity: value.velocity.height)
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    snapArmed = false
+                    withAnimation(L09Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
+                        drag = 0
+                    }
                 }
             }
     }
 
-    private func requestDismiss() {
-        pulls += 1
+    private func requestDismiss(tick: Bool = true, velocity: CGFloat = 0) {
+        if tick { pulls += 1 }
+        snapArmed = false
         onDismiss()
+        hide(velocity: velocity)
     }
 
-    private func hide() {
-        guard !hiding else { return }
+    private func hide(velocity: CGFloat = 0) {
+        hideTask?.cancel()
         hiding = true
         dragging = false
-        withAnimation(CheinMotion.sheet) { rest = 1; drag = 0 }
-        Task { @MainActor in
+        withAnimation(L09Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: velocity)) {
+            if velocity == 0 {
+                rest = 1
+                drag = 0
+            } else {
+                drag = max(sheetHeight, 1)
+            }
+        }
+        hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 330_000_000)
+            guard Task.isCancelled == false else { return }
             if presented {
                 hiding = false
             } else {
@@ -1054,10 +1123,13 @@ struct ClubSwipeBack: ViewModifier {
     @State private var drag: CGFloat = 0
     @State private var dragging = false
     @State private var width: CGFloat = 1
+    @State private var snapArmed = false
+    @State private var snapTick = 0
+    @State private var popTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
-            .offset(x: max(0, drag))
+            .offset(x: drag)
             .background {
                 GeometryReader { geo in
                     CheinColor.ground.opacity(0)
@@ -1067,32 +1139,59 @@ struct ClubSwipeBack: ViewModifier {
             }
             .simultaneousGesture(edge)
             .preference(key: CheinInnerNavigation.self, value: true)
+            .cheinHaptic(.selection, trigger: snapTick)
     }
 
     private var edge: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .local)
             .onChanged { value in
-                guard value.startLocation.x < CheinSpace.titleToContent + CheinSpace.xsSpace else { return }
+                let starting = dragging == false
+                if starting {
+                    guard value.startLocation.x < CheinSpace.titleToContent + CheinSpace.xsSpace else { return }
+                    popTask?.cancel()
+                }
                 dragging = true
-                drag = max(0, value.translation.width)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = L09Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let inZone = value.translation.width > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    snapTick += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
                 let projected = value.predictedEndTranslation.width
                 if projected > width * 0.5 {
+                    if snapArmed == false { snapTick += 1 }
+                    snapArmed = false
                     if confirms {
-                        withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                        withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
+                            drag = 0
+                        }
                         onBack()
                     } else {
-                        withAnimation(CheinMotion.swipeBackFinish) { drag = width }
-                        Task { @MainActor in
+                        withAnimation(L09Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: value.velocity.width)) {
+                            drag = width
+                        }
+                        popTask?.cancel()
+                        popTask = Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 320_000_000)
+                            guard Task.isCancelled == false else { return }
                             onBack()
                         }
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                    snapArmed = false
+                    withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
+                        drag = 0
+                    }
                 }
             }
     }
@@ -1175,7 +1274,7 @@ extension View {
 }
 
 #Preview("club-settlement") {
-    OfficeStateGallery(states: ["normal", "admin", "zero-balance", "empty", "clubs", "loading", "error", "offline", "missing-param"]) {
+    OfficeStateGallery(states: ["normal", "admin", "zero-balance", "empty", "clubs", "loading", "error", "offline", "missing-param", "signed-out", "export-failed"]) {
         SettlementScreen(state: $0)
     }
 }

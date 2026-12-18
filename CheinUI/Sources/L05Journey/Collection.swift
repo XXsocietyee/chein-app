@@ -5,9 +5,8 @@ import CheinDesign
 // The album pages themselves live in Album*.swift.
 
 enum L05SheetMath {
-    static func rubber(_ raw: CGFloat) -> CGFloat {
-        if raw < 0 { return -min(pow(-raw, 0.7), CheinSpace.rowHeight) }
-        return raw
+    static func rubber(_ raw: CGFloat, limit: CGFloat) -> CGFloat {
+        L05Feel.resist(raw, range: 0...max(limit, 0))
     }
 
     static func fade(_ shift: CGFloat, _ travel: CGFloat) -> CGFloat {
@@ -26,16 +25,20 @@ struct L05SheetHost<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var presented = false
     @State private var drag: CGFloat = 0
-    @State private var closing = false
     @State private var dismisses = 0
     @State private var seen = ""
     @State private var large = false
     @State private var expands = 0
+    @State private var dismissIn = false
+    @State private var dismissGave = false
+    @State private var expandIn = false
+    @State private var expandGave = false
+    @State private var dismissTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
             let travel = full ? max(geo.size.height - CheinSpace.hit, 1) : geo.size.height * (large ? 0.92 : 0.62)
-            let shift = presented ? L05SheetMath.rubber(drag) : travel
+            let shift = presented ? L05SheetMath.rubber(drag, limit: travel) : travel
             let fade = L05SheetMath.fade(shift, travel)
             ZStack(alignment: .bottom) {
                 CheinColor.primaryText.opacity(0.5 * fade)
@@ -50,10 +53,10 @@ struct L05SheetHost<Content: View>: View {
                     presented: presented,
                     travel: travel,
                     enabled: true,
-                    onDrag: { follow($0) },
-                    onRelease: { release($0, travel) },
+                    onDrag: { follow($0, travel) },
+                    onRelease: { release($0, $1, travel) },
                     large: large,
-                    toggleHeight: toggleHeight,
+                    toggleHeight: { toggleHeight() },
                     content: { content().environment(\.l05DismissSheet, { close(travel) }) }
                 )
             }
@@ -65,37 +68,75 @@ struct L05SheetHost<Content: View>: View {
         .onChange(of: token) { _, value in play(value) }
     }
 
-    private func follow(_ raw: CGFloat) {
+    private func follow(_ raw: CGFloat, _ travel: CGFloat) {
+        dismissTask?.cancel()
+        let cap = max(travel, 1)
+        let dismissing = raw > cap * 0.45
+        if dismissing && !dismissIn {
+            dismissIn = true
+            dismissGave = true
+            dismisses += 1
+        } else if !dismissing {
+            dismissIn = false
+        }
+        let expandLine = -(CheinSpace.sectionTop + CheinRadius.s - 2)
+        let expanding = raw < expandLine && !full && !large
+        if expanding && !expandIn {
+            expandIn = true
+            expandGave = true
+            expands += 1
+        } else if !expanding {
+            expandIn = false
+        }
         var tx = Transaction()
         tx.disablesAnimations = true
-        withTransaction(tx) { drag = raw }
+        withTransaction(tx) {
+            presented = true
+            drag = raw
+        }
     }
 
     /// Prototype sheet drag: a projected drop past 45 % dismisses; a fling up from the medium detent opens the large
     /// one (92 %, selection haptic); anything else springs back.
-    private func release(_ predicted: CGFloat, _ travel: CGFloat) {
+    private func release(_ predicted: CGFloat, _ velocity: CGFloat, _ travel: CGFloat) {
+        dismissIn = false
+        expandIn = false
         if predicted > travel * 0.45 {
-            close(travel)
+            let tick = !dismissGave
+            dismissGave = false
+            expandGave = false
+            close(travel, velocity: velocity, tick: tick)
         } else if predicted < -(CheinSpace.sectionTop + CheinRadius.s - 2), !full, !large {
-            toggleHeight()
+            let tick = !expandGave
+            dismissGave = false
+            expandGave = false
+            toggleHeight(velocity: velocity, tick: tick)
         } else {
-            withAnimation(reduce ? nil : CheinMotion.pop) { drag = 0 }
+            dismissGave = false
+            expandGave = false
+            withAnimation(curve(CheinMotion.pop, response: 0.36, damping: 0.78, velocity: velocity)) { drag = 0 }
         }
     }
 
-    private func toggleHeight() {
-        guard !closing else { return }
-        expands += 1
-        withAnimation(reduce ? nil : CheinMotion.pop) {
+    private func toggleHeight(velocity: CGFloat = 0, tick: Bool = true) {
+        dismissTask?.cancel()
+        if tick { expands += 1 }
+        withAnimation(curve(CheinMotion.pop, response: 0.36, damping: 0.78, velocity: velocity)) {
             large.toggle()
             drag = 0
         }
     }
 
+    private func curve(_ token: Animation, response: Double, damping: Double, velocity: CGFloat) -> Animation? {
+        if reduce { return nil }
+        if velocity == 0 { return token }
+        return L05Feel.spring(response: response, dampingFraction: damping, velocity: velocity)
+    }
+
     private func play(_ value: String) {
         guard seen != value else { return }
         seen = value
-        closing = false
+        dismissTask?.cancel()
         var tx = Transaction()
         tx.disablesAnimations = true
         withTransaction(tx) {
@@ -106,14 +147,18 @@ struct L05SheetHost<Content: View>: View {
         withAnimation(reduce ? nil : CheinMotion.sheet) { presented = true }
     }
 
-    private func close(_ travel: CGFloat) {
-        guard !closing else { return }
-        closing = true
-        dismisses += 1
-        withAnimation(reduce ? nil : CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+    private func close(_ travel: CGFloat, velocity: CGFloat = 0, tick: Bool = true) {
+        dismissTask?.cancel()
+        if tick { dismisses += 1 }
+        withAnimation(curve(CheinMotion.sheet, response: 0.33, damping: 1, velocity: velocity)) {
             drag = travel
             presented = false
-        } completion: {
+        }
+        dismissTask = Task { @MainActor in
+            if !reduce {
+                try? await Task.sleep(for: .milliseconds(360))
+            }
+            guard !Task.isCancelled else { return }
             onDismiss()
         }
     }
@@ -127,7 +172,7 @@ struct L05SheetPanel<Content: View>: View {
     var travel: CGFloat
     var enabled: Bool
     var onDrag: (CGFloat) -> Void
-    var onRelease: (CGFloat) -> Void
+    var onRelease: (CGFloat, CGFloat) -> Void
     var large = false
     var toggleHeight: (() -> Void)? = nil
     var hasLeadingClose = false
@@ -190,17 +235,17 @@ struct L05SheetPanel<Content: View>: View {
             .frame(maxWidth: .infinity)
             .frame(height: CheinSpace.hit)
             .contentShape(Rectangle())
-            .gesture(pull)
         if !full, let toggleHeight {
             let label = large ? CheinCopy(zh: "收起面板", en: "Collapse sheet") : CheinCopy(zh: "展开面板", en: "Expand sheet")
-            handle
-                .onTapGesture(perform: toggleHeight)
+            Button(action: toggleHeight) { handle }
+                .buttonStyle(L05PressStyle())
+                .simultaneousGesture(pull)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(label.text(lang)))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { toggleHeight() }
         } else {
-            handle.accessibilityHidden(true)
+            handle.gesture(pull).accessibilityHidden(true)
         }
     }
 
@@ -225,7 +270,7 @@ struct L05SheetPanel<Content: View>: View {
     private var pull: some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in onDrag(value.translation.height) }
-            .onEnded { value in onRelease(value.predictedEndTranslation.height) }
+            .onEnded { value in onRelease(value.predictedEndTranslation.height, value.velocity.height) }
     }
 }
 
@@ -233,7 +278,6 @@ private struct L05PopAsk: ViewModifier {
     @Binding var ask: L05Ask?
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
-    @State private var closing = false
 
     func body(content: Content) -> some View {
         content.overlay {
@@ -250,7 +294,6 @@ private struct L05PopAsk: ViewModifier {
                     }
                 }
                 .onAppear {
-                    closing = false
                     var tx = Transaction()
                     tx.disablesAnimations = true
                     withTransaction(tx) { shown = false }
@@ -261,13 +304,10 @@ private struct L05PopAsk: ViewModifier {
     }
 
     private func dismiss() {
-        guard !closing else { return }
-        closing = true
         withAnimation(reduce ? nil : CheinMotion.pop, completionCriteria: .logicallyComplete) {
             shown = false
         } completion: {
             ask = nil
-            closing = false
         }
     }
 }

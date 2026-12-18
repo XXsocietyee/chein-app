@@ -264,10 +264,10 @@ enum AccountSample {
             return C("昵称至少 2 个字", "Nickname must be at least 2 characters")
         }
         if value.contains(where: { "<>{}\\".contains($0) }) {
-            return C("昵称不能包含特殊符号", "Nicknames can't contain special characters")
+            return C("昵称只能用文字、数字和 _ # - . · 空格", "Nicknames can only use letters, numbers, _ # - . · and spaces")
         }
         if takenNicknames.contains(value), value != current {
-            return C("这个昵称已被使用", "This nickname is already taken")
+            return C("这个昵称已被占用，换一个试试", "That nickname is taken, try another")
         }
         return nil
     }
@@ -306,6 +306,28 @@ struct AccountSheetBox: Identifiable {
     var full: Bool = true
     var form: Bool = false
     let content: AnyView
+}
+
+enum L15Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
 }
 
 struct AccountPressStyle: ButtonStyle {
@@ -374,9 +396,9 @@ final class AccountHub: ObservableObject {
         stack.append(L15Route(pageID: CheinLink.to(pageID), state: state, params: params))
     }
 
-    func back() {
+    func back(haptic: Bool = true) {
         dismissOverlays()
-        pulse(.selection)
+        if haptic { pulse(.selection) }
         if !stack.isEmpty {
             stack.removeLast()
         } else {
@@ -464,6 +486,9 @@ struct AccountChromeModifier: ViewModifier {
     @EnvironmentObject private var hub: AccountHub
     @State private var drag: CGFloat = 0
     @State private var dragging = false
+    @State private var dragOrigin: CGFloat = 0
+    @State private var dismissArmed = false
+    @State private var closeToken = 0
 
     func body(content: Content) -> some View {
         content
@@ -482,6 +507,7 @@ struct AccountChromeModifier: ViewModifier {
                 if id == nil {
                     drag = 0
                     dragging = false
+                    dismissArmed = false
                 }
             }
             .task(id: hub.toast) {
@@ -550,30 +576,58 @@ struct AccountChromeModifier: ViewModifier {
         DragGesture(minimumDistance: 6, coordinateSpace: .local)
             .onChanged { value in
                 guard value.startLocation.y < CheinHit.minimum + CheinSpace.rowHeight else { return }
-                dragging = true
-                let raw = value.translation.height
-                drag = raw < 0 ? -pow(-raw, 0.7) : raw
+                if dragging == false {
+                    dragging = true
+                    closeToken += 1
+                    dragOrigin = drag
+                }
+                let raw = dragOrigin + value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
+                }
+                let inZone = raw > height * 0.5
+                if inZone, dismissArmed == false {
+                    dismissArmed = true
+                    hub.pulse(.light)
+                } else if inZone == false {
+                    dismissArmed = false
+                }
             }
             .onEnded { value in
                 guard value.startLocation.y < CheinHit.minimum + CheinSpace.rowHeight else { return }
-                finishDrag(value.predictedEndTranslation.height, height: height)
+                if dragging == false { dragOrigin = drag }
+                finishDrag(
+                    dragOrigin + value.predictedEndTranslation.height,
+                    height: height,
+                    velocity: value.velocity.height
+                )
             }
     }
 
-    private func finishDrag(_ projected: CGFloat, height: CGFloat) {
+    private func finishDrag(_ projected: CGFloat, height: CGFloat, velocity: CGFloat) {
         dragging = false
         if projected > height * 0.5 {
-            dismissTop(height: height)
+            let armed = dismissArmed
+            dismissArmed = false
+            dismissTop(height: height, haptic: !armed, velocity: velocity)
         } else {
-            withAnimation(CheinMotion.sheet) { drag = 0 }
+            dismissArmed = false
+            let motion = velocity == 0 ? CheinMotion.sheet : L15Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+            withAnimation(motion) { drag = 0 }
         }
     }
 
-    private func dismissTop(height: CGFloat) {
-        hub.pulse(.light)
-        withAnimation(CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+    private func dismissTop(height: CGFloat, haptic: Bool = true, velocity: CGFloat = 0) {
+        if haptic { hub.pulse(.light) }
+        closeToken += 1
+        let token = closeToken
+        let motion = velocity == 0 ? CheinMotion.sheet : L15Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+        withAnimation(motion, completionCriteria: .logicallyComplete) {
             drag = height
         } completion: {
+            guard token == closeToken else { return }
             hub.closeSheet()
             drag = 0
         }
@@ -814,6 +868,9 @@ struct AccountScreen<Content: View>: View {
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var scroll = AccountScrollModel()
     @State private var dragX: CGFloat = 0
+    @State private var dragOrigin: CGFloat = 0
+    @State private var trackingBack = false
+    @State private var snapArmed = false
     @State private var width: CGFloat = 1
 
     var body: some View {
@@ -849,22 +906,43 @@ struct AccountScreen<Content: View>: View {
             .onChanged { value in
                 guard !hub.stack.isEmpty, value.startLocation.x < CheinSpace.titleToContent else { return }
                 guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                if trackingBack == false {
+                    trackingBack = true
+                    dragOrigin = dragX
+                }
+                let raw = dragOrigin + value.translation.width
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
-                withTransaction(transaction) { dragX = max(0, value.translation.width) }
+                withTransaction(transaction) {
+                    dragX = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let inZone = raw > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    hub.pulse(.selection)
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
-                guard dragX > 0 else { return }
-                let go = value.predictedEndTranslation.width > width * 0.5
-                if go {
-                    withAnimation(CheinMotion.swipeBackFinish, completionCriteria: .logicallyComplete) {
+                guard trackingBack else { return }
+                trackingBack = false
+                let projected = dragOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
+                if projected > width * 0.5 {
+                    let armed = snapArmed
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L15Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion, completionCriteria: .logicallyComplete) {
                         dragX = width
                     } completion: {
                         dragX = 0
-                        hub.back()
+                        hub.back(haptic: !armed)
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { dragX = 0 }
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L15Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { dragX = 0 }
                 }
             }
     }
@@ -1028,6 +1106,8 @@ struct AccountBanner: View {
     @EnvironmentObject private var hub: AccountHub
     var tone: Tone = .info
     let text: CheinCopy
+    /// Second line under the banner title (audit states that name a title and a detail).
+    var detail: CheinCopy?
     var actionTitle: CheinCopy?
     /// proto .member-spin inside the banner while a save is in flight.
     var busy: Bool = false
@@ -1044,11 +1124,19 @@ struct AccountBanner: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(color)
             }
-            Text(hub.text(text))
-                .font(.chein(.footnote))
-                .foregroundStyle(color)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(hub.text(text))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(color)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail, !hub.text(detail).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(hub.text(detail))
+                        .font(.chein(.caption))
+                        .foregroundStyle(color.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(hub.text(actionTitle))
@@ -1211,7 +1299,7 @@ struct AccountPrimaryBar: View {
                     .opacity(enabled ? 1 : AccountMetrics.dim)
             }
             .buttonStyle(AccountPressStyle())
-            .cheinHaptic(enabled ? (destructive ? .warning : .medium) : .warning, trigger: taps)
+            .cheinHaptic(enabled ? (destructive ? .light : .medium) : .light, trigger: taps)
             if let note {
                 Text(note)
                     .font(.chein(.footnote))
@@ -1284,6 +1372,8 @@ struct AccountToggleRow: View {
     @Binding var isOn: Bool
     let onText: CheinCopy
     let offText: CheinCopy
+    /// When set, turning the switch on asks first and does not flip until that call does.
+    var requestEnable: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: AccountMetrics.tight) {
@@ -1314,7 +1404,7 @@ struct AccountToggleRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AccountPressStyle())
             .accessibilityHidden(true)
             ZStack {
                 Toggle(hub.text(title), isOn: .constant(isOn))
@@ -1327,14 +1417,15 @@ struct AccountToggleRow: View {
             .simultaneousGesture(
                 DragGesture(minimumDistance: CheinSpace.side, coordinateSpace: .global)
                     .onEnded { gesture in
-                        let delta = gesture.translation
-                        guard abs(delta.width) >= CheinSpace.side, abs(delta.height) < CheinSpace.side else { return }
-                        setPreference(layoutDirection == .rightToLeft ? delta.width < 0 : delta.width > 0)
+                        let delta = gesture.predictedEndTranslation
+                        guard abs(delta.width) >= CheinSpace.side, abs(gesture.translation.height) < CheinSpace.side else { return }
+                        let towardOn = layoutDirection == .rightToLeft ? delta.width < 0 : delta.width > 0
+                        setPreference(towardOn, velocity: gesture.velocity.width)
                     }
                     .exclusively(before: TapGesture().onEnded { flip() })
             )
             .accessibilityRepresentation {
-                Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: setPreference))
+                Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
                     .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
             }
         }
@@ -1346,9 +1437,16 @@ struct AccountToggleRow: View {
         setPreference(!isOn)
     }
 
-    private func setPreference(_ next: Bool) {
+    private func setPreference(_ next: Bool, velocity: CGFloat = 0) {
         guard next != isOn else { return }
-        withAnimation(CheinMotion.pop) { isOn = next }
+        if next, let requestEnable {
+            requestEnable()
+            return
+        }
+        let signed = layoutDirection == .rightToLeft ? -velocity : velocity
+        let scaled = signed / CheinSpace.side
+        let motion = scaled == 0 ? CheinMotion.pop : L15Feel.spring(response: 0.36, dampingFraction: 0.78, velocity: scaled)
+        withAnimation(motion) { isOn = next }
         hub.say(next ? onText : offText, haptic: .selection)
     }
 }

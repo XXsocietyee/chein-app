@@ -52,7 +52,7 @@ public enum CheinSessionPage {
         "participation-list", "participation-detail", "journey-promo", "journey-xmas", "p3-badge-wall",
         "p3-stamp-album", "p3-stamp-camera", "p3-object-cards", "info-guide", "earnings", "income-detail",
         "earnings-analysis", "template-shelf", "order-list", "order-detail", "refund", "ticket-wallet",
-        "coupon-wallet", "coupon-detail", "ticket-detail", "play-circle", "poi-challenge", "home-feed", "topic-list", "activity-list",
+        "coupon-wallet", "coupon-detail", "ticket-detail", "play-circle", "poi-challenge", "home-feed", "topic-list", "activity-list", "official-inbox", "official-mine", "official-organizer",
         "search", "search-results", "search-map", "follow-list", "follow-list-followers", "user-profile-self",
         "address-list", "address-edit", "profile-edit", "crop", "publish-template", "club-workbench", "club-settlement",
         "clubs", "post-feed", "template", "impact-month", "roam", "club-apply", "club-create", "club-enroll",
