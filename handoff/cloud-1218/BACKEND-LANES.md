@@ -48,3 +48,12 @@ Prototype: `origin/proto/bets-scan-collectible` → `proto/pages/scan-collectibl
   list with silhouettes, item detail; merchant dashboard counts (finds this week, collectors).
 - Also confirm the existing station-reveal fields (`advanced.scan.arMode`, `modelUrl`) accept USDZ; propose the
   smallest change if not.
+
+## be-platform (B06 analytics + L09 diagnostics endpoint) — branch prefix `feature/platform-`
+- `biz_event_log`: add platform, app_version, region, revision_no, entry_channel, is_test_account (migration); test
+  and internal accounts flagged and excluded from metrics views.
+- SQL views for: real start, completion, second signup, second completion, refunds; mature cohorts at 7/28/56 days
+  (only cohorts whose window has elapsed). Document formulas in `docs/questify-2026/METRICS.md`.
+- `POST /api/app/diagnostics` for iOS MetricKit payloads (crash/hang diagnostics JSON, size-limited, rate-limited,
+  stored with retention via the existing data-retention task); contract in `docs/api/diagnostics.md`
+  (the iOS lane `crit/ci-baseline` keeps its client behind a flag until this exists).
