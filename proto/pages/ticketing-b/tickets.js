@@ -18,31 +18,26 @@
         <i class="ticketing-b-spec"></i></div>`;
     const back = t.locked ? '' : `<div class="ticketing-b-face ticketing-b-back">
         <b class="bn">${esc(t.title)}</b>
-        ${t.completed ? `<div class="ticketing-b-qrbox done">已通关<br><small style="font-weight:400;color:rgba(17,17,17,.55)">通关后不再出示入场码</small></div>` : `<div class="ticketing-b-qrbox" data-qr></div>`}
-        ${t.expiry ? `<span class="exp">${esc(t.expiry)}</span>` : ''}
-        ${t.completed ? '' : `<button class="full"${A({ push: 'ticket-detail', params: { id: t.id } })}>${I('qr', 14)}全屏出示</button>`}</div>`;
+        ${t.completed ? '' : `<div class="ticketing-b-qrbox" data-qr></div>`}
+        ${t.expiry ? `<span class="exp">${esc(t.expiry)}</span>` : ''}</div>`;
     return `<div class="ticketing-b-wc" data-i="${i}" role="button" tabindex="0" aria-label="${esc(t.title)}"><div class="ticketing-b-flip">${front}${back}</div></div>`;
   }
 
   P.page({
     id: 'ticket-wallet', title: '票夹', area: '票夹与券', route: '/subpackageMember/signup/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'flipped', 'qr-error', 'locked', 'focus-missing'],
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'flipped', 'qr-error', 'locked', 'focus-loading', 'focus-missing'],
     refs: { normal: 'A39-signup-tickets', empty: 'A40-signup-empty', loading: 'A61-signup-loading', flipped: 'A41-signup-expired' },
-    nav: {
-      title: '', clear: true,
-      right: [
-        { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '我的订单', push: 'order-list' }, { t: '优惠券', push: 'coupon-wallet' }, { t: '我的发票', push: 'invoice-list' }, { t: '刷新票夹', toast: '票夹已是最新' }] } } },
-      ],
-    },
+    nav: { title: '', clear: true },
     render: ({ state }) => {
       const list = tickets();
       const head = `<div class="ticketing-b-wl-t">票夹</div>`;
       const shell = (inner, bg) => `<div class="ticketing-b-wl">${bg || ''}<div class="ticketing-b-wmask"></div>${head}${inner}</div>`;
       if (state === 'loading') return shell(`<div class="ticketing-b-wl-sk"><div class="sk ticketing-b-sk-card"></div><span>正在加载我的票</span></div>`);
-      if (state === 'error') return shell(ui.error({ title: '票夹没能打开', detail: '网络异常，请重试。' }));
-      if (state === 'focus-missing') return shell(ui.error({ title: '未定位到原报名凭证', detail: '这张票可能已退款，或已转给同伴', label: '重试' }));
-      if (state === 'signed-out') return shell(ui.signedOut({ title: '登录后查看票夹', detail: '登录城瘾，票会自动放进票夹' }));
-      if (state === 'empty') return shell(ui.empty({ icon: 'ticket', title: '还没有票', detail: '报名活动或购买主题后，票会出现在这里', action: { label: '去探索', on: { push: 'activity-list' } } }));
+      if (state === 'focus-loading') return shell(`<div class="ticketing-b-wl-sk"><div class="sk ticketing-b-sk-card"></div><span>正在定位原报名凭证</span></div>`);
+      if (state === 'error') return shell(ui.error({ title: '票夹没能打开', detail: ' ', label: '重试' }));
+      if (state === 'focus-missing') return shell(ui.error({ title: '未定位到原报名凭证', detail: '未定位到原报名凭证，请返回参与记录确认或重试', label: '重试' }));
+      if (state === 'signed-out') return shell(ui.signedOut({ title: '登录后查看票夹', detail: ' ' }));
+      if (state === 'empty') return shell(ui.empty({ icon: 'ticket', title: '还没有票', action: { label: '去探索', on: { tab: 'home' } } }));
       if (state === 'locked') { W.cur = list.findIndex((t) => t.locked); W.flipped = false; }
       if (state === 'flipped' || state === 'qr-error') { W.cur = 0; W.flipped = true; W.qr = state === 'qr-error' ? 'error' : 'ready'; }
       if (state === 'normal' && W.qr === 'error') { W.flipped = false; W.qr = 'idle'; }
@@ -51,7 +46,6 @@
         <button class="ticketing-b-team gone" data-tb="wl-team" aria-label="打开我的队伍"><span class="k">我的队伍</span><b class="v"></b><span class="n"></span>${I('chev', 13)}</button>
         <div class="ticketing-b-deck" data-deck>${list.map(cardHtml).join('')}
           <div class="ticketing-b-strip l" aria-hidden="true"></div><div class="ticketing-b-strip r" aria-hidden="true"></div></div>
-        <div class="ticketing-b-count" data-count></div>
         <button class="ticketing-b-start" data-tb="wl-start"><span class="fill"></span><span class="shine"></span><span class="lbl">${I('play', 13)}<span data-lbl>开始游戏</span></span></button>
         <div class="ticketing-b-burst"></div>`, bg);
     },
@@ -83,7 +77,6 @@
           c.setAttribute('aria-hidden', String(Math.abs(d) > 1 || (W.flipped && d !== 0)));
         });
         deck.classList.toggle('flipped', W.flipped);
-        root.querySelector('[data-count]').textContent = list.length > 1 ? `${W.cur + 1} / ${list.length}` : '';
         root.querySelectorAll('[data-bg]').forEach((b) => b.classList.toggle('vis', Number(b.dataset.bg) === W.cur));
         const showStart = !t.locked && !t.noGame;
         start.classList.toggle('gone', !showStart);
@@ -99,7 +92,7 @@
       }
       function flip() {
         const t = list[W.cur];
-        if (t.locked) { P.toast(t.tag === '退款中' ? '退款处理中，这张票暂不能使用' : `${t.tag}，开始后才能出示入场码`); return; }
+        if (t.locked) return;
         W.flipped = !W.flipped;
         if (W.flipped && !t.completed) {
           W.qr = 'loading'; layout();
@@ -137,7 +130,7 @@
       B.act('wl-team', () => { const t = list[W.cur]; if (t.team) P.nav.push('team-detail', { title: t.team.title }); });
       B.act('wl-start', () => {
         const t = list[W.cur];
-        if (t.completed) { P.nav.push('order-detail', { id: t.order }, 'done'); return; }
+        if (t.completed) { P.nav.push('roam-history', { id: t.id }); return; }
         if (wl.classList.contains('go')) return;
         wl.classList.add('go');
         setTimeout(() => { if (!B.alive(root)) return; P.nav.push('play-session', { id: t.id, title: t.title }); setTimeout(() => wl.classList.remove('go'), 500); }, 1000);
