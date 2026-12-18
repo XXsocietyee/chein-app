@@ -31,6 +31,15 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', regionBox); else regionBox();
 
+  /* ---------- several actions on one tap (close the pop-up, then state / sheet / toast) ---------- */
+  X.then = (o) => ({ bcthen: o });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bcthen]'); if (!b) return;
+    let d = {}; try { d = JSON.parse(b.dataset.bcthen); } catch (_) { return; }
+    P.closeOverlays();
+    setTimeout(() => { if (d.state) P.nav.setState(d.state); if (d.push) P.nav.push(d.push, d.params || {}, d.pstate || 'normal'); if (d.sheet) P.openSheet(d.sheet, false, !!d.cover); if (d.toast) P.toast(d.toast); }, d.sheet ? 340 : 120);
+  });
+
   /* ---------- people ---------- */
   X.AV = ['assets/clubs-b/memoji-1.webp', 'assets/clubs-b/memoji-2.webp', 'assets/clubs-b/memoji-3.webp', 'assets/avatar.jpg', 'assets/clubs-b/d_profile.webp', 'assets/city-camera.jpg', 'assets/flavor-tour.jpg', 'assets/treasure-hunter.jpg'];
   X.PEOPLE = ['阿柚', '老周', '小满', 'Kiki', '夜猫子', '林夏', 'Momo', '周一一', '小鹿', '阿哲', 'Leo', '豆豆'];

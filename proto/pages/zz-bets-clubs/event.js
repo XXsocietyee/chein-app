@@ -86,7 +86,7 @@
         const b = e.target.closest('[data-bcrsvp]'); if (!b) return;
         const k = b.dataset.bcrsvp; P.haptic('selection');
         if (b.dataset.link) { if (k === 'going') P.openSheet('ev-link-reply'); else { P.toast(k === 'interested' ? '已标记感兴趣' : '已回复：下次吧'); root.querySelectorAll('[data-bcrsvp]').forEach((x) => x.classList.toggle('on', x === b)); } return; }
-        if (ctx.state === 'paid' && k === 'going') { P.openDialog({ title: `支付 ${price().split(' · ')[0]}`, msg: `将通过${payer()}付款。开始前 24 小时可退。`, ok: '支付', alert: true, then: { state: 'going', toast: '已报名 · 票在票夹里' } }); return; }
+        if (ctx.state === 'paid' && k === 'going') { P.openDialog({ title: `支付 ${price().split(' · ')[0]}`, msg: `将通过${payer()}付款。开始前 24 小时可退。`, ok: '支付', alert: true, then: X.then({ state: 'going', toast: '已报名 · 票在票夹里' }) }); return; }
         if (ctx.state === 'full' && k === 'going') { P.toast('已加入候补 · 第 2 位'); return; }
         P.nav.setState(ctx.state === k ? 'normal' : k);
       });
@@ -116,7 +116,7 @@
         <div class="group-foot">关掉「只对俱乐部成员开放」后，拿到链接的人都能回复。</div>
         <div class="group-title">名额</div><div class="group">${ui.cell({ title: '名额上限', value: `${EV.cap} 人`, on: { asheet: { title: '名额上限', items: ['10 人', '20 人', '30 人', '不限'].map((t) => ({ t, toast: '名额上限 ' + t })) } } })}${ui.cell({ title: '满员后开放候补', toggle: true })}</div>
         <div class="group-title">活动管理</div><div class="group">${ui.cell({ title: '复制这场活动', on: { toast: '已复制为新活动草稿' } })}${ui.cell({ title: '暂停回复', toggle: false })}
-          ${ui.cell({ title: '取消活动', destructive: true, on: { dialog: { title: '取消这场活动？', msg: '已回复的人会收到通知，已付款的原路退回。', ok: '取消活动', cancel: '再想想', danger: true, alert: true, then: { state: 'cancelled' } } } })}</div><div style="height:16px"></div>` }),
+          ${ui.cell({ title: '取消活动', destructive: true, on: { dialog: { title: '取消这场活动？', msg: '已回复的人会收到通知，已付款的原路退回。', ok: '取消活动', cancel: '再想想', danger: true, alert: true, then: X.then({ state: 'cancelled', toast: '活动已取消 · 已通知来宾' }) } } })}</div><div style="height:16px"></div>` }),
     },
   });
 
@@ -143,10 +143,10 @@
     },
     sheets: {
       'cal-sub': ({ state }) => `<h4>订阅俱乐部日历</h4><div class="group">
-        ${ui.cell({ icon: 'calendar', title: X.cn() ? '订阅到 iOS 日历' : '订阅到 Apple 日历', sub: '新活动和时间变动自动同步', on: { state: 'subscribed' } })}
+        ${ui.cell({ icon: 'calendar', title: X.cn() ? '订阅到 iOS 日历' : '订阅到 Apple 日历', sub: '新活动和时间变动自动同步', on: X.then({ state: 'subscribed', toast: '已订阅俱乐部日历' }) })}
         ${X.cn() ? '' : ui.cell({ icon: 'calendar', title: '订阅到 Google 日历', sub: '复制订阅链接后在 Google 日历里添加', on: { toast: '已复制订阅链接' } })}
         ${ui.cell({ icon: 'bell', title: '在城瘾里关注', sub: '有新活动时通知我', toggle: state === 'subscribed' })}</div>
-        ${state === 'subscribed' ? `<div class="pad"><button class="btn line"${at({ state: 'normal' })}>取消订阅</button></div>` : '<div style="height:12px"></div>'}`,
+        ${state === 'subscribed' ? `<div class="pad"><button class="btn line"${at(X.then({ state: 'normal', toast: '已取消订阅' }))}>取消订阅</button></div>` : '<div style="height:12px"></div>'}`,
     },
   });
 
@@ -181,14 +181,13 @@
         ${X.note('medal', '每到场一次，护照里多一枚「亲临现场」印章。勋章只能自己挣，不能转送或交易。')}<div class="spacer"></div>`;
     },
     bind: (root) => {
-      if (!X.stampBound) { X.stampBound = true; document.addEventListener('click', (e) => { if (!e.target.closest('[data-bcstamp]')) return; P.closeOverlays(); setTimeout(() => P.openSheet('ck-stamp', false, true), 320); }); }
       const b = root.querySelector('[data-bcck]'); if (!b) return;
-      b.addEventListener('click', () => P.openDialog({ title: '允许「城瘾」使用你的位置？', msg: '只在签到时用一次，确认你在集合点附近。', ok: '使用一次', cancel: '不允许', alert: true, then: { bcstamp: '1' } }));
+      b.addEventListener('click', () => P.openDialog({ title: '允许「城瘾」使用你的位置？', msg: '只在签到时用一次，确认你在集合点附近。', ok: '使用一次', cancel: '不允许', alert: true, then: X.then({ sheet: 'ck-stamp', cover: 1 }) }));
     },
     sheets: {
       'ck-stamp': () => ({ cover: true, html: `<div class="bc-stamp-wrap"><div class="bc-stamp"><small>亲临现场</small><b>外滩夜行</b><span>12.20 · 上海</span></div>
         <h2>签到成功</h2><p>第 7 次亲临现场 · 再来 3 次升银章</p></div>
-        <div class="dock-legal"><button class="btn primary"${at({ state: 'checked' })}>完成</button><button class="btn line"${at({ bcshare: { title: '我在外滩夜行现场', sub: '亲临现场 · 12.20 · 上海', img: EV.img } })}>分享</button></div>` }),
+        <div class="dock-legal"><button class="btn primary"${at(X.then({ state: 'checked', toast: '印章已放进护照' }))}>完成</button><button class="btn line"${at({ bcshare: { title: '我在外滩夜行现场', sub: '亲临现场 · 12.20 · 上海', img: EV.img } })}>分享</button></div>` }),
     },
   });
 
