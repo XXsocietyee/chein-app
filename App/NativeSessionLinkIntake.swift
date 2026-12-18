@@ -1,0 +1,87 @@
+import CheinRoute
+import SwiftUI
+
+/// P07: chein:// and Universal Links in the native UI. Intake still records `pendingDeepLink` / `nativeEntry`; this
+/// root reads them. A content link opens its native page (topic → topic-detail); every other entry opens the entry
+/// landing sheet, which keeps its own sign-in and confirmation gating. A link grants nothing here.
+@MainActor struct NativeSessionLinkIntake: ViewModifier {
+    @ObservedObject var session: AppSession
+    @Binding var open: CheinOpenRequest?
+    @State private var landing: NativeEntryPresentation?
+
+    func body(content: Content) -> some View {
+        content
+            .onOpenURL { url in
+                session.receiveNativeURL(url)
+                takeEntry()
+            }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                session.receiveUniversalLink(activity)
+                takeEntry()
+            }
+            .onChange(of: session.pendingDeepLink, initial: true) { _, link in
+                if link != nil { takeDeepLink() }
+            }
+            .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry))
+            .cySheet(item: Binding<NativeEntryPresentation?>(
+                get: { landing },
+                set: { next in
+                    if next == nil, let owned = landing, session.nativeEntry?.id == owned.id { session.dismissNativeEntry() }
+                    landing = next
+                }
+            )) { entry in
+                NativeEntryLandingView(entry: entry, session: session, goHome: {
+                    landing = nil
+                    open = CheinOpenRequest(page: "home")
+                })
+                .onChange(of: session.nativeEntry?.id) { _, id in
+                    if id != entry.id { landing = nil }
+                }
+                .cySheet(detents: [.large])
+            }
+    }
+
+    private func takeDeepLink() {
+        guard let link = session.consumeDeepLink() else { return }
+        if let request = NativeSessionLinkPage.request(link) {
+            open = request
+        } else if let intake = link.journeyIntake {
+            session.openJourneyLanding(intake)
+            takeEntry()
+        }
+    }
+
+    private func takeEntry() {
+        guard let entry = session.nativeEntry else { return }
+        if case .content(let target) = entry.intent, let request = NativeSessionLinkPage.request(target) {
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
+        } else {
+            landing = entry
+        }
+    }
+}
+
+enum NativeSessionLinkPage {
+    static func request(_ link: CheinDeepLink) -> CheinOpenRequest? {
+        switch link {
+        case .roamGo: return CheinOpenRequest(page: "roam")
+        case .ticket(let id): return CheinOpenRequest(page: "ticket-detail", params: ["id": String(id)])
+        case .clubJoin(let id): return CheinOpenRequest(page: "club-detail", params: ["id": String(id)])
+        case .referral, .gift, .seat: return nil
+        }
+    }
+
+    /// Only pages whose root route hands the `id` param to the lane (`CheinLane.screen`); the rest keep the landing.
+    static func request(_ target: NativeContentTarget) -> CheinOpenRequest? {
+        let page: String
+        switch target.kind {
+        case .activity: page = "activity-detail"
+        case .club: page = "club-detail"
+        case .topic: page = "topic-detail"
+        case .template, .poi, .post, .roamSession: return nil
+        }
+        return CheinOpenRequest(page: page, params: ["id": String(target.id)])
+    }
+}
