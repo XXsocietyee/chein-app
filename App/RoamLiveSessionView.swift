@@ -287,7 +287,7 @@ import QuestifyCore
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
         .sheet(isPresented: $howToShown) {
             NavigationStack { if mistOn { MistRulesView() } else { RoamLiveHowToView() } }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $addressSearchShown) {

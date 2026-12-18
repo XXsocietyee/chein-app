@@ -173,7 +173,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
                 zone: report.zone,
                 recordedAt: report.recordedAt
             )
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .themeDomain(.player)
         }
