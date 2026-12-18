@@ -636,7 +636,7 @@ struct CityMonoScreen: View {
         case .settings:
             CityMonoSettingsSheet(game: game, onIntro: { sheet = .intro }, onCoach: { sheet = nil; game.coachStart() }).cityMonoSheetChrome()
         case .search:
-            CityMonoSearchSheet(game: game) { go($0) }.cityMonoSheetChrome(detents: [.medium, .large])
+            CityMonoSearchSheet(game: game) { go($0) }.cityMonoSheetChrome(detents: [.large])
         case .intro:
             CityMonoIntroSheet { sheet = nil }.cityMonoSheetChrome(detents: [.large])
         case .ledger:
