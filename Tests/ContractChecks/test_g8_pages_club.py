@@ -80,7 +80,7 @@ class G8PagesClubParity(unittest.TestCase):
         self.assertIn('重新进来时，\\(rejoin)。', panel)
         self.assertIn('.prefix(3).map { "· " + $0.text }', panel)
         self.assertIn('Button("club.quit.alt")', panel)
-        self.assertIn('Text("club.quit.altHint")', panel)
+        self.assertIn('showsQuitAltHint ? "club.quit.altHint"', panel)
 
     def test_welcome_events_item(self):
         sheet = read('App/ClubMemberWelcomeSheet.swift')
