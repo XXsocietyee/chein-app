@@ -285,7 +285,7 @@ struct IMListView: View {
                     CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary) { inviteOpen = false }
                 }
                 .padding(CheinSpace.side)
-                .presentationDetents([.medium])
+                .cheinPresentation(.medium)
             }
         }
     }
