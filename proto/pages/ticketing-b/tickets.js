@@ -276,44 +276,138 @@
     },
   });
 
-  /* ======================= 优惠券核销码 coupon-detail (coupon-qr) ======================= */
+  /* ======================= 优惠券出示 coupon-detail (coupon-qr) ======================= */
+  /* subpackageMember/coupon-qr: back-only nav except while useStatus==0 (sheet covers it).
+     Bright code is cy-qr-voucher inside a player full scene-sheet. No rules, brightness, landscape, or wallet. */
+  const CQ = { seed: 1, hop: false };
+  const CQ_NAV_OFF = { normal: 1, loading: 1, error: 1, 'poll-error': 1, 'not-started': 1, disabled: 1 };
+  const CQ_ERR = {
+    error: '二维码未加载',
+    disabled: '优惠券出示码暂不可用，请联系管理员',
+    'login-pending': '登录状态待确认，请登录后重试',
+    revoked: '优惠券已撤销或不存在',
+  };
+  if (typeof document !== 'undefined' && !document.getElementById('xm-cq')) {
+    const st = document.createElement('style');
+    st.id = 'xm-cq';
+    st.textContent = `
+.xm-cq-sheet{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;padding:0 12px 12px;box-sizing:border-box}
+.xm-cq-mask{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+.xm-cq-panel{position:relative;z-index:1;width:100%;height:80%;max-height:calc(100% - 62px);background:rgba(44,44,46,.98);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;color:#fff}
+.xm-cq-head{display:flex;align-items:center;gap:8px;padding:8px 16px 4px;flex:none}
+.xm-cq-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 18px/1.3 var(--sysd)}
+.xm-cq-x{width:44px;height:44px;border:0;background:transparent;color:#fff;display:grid;place-items:center;padding:0;cursor:pointer;flex:none}
+.xm-cq-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:0 16px 24px}
+.xm-cq-card{width:100%;max-width:300px;box-sizing:border-box;margin-top:8px;padding:24px;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center}
+.xm-cq-code{position:relative;width:220px;height:220px;display:grid;place-items:center}
+.xm-cq-code .ticketing-b-qrsvg{width:220px;height:220px}
+.xm-cq-corner{position:absolute;width:20px;height:20px;border:3px solid #0A0A0A;border-radius:2px}
+.xm-cq-corner.tl{top:-6px;left:-6px;border-right:0;border-bottom:0}
+.xm-cq-corner.tr{top:-6px;right:-6px;border-left:0;border-bottom:0}
+.xm-cq-corner.bl{bottom:-6px;left:-6px;border-right:0;border-top:0}
+.xm-cq-corner.br{bottom:-6px;right:-6px;border-left:0;border-top:0}
+.xm-cq-ph{width:220px;height:220px;border-radius:8px;background:#F1F4F7;display:grid;place-items:center}
+.xm-cq-spin{width:28px;height:28px;border:3px solid #E8ECF1;border-top-color:#0A0A0A;border-radius:50%;animation:xm-cq-spin .8s linear infinite}
+@keyframes xm-cq-spin{to{transform:rotate(360deg)}}
+.xm-cq-count{margin-top:12px;color:#64748B;font-size:12px;font-variant-numeric:tabular-nums}
+.xm-cq-sec{margin-top:24px;min-height:36px;padding:0 16px;border-radius:100px;border:1px solid rgba(255,255,255,.24);background:transparent;color:#F6F7FA;font:600 12px var(--sys);cursor:pointer}
+.xm-cq-err{width:100%;max-width:300px;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box}
+.xm-cq-err b{color:#F6F7FA;font:600 18px/1.4 var(--sysd);text-align:center;word-break:break-all}
+.xm-cq-retry{min-height:44px;padding:0 24px;border:0;border-radius:100px;background:#F8F8F8;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+.xm-cq-poll{position:absolute;left:16px;right:16px;bottom:24px;z-index:6;pointer-events:none;display:flex;align-items:flex-start;gap:12px;padding:8px 12px;border-radius:12px;background:rgba(213,131,0,.18);color:#F8F8F8}
+.xm-cq-poll .ic{color:#D58300;flex:none;margin-top:1px}
+.xm-cq-poll b{display:block;font:600 14px/1.2 var(--sys)}
+.xm-cq-poll span{display:block;margin-top:4px;color:#C7C7C7;font-size:12px;line-height:1.4}
+.xm-cq-page{padding:24px 16px;display:flex;flex-direction:column;align-items:center;box-sizing:border-box}
+.xm-cq-rcard{width:100%;box-sizing:border-box;margin-bottom:24px;padding:16px;border-radius:16px;background:#1C1C1E;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.xm-cq-rcard .nm{font:600 16px var(--sysd);color:#F8F8F8}
+.xm-cq-rcard .ds{margin-top:8px;color:#C7C7C7;font-size:12px;line-height:1.4}
+.xm-cq-rcard .vd{margin-top:12px;color:#A8A8A8;font-size:12px}
+.xm-cq-result{margin-top:32px;display:flex;flex-direction:column;align-items:center}
+.xm-cq-badge{width:60px;height:60px;border-radius:50%;background:#22C55E;color:#0A0A0A;display:grid;place-items:center}
+.xm-cq-result .tx{margin-top:16px;font:600 18px var(--sysd);color:#F8F8F8}
+.xm-cq-result.exp .tx{color:#C7C7C7;margin-top:0}
+.xm-cq-result .sub{margin-top:8px;color:#A8A8A8;font-size:12px}
+.xm-cq-shell{min-height:70%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center;box-sizing:border-box}
+.xm-cq-shell.bare{min-height:100%;padding-top:78px}
+.xm-cq-shell .g{color:#F8F8F8;margin-bottom:12px}
+.xm-cq-shell b{font:600 18px var(--sysd);color:#F8F8F8}
+.xm-cq-shell p{margin:8px 0 0;max-width:28ch;color:#C7C7C7;font-size:14px;line-height:1.4}
+.xm-cq-cta{margin-top:12px;height:44px;padding:0 16px;border:0;border-radius:100px;background:#F8F8F8;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+`;
+    document.head.appendChild(st);
+  }
+  const cqCorners = '<i class="xm-cq-corner tl"></i><i class="xm-cq-corner tr"></i><i class="xm-cq-corner bl"></i><i class="xm-cq-corner br"></i>';
+  function cqCoupon(state, params) {
+    if (state === 'not-started') return B.coupons[1];
+    if (state === 'used') return B.coupons[2];
+    if (state === 'expired') return B.coupons[3];
+    if (state === 'unavailable') return B.coupons[4];
+    if (state === 'login-pending' || state === 'revoked') return { id: 'q0', name: '优惠券', desc: '' };
+    return B.coupons.find((x) => x.id === (params && params.id)) || B.coupons[0];
+  }
+  function cqShell(o) {
+    return `<div class="xm-cq-shell${o.bare ? ' bare' : ''}">${o.glyph ? `<span class="g">${I(o.glyph, 32)}</span>` : ''}<b>${esc(o.title)}</b>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}${o.cta ? `<button class="xm-cq-cta"${A(o.on)}>${esc(o.cta)}</button>` : ''}</div>`;
+  }
+  function cqSheet(title, body, poll) {
+    return `<div class="xm-cq-sheet"><div class="xm-cq-mask"></div><div class="xm-cq-panel"><div class="xm-cq-head"><b>${esc(title)}</b><button class="xm-cq-x" data-back aria-label="关闭">${I('xmark', 18)}</button></div><div class="xm-cq-body">${body}</div></div>${poll || ''}</div>`;
+  }
   P.page({
-    id: 'coupon-detail', title: '出示核销码', area: '票夹与券', route: '/subpackageMember/coupon-qr/index',
-    states: ['normal', 'loading', 'error', 'poll-error', 'used', 'expired', 'unavailable', 'not-started', 'not-mine', 'missing-param', 'landscape'],
-    nav: { title: '出示核销码', right: [{ icon: 'info', label: '使用说明', on: { sheet: 'rules' } }] },
-    sheets: {
-      rules: (ctx) => { const c = B.coupons.find((x) => x.id === ctx.params.id) || B.coupons[0]; return `<h4>${esc(c.name)}</h4><div class="pad gap12"><div class="ticketing-b-rows" style="margin:0"><div class="ticketing-b-row"><span>适用门店</span><span>${esc(c.merchant)}</span></div><div class="ticketing-b-row"><span>使用条件</span><span>${esc(c.desc)}</span></div><div class="ticketing-b-row"><span>有效期</span><span>${esc(c.date)}</span></div></div><button class="btn secondary"${A({ asheet: B.mapSheet(c.shop || c.merchant) })}>${I('pin', 16)}导航到门店</button><button class="btn primary" data-close>知道了</button></div>`; },
-    },
+    id: 'coupon-detail', title: '优惠券出示', area: '票夹与券', route: '/subpackageMember/coupon-qr/index',
+    states: ['normal', 'loading', 'error', 'poll-error', 'used', 'expired', 'unavailable', 'not-started', 'not-mine', 'missing-param', 'login-pending', 'revoked', 'disabled'],
+    large: false,
+    nav: ({ state }) => (CQ_NAV_OFF[state] ? false : { title: '' }),
     render: ({ state, params }) => {
-      const c = B.coupons.find((x) => x.id === params.id) || B.coupons[0];
-      const card = (extra) => `<div class="ticketing-b-card" style="cursor:default"><b style="font:600 17px var(--sysd)">${esc(c.name)}</b>${c.desc ? `<div class="small muted" style="margin-top:4px">${esc(c.desc)}</div>` : ''}${extra || ''}</div>`;
-      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '缺少券信息', detail: '链接不完整，请从优惠券包重新打开', action: { label: '返回', on: { back: '' } } });
-      if (state === 'not-mine') return ui.empty({ icon: 'lock', title: '这张券不在你的券包里', detail: '优惠券仅限领取人本人使用', action: { label: '返回', on: { back: '' } } });
-      if (state === 'not-started') return ui.empty({ icon: 'clock', title: '还没到可用时间', detail: '12月15日 10:00 起可用', action: { label: '重新获取', on: { busy: '', 'busy-then': { toast: '还没到可用时间' } } } });
-      if (state === 'loading') return `<div class="ticketing-b-present"><div class="sk" style="width:310px;height:400px;border-radius:28px"></div></div>`;
-      if (state === 'used') return card() + `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>已核销</b><p>${esc(c.used || '12月11日 15:02 已核销')} · ${esc(c.merchant)}</p></div><div class="pad"><button class="btn secondary" data-back>返回优惠券</button></div>`;
-      if (state === 'expired') return card(`<div class="small faint" style="margin-top:8px">${esc(c.date)}</div>`) + `<div class="ticketing-b-result"><span class="ring mute">${I('clock', 40)}</span><b>该券已过期</b></div><div class="pad"><button class="btn secondary" data-back>返回优惠券</button></div>`;
-      if (state === 'unavailable') return card() + `<div class="ticketing-b-result"><span class="ring err">${I('xmark', 36)}</span><b>该券已失效</b><p>该券已被平台手动失效，如有疑问请联系客服</p></div><div class="pad gap12"><button class="btn secondary" data-sheet="cs">联系客服</button><button class="btn secondary" data-back>返回优惠券</button></div>`;
-      if (state === 'landscape') PR.land = true; else if (PR.last === 'landscape') PR.land = false; PR.last = state;
-      const land = PR.land;
-      const qr = state === 'error'
-        ? `<div class="qr dim">${B.qr('e', 210)}<div class="over">二维码未加载<button data-tb="cq-retry">点此重试</button></div></div>`
-        : `<div class="qr" data-tb="cq-refresh" role="button" aria-label="刷新二维码">${B.qr(c.id + PR.seed, 210)}<i class="ticketing-b-scan" aria-hidden="true"></i></div>`;
-      return `${state === 'poll-error' ? `<div class="banner err">${I('wifioff', 16)}核销状态暂未更新 · 网络异常<button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>` : ''}
-        <div class="ticketing-b-present${PR.bright ? ' bright' : ''}${land ? ' land' : ''}"><div class="ticketing-b-qrcard plain">
-          <h2>${esc(c.name)}</h2><div class="sub">${esc(c.merchant)} · ${esc(c.date)}</div>${qr}
-          <div class="cd">${state === 'error' ? '' : '二维码 <b data-cd>60</b>s 后自动刷新'}<button data-tb="cq-refresh">${I('tb-refresh', 13)}刷新二维码</button></div>
-        </div>${presentTools(PR.bright, land)}
-        <div class="ticketing-b-note">请向店员出示，店员扫码后自动核销</div>
-        <button class="ticketing-b-dev" data-state="used">模拟：店员扫码核销</button></div>`;
+      const c = cqCoupon(state, params);
+      if (state === 'not-mine') return cqShell({ title: '这张券不在你的券包里', cta: '返回', on: { back: '' } });
+      if (state === 'missing-param') return cqShell({ glyph: 'info', title: '链接已失效', cta: '返回', on: { back: '' } });
+      if (state === 'not-started') return cqShell({ bare: true, glyph: 'clock', title: '还没到可用时间', sub: '2026.12.15 起可用', cta: '重新获取', on: { busy: '', 'busy-then': { state: 'not-started' } } });
+      if (state === 'used' || state === 'expired' || state === 'unavailable') {
+        const valid = state === 'expired' ? '<div class="vd">有效期至 2026.12.01</div>' : '';
+        const desc = c.desc ? `<div class="ds">${esc(c.desc)}</div>` : '';
+        const result = state === 'used'
+          ? `<div class="xm-cq-result"><span class="xm-cq-badge">${I('check', 28)}</span><div class="tx">已核销</div><div class="sub">2026.12.09 20:41</div></div>`
+          : `<div class="xm-cq-result exp"><div class="tx">${state === 'expired' ? '该券已过期' : '该券已失效'}</div></div>`;
+        return `<div class="xm-cq-page"><div class="xm-cq-rcard"><div class="nm">${esc(c.name)}</div>${desc}${valid}</div>${result}</div>`;
+      }
+      const err = CQ_ERR[state];
+      const body = err
+        ? `<div class="xm-cq-err" role="alert"><b>${esc(err)}</b><button class="xm-cq-retry" data-tb="cq-retry">重试</button></div>`
+        : `<div class="xm-cq-card">${state === 'loading'
+          ? `<div class="xm-cq-ph" role="status" aria-label="二维码加载中"><i class="xm-cq-spin"></i></div>`
+          : `<div class="xm-cq-code" data-cq-code>${B.qr(c.id + CQ.seed, 220)}${cqCorners}</div><div class="xm-cq-count" data-cd>二维码 60s 后自动刷新</div>`}</div><button class="xm-cq-sec" data-tb="cq-refresh">刷新二维码</button>`;
+      const poll = state === 'poll-error'
+        ? `<div class="xm-cq-poll" role="alert"><span class="ic">${I('warn', 18)}</span><div><b>核销状态暂未更新</b><span>核销状态暂不可用，请稍后重试</span></div></div>`
+        : '';
+      return cqSheet(c.name || '优惠券', body, poll);
     },
     bind: (root, ctx) => {
-      const id = ctx.params.id || 'q1';
-      const draw = () => { const q = root.querySelector('.qr[data-tb]'); if (q) q.innerHTML = B.qr(id + PR.seed, 210) + '<i class="ticketing-b-scan" aria-hidden="true"></i>'; };
-      const reset = countdown(root, 60, () => { PR.seed++; draw(); });
-      B.act('cq-refresh', () => { PR.seed++; draw(); reset(); P.toast('二维码已刷新'); });
-      B.act('cq-retry', (el) => { el.textContent = '加载中…'; setTimeout(() => { if (B.alive(root)) P.nav.setState('normal'); }, 700); });
+      const c = cqCoupon(ctx.state, ctx.params);
+      const draw = () => {
+        const box = root.querySelector('[data-cq-code]');
+        if (box) box.innerHTML = B.qr(c.id + CQ.seed, 220) + cqCorners;
+      };
+      let left = 60;
+      const cd = root.querySelector('[data-cd]');
+      const paint = () => { if (cd) cd.textContent = `二维码 ${left}s 后自动刷新`; };
+      if (cd) {
+        const h = setInterval(() => {
+          if (!B.alive(root)) { clearInterval(h); return; }
+          left -= 1;
+          if (left <= 0) { CQ.seed++; draw(); left = 60; }
+          paint();
+        }, 1000);
+      }
+      const refetch = () => { CQ.hop = true; P.nav.setState('loading'); };
+      B.act('cq-refresh', () => {
+        if (!root.querySelector('[data-cq-code]')) { refetch(); return; }
+        CQ.seed++; draw(); left = 60; paint();
+      });
+      B.act('cq-retry', refetch);
+      if (ctx.state === 'loading' && CQ.hop) {
+        CQ.hop = false;
+        setTimeout(() => { if (B.alive(root)) P.nav.setState('normal'); }, 700);
+      }
     },
   });
-  P.pages['coupon-detail'].sheets.cs = B.csSheet;
 })(window.Proto);
