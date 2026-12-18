@@ -70,4 +70,4 @@ Each of these is noted in its commit message.
 
 - Contract checks: I ran the 41 `Tests/ContractChecks` files that mention the touched files on this branch and on `origin/native/launch-1217`. Both give identical results (27 failing files in each), so this branch adds no new failures.
 - Local `swift build` of CheinUI for `arm64-apple-ios17.0-simulator` passes. No xcodebuild or simulator was used.
-- CI: see the run URL below.
+- CI: `cheinui-compile.yml` passed on `7ad84854b`, the last code commit (the app target builds for the iOS Simulator with no signing): https://github.com/XXsocietyee/chein-app/actions/runs/50383307913
