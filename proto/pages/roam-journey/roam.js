@@ -456,11 +456,11 @@
   RJ.act('qrNow', () => { if (RJ.qrReset) RJ.qrReset(); });
 
   /* ======================= city-stamp (/subpackageRoam/citystamp) ======================= */
-  const sgNav = () => `<div class="§sgnav"><button class="glass-btn" data-back aria-label="返回">${I('back', 20)}</button><div class="t"><b>今日城市签</b><span>12.11 · 芙城公园 · 老门柱</span></div><span style="width:44px"></span></div>`;
+  const sgNav = () => `<div class="§sgnav"><button class="glass-btn" data-back aria-label="返回">${I('back', 20)}</button><div class="t"><b>今日城市签</b><span>12.17 · 山阴路</span></div><span style="width:44px"></span></div>`;
   RJ.page({
     id: 'city-stamp', title: '今日城市签', route: '/subpackageRoam/citystamp/index',
     states: ['cam', 'cam-denied', 'cam-fail', 'cam-full', 'normal', 'sending', 'print', 'print-empty', 'album-denied', 'mail-fail', 'save-miss', 'exchange-fail', 'print-guard', 'print-noimg'],
-    refs: { normal: 'B65b-citystamp-write', sending: 'B65b-citystamp-write', print: 'B65c-citystamp-print' },
+    refs: { normal: 'xcx/subpackageRoam-citystamp__write__sim', print: 'xcx/subpackageRoam-citystamp__print__sim', cam: 'xcx/subpackageRoam-citystamp__cam', 'print-empty': 'xcx/subpackageRoam-citystamp__print-empty__sim' },
     nav: false,
     render: ({ state }) => {
       if (state === 'cam' || state === 'cam-denied' || state === 'cam-fail' || state === 'cam-full') {
@@ -469,22 +469,23 @@
         <div class="xcxn-cam${state === 'cam-full' ? ' full' : ''}" style="top:140px"><div class="off">${camErr}</div><button class="x" data-back aria-label="关闭取景框">${I('xmark', 14)}</button><button class="fs" data-state="${state === 'cam-full' ? 'cam' : 'cam-full'}" aria-label="${state === 'cam-full' ? '退出全屏' : '全屏放大'}">${I(state === 'cam-full' ? 'down' : 'plus', 16)}</button><button class="fl" aria-label="翻转镜头">${I('camera', 16)}</button><button class="shutter" data-state="normal" aria-label="拍照"></button></div>`;
       }
       if (state === 'normal' || state === 'sending' || state === 'mail-fail') return `<div class="§sg">${state === 'mail-fail' ? '<div class="banner err" style="margin:8px 16px">图没传上去，回去重试一次</div>' : ''}${sgNav()}
-        <div class="§note${state === 'sending' ? ' sent' : ''}" data-h="note"><div class="§noteh"><div><b>给下一个来这里的人留一句</b><small data-h="cnt">10/30</small></div><span class="§shot has" data-push="city-stamp" data-pstate="cam" aria-label="重拍"><img src="${RJ.covers[2]}" alt=""></span></div>
-          <textarea maxlength="30" placeholder="比如：巷口那家豆浆七点才开，别去早了" aria-label="留一句给下一个人">巷口那家豆浆七点才开</textarea><div class="§notem"><span>芙城公园 · 老门柱</span><span>21:12</span></div></div>
-        <div class="§box" data-h="box"><img src="${RJ.A('mailbox.png')}" alt="信箱"></div>
+        <div class="§note${state === 'sending' ? ' sent' : ''}" data-h="note"><div class="§noteh"><div><b>给下一个来这里的人留一句</b><small data-h="cnt">5/30</small></div><span class="§shot has" data-push="city-stamp" data-pstate="cam" aria-label="重拍"><img src="assets/xcx/stamp-route.svg" alt=""></span></div>
+          <textarea maxlength="30" placeholder="比如：巷口那家豆浆七点才开，别去早了" aria-label="留一句给下一个人">山阴路的风</textarea><div class="§notem"><span>山阴路</span><span>18:27</span></div></div>
+        <div class="§box" data-h="box" hidden></div>
         <div class="§sghint" data-h="hint">${state === 'sending' ? '投进去了' : '把它拖进信箱，或点下面'}</div>
         <div class="§sgfoot"><button class="btn primary${state === 'sending' ? ' busy' : ''}" data-rjact="mail">${state === 'sending' ? '换 TA 那张…' : '投进信箱'}</button></div></div>`;
       if (state === 'print-empty') return `<div class="§sg">${sgNav()}<div class="§printer"></div><div class="§center" style="margin-top:60px"><b style="font:700 20px var(--sysd)">还没有可以换的票</b><p class="muted small">你留的那句已经投进去了，等下一个人来换。</p></div><div class="§sgfoot"><button class="btn primary" data-back>收下，出发</button></div></div>`;
       const bars = Array.from({ length: 46 }, (_, i) => `<i style="width:${1 + ((i * 7) % 3)}px;margin-right:${1 + ((i * 5) % 3)}px"></i>`).join('');
       const slip = state === 'save-miss' ? '没存上，回去重试一次' : state === 'exchange-fail' ? '换的时候断了，回去重试一次' : '';
       const saveBtn = state === 'print-noimg' ? '<button class="link" data-toast="这张没有图可存">保存到相册</button>' : '<button class="link" data-busy data-busy-then=\'{"toast":"已保存到相册"}\'>保存到相册</button>';
-      const take = state === 'print-guard' ? '<button class="btn primary" data-toast="先刮开 TA 留的那句">收下，出发</button>' : '<button class="btn primary" data-h="done" disabled data-rjact="takeIt">收下，出发</button>';
+      const shown = state === 'print';
+      const take = state === 'print-guard' ? '<button class="btn primary" data-toast="先刮开 TA 留的那句">收下，出发</button>' : shown ? '<button class="btn primary" data-rjact="takeIt">收下，出发</button>' : '<button class="btn primary" data-h="done" disabled data-rjact="takeIt">收下，出发</button>';
       return `<div class="§sg" style="overflow-y:auto">${slip ? `<div class="banner err" style="margin:8px 16px">${slip}</div>` : ''}${sgNav()}<div class="§printer"></div>
-        <div class="§paperwrap"><div class="§paper" data-h="paper"><div class="between" style="align-items:flex-start"><div><div class="§slk">出发</div><b style="font-size:15px">芙城公园 · 老门柱</b><div class="§slk">21:12</div></div><div style="text-align:right"><div class="§slk">签号</div><div class="§slbig">NO. 0012</div></div></div><div class="§slhr"></div>
-          <div class="row" style="gap:40px"><div><div class="§slk">留签人</div><b class="small">这一站的某个人</b></div><div><div class="§slk">留于</div><b class="small">12.09 18:40</b></div></div><div class="§slhr"></div>
-          <img src="${RJ.covers[5]}" alt="" style="width:100%;height:150px;object-fit:cover;display:block"><div class="§slhr"></div><div class="§slk" style="margin-bottom:6px">留给你的一句</div>
-          <div class="§poem"><span>雨天走后门，屋檐能躲雨</span><canvas data-h="scratch" aria-label="刮开 TA 留给你的那句"></canvas></div><div class="§slhr"></div><div class="§bars">${bars}</div></div></div>
-        <div style="text-align:center;font-size:12px;color:var(--ink2);margin:10px 0" data-h="hint">刮开 TA 留给你的那句</div>
+        <div class="§paperwrap"><div class="§paper" data-h="paper"><div class="between" style="align-items:flex-start"><div><div class="§slk">出发</div><b style="font-size:18px">山阴路</b><div class="§slk">18:27</div></div><div style="text-align:right"><div class="§slk">签号</div><div class="§slbig">NO. 0007</div></div></div><div class="§slhr"></div>
+          <div class="row" style="gap:40px"><div><div class="§slk">留签人</div><b class="small">这一站的某个人</b></div><div><div class="§slk">留于</div><b class="small">12.17 18:20</b></div></div><div class="§slhr"></div>
+          <img src="assets/xcx/stamp-route.svg" alt="" style="width:100%;height:140px;object-fit:cover;display:block;border-radius:4px"><div class="§slhr"></div><div class="§slk" style="margin-bottom:6px">留给你的一句</div>
+          <div class="§poem"><span>山阴路的风</span>${shown ? '' : '<canvas data-h="scratch" aria-label="刮开 TA 留给你的那句"></canvas>'}</div><div class="§slhr"></div><div class="§bars">${bars}</div></div></div>
+        <div style="text-align:center;font-size:12px;color:var(--ink2);margin:10px 0" data-h="hint">${shown ? '把它拖进信箱，或点下面' : '刮开 TA 留给你的那句'}</div>
         <div class="pad gap8" style="align-items:center;padding-bottom:30px">${saveBtn}${take}</div></div>`;
     },
     bind: (root, ctx) => {
@@ -503,7 +504,9 @@
       if (s === 'print' || s === 'album-denied' || s === 'save-miss' || s === 'exchange-fail' || s === 'print-noimg') {
         const paper = root.querySelector('[data-h="paper"]');
         setTimeout(() => paper.classList.add('out'), 150);
-        const cv = root.querySelector('[data-h="scratch"]'), btn = root.querySelector('[data-h="done"]'), hint = root.querySelector('[data-h="hint"]');
+        const cv = root.querySelector('[data-h="scratch"]');
+        if (!cv) return;
+        const btn = root.querySelector('[data-h="done"]'), hint = root.querySelector('[data-h="hint"]');
         const setup = () => {
           const r = cv.getBoundingClientRect(); if (!r.width) { setTimeout(setup, 200); return; }
           cv.width = r.width; cv.height = r.height; const g = cv.getContext('2d');

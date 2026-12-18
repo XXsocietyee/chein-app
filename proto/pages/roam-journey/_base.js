@@ -396,7 +396,7 @@
 .§bk{border-radius:12px;overflow:hidden;background:rgba(255,255,255,.06);cursor:pointer;text-align:center;padding-bottom:6px}.§bk .im{aspect-ratio:1;background:center/cover}.§bk b{display:block;font-size:12px;margin-top:4px}.§bk span{font-size:12px;color:var(--ink3)}
 .§bk:not(.got) .im{filter:grayscale(1) brightness(.4)}
 /* city stamp */
-.§sg{position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 0%,#1b2433,#05070a);overflow:hidden}
+.§sg{position:absolute;inset:0;background:#000;overflow:hidden}
 .§sgnav{display:flex;align-items:center;justify-content:space-between;padding:58px 16px 8px}.§sgnav .t{text-align:center}.§sgnav .t b{display:block;font:700 17px var(--sysd)}.§sgnav .t span{font-size:12px;color:var(--ink2)}
 .§note{position:relative;z-index:5;margin:8px 22px;background:#fff;color:#1a1a1a;border-radius:8px;padding:14px 16px 10px;box-shadow:0 14px 30px rgba(0,0,0,.45);touch-action:none;cursor:grab;transition:transform .3s var(--ease),opacity .4s}
 .§note.grab{cursor:grabbing;transition:none}.§note.sent{transform:translateY(330px) scale(.3)!important;opacity:0}
