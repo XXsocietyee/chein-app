@@ -644,7 +644,7 @@
   }
   function openSheet(name, full, cover, pop) {
     const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
-    const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]);
+    const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]) || SYS_SHEETS[name];
     if (!fn) { toast('未定义的弹层：' + name); return; }
     const res = fn(ctxFor(top));
     const html = typeof res === 'string' ? res : res.html;
@@ -751,9 +751,10 @@
   /* B action sheet: choices about an action the person just started. ≤ 6 rows, never scrolls; the destructive row is
      red and sits at the top. More than 6 rows is a list, so it opens as a D tall sheet instead. */
   let stash = null;
-  P.sheets = P.sheets || {};
-  P.sheets.__asTall = () => ({ tall: true, title: stash.title || '', sub: stash.msg || '', html: `<div class="group tall-list">${stash.items.map((it) => `<button class="cell as-row${it.destructive ? ' danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}><span class="tx"><b>${esc(it.t)}</b></span></button>`).join('')}</div>` });
-  P.sheets.__alertTall = () => ({ tall: true, title: stash.title || '', html: `<div class="pad tall-alert">${String(stash.msg || '').split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('')}</div><div class="dock-legal"><button class="btn primary${stash.danger ? ' danger' : ''}"${attrs(Object.assign({}, stash.then || { toast: stash.ok || '确定' }))}>${esc(stash.ok || '确定')}</button>${stash.cancel === false ? '' : `<button class="btn line" data-close>${esc(stash.cancel || '取消')}</button>`}</div>` });
+  // kept private: data.js replaces P.sheets after this file loads
+  const SYS_SHEETS = {};
+  SYS_SHEETS.__asTall = () => ({ tall: true, title: stash.title || '', sub: stash.msg || '', html: `<div class="group tall-list">${stash.items.map((it) => `<button class="cell as-row${it.destructive ? ' danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}><span class="tx"><b>${esc(it.t)}</b></span></button>`).join('')}</div>` });
+  SYS_SHEETS.__alertTall = () => ({ tall: true, title: stash.title || '', html: `<div class="pad tall-alert">${String(stash.msg || '').split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('')}</div><div class="dock-legal"><button class="btn primary${stash.danger ? ' danger' : ''}"${attrs(Object.assign({}, stash.then || { toast: stash.ok || '确定' }))}>${esc(stash.ok || '确定')}</button>${stash.cancel === false ? '' : `<button class="btn line" data-close>${esc(stash.cancel || '取消')}</button>`}</div>` });
   function openActionSheet(cfg) {
     let items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
     items = items.filter((x) => x.destructive).concat(items.filter((x) => !x.destructive));
