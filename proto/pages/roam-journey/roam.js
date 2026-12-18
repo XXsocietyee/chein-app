@@ -429,7 +429,7 @@
   RJ.page({
     id: 'citynode-code', title: '核销码', route: '/subpackageRoam/citynode-code/index',
     states: ['normal', 'loading', 'error', 'error-issue', 'error-qr', 'error-ttl', 'missing-param', 'signed-out'],
-    refs: { 'missing-param': 'B10-citynode-code-missing' },
+    refs: { 'missing-param': 'xcx/subpackageRoam-citynode-code__missing', loading: 'xcx/subpackageRoam-citynode-code__loading__sim' },
     nav: ({ state }) => (state === 'missing-param' || state === 'signed-out') ? { title: '' } : { title: '', left: '<span></span>' },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '' });
