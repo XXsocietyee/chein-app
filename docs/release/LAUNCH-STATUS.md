@@ -212,11 +212,20 @@ There is no `project.yml`. `tools/generate_project.py` writes the Release config
 
 ### 3. Archive, export, seal, upload
 
-The manual archive started after preflight. `xcodebuild clean archive` uses `-jobs 6`, the shared `lockf` build lock, and DerivedData `~/Library/Caches/chein-build/dd-launch`. The archive path is `~/Library/Caches/chein-build/release-24/Questify.xcarchive`. The command does not pass `-allowProvisioningUpdates`, an API key, `CODE_SIGN_IDENTITY`, or `PROVISIONING_PROFILE_SPECIFIER`. Export, the `codesign` seal check, and the internal upload had not finished when this note was written. The log is `~/Library/Caches/chein-build/launch-archive-24-manual.log`.
+`xcodebuild clean archive` ran under the shared `lockf` build lock, `-jobs 6`, DerivedData `~/Library/Caches/chein-build/dd-launch`, archive path `~/Library/Caches/chein-build/release-24/Questify.xcarchive`. The command did not pass `-allowProvisioningUpdates`, an API key, `CODE_SIGN_IDENTITY`, or `PROVISIONING_PROFILE_SPECIFIER`. Clean succeeded. The archive then failed before compile (`ARCHIVE_EXIT:65`). Log: `~/Library/Caches/chein-build/launch-archive-24-manual.log`.
+
+Xcode rejected both profiles during `GatherProvisioningInputs`:
+
+- `Chengyin AppStore 1218` does not support `group.com.chengyinhub.chengyinApp` and does not match `com.apple.security.application-groups` on Questify.
+- `Chengyin LiveActivity AppStore 1218` fails the same way on QuestifyLiveActivity.
+
+The profile arrays are empty because the App Store Connect API can turn `APP_GROUPS` on and cannot store the group identifier. Its capability settings keys are only `ICLOUD_VERSION`, `DATA_PROTECTION_PERMISSION_LEVEL`, and `APPLE_ID_AUTH_APP_CONSENT`. There is no export, no `codesign` seal, and no upload. Build 24 was not uploaded, so that number is still free.
+
+The developer portal has to assign `group.com.chengyinhub.chengyinApp` to both App IDs (`88M768NMZT` and `3BU9X4X7HB`). After that, recreate the two App Store profiles with certificate `RHM355T6GM` and archive again as build 24. Do not drop the app group from the entitlements to get past this check, and do not upload a signature the profiles do not allow.
 
 ## Still open in this tree
 
-1. **Signature gap above.** Build 23 is the uploaded binary. Its sealed signature has no Sign in with Apple, no push, and no Live Activity app group. Build 24 is the source version and has no IPA. The three archive attempts above did not produce one.
+1. **Signature gap above.** Build 23 is the uploaded binary. Its sealed signature has no Sign in with Apple, no push, and no Live Activity app group. Build 24 is the source version and has no IPA. Automatic signing failed three times, and the manual archive failed because the new App Store profiles do not list `group.com.chengyinhub.chengyinApp`.
 2. **WeChat.** `QUESTIFY_WECHAT_SDK_APPROVED = 0`, payment SDK approved = 0, AppID empty, Pay merchant id empty. WeChat sign-in stays out, which matches the current review notes.
 3. **onb-stamp follow-ups.** `NSPhotoLibraryAddUsageDescription` lists walk card, medal card, city stamp slip, and club game code. It does not mention the first-stamp photo. The local JPEG is not read by the passport or the album yet; `OnbStampStore.standard.load()` is the hook. The purpose string was left unchanged because the contract checks cover it.
 4. **Contract ratchet** stays at the 311 baseline. Nothing new failed preflight.
@@ -247,11 +256,11 @@ Do these in order. Step 1 is done. Build 23 is the binary on TestFlight. Build 2
 
 The API key stays in `~/.appstoreconnect/env.sh` (mode private). `scripts/release/archive.sh` reads `APP_STORE_CONNECT_KEY_*` or the `ASC_*` names. Keep the `.p8` outside the repo.
 
-The QA merge, the polish merge, and the bump to 24 are done. Three API-key archives failed before compile. See "Build 24" above. There is no IPA, so there was no `codesign` check and no upload. Share-link changes wait for build 25.
+The QA merge, the polish merge, and the bump to 24 are done. Three API-key archives failed before compile, and the manual archive also failed before compile. See "Build 24" and "Build 24 manual signing". There is no IPA, so there was no `codesign` check and no upload. Share-link changes wait for build 25.
 
 1. Automatic signing during `archive` asks for an iOS App Development profile and uses the expired Xcode Apple ID session. Passing `CODE_SIGN_IDENTITY=Apple Distribution` makes Xcode reject the targets as automatically signed for development. Leave that setting off the command.
 2. When an export exists, `codesign -d --entitlements :-` on the app must show `com.apple.developer.applesignin` = `Default`, `aps-environment` = `production`, and `com.apple.security.application-groups` = `group.com.chengyinhub.chengyinApp`. The Live Activity extension must show that same app group. Neither slice may show `com.apple.developer.in-app-payments`. Upload only after that check passes.
-3. App Groups is already enabled on both identifiers (`88M768NMZT`, `3BU9X4X7HB`). Push and Sign in with Apple are already on the app identifier. Apple Pay is off. The API could not store the group identifier inside the capability. If a later archive rejects the group, select `group.com.chengyinhub.chengyinApp` on both identifiers in the developer portal and archive again under a new build number.
+3. App Groups is already enabled on both identifiers (`88M768NMZT`, `3BU9X4X7HB`). Push and Sign in with Apple are already on the app identifier. Apple Pay is off. The API could not store the group identifier, and the manual archive rejected both profiles for that reason. In the developer portal, register `group.com.chengyinhub.chengyinApp` if it is missing, then select it on both identifiers. Recreate the two App Store profiles and archive again. Build 24 was not uploaded, so keep build number 24.
 4. Upload with `RELEASE_CONFIRM=deploy-now ./scripts/release/upload.sh <ipa>`. Add no testers and send no notification.
 
 ### 3. Build 23 stays uploaded. Build 24 has no binary
