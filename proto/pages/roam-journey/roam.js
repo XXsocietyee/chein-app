@@ -536,7 +536,7 @@
     st.id = 'xcx-nearby-css';
     st.textContent = `
 .xcxn{position:absolute;inset:0;overflow:hidden;color:#fff;background:#0c1014}
-.xcxn-back{position:absolute;z-index:40;left:12px;top:62px;width:32px;height:32px;border:0;border-radius:50%;background:rgba(28,28,30,.88);color:#fff;display:grid;place-items:center}
+.xcxn-back{position:absolute;z-index:40;left:12px;top:62px;width:36px;height:36px;border:0;border-radius:50%;background:#000;color:#fff;display:grid;place-items:center}
 .xcxn-top{position:absolute;z-index:20;left:12px;right:12px;top:108px;display:flex;align-items:center;gap:8px}
 .xcxn-top.is-hide{opacity:0;pointer-events:none}
 .xcxn-chips{flex:1;min-width:0;display:flex;gap:6px;overflow:auto;scrollbar-width:none}
@@ -569,9 +569,15 @@
 .xcxn-card em.team{color:#64D2FF}.xcxn-card em.place{color:#7CF0A6}.xcxn-card em.shop{color:#FFB340}
 .xcxn-card b{font:700 15px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xcxn-card small{margin-top:2px;font-size:11px;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.xcxn-empty{margin:0 16px;padding:28px 16px;border-radius:14px;background:#18181A;text-align:center;font:600 15px var(--sysd)}
+.xcxn-empty{margin:0 16px;padding:16px 16px 18px;border-radius:16px;background:#000;text-align:center;display:flex;flex-direction:column;align-items:center}
+.xcxn-empty .fig{position:relative;width:132px;height:118px}.xcxn-empty .fig i{position:absolute;inset:6px 4px 0;background:url(assets/xcx/empty_state_bg.svg) center/contain no-repeat}.xcxn-empty .fig img{position:relative;width:100%;height:100%;object-fit:contain}
+.xcxn-empty b{margin-top:6px;font:600 13px var(--sys);color:#8A93A0}
+.xcxn-light{background:#e7e2d8}.xcxn-light>img{width:100%;height:100%;object-fit:cover;display:block}
+.xcxn-me{position:absolute;left:50%;top:46%;width:34px;height:34px;margin-left:-17px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.28);background:#fff}
+.xcxn-me img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.xcxn-me:after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-5px;border:5px solid transparent;border-top-color:#fff}
 .xcxn-corners{position:absolute;z-index:20;left:16px;right:16px;display:flex;justify-content:space-between}
-.xcxn-corner{width:47px;height:47px;border:0;border-radius:24px;background:rgba(28,28,30,.88);color:#fff;display:grid;place-items:center}
+.xcxn-corner{width:44px;height:44px;border:0;border-radius:22px;background:#000;color:#fff;display:grid;place-items:center}
 .xcxn-err{position:absolute;z-index:22;left:24px;right:24px;top:180px;padding:22px 16px;border-radius:16px;background:#1C1C1E;text-align:center}
 .xcxn-err b{display:block;margin-bottom:12px}
 .xcxn-dim{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.62)}
@@ -629,7 +635,7 @@
 `;
     document.head.appendChild(st);
   }
-  const nbRows = (state) => (state === 'empty' || state === 'list-empty' || state === 'loading' ? [] : state === 'teams' ? NB.filter((r) => r.kind === 'team') : NB);
+  const nbRows = (state) => (state === 'teams' ? NB.filter((r) => r.kind === 'team') : (state === 'normal' || state === 'list' || state === 'wide' || state === 'empty' || state === 'list-empty' || state === 'loading' || state === 'error' || state === 'denied' || state === 'filter' || state === 'filter-shop' ? [] : NB));
   const nbHeader = (rows, loaded) => (!loaded ? '附近' : !rows.length ? '附近 · 0 个节点' : '附近 · ' + rows.filter((r) => r.kind === 'team').length + ' 支队伍' + (rows.some((r) => r.tone === 'place') ? ' · ' + rows.filter((r) => r.tone === 'place').length + ' 处地点' : '') + (rows.some((r) => r.tone === 'shop') ? ' · ' + rows.filter((r) => r.tone === 'shop').length + ' 家商家' : ''));
   const TEAM_MODES = {
     team: { notice: '加入队伍需要先持有这一场的票', tone: 'plain', primary: '去买这场的票', on: 'data-push="activity-detail"' },
@@ -641,7 +647,7 @@
   RJ.page({
     id: 'roam-nearby', title: '附近', route: '/subpackageRoam/nearby/index',
     states: ['normal', 'list', 'teams', 'wide', 'loading', 'empty', 'list-empty', 'error', 'denied', 'team', 'team-ticket', 'team-joined', 'team-pending', 'team-rejected', 'leader', 'leader-empty', 'filter', 'filter-shop', 'poi', 'poi-back', 'poi-expand', 'poi-game', 'poi-hint', 'poi-src', 'fail', 'cam', 'cam-full'],
-    refs: {},
+    refs: { normal: 'xcx/subpackageRoam-nearby__normal', list: 'xcx/subpackageRoam-nearby__list' },
     nav: false,
     render: ({ state }) => {
       const list = state === 'list' || state === 'list-empty';
@@ -656,8 +662,9 @@
       const chips = `<div class="xcxn-chips"><button class="xcxn-chip${teamOn ? '' : ' on'}" data-state="normal">全部</button><button class="xcxn-chip${teamOn ? ' on' : ''}" data-state="teams">主题队伍</button><button class="xcxn-chip" data-state="filter">地点玩法<i class="xcxn-caret${state === 'filter' ? ' up' : ''}"></i></button><button class="xcxn-chip" data-state="filter-shop">商家<i class="xcxn-caret${state === 'filter-shop' ? ' up' : ''}"></i></button></div><div class="xcxn-mode"><button class="${list ? '' : 'on'}" data-state="normal" aria-label="地图">${I('map', 18)}</button><button class="${list ? 'on' : ''}" data-state="list" aria-label="列表"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg></button></div>`;
       const rowHtml = rows.map((r) => `<div class="xcxn-row" data-state="${r.kind === 'team' ? 'team' : 'poi'}" role="button"><img class="${r.round ? 'r' : ''}" src="${r.img}" alt=""><div style="flex:1;min-width:0"><b>${esc(r.name)}</b><span>${esc(r.sub)}</span></div><em class="xcxn-badge ${r.tone}">${esc(r.badge)}</em></div>`).join('');
       const cards = rows.map((r) => `<div class="xcxn-card" data-state="${r.kind === 'team' ? 'team' : 'poi'}" role="button" aria-label="${esc(r.name)}，${esc(r.badge)}"><img src="${r.img}" alt=""><div class="sh"></div><div class="cp"><em class="${r.tone}">${esc(r.badge)}</em><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div></div>`).join('');
-      const listPane = list ? `<div class="xcxn-list"><div class="xcxn-sec">${rangeAll ? rangeText : rangeText + '内'} · ${loaded ? rows.length : '—'} 个</div>${rowHtml}${loaded && !rows.length ? '<div class="xcxn-foot">附近暂无节点</div>' : ''}</div>` : '';
-      const mapPane = !list && !sheet ? `<div class="xcxn-strip"><div class="xcxn-head">${esc(nbHeader(rows, loaded))}</div>${loaded && !rows.length && state !== 'error' && state !== 'denied' ? '<div class="xcxn-empty">附近暂无节点</div>' : ''}${rows.length ? `<div class="xcxn-cards">${cards}</div>` : ''}</div><div class="xcxn-corners" style="bottom:${rows.length ? 220 : 150}px"><button class="xcxn-corner" data-sheet="range" aria-label="范围：${rangeText}">${I('compass', 20)}</button><button class="xcxn-corner" data-sheet="style" aria-label="地图样式">${I('map', 20)}</button><button class="xcxn-corner" data-push="my-teams" aria-label="我的队伍">${I('people', 20)}</button></div>` : '';
+      const listPane = list ? `<div class="xcxn-list"><div class="xcxn-sec">${rangeAll ? '范围 全部距离' : '范围 ' + rangeText + '内'} · ${loaded ? rows.length : '—'} 个</div>${rowHtml}${loaded && !rows.length ? '<div class="xcxn-foot" style="text-align:left;margin:8px 2px">附近暂无节点</div>' : ''}</div>` : '';
+      const emptyCard = '<div class="xcxn-empty"><div class="fig"><i></i><img src="assets/xcx/empty_state_figure.svg" alt=""></div><b>附近暂无节点</b></div>';
+      const mapPane = !list && !sheet ? `<div class="xcxn-strip"><div class="xcxn-head">${esc(nbHeader(rows, loaded))}</div>${loaded && !rows.length && state !== 'error' && state !== 'denied' ? emptyCard : ''}${rows.length ? `<div class="xcxn-cards">${cards}</div>` : ''}</div><div class="xcxn-corners" style="bottom:${rows.length ? 220 : 210}px"><button class="xcxn-corner" data-sheet="range" aria-label="范围：${rangeText}"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m3 11 18-8-8 18-2-8z"/></svg></button><button class="xcxn-corner" data-sheet="style" aria-label="地图样式">${I('map', 18)}</button><button class="xcxn-corner" data-push="my-teams" aria-label="我的队伍">${I('people', 18)}</button></div>` : '';
       const err = state === 'error' || state === 'denied' ? `<div class="xcxn-err"><b>${state === 'denied' ? '当前内容无法查看' : '附近信息获取失败'}</b><button class="xcxn-btn" data-state="normal">重试</button></div>` : '';
       const t = NB[0];
       const mode = TEAM_MODES[state];
@@ -670,11 +677,12 @@
       const poi = poiOpen ? `<div class="xcxn-dim" style="background:transparent" data-state="normal" aria-label="收起卡片"></div><div class="xcxn-pc${expanded ? ' x' : ''}">${state === 'poi' ? `<div class="xcxn-chip2"><i>${place.letter}</i>${esc(place.chip)}</div><div class="xcxn-ph" data-state="poi-back" role="button" aria-label="翻面看介绍"><img src="${place.img}" alt=""><div class="nm"><b>${esc(place.name)}</b></div></div><div class="xcxn-meta">${esc(place.address)}</div><div class="xcxn-ft"><span data-state="poi-expand" role="button">上滑展开</span><span>${esc(place.chip)}</span></div>` : `<div class="xcxn-backf"><div class="between"><b style="font:700 18px var(--sysd)">${esc(place.name)}</b><button class="xcxn-x" style="position:static" data-state="normal" aria-label="收起">${I('xmark', 16)}</button></div><div class="ad">${esc(place.address)}</div><p>${esc(place.desc)}</p>${game ? `<div class="xcxn-game"><div class="between"><span>地点玩法</span></div><b>地点挑战</b><span class="xcxn-step">1 到场拍照</span><span class="xcxn-step">2 观察答题</span><span class="xcxn-step">3 收藏勋章</span></div><div class="xcxn-row2" data-toast="已复制地点名"><span>小红书</span><span>复制地点名去搜笔记</span></div><div class="xcxn-row2"><span>类型</span><b>${esc(place.tags)}</b></div><div class="xcxn-row2"><span>地址</span><b>${esc(place.address)}</b></div><div class="xcxn-sec">玩家评价</div><div class="xcxn-foot">还没有评价。完成挑战后来写第一条。</div>${state === 'poi-hint' ? '<span class="xcxn-hint">需要定位才能确认你到了这里</span>' : ''}` : `<div class="xcxn-row2"><span>类型</span><b>${esc(place.tags)}</b></div><div class="xcxn-row2"><span>地址</span><b>${esc(place.address)}</b></div><button class="xcxn-report" data-state="${state === 'poi-src' ? 'poi-expand' : 'poi-src'}">资料来源 ${state === 'poi-src' ? '收起' : '展开'}</button>${state === 'poi-src' ? place.sources.map((u) => `<div class="xcxn-foot" data-toast="已复制">${esc(u)}</div>`).join('') : ''}`}${expanded ? `<button class="xcxn-btn" data-state="${game ? 'cam' : 'normal'}">${game ? '开始挑战' : '去这里'}</button>${game ? '<button class="xcxn-btn s">导航</button>' : ''}` : '<div class="xcxn-ft"><span data-state="poi-expand" role="button">上滑展开</span><span>里弄建筑</span></div>'}</div>`}</div>` : '';
       const cam = state === 'cam' || state === 'cam-full' ? `<div class="xcxn-cam${state === 'cam-full' ? ' full' : ''}"><div class="off">正在打开相机</div><button class="x" data-state="poi-game" aria-label="关闭取景框">${I('xmark', 14)}</button><button class="fs" data-state="${state === 'cam-full' ? 'cam' : 'cam-full'}" aria-label="${state === 'cam-full' ? '退出全屏' : '全屏放大'}">${I(state === 'cam-full' ? 'down' : 'plus', 16)}</button><button class="fl" aria-label="翻转镜头">${I('camera', 16)}</button><button class="shutter" aria-label="拍照"></button></div>` : '';
       const fail = state === 'fail' ? `<div class="xcxn-dim" data-state="normal"></div><div class="xcxn-sheet"><div class="xcxn-h">要先买这一场的票</div><p class="xcxn-foot">请稍后再试</p><div style="display:flex;gap:10px"><button class="xcxn-btn" data-push="activity-detail">去买票</button><button class="xcxn-btn s" data-state="normal">先不买</button></div></div>` : '';
-      return `<div class="xcxn"><div class="§mapwrap">${RJ.map({ lit: RJ.litBy(['live']), dot: RJ.geo.V[3][2] })}</div><button class="xcxn-back" data-back aria-label="返回">${I('back', 18)}</button><div class="xcxn-top${poiOpen ? ' is-hide' : ''}">${chips}</div>${listPane}${mapPane}${err}${teamSheet}${lead}${drop}${poi}${cam}${fail}</div>`;
+      const mapHtml = rows.length ? `<div class="§mapwrap">${RJ.map({ lit: RJ.litBy(['live']), dot: RJ.geo.V[3][2] })}</div>` : `<div class="§mapwrap xcxn-light"><img src="assets/gameplay/map-9914601-light.jpg" alt=""><span class="xcxn-me"><img src="assets/avatar.jpg" alt=""></span></div>`;
+      return `<div class="xcxn"><div>${mapHtml}</div><button class="xcxn-back" data-back aria-label="返回">${I('back', 18)}</button><div class="xcxn-top${poiOpen ? ' is-hide' : ''}">${chips}</div>${listPane}${mapPane}${err}${teamSheet}${lead}${drop}${poi}${cam}${fail}</div>`;
     },
     sheets: {
       apply: () => `<h4>申请加入这支队伍</h4><div class="field"><textarea maxlength="200" placeholder="想跟队长说一句（可选）：同场打算、几个人…" aria-label="想跟队长说一句（可选）：同场打算、几个人…"></textarea></div><div class="pad"><button class="btn primary" data-busy data-busy-then='{"toast":"已申请加入，等队长同意"}'>提交申请</button></div>`,
-      range: () => `<h4>范围</h4><div class="group" data-pickgroup>${['1 km', '3 km', '5 km', '10 km', '20 km'].map((r, i) => `<div class="cell${i === 4 ? ' on' : ''}" data-rjact="pick" data-toast="范围：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
+      range: () => `<h4>范围</h4><div class="group" data-pickgroup>${['1 km', '3 km', '5 km', '10 km', '20 km'].map((r, i) => `<div class="cell${i === 4 ? ' on' : ''}" data-rjact="pick" data-toast="范围：${r}"><div class="tx"><b>${r}</b></div><span class="§chk" style="width:18px;height:18px;border-radius:50%;border:1.5px solid var(--ink3);display:grid;place-items:center">${i === 4 ? '<i style="width:8px;height:8px;border-radius:50%;background:#fff"></i>' : ''}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>确定</button></div>`,
       style: () => `<h4>地图样式</h4><div class="group" data-pickgroup>${['白', '黑', '纸本', '2077'].map((r, i) => `<div class="cell${i === 1 ? ' on' : ''}" data-rjact="pick" data-toast="地图样式：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
     },
   });
