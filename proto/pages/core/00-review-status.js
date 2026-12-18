@@ -13,6 +13,7 @@
     'sc-find': { kind: 'new', status: 'pending', date: '12-18', note: '收藏品 · 到店在 AR 里找到并收下（Apple Store 放置物体 + Best Buy 物体旁的圆钮 + CapWords 贴纸结果）；不在店里 / 限时已结束 / 已收下；首次收下前单独同意记录找到地点' },
     'sc-collection': { kind: 'new', status: 'pending', date: '12-18', note: '收藏品 · 我的城市收藏：贴纸格子，没找到的显示剪影，按区筛选（CapWords）' },
     'sc-item': { kind: 'new', status: 'pending', date: '12-18', note: '收藏品 · 详情：真实店铺、地址、哪天找到、第几位收藏者；未找到 / 隐藏款线索；可删除找到记录' },
+    'sc-clip': { kind: 'new', status: 'pending', date: '12-18', note: '收藏品 · 回顾片：自动生成 9:16 视频（推近店门 → 定格冲出 → 盖章 → 城市和店名，参照 Karen X. Cheng #3Dpunch）和 3:4 卡片；系统分享面板按地区（cn / us）列 App，分享没有奖励' },
     'sc-make': { kind: 'new', status: 'pending', date: '12-18', note: '收藏品 · 把招牌做成收藏品：介绍 → 物体扫描（LiDAR）或导入 USDZ/GLB → 名字、一句故事、稀有度、只在本店 → AR 预览 → 提交审核（IKEA 扫描流程 + Apple Store 放置物体）' },
     'station-reveal': { kind: 'new', status: 'pending', date: '12-18', note: '显形站 AR + 导入 3D 模型：不开 / 放在地上 / 认一张图；从「文件」或扫描 App 导入 GLB / USDZ，预览、审核状态、删除；导入说明为高弹层' },
     'ar-reveal': { kind: 'new', status: 'pending', date: '12-18', note: '玩家显形 AR：对准码 → 放在地上 / 认一张图 → 看不到时改成叠图（按小程序 ar-gate）' },

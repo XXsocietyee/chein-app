@@ -11,7 +11,9 @@
   const at = P.ui.attrs;
 
   // ?region=cn|us anywhere in the URL; otherwise English → us, Chinese → cn
-  const region = () => { const m = /[?&#]region=(cn|us)\b/.exec(location.href); if (m) return m[1]; return document.documentElement.lang === 'en' || /[?&]lang=en\b/.test(location.search) ? 'us' : 'cn'; };
+  // read once at load: the router rewrites the hash and drops extra params
+  const REGION0 = (/[?&#]region=(cn|us)\b/.exec(location.href) || [])[1];
+  const region = () => { const m = /[?&#]region=(cn|us)\b/.exec(location.href); if (m) return m[1]; if (REGION0) return REGION0; return document.documentElement.lang === 'en' || /[?&]lang=en\b/.test(location.search) ? 'us' : 'cn'; };
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- sticker art: flat SVG stand-ins for the scanned objects (viewBox 100×100) ----------
@@ -160,8 +162,9 @@
   P.sheets['sc-share'] = () => {
     const card = P._scShareKind === 'card';
     const apps = APPS[region()];
+    const it = item(P._scShareItem || 'c1');
     return `<h4>分享</h4><div class="sc-sh">
-      <div class="sc-sh-hd"><span class="th${card ? ' c34' : ''}" style="background:#1d1a17">${sticker('kettle', 34)}</span><div><b>河畔铜壶 · 河畔咖啡</b><span>${card ? '图片 · 3:4' : '视频 · 9:16 · 8 秒'}</span></div></div>
+      <div class="sc-sh-hd"><span class="th${card ? ' c34' : ''}" style="background:#1d1a17">${sticker(it.art, 34)}</span><div><b>${esc(it.name)} · ${esc(it.shop)}</b><span>${card ? '图片 · 3:4' : '视频 · 9:16 · 8 秒'}</span></div></div>
       <div class="sc-apps">${apps.map(([n, bg, g]) => `<button${at({ toast: '已打开' + n  })}><span class="ai" style="background:${bg}" translate="no">${g}</span>${esc(n)}</button>`).join('')}</div>
       <div class="sc-acts"><button${at({ toast: card ? '已存储图像' : '已存储视频'  })}>${card ? '存储图像' : '存储视频'}${I('down', 18)}</button><button${at({ toast: '已存到「文件」'  })}>存储到「文件」${I('tray', 18)}</button><button${at({ toast: '已拷贝'  })}>拷贝</button></div>
     </div>`;
