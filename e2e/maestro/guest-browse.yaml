@@ -34,13 +34,14 @@ tags:
       id: "search.query"
     timeout: 10000
 # Search uses the glass chevron labeled 返回. It does not carry nav.back.
-- tapOn: "返回"
+- tapOn:
+    id: "nav.back"
+# The row is already on screen near the top, so do not require it to be centered.
 - scrollUntilVisible:
     element:
       id: "home.menu.topic-list"
-    direction: UP
+    direction: DOWN
     timeout: 10000
-    centerElement: true
 - tapOn:
     id: "home.menu.topic-list"
 - extendedWaitUntil:

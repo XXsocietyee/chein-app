@@ -5,8 +5,8 @@ tags:
   - merchant
   - payout
 env:
-  E2E_MERCHANT_PHONE: ${E2E_MERCHANT_PHONE:-13900000002}
-  E2E_BRIDGE_PORT: ${E2E_SMS_BRIDGE_PORT:-18120}
+  E2E_MERCHANT_PHONE: ${E2E_MERCHANT_PHONE}
+  E2E_BRIDGE_PORT: ${E2E_SMS_BRIDGE_PORT}
 ---
 # Fresh login as TEST merchant 9002 (13900000002).
 # Passing `--e2e-test-host` puts `ReviewedAreaSwitch.isProduction = false`,

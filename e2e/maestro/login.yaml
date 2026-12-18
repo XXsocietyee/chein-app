@@ -4,8 +4,8 @@ tags:
   - e2e
   - auth
 env:
-  E2E_PHONE: ${E2E_PHONE:-13900000004}
-  E2E_BRIDGE_PORT: ${E2E_SMS_BRIDGE_PORT:-18120}
+  E2E_PHONE: ${E2E_PHONE}
+  E2E_BRIDGE_PORT: ${E2E_SMS_BRIDGE_PORT}
 ---
 # Fresh signed-out launch. Later flows keep this keychain session.
 - launchApp:

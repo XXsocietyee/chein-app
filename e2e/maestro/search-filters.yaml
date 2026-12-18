@@ -30,10 +30,9 @@ tags:
     visible: "重置"
     timeout: 8000
 - tapOn: "重置"
-# The sheet's 搜索 sits beside 重置. "below" hits the home search icon under the sheet.
+# The home search icon is also labeled 搜索 and sits under the sheet.
 - tapOn:
-    text: "^搜索$"
-    rightOf: "重置"
+    id: "search.apply"
 - extendedWaitUntil:
     notVisible: "重置"
     timeout: 10000

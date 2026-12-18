@@ -1301,7 +1301,7 @@ struct L02FilterSheet: View {
                 session.filter = draft
                 session.say(CheinCopy(zh: "已重置筛选", en: "Filters reset"), lang)
             }
-            CheinButton(L02Copy.search.l02(lang)) {
+            CheinButton(L02Copy.search.l02(lang), identifier: "search.apply") {
                 session.filter = draft
                 if map {
                     let shown = L02SRMemo.label(draft, lang)
