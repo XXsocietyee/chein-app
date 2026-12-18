@@ -233,7 +233,7 @@ div.cdirect-row{cursor:default}
   if (dialogEl && !dialogEl.dataset.cdirectWatch) {
     dialogEl.dataset.cdirectWatch = '1';
     new MutationObserver(() => {
-      if (!dialogEl.classList.contains('on')) dialogEl.classList.remove('cdirect-t2');
+      if (!dialogEl.classList.contains('on') && dialogEl.classList.contains('cdirect-t2')) dialogEl.classList.remove('cdirect-t2');
     }).observe(dialogEl, { attributes: true, attributeFilter: ['class'] });
   }
 
