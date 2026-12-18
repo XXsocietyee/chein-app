@@ -7,8 +7,6 @@
   const A = ui.attrs;
   const esc = P.esc;
   const title = (id) => B.titles.find((t) => t.id === id) || B.titles[0];
-  const signed = (t) => ui.signedOut({ title: t, detail: '登录后同步你的开票记录' }).replace('>登录<', '>微信登录<');
-  const unavailable = () => ui.empty({ icon: 'lock', title: '发票功能暂未开放', detail: '当前城市或身份暂不支持线上开票', action: { label: '联系客服', primary: false, on: { sheet: 'cs' } } });
   const withdrawDialog = (inv) => ({ title: '撤回发票申请', msg: '撤回后，订单可重新申请开票。', ok: '撤回申请', danger: true, cancel: '取消', then: { tb: 'iv-withdraw', id: inv.id } });
   B.act('iv-withdraw', (el, d) => {
     const inv = B.invoices.find((x) => x.id === d.id); if (!inv) return;
@@ -295,64 +293,103 @@
   });
 
   /* ======================= 新增与编辑发票抬头 invoice-title-edit ======================= */
+  if (typeof document !== 'undefined' && !document.getElementById('xm-te')) {
+    const st = document.createElement('style');
+    st.id = 'xm-te';
+    st.textContent = `
+.xm-te{padding:0 16px 24px}
+.xm-te-li{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid rgba(255,255,255,.08)}
+.xm-te-li .k{flex:none;width:88px;font-size:14px}
+.xm-te-li .k i{color:#E5484D;font-style:normal}
+.xm-te-li .v{flex:1;min-width:0}
+.xm-te-li input{width:100%;border:0;background:transparent;color:#F8F8F8;font:400 14px var(--sys);outline:none}
+.xm-te-li .seg{margin:8px 0}`;
+    document.head.appendChild(st);
+  }
   const TE = {};
+  const teBack = () => {
+    P.nav.pop();
+    setTimeout(() => {
+      const top = B.top();
+      if (top && top.dataset.page === 'invoice-titles') P.nav.setState('normal');
+      else P.nav.push('invoice-titles');
+    }, 450);
+  };
   P.page({
     id: 'invoice-title-edit', title: '发票抬头', area: '发票', route: '/subpackageMember/invoice-title-edit/index',
     states: ['normal', 'edit', 'loading', 'error', 'signed-out', 'unavailable', 'submitting', 'failed', 'unknown'],
-    sheets: { cs: B.csSheet },
-    nav: (ctx) => ({ title: '', right: ctx.state === 'edit' ? [{ icon: 'trash', label: '删除抬头', on: { dialog: { title: '删除发票抬头', msg: '删除后不影响已提交的申请。', ok: '删除', danger: true, cancel: '取消', then: { tb: 'te-del', id: ctx.params.id || 'h1', toast: '已删除' } } } }] : [] }),
+    nav: { title: '发票抬头' },
     render: ({ state, params }) => {
-      const head = `<div class="ticketing-b-lt">${state === 'edit' || params.id ? '编辑发票抬头' : '新增发票抬头'}</div>`;
-      if (state === 'signed-out') return head + signed('登录后管理发票抬头');
-      if (state === 'unavailable') return head + unavailable();
-      if (state === 'loading') return head + `<div class="pad gap12"><div class="sk" style="height:60px"></div><div class="sk" style="height:60px"></div><div class="sk" style="height:60px"></div></div>`;
-      if (state === 'error') return head + ui.error({ title: '发票抬头加载失败' });
+      if (state === 'signed-out') return ui.empty({ icon: 'lock', title: '登录后管理发票抬头', action: { label: '微信登录', on: { push: 'login' } } });
+      if (state === 'unavailable') return ui.empty({ icon: 'lock', title: '发票功能暂未开放' });
+      if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:120px"></div><div class="sk" style="height:120px"></div></div>`;
+      if (state === 'error') return ui.error({ title: '发票抬头加载失败', detail: ' ', label: '重试' });
       const editing = state === 'edit' || (params.id && state !== 'normal');
       const src = editing ? title(params.id || 'h1') : null;
-      const teKey = (editing ? 'e' : 'n') + (params.id || ''); if (TE.key !== teKey) { TE.key = teKey; TE.type = src ? src.type : 'COMPANY'; TE.name = src ? src.name : ''; TE.tax = ''; TE.def = src ? src.def : !B.titles.length; }
+      const teKey = (editing ? 'e' : 'n') + (params.id || '');
+      if (TE.key !== teKey) { TE.key = teKey; TE.id = src ? src.id : ''; TE.type = src ? src.type : 'COMPANY'; TE.name = src ? src.name : ''; TE.tax = ''; TE.def = src ? !!src.def : !B.titles.length; }
       const lock = state === 'submitting' || state === 'unknown';
       const company = TE.type === 'COMPANY';
-      return `${head}
-        <div class="field"><label>抬头类型 <span class="ticketing-b-tone-err">*</span></label>${ui.seg(['单位', '个人'], company ? 0 : 1)}</div>
-        <div class="field"><label>抬头名称 <span class="ticketing-b-tone-err">*</span></label><input data-te="name" type="text" maxlength="100" placeholder="输入抬头名称" value="${esc(TE.name)}"${lock ? ' disabled' : ''}><div class="hint"><span>${company ? '与营业执照上的名称一致' : '填写个人姓名'}</span><span data-tec>${TE.name.length}/100</span></div></div>
-        <div class="field" data-taxf${company ? '' : ' hidden'}><label>税号 <span class="ticketing-b-tone-err">*</span></label><input data-te="tax" type="text" maxlength="20" placeholder="${editing ? '重新填写完整税号' : '输入税号'}" value="${esc(TE.tax)}"${lock ? ' disabled' : ''} style="text-transform:uppercase"><div class="hint" data-taxh><span>15、18 或 20 位统一社会信用代码</span></div></div>
-        <div class="ticketing-b-rows"><div class="ticketing-b-row"><span style="color:var(--ink)">设为默认</span><button class="toggle${TE.def ? ' on' : ''}" data-tb="te-def" aria-label="设为默认" aria-pressed="${TE.def}"${lock ? ' disabled' : ''}></button></div></div>
-        <div style="height:12px"></div>
-        ${state === 'unknown' ? `<div class="banner">${I('warn', 16)}<span>保存结果未确认<br><small>确认前请勿重复保存</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"back":"","toast":"已确认保存"}'>查询结果</button></div>` : ''}
-        ${state === 'failed' ? `<div class="banner err">${I('warn', 16)}<span>发票抬头未保存<br><small>网络异常，请重试</small></span><button class="link" style="margin-left:auto" data-tb="te-save">重试</button></div>` : ''}
-        <div class="ticketing-b-foot"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-tb="te-save" disabled>${state === 'submitting' ? '' : '保存'}</button></div>
-        <button class="ticketing-b-dev" style="margin-bottom:30px" data-state="failed">模拟：保存失败</button>`;
+      const err = state === 'unknown'
+        ? '<div class="xm-iv-rec"><b>保存结果未确认</b><span>确认前请勿重复保存</span><button type="button" data-tb="te-query">查询结果</button></div>'
+        : state === 'failed'
+          ? '<div class="xm-iv-rec"><b>发票抬头未保存</b><span>请重新填写完整税号，不能使用掩码</span><button type="button" data-tb="te-save">重试</button></div>'
+          : '<div class="xm-iv-rec" data-te-err hidden><b>发票抬头未保存</b><span></span><button type="button" data-tb="te-save">重试</button></div>';
+      return `<div class="xm-te">
+        <div class="xm-te-li"><div class="k">抬头类型<i>*</i></div><div class="v">${ui.seg(['单位', '个人'], company ? 0 : 1)}</div></div>
+        <div class="xm-te-li"><div class="k">抬头名称<i>*</i></div><div class="v"><input data-te="name" type="text" maxlength="100" placeholder="输入抬头名称" value="${esc(TE.name)}"${lock ? ' disabled' : ''}></div></div>
+        <div class="xm-te-li" data-taxf${company ? '' : ' hidden'}><div class="k">税号<i>*</i></div><div class="v"><input data-te="tax" type="text" maxlength="20" placeholder="${editing ? '重新填写完整税号' : '输入税号'}" value="${esc(TE.tax)}"${lock ? ' disabled' : ''}></div></div>
+        <div class="xm-te-li"><div class="k">设为默认</div><div class="v" style="display:flex;justify-content:flex-end"><button type="button" class="toggle${TE.def ? ' on' : ''}" data-tb="te-def" aria-label="设为默认" aria-pressed="${TE.def}"${lock ? ' disabled' : ''}></button></div></div>
+        ${err}</div>
+        <div class="ticketing-b-foot"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-tb="te-save"${lock ? ' disabled' : ''}>${state === 'submitting' ? '' : '保存'}</button></div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state === 'submitting') {
         setTimeout(() => {
           if (!B.alive(root)) return;
-          const src = ctx.params.id && B.titles.find((t) => t.id === ctx.params.id);
-          const masked = TE.tax ? TE.tax.slice(0, 4) + '********' + TE.tax.slice(-4) : (src && src.masked);
+          const src = TE.id && B.titles.find((t) => t.id === TE.id);
+          const masked = TE.tax ? TE.tax.slice(0, 4) + '********' + TE.tax.slice(-4) : '';
           if (TE.def) B.titles.forEach((t) => { t.def = false; });
-          if (src) Object.assign(src, { type: TE.type, name: TE.name, masked: TE.type === 'COMPANY' ? masked : undefined, def: TE.def });
-          else B.titles.push({ id: 'h' + Date.now(), type: TE.type, name: TE.name, masked: TE.type === 'COMPANY' ? masked : undefined, def: TE.def });
-          TE.key = null; P.nav.pop(); P.toast('已保存');
-          setTimeout(() => { const top = B.top(); if (top && top.dataset.page === 'invoice-titles') P.nav.setState('normal'); }, 450);
-        }, 1000);
+          if (src) Object.assign(src, { type: TE.type, name: TE.name.trim(), masked: TE.type === 'COMPANY' ? masked : undefined, def: TE.def });
+          else B.titles.push({ id: 'h' + Date.now(), type: TE.type, name: TE.name.trim(), masked: TE.type === 'COMPANY' ? masked : undefined, def: TE.def });
+          TE.key = null;
+          teBack();
+        }, 800);
         return;
       }
       const btn = root.querySelector('.ticketing-b-foot [data-tb="te-save"]');
       if (!btn) return;
-      const taxOk = () => TE.type !== 'COMPANY' || /^[0-9A-Z]{15}$|^[0-9A-Z]{18}$|^[0-9A-Z]{20}$/.test(TE.tax) || (ctx.state === 'edit' && !TE.tax);
-      const valid = () => TE.name.trim().length > 0 && taxOk();
-      const sync = () => {
-        btn.disabled = !valid() || ctx.state === 'unknown';
-        const c = root.querySelector('[data-tec]'); if (c) c.textContent = TE.name.length + '/100';
-        const hint = root.querySelector('[data-taxh]');
-        const f = root.querySelector('[data-taxf]');
-        if (hint && f) { const bad = TE.tax && !taxOk(); f.classList.toggle('err', !!bad); hint.innerHTML = `<span>${bad ? '税号格式不正确' : (P.lang() === 'en' ? '15-, 18- or 20-character unified social credit code' : '15、18 或 20 位统一社会信用代码')}</span><span>${TE.tax.length}/20</span>`; }
+      const taxOk = () => TE.type !== 'COMPANY' || /^[0-9A-Z]{15,20}$/.test(TE.tax);
+      const nameOk = () => { const n = TE.name.trim(); return n.length > 0 && n.length <= 100; };
+      const showErr = (sub) => {
+        const box = root.querySelector('[data-te-err]');
+        if (!box) return;
+        box.hidden = false;
+        const s = box.querySelector('span');
+        if (s) s.textContent = sub;
       };
-      root.querySelectorAll('[data-te]').forEach((inp) => inp.addEventListener('input', () => { if (inp.dataset.te === 'tax') { inp.value = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); TE.tax = inp.value; } else TE.name = inp.value; sync(); }));
-      root.querySelectorAll('[data-seg] button').forEach((b) => b.addEventListener('click', () => { TE.type = b.dataset.p === '0' ? 'COMPANY' : 'PERSONAL'; root.querySelector('[data-taxf]').hidden = TE.type !== 'COMPANY'; sync(); }));
-      B.act('te-def', (el) => { TE.def = !TE.def; el.classList.toggle('on', TE.def); el.setAttribute('aria-pressed', String(TE.def)); });
-      B.act('te-save', () => { if (!valid()) { P.toast(TE.name.trim() ? '请填写正确的税号' : '请填写抬头名称'); return; } P.nav.setState('submitting'); });
-      B.act('te-del', (el, d) => { const i = B.titles.findIndex((t) => t.id === d.id); if (i >= 0) B.titles.splice(i, 1); P.nav.pop(); setTimeout(() => { const top = B.top(); if (top && top.dataset.page === 'invoice-titles') P.nav.setState('normal'); }, 450); });
+      const sync = () => { btn.disabled = ctx.state === 'unknown' || ctx.state === 'submitting'; };
+      root.querySelectorAll('[data-te]').forEach((inp) => inp.addEventListener('input', () => {
+        if (inp.dataset.te === 'tax') { inp.value = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 20); TE.tax = inp.value; }
+        else TE.name = inp.value;
+        sync();
+      }));
+      root.querySelectorAll('[data-seg] button').forEach((b) => b.addEventListener('click', () => {
+        if (ctx.state === 'unknown') return;
+        TE.type = b.dataset.p === '0' ? 'COMPANY' : 'PERSONAL';
+        if (TE.type !== 'COMPANY') TE.tax = '';
+        const tax = root.querySelector('[data-taxf]');
+        if (tax) tax.hidden = TE.type !== 'COMPANY';
+        sync();
+      }));
+      B.act('te-def', (el) => { if (el.disabled) return; TE.def = !TE.def; el.classList.toggle('on', TE.def); el.setAttribute('aria-pressed', String(TE.def)); });
+      B.act('te-save', () => {
+        if (ctx.state === 'unknown') return;
+        if (!nameOk()) { showErr('请填写有效的抬头名称（最多100字）'); return; }
+        if (!taxOk()) { showErr('请重新填写完整税号，不能使用掩码'); return; }
+        P.nav.setState('submitting');
+      });
+      B.act('te-query', () => teBack());
       sync();
     },
   });
