@@ -383,28 +383,27 @@
   const qr = (seed) => { let h = seed * 9301 + 49297; const cells = []; for (let i = 0; i < 625; i++) { const x = i % 25, y = (i / 25) | 0; const finder = (a, b) => x >= a && x < a + 7 && y >= b && y < b + 7; let on; if (finder(0, 0) || finder(18, 0) || finder(0, 18)) { const fx = x >= 18 ? x - 18 : x, fy = y >= 18 ? y - 18 : y; on = fx === 0 || fx === 6 || fy === 0 || fy === 6 || (fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4); } else { h = (h * 9301 + 49297) % 233280; on = h / 233280 > 0.52; } cells.push(`<i${on ? ' class="b"' : ''}></i>`); } return cells.join(''); };
   RJ.page({
     id: 'citynode-code', title: '核销码', route: '/subpackageRoam/citynode-code/index',
-    states: ['normal', 'loading', 'error', 'missing-param', 'signed-out'],
+    states: ['normal', 'loading', 'error', 'error-issue', 'error-qr', 'error-ttl', 'missing-param', 'signed-out'],
     refs: { 'missing-param': 'B10-citynode-code-missing' },
     nav: ({ state }) => (state === 'missing-param' || state === 'signed-out') ? { title: '' } : { title: '', left: '<span></span>' },
-    render: ({ state, params }) => {
-      if (state === 'signed-out') return ui.signedOut({ detail: '登录后出示核销码领券' });
-      if (state === 'missing-param') return RJ.empty('这个核销码打不开', '', '返回', { back: '' }, 'qr');
-      const name = RJ.poi(params.poiId || 'p1').name;
-      if (state === 'error') return `<div class="§qrcard" style="background:var(--elev);color:var(--ink)"><button class="§qrx" data-back aria-label="关闭">${I('xmark', 14)}</button><div style="margin:20px 0 10px">${I('tray', 60)}</div><b>出码失败</b><div class="small muted" style="margin:6px 0 16px">网络开小差了</div><button class="btn primary" style="height:44px" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+    render: ({ state }) => {
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '' });
+      if (state === 'missing-param') return RJ.empty('链接已失效', '', '返回', { back: '' }, 'info');
+      const errText = { error: '网络异常，请稍后重试', 'error-issue': '暂时无法生成核销码，请稍后重试', 'error-qr': '核销码二维码没能生成，请重试', 'error-ttl': '核销码有效期未确认，请重新生成' }[state];
+      if (errText) return `<div class="§qrcard" style="background:var(--elev);color:var(--ink)"><button class="§qrx" data-back aria-label="关闭">${I('xmark', 14)}</button><div style="margin:20px 0 10px">${I('tray', 60)}</div><b>${esc(errText)}</b><button class="btn primary" style="height:44px;margin-top:16px" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
       const loading = state === 'loading';
-      return `<div class="§qrcard"><button class="§qrx" data-back aria-label="关闭">${I('xmark', 14)}</button><b style="font:700 20px var(--sysd)">${esc(name)}</b>
-        <div class="§qr" data-h="qr">${loading ? '<div style="grid-column:1/-1;display:grid;place-items:center;background:#f2f2f2;border-radius:12px"><span class="btn busy" style="background:none;color:#888"></span></div>' : qr(7) + `<span class="§qrlogo">${I('logo', 24)}</span>`}</div>
-        <div class="tiny" style="color:#888" data-h="cd">${loading ? '正在出码…' : '30s 后自动刷新'}</div><div class="tiny" style="color:#555;margin-top:4px;font-family:var(--mono)" data-h="code">${loading ? '' : 'CY 7012 8834'}</div></div>
-        <div style="text-align:center;margin-top:14px;color:rgba(255,255,255,.72);font-size:13px">出示给商家扫码领券</div>
-        <div class="pad" style="margin-top:28px"><button class="btn secondary" data-busy data-busy-then='{"toast":"已刷新核销码"}' data-rjact="qrNow">立即刷新</button></div>`;
+      return `<div class="§qrcard"><button class="§qrx" data-back aria-label="关闭">${I('xmark', 14)}</button>
+        <div class="§qr" data-h="qr" aria-label="${loading ? '二维码加载中' : '核销码'}">${loading ? '<div style="grid-column:1/-1;display:grid;place-items:center;background:#f2f2f2;border-radius:12px"><span class="btn busy" style="background:none;color:#888"></span></div>' : qr(7) + `<span class="§qrlogo">${I('logo', 24)}</span>`}</div>
+        ${loading ? '' : '<div class="tiny" style="color:#888" data-h="cd">30s 后自动刷新</div>'}</div>
+        <div style="text-align:center;margin-top:14px;color:rgba(255,255,255,.72);font-size:13px">出示给商家扫码领券</div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state !== 'normal') return;
       let n = 30, seed = 7;
       const iv = setInterval(() => {
         if (!RJ.alive(root)) { clearInterval(iv); return; }
-        n -= 1; if (n <= 0) { n = 30; seed += 1; root.querySelector('[data-h="qr"]').innerHTML = X(qr(seed) + `<span class="§qrlogo">${I('logo', 24)}</span>`); root.querySelector('[data-h="code"]').textContent = 'CY 70' + (10 + seed) + ' ' + (8834 + seed * 7); }
-        root.querySelector('[data-h="cd"]').textContent = n + 's 后自动刷新';
+        n -= 1; if (n <= 0) { n = 30; seed += 1; root.querySelector('[data-h="qr"]').innerHTML = X(qr(seed) + `<span class="§qrlogo">${I('logo', 24)}</span>`); }
+        const cd = root.querySelector('[data-h="cd"]'); if (cd) cd.textContent = n + 's 后自动刷新';
       }, 1000);
       RJ.qrReset = () => { n = 31; seed += 1; root.querySelector('[data-h="qr"]').innerHTML = X(qr(seed) + `<span class="§qrlogo">${I('logo', 24)}</span>`); };
     },
