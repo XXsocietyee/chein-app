@@ -95,7 +95,7 @@
     const refund = V.mode === 'city' ? '退改 · 集合前 24 小时以上全额退；24 小时内退 50%；开始后不退' : '退改 · 开始前 24 小时以上全额退；24 小时内退 50%；开始后不退';
     const legal = (t) => `<p class="legal-pin">${esc(t)}</p>`;
     if (b.gate) return `<div class="dock-legal"><button class="btn primary"${at({ push: 'club-detail', params: { id: 'c1' } })}>去加入俱乐部</button><button class="btn line" data-close>返回活动列表</button></div>`;
-    if (V.role === 'owner') return `<div class="dock-legal"><button class="btn primary danger"${at({ dialog: { title: '取消活动并退款', msg: '取消后已报名的玩家会收到退款，退款进度见对应订单详情。', ok: '取消活动并退款', danger: true, alert: true, then: { toast: '活动已取消' } } })}>取消活动并退款</button></div>`;
+    if (V.role === 'owner') return `<div class="dock-legal"><button class="btn primary danger"${at({ dialog: { title: '取消活动并退款', msg: '退款进度见对应订单详情', ok: '取消活动并退款', danger: true, alert: true, then: { toast: '活动已取消' } } })}>取消活动并退款</button></div>`;
     const S = V.status;
     if (S === 'cancelled') return '';
     if (S === 'ended') return `<div class="dock-legal"><button class="btn primary"${at({ toast: '已打开足迹' })}>查看足迹</button></div>`;
