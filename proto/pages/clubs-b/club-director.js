@@ -233,7 +233,9 @@ div.cdirect-row{cursor:default}
   if (dialogEl && !dialogEl.dataset.cdirectWatch) {
     dialogEl.dataset.cdirectWatch = '1';
     new MutationObserver(() => {
-      if (!dialogEl.classList.contains('on')) dialogEl.classList.remove('cdirect-t2');
+      // only write when it changes: classList.remove() always queues a mutation in Chromium, so an unconditional
+      // remove re-triggered this observer forever and froze the page whenever any overlay closed
+      if (!dialogEl.classList.contains('on') && dialogEl.classList.contains('cdirect-t2')) dialogEl.classList.remove('cdirect-t2');
     }).observe(dialogEl, { attributes: true, attributeFilter: ['class'] });
   }
 
