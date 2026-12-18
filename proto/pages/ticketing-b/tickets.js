@@ -239,30 +239,31 @@
     const usable = c.status === 0;
     const tone = c.status === 0 ? (c.notStarted ? 'info' : 'ok') : c.status === 1 ? '' : 'err';
     const pstate = c.status === 0 ? (c.notStarted ? 'not-started' : 'normal') : c.status === 1 ? 'used' : c.status === 2 ? 'expired' : 'unavailable';
-    return `<div class="ticketing-b-cp${usable ? ' usable' : ' dim'} ticketing-b-ins" data-cp="${c.id}" data-status="${c.status}"${A({ push: 'coupon-detail', params: { id: c.id, name: c.name }, pstate })}>
+    const open = usable ? A({ push: 'coupon-detail', params: { id: c.id, name: c.name }, pstate }) : '';
+    return `<div class="ticketing-b-cp${usable ? ' usable' : ' dim'} ticketing-b-ins" data-cp="${c.id}" data-status="${c.status}"${open}>
       <div class="hd"><b>${esc(c.name)}</b><span class="ticketing-b-pill ${tone}">${c.notStarted ? '未开始' : B.couponStatus[c.status]}</span></div>
       ${c.desc ? `<div class="desc">${esc(c.desc)}</div>` : ''}
-      ${c.shop ? `<div class="shop"><span class="addr"${A({ asheet: B.mapSheet(c.shop) })}>${I('tb-shop', 12)} ${esc(c.shop)}</span><button class="nv"${A({ asheet: B.mapSheet(c.shop) })}>${I('pin', 12)}导航</button></div>` : ''}
-      <div class="ft"><span>${esc(c.date)}</span>${usable ? `<span class="go">${c.notStarted ? '查看可用时间' : '出示核销码'}${I('chev', 12)}</span>` : `<span>${c.status === 1 ? esc(c.used || '已核销') : '查看详情'}</span>`}</div>
+      ${c.shop ? `<div class="shop"><span class="addr" data-tb="cw-map" role="button">${I('tb-shop', 12)} ${esc(c.shop)}</span><button class="nv" data-tb="cw-map">${I('pin', 12)}导航</button></div>` : ''}
+      <div class="ft"><span>${esc(c.date)}</span>${usable ? `<span class="go">${c.notStarted ? '查看可用时间' : '出示核销码'}${I('chev', 12)}</span>` : ''}</div>
     </div>`;
   }
   P.page({
     id: 'coupon-wallet', title: '优惠券', area: '票夹与券', route: '/subpackageMember/coupon-wallet/index',
     states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
-    nav: { title: '', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '营销消息与优惠券偏好', push: 'settings' }, { t: '优惠券使用说明', sheet: 'rules' }] } } }] },
-    sheets: { rules: () => `<h4>优惠券使用说明</h4><div class="pad gap12 small muted"><p style="margin:0">· 到店后在本页点「出示核销码」，由店员扫码核销。</p><p style="margin:0">· 核销码每 60 秒刷新，截图无效。</p><p style="margin:0">· 已使用、已过期和已失效的券保留 90 天后自动清理。</p><button class="btn primary" data-close>知道了</button></div>` },
+    large: false,
+    nav: { title: '优惠券' },
     render: ({ state }) => {
       const tabs = ui.seg(['全部', '待使用', '已使用', '已过期'], state === 'normal' ? CW.tab : 0);
-      const head = `<div class="ticketing-b-lt">优惠券</div>`;
-      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看我的优惠券', detail: '领取的商家优惠券都会收进这里' });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看这些优惠券', detail: '切换到玩家身份后再试', action: { label: '重试', on: { busy: '', 'busy-then': { state: 'normal' } } } });
-      if (state === 'loading') return head + tabs + '<div style="height:14px"></div>' + ui.skeleton('cards');
-      if (state === 'error') return head + tabs + ui.error({ title: '优惠券暂时没能打开', detail: '网络异常，请重试。' });
-      if (state === 'empty') return head + tabs + ui.empty({ icon: 'gift', title: '这里还没有优惠券', detail: '完成城市路线、参加俱乐部活动都可能获得商家优惠券', action: { label: '去看看活动', on: { push: 'activity-list' } } });
-      return `${head}${tabs}<div style="height:14px"></div><div data-cplist>${B.coupons.map(couponCard).join('')}</div>
-        <div data-cpempty hidden>${ui.empty({ icon: 'gift', title: '当前筛选暂无优惠券', action: { label: '看全部', primary: false, on: { tb: 'cw-all' } } })}</div>`;
+      if (state === 'signed-out') return tabs + ui.signedOut({ title: '登录后查看我的优惠券', detail: ' ' });
+      if (state === 'no-permission') return tabs + ui.noPermission({ title: '当前身份不能查看这些优惠券', detail: ' ', action: { label: '重试', on: { busy: '', 'busy-then': { state: 'normal' } } } });
+      if (state === 'loading') return tabs + ui.skeleton('cards');
+      if (state === 'error') return tabs + ui.error({ title: '优惠券暂时没能打开', detail: ' ', label: '重试' });
+      if (state === 'empty') return tabs + ui.empty({ icon: 'gift', title: '这里还没有优惠券' });
+      return `${tabs}<div style="height:8px"></div><div data-cplist>${B.coupons.map(couponCard).join('')}</div>
+        <div data-cpempty hidden>${ui.empty({ icon: 'gift', title: '当前筛选暂无优惠券' })}</div>`;
     },
     bind: (root, ctx) => {
+      B.act('cw-map', () => P.toast('正在打开地图'));
       if (ctx.state !== 'normal') return;
       const apply = (tab) => {
         CW.tab = tab; let n = 0;
