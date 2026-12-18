@@ -98,8 +98,8 @@
 
   /* ---------------- location history consent (C) ---------------- */
   BP.consentOn = true;
-  P.sheets['bp-consent'] = () => ({ medium: true, html: `<h4>在城市日记里显示我的足迹</h4>
-    <div class="pad gap12">
+  P.sheets['bp-consent'] = () => ({ medium: true, html: `<h4>我的足迹分享</h4>
+    <div class="gap12 bp-cons">
       <div class="group"><div class="cell"><div class="tx"><b>分享我的足迹</b><span>同组成员能看到你这周去过的站点和照片</span></div><button class="toggle${BP.consentOn ? ' on' : ''}" data-bp-consent aria-label="分享我的足迹"></button></div></div>
       <p class="bp-p">只显示站点和你选的照片，不显示实时位置，也不显示起点和终点附近 150 米。随时可以关掉。</p>
       ${BP.region() === 'cn' ? '<p class="bp-p dim">依据《个人信息保护法》，行踪轨迹属于敏感个人信息，这里需要你单独同意。</p>' : ''}
@@ -164,7 +164,7 @@
 .bp-ring b{font:800 calc(var(--rs) * .28)/1 var(--sysd);font-variant-numeric:tabular-nums}.bp-ring small{font-size:.5em;color:var(--ink3);font-weight:600}
 .bp-av{flex:none;width:var(--a);height:var(--a);border-radius:50%;background:#2C2C2E center/cover;display:inline-grid;place-items:center;font:700 calc(var(--a) * .42) var(--sys);border:2px solid #0A0A0B}
 .bp-shentu{font-size:10px;opacity:.7}
-.bp-p{margin:0 2px;color:var(--ink2);font-size:15px;line-height:1.5}.bp-p.dim{color:var(--ink3);font-size:13px}
+.bp-cons{padding-bottom:16px}.bp-cons .bp-p{margin:0 20px}.bp-p{margin:0 2px;color:var(--ink2);font-size:15px;line-height:1.5}.bp-p.dim{color:var(--ink3);font-size:13px}
 .bp-fair{display:flex;align-items:center;gap:8px;margin:0 16px;padding:10px 14px;border-radius:14px;background:rgba(200,16,46,.12);color:#FF8A8A;font:600 14px var(--sys);cursor:pointer}
 .bp-fair span{flex:1}.bp-fair svg:last-child{opacity:.6}
 .bp-sec{display:flex;align-items:baseline;justify-content:space-between;margin:26px 20px 10px;font:700 20px var(--sysd)}.bp-sec small{font:500 13px var(--sys);color:var(--ink3)}
@@ -175,7 +175,7 @@
 .bp-card-art{display:grid;place-items:center;transform:scale(.9)}
 .bp-card-art img{width:100%;height:100%;object-fit:cover}
 .bp-card-tx{text-align:center;padding:0 8px}.bp-card-tx small{display:block;font:700 9px var(--sys);letter-spacing:.14em;color:#8A6F4C}.bp-card-tx b{display:block;font:800 15px/1.25 "Songti SC","STSong",serif;margin-top:3px}
-.bp-card-ft{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;font-size:9px;color:#8A6F4C}
+.bp-card-ft{position:absolute;left:8px;right:8px;bottom:7px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:9px;color:#8A6F4C}.bp-card-ft .bp-shentu{font-size:8px}
 .bp-sh-seg{display:flex;margin:0 16px 14px;padding:3px;border-radius:10px;background:#2C2C2E}
 .bp-sh-seg button{flex:1;height:34px;border:0;border-radius:8px;background:none;color:var(--ink2);font:600 14px var(--sys);cursor:pointer}
 .bp-sh-seg button.on{background:#636366;color:#fff}
