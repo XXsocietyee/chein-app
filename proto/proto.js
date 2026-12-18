@@ -587,8 +587,10 @@
     if (res && (res.medium || res.fit)) return 'medium';
     if (flags.full || (res && res.full)) return 'tall';
     if (flags.pick) return 'tall';
-    const fields = (html.match(/<(input|textarea|select)\b/gi) || []).filter((t) => !/type="(checkbox|radio|hidden)"/.test(t));
+    const fields = (html.match(/<(input|textarea|select)\b[^>]*>/gi) || []).filter((t) => !/type="(checkbox|radio|hidden)"/.test(t));
     if (/<textarea\b/i.test(html) || fields.length > 1) return 'tall';
+    // a search field means a search + list picker (D), even when its rows are custom markup
+    if (/class="[^"]*\bsearchf\b/.test(html) || fields.some((t) => /type="search"|placeholder="[^"]*(搜索|查找)/.test(t))) return 'tall';
     const rows = (html.match(/class="[^"]*\b(cell|lrow|opt)\b/g) || []).length;
     if (rows > 6) return 'tall';
     return 'medium';
@@ -692,7 +694,9 @@
     }
     sheetEl.classList.toggle('fit', !!(res && res.fit));
     // content taller than the medium detent never shows cut off: it opens as D (decided before the chrome is built)
-    if (kind === 'medium' && !(res && (res.fit || res.medium)) && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.add('full', 'tall'); }
+    // a one-line input is C only while the sheet stays small; an input sheet past half the screen is a form (D)
+    const grown = kind === 'medium' && /<(input|textarea|select)\b/i.test(html) && sheetEl.scrollHeight > phone.offsetHeight * 0.5;
+    if (kind === 'medium' && !(res && (res.fit || res.medium)) && (grown || sheetEl.scrollHeight > sheetEl.clientHeight + 8)) { sheetEl.classList.add('full', 'tall'); }
     // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the tall style
     if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full', 'tall'); }
     if (sheetEl.classList.contains('tall')) { if (!isPick) tallChrome(res, ownClose); autoDock(); }
