@@ -66,15 +66,16 @@ import SwiftUI
                 }, retainWhileCovered: historyRouteIsActive,
                 composerAccessory: composerTools)
         }, locateOriginalMessage: locateOriginal, moreActions: moreActions)
-        .cySheet(item: $previewSelection, onDismiss: clearAttachment) { selection in Group {
+        .cyFullScreenCover(item: $previewSelection, onDismiss: clearAttachment) { selection in Group {
             NavigationStack {
                 NativeChannelAttachmentPreviewEntry(flow: selection.flow,
                     current: { attachmentIsCurrent(selection) })
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("action.close") { previewSelection = nil } }
+                    }
             }
             .presentationDragIndicator(.visible)
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
             .preferredColorScheme(.dark)
         }
         .task(id: previewSelection?.id) {
