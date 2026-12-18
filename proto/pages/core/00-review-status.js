@@ -22,6 +22,7 @@
     'club-checkin': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/checkin-detail/index' },
     'club-badges': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/badges/index' },
     'club-group-code': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/group-code/index' },
+    'club-topic-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/topic-detail/index' },
     'published-coupons': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的优惠券（小程序有、原型缺）' },
     'official-inbox': { kind: 'new', status: 'pending', date: '12-17', note: '官方活动邀约（小程序有、原型缺）' },
     'official-mine': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的官方活动（小程序有、原型缺）' },
