@@ -245,11 +245,11 @@
       if (showStats && state !== 'empty') html += `<div class="row" style="margin:0 16px 16px;gap:0">${stats.map(([k, v]) => `<div style="flex:1"><b style="font:900 28px var(--sysd);font-style:italic;display:block">${v}</b><span class="small faint">${k}</span></div>`).join('')}</div>`;
       html += `<div class="seg" data-seg style="margin:0 16px"><span class="thumb"></span><button class="${nearbyTab ? '' : 'sel'}"${B.cb('mtTab', 'normal')}>我的</button><button class="${nearbyTab ? 'sel' : ''}"${B.cb('mtTab', 'nearby')}>附近招募${MT.nearby.length && state !== 'nearby-empty' ? ' · ' + MT.nearby.length : ''}</button></div><div style="height:6px"></div>`;
       if (!nearbyTab) {
-        if (guest) html += ui.signedOut({ title: '登录后查看', detail: '登录后查看你带的队、已加入和申请中的队伍' });
+        if (guest) html += ui.signedOut({ title: '登录后查看', detail: '' });
         else if (state === 'loading') html += ui.skeleton('list');
         else if (state === 'error') html += `<button class="banner err" style="width:calc(100% - 32px);border:0;margin-top:16px;cursor:pointer" data-busy data-busy-then='{"state":"normal"}' aria-label="队伍获取失败，轻点重试">${I('warn', 16)}队伍获取失败 · 轻点重试</button>`;
-        else if (!groups.length) html += `<div class="state-box"><span class="ico">${I('people', 26)}</span><b>还没有队伍</b><button class="btn primary" data-push="roam-map">去地图找队伍</button><button class="btn secondary" style="margin-top:0" data-push="team-create">发起组队</button></div>`;
-        else html += groups.map(([k, t, rows]) => `<div class="clubs-b-sec"><span>${t}</span></div><div>${rows.map((r, i) => card(r, k, i)).join('')}</div>`).join('').replace(/<div><div class="clubs-b-card/g, '<div style="margin:0"><div class="clubs-b-card') + `<div class="pad" style="margin-top:6px"><button class="btn secondary" data-push="team-create">${I('plus', 16)}发起组队</button></div>`;
+        else if (!groups.length) html += `<div class="state-box"><span class="ico">${I('people', 26)}</span><b>还没有队伍</b><button class="btn primary" data-push="roam-map">去地图找队伍</button></div>`;
+        else html += groups.map(([k, t, rows]) => `<div class="clubs-b-sec"><span>${t}</span></div><div>${rows.map((r, i) => card(r, k, i)).join('')}</div>`).join('').replace(/<div><div class="clubs-b-card/g, '<div style="margin:0"><div class="clubs-b-card');
       } else {
         if (state === 'nearby-loading') html += '<div class="clubs-b-hint" style="margin-top:30px" role="status">正在找附近的队伍…</div>' + ui.skeleton('list');
         else if (state === 'nearby-error') html += `<button class="banner err" style="width:calc(100% - 32px);border:0;margin-top:16px;cursor:pointer" data-dialog='${esc(JSON.stringify({ title: '允许城瘾使用你的位置？', msg: '用于查找附近招募中的队伍', ok: '允许', then: { state: 'nearby' } }))}' aria-label="需要定位才能看附近的队伍，轻点重试">${I('pin', 16)}需要定位才能看附近的队伍 · 轻点重试</button>`;
