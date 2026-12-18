@@ -1938,7 +1938,8 @@ struct ClubDetailPage: View {
                         }
                         .buttonStyle(L08PressStyle())
                         HStack(spacing: CheinSpace.side) {
-                            if perms.director && event.game {
+                            // The director console has no live provider; a live club hides the entry.
+                            if perms.director && event.game && live == nil {
                                 miniCapsule(CheinCopy(zh: "活动导演台", en: "Event director desk")) {
                                     openDirector(event)
                                 }
@@ -2064,15 +2065,10 @@ struct ClubDetailPage: View {
         scrollTarget = "fold-\(key)"
     }
 
-    /// 活动导演台 on a game project: fixtures open sheet 选择场次 → `club-director`; a live club keeps the
-    /// topic-detail console (the director page has no live provider yet).
+    /// 活动导演台 on a game project (fixtures only): sheet 选择场次 → `club-director`.
     private func openDirector(_ event: L08Event) {
-        if live != nil {
-            go("club-topic-detail", params: ["topicId": event.id, "director": "1"])
-        } else {
-            directorTopic = event.id
-            sheet = .directorPick
-        }
+        directorTopic = event.id
+        sheet = .directorPick
     }
 
     /// `.clubs-a-pool`: 圣诞颂歌 · 城市夜游 (开放承接) with 申请带队 → 提交中… → 查看申请.
