@@ -10,6 +10,8 @@ xcodebuild, no simulator, no `/Volumes/iOS_Dev_Drive`, no production data, no ke
 | `d6ba1c733` | onb-stamp: the Photos purpose string names the first-stamp photo, and the passport shows the photo |
 | `0444dded9` | settings: ICP filing row on About, read from `QUESTIFY_ICP_FILING` (empty, so the row is hidden) |
 | `e322fe937` | share: copy-link URLs built from `QUESTIFY_SHARE_BASE_URL`, and hidden while it is empty (follow-up, see section 5) |
+| `521b41d56` | platform pass off on iOS: `QUESTIFY_PLATFORM_PASS = NO` closes the pass pages and hides every pass row, upsell and buy path (section 6) |
+| `27ed927d8` | AIGC off on iOS: `QUESTIFY_AIGC = NO` hides AI creation, the AI guide and NPC chat / voice, and masks the NPC chat flags (section 7) |
 
 ## 1. onb-stamp
 
@@ -177,6 +179,143 @@ any `http://<bucket>.oss-<region>.aliyuncs.com/` upload URL to `https`. That is 
   separate cleanup. (The teams invite sheet, `L10Teams/Support.swift:1284`, copies the team code. That is fine.)
 - No unit test was added. The CI compile check builds the app, not the CheinUI test targets, so a new test could not
   be checked from here.
+
+## 6. Follow-up: platform pass off (`521b41d56`)
+
+Rule: the pass (通行证) unlocks playable themes, which is digital content. In the iOS app it may only be sold through
+Apple IAP, and a pass bought in WeChat may only be honoured if the same pass is also sold through IAP (App Review
+3.1.1 / 3.1.3(b) / 2.1(a)). V1 has no IAP, so the pass is off.
+
+**The flag.** `Config/OwnerValues.xcconfig` has `QUESTIFY_PLATFORM_PASS = NO`, read as Info.plist
+`QuestifyPlatformPass`. Only `YES` turns the pass on. A missing key means on in DEBUG (previews, CheinHost) and off in
+Release. There are two readers with the same rule, because Core can't see the CheinUI package:
+`CheinUI/Sources/CheinDesign/CheinPlatformPass.swift` and `Core/PlatformPassLaunch.swift`.
+
+**Pass pages closed.**
+- Signed-in native pages (L12): `market`, `market-pass`, `market-pass-order`, `market-membership`, `market-gift` and
+  `pass-reveal`. `L12Page` renders an empty ground and goes straight back (`L12Passes/Catalog.swift`).
+  `market-library`, the public theme catalogue, stays open.
+- App fallback pages, `MPParityDestination` (`App/MPParityKit.swift`): the pass hub, pass detail, gift, redeem code,
+  membership, pass order and reveal. Each shows `MemberMissingLinkState`, "链接已失效" / "This link has expired".
+  It does not show "该页面暂未开放", the forbidden placeholder. The route parser is unchanged, so
+  `MPParityDeepLinkRouteTests` still pins it.
+- Mini-program pass paths opened through `MPReviewedPageScreen` fall back to player home, the same as hidden
+  merchant pages.
+- Redeem and gift codes are closed too. Honouring a pass bought outside IAP is exactly what 3.1.1 forbids.
+
+**Surfaces: what they showed before, and what they show now with the pass off.**
+
+| Surface | Before | Now |
+|---|---|---|
+| Store page pass row (L12 `MarketScreen`, now `market.passRow`) | Pass / membership row on the points-and-pass store | Hidden, because the whole `market` page closes. The old `NonCashRewardsView` "rewards store" never had a pass row |
+| Membership entry on Me (`App/AccountView.swift` `showsPasses`; `App/MPParityAccountLinks.swift` `account.mp.passes`) | 通行证 row | Hidden |
+| Feed store card (`L01PostFeed.swift` `storeCard`), club 获取通票 pill (`ClubRest.swift`), journey settle pass row (`JourneySettle.swift`) | Preview-only pass entries | Also need the flag; hidden |
+| Pass reveal (`pass-reveal`, `subpackagePass/reveal/index`) | Pass unboxing | Closed (see above) |
+| App topic detail bar (`App/TopicXcxSections.swift`) | 暂未开售 / "Not on sale yet" grey text on every self-play topic, because money is off | Hidden, so no "not open" text. The self-play button was already hidden by `ReleaseMoneyWriteSwitch` |
+| App topic story paywall card (`App/TopicDetailView.swift`) | 解锁完整体验, the locked-chapter count and 已购？去票夹. Price and 立即解锁 were already hidden: an upsell with no buy path | Hidden. Locked chapters still **show locked, with no buy action** |
+| Native topic detail (L17 `Topics.swift`) | 已购？去票夹 button; locked chapter's VoiceOver label 未解锁，点按解锁 (tapping does nothing in live) | 已购？去票夹 hidden. VoiceOver reads 未解锁 / "locked". **Shown locked, neutral** |
+| Play start 402 card (`App/MPGap/PlayRoam/PlayEmptyStateCard.swift`) | Server message, or 请先购买自玩通行证后再开始, plus a 获取通行证 button that led to the topic page (a dead end) | 这个主题目前无法开始 / "This theme can't be started right now" with a Back button. The server message is no longer printed, so a server-sent 去小程序购买 can't reach the screen. **Shown locked, neutral** |
+| Older play load error (`App/PlayComponents.swift`, `play.passRequired`) | 需要通行证或通行证已过期 + 请返回路线详情查看通行证, or the server message | 这个主题目前无法开始 + 可以返回路线详情查看场次 (`play.themeLocked*`). The server message is dropped. **Neutral** |
+| Free exploration store list (`App/FreeExplorationViews.swift`) | 需要通行证才能查看这些门店。 | 这些门店目前无法查看。 (`playFree.locked`). **Neutral** |
+| L19 games `need-pass` mask | 请先购买自玩通行证后再开始 + 获取通行证 → `topic-pricing` | 这个主题目前无法开始 + 返回 (`L19Copy.themeLocked`). Live code never sets this state, so it only appears in previews |
+
+The self-play sheet (`TopicSelfPlaySheet`, `TopicSelfPlayUnavailableSheet`), the checkout (`TopicPurchaseCheckoutView`)
+and the App pass pages' `mp.member.off` 通行证暂未开放, `mp.pass.buy.unavailable` and `mp.passOrder.refused` were
+already unreachable with money off. Now the pass pages that hold them are closed as well. Physical tickets and
+activity signup (3.1.3(e)) are untouched: 查看场次, 报名, the ticket wallet and the order pages keep their behaviour.
+
+**小程序 / 微信 purchase hints (zh and en strings).** None of them tells a player to buy a pass or theme in WeChat, the
+mini program or the web.
+- Payment method strings, only shown when payment is on, and unreachable now: `contextSelfPlay.paymentNotice`
+  人民币一次性付款，使用微信支付。; `registration.payWith.wechatPay %@`; `registration.appPay.launching`;
+  `registration.pay.weChatNotReady` (…请安装或更新微信后，在「我的 › 订单」中支付。); `alipay.pay.useWeChat`.
+- Mini-program redirects that are not about the pass (merchant, payout and account flows; merchant pages are hidden in
+  Release):
+  - `pqm.merchantinfo.gated.message`
+  - `merchantHost.workbench.gatedFooter`. Its zh text, …请前往小程序完成操作, differs from the en text.
+  - `merchantClaim.submitInMiniProgram`
+  - `payoutReceiver.bind.*`
+  - `pp10.withdraw.cs.tip`
+  - `participationSupport.configurationBoundary`
+  - `authEntry.deregister.wechatUnavailable`
+  - `r1merchant.signing.*`
+  - The App literal 请重新进入小程序 at `App/AccountView.swift:727`
+  
+  Review these separately for 3.1.1 wording.
+- Risk that is still open: server text shown as-is. Besides the two play cards fixed above, server text is still
+  shown as-is at:
+  - `L12Passes/PassScreen.swift:41` (closed now);
+  - `Core/TopicPurchaseCheckout.swift:602` (unreachable).
+  
+  The backend should never send "去小程序购买" style text to iOS.
+
+**Server side.** The client can't fully stop a WeChat-bought pass from being honoured. If the server marks a player
+entitled, play nodes load without a 402. Honouring a pass only where it is also sold through IAP has to be enforced on
+the backend, or the iOS client must ignore such entitlements. Both need an owner decision.
+
+**Maestro.** `e2e/maestro/rewards-store.yaml` now asserts that `market.passRow`, `passMarket.member` and
+`account.mp.passes` are absent, plus any 城瘾30天通行证 / 开通通行证 / 续买 / 获取通行证 text (and the English text).
+Caveat: this flow still navigates the retired old-UI ids (`rootTabBar.tab.player.3`, `rewards.open`). The live
+CheinUI root has no rewards store, so the flow needs re-pointing to the CheinUI market before it means much.
+
+**Tests.** I changed two contract pins: the `playFree.*` key count is now 76
+(`test_play_gameplay_mode_separation`), and the screen fallback line in `test_player_release_gate` includes the pass
+gate.
+
+## 7. Follow-up: AIGC off (`27ed927d8`)
+
+Until the owner has an algorithm filing number (算法备案), generative AI is off in the iOS app.
+
+**The flag.** `QUESTIFY_AIGC = NO` in `OwnerValues.xcconfig`, read as Info.plist `QuestifyAIGC` by
+`Core/AIGCLaunch.swift`. The rule is the same as for the pass: only `YES` turns it on, and a missing key means on in
+DEBUG only. CheinUI makes no AI calls, so it needs no reader.
+
+**What is off when NO.**
+- **AI creation hub.** The 用 AI 创作 section in `PublishingModesViews` (`publishModes.ai`) is hidden, and
+  `PublishTabRootView`'s `.aiCreation` destination renders nothing. The quick publish sheet never offered it.
+  - The club owner AI entry (`ClubDetailTabs.showsOwnerAI`) is also off.
+  - `AICreationReleaseApprovals` grants no theme draft, quota, club design or template fill route, and its transport
+    rejects those calls.
+  - It still grants `api/ai/safety/precheck`. That call moderates a club's post before publishing and generates
+    nothing.
+- **AI guide.** The `aiGuide.open.play` / `aiGuide.open.roam` toolbar button is hidden in `PlayExperienceView` and
+  `RoamLiveSessionView`, and `openGuide()` can't present `AIGuideSheet`. That sheet holds the read-aloud through
+  on-device `AVSpeechSynthesizer`.
+- **NPC chat and synthetic voice.**
+  - `LaunchFeatureFlags` drops `shopNpcChat`, `shopNpcVoice`, `shopNpcVoiceAvailable`, `roamNpcChat` and
+    `merchantNpcChat` whatever the server sends. `OpsServerFeatureFlags.allows` does the same.
+  - The client never read those flags itself; the server enforced them. So the client paths are closed directly:
+    - Release shop NPC grants are empty (`ReviewedPlayerWriteLeases`), so no `api/ai/npc/shop-chat` or `voice-chat`
+      calls.
+    - The `shopNPC.open` entrance (`ShopNPCNodeEntrance`) is hidden. That also hides `ShopNPCView` and its
+      read-aloud.
+    - The merchant home chat row (`merchant.publicHome.chat`) is hidden, and no `MerchantNPCChatView` is built.
+- **Kept on.** The 「AI 生成」 label on content published with `publishMode` `ai_simple` stays, because it is
+  disclosure (`App/AIGCDisclosure.swift` `AIGCLabel`, `App/ClubGovernanceViews.swift:3046`,
+  `CheinUI/Sources/L10Teams/TopicStoryView.swift:155`). Also kept: 「AI 对话记录」 view, export and
+  delete in Settings. That is the player's data right over stored chats, and it generates nothing.
+
+**Other LLM / TTS call sites (listed, not changed).**
+
+| Call site | What | Status |
+|---|---|---|
+| `Core/G6CapabilitySource.swift:91-107`, `App/G6CapabilityViews.swift:340-447` (`G6RoamNPCPromptModifier`) | Roam prompt bubble: global NPC profile + `api/ai/npc/event?cacheOnly=true` reviewed line, flag `roamNpcEvent` | **On.** It isn't one of the four flags. The lines are server-reviewed and cached, but they come from the AI NPC service. Owner decision: add `roamNpcEvent` to `AIGCLaunch.serverFlags` if it counts as AIGC |
+| `Core/G6CapabilitySource.swift:96-100`, `App/G6CapabilityViews.swift:275-300` | Topic 主要角色: reviewed node NPC profiles (`api/ai/npc/profile?scope=node`) | On; it shows profiles only, with no generation |
+| `Core/RoamLiveSessionController.swift:407-431` | Place meaning from `POST api/roam/poi/discover` → `data.meaning` | On. Server text that may be LLM-written; owner to confirm |
+| `Core/RoamExperienceContracts.swift:24-37`, `App/RoamFinishReportView.swift` | Route story from `POST api/roam/finish` → `data.routeStory` | On. Same question as place meaning |
+| `Core/G6CapabilitySource.swift:109-125`, `Core/JourneyNarrativeService.swift:37-50`, `Core/PlayExperienceService.swift:318` | `api/ai/npc/chat` (roam / journey asks) | Already off in Release (no mount; the backend `chatOn()` is false) |
+| `Core/MerchantMarketingService.swift:144`, `Core/MPGap/MerchantCoop/MerchantGapAIInsight.swift:152` | `api/ai/merchant/insight` | Merchant only; merchant pages are hidden in Release |
+| `Core/MerchantNPCOriginalDraftWriter.swift`, `MerchantNPCThemeDraftRequestRead.swift` | Merchant NPC theme draft | Merchant only, hidden |
+| `Core/AISafetyPrecheck.swift`, `Core/UGCContentSafetyService.swift:364` | `api/ai/safety/precheck` | On; moderation only |
+| `App/AIGuide/AIVoiceOut.swift` | The only TTS (`AVSpeechSynthesizer`) | Only reachable from `AIGuideSheet` and `ShopNPCView`, which are both off |
+
+No speech recognition runs on the device. Voice chat sent audio to the server for speech-to-text, and it is off.
+
+**Maestro.** No flow under `e2e/maestro` touches `publishModes.ai`, `aiCreation.*`, `aiGuide.*`, `shopNPC.*` or
+`merchant.publicHome.chat`, so none needed changing.
+
+**Tests.** I compared the 81 contract test modules that read the touched files on this commit and on `521b41d56`:
+there are no new failures (the same 49 failures were already there).
 
 ## Checks run here
 
