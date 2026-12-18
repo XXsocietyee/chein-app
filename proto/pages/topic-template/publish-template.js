@@ -551,12 +551,10 @@
 
   P.page({
     id: 'publish-template', title: '创建节点玩法', area: '发布', route: '/pages/publish/template-intro/index',
-    states: ['normal', 'loading', 'error', 'empty', 'failed', 'signed-out'],
+    states: ['normal', 'loading', 'error', 'empty', 'failed'],
     refs: { normal: 'B45-template-intro' },
-    nav: { title: '', clear: true, right: [{ icon: 'info', label: '说明', on: { dialog: { title: '创建节点玩法', msg: '把你玩过的一段路，做成别人也能走的玩法。开始创建后直接进入编辑器，名字在编辑器顶部填写。', cancel: false, ok: '知道了' } } }] },
+    nav: { title: '', clear: true },
     render: ({ state }) => {
-      // state gap (create area): creating a play needs an account — guests see the sign-in box, not a form they cannot save
-      if (state === 'signed-out') return `<div style="height:60px"></div>${ui.signedOut({ detail: '登录后创建节点玩法，草稿会保存在你的账号里' })}`;
       const showField = state === 'normal' || state === 'failed';
       const stage = state === 'loading'
         ? `<div class="topic-template-pi-stage" aria-busy="true">${'<div class="sk" style="height:80px"></div>'.repeat(3)}</div>`
@@ -1189,7 +1187,7 @@
 
   P.page({
     id: 'template-editor', title: '编辑玩法模板', area: '发布', route: '/pages/publish/temp/index',
-    states: ['normal', 'loading', 'error', 'draft', 'submitting', 'review', 'rejected', 'failed', 'signed-out'],
+    states: ['normal', 'loading', 'error', 'load-access', 'load-op', 'load-invalid', 'draft', 'submitting', 'review', 'rejected', 'failed', 'signed-out'],
     refs: { normal: 'B52-temp-init' },
     nav: ({ state }) => ({
       title: state === 'review' ? '' : '编辑玩法模板',
@@ -1201,8 +1199,11 @@
       if (params && params.from && ED.from !== params.from) ED = fromGame(D.findGame(params.from));
       if (['draft', 'rejected', 'failed', 'submitting', 'review'].includes(state)) ensureSample();
       if (state === 'loading') return `<div class="${C}ed">${ui.skeleton('detail')}</div>`;
-      if (state === 'error') return `<div class="${C}ed">${ui.error({ title: '玩法详情加载失败', detail: '网络开小差了，请稍后重试', label: '重新加载' })}</div>`;
-      if (state === 'signed-out') return `<div class="${C}ed"><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后编辑玩法模板</b><p>登录后可以保存草稿、发布到你的模板库</p><button class="btn primary" data-push="login">去登录</button></div></div>`;
+      if (state === 'error') return `<div class="${C}ed">${ui.error({ title: '玩法详情加载失败', detail: '请重新读取玩法详情', label: '重新加载' })}</div>`;
+      if (state === 'load-access') return `<div class="${C}ed">${ui.error({ title: '当前请求无法读取玩法', detail: ' ', label: '重新加载' })}</div>`;
+      if (state === 'load-op') return `<div class="${C}ed">${ui.error({ title: '采用尚未确认', detail: ' ', label: '重新加载' })}<div class="pad"><button class="btn secondary" data-push="my-templates">查看我的玩法</button></div></div>`;
+      if (state === 'load-invalid') return `<div class="${C}ed">${ui.error({ title: '玩法详情加载失败', detail: '模板编号无效，请返回后重试', label: '重新加载' })}</div>`;
+      if (state === 'signed-out') return `<div class="${C}ed"><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后编辑玩法模板</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
       if (state === 'review') return reviewBody();
       return editorBody(state);
     },
@@ -1265,8 +1266,7 @@
   function activityForm(step, state) {
     const e = AC.errors;
     if (step === 0) {
-      const clubLock = AC.clubName ? paF('club', '归属俱乐部', `<div class="topic-template-pa-c"><span class="v">${esc(AC.clubName)}</span></div>`, '', { optional: true }) : '';
-      return clubLock + paF('name', '活动标题', `<div class="topic-template-pa-c"><input data-ptf="ac.name" data-errk="name" maxlength="30" value="${esc(AC.name)}" placeholder="活动标题" aria-label="活动标题"></div>`, e.name)
+      return paF('name', '活动标题', `<div class="topic-template-pa-c"><input data-ptf="ac.name" data-errk="name" maxlength="30" value="${esc(AC.name)}" placeholder="活动标题" aria-label="活动标题"></div>`, e.name)
         + paF('addr', '活动地点', `<div class="topic-template-pa-c" role="button" aria-label="选择活动地点"${act('acaddr')}>${AC.addr ? `<span class="v">${esc(AC.addr)}</span>` : '<span class="ph">选择活动地点</span>'}${I('pin', 16)}</div>`, e.addr)
         + paF('date', '活动日期', `<div class="topic-template-pa-c" role="button" aria-label="设置活动时间"${act('actime')}><div class="topic-template-pa-dates"><span class="${AC.start ? '' : 'ph'}">${AC.start ? fmtT(AC.start) : '开始日期'}</span><span class="ph" style="flex:0">–</span><span class="${AC.end ? '' : 'ph'}">${AC.end ? fmtT(AC.end) : '结束日期'}</span></div>${I('calendar', 16)}</div>`, e.date)
         + paF('cats', '活动类型', `<div class="topic-template-pa-c" role="button" aria-label="选择活动类型"${act('accats')}>${AC.cats.length ? `<span class="v">${esc(AC.cats.join('、'))}</span>` : '<span class="ph">请选择活动类型</span>'}${I('chev', 14)}</div>`, e.cats);
@@ -1286,38 +1286,36 @@
       ${AC.tickets.map((t, i) => `<div class="topic-template-pa-tk${AC.just === t.id ? ' topic-template-insert' : ''}${e['tn' + i] || e['tp' + i] || e['ts' + i] ? ' is-err' : ''}" data-ptid="${t.id}" id="pa-tk${i}">
         <div class="topic-template-pa-tkhd"><span>票单名称${i + 1}<span class="${C}req">*</span></span>${i > 0 ? `<button class="btn danger small"${act('actkrm', { i })}>删除</button>` : ''}</div>
         ${field(`ac.tickets.${i}.name`, t.name, '请输入票单名称', { errk: 'tn' + i, label: `票单名称${i + 1}` })}${errMsg(e['tn' + i])}
-        <div class="topic-template-pa-tkrow"><div><small>票面价格（元）*</small>${numBox(`ac.tickets.${i}.price`, t.price, 1, '票面价格')}${errMsg(e['tp' + i])}</div><div><small>票单库存 *</small>${numBox(`ac.tickets.${i}.stock`, t.stock, 1, '票单库存')}${errMsg(e['ts' + i])}</div></div></div>`).join('')}
-      <div class="topic-template-pa-review"><b>发布前摘要</b><p data-pa-summary>${esc(`${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`)}</p></div>
+        <div class="topic-template-pa-tkrow"><div><small>票面价格 *</small><div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.price" inputmode="numeric" value="${esc(t.price)}" placeholder="请输入价格" aria-label="票面价格"></div>${errMsg(e['tp' + i])}</div><div><small>票单库存 *</small><div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.stock" inputmode="numeric" value="${esc(t.stock)}" placeholder="请输入库存" aria-label="票单库存"></div>${errMsg(e['ts' + i])}</div></div></div>`).join('')}
+      <div class="topic-template-pa-review"><b>${AC.editing ? '修改摘要' : '发布前摘要'}</b><p data-pa-summary>${esc(`${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`)}</p>${AC.editing ? '<p>本次保存只更新上面这些内容，不会改变活动的公开范围。</p>' : ''}</div>
       <div style="display:flex;justify-content:center;margin:0 16px 18px"><button class="btn secondary small"${act('actkadd')}>${I('plus', 14)} 添加票单</button></div>
       <div class="${C}sec" style="margin-top:6px"><b>发布者实名</b></div>
       ${AC.registered ? `<p class="small muted" style="margin:0 20px 14px">已登记。如需变更实名信息，请联系平台客服。</p>` : paF('realName', '真实姓名', `<div class="topic-template-pa-c"><input data-ptf="ac.realName" data-errk="realName" maxlength="20" value="${esc(AC.realName)}" placeholder="与身份证一致" aria-label="真实姓名，必填"></div>`, e.realName)
         + paF('idCard', '身份证号', `<div class="topic-template-pa-c"><input data-ptf="ac.idCard" data-errk="idCard" maxlength="18" value="${esc(AC.idCard)}" placeholder="18 位" aria-label="身份证号，必填"></div>`, e.idCard)
         + `<button class="topic-template-pa-consent${AC.consent ? ' on' : ''}" role="checkbox" aria-checked="${AC.consent}"${act('acconsent')}><i>${AC.consent ? I('check', 12) : ''}</i><span>同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示</span></button>${e.consent ? `<div style="margin:-8px 16px 14px">${errMsg(e.consent)}</div>` : ''}`}
-      ${state === 'failed' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>活动尚未发布</b>发布失败，请重试<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}
-      ${state === 'net-fail' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>保存失败，请重试</b>还没确认是否保存成功，再提交一次即可，不会重复保存<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}`;
+      ${state === 'failed' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>${AC.editing ? '修改没有保存' : '活动尚未发布'}</b>${AC.editing ? '保存失败，请重试' : '发布失败，请重试'}<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}
+      ${state === 'net-fail' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>${AC.editing ? '修改没有保存' : '活动尚未发布'}</b>还没确认是否保存成功，再提交一次即可，不会重复保存<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}`;
   }
   function activityBody(state) {
+    const pageTitle = AC.editing ? '编辑活动' : '发布活动';
     if (state === 'loading') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.skeleton('cards')}</div>`;
-    if (state === 'load-error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '活动加载失败', detail: '网络异常，请重试' })}</div>`;
+    if (state === 'load-error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '活动加载失败', detail: '活动加载失败，请重试' })}</div>`;
     if (state === 'error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '暂时无法确认身份', detail: '身份校验失败，请重试' })}</div>`;
     if (state === 'signed-out') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后发布活动</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
-    if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.noPermission({ title: '暂时不能发布活动', detail: '发布单场活动需要俱乐部主理人身份。', action: { label: '返回', on: { back: '' } } })}<div style="display:flex;justify-content:center;margin-top:-20px"><button class="btn secondary small" data-push="club-apply">申请成为俱乐部主理人</button></div></div>`;
-    if (state === 'review' || state === 'success' || state === 'updated') {
-      const ok = state === 'success' || state === 'updated';
-      const title = state === 'updated' ? '活动已更新' : state === 'success' ? '活动已发布' : '活动已提交审核';
-      const sub = state === 'updated' ? '保存成功，活动已进入项目列表。' : state === 'success' ? '发布成功，活动已进入项目列表。' : '审核通过后在活动列表展示，结果会通过消息通知你。';
-      return `<div class="topic-template-pa"><div class="${C}res"><div class="big${ok ? ' ok' : ''}">${I(ok ? 'check' : 'clock', 40)}</div><h2>${title}</h2><p>${sub}</p></div>
-        <div class="${C}sum" role="button" data-push="activity-detail" data-params='{"id":"a1"}'><img src="${AC.cover || 'assets/fe-night.jpg'}" alt=""><div style="flex:1;min-width:0"><b>${esc(AC.name || '外滩夜行 · 周五场')}</b><span>${esc((AC.start ? fmtT(AC.start) : '12月18日 19:30') + ' · ' + AC.tickets.length + ' 个票种')}</span></div>${I('chev', 14)}</div>
-        <div class="${C}acts"><button class="btn primary" data-push="my-projects" data-params='{"tab":"activity"}'>查看我的项目</button><button class="btn secondary"${act('acnew')}>再发一场</button></div></div>`;
+    if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.noPermission({ title: '暂时不能发布活动', detail: '发布单场活动需要俱乐部主理人身份。', action: { label: '返回', on: { back: '' } } })}</div>`;
+    if (state === 'success' || state === 'updated') {
+      const updated = state === 'updated' || AC.editing;
+      const meta = (AC.start ? fmtT(AC.start) + ' · ' : '') + AC.tickets.length + ' 个票种';
+      return `<div class="topic-template-pa"><div class="lt">${updated ? '编辑活动' : '发布活动'}</div><div class="${C}res"><div class="big ok">${I('check', 40)}</div><h2>${updated ? '活动已更新' : '活动已发布'}</h2><p>${updated ? '保存成功，活动已进入项目列表。' : '发布成功，活动已进入项目列表。'}</p><p class="small muted">${esc(meta)}</p></div></div>`;
     }
     const step = state === 'step2' ? 1 : state === 'step3' || state === 'submitting' || state === 'failed' || state === 'editing' || state === 'net-fail' ? 2 : 0;
     const busy = state === 'submitting';
     const canGo = !Object.keys(stepErrors(step)).length;
-    return `<div class="topic-template-pa${busy ? ' is-busy' : ''}"><div class="lt">发布活动</div>
+    return `<div class="topic-template-pa${busy ? ' is-busy' : ''}"><div class="lt">${pageTitle}</div>
       <div class="topic-template-pa-dots" role="tablist">${STEPS.map((s, i) => `<button class="topic-template-pa-dot ${i === step ? 'cur' : i < step ? 'done' : ''}" role="tab" aria-selected="${i === step}"${act('acgo', { i })}><i></i>${s.title}</button>`).join('')}</div>
       <div style="${busy ? 'opacity:.5;pointer-events:none' : ''}">${activityForm(step, state)}</div>
       <div class="topic-template-bar topic-template-pa-bar">${step === 0 ? `<button class="btn secondary"${act('accancel')}>取消</button>` : `<button class="btn secondary"${busy ? ' disabled' : ''}${act('acgo', { i: step - 1 })}>上一步</button>`}
-        ${step < 2 ? `<button class="btn primary${canGo ? '' : ' is-off'}"${act('acgo', { i: step + 1 })}>下一步</button>` : `<button class="btn primary${busy ? ' busy' : ''}${canGo ? '' : ' is-off'}"${act('acsubmit')}>发布</button>`}</div></div>`;
+        ${step < 2 ? `<button class="btn primary${canGo ? '' : ' is-off'}"${act('acgo', { i: step + 1 })}>下一步</button>` : `<button class="btn primary${busy ? ' busy' : ''}${canGo ? '' : ' is-off'}"${act('acsubmit')}>${AC.editing ? '保存' : '发布'}</button>`}</div></div>`;
   }
   const curStep = () => { const s = screenOf('publish-activity'); const st = s ? s.dataset.ptState : 'normal'; return st === 'step2' ? 1 : (st === 'step3' || st === 'failed' || st === 'submitting') ? 2 : 0; };
   function refreshBar() {
@@ -1354,7 +1352,6 @@
     P.openDialog({ title: '放弃未发布的活动？', msg: '已填写的活动内容不会保留。', ok: '放弃', cancel: '继续编辑', danger: true, then: { ttact: 'pt-acdiscard' } });
   };
   ACTS.acdiscard = () => { P.closeOverlays(); AC = freshAC(); P.nav.pop(); };
-  ACTS.acnew = () => { AC = freshAC(); P.nav.setState('normal'); };
   ACTS.acaddr = () => openChoice({ title: '选择活动地点', options: POIS, value: AC.addr, pick: (k) => { AC.addr = k; AC.dirty = true; delete AC.errors.addr; paintAC(); } });
   const ACS = { sel: [] };
   ACTS.accats = () => { ACS.sel = AC.cats.slice(); P.openSheet('accats'); };
@@ -1444,7 +1441,7 @@
 
   P.page({
     id: 'publish-activity', title: '发布活动', area: '发布', route: '/pages/publish/activity/index',
-    states: ['normal', 'step2', 'step3', 'no-permission', 'submitting', 'success', 'updated', 'review', 'failed', 'net-fail', 'loading', 'load-error', 'error', 'signed-out', 'editing', 'tpl-loading', 'tpl-error', 'tpl-empty', 'collab-error', 'collab-empty', 'collab-more'],
+    states: ['normal', 'step2', 'step3', 'no-permission', 'submitting', 'success', 'updated', 'failed', 'net-fail', 'loading', 'load-error', 'error', 'signed-out', 'editing', 'tpl-loading', 'tpl-error', 'tpl-empty', 'collab-error', 'collab-empty', 'collab-more'],
     refs: { normal: 'B53-pubactivity-init', 'no-permission': 'B53-pubactivity-init' },
     nav: ({ state }) => ({ title: '', left: `<button class="glass-btn" aria-label="返回"${['normal', 'step2', 'step3', 'failed', 'editing', 'net-fail'].includes(state) ? act('accancel') : ' data-back'}>${I('back', 21)}</button>` }),
     sheets: { choice: () => SHEETS.choice(), accats: () => SHEETS.accats(), actpl: () => SHEETS.actpl(), collab: () => SHEETS.collab(), time: () => SHEETS.time() },
@@ -1455,14 +1452,18 @@
         AC.clubName = (named && named.name) || AC.clubName || '';
       }
       if (state === 'step2') sampleAC();
-      if (['step3', 'submitting', 'failed', 'success', 'review', 'editing', 'updated', 'net-fail'].includes(state)) sampleAC3();
-      AC.editing = state === 'editing';
+      if (['step3', 'submitting', 'failed', 'success', 'editing', 'updated', 'net-fail'].includes(state)) sampleAC3();
+      if (state === 'editing') AC.editing = true;
+      else if (!['failed', 'net-fail', 'submitting', 'success', 'updated'].includes(state)) AC.editing = false;
       if (state === 'editing') AC.dirty = true;
       if (state === 'step3' || state === 'failed') { /* keep real errors only after a submit attempt */ }
       return activityBody(state);
     },
     bind: (root, { state }) => {
       root.dataset.ptState = state;
+      if (state === 'success' || state === 'updated') {
+        setTimeout(() => { if (root.isConnected && !root.classList.contains('leave') && root.dataset.ptState === state) P.nav.push('my-projects', { tab: 'activity' }); }, 2000);
+      }
       const openTpl = { 'tpl-loading': 'loading', 'tpl-error': 'error', 'tpl-empty': 'empty' }[state];
       const openCp = { 'collab-error': 'error', 'collab-empty': 'empty', 'collab-more': 'more' }[state];
       if (openTpl) { TS.mode = openTpl; setTimeout(() => { if (root.isConnected) P.openSheet('actpl'); }, 400); }
