@@ -20,7 +20,7 @@
     'order-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/orderinfo/orderinfo。对照 ready / scroll：免费已完成路线，本次路线已结束' },
     'refund': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：取消确认为 danger-actions 弹窗，无退款表单页' },
     'ticket-wallet': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/signup/index。对照 ready / flipped：圣诞颂歌已通关，背面只有标题' },
-    'coupon-wallet': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon-wallet/index' },
+    'coupon-wallet': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon-wallet/index。对照 coupon-wallet__empty.jpg：大标题、胶囊筛选、空插画' },
     'coupon-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon-qr/index' },
     'participation-list': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/mycanyu/mycanyu。对照 mycanyu__ready.jpg：三条已完成；点卡打开参与详情' },
     'participation-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/mycanyuinfo/mycanyuinfo。对照 mycanyuinfo__detail.jpg：圣诞颂歌已完成' },

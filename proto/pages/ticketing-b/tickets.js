@@ -157,7 +157,15 @@
   B.act('copy', (el) => B.copy(el.dataset.text, el.dataset.label || '已复制'));
 
   /* ======================= 优惠券包 coupon-wallet ======================= */
+  if (typeof document !== 'undefined' && !document.getElementById('xm-cw')) {
+    const st = document.createElement('style');
+    st.id = 'xm-cw';
+    st.textContent = `.cw-tabs{display:flex;gap:4px;padding:2px 16px 8px}.cw-tabs button{flex:1;min-height:32px;border:0;border-radius:100px;background:transparent;color:#A1A1A6;font:500 13px/1 var(--sys);cursor:pointer}.cw-tabs button.sel{background:#F8F8F8;color:#0A0A0A;font-weight:600}`;
+    document.head.appendChild(st);
+  }
   const CW = { tab: 0 };
+  const CW_TABS = ['全部', '待使用', '已使用', '已过期'];
+  const cwTabs = (sel) => `<div class="cw-tabs" data-seg role="tablist">${CW_TABS.map((t, i) => `<button type="button" role="tab" class="${i === sel ? 'sel' : ''}" data-p="${i}">${esc(t)}</button>`).join('')}</div>`;
   const tabMatch = (c, tab) => tab === 0 || (tab === 1 && c.status === 0) || (tab === 2 && c.status === 1) || (tab === 3 && (c.status === 2 || c.status === 3));
   function couponCard(c) {
     const usable = c.status === 0;
@@ -174,20 +182,26 @@
   P.page({
     id: 'coupon-wallet', title: '优惠券', area: '票夹与券', route: '/subpackageMember/coupon-wallet/index',
     states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
-    large: false,
     nav: { title: '优惠券' },
     render: ({ state }) => {
-      const tabs = ui.seg(['全部', '待使用', '已使用', '已过期'], state === 'normal' ? CW.tab : 0);
+      const tabs = cwTabs(state === 'normal' ? CW.tab : 0);
       if (state === 'signed-out') return tabs + ui.signedOut({ title: '登录后查看我的优惠券', detail: ' ' });
       if (state === 'no-permission') return tabs + ui.noPermission({ title: '当前身份不能查看这些优惠券', detail: ' ', action: { label: '重试', on: { busy: '', 'busy-then': { state: 'normal' } } } });
       if (state === 'loading') return tabs + ui.skeleton('cards');
       if (state === 'error') return tabs + ui.error({ title: '优惠券暂时没能打开', detail: ' ', label: '重试' });
-      if (state === 'empty') return tabs + ui.empty({ icon: 'gift', title: '这里还没有优惠券' });
+      if (state === 'empty') return tabs + ui.artEmpty({ title: '这里还没有优惠券', fill: true, lg: true });
       return `${tabs}<div style="height:8px"></div><div data-cplist>${B.coupons.map(couponCard).join('')}</div>
-        <div data-cpempty hidden>${ui.empty({ icon: 'gift', title: '当前筛选暂无优惠券' })}</div>`;
+        <div data-cpempty hidden>${ui.artEmpty({ title: '当前筛选暂无优惠券', fill: true, lg: true })}</div>`;
     },
     bind: (root, ctx) => {
       B.act('cw-map', () => P.toast('正在打开地图'));
+      if (ctx.state === 'empty') {
+        const title = root.querySelector('.cy-empty-title');
+        root.querySelectorAll('[data-seg] button').forEach((b) => b.addEventListener('click', () => {
+          if (title) title.textContent = Number(b.dataset.p) === 0 ? '这里还没有优惠券' : '当前筛选暂无优惠券';
+        }));
+        return;
+      }
       if (ctx.state !== 'normal') return;
       const apply = (tab) => {
         CW.tab = tab; let n = 0;
