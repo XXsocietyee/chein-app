@@ -9,7 +9,7 @@
     'game-import': { kind: 'new', status: 'approved', date: '12-17', note: '导入游戏：表单 + 上传方式弹层' },
     'my-templates': { kind: 'new', status: 'approved', date: '12-17', note: '我的模板：我发布的 / 收藏 / 导入的' },
     // waiting for review
-    'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '自创设计，将按小程序 活动运营(event-ops) 重做' },
+    'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '按小程序还原：topic-detail 导演台' },
     'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '俱乐部按身份区分：访客 / 成员 / 管理员 / 主理人（含各阶段）' },
     'published-coupons': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon/coupon。对照 subpackageMember-coupon__denied.jpg、__loading__sim.jpg' },
     'official-inbox': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/activity/official-inbox/index。对照 activity-official-inbox__empty.jpg' },
