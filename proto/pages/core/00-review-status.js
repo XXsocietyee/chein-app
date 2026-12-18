@@ -38,6 +38,8 @@
     'publish-template': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/template-intro/index' },
     'template-editor': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/temp/index 登录与加载失败文案；编辑器正文未逐行对完' },
     'publish-activity': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/activity/index。对照 denied、login、checking、form、content、tickets' },
+    'publish-topic': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/fabu/index。对照 publish-fabu__new.jpg：浅底、已存本机、9 项未填、空章节无按钮' },
+    'publish-map': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/fabu/index?view=map。对照 publish-fabu__map.jpg：空白浅色地图，无搜索无图钉' },
     'my-projects': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageA/pages/myproject/index。对照 subpackageA-myproject__ready.jpg、__topic__scroll1.jpg、__template.jpg、__activity.jpg' },
     'play-session': { kind: 'redesign', status: 'pending', date: '12-17', note: '游戏内导航：在地图弹窗里逐向导航，故事线自动打开' },
     'orienteering': { kind: 'redesign', status: 'pending', date: '12-17', note: '城市定向：地图弹窗内导航' },
