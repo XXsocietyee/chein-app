@@ -85,7 +85,7 @@
       <div class="bp-sh-prev" data-bp-prev>${BP.card(s.ratio, s.title, s.sub, s.art)}</div>
       <div class="bp-sh-seg" role="radiogroup" aria-label="图片比例">${[['916', '9:16 · 快拍'], ['34', '3:4 · 帖子']].map(([k, t]) => `<button role="radio" aria-checked="${s.ratio === k}" class="${s.ratio === k ? 'on' : ''}" data-bp-ratio="${k}">${t}</button>`).join('')}</div>
       <div class="bp-sh-apps">${apps.map(([n, c, ic]) => `<button${at({ toast: n === '更多' ? '已打开系统分享' : '已打开' + n })}><span style="background:${c}">${P.icon(ic, 22)}</span><small>${esc(n)}</small></button>`).join('')}</div>
-      <div class="group bp-sh-acts"><button class="cell"${at({ toast: '已保存到相册' })}><div class="tx"><b>存储图像</b></div>${P.icon('down', 18)}</button><button class="cell"${at({ toast: '已复制链接' })}><div class="tx"><b>拷贝链接</b></div>${P.icon('share', 18)}</button></div>
+      <div class="group bp-sh-acts"><div role="button" class="cell"${at({ toast: '已保存到相册' })}><div class="tx"><b>存储图像</b></div>${P.icon('down', 18)}</div><div role="button" class="cell"${at({ toast: '已复制链接' })}><div class="tx"><b>拷贝链接</b></div>${P.icon('share', 18)}</div></div>
       <p class="bp-sh-note">图片不显示起点和终点附近 150 米。</p>` };
   };
   document.addEventListener('click', (e) => {
@@ -103,7 +103,7 @@
       <div class="group"><div class="cell"><div class="tx"><b>分享我的足迹</b><span>同组成员能看到你这周去过的站点和照片</span></div><button class="toggle${BP.consentOn ? ' on' : ''}" data-bp-consent aria-label="分享我的足迹"></button></div></div>
       <p class="bp-p">只显示站点和你选的照片，不显示实时位置，也不显示起点和终点附近 150 米。随时可以关掉。</p>
       ${BP.region() === 'cn' ? '<p class="bp-p dim">依据《个人信息保护法》，行踪轨迹属于敏感个人信息，这里需要你单独同意。</p>' : ''}
-      <div class="group"><button class="cell destructive"${at({ dialog: { title: '删除我的位置记录？', msg: '会删除你所有的行走轨迹和足迹记录，已盖的印章会保留。删除后不能恢复。', ok: '删除', cancel: '取消', danger: true, alert: true, then: { toast: '位置记录已删除' } } })}><div class="tx"><b>删除我的位置记录</b></div></button></div>
+      <div class="group"><div role="button" class="cell destructive"${at({ dialog: { title: '删除我的位置记录？', msg: '会删除你所有的行走轨迹和足迹记录，已盖的印章会保留。删除后不能恢复。', ok: '删除', cancel: '取消', danger: true, alert: true, then: { toast: '位置记录已删除' } } })}><div class="tx"><b>删除我的位置记录</b></div></div></div>
     </div>` });
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-bp-consent]'); if (!t) return;
