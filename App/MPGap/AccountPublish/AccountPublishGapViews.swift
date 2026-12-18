@@ -254,9 +254,9 @@ public struct TeamDetailGapApplicantsSection: View {
             }
             .accessibilityAddTraits(.isHeader)
         }
-        .confirmationDialog(Text("fixr8.team.applicants.rejectTitle \(rejecting?.nickname ?? "")"),
+        .alert(Text("fixr8.team.applicants.rejectTitle \(rejecting?.nickname ?? "")"),
                             isPresented: Binding(get: { rejecting != nil }, set: { if !$0 { rejecting = nil } }),
-                            titleVisibility: .visible, presenting: rejecting) { item in
+                            presenting: rejecting) { item in
             Button("fixr8.team.applicants.rejectConfirm", role: .destructive) { handle(item, approved: false) }
             Button("common.cancel", role: .cancel) { rejecting = nil }
         } message: { _ in
