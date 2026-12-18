@@ -82,16 +82,14 @@ import PhotosUI
             },
             onSecondary: { purpose = false }
         )
-        .cySheet(isPresented: $showing) {
-            // Full-height camera sheet: grabber + the 48 pt glass ✕ (std-refs §1, the only chrome allowed here).
+        .cyFullScreenCover(isPresented: $showing) {
+            // Full-screen camera cover: the 48 pt glass ✕ (std-refs §1, the only chrome allowed here).
             ZStack(alignment: .topTrailing) {
                 PlayKitCameraOverlaySurface(overlay: overlay).ignoresSafeArea()
                 CYCircleButton.close { showing = false }
                     .padding(CYDS.Space.pageX)
             }
             .privacySensitive()
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
             .preferredColorScheme(.dark)
         }
         .onAppear {

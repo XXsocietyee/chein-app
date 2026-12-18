@@ -52,10 +52,10 @@ import simd
                 purpose = false
             }
         )
-        .cySheet(item: $prepared) { item in
+        .cyFullScreenCover(item: $prepared) { item in
             PlayKitSpatialSurfaceHost(prepared: item, reduceMotion: reduceMotion, close: { prepared = nil }, fallback: {
                 prepared = nil; failedThisVisit = true; issue = .deviceUnavailable
-            }).presentationDetents([.large]).presentationDragIndicator(.visible).privacySensitive()
+            }).privacySensitive()
         }
         .onChange(of: identity) { _, _ in cancel(); failedThisVisit = false; issue = nil }
         .onChange(of: active) { _, value in if !value { cancel() } }
