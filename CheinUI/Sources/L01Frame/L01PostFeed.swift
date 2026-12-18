@@ -190,7 +190,8 @@ struct PostFeedPage: View {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
                 } else {
                     if shown == "refreshing" { refreshDot }
-                    if shown == "normal" || shown == "refreshing" { storeCard }
+                    // The pass entry is not the feed. Keep it when the list fails or is empty.
+                    if shown == "normal" || shown == "refreshing" || shown == "error" || shown == "empty" { storeCard }
                     L01FeedComposeRow()
                         .padding(.top, CheinRadius.xs)
                     if shown == "loading" {

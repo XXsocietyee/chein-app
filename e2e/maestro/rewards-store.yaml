@@ -18,12 +18,12 @@ tags:
 - runFlow: subflows/dismiss-consent.yaml
 - tapOn:
     id: "tab.posts"
+# The pass card sits under the title. Do not require it to be centered.
 - scrollUntilVisible:
     element:
       id: "posts.pass"
     direction: DOWN
     timeout: 20000
-    centerElement: true
 - assertVisible: "通行证暂未开放"
 - tapOn:
     id: "posts.pass"
