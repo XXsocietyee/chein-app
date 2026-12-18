@@ -85,10 +85,11 @@ final class TemplateScanARTests: XCTestCase {
 }
 
 final class TemplateScanMediaUploaderTests: XCTestCase {
-    private let uploader = TemplateScanMediaUploader(baseURL: URL(string: "https://test.example.com/")!, token: { "Bearer abc.def.ghi" })
+    private let uploader = TemplateScanMediaUploader(baseURL: URL(string: "https://test.example.com/")!)
+    private let token = "Bearer abc.def.ghi"
 
     func testModelUploadUsesTheDocumentChannel() throws {
-        let request = try uploader.uploadRequest(Data([0x67, 0x6C, 0x54, 0x46]), kind: .model(fileName: "cat.glb"), boundary: "B")
+        let request = try uploader.uploadRequest(Data([0x67, 0x6C, 0x54, 0x46]), kind: .model(fileName: "cat.glb"), token: token, boundary: "B")
         XCTAssertEqual(request.url?.absoluteString, "https://test.example.com/api/common/uploadOSS")
         XCTAssertEqual(request.httpMethod, "POST")
         let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
@@ -99,10 +100,10 @@ final class TemplateScanMediaUploaderTests: XCTestCase {
     }
 
     func testOversizeAndWrongTypeNeverLeave() {
-        XCTAssertThrowsError(try uploader.uploadRequest(Data(count: 10 * 1024 * 1024 + 1), kind: .model(fileName: "cat.glb"))) {
+        XCTAssertThrowsError(try uploader.uploadRequest(Data(count: 10 * 1024 * 1024 + 1), kind: .model(fileName: "cat.glb"), token: token)) {
             XCTAssertEqual($0 as? TemplateScanMediaUploader.Failure, .oversize)
         }
-        XCTAssertThrowsError(try uploader.uploadRequest(Data([1]), kind: .model(fileName: "cat.obj"))) {
+        XCTAssertThrowsError(try uploader.uploadRequest(Data([1]), kind: .model(fileName: "cat.obj"), token: token)) {
             XCTAssertEqual($0 as? TemplateScanMediaUploader.Failure, .wrongType)
         }
     }
@@ -123,9 +124,10 @@ final class TemplateScanMediaUploaderTests: XCTestCase {
     }
 
     func testStatusRequests() throws {
-        XCTAssertEqual(try uploader.statusRequest(assetID: "42").url?.absoluteString, "https://test.example.com/api/media/asset/42")
-        let retry = try uploader.statusRequest(assetID: "42", retry: true)
+        XCTAssertEqual(try uploader.statusRequest(assetID: "42", token: token).url?.absoluteString, "https://test.example.com/api/media/asset/42")
+        let retry = try uploader.statusRequest(assetID: "42", retry: true, token: token)
         XCTAssertEqual(retry.httpMethod, "POST"); XCTAssertEqual(retry.url?.path, "/api/media/asset/42/retry")
-        XCTAssertThrowsError(try uploader.statusRequest(assetID: "../1"))
+        XCTAssertThrowsError(try uploader.statusRequest(assetID: "../1", token: token))
+        XCTAssertThrowsError(try uploader.statusRequest(assetID: "42", token: nil))
     }
 }

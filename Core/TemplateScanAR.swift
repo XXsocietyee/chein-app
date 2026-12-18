@@ -117,14 +117,11 @@ public struct TemplateScanMediaUploader: Sendable {
     public static func assetPath(_ id: String) -> String { "api/media/asset/" + id }
 
     public let baseURL: URL
-    public let token: @Sendable () -> String?
 
-    public init(baseURL: URL, token: @escaping @Sendable () -> String?) {
-        self.baseURL = baseURL; self.token = token
-    }
+    public init(baseURL: URL) { self.baseURL = baseURL }
 
-    public func uploadRequest(_ data: Data, kind: Kind, boundary: String = "scan-media-" + UUID().uuidString) throws -> URLRequest {
-        guard let auth = token(), AuthRequestBuilder.isValidToken(auth) else { throw Failure.notSignedIn }
+    public func uploadRequest(_ data: Data, kind: Kind, token: String?, boundary: String = "scan-media-" + UUID().uuidString) throws -> URLRequest {
+        guard let auth = token, AuthRequestBuilder.isValidToken(auth) else { throw Failure.notSignedIn }
         guard data.count <= TemplateScanAR.maximumUploadBytes else { throw Failure.oversize }
         var fields: [(String, String)] = []
         let fileName: String, contentType: String
@@ -153,8 +150,8 @@ public struct TemplateScanMediaUploader: Sendable {
         return request
     }
 
-    public func statusRequest(assetID: String, retry: Bool = false) throws -> URLRequest {
-        guard let auth = token(), AuthRequestBuilder.isValidToken(auth) else { throw Failure.notSignedIn }
+    public func statusRequest(assetID: String, retry: Bool = false, token: String?) throws -> URLRequest {
+        guard let auth = token, AuthRequestBuilder.isValidToken(auth) else { throw Failure.notSignedIn }
         guard Self.isAssetID(assetID) else { throw Failure.unknown }
         var request = URLRequest(url: baseURL.appendingPathComponent(Self.assetPath(assetID) + (retry ? "/retry" : "")))
         request.httpMethod = retry ? "POST" : "GET"; request.httpShouldHandleCookies = false; request.timeoutInterval = 30
