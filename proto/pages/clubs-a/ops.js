@@ -108,60 +108,114 @@
     },
   });
 
-  /* =============================== 角色与权限 =============================== */
+  /* =============================== 角色与权限 ===============================
+     pages/club/roles: theme-merchant. 当前委派, then 分配固定角色. */
+  const rpx = (r) => Math.round(r * 402 / 750);
+  const rlCss = document.createElement('style');
+  rlCss.textContent = `
+.screen[data-page="club-roles"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-roles"]>.amb{display:none}
+.screen[data-page="club-roles"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-roles"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-roles"]>.nav::before,.screen[data-page="club-roles"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-roles"].scrolled>.nav::after{display:none!important}
+.phone:has(#stack>.screen:last-child[data-page="club-roles"]) .status{color:#000}
+.screen[data-page="club-roles"] .lt{margin:${rpx(48)}px ${rpx(32)}px ${rpx(16)}px;color:#000;font:${rpx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0}
+.screen[data-page="club-roles"] .subtitle{margin:-${rpx(8)}px ${rpx(32)}px ${rpx(16)}px;color:#404040;font-size:${rpx(28)}px}
+.screen[data-page="club-roles"] .rl-sec{margin:${rpx(40)}px ${rpx(32)}px 0}
+.screen[data-page="club-roles"] .rl-sec:first-of-type{margin-top:0}
+.screen[data-page="club-roles"] .rl-sec>b{display:block;font-size:${rpx(28)}px;font-weight:700}
+.screen[data-page="club-roles"] .rl-card{margin-top:${rpx(32)}px;padding:0 ${rpx(28)}px;border-radius:${rpx(32)}px;background:#fff}
+.screen[data-page="club-roles"] .rl-row{display:flex;align-items:center;gap:${rpx(20)}px;padding:${rpx(26)}px 0}
+.screen[data-page="club-roles"] .rl-row+.rl-row{border-top:1px solid #E8E8E8}
+.screen[data-page="club-roles"] .rl-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:${rpx(8)}px}
+.screen[data-page="club-roles"] .rl-row>b,.screen[data-page="club-roles"] .rl-tx b{font-size:${rpx(28)}px;font-weight:400;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.screen[data-page="club-roles"] .rl-tx span{font-size:${rpx(22)}px;line-height:1.5;color:#6B6B6B}
+.screen[data-page="club-roles"] .rl-val{flex:none;font-size:${rpx(24)}px;color:#000}
+.screen[data-page="club-roles"] .rl-pick{flex:none;margin-left:auto;font-size:${rpx(24)}px;color:#404040}
+.screen[data-page="club-roles"] .rl-chev{flex:none;margin-left:${rpx(8)}px;color:#404040}
+.screen[data-page="club-roles"] .rl-revoke{border:0;background:transparent;padding:0;color:#D0323B;font:inherit;cursor:pointer}
+.screen[data-page="club-roles"] .rl-cta{margin-top:${rpx(32)}px}
+.screen[data-page="club-roles"] .rl-cta .rl-off{opacity:.45}
+.screen[data-page="club-roles"] .btn.primary{background:#000;color:#fff}
+.screen[data-page="club-roles"] .rl-sk{padding:${rpx(24)}px ${rpx(32)}px}
+.screen[data-page="club-roles"] .rl-sk i{display:block;height:${rpx(28)}px;margin:${rpx(28)}px 0;border-radius:${rpx(16)}px;background:#ECEFF3}
+.screen[data-page="club-roles"] .state-box,.screen[data-page="club-roles"] .state-box b{color:#000}
+.screen[data-page="club-roles"] .state-box p{color:#404040}
+.screen[data-page="club-roles"] .rl-row[data-phone]{display:none}
+.screen[data-page="club-roles"] .rl-row[data-phone].on{display:flex}
+`;
+  document.head.appendChild(rlCss);
   const ROLES_CLUB = [['CLUB_CO_OWNER', '联合主理人', '可维护俱乐部资料、成员与活动；不能分配角色'], ['CLUB_OPERATOR', '俱乐部运营', '可管理内容、入会审核与成员通知；活动与现场权限按场次单独委派']];
   const ROLES_EVENT = [['EVENT_LEAD', '活动领队', '仅负责当前场次的现场执行与核销'], ['EVENT_CHECKIN', '活动核销员', '仅负责当前场次核销，不获得成员或财务权限']];
+  const roleSummary = (name) => { const row = ROLES_CLUB.concat(ROLES_EVENT).find((r) => r[1] === name); return row ? row[2] : ''; };
   P.page({
     id: 'club-roles', title: '角色与权限', area: '俱乐部', route: '/pages/club/roles/index',
-    states: ['normal', 'event-scope', 'empty', 'loading', 'error', 'offline', 'no-permission', 'expired'],
-    
-    nav: { title: '' },
-    render: ({ state, params }) => {
+    states: ['normal', 'event-scope', 'empty', 'loading', 'error', 'network-error', 'no-permission', 'missing'],
+    nav: { title: '', left: `<button class="glass-btn plain" aria-label="返回" data-back>${P.icon('back', 21)}</button>` },
+    large: false,
+    render: ({ state }) => {
       const ev = state === 'event-scope';
       const head = A.pageTitle('角色与权限', ev ? '外滩夜行档案 · 12月12日 19:30 场' : '');
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'expired') return head + box('warn', '链接已失效', '', '<button class="btn primary" data-back>返回</button>');
-      if (state === 'no-permission') return head + box('lock', '当前身份不能管理角色', '', '<button class="btn primary" data-back>返回</button>');
-      if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重试', label: '重新加载' });
-      if (state === 'error') return head + ui.error({ title: '角色管理暂时不可用', detail: '服务暂时不可用', label: '重新加载' });
-      if (state === 'empty') return head + ui.empty({ icon: 'people', title: '暂无成员', detail: '有成员加入后才能分配角色', action: { label: '邀请成员', on: { sheet: 'share' } } });
-      const pre = params && params.member ? params.member : '';
-      const assigned = ev ? [['Kiki', '活动领队']] : [['老周', '俱乐部运营'], ['小满', '联合主理人']];
-      return `${head}<div class="group-title" style="margin-top:6px">当前委派</div><div class="group" data-assigned>
-          <div class="cell" style="cursor:default"><img class="avatar" src="assets/avatar.jpg" width="32" height="32" alt=""><div class="tx"><b>阿柚</b><span>主理人</span></div></div>
-          ${assigned.map(([n, r]) => assignRow(n, r)).join('')}</div>
-        <div class="group-title">分配固定角色</div><div class="group">
-          <div class="cell" data-ca="pick-member" aria-label="选择成员"><div class="tx"><b>选择成员</b></div><span class="val" data-sel="member">${esc(pre || '未选择')}</span>${chev()}</div>
-          <div class="cell" data-ca="pick-role" aria-label="选择角色"><div class="tx"><b>角色</b><span data-sel="summary"></span></div><span class="val" data-sel="role">未选择</span>${chev()}</div>
-          <div class="cell" data-phone hidden style="cursor:default"><div class="tx"><b>可见客户手机号</b><span>仅对活动核销员生效，默认关闭</span></div><button class="toggle" data-toggle aria-label="可见客户手机号"></button></div></div>
-        <div class="group-foot">${ev ? '场次角色只在本场有效，结束后自动收回。' : '活动与现场权限按场次单独委派：在「项目 › 场次工具」里分配。'}</div>
-        <div class="pad" style="margin-top:18px"><button class="btn primary" data-ca="assign">分配</button></div>`;
+      if (state === 'loading') return head + `<div class="rl-sk" role="status" aria-label="正在加载">${'<i></i>'.repeat(4)}</div>`;
+      if (state === 'missing') return head + ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'no-permission') return head + ui.empty({ icon: 'lock', title: '当前身份不能管理角色', action: { label: '返回', on: { back: '' } } });
+      if (state === 'network-error') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
+      if (state === 'error') return head + ui.error({ title: '角色管理暂时不可用', detail: '角色权限暂时不可用', label: '重新加载' });
+      if (state === 'empty') return head + ui.empty({ icon: 'people', title: '暂无成员' });
+      const assigned = ev ? [['Kiki', '活动领队', '']] : [['老周', '俱乐部运营', ''], ['小满', '联合主理人', ' · 至 12-31']];
+      const pick = (title, key, label) => `<div class="rl-row" data-ca="${key}" role="button" tabindex="0" aria-label="${label}"><b>${title}</b><span class="rl-pick" data-sel="${key === 'pick-member' ? 'member' : 'role'}">未选择</span><span class="rl-chev">${I('chev', rpx(28))}</span></div>`;
+      return `${head}<div class="rl-sec"><b>当前委派</b><div class="rl-card" data-assigned>
+          <div class="rl-row"><div class="rl-tx"><b>阿柚</b></div><span class="rl-val">主理人</span></div>
+          ${assigned.map(([n, r, exp]) => assignRow(n, r, false, exp)).join('')}</div></div>
+        <div class="rl-sec"><b>分配固定角色</b><div class="rl-card">
+          ${pick('选择成员', 'pick-member', '选择成员')}
+          ${pick('角色', 'pick-role', '选择角色')}
+          <div class="rl-row" data-phone data-on="0" data-ca="phone" role="switch" aria-checked="false" aria-label="可见客户手机号"><b>可见客户手机号</b><span class="rl-pick" data-sel="phone">否</span><span class="rl-chev">${I('chev', rpx(28))}</span></div>
+        </div><div class="rl-cta"><button class="btn primary rl-off" data-ca="assign">分配</button></div></div>`;
     },
     bind: (root, ctx) => {
       const ev = ctx.state === 'event-scope';
       const roles = ev ? ROLES_EVENT : ROLES_CLUB;
-      const sel = { member: (ctx.params && ctx.params.member) || '', role: '' };
-      const set = (k, v) => { sel[k] = v; const e = root.querySelector(`[data-sel="${k}"]`); if (e) e.textContent = v || '未选择'; };
+      const sel = { member: '', role: '', code: '' };
+      const set = (k, v) => { sel[k] = v; const e = root.querySelector(`[data-sel="${k}"]`); if (e) e.textContent = v || '未选择'; const btn = root.querySelector('[data-ca="assign"]'); if (btn) btn.classList.toggle('rl-off', !(sel.member && sel.role)); };
+      const mark = (on) => on ? '已选' : '选择';
       A.mount(root, null, {}, () => '', {
-        'pick-member': () => A.openSheet(`<h4>选择成员</h4><div class="searchf" style="margin-bottom:10px">${I('search', 15)}<input data-casf="q" placeholder="搜索成员" aria-label="搜索成员"></div><div class="group">${A.members.filter((m) => m.role !== 'owner').map((m) => `<div class="cell" data-cas="m" data-n="${esc(m.name)}" aria-label="选择成员 ${esc(m.name)}"><img class="avatar" src="${m.avatar}" width="32" height="32" alt=""><div class="tx"><b>${esc(m.name)}</b><span>${esc(m.join)}</span></div>${sel.member === m.name ? I('check', 18) : ''}</div>`).join('')}</div><div style="height:12px"></div>`, {
+        'pick-member': () => A.openSheet(`<h4>选择成员</h4><div class="group">${A.members.filter((m) => m.role !== 'owner').map((m) => `<div class="cell" data-cas="m" data-n="${esc(m.name)}" aria-label="选择成员 ${esc(m.name)}"><div class="tx"><b>${esc(m.name)}</b></div><span>${mark(sel.member === m.name)}</span></div>`).join('')}</div>`, {
           m: (b) => { set('member', b.dataset.n); P.closeOverlays(); },
-          input: (t) => document.querySelectorAll('#sheet [data-cas="m"]').forEach((r) => { r.hidden = !!t.value && !r.dataset.n.includes(t.value); }),
         }),
-        'pick-role': () => A.openSheet(`<h4>选择角色</h4><div class="group">${roles.map(([k, n, s]) => `<div class="cell" data-cas="r" data-k="${k}" data-n="${n}" aria-label="选择角色 ${n}"><div class="tx"><b>${n}</b><span style="white-space:normal">${s}</span></div>${sel.role === n ? I('check', 18) : ''}</div>`).join('')}</div><div style="height:12px"></div>`, {
-          r: (b) => { set('role', b.dataset.n); root.querySelector('[data-sel="summary"]').textContent = roles.find((r) => r[1] === b.dataset.n)[2]; const ph = root.querySelector('[data-phone]'); ph.hidden = b.dataset.k !== 'EVENT_CHECKIN'; ph.querySelector('.toggle').classList.remove('on'); P.closeOverlays(); },
+        'pick-role': () => A.openSheet(`<h4>选择角色</h4><div class="group">${roles.map(([k, n, s]) => `<div class="cell" data-cas="r" data-k="${k}" data-n="${n}" aria-label="选择角色 ${n}"><div class="tx"><b>${n}</b><span style="white-space:normal">${s}</span></div><span>${mark(sel.role === n)}</span></div>`).join('')}</div>`, {
+          r: (b) => {
+            set('role', b.dataset.n); sel.code = b.dataset.k;
+            const ph = root.querySelector('[data-phone]');
+            ph.classList.toggle('on', b.dataset.k === 'EVENT_CHECKIN');
+            ph.dataset.on = '0'; ph.setAttribute('aria-checked', 'false');
+            ph.querySelector('[data-sel="phone"]').textContent = '否';
+            P.closeOverlays();
+          },
         }),
-        assign: (el) => {
-          if (!sel.member) { P.toast('先选择成员'); return; }
-          if (!sel.role) { P.toast('先选择角色'); return; }
-          A.busy(el, 800, () => { root.querySelector('[data-assigned]').insertAdjacentHTML('beforeend', assignRow(sel.member, sel.role, true)); P.toast('已分配：' + sel.member + ' · ' + sel.role); set('member', ''); set('role', ''); root.querySelector('[data-sel="summary"]').textContent = ''; root.querySelector('[data-phone]').hidden = true; });
+        phone: (el) => {
+          const on = el.dataset.on !== '1';
+          el.dataset.on = on ? '1' : '0';
+          el.setAttribute('aria-checked', on ? 'true' : 'false');
+          el.querySelector('[data-sel="phone"]').textContent = on ? '是' : '否';
         },
-        revoke: (el) => A.confirm({ title: '撤销「' + el.dataset.r + '」？', msg: '撤销后对方立即失去这个范围内的权限。', ok: '撤销角色', danger: true }, () => { const row = el.closest('.cell'); row.classList.add('clubs-a-leaving'); setTimeout(() => row.remove(), 400); P.toast('角色已撤销'); }),
+        assign: (el) => {
+          if (!sel.member) { P.toast('先选择一位成员'); return; }
+          if (!sel.role) { P.toast('先选择一个角色'); return; }
+          A.busy(el, 800, () => {
+            root.querySelector('[data-assigned]').insertAdjacentHTML('beforeend', assignRow(sel.member, sel.role, true, ''));
+            P.toast('角色已分配');
+            set('member', ''); set('role', ''); sel.code = '';
+            const ph = root.querySelector('[data-phone]'); ph.classList.remove('on'); ph.dataset.on = '0';
+          });
+        },
+        revoke: (el) => A.confirm({ title: '撤销「' + el.dataset.r + '」？', msg: '撤销后对方立即失去这个范围内的权限。', ok: '撤销角色', danger: true }, () => { const row = el.closest('.rl-row'); row.classList.add('clubs-a-leaving'); setTimeout(() => row.remove(), 400); P.toast('角色已撤销'); }),
       });
     },
   });
-  function assignRow(n, r, fresh) {
-    const m = A.members.find((x) => x.name === n) || A.members[5];
-    return `<div class="cell${fresh ? ' clubs-a-insert' : ''}" style="cursor:default"><img class="avatar" src="${m.avatar}" width="32" height="32" alt=""><div class="tx"><b>${esc(n)}</b><span>${esc(r)}</span></div><button class="clubs-a-mini red" data-ca="revoke" data-n="${esc(n)}" data-r="${esc(r)}" aria-label="撤销 ${esc(n)} 的 ${esc(r)}">撤销</button></div>`;
+  function assignRow(n, r, fresh, exp) {
+    return `<div class="rl-row${fresh ? ' clubs-a-insert' : ''}"><div class="rl-tx"><b>${esc(n)}</b><span>${esc(roleSummary(r))}${esc(exp || '')} · <button type="button" class="rl-revoke" data-ca="revoke" data-n="${esc(n)}" data-r="${esc(r)}" aria-label="撤销 ${esc(n)} 的 ${esc(r)}">撤销</button></span></div><span class="rl-val">${esc(r)}</span></div>`;
   }
 
   /* =============================== 团核销码 =============================== */
