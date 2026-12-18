@@ -246,25 +246,30 @@
   /* ======================= roam-record (/subpackageRoam/session) ======================= */
   RJ.page({
     id: 'roam-record', title: '本次漫游', route: '/subpackageRoam/session/index',
-    states: ['normal', 'loading', 'error', 'missing-param', 'shared-loading', 'gone', 'share-open-error', 'share-drawing', 'share-no-track', 'share-private', 'share-nolink', 'share-fail', 'share-unmade', 'share-denied'],
+    states: ['normal', 'loading', 'error', 'missing-param', 'shared-loading', 'gone', 'no-track', 'server-fact', 'no-places', 'no-rewards', 'share-open-error', 'share-drawing', 'share-no-track', 'share-private', 'share-nolink', 'share-fail', 'share-unmade', 'share-denied'],
     refs: { 'missing-param': 'B09-session-notfound' },
     render: ({ state, params }) => {
       const s = RJ.sessions.find((x) => x.ts === params.ts) || RJ.sessions[0];
-      const head = RJ.lt('本次漫游', state === 'normal' ? s.dateFull + ' · ' + s.start : '');
+      const head = RJ.lt('本次漫游');
       if (state === 'loading') return head + `<div class="pad small muted" role="status">正在读取本次漫游</div><div class="pad gap12" style="margin-top:12px">${'<div class="sk" style="height:48px"></div>'.repeat(3)}</div>`;
       if (state === 'shared-loading') return head + `<div class="pad small muted" role="status">正在打开朋友分享的足迹</div>` + ui.skeleton('detail');
       if (state === 'error') return head + RJ.err('这次漫游无法打开');
       if (state === 'share-open-error') return head + RJ.err('这条足迹无法打开');
       if (state === 'missing-param') return head + RJ.empty('找不到这次漫游', '', '返回漫游历史', { back: '' }, 'route');
       if (state === 'gone') return head + RJ.empty('这条足迹已不再公开', '', '去漫游看看', { tab: 'roam' }, 'lock');
+      const noRoute = state === 'no-track' || state === 'server-fact';
+      const medals = state === 'no-rewards' ? [] : s.medals;
+      const placeIds = state === 'no-places' ? [] : ['p1', 'p2', 'p3'].slice(0, Math.max(1, s.shops));
+      const mapBlock = noRoute
+        ? `<div class="pad small muted" style="min-height:120px;display:grid;place-items:center;text-align:center">${state === 'server-fact' ? '这台设备没有本次路线；仅显示平台记录的完成统计' : '这次没有记录到连续轨迹'}</div>`
+        : `<div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet' })}</div><div style="padding:12px 0 14px"><div class="§track"><div class="§fill" style="width:100%"></div></div><div class="tiny muted" style="margin:8px 16px 0" data-h="rp">路线回放完成</div></div>`;
       return `${head}
-        <div class="§replay"><div class="§replayhd"><div><div class="tiny faint">本次路线</div><b>${s.dateFull}</b></div><button class="§pill" data-rjact="replay">回放路线 ${I('play', 14)}</button></div>
-          <div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet' })}</div>
-          <div style="padding:12px 0 14px"><div class="§track"><div class="§fill" style="width:100%"></div></div><div class="tiny muted" style="margin:8px 16px 0" data-h="rp">路线回放完成</div></div></div>
-        <div class="§kv" style="margin-top:12px">${[['总距离', s.km + ' km'], ['时长', s.time], ['探店', s.shops + ' 家'], ['到达', P.lang() === 'en' ? `${s.foot} ${s.foot === 1 ? 'place' : 'places'}` : s.foot + ' 处'], ['探索度', s.pct + '%']].map(([k, v]) => `<div class="§kvr"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}</div>
-        <div class="§sech">解锁奖励</div>${s.medals.length ? s.medals.map((m) => `<div class="§rwr" data-push="p3-badge-wall" style="cursor:pointer"><div class="§hex gold §hexl">${I('star', 26)}</div><div><b>${esc(m)}</b><span>成就</span></div></div>`).join('') : '<div class="pad small muted">这次没有解锁新奖励</div>'}
-        <div class="§sech">点亮地点</div>${['p1', 'p2', 'p3'].slice(0, Math.max(1, s.shops)).map((id) => { const p = RJ.poi(id); return `<div class="§rwr" data-push="poi-detail" data-params='{"id":"${id}"}' style="cursor:pointer"><div class="§hex §hexl">${I('pin', 24)}</div><div><b>${esc(p.name)}</b><span>${esc(p.kind)}</span></div></div>`; }).join('')}
-        <div class="pad" style="margin:24px 0 40px"><button class="btn primary" data-sheet="sharecard">分享足迹卡</button></div>`;
+        <div class="§replay"><div class="§replayhd"><div><div class="tiny faint">本次路线</div><b>${s.dateFull}</b></div>${noRoute ? '' : `<button class="§pill" data-rjact="replay">回放路线 ${I('play', 14)}</button>`}</div>
+          ${mapBlock}</div>
+        <div class="§kv" style="margin-top:12px">${[['总距离', s.km + ' km'], ['时长', s.time], ['探店', s.shops + ' 家'], ['到达', s.foot + ' 处'], ['探索度', s.pct + '%']].map(([k, v]) => `<div class="§kvr"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}</div>
+        <div class="§sech">解锁奖励</div>${medals.length ? medals.map((m) => `<div class="§rwr"><div class="§hex gold §hexl">${I('star', 26)}</div><div><b>${esc(m)}</b><span>成就</span></div></div>`).join('') : '<div class="pad small muted">这次没有解锁新奖励</div>'}
+        <div class="§sech">点亮地点</div>${placeIds.length ? placeIds.map((id) => { const p = RJ.poi(id); return `<div class="§rwr"><div class="§hex §hexl">${I('pin', 24)}</div><div><b>${esc(p.name)}</b><span>点亮</span></div></div>`; }).join('') : '<div class="pad small muted">这次没有点亮新地点</div>'}
+        ${state === 'server-fact' ? '' : '<div class="pad" style="margin:24px 0 40px"><button class="btn primary" data-sheet="sharecard">分享足迹卡</button></div>'}`;
     },
     sheets: {
       sharecard: (c) => {
