@@ -105,14 +105,13 @@ import SwiftUI
             CityOrientationStationPhotos(sources: stationPhotos, title: node?.name ?? "")
                 .cySheet(detents: [.large])
         }
-        .cySheet(isPresented: $scanning, onDismiss: {
+        .cyFullScreenCover(isPresented: $scanning, onDismiss: {
             if let code = scannedCode { scannedCode = nil; prepareScan(code) }
         }) {
             NativeQRScanner { code in
                 scannedCode = code
                 scanning = false
             }
-            .cySheet(detents: [.large])
         }
         .confirmationDialog(Text("playx.review"), isPresented: $confirmReview, titleVisibility: .visible) {
             Button("playx.submit") {

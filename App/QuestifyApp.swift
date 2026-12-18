@@ -624,7 +624,7 @@ extension MPParityRoute {
             if session.nativeEntry?.id == owned.id { session.dismissNativeEntry() }
             entry = nil
         }
-        .cySheet(isPresented: $scanning, onDismiss: openScannedPage) {
+        .cyFullScreenCover(isPresented: $scanning, onDismiss: openScannedPage) {
             NativeQRScanner { raw in
                 let router = ScanRouter(links: NativeEntryLinkPolicy(verifiedHTTPSOrigins: AppSession.verifiedLinkOrigins()))
                 switch router.route(raw) {
@@ -636,7 +636,6 @@ extension MPParityRoute {
                 case .unrecognized: invalid = true
                 }
             }
-            .cySheet(detents: [.large])
         }
         .cySheet(item: Binding<NativeEntryPresentation?>(
             get: { entry },

@@ -694,7 +694,7 @@ struct MerchantGameNodeCivilDateField: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button(action: cancel) { MerchantGameNodeCopy.text("merchantGameNode.cancel") }
             } }
-            .cySheet(isPresented: $scanning) {
+            .cyFullScreenCover(isPresented: $scanning) {
                 NativeQRScanner { payload in
                     scanning = false
                     guard session.isCurrent else { return }

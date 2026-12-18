@@ -100,9 +100,8 @@ extension EnvironmentValues {
         .navigationTitle("verification.title").navigationBarTitleDisplayMode(.inline)
         .privacySensitive().scrollDismissesKeyboard(.interactively)
         .task(id: flow.scope) { raw = ""; await flow.activate() }
-        .cySheet(isPresented: $camera) {
+        .cyFullScreenCover(isPresented: $camera) {
             NativeQRScanner { value in raw = ""; Task { await flow.prepare(raw: value) } }
-                .cySheet(detents: [.large])
         }
         .cySheet(item: Binding(get: { flow.review }, set: { if $0 == nil { flow.cancelReview() } })) { review in
             NativeVerificationReviewView(review: review, canConfirm: flow.canConfirm,

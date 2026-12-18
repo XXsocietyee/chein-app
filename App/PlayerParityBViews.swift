@@ -313,9 +313,9 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
                 if let serverNote { Text(verbatim: serverNote).cyText(.meta).foregroundStyle(color) }
                 else if let note { Text(note).cyText(.meta).foregroundStyle(color) }
             }
-            .cySheet(isPresented: $scanning) { Group {
+            .cyFullScreenCover(isPresented: $scanning) { Group {
                 NativeQRScanner { raw in scanning = false; Task { await verify(raw) } }
-            }.cySheet(detents: [.large]) }
+            } }
         }
     }
 
