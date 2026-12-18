@@ -140,94 +140,18 @@
     },
   });
 
-  /* ======================= 入场码全屏 ticket-detail ======================= */
-  function presentTools(bright, land) {
-    return `<div class="ticketing-b-tools">
-      <button class="glass-btn${bright ? ' on' : ''}" data-tb="pr-bright" aria-pressed="${bright}">${I('tb-sun', 17)}调亮</button>
-      <button class="glass-btn${land ? ' on' : ''}" data-tb="pr-rotate" aria-pressed="${land}">${I('tb-rotate', 17)}横屏出示</button>
-      <button class="glass-btn" data-tb="pr-wallet">${I('tb-wallet', 17)}钱包</button></div>`;
-  }
-  /* shared timer: every present screen refreshes its code every N seconds and stops when it leaves */
-  /* the countdown is one whole sentence per language, so it never mixes scripts (AUDIT-2 P1 #21) */
-  function cdText(n) { return P.lang && P.lang() === 'en' ? `QR code refreshes in ${n} s` : `二维码 ${n} 秒后自动刷新`; }
-  function countdown(root, secs, onTick) {
-    let left = secs;
-    const el = root.querySelector('[data-cd]');
-    const tick = () => {
-      if (!B.alive(root)) { clearInterval(h); return; }
-      left -= 1;
-      if (left <= 0) { left = secs; onTick(); }
-      if (el) el.textContent = el.dataset.cdTpl ? cdText(left) : String(left);
-    };
-    const h = setInterval(tick, 1000);
-    if (el) el.textContent = String(left);
-    return () => { left = secs; if (el) el.textContent = String(left); };
-  }
-  B.present = { tools: presentTools, countdown };
-  const PR = { bright: true, land: false, seed: 0 };
-  B.act('pr-bright', (el) => {
-    PR.bright = !PR.bright;
-    const pr = B.top().querySelector('.ticketing-b-present'); if (pr) pr.classList.toggle('bright', PR.bright);
-    el.classList.toggle('on', PR.bright); el.setAttribute('aria-pressed', String(PR.bright));
-    P.toast(PR.bright ? '已调至最高亮度，离开后恢复' : '已恢复原亮度');
-  });
-  B.act('pr-rotate', (el) => {
-    PR.land = !PR.land;
-    const pr = B.top().querySelector('.ticketing-b-present'); if (pr) pr.classList.toggle('land', PR.land);
-    el.classList.toggle('on', PR.land); el.setAttribute('aria-pressed', String(PR.land));
-  });
-  B.act('pr-wallet', () => P.openActionSheet({ title: '添加到钱包后，到场时锁屏也能出示', items: [{ t: '添加到 Apple 钱包', toast: '已添加到 Apple 钱包' }, { t: '保存到相册（截图码不可用）', toast: '动态码截图无效，请现场出示' }] }));
-
-  if (P.stateNames) Object.assign(P.stateNames, { void: '已作废' });
+  /* 小程序没有独立入场码页。出示在票夹翻面（signup）。外链仍推到本 id，进页后换成票夹，返回不会停在空白页。 */
   P.page({
     id: 'ticket-detail', title: '入场码', area: '票夹与券', route: null,
-    states: ['normal', 'loading', 'error', 'offline', 'used', 'expired', 'landscape', 'void', 'signed-out'],
-    nav: (ctx) => ({ title: '入场码', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看订单', push: 'order-detail', params: { id: (B.tickets.find((t) => t.id === ctx.params.id) || B.tickets[0]).order } }, { t: '申请退票', push: 'refund', params: { id: (B.tickets.find((t) => t.id === ctx.params.id) || B.tickets[0]).order } }, { t: '联系客服', sheet: 'cs' }] } } }] }),
-    sheets: { cs: B.csSheet },
-    render: ({ state, params }) => {
-      const t = B.tickets.find((x) => x.id === params.id) || B.tickets[0];
-      const o = B.order(t.order);
-      if (state === 'loading') return `<div class="ticketing-b-present"><div class="sk" style="width:310px;height:430px;border-radius:28px"></div></div>`;
-      if (state === 'used') {
-        return `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>已核销</b><p>12月12日 19:31 · 外滩老码头 入口 A<br>${esc(t.title)} · ${esc(o.ticket)} × ${o.qty}</p></div>
-          <div class="pad gap12"><button class="btn primary"${A({ push: 'play-session', params: { id: t.id, title: t.title } })}>${I('play', 15)}开始游戏</button><button class="btn secondary" data-back>返回票夹</button></div>`;
-      }
-      /* State gaps (account area): the order was refunded or cancelled after the ticket was saved (widget, push, recent page);
-         the session expired while the ticket stayed on screen. */
-      if (state === 'void') {
-        return `<div class="ticketing-b-result"><span class="ring mute">${I('xmark', 36)}</span><b>这张票已作废</b><p>订单已退款或取消，入场码不再有效</p></div>
-          <div class="pad gap12"><button class="btn primary"${A({ push: 'order-detail', params: { id: t.order } })}>查看订单</button></div>`;
-      }
-      if (state === 'signed-out') return ui.signedOut({ title: '入场码暂不可出示', detail: '登录购票的账号后出示入场码' });
-      if (state === 'expired') {
-        return `<div class="ticketing-b-result"><span class="ring mute">${I('clock', 40)}</span><b>这张票已过期</b><p>过期的票不再出现在票夹里，订单记录仍可在「我的订单」查看</p></div>
-          <div class="pad gap12"><button class="btn primary" data-push="activity-list">看看其他场次</button><button class="btn secondary"${A({ push: 'order-detail', params: { id: t.order } })}>查看订单</button></div>`;
-      }
-      if (state === 'landscape') PR.land = true; else if (PR.last === 'landscape') PR.land = false; PR.last = state;
-      const land = PR.land;
-      const qr = state === 'error'
-        ? `<div class="qr dim">${B.qr('x', 210)}<div class="over">出码失败<button data-tb="pr-retry">点此重试</button></div></div>`
-        : `<div class="qr" data-tb="pr-tapqr" role="button" aria-label="点击刷新二维码">${B.qr(t.id + PR.seed, 210)}${state === 'offline' ? '' : '<i class="ticketing-b-scan" aria-hidden="true"></i>'}</div>`;
-      return `${state === 'offline' ? ui.offline() : ''}<div class="ticketing-b-present${PR.bright ? ' bright' : ''}${land ? ' land' : ''}">
-        <div class="ticketing-b-qrcard">
-          <h2>${esc(t.title)}</h2><div class="sub">${esc(t.sub)}</div>
-          ${qr}
-          <div class="cd">${state === 'offline' ? '离线码 · 10 分钟内有效' : state === 'error' ? '二维码未加载' : `<span data-cd data-cd-tpl="1">${cdText(30)}</span>`}${state === 'error' ? '' : `<button data-tb="pr-refresh">${I('tb-refresh', 13)}刷新</button>`}</div>
-          <div class="meta"><span>票种</span><span>${esc(o.ticket)} × ${o.qty}</span><span>有效期</span><span>${esc(t.expiry || '—')}</span><span>订单号</span><span data-tb="copy" data-text="${o.no}" role="button">${o.no.slice(0, 6)}…${o.no.slice(-4)} ${I('tb-copy', 12)}</span></div>
-        </div>
-        ${presentTools(PR.bright, land)}
-        <div class="ticketing-b-note">动态码每 30 秒刷新一次，截图无效。请向工作人员出示，核销后自动跳转。</div>
-        <button class="ticketing-b-dev" data-state="used">模拟：工作人员扫码核销</button>
-      </div>`;
-    },
-    bind: (root, ctx) => {
-      if (ctx.state === 'landscape') PR.land = true;
-      const reset = countdown(root, 30, () => { PR.seed++; const q = root.querySelector('.qr[data-tb]'); if (q) q.innerHTML = B.qr((ctx.params.id || 'w1') + PR.seed, 210) + '<i class="ticketing-b-scan" aria-hidden="true"></i>'; });
-      const refresh = () => { PR.seed++; reset(); const q = root.querySelector('.qr[data-tb]'); if (q) { q.innerHTML = B.qr((ctx.params.id || 'w1') + PR.seed, 210) + '<i class="ticketing-b-scan" aria-hidden="true"></i>'; } P.toast('二维码已刷新'); };
-      B.act('pr-refresh', refresh);
-      B.act('pr-tapqr', refresh);
-      B.act('pr-retry', (el) => { el.textContent = '生成中…'; setTimeout(() => { if (B.alive(root)) P.nav.setState('normal'); }, 700); });
-      if (PR.bright && ctx.state === 'normal' && Date.now() - (PR.told || 0) > 8000) { PR.told = Date.now(); P.toast('已调至最高亮度，离开后恢复'); }
+    states: ['normal'],
+    nav: false,
+    render: () => '',
+    bind: (root) => {
+      setTimeout(() => {
+        if (!B.alive(root) || B.top() !== root) return;
+        P.nav.pop();
+        P.nav.push('ticket-wallet');
+      }, 0);
     },
   });
   B.act('copy', (el) => B.copy(el.dataset.text, el.dataset.label || '已复制'));

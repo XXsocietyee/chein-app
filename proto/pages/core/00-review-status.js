@@ -33,6 +33,7 @@
     'invoice-title-edit': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice-title-edit/index' },
     'invite': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/myinvite/myinvite' },
     'topic-tickets': { kind: 'redesign', status: 'pending', date: '12-17', note: '小程序没有 /pages/topic/tickets/index，不画自创票叠' },
+    'ticket-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '小程序没有独立入场码页，出示在票夹翻面，此页转到票夹' },
     'my-projects': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageA/pages/myproject/index' },
     'play-session': { kind: 'redesign', status: 'pending', date: '12-17', note: '游戏内导航：在地图弹窗里逐向导航，故事线自动打开' },
     'orienteering': { kind: 'redesign', status: 'pending', date: '12-17', note: '城市定向：地图弹窗内导航' },
