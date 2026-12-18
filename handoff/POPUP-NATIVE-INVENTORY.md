@@ -15,7 +15,7 @@ custom sheet overlay, where it has no effect.
 
 ### CheinUI/Sources — 69 sites (migrated on this branch)
 
-Status: 22 migrated, 36 already correct, 11 left for the owner.
+Status: 24 migrated, 34 already correct, 11 left for the owner.
 
 | Type | Before | After |
 |---|---|---|
@@ -116,8 +116,8 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `CheinUI/Sources/L16Growth/L16Chrome.swift:1415` | `l16SheetChrome` helper | C/D | — | OK | No callers (L16 sheets are the custom `L16SheetHost`) |
 | `CheinUI/Sources/L17Topics/Chrome.swift:727` | `L17Detent` full branch | D | D | **MIGRATED** | Helper now from the kit |
 | `CheinUI/Sources/L17Topics/Chrome.swift:731` | `L17Detent` medium branch | C | C | **MIGRATED** | Helper now from the kit |
-| `CheinUI/Sources/L17Topics/MyTemplates.swift:213` | template row menu | B | B | OK | Choices about the row |
-| `CheinUI/Sources/L17Topics/MyTemplates.swift:221` | delete template confirm | A | A | OK | Destructive confirm |
+| `CheinUI/Sources/L17Topics/MyTemplates.swift:213` | template row menu | B | B | MIGRATED (system dialog → kit glass card) | Choices about the row |
+| `CheinUI/Sources/L17Topics/MyTemplates.swift:221` | delete template confirm | A | A | MIGRATED (system alert → kit glass card) | Destructive confirm |
 | `CheinUI/Sources/L17Topics/TemplatesFidShelf.swift:163` | publish chooser (2 options) / create-theme form | C / D | C / D | OK | Picker of 2 → C; form → D |
 | `CheinUI/Sources/L18Publish/Chrome.swift:267` | menu sheet | C (inert) | B | OK | Custom `l18Stage`; content already a row menu |
 | `CheinUI/Sources/L18Publish/Chrome.swift:346` | share sheet | C (inert) | C | OK | Custom `l18Stage` |

@@ -2,13 +2,14 @@
 
 **Branch:** `cursor/popup-kit` (base `1941667b6`, from `origin/swift/cheinui-only`). Every commit is pushed; nothing is merged.
 
-**Compile:** `cheinui-compile.yml` run [50307394336](https://github.com/XXsocietyee/chein-app/actions/runs/50307394336) is **green** (`BUILD SUCCEEDED`) at `e35e75545`. That commit contains every code change on the branch; the commits after it change only docs. I ran no xcodebuild and no simulator on this Mac.
+**Compile:** `cheinui-compile.yml` run [50313987675](https://github.com/XXsocietyee/chein-app/actions/runs/50313987675) is **green** (`BUILD SUCCEEDED`) at `d8d153264`, the last code commit on the branch. The first pass was green earlier at `e35e75545` (run [50307394336](https://github.com/XXsocietyee/chein-app/actions/runs/50307394336)). I ran no xcodebuild and no simulator on this Mac.
 
 **Spec used:**
 - `handoff/LANE-POPUPS-TALL.md` §1–§2 on `origin/proto/popups-tall`;
 - the tall-sheet tokens in that branch's `proto/proto.css` ("Pop-ups v3 — tall sheet", lines 1107–1139);
 - the `.sheet` glass at line 266 of the same file;
-- the prototype's English for 保存草稿 / 继续编辑 (`proto/i18n.js`).
+- the prototype's English for 保存草稿 / 继续编辑 (`proto/i18n.js`);
+- the owner's review of the HTML pop-ups (`24de39fd3` on `origin/proto/popups-tall`), applied in section 1b.
 
 **Inventory:** `handoff/POPUP-NATIVE-INVENTORY.md`.
 
@@ -17,9 +18,9 @@
 | Kind | API | What it does |
 |---|---|---|
 | `CheinPresentationKind` | `.alert` A, `.actionSheet` B, `.medium` C, `.tall` D, `.cover` E | F (push) is a `NavigationStack` destination, so it has no modifier. |
-| A | `.cheinAlert(_:isPresented:actions:message:)` (message optional) | The system `.alert`. On iOS 26 the system alert already renders as Liquid Glass, and SwiftUI has no styling hook, so it is used as is. |
-| B | `.cheinActions(_:isPresented:showsTitle:actions:message:)` (message optional) | `confirmationDialog`. List the destructive row first; the system adds Cancel. |
-| C / D container | `.cheinPresentation(_ kind)` on sheet content | C: `[.medium, .large]`. D: `[.large]`. Both get a visible grabber and the 38 pt sheet radius (`CheinRadius.sheet`). C's surface is the HTML `.sheet` glass, `rgba(30,30,34,.66)` over blur. D's is `#1C1C1E` at .94 over blur. Under Reduce Transparency both are solid `#1C1C1E`. |
+| A | `.cheinAlert(_:message:isPresented:actions:cancel:showsCancel:)` with `[CheinPopupAction]` (at most 2) | A centred light-glass card. The first action is the white pill (red text when `.destructive`), the second is grey, and Cancel is a pill in the same stack. Tapping the scrim does nothing. |
+| B | `.cheinActions(_:message:isPresented:actions:cancel:)` with `[CheinPopupAction]` | A bottom light-glass card with a grabber. Destructive rows are sorted first. Tapping the scrim cancels. |
+| C / D container | `.cheinPresentation(_ kind)` on sheet content | C: `[.medium, .large]`. D: `[.large]`. Both get a visible grabber and the 38 pt sheet radius (`CheinRadius.sheet`). A C sheet over a page uses the HTML `.sheet` glass, `rgba(30,30,34,.66)` over blur. D sheets, and any sheet opened from a sheet, are solid `#1C1C1E`. Under Reduce Transparency everything is solid `#1C1C1E`. |
 | C / D sheet | `.cheinSheet(isPresented: / item:, kind: = .medium, isDirty:, onSaveDraft:, onDismiss:, content:)` | `.sheet` plus the container plus the unsaved-input guard. |
 | D look | `.cheinTallSheet(isPresented:title:subtitle:legal:isDirty:onSaveDraft:onDismiss:content:dock:)` and the public view `CheinTallSheet(title:subtitle:legal:lead:content:dock:)` | Large detent only. See the details below. |
 | E | `.cheinCover(isPresented: / item:, showsClose: = true, onDismiss:, content:)` | `fullScreenCover`, no swipe dismiss, glass × (`CheinGlassClose`) top-left. Pass `showsClose: false` when the content has its own ×. macOS falls back to `.sheet`. |
@@ -34,23 +35,37 @@
 
 **Unsaved-input guard:**
 - While `isDirty` is true, swipe-down is blocked. The blocked swipe is caught through `presentationControllerDidAttemptToDismiss`; a small relay forwards every other delegate call to SwiftUI's own delegate.
-- Swipe-down and × then show the B action sheet: **放弃修改** (destructive) / **保存草稿** (only when `onSaveDraft` is given) / **继续编辑** (cancel).
+- Swipe-down and × then show the kit B card: **放弃修改** (destructive) / **保存草稿** (only when `onSaveDraft` is given) / **继续编辑** (cancel).
 - `CheinTallSheet`'s × goes through the guard automatically. Custom content should call `cheinRequestDismiss` from its own ×.
 
 **New values:** only those the HTML defines, gathered in `CheinPresentationStyle`:
-- colours `#2C2C2E`, `#8E8E93`, the glass `rgba(30,30,34)` and the opacities .66 / .94 / .9;
-- the geometry 36 / 60 / 34 / 20 / 10 / 22.
+- colours `#2C2C2E`, `#3A3A3C`, `#48484C`, `#8E8E93`, the glass `rgba(30,30,34)` and the opacities .66 / .9;
+- the card glass (a `rgba(120,120,128,.26)` → `rgba(60,60,67,.22)` gradient over blur, a white .18 edge and a .28 top highlight);
+- scrims .18 over a page and .45 over a sheet;
+- the geometry 36 / 60 / 34 / 20 / 10 / 22, plus the 54 pt pills with a 10 pt gap.
 
-**Previews:** `#Preview("Pop-up kinds A–E")` opens a live example of each kind, including a compose sheet with the guard. `#Preview("Tall sheet layout")` shows the D layout on its own.
+**Previews:** `#Preview("Pop-up kinds A–E")` opens a live example of each kind, including a compose sheet with the guard. Its tall sheet also opens a stacked sheet and an alert over the sheet. `#Preview("Tall sheet layout")` shows the D layout on its own.
+
+## 1b. Owner review of the HTML pop-ups
+
+| # | Review point | Native |
+|---|---|---|
+| 1 | Alert and action card are light frosted glass, with full-width pills stacked 10 pt apart and Cancel in line | A and B are no longer the system `.alert` / `confirmationDialog`. Both are kit cards on a clear `fullScreenCover`, presented without the cover's slide, so the page or sheet stays visible behind the blur. The card animates itself: it pops for A and slides up for B, with a fade under Reduce Motion. Each card is marked as a modal for VoiceOver and dismisses on the escape gesture. The tapped action runs after the card is gone, so it can open the next pop-up. |
+| 2 | Tall sheets are solid `#1C1C1E` | D's surface is `CheinColor.surface` with no material. Only the collapsed inline header keeps its glass. |
+| 3 | A sheet from a sheet shrinks the one behind (~0.94) and never overlays two glass sheets | The kit tracks `cheinSheetDepth` in the environment, and a kit sheet opened from a kit sheet is always solid. For a large sheet, iOS itself shrinks and dims the sheet behind and lets it peek above. **Limit:** iOS does not shrink a sheet behind a *medium* sheet, so the solid surface is the only change there. |
+| 4 | An alert over a sheet dims the sheet | The kit cards present from inside the sheet, so their scrim covers it. Inside a sheet the scrim is .45 rather than .18 over a page. |
+| 5 | Text fields inside a sheet are `#2C2C2E` | `CheinSheetField` (the kit's sheet-aware copy of `CheinField`) and `.cheinFieldBackground(shape)` fill with `#2C2C2E` (`#3A3A3C` when focused) inside a sheet and with `CheinColor.surface` elsewhere. `CheinField` itself is frozen CheinDesign and still fills with `#1C1C1E`, which disappears on a solid sheet. Lanes should use `CheinSheetField` inside sheets. |
+
+The field fill also changed in the sheets that draw their own fields: L02 (the industry search and the hours picker), L08 (`L08RsField`, which keeps its red error tint) and L09 (`L09DirTextArea`). L17's template menu and delete confirm moved from the system dialogs to the kit cards. The guard's choices are now the kit B card.
 
 ## 2. Counts before / after
 
-**CheinUI/Sources: 69 native sites.** 22 were migrated, 36 were already correct, and 11 are left for the owner (section 4).
+**CheinUI/Sources: 69 native sites.** 24 were migrated, 34 were already correct, and 11 are left for the owner (section 4).
 
 | Type | Before | After |
 |---|---|---|
-| A alert | 3 | 2 |
-| B action sheet | 1 | 1 |
+| A alert | 3 | 2 (the kit glass card) |
+| B action sheet | 1 | 1 (the kit glass card) |
 | C medium | 32 | 26 |
 | D tall | 8 | 15 |
 | D (system default large `.sheet`) | 12 | 10 |
@@ -104,3 +119,5 @@ L04, L05, L10, L11, L12, L13, L14, L15, L16, L19 and L20 have no native mismatch
 7. **L06 invite card** shows 接受 / 拒绝 / 关闭. The 关闭 button duplicates swipe and ×, but the content was left as is.
 8. **English for 放弃修改:** the prototype has no translation, so I used "Discard changes". 保存草稿 = "Save draft" and 继续编辑 = "Continue editing" come from `proto/i18n.js`.
 9. **The D look is built from the CSS and the written §2 only.** The Revolut reference shots were not checked, and neither was the iOS card-stack scale of the page behind (SwiftUI does that for a large sheet on its own).
+10. **Glass cards have not been seen on a device.** CI only compiles. Before more lanes adopt them, please check the A/B card blur, the .45 scrim over a sheet and the stacked-sheet peek in the preview or on a simulator.
+11. **The App/ target still uses the system `.alert` / `confirmationDialog`** (inventory rows A and B). These now count as mismatches against the review, but App/ was inventory-only in this lane.
