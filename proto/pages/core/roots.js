@@ -22,28 +22,96 @@
     basePlace(seg, b);
   };
 
+  /* ---------- xcx parity (owner 12-17): small helpers that draw the mini-program's own cy-empty / cy-error / cy-skeleton ---------- */
+  const X = (P.xcx = P.xcx || {});
+  X.empty = (o) => `<div class="xe${o.size ? ' xe-' + o.size : ''}"${o.style ? ` style="${o.style}"` : ''}>${o.glyph ? `<span class="xe-g">${I(o.glyph, o.size === 'lg' ? 34 : 26)}</span>` : ''}<div class="xe-t">${esc(o.title)}</div>${o.sub ? `<div class="xe-s">${esc(o.sub)}</div>` : ''}${o.cta ? `<button class="xe-c"${ui.attrs(o.on || { toast: o.cta })}>${esc(o.cta)}</button>` : ''}</div>`;
+  X.error = (o) => `<div class="xe${o.size ? ' xe-' + o.size : ''}" role="alert"><div class="xe-t">${esc(o.title || '加载失败')}</div>${o.sub ? `<div class="xe-s">${esc(o.sub)}</div>` : ''}${o.retry === false ? '' : `<button class="xe-c xe-r"${ui.attrs(o.on || { busy: '', 'busy-then': { state: 'normal' } })}>${esc(o.retry || '重试')}</button>`}</div>`;
+  X.skFeed = (n) => `<div class="xsk">${'<div class="sk xsk-card"></div><div class="sk xsk-l1"></div><div class="sk xsk-l2"></div>'.repeat(n || 2)}</div>`;
+  X.skList = (n) => `<div class="xsk">${'<div class="xsk-row"><div class="sk xsk-av"></div><div style="flex:1"><div class="sk xsk-l1"></div><div class="sk xsk-l2"></div></div></div>'.repeat(n || 3)}</div>`;
+  X.skCard = (n) => `<div class="xsk">${'<div class="sk xsk-club"></div>'.repeat(n || 3)}</div>`;
+  X.css = (id, text) => { if (document.getElementById(id)) return; const st = document.createElement('style'); st.id = id; st.textContent = text; document.head.appendChild(st); };
+  X.css('xcx-core', `
+.xe{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 16px}
+.xe-g{width:80px;height:60px;display:grid;place-items:center;color:#C7C7C7;margin-bottom:12px}
+.xe-lg .xe-g{width:120px;height:90px}
+.xe-t{font:600 14px var(--sys);color:#F8F8F8}
+.xe-lg .xe-t{font-size:18px}
+.xe-s{margin-top:4px;font-size:12px;line-height:1.5;color:#C7C7C7}
+.xe-lg .xe-s{margin-top:8px;font-size:14px}
+.xe-c{margin-top:12px;height:44px;padding:0 16px;border:0;border-radius:999px;background:#F8F8F8;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+.xe-r{padding:0 24px}
+.xsk{padding:0 16px;display:flex;flex-direction:column}
+.xsk-card{height:248px;border-radius:22px}.xsk-l1{height:16px;width:62%;margin-top:14px;border-radius:8px}.xsk-l2{height:12px;width:40%;margin:8px 0 22px;border-radius:6px}
+.xsk-row{display:flex;gap:12px;align-items:center;padding:12px 0}.xsk-av{width:56px;height:56px;border-radius:12px;flex:none}.xsk-row .xsk-l2{margin-bottom:0}
+.xsk-club{height:214px;border-radius:22px;margin-bottom:12px}
+`);
+
+  /* 首页 hero = pages/index/index.wxml #sec-hero (2026-12-08 改版): logo, CHEIN, avatar, 5-row menu, 两个 CTA, city line, chevron.
+     The sections below the hero (推荐主题 / 附近活动 / 俱乐部 / 商家 / 发布 / 圣诞 / 主题·活动 feed) are home-feed (home-search/feed.js). */
+  X.css('xcx-home', `
+.screen[data-page="home"]{background:#000}
+.xh-logo{position:sticky;top:0;height:0;z-index:40;pointer-events:none}
+.xh-logo img{position:absolute;left:20px;top:52px;width:32px;height:32px;filter:brightness(0) invert(1)}
+.xh-hero{position:relative;height:874px;overflow:hidden;background:#000}
+.xh-fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xh-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,.15))}
+.xh-brand{position:absolute;left:21px;top:100px;z-index:2;font:700 38px/40px var(--cond);color:#fff;text-transform:uppercase;letter-spacing:.01em;pointer-events:none}
+.xh-av{position:absolute;right:18px;top:99px;z-index:3;width:44px;height:44px;border-radius:999px;overflow:hidden;border:2px solid rgba(255,255,255,.16);padding:0;background:none;cursor:pointer}
+.xh-av img{width:100%;height:100%;object-fit:cover;display:block}
+.xh-menu{position:absolute;left:21px;top:160px;z-index:2}
+.xh-mi{height:44px;display:flex;align-items:baseline;gap:10px;color:#fff;cursor:pointer;width:max-content}
+.xh-mi b{font:700 25px var(--sysd)}
+.xh-mi i,.xh-cta i{font:700 19px var(--cond);font-style:normal;text-transform:uppercase;letter-spacing:.01em}
+.xh-ctas{position:absolute;left:21px;top:54.5%;z-index:2;display:flex;flex-direction:column;gap:40px;color:#fff}
+.xh-cta{display:flex;flex-direction:column;cursor:pointer;width:max-content}
+.xh-cta b{font:800 27px/1.1 var(--sysd)}
+.xh-cta i{margin-top:2px}
+.xh-city{position:absolute;left:21px;top:81.7%;z-index:2;font-size:12px;color:rgba(255,255,255,.85);cursor:pointer}
+.xh-chev{position:absolute;left:50%;top:87.4%;width:11px;height:11px;margin-left:-5.5px;border-right:2px solid rgba(255,255,255,.45);border-bottom:2px solid rgba(255,255,255,.45);transform:rotate(45deg);z-index:2;cursor:pointer}
+.xh-snow{position:sticky;top:0;height:0;z-index:45;pointer-events:none}
+.xh-snow>div{position:absolute;left:0;top:0;width:100%;height:874px;overflow:hidden}
+.xh-snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;animation:xhSnow linear infinite}
+@keyframes xhSnow{from{transform:translate3d(0,-20px,0)}to{transform:translate3d(23px,960px,0)}}
+@media (prefers-reduced-motion:reduce){.xh-snow i{animation:none}}
+.xh-pg{display:flex;flex-direction:column;gap:12px}
+.xh-pg-h{display:flex;align-items:center;gap:10px}.xh-pg-h span{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center}
+.xh-pg-h b{font:700 18px var(--sysd)}
+.xh-pg-c{background:rgba(255,255,255,.06);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.xh-pg-c div{display:flex;gap:8px;align-items:baseline;font-size:14px;color:#C7C7C7;line-height:1.5}.xh-pg-c div::before{content:"";width:5px;height:5px;border-radius:50%;background:#C7C7C7;flex:none;transform:translateY(-2px)}
+.xh-pg-t{font-size:12px;color:#A8A8A8}.xh-pg-t button{background:none;border:0;color:#F8F8F8;font:inherit;padding:0;cursor:pointer}
+`);
+  const SNOW = Array.from({ length: 30 }, (_, i) => ({ x: (i * 37) % 100, d: 6 + (i * 7) % 9, s: (4 + (i * 5) % 8) / 2, dl: -((i * 13) % 12), o: (35 + (i % 5) * 12) / 100 }));
+  P.xcx.snow = () => `<div class="xh-snow" aria-hidden="true"><div>${SNOW.map((f) => `<i style="left:${f.x}%;width:${f.s}px;height:${f.s}px;opacity:${f.o};animation-duration:${f.d}s;animation-delay:${f.dl}s"></i>`).join('')}</div></div>`;
   P.page({
     id: 'home', title: '首页', area: '核心', route: '/pages/index/index', nav: false,
     bind: (root, ctx) => {
       const tb = document.getElementById('tabbar'); const fw = root.querySelector('.home-feedwrap');
       root.addEventListener('scroll', () => { root.classList.toggle('scrolled', root.scrollTop > 8); const inFeed = !!fw && root.scrollTop > fw.offsetTop - root.clientHeight * 0.55; if (inFeed !== root.classList.contains('in-feed')) { root.classList.toggle('in-feed', inFeed); if (tb && root === document.querySelector('#stack > .screen:last-child')) tb.classList.toggle('mp-off', !inFeed); } }, { passive: true });
-      const down = root.querySelector('[data-home-down]');
-      if (down) { const place = () => { down.style.bottom = 'auto'; down.style.top = (root.clientHeight - 196) + 'px'; }; place(); requestAnimationFrame(place); root.addEventListener('scroll', () => down.classList.toggle('hid', root.scrollTop > 40), { passive: true }); }
-      if (down) down.addEventListener('click', () => { const f = root.querySelector('.home-feedwrap'); if (f) root.scrollTo({ top: f.offsetTop - 8, behavior: 'smooth' }); });
-      const hf = P.pages['home-feed']; if (hf && hf.bind) { try { hf.bind(root, Object.assign({}, ctx, { state: 'normal' })); } catch (e) { console.error(e); } }
+      // 菜单 / chevron scroll to their section, like onHomeMenuTap / the hx-chev snap
+      root.querySelectorAll('[data-xh-to]').forEach((b) => b.addEventListener('click', () => { const sec = root.querySelector(`[data-sec="${b.dataset.xhTo}"]`) || root.querySelector('.home-feedwrap [data-sec]'); if (sec && fw) root.scrollTo({ top: fw.offsetTop + sec.offsetTop, behavior: 'smooth' }); }));
+      if (ctx.state === 'privacy') setTimeout(() => P.openSheet('privacy'), 80);
+      const hf = P.pages['home-feed']; if (hf && hf.bind) { try { hf.bind(root, Object.assign({}, ctx, { state: ctx.state })); } catch (e) { console.error(e); } }
     },
-    states: ['normal', 'loading', 'error', 'signed-out', 'locate', 'privacy'],
-    refs: { normal: 'A04-index-logout', loading: 'A02-index-skeleton', error: 'A03-index-error', 'signed-out': 'A04-index-logout' },
-    render: ({ state }) => {
-      const menu = [['推荐主题', "EDITOR'S PICKS", { push: 'topic-list' }], ['附近活动', 'NEARBY', { push: 'activity-list' }], ['创建俱乐部', 'CLUBS', { push: 'club-apply' }], ['成为商家', 'MERCHANTS', { push: 'merchant-intro' }], ['圣诞颂歌', 'CHRISTMAS CAROL', { push: 'xmas-intro' }]];
-      const item = ([cn, en, on], big) => `<div class="hm${big ? ' big' : ''}" tabindex="0"${ui.attrs(on)}><b>${cn}</b><i>${en}</i></div>`;
-      let body;
-      if (state === 'loading') body = `<div class="gap12" style="margin-top:20px">${'<div class="sk" style="height:30px;width:60%"></div>'.repeat(5)}</div>`;
-      else if (state === 'error') body = `<div class="banner err" style="margin:20px 0">${I('warn', 16)}首页内容加载失败 <button class="link" data-state="normal" style="margin-left:auto">重试</button></div>${menu.map((m) => item(m)).join('')}`;
-      else body = menu.map((m) => item(m)).join('') + `<div style="height:6px"></div>${item(['开始探索', 'START EXPLORING', { tab: 'roam' }], true)}${state === 'signed-out' ? item(['登录城瘾', 'SIGN IN', { push: 'login' }], true) : item(['我的票夹', 'MY TICKETS', { push: 'ticket-wallet' }], true)}`;
-      const privacy = state === 'privacy' ? `<div class="card" style="margin:16px 0;padding:16px"><b>隐私保护</b><div class="small" style="margin-top:8px">仅在你使用对应功能时收集必要信息</div><div class="small" style="margin-top:6px">位置仅用于确定首页城市与漫游记录，不作他用</div><div class="small" style="margin-top:6px">可随时在「设置 · 隐私与定位」中撤回授权</div><div class="tiny muted" style="margin:10px 0">继续即表示同意《用户服务协议》《隐私保护指引》</div><button class="btn primary" data-state="normal">同意并继续</button><button class="btn secondary" style="margin-top:8px" data-state="normal">暂不同意</button></div>` : '';
-      const feed = P.pages['home-feed'] && !/loading|error/.test(state) ? P.pages['home-feed'].render({ state: state === 'locate' ? 'locate' : 'normal', params: {}, P, ui, data, icon: I, esc: P.esc }) : '';
-      return `<div class="home-top" aria-hidden="true"></div><section class="home-hero"><div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${privacy}${body}</div></section><div class="home-feedwrap">${feed}</div>`;
+    states: ['normal', 'loading', 'error', 'empty', 'signed-out', 'locate', 'privacy', 'refreshing', 'load-more-error', 'splash', 'promo'],
+    refs: { normal: 'A01-index-normal', loading: 'A02-index-skeleton', error: 'A03-index-error', 'signed-out': 'A04-index-logout' },
+    sheets: {
+      // components/cy/privacy-gate: 隐私授权闸(半屏,不可点遮罩关闭)
+      privacy: () => `<div class="pad xh-pg" style="padding-bottom:20px" data-close-own><div class="xh-pg-h"><span>${I('lock', 16)}</span><b>隐私保护</b></div><div class="xh-pg-c"><div>仅在你使用对应功能时收集必要信息</div><div>位置仅用于确定首页城市与漫游记录，不作他用</div><div>可随时在「设置 · 隐私与定位」中撤回授权</div></div><div class="xh-pg-t">继续即表示同意<button data-push="legal">《用户服务协议》</button><button data-push="legal">《隐私保护指引》</button></div><button class="btn primary" data-close data-state="normal">同意并继续</button><button class="btn secondary" data-close data-toast="未同意隐私授权，部分功能不可用">暂不同意</button></div>`,
+    },
+    render: (ctx) => {
+      const { state } = ctx;
+      // HOME_MENU (pages/index/index.js): 圣诞期间第 5 项是「圣诞颂歌」
+      const menu = [['推荐主题', "EDITOR'S PICKS", 'reco'], ['附近活动', 'NEARBY', 'nearby'], ['成为俱乐部', 'CLUBS', 'club'], ['成为商家', 'MERCHANTS', 'shop'], ['圣诞颂歌', 'CHRISTMAS CAROL', 'xmas']];
+      const avatar = state === 'signed-out' ? 'assets/avatar.jpg' : data.me.avatar;
+      const hero = `<section class="xh-hero" id="sec-hero"><img class="xh-fill" src="assets/xcx/home-hero.jpg" alt=""><div class="xh-shade"></div>
+        <span class="xh-brand">CHEIN</span>
+        <button class="xh-av"${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="打开我的主页"><img src="${avatar}" alt=""></button>
+        <div class="xh-menu">${menu.map(([zh, en, to]) => `<div class="xh-mi" role="button" tabindex="0" aria-label="${zh}" data-xh-to="${to}"><b>${zh}</b><i>${en}</i></div>`).join('')}</div>
+        <div class="xh-ctas"><div class="xh-cta" role="button" tabindex="0" aria-label="开始探索" data-tab="roam"><b>开始探索</b><i>START EXPLORING</i></div><div class="xh-cta" role="button" tabindex="0" aria-label="我的票夹"${ui.attrs(state === 'signed-out' ? { push: 'login' } : { push: 'ticket-wallet' })}><b>我的票夹</b><i>MY TICKETS</i></div></div>
+        <span class="xh-chev" role="button" aria-label="下一屏" data-xh-to="reco"></span></section>`;
+      const hf = P.pages['home-feed'];
+      const feed = hf ? hf.render(Object.assign({}, ctx, { state, embedded: true })) : '';
+      return `${P.xcx.homeOv ? P.xcx.homeOv(state) : ''}<div class="xh-logo"><img src="assets/xcx/cy_logo_mark.png" alt="城瘾"></div>${P.xcx.snow()}${hero}<div class="home-feedwrap">${feed}</div>`;
     },
   });
 

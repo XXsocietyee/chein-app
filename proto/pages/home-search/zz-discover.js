@@ -71,9 +71,7 @@
     }
     // search-map: 「搜索这片区域」/ 全部·活动·店铺 图层切换已撤下 —— 小程序 pages/searchmap 没有这两件(拖动地图后自动重查,
     // 见 search.js search-map bind;12-17 按小程序还原)。
-    // home feed: scan entry next to search
-    const hf = P.pages['home-feed'];
-    if (hf && !hf._z) { hf._z = true; const n0 = hf.nav; hf.nav = (ctx) => { const n = typeof n0 === 'function' ? n0(ctx) : n0; if (!n) return n; return Object.assign({}, n, { right: [{ icon: 'qr', label: '扫一扫', on: { push: 'scan-entry' } }].concat(n.right || []) }); }; }
+    // home feed: no scan entry — the mini-program home (pages/index/index) has no 扫一扫 button (owner 12-17 xcx parity)
     return start.apply(this, arguments);
   };
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-np-on]'); if (!b) return; e.stopPropagation(); P.openDialog({ title: '“城瘾”想给你发送通知', msg: '通知可能包括提醒、声音和图标标记。可以在“设置”中更改。', cancel: '不允许', ok: '允许', then: { toast: '已打开推送通知' } }); pushOn = true; const c = b.closest('[data-np]'); if (c) c.remove(); }, true);
