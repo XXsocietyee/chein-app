@@ -112,7 +112,7 @@ import SwiftUI
             if navigation.selection == nil, directory.isCurrent { directory.reload() }
         }) { route in
             NavigationStack { NativeChannelReportRecoveryDetail(owner: route.entry.owner) }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .privacySensitive()
     }
