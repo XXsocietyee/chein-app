@@ -9,37 +9,77 @@
   const S = M.store;
 
   /* ============ character · /subpackageMember/character/index ============ */
+  /* MP: subpackageMember/character — 标题「我的角色卡」;ready/template:头卡(本人角色卡|角色模板 + mono 标签 + 定义说明)→ 每个属性一张卡
+     (图标 + 名称 + 数值 / 进度条 / 星 / 保留范围 · 范围 / 等级)→ RPG 卡(动量 / 时钟 / 侧面 / 本局特质)→ 刷新角色卡;
+     其余状态一律 cy-empty(kind 图标 + 标题 + 按钮)。无可见属性 = 「链接已失效 · 返回」。 */
+  if (!document.getElementById('ch-css')) {
+    const st = document.createElement('style'); st.id = 'ch-css';
+    st.textContent = `
+.screen[data-page="character"]{background:#000}.screen[data-page="character"]>.amb{display:none}
+.ch{padding:16px 16px 32px;color:#F8F8F8}
+.ch-card{background:#1C1C1E;border-radius:16px;padding:16px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.08)}
+.ch-sec{margin-top:16px}
+.ch-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ch-t{font:400 16px var(--sys);overflow-wrap:anywhere}
+.ch-at{display:flex;align-items:center;gap:8px;min-width:0}
+.ch-v{font:400 18px var(--sys);font-variant-numeric:tabular-nums;flex-shrink:0}
+.ch-note{display:block;color:#C7C7C7;font:400 14px var(--sys);margin-top:8px;overflow-wrap:anywhere}
+.ch-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;color:#C7C7C7;font:400 11px var(--sys)}
+.ch-meter{height:8px;margin-top:12px;border-radius:999px;background:#48484A;overflow:hidden}.ch-meter i{display:block;height:100%;background:#F8F8F8}
+.ch-stars{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px;color:rgba(255,255,255,.4)}.ch-stars .on{color:#F8F8F8}
+.ch-tag{flex:none;padding:2px 8px;border-radius:999px;background:#141416;color:#A8A8A8;font:500 11px var(--sys);white-space:nowrap}
+.ch-btn{width:100%;height:44px;border-radius:999px;border:0;background:rgba(255,255,255,.1);color:#F8F8F8;font:600 14px var(--sys);cursor:pointer}
+.ch-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
+.ch-empty .g{width:80px;height:60px;display:flex;align-items:center;justify-content:center;color:#A8A8A8;margin-bottom:18px}
+.ch-empty b{font:600 14px var(--sys);color:#F8F8F8}
+.ch-empty button{margin-top:20px;padding:0 16px;height:38px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:500 12px var(--sys);cursor:pointer}
+.ch-spin{width:24px;height:24px;margin:0 0 12px;border:2px solid #A8A8A8;border-top-color:transparent;border-radius:50%;animation:chSpin .8s linear infinite}
+@keyframes chSpin{to{transform:rotate(360deg)}}
+`;
+    document.head.appendChild(st);
+  }
   const ATTRS = [
-    { k: 'stamina', label: '体力', icon: 'm-bolt', color: '#30D158', v: 72, min: 0, max: 100, type: 'bar', scope: '每局重置', desc: '走路、爬楼和夜间任务会消耗体力，补给点可以恢复。' },
-    { k: 'courage', label: '勇气', icon: 'star', color: '#FFD60A', v: 3, min: 0, max: 5, type: 'stars', scope: '同主题跨局保留', level: '胆大心细', desc: '决定你能否进入「夜行」支线。' },
-    { k: 'clue', label: '线索', icon: 'search', color: '#64A8FF', v: 7, min: 0, max: 20, type: 'number', scope: '每局重置', desc: '解谜时可以用线索换取提示。' },
+    { k: 'stamina', label: '体力', icon: 'm-bolt', color: '#30D158', v: 72, min: 0, max: 100, type: 'bar', scope: '每局重置' },
+    { k: 'courage', label: '勇气', icon: 'star', color: '#FFD60A', v: 3, min: 0, max: 5, type: 'stars', scope: '同主题跨局保留', level: '胆大心细' },
+    { k: 'clue', label: '线索', icon: 'search', color: '#64A8FF', v: 7, min: 0, max: 20, type: 'number', scope: '每局重置' },
   ];
+  const CH_BOX = {
+    loading: ['', '正在读取角色卡', ''],
+    'missing-param': ['info', '链接已失效', '返回'],
+    'no-attrs': ['info', '链接已失效', '返回'],
+    'signed-out': ['lock', '登录后查看本人角色卡', '微信登录'],
+    'no-permission': ['lock', '无权查看角色卡', '重新加载'],
+    unavailable: ['info', '暂时无法查看该主题', ''],
+    'session-changed': ['lock', '登录状态已变更', '重新加载'],
+    upgrade: ['clock', '请更新小程序', ''],
+    error: ['info', '角色卡暂时无法读取', '重新加载'],
+  };
   P.page({
     id: 'character', title: '我的角色卡', area: '我的', route: '/subpackageMember/character/index',
-    states: ['normal', 'running', 'template', 'loading', 'missing-param', 'signed-out', 'session-changed', 'no-permission', 'unavailable', 'upgrade', 'error'],
-    refs: { 'missing-param': 'D12a-character-missing' },
-    nav: { title: '', right: [{ icon: 'info', label: '说明', on: { sheet: 'charHelp' } }] },
-    sheets: {
-      charHelp: () => `<h4>角色卡是什么</h4><div class="pad"><p class="muted" style="margin-top:0">部分主题会给你一张角色卡。属性会随你在城市里的选择变化，影响能解锁的支线与结局。</p><button class="btn primary" data-close>知道了</button></div>`,
-      attr: () => { const a = ATTRS.find((x) => x.k === M.attrK) || ATTRS[0]; return `<h4>${a.label}</h4><div class="pad"><div class="member-kv"><span class="muted">当前</span><span>${a.v} / ${a.max}</span></div><div class="member-kv"><span class="muted">保留范围</span><span>${a.scope}</span></div><p class="muted">${a.desc}</p><button class="btn primary" data-close>知道了</button></div>`; },
-    },
+    states: ['normal', 'running', 'template', 'legacy', 'no-attrs', 'loading', 'missing-param', 'signed-out', 'session-changed', 'no-permission', 'unavailable', 'upgrade', 'error'],
+    refs: { 'missing-param': 'D12a-character-missing', 'no-attrs': 'D12a-character-missing' },
+    nav: { title: '' },
     render: ({ state }) => {
       const head = '<div class="lt">我的角色卡</div>';
-      const box = { loading: () => `<div class="state-box"><span class="member-spin"></span><b>正在读取角色卡</b></div>`, 'missing-param': () => ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } }), 'signed-out': () => ui.signedOut({ title: '登录后查看本人角色卡', detail: ' ' }).replace('>登录<', '>微信登录<'), 'session-changed': () => ui.noPermission({ title: '登录状态已变更', detail: ' ', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), 'no-permission': () => ui.noPermission({ title: '无权查看角色卡', detail: '只能查看自己参与的主题', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), unavailable: () => ui.empty({ icon: 'lock', title: '暂时无法查看该主题', detail: '主题已下架或暂停' }), upgrade: () => ui.empty({ icon: 'warn', title: '请更新小程序' }), error: () => ui.error({ title: '角色卡暂时无法读取', label: '重新加载' }) };
-      if (box[state]) return head + box[state]();
+      const box = CH_BOX[state];
+      if (box) {
+        const [g, t, cta] = box;
+        const on = cta === '返回' ? { back: '' } : cta === '微信登录' ? { push: 'login' } : { busy: '', 'busy-then': { state: 'normal' } };
+        return `${head}<div class="ch"><div class="ch-empty" role="status">${g ? `<span class="g">${I(g, 24)}</span>` : '<span class="ch-spin"></span>'}<b>${t}</b>${cta ? `<button${A(on)}>${cta}</button>` : ''}</div></div>`;
+      }
       const tpl = state === 'template', run = state === 'running';
-      const attr = (a) => { const v = tpl ? (a.type === 'stars' ? 1 : a.type === 'bar' ? 100 : 0) : a.v; const pct = Math.round((v - a.min) / (a.max - a.min) * 100);
-        return `<div class="member-card" data-mact="attr" data-k="${a.k}" style="cursor:pointer"><div class="between"><span class="row" style="gap:8px"><span style="color:${a.color}">${I(a.icon, 20)}</span><b style="font:700 17px var(--sysd)">${a.label}</b></span><b class="num" style="font:800 20px var(--cond)">${v}</b></div>${a.type === 'bar' ? `<div class="member-meter"><i style="width:${pct}%;background:${a.color}"></i></div>` : ''}${a.type === 'stars' ? `<div class="member-stars">${Array.from({ length: a.max }, (_, i) => `<span class="${i < v ? 'on' : ''}">${I('star', 20)}</span>`).join('')}</div>` : ''}<div class="member-meta"><span>${a.scope}</span><span>范围 ${a.min}–${a.max}</span></div>${a.level && !tpl ? `<div class="small muted" style="margin-top:6px">${a.level}</div>` : ''}</div>`; };
-      return `${head}<div class="member-card"><div class="between"><h4 style="margin:0">${tpl ? '角色模板' : '本人角色卡'}</h4>${M.tag(run ? '本局进行中' : tpl ? '尚未建卡' : '已建立', run ? 'green' : '')}</div><p style="margin:8px 0 0">${tpl ? '以下为角色模板的初始属性，尚未创建角色' : run ? '属性定义已随本局冻结' : '属性以当前已保存的记录为准'}</p>${tpl ? '<div style="height:12px"></div><button class="btn primary" data-push="play-session">开始游戏并建卡</button>' : ''}</div>
-        ${ATTRS.map(attr).join('')}
-        ${tpl ? '' : `<div class="member-card"><div class="between"><b style="font:700 17px var(--sysd)">动量</b><b class="num">${run ? 4 : 2} / 6</b></div><div class="member-meter"><i style="width:${run ? 66 : 33}%;background:var(--purple)"></i></div>
-          <div class="between small" style="margin-top:12px"><span>午夜钟声</span><span class="num">${run ? 3 : 1} / 4</span></div><div class="member-meter"><i style="width:${run ? 75 : 25}%;background:var(--orange)"></i></div>
-          <div class="between" style="margin-top:14px"><b>老城区的眼睛</b>${M.tag('侧面', '')}</div><p class="small" style="margin:4px 0 0">你记得每一条弄堂的近路。</p>
-          <div class="between" style="margin-top:14px"><b>欠了船夫一个人情</b>${M.tag('本局特质', '')}</div><p class="small" style="margin:4px 0 0">在码头相关节点可以免费过关一次。</p></div>`}
-        <div class="pad"><button class="btn secondary" data-busy data-busy-then='{"toast":"角色卡已刷新"}'>${I('m-refresh', 16)}刷新角色卡</button></div><div style="height:40px"></div>`;
+      const note = tpl ? '以下为角色模板的初始属性，尚未创建角色' : run ? '属性定义已随本局冻结' : state === 'legacy' ? '旧局未保存完整配置，当前展示可能随主题更新' : '属性以当前已保存的记录为准';
+      const attr = (a) => { const v = tpl ? a.min : a.v; const pct = Math.round((v - a.min) / (a.max - a.min) * 100);
+        return `<div class="ch-sec"><div class="ch-card"><div class="ch-hd"><span class="ch-at"><span style="color:${a.color};display:flex">${I(a.icon, 16)}</span><span class="ch-t">${a.label}</span></span><span class="ch-v">${v}</span></div>${a.type === 'bar' ? `<div class="ch-meter" aria-label="${a.label} ${v}，范围 ${a.min} 到 ${a.max}"><i style="width:${pct}%;background:${a.color}"></i></div>` : ''}${a.type === 'stars' ? `<div class="ch-stars" aria-label="${a.label} ${v} / ${a.max}">${Array.from({ length: a.max }, (_, i) => `<span${i < v ? ` class="on" style="color:${a.color}"` : ''}>${I('star', 16)}</span>`).join('')}</div>` : ''}<div class="ch-meta"><span>${a.scope}</span><span>范围 ${a.min}–${a.max}</span></div>${a.level && !tpl ? `<span class="ch-note">${a.level}</span>` : ''}</div></div>`; };
+      const rpg = tpl ? '' : `<div class="ch-sec"><div class="ch-card"><div class="ch-hd"><span class="ch-t">动量</span><span class="ch-v">${run ? 4 : 2} / 6</span></div>
+        <div class="ch-sec"><div class="ch-hd"><span>午夜钟声</span><span>${run ? 3 : 1} / 4</span></div><div class="ch-meter"><i style="width:${run ? 75 : 25}%"></i></div></div>
+        <div class="ch-sec"><div class="ch-hd"><span class="ch-t">老城区的眼睛</span><span class="ch-tag">侧面</span></div><span class="ch-note">你记得每一条弄堂的近路。</span></div>
+        <div class="ch-sec"><div class="ch-hd"><span class="ch-t">欠了船夫一个人情</span><span class="ch-tag">本局特质</span></div><span class="ch-note">在码头相关节点可以免费过关一次。</span></div></div></div>`;
+      return `${head}<div class="ch"><div class="ch-card"><div class="ch-hd"><span class="ch-t">${tpl ? '角色模板' : '本人角色卡'}</span><span class="ch-tag">${run ? '本局进行中' : tpl ? '尚未建卡' : '已建立'}</span></div><span class="ch-note">${note}</span></div>
+        ${ATTRS.map(attr).join('')}${rpg}
+        <div class="ch-sec"><button class="ch-btn" data-busy data-busy-then='{"state":"${state}"}'>刷新角色卡</button></div></div>`;
     },
   });
-  M.act.attr = (el) => { M.attrK = el.dataset.k; P.openSheet('attr'); };
 
   /* ============ orient-score · /subpackageMember/orient-score/index ============ */
   P.page({
