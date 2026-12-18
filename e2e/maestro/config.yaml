@@ -1,0 +1,9 @@
+# Workspace config for `maestro cloud --flows e2e/maestro/` (.github/workflows/maestro-cloud.yml).
+# Cloud devices start every flow from a fresh install, so the cloud runs the wrappers in cloud/:
+#   guest    flows that start signed out (permissions, guest-browse)
+#   session  login.yaml first, then the journey (needs E2E_SMS_CODE; the Mac SMS bridge is unreachable)
+# run_all.sh still runs the journeys one file at a time on the local simulator and ignores this file.
+flows:
+  - "cloud/*"
+excludeTags:
+  - local-only

@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Pass market with purchases closed"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../rewards-store.yaml

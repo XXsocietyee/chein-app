@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Clubs browse, detail, join or apply"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../club.yaml

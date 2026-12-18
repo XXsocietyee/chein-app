@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Creator publish gate and appeals entry"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../creator-publish-review-appeal.yaml

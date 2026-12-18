@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Activity list and sign-up"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../discover-activity-signup.yaml

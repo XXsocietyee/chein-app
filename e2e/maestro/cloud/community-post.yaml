@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Posts compose, like, report entry"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../community-post.yaml

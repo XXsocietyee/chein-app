@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Channels and message list"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../im-dm-preview.yaml

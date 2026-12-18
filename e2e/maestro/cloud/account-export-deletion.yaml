@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Settings, export entry, deletion entry, logout"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../account-export-deletion.yaml

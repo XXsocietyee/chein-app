@@ -1,0 +1,7 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Permissions (usage consent, privacy, notifications)"
+tags:
+  - cloud
+  - guest
+---
+- runFlow: ../permissions.yaml

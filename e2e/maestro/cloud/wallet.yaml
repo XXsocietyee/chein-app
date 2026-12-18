@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Orders, tickets, coupons"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../wallet.yaml

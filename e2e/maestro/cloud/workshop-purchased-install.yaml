@@ -1,0 +1,8 @@
+appId: invalid.example.questify.ios
+name: "Cloud: My projects (no purchase)"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml
+- runFlow: ../workshop-purchased-install.yaml

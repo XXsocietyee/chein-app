@@ -1,0 +1,7 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Login (SMS OTP from the TEST bridge)"
+tags:
+  - cloud
+  - session
+---
+- runFlow: ../login.yaml

@@ -1,0 +1,7 @@
+appId: invalid.example.questify.ios
+name: "Cloud: Guest browse (home, search, topics, clubs, roam)"
+tags:
+  - cloud
+  - guest
+---
+- runFlow: ../guest-browse.yaml
