@@ -140,7 +140,7 @@ import WebKit
                 }
             )
         }
-        .cySheet(item: $store.activeLaunchingGame) { game in Group {
+        .cyFullScreenCover(item: $store.activeLaunchingGame) { game in Group {
             ExternalGameRunnerSheet(
                 store: store,
                 game: game,
@@ -149,8 +149,6 @@ import WebKit
                 onReport: { reportGame = game }
             )
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
         }
         .navigationDestination(isPresented: $showSubmissions) {
             ExternalGameSubmissionsScreen(model: review, session: session)
