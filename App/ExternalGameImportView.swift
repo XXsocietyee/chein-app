@@ -153,15 +153,18 @@ import WebKit
         .navigationDestination(isPresented: $showSubmissions) {
             ExternalGameSubmissionsScreen(model: review, session: session)
         }
-        .cySheet(item: $ageTarget) { game in Group {
-            ExternalGameAgeGateSheet(game: game, onConfirm: {
+        .alert(Text(verbatim: W8Text.t("年龄分级", "Age rating")),
+               isPresented: Binding(get: { ageTarget != nil }, set: { if !$0 { ageTarget = nil } }),
+               presenting: ageTarget) { game in
+            Button(W8Text.t("符合分级", "I meet this rating")) {
                 store.acceptAgeGate(game.manifest)
                 ageTarget = nil
                 store.activeLaunchingGame = game
-            }, onCancel: { ageTarget = nil })
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .accessibilityIdentifier("externalGame.ageGate.confirm")
+            Button(W8Text.t("取消", "Cancel"), role: .cancel) { ageTarget = nil }
+        } message: { game in
+            Text(verbatim: game.manifest.name + "\n" + W8Text.t("这个游戏的分级是 \(game.manifest.contentRating)。确认你的年龄符合这个分级后再开始。", "This game is rated \(game.manifest.contentRating). Confirm you meet that rating before you play."))
         }
         .cySheet(item: $reportGame) { game in Group {
             ExternalGameReportSheet(manifest: game.manifest, onSend: { draft in
