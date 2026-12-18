@@ -437,9 +437,9 @@
     as.innerHTML = `<div class="rv-card onb-acct" role="dialog" aria-modal="true" aria-labelledby="onb-acct-t"><span class="rv-grab"></span>
       <div class="onb-acct-badge"><span class="ink" translate="no" aria-hidden="true">${esc(d.g)}</span><small>${badge}</small></div>
       <b class="rv-t" id="onb-acct-t">保存你的印章</b><p class="rv-p">${esc(msg)}</p>
+      <p class="legal-pin">继续即表示同意城瘾的 <button class="link" data-push="legal">用户协议</button> 和 <button class="link" data-push="legal">隐私政策</button></p>
       <div class="rv-acts"><button class="rv-btn pri" data-onb-acct="apple"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>通过 Apple 继续</button>
-        <button class="rv-btn" data-onb-acct="wechat">微信登录</button><button class="rv-btn" data-onb-acct="phone">手机号登录</button><button class="rv-btn ghost" data-close>以后再说</button></div>
-      <p class="legal">继续即表示同意城瘾的用户协议和隐私政策</p></div>`;
+        <button class="rv-btn sec" data-onb-acct="wechat">微信登录</button><button class="rv-btn sec" data-onb-acct="phone">手机号登录</button><button class="rv-btn sec" data-close>以后再说</button></div></div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => as.classList.add('on'));
     buzz(6);
   };

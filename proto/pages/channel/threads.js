@@ -196,7 +196,6 @@
     { id: 'th-a', who: 'chein.official', ver: true, topic: '城市夜行', when: '23小时', face: 'assets/member/logo.webp', text: '外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', cov('topic-old-movie')], likes: 2935, comments: 50, reposts: 136, shares: 476 },
     { id: 'th-b', who: 'ayou.film', topic: '苏州河胶片计划', when: '17小时', face: FACES[1], text: 'The morning after', imgs: ['assets/city-camera.jpg'], likes: 1483, comments: 15, reposts: 31, shares: 19 },
     { id: 'th-c', who: 'lin.walks', when: '4小时', play: { kind: 'topic', title: '异常事务局：不存在的坐标', sub: '城市定向 · 3 章 · 约 3 小时', img: cov('topic-anomaly-coordinate'), id: 't5' }, face: FACES[2], text: '研究了半个小时终于把「异常事务局」第二关解开了！提示：看路牌的背面。', imgs: [], likes: 1197, comments: 45, reposts: 3, shares: 18 },
-    { id: 'th-d', who: 'chein.market', ver: true, when: '赞助内容', ad: true, face: 'assets/member/logo.webp', text: '城市通行证上线：一张卡解锁 130+ 条城市路线和限定印章。', link: { img: cov('topic-treasure-hunter'), host: '打开应用', title: '城瘾通行证 · 130+ 路线' }, likes: 20, comments: 0, reposts: 0, shares: 0 },
     { id: 'th-e', who: 'mo.hunts', topic: '街头寻味猎人', when: '1天', play: { kind: 'template', title: '招牌菜猜猜看', sub: '玩法模板 · 拍照 + 答题 · 已被改编 38 次', img: cov('game-signature-dish'), id: 'g-dish' }, face: FACES[0], text: '南翔小笼窗口排了 20 分钟，值。下一站去吃葱油拌面 🍜', imgs: ['assets/flavor-tour.jpg', cov('game-signature-dish'), cov('topic-fe-tea')], likes: 4843, comments: 31, reposts: 325, shares: 240 },
   ];
   T.recs = [
@@ -272,7 +271,7 @@
       else if (k === 'share') P.openSheet('share');
       else if (k === 'more') P.openActionSheet({ items: [{ t: '保存', toast: '已保存' }, { t: '复制链接', toast: '链接已复制' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '屏蔽', toast: '已屏蔽' }, { t: '举报', destructive: true, toast: '已提交举报' }] });
       else if (k === 'follow') { const on = t.classList.toggle('on'); t.innerHTML = sv(on ? 'check' : 'plus'); P.toast(on ? '已关注' : '已取消关注'); }
-      else if (k === 'link') P.toast('打开应用：城瘾通行证');
+      else if (k === 'link') P.toast('已打开链接');
       else if (k === 'rec-x') { const c = t.closest('.th2-card'); c.classList.add('out'); setTimeout(() => c.remove(), 380); }
       else if (k === 'rec-follow') { const on = t.classList.toggle('on'); t.textContent = on ? '已关注' : '关注'; }
       else if (k === 'media') {
@@ -304,7 +303,6 @@
       render: ({ state }) => {
         if (state === 'signed-out') return ui.signedOut({ title: '登录后查看帖文', detail: '登录后查看和发布帖文' });
         const fab = `<div class="th2-fabwrap"><button class="th2-fab" ${at({ push: 'post-compose' })} aria-label="发帖">${sv('plus', 24)}</button></div>`;
-        const store = `<div class="card" data-push="market" style="margin:12px 16px;padding:14px 16px;display:flex;gap:12px;align-items:center"><div style="flex:1"><b>上海通票</b><div class="small muted">5 个主题</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">外滩夜行档案</span><span class="chip">城市相机</span><span class="chip">高温末日逃生</span></div></div><div style="text-align:right"><b>¥99.00</b><div class="tiny" style="margin-top:4px">获取通票</div></div></div>`;
         if (state === 'loading') return fab + T.composeRow() + ui.skeleton('list');
         // state gap (create area): the feed request can fail — keep compose reachable, one retry
         if (state === 'error') return fab + T.composeRow() + ui.error({ title: '动态加载失败', detail: '动态加载失败，请重试' });
@@ -315,7 +313,7 @@
         const ordered = fresh.concat([rest.find((p) => p.id === 'th-a')].filter(Boolean), rest.filter((p) => p.id !== 'th-a'));
         const html = ordered.map((p, i) => T.post(p) + (i === 1 ? T.recsHtml() : '')).join('');
         const refreshing = state === 'refreshing' ? '<div class="banner" style="margin:12px 16px">正在更新帖文</div>' : '';
-        return `${fab}${refreshing}${store}${T.composeRow()}${html}<div style="height:24px"></div>`;
+        return `${fab}${refreshing}${T.composeRow()}${html}<div style="height:24px"></div>`;
       },
       bind: (root, ctx) => {
         T.bind(root);

@@ -41,9 +41,10 @@
       if (state === 'loading') body = `<div class="gap12" style="margin-top:20px">${'<div class="sk" style="height:30px;width:60%"></div>'.repeat(5)}</div>`;
       else if (state === 'error') body = `<div class="banner err" style="margin:20px 0">${I('warn', 16)}首页内容加载失败 <button class="link" data-state="normal" style="margin-left:auto">重试</button></div>${menu.map((m) => item(m)).join('')}`;
       else body = menu.map((m) => item(m)).join('') + `<div style="height:6px"></div>${item(['开始探索', 'START EXPLORING', { tab: 'roam' }], true)}${state === 'signed-out' ? item(['登录城瘾', 'SIGN IN', { push: 'login' }], true) : item(['我的票夹', 'MY TICKETS', { push: 'ticket-wallet' }], true)}`;
-      const privacy = state === 'privacy' ? `<div class="card" style="margin:16px 0;padding:16px"><b>隐私保护</b><div class="small" style="margin-top:8px">仅在你使用对应功能时收集必要信息</div><div class="small" style="margin-top:6px">位置仅用于确定首页城市与漫游记录，不作他用</div><div class="small" style="margin-top:6px">可随时在「设置 · 隐私与定位」中撤回授权</div><div class="tiny muted" style="margin:10px 0">继续即表示同意《用户服务协议》《隐私保护指引》</div><button class="btn primary" data-state="normal">同意并继续</button><button class="btn secondary" style="margin-top:8px" data-state="normal">暂不同意</button></div>` : '';
+      const privacy = state === 'privacy' ? `<div class="card" style="margin:16px 0;padding:16px"><b>隐私保护</b><div class="small" style="margin-top:8px">仅在你使用对应功能时收集必要信息</div><div class="small" style="margin-top:6px">位置仅用于确定首页城市与漫游记录，不作他用</div><div class="small" style="margin-top:6px">可随时在「设置 · 隐私与定位」中撤回授权</div></div>` : '';
+      const privacyDock = state === 'privacy' ? `<div class="dock-legal"><p class="legal-pin">继续即表示同意 <button class="link" data-push="legal">《用户服务协议》</button> <button class="link" data-push="legal">《隐私保护指引》</button></p><button class="btn primary" data-state="normal">同意并继续</button><button class="btn secondary" data-state="normal">暂不同意</button></div>` : '';
       const feed = P.pages['home-feed'] && !/loading|error/.test(state) ? P.pages['home-feed'].render({ state: state === 'locate' ? 'locate' : 'normal', params: {}, P, ui, data, icon: I, esc: P.esc }) : '';
-      return `<div class="home-top" aria-hidden="true"></div><section class="home-hero"><div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${privacy}${body}</div></section><div class="home-feedwrap">${feed}</div>`;
+      return `<div class="home-top" aria-hidden="true"></div><section class="home-hero"><div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${privacy}${body}</div></section><div class="home-feedwrap">${feed}</div>${privacyDock}`;
     },
   });
 
@@ -107,7 +108,6 @@
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看帖文', detail: '登录后查看和发布帖文' });
       const compose = `<div class="th-compose" data-push="post-compose"><img class="avatar" src="${data.me.avatar}" width="36" height="36" alt=""><div class="ph"><b>${esc(data.me.name)}</b>有什么新鲜事？</div><button class="btn secondary small" data-push="post-compose">发布</button></div>`;
-      const store = `<div class="card" data-push="market" style="margin:12px 16px;padding:14px 16px;display:flex;gap:12px;align-items:center"><div style="flex:1"><b>上海通票</b><div class="small muted">5 个主题</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">外滩夜行档案</span><span class="chip">城市相机</span><span class="chip">高温末日逃生</span></div></div><div style="text-align:right"><b>¥99.00</b><div class="tiny" style="margin-top:4px">获取通票</div></div></div>`;
       if (state === 'loading') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.skeleton('list')}`;
       if (state === 'error') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.error({ title: '动态加载失败', detail: '动态加载失败，请重试' })}`;
       if (state === 'empty') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.empty({ icon: 'bubble', title: '还没有帖文' })}`;
@@ -125,7 +125,7 @@
           <div class="th-acts"><button class="lk" data-th="like" data-n="${p.likes}">${sv('heart')}<span>${p.likes}</span></button><button data-th="reply">${sv('reply')}<span>${p.comments}</span></button><button class="rp" data-th="repost">${sv('repost')}<span></span></button><button data-th="share">${sv('send')}</button></div>
           <div class="th-foot">${p.comments} 条回复 · ${p.likes} 次赞</div></div></article>`;
       const list = posts.map(card).join('');
-      return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${refreshing}${store}${compose}${ui.pane('pf', 0, list)}${ui.pane('pf', 1, posts.slice(1, 3).map(card).join(''))}`;
+      return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${refreshing}${compose}${ui.pane('pf', 0, list)}${ui.pane('pf', 1, posts.slice(1, 3).map(card).join(''))}`;
     },
     bind: (root) => {
       const burst = (x, y, host) => { const b = document.createElement('div'); b.className = 'th-burst'; b.innerHTML = sv('heartF', 80); b.style.left = x + 'px'; b.style.top = y + 'px'; host.appendChild(b); setTimeout(() => b.remove(), 750); };
@@ -299,7 +299,7 @@
     nav: { title: '' },
     render: ({ state }) => `<div class="lt">登录城瘾</div><div class="subtitle">同步你的票夹、俱乐部和城市印记</div>
       <div class="field${state === 'error' ? ' err' : ''}"><label>手机号</label><input inputmode="tel" value="${state === 'normal' ? '' : '138 0000 0000'}" placeholder="请输入手机号"><div class="hint">${state === 'error' ? '验证码错误，请重新获取' : '我们会发送 6 位验证码'}</div></div>
-      <div class="field"><label>验证码</label><div class="row"><input inputmode="numeric" placeholder="6 位验证码" style="flex:1"><button class="btn secondary small" data-busy data-busy-then='{"toast":"验证码已发送"}'>获取验证码</button></div></div>
-      <div class="pad gap12" style="margin-top:20px"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-busy data-busy-then='{"tab":"me"}'>${state === 'submitting' ? '' : '登录'}</button><button class="btn secondary" data-busy data-busy-then='{"tab":"me"}'> 通过 Apple 登录</button><div class="tiny faint" style="text-align:center">登录即表示同意 <button class="link tiny" data-push="legal">用户协议</button> ${P.lang() === 'en' ? 'and' : '和'} <button class="link tiny" data-push="legal">隐私政策</button></div></div>`,
+      <div class="field"><label>验证码</label><input inputmode="numeric" placeholder="6 位验证码"><button class="btn secondary small field-act" data-busy data-busy-then='{"toast":"验证码已发送"}'>获取验证码</button></div>
+      <div class="dock-legal"><p class="legal-pin">登录即表示同意 <button class="link" data-push="legal">用户协议</button> ${P.lang() === 'en' ? 'and' : '和'} <button class="link" data-push="legal">隐私政策</button></p><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-busy data-busy-then='{"tab":"me"}'>${state === 'submitting' ? '' : '登录'}</button><button class="btn secondary" data-busy data-busy-then='{"tab":"me"}'>通过 Apple 登录</button></div>`,
   });
 })(window.Proto);

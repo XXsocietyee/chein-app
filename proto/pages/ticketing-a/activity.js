@@ -227,7 +227,7 @@
                           : joined ? `<button class="btn primary"${on({ tab: 'roam' })}>去漫游 · 验证到达</button>`
                             : signup;
       const recovery = state === 'recovery' ? `<div class="card" style="margin:12px 16px 0;padding:14px 16px"><b>报名活动</b><div class="small" style="margin-top:6px">原请求结果待确认；输入已保留，请查询或按原请求重试</div><button class="link" data-toast="请求号已复制">复制请求号</button><div class="tiny muted" style="margin-top:8px">终止只针对未执行的原请求；已经提交的业务不会撤销。</div><div class="gap8" style="margin-top:10px"><button class="btn secondary" data-toast="已查询原请求">查询原请求</button><button class="btn secondary" data-toast="已按原输入重试">按原输入重试</button><button class="btn secondary" data-toast="已终止尚未执行的请求">终止尚未执行的请求</button></div></div>` : '';
-      const safety = state === 'policy' || state === 'blocked' ? `<div class="ticketing-a-sec"><h3>安全须知</h3>${state === 'policy' ? '<label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" data-od-policy aria-label="我已阅读并同意《外滩夜行安全须知》"><span>我已阅读并同意《外滩夜行安全须知》</span></label>' : ''}${state === 'blocked' ? '<div class="small muted">按平台规则，你暂时不能报名这一场。</div>' : ''}</div>` : '';
+      const safety = state === 'policy' ? '<label class="legal-pin" style="display:flex;gap:10px;align-items:flex-start;text-align:left"><input type="checkbox" data-od-policy aria-label="我已阅读并同意《外滩夜行安全须知》"><span>我已阅读并同意《外滩夜行安全须知》</span></label>' : state === 'blocked' ? '<div class="legal-pin">按平台规则，你暂时不能报名这一场。</div>' : '';
       const collective = state === 'collective' || state === 'collective-plain' ? `<div class="ticketing-a-sec"><div class="between"><div><b style="font:700 28px var(--sysd)">37%</b><div class="tiny muted">全城已点亮</div></div><span class="tiny muted">128 / 400</span></div><div class="pg" style="height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0"><i style="display:block;height:100%;width:37%;background:#fff"></i></div><div class="tiny muted">${state === 'collective' ? '开启且集体达标、本人保持有效报名并完成全部任务后发放集体奖励' : '未配置集体奖励'}</div></div>` : '';
       const organizer = state === 'organizer' ? `<div class="ticketing-a-sec"><h3>主办控制台</h3><p class="ticketing-a-copy">你参与主办这场活动，可以在控制台里发布、暂停或恢复活动（只有本场有效主办能提交）。</p><button class="btn secondary" data-push="official-organizer" data-params='{"id":"oe1"}'>打开主办控制台</button></div>` : '';
       return `${state === 'refreshing' ? '<div class="banner" style="margin:8px 16px">正在更新活动详情…</div>' : ''}${recovery}<div style="margin-top:-106px;height:250px;position:relative;background:url(assets/fe-night.jpg) center/cover">
@@ -250,9 +250,8 @@
           }).join('')}</div>${state === 'topic-miss' ? '<div class="tiny muted" style="margin-top:8px">点任务仍可前往绑定主题</div>' : ''}</div>
         <div class="ticketing-a-sec"><h3>赛事榜单</h3><div class="ticketing-a-rows">${[['1', '北岛', '4 项 · 2 天'], ['2', '橘子', '4 项 · 3 天'], ['3', '小满', '3 项']].map(([r, n, v], i) => `<div class="ticketing-a-row"${on({ push: 'friend-profile', params: { id: 'u' + (i + 3) } })}><span style="display:flex;gap:12px;align-items:center"><b style="width:18px;color:${i ? 'var(--ink3)' : '#FFD60A'}">${r}</b>${A.initial(n, i + 3).replace('ticketing-a-av', 'ticketing-a-av sm')}${n}</span><b>${v}</b></div>`).join('')}</div></div>
         <div class="ticketing-a-sec"><h3>活动奖励</h3>${[['🥇 参与纪念徽章', '完成任意 1 项任务'], ['✨ 80 成长值', '完成全部任务']].map(([t, d]) => `<div class="ticketing-a-rw"${on({ dialog: { title: t, msg: d + '后自动发放到你的账户', cancel: false, ok: '知道了' } })}><span>${t}</span>${I('gift', 18)}</div>`).join('')}</div>
-        ${collective}${safety}${organizer}
-        <div style="height:18px"></div>
-        <div class="ticketing-a-bar"><button class="glass-btn" data-sheet="share" aria-label="分享">${I('share', 20)}</button>${ctaHtml}</div>`;
+        ${collective}${organizer}
+        <div class="dock-legal">${safety}<div class="ticketing-a-bar" style="position:static;background:none;padding:0;margin:0"><button class="glass-btn" data-sheet="share" aria-label="分享">${I('share', 20)}</button>${ctaHtml}</div></div>`;
     },
     bind: (root) => {
       const btn = root.querySelector('[data-od="signup"]'); if (!btn) return;

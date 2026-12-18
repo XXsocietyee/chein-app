@@ -96,8 +96,8 @@
     const err = state === 'submit-failed' ? `<div class="ticketing-a-ierr" style="margin:0">${I('info', 18)}<div class="tx"><b>这次报名还没完成</b><span>报名服务暂时不可用，请稍后重试</span></div><button data-ta="pay">重新提交</button></div>`
       : state === 'already' ? `<div class="ticketing-a-ierr" style="margin:0">${I('info', 18)}<div class="tx"><b>暂不可报名</b><span>你已有该票种报名，请从报名订单继续处理</span></div><button${on({ push: 'order-detail', params: { id: 'o1' } })}>查看订单</button></div>` : '';
     const btnAttrs = c.busy ? ' class="btn primary busy"' : c.disabled ? ' class="btn primary" disabled' : ` class="btn primary"${c.off ? ' aria-disabled="true"' : ''}${c.ta ? ` data-ta="${c.ta}"` : on(c.act || {})}`;
-    return `<div class="ticketing-a-pay">${err}
-      <button class="ticketing-a-consent" data-ta="consent" role="checkbox" aria-checked="${S.consent}"><span class="ticketing-a-radio${S.consent ? ' on' : ''}"></span>同意将姓名、手机号提供给主办方，用于报名核验</button>
+    return `<div class="dock-legal ticketing-a-pay">${err}
+      <button class="ticketing-a-consent legal-pin" data-ta="consent" role="checkbox" aria-checked="${S.consent}"><span class="ticketing-a-radio${S.consent ? ' on' : ''}"></span>同意将姓名、手机号提供给主办方，用于报名核验</button>
       <div class="ticketing-a-payrow"><div class="ticketing-a-sum"><b class="${roll ? 'roll' : ''}">${A.money(q.total)}</b><span>合计${q.coupon + q.promo + q.pointsMoney > 0 ? ` · 已省 ${A.money(q.coupon + q.promo + q.pointsMoney)}` : ''}</span></div><button${btnAttrs}>${esc(c.text)}</button></div>${state === 'closed' ? '<div class="ticketing-a-closed">报名已截止，看看其它场次吧</div>' : ''}</div>`;
   }
 

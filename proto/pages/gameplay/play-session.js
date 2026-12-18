@@ -178,7 +178,7 @@
       const t = th();
       if (state === 'loading') return `<div style="padding-top:110px">${ui.skeleton('detail')}</div><button class="glass-btn" style="position:absolute;left:16px;top:60px" data-back aria-label="返回">${I('back', 21)}</button>`;
       if (state === 'missing-param') return mask('链接已失效', ['返回活动详情', { back: '' }]);
-      if (state === 'need-pass') return mask('请先购买自玩通行证后再开始', ['获取通行证', { push: 'topic-pricing', params: '{"id":"t1"}' }]);
+      if (state === 'need-pass') return mask('请先购买本主题门票后再开始', ['获取门票', { push: 'topic-pricing', params: '{"id":"t1"}' }]);
       if (state === 'signed-out') return mask('登录已过期，请重新登录', ['重新登录', { push: 'login' }]);
       if (state === 'error') return `<div class="nav"><div class="side"><button class="glass-btn plain" data-back aria-label="返回">${I('back', 21)}</button></div><span class="t" style="opacity:1">外滩夜行计划</span><div class="side r"></div></div><div style="height:60px"></div>${ui.error({ title: '游戏没有加载出来', detail: '网络开小差了。你的进度已保存在本机，重新加载后会从第 3 章继续。', label: '重新加载' })}<div class="pad"><button class="btn secondary" data-back>返回活动详情</button></div>`;
       if (state === 'signup') return mask('你还没有报名这个场次', ['去报名', { push: 'activity-detail', params: '{"id":"a1"}' }]);

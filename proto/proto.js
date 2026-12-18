@@ -244,7 +244,21 @@
     stagger(el); progressive(el); requestAnimationFrame(() => floorText(el));
     initControls(el);
     if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
+    reserveDock(el);
     return el;
+  }
+  /* Agreement text is position:fixed against #stack (see proto.css), so it stays put while the page scrolls.
+     Leave room under the last field so the dock never covers it. */
+  function reserveDock(el) {
+    const dock = el.querySelector('.dock-legal');
+    if (!dock) { el.style.removeProperty('padding-bottom'); return; }
+    const apply = () => {
+      const h = dock.offsetHeight || 120;
+      const base = el.classList.contains('with-tab') ? 170 : 20;
+      el.style.paddingBottom = (base + h) + 'px';
+    };
+    apply();
+    requestAnimationFrame(apply);
   }
   /* motion: list items rise in with a short stagger (Threads/Discord feel); reduced-motion skips via CSS */
   function floorText(root) {
@@ -475,26 +489,32 @@
     let d = null;
     sheetEl.addEventListener('pointerdown', (e) => {
       if (!sheetEl.classList.contains('on') || sheetEl.classList.contains('pop')) return;
-      const handle = e.target.closest('.grab, h4, .topic-template-pt-eh, .topic-template-fabu-sheethd, .tt-eh');
-      const atTop = sheetEl.scrollTop <= 0 && !e.target.closest('input,textarea,button,a,[data-dnd-grab]');
+      const handle = e.target.closest('.grab, h4, .tall-hd, .tall-title, .topic-template-pt-eh, .topic-template-fabu-sheethd, .tt-eh');
+      const scroller = sheetEl.querySelector(':scope > .dock-scroll') || sheetEl;
+      const atTop = scroller.scrollTop <= 0 && !e.target.closest('input,textarea,button,a,[data-dnd-grab],.dock-legal');
       if (!handle && !atTop) return;
-      d = { y0: e.clientY, z: phone.getBoundingClientRect().height / phone.offsetHeight || 1, dy: 0, pts: [[e.timeStamp, 0]], on: false, h: sheetEl.offsetHeight };
+      d = { y0: e.clientY, z: phone.getBoundingClientRect().height / phone.offsetHeight || 1, dy: 0, pts: [[e.timeStamp, 0]], on: false, h: sheetEl.offsetHeight, tall: sheetEl.classList.contains('tall') };
     });
+    // the page behind follows the drag: card stack eases back to full size as the sheet goes down
+    const follow = (y, h) => { const p = Math.max(0, Math.min(1, 1 - Math.max(0, y) / h)); scrim.style.opacity = String(p); phone.style.setProperty('--tp', String(p)); };
     window.addEventListener('pointermove', (e) => {
       if (!d) return; const raw = (e.clientY - d.y0) / d.z;
-      if (!d.on) { if (Math.abs(raw) < 6) return; d.on = true; sheetEl.style.transition = 'none'; }
-      d.dy = raw < 0 ? -Math.pow(-raw, 0.7) : raw; // resist upward
+      if (!d.on) { if (Math.abs(raw) < 6) return; d.on = true; sheetEl.style.transition = 'none'; phone.classList.add('tall-drag'); }
+      d.dy = raw < 0 ? -Math.pow(-raw, 0.7) : raw; // 1:1 down, rubber-band up
       d.pts.push([e.timeStamp, d.dy]); if (d.pts.length > 6) d.pts.shift();
-      sheetEl.style.transform = `translateY(${d.dy}px)`; scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, d.dy) / d.h));
+      sheetEl.style.transform = `translateY(${d.dy}px)`; follow(d.dy, d.h);
     }, { passive: true });
     const up = () => {
       if (!d) return; const s = d; d = null; if (!s.on) return;
       const a = s.pts[0], b = s.pts[s.pts.length - 1]; const v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * 1000;
       const proj = s.dy + v * 0.2;
-      const finish = () => { sheetEl.style.transition = ''; sheetEl.style.transform = ''; scrim.style.opacity = ''; };
-      if (proj > s.h * 0.45) { if (P.haptic) P.haptic('light'); P.spring({ from: s.dy, to: s.h + 40, v0: v, response: 0.3, damping: 1, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; scrim.style.opacity = String(Math.max(0, 1 - y / s.h)); }, onDone: () => { closeTop(); setTimeout(finish, 60); } }); return; }
+      const finish = () => { sheetEl.style.transition = ''; sheetEl.style.transform = ''; scrim.style.opacity = ''; phone.style.removeProperty('--tp'); phone.classList.remove('tall-drag'); };
+      // tall: past 25% of its height, or a downward flick, dismisses (Apple large detent); medium keeps 45%
+      const gone = s.tall ? (s.dy > s.h * 0.25 || (v > 700 && s.dy > 12)) : proj > s.h * 0.45;
+      if (gone && sheetEl.dataset.dirty) { P.spring({ from: s.dy, to: 0, v0: v, response: 0.34, damping: 0.82, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; follow(y, s.h); }, onDone: finish }); confirmDiscard(); return; }
+      if (gone) { if (P.haptic) P.haptic('light'); P.spring({ from: s.dy, to: s.h + 40, v0: v, response: 0.3, damping: 1, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; follow(y, s.h); }, onDone: () => { closeTop(true); setTimeout(finish, 60); } }); return; }
       if (proj < -40 && !sheetEl.classList.contains('full') && !sheetEl.classList.contains('large')) { sheetEl.classList.add('large'); if (P.haptic) P.haptic('selection'); }
-      P.spring({ from: s.dy, to: 0, v0: v, response: 0.34, damping: 0.82, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, y) / s.h)); }, onDone: finish });
+      P.spring({ from: s.dy, to: 0, v0: v, response: 0.34, damping: 0.82, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; follow(y, s.h); }, onDone: finish });
     };
     window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   })();
@@ -525,29 +545,113 @@
      pushes the first one back, scaled), and a full-screen cover type. closeOverlays() closes everything;
      data-close / scrim tap closes only the top layer. */
   const sheetStack = []; // ghost layers holding the moved DOM of covered sheets
+  /* Pop-ups v3 (owner 12-18, Apple HIG modality / sheets / alerts / action sheets). Every pop-up is one of six types:
+     A alert (openDialog) · B action sheet (openActionSheet) · C medium sheet · D tall sheet (large detent only)
+     · E full-screen cover · F push (a page, not a pop-up). presentAs() below is the one place that picks C vs D. */
+  P.popupTypes = { A: '居中提醒', B: '操作菜单', C: '中等弹层', D: '高弹层', E: '全屏覆盖', F: '推入页面' };
+  // iOS card stack: while a tall sheet (or a medium sheet dragged to large) is up, the page behind scales back
+  function syncStack() {
+    const up = sheetEl.classList.contains('on') && !sheetEl.classList.contains('cover') && !sheetEl.classList.contains('pop') && (sheetEl.classList.contains('tall') || sheetEl.classList.contains('large'));
+    phone.classList.toggle('tall-on', up);
+  }
+  new MutationObserver(syncStack).observe(sheetEl, { attributes: true, attributeFilter: ['class'] });
   function closeOverlays() {
     sheetStack.splice(0).forEach((g) => g.remove());
-    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large', 'pop'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'tall', 'collapsed', 'cover', 'large', 'pop', 'pick', 'verify', 'has-dock'); delete sheetEl.dataset.dirty; sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
   }
-  function closeTop() {
+  // Unsaved input: swiping or × first asks (HIG sheets: "confirm before discarding changes")
+  function confirmDiscard() {
+    openActionSheet({ items: [{ t: '放弃修改', destructive: true, discard: '' }, { t: '保存草稿', draft: '' }], cancel: '继续编辑' });
+  }
+  P.confirmDiscard = confirmDiscard;
+  function closeTop(force) {
     if (dialogEl.classList.contains('on') || asheetEl.classList.contains('on')) { dialogEl.classList.remove('on'); asheetEl.classList.remove('on'); if (!sheetEl.classList.contains('on')) scrim.classList.remove('on'); return; }
+    if (!force && sheetEl.classList.contains('on') && sheetEl.dataset.dirty) { confirmDiscard(); return; }
     if (sheetStack.length) {
       const g = sheetStack.pop();
       sheetEl.classList.remove('on');
-      setTimeout(() => { sheetEl.replaceChildren(...g.childNodes); sheetEl.className = g.dataset.cls; g.remove(); sheetEl.classList.add('on'); }, 260);
+      setTimeout(() => { sheetEl.replaceChildren(...g.childNodes); sheetEl.className = g.dataset.cls; if (g.dataset.dirty) sheetEl.dataset.dirty = '1'; else delete sheetEl.dataset.dirty; g.remove(); sheetEl.classList.add('on'); }, 260);
       return;
     }
     closeOverlays();
   }
   P.closeTop = closeTop;
+  sheetEl.addEventListener('input', (e) => { if (!e.target.closest('.pick-bar, .searchf, [data-no-dirty]')) sheetEl.dataset.dirty = '1'; });
+  /* §1 rule. C (medium) only for short content: one info card, a picker of ≤ 6 options, quick toggles, a one-line
+     input. Anything else is D (tall): forms / compose, search + list pickers, lists > 6 rows, details, rules text,
+     and anything that would scroll at the medium detent (checked again after render). */
+  function presentAs(res, html, flags) {
+    if (flags.cover) return 'cover';
+    if (flags.pop) return 'pop';
+    if (res && res.tall) return 'tall';
+    if (res && (res.medium || res.fit)) return 'medium';
+    if (flags.full || (res && res.full)) return 'tall';
+    if (flags.pick) return 'tall';
+    const fields = (html.match(/<(input|textarea|select)\b[^>]*>/gi) || []).filter((t) => !/type="(checkbox|radio|hidden)"/.test(t));
+    if (/<textarea\b/i.test(html) || fields.length > 1) return 'tall';
+    // a search field means a search + list picker (D), even when its rows are custom markup
+    if (/class="[^"]*\bsearchf\b/.test(html) || fields.some((t) => /type="search"|placeholder="[^"]*(搜索|查找)/.test(t))) return 'tall';
+    const rows = (html.match(/class="[^"]*\b(cell|lrow|opt)\b/g) || []).length;
+    if (rows > 6) return 'tall';
+    return 'medium';
+  }
+  P.presentAs = presentAs;
+  /* D chrome: grabber, round × top-right (optional round secondary button top-left), large left title that collapses
+     into a small centred inline title once the body scrolls. Sheets that draw their own header keep it. */
+  function tallChrome(res, ownClose) {
+    const r = res && typeof res === 'object' ? res : {};
+    const grab = sheetEl.querySelector(':scope > .grab');
+    let t = null;
+    if (r.title) {
+      t = document.createElement('div'); t.className = 'tall-title';
+      t.innerHTML = `<b class="tall-t">${esc(r.title)}</b>${r.sub ? `<span class="tall-sub">${esc(r.sub)}</span>` : ''}`;
+    } else {
+      const h = sheetEl.querySelector(':scope > h4, :scope > .pad > h4:first-child');
+      if (h) { h.classList.add('tall-t'); t = h; }
+    }
+    // a sheet that draws its own header with its own close control keeps it; every other tall sheet gets the round ×
+    const ownX = [...sheetEl.querySelectorAll('[data-close-own], [data-close][aria-label]')].some((x) => !x.classList.contains('sh-x') && !x.closest('.dock-legal') && x.getBoundingClientRect().top - sheetEl.getBoundingClientRect().top < 90);
+    if (ownClose && ownX && !r.title) { if (grab) grab.classList.add('tall-grab'); return; }
+    const hd = document.createElement('div'); hd.className = 'tall-hd';
+    const lead = r.lead ? `<button class="tall-lead" aria-label="${esc(r.lead.label || '更多')}"${attrs(r.lead.on || {})}>${P.icon(r.lead.icon || 'ellipsis', 18)}</button>` : '<span></span>';
+    hd.innerHTML = `${lead}<span class="tall-inline" aria-hidden="true">${esc(t ? t.textContent.trim() : '')}</span>`;
+    const x = sheetEl.querySelector(':scope > .sh-x') || Object.assign(document.createElement('button'), { className: 'sh-x', innerHTML: P.icon('xmark', 16) });
+    x.setAttribute('data-close', ''); x.setAttribute('aria-label', '关闭'); hd.appendChild(x);
+    if (grab) { grab.classList.add('tall-grab'); hd.prepend(grab); }
+    sheetEl.prepend(hd);
+    if (t && !t.parentNode) hd.after(t);
+  }
+  /* Primary action lives in a bottom dock: if a tall sheet ends with its primary pill (and nothing but other pills
+     after it), lift those pills into the pinned dock. Content inside the sheet is not changed. */
+  function autoDock() {
+    if (sheetEl.querySelector('.dock-legal')) return;
+    const all = [...sheetEl.querySelectorAll('.btn.primary:not(.small)')];
+    const btn = all[all.length - 1]; if (!btn || btn.closest('.tall-hd')) return;
+    const group = [btn]; let n = btn.nextElementSibling;
+    while (n && n.matches('.btn:not(.small)')) { group.push(n); n = n.nextElementSibling; }
+    let p = btn.previousElementSibling; // a secondary pill right before the primary goes with it
+    if (p && p.matches('.btn.secondary:not(.small), .btn.line')) group.unshift(p);
+    const last = group[group.length - 1];
+    const w = document.createTreeWalker(sheetEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    w.currentNode = last; let nx = last;
+    while ((nx = w.nextNode())) {
+      if (last.contains(nx)) continue;
+      if (nx.nodeType === 3 ? nx.textContent.trim() : nx.matches('input,textarea,select,img,button,svg')) return;
+    }
+    const dock = document.createElement('div'); dock.className = 'dock-legal tall-dock';
+    group.forEach((g) => dock.appendChild(g));
+    sheetEl.appendChild(dock);
+  }
   function openSheet(name, full, cover, pop) {
     const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
-    const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]);
+    const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]) || SYS_SHEETS[name];
     if (!fn) { toast('未定义的弹层：' + name); return; }
     const res = fn(ctxFor(top));
     const html = typeof res === 'string' ? res : res.html;
-    if (sheetEl.classList.contains('on')) { // layer: move current sheet into a ghost that sits behind, scaled back
-      const g = document.createElement('div'); g.className = sheetEl.className + ' behind'; g.dataset.cls = sheetEl.className.replace(/\bon\b/, '').trim();
+    // card stack is at most two levels (HIG + mini-program P-6): a third sheet replaces the top one
+    if (sheetEl.classList.contains('on') && sheetStack.length >= 1) { sheetEl.className = 'sheet'; delete sheetEl.dataset.dirty; }
+    else if (sheetEl.classList.contains('on')) { // layer: move current sheet into a ghost that sits behind, scaled back
+      const g = document.createElement('div'); g.className = sheetEl.className + ' behind'; g.dataset.cls = sheetEl.className.replace(/\bon\b/, '').trim(); if (sheetEl.dataset.dirty) g.dataset.dirty = '1'; delete sheetEl.dataset.dirty;
       g.append(...sheetEl.childNodes); phone.insertBefore(g, sheetEl); sheetStack.push(g);
       sheetStack.forEach((x, i) => x.style.setProperty('--depth', String(sheetStack.length - i)));
       sheetEl.className = 'sheet';
@@ -557,16 +661,48 @@
     sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${ownClose ? '' : `<button class="sh-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>`}${html}`;
     // owner 12-12: a form (or anything taller than the medium detent) is never shown cut off at half height — it opens full screen
     const isPop = !!(pop || (res && res.pop));
-    const formy = !isPop && /<(input|textarea|select)\b/i.test(html);
-    sheetEl.classList.toggle('full', !!(full || (res && res.full) || formy));
+    // A search field plus a list (cells / groups) is a picker. Composer rows that only reuse .searchf are not.
+    const isPick = !isCover && !isPop && /class="[^"]*\bsearchf\b/.test(html) && /class="[^"]*\b(?:cell|group|lrow)\b/.test(html);
+    const isVerify = isCover && !/data-ct\b/.test(html) && !/<(input|textarea|select)\b/i.test(html) && !/pst-wrap/.test(html);
+    const kind = presentAs(res, html, { cover: isCover, pop: isPop, pick: isPick, full });
+    sheetEl.classList.toggle('full', kind === 'tall');
+    sheetEl.classList.toggle('tall', kind === 'tall');
+    sheetEl.classList.toggle('collapsed', false);
+    delete sheetEl.dataset.dirty;
+    sheetEl.dataset.sheetName = name;
     sheetEl.classList.toggle('cover', isCover);
-    sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
+    sheetEl.classList.toggle('pop', isPop);
+    sheetEl.classList.toggle('pick', isPick);
+    sheetEl.classList.toggle('verify', isVerify);
+    if (isPick) {
+      const sf = sheetEl.querySelector('.searchf');
+      if (sf && !sf.closest('.pick-bar')) {
+        const bar = document.createElement('div');
+        bar.className = 'pick-bar';
+        sf.parentNode.insertBefore(bar, sf);
+        bar.appendChild(sf);
+        let x = sheetEl.querySelector(':scope > .sh-x');
+        if (!x) {
+          x = document.createElement('button');
+          x.className = 'sh-x';
+          x.setAttribute('data-close', '');
+          x.setAttribute('aria-label', '关闭');
+          x.innerHTML = P.icon('xmark', 16);
+        }
+        bar.appendChild(x);
+      }
+    }
+    sheetEl.classList.toggle('fit', !!(res && res.fit));
+    // content taller than the medium detent never shows cut off: it opens as D (decided before the chrome is built)
+    // a one-line input is C only while the sheet stays small; an input sheet past half the screen is a form (D)
+    const grown = kind === 'medium' && /<(input|textarea|select)\b/i.test(html) && sheetEl.scrollHeight > phone.offsetHeight * 0.5;
+    if (kind === 'medium' && !(res && (res.fit || res.medium)) && (grown || sheetEl.scrollHeight > sheetEl.clientHeight + 8)) { sheetEl.classList.add('full', 'tall'); }
+    // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the tall style
+    if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full', 'tall'); }
+    if (sheetEl.classList.contains('tall')) { if (!isPick) tallChrome(res, ownClose); autoDock(); }
+    pinSheetDock(sheetEl);
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
-    sheetEl.classList.toggle('fit', !!(res && res.fit));
-    if (!isPop && !isCover && !(res && res.fit) && !sheetEl.classList.contains('full') && sheetEl.scrollHeight > sheetEl.clientHeight + 8) sheetEl.classList.add('full');
-    // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the full-screen style
-    if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full'); }
     scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
   }
   // create-theme colour sheet behaviour
@@ -591,21 +727,65 @@
     requestAnimationFrame(() => { sw.scrollLeft = btns[0].offsetLeft + btns[0].offsetWidth / 2 - sw.clientWidth / 2; paint(); });
   }
   sheetEl.addEventListener('scroll', () => { if (!sheetEl.classList.contains('large') && sheetEl.scrollTop > 12 && sheetEl.scrollHeight > sheetEl.clientHeight + 40) sheetEl.classList.add('large'); }, { passive: true });
+  // D: the large title collapses into the small inline title once the body scrolls (iOS large titles)
+  sheetEl.addEventListener('scroll', (e) => { if (!sheetEl.classList.contains('tall')) return; const sc = e.target === sheetEl || (e.target.classList && e.target.classList.contains('dock-scroll')) ? e.target : null; if (sc) sheetEl.classList.toggle('collapsed', sc.scrollTop > 34); }, { passive: true, capture: true });
   sheetEl.addEventListener('click', (e) => { if (e.target.closest('.grab')) sheetEl.classList.toggle('large'); });
   // Revolut-style pop-ups: no blue text buttons — a dark rounded card, bold title, grey explanation, full-width pills (white primary, grey secondary)
   const RV_IC = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke="#5E9BFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', error: '<path d="M6 6l12 12M18 6L6 18" stroke="#FF6B6B" stroke-width="2.6" stroke-linecap="round" fill="none"/>', warn: '<path d="M12 4l9 16H3z" stroke="#FFB340" stroke-width="2.2" stroke-linejoin="round" fill="none"/><path d="M12 10v4.5M12 17.2v.3" stroke="#FFB340" stroke-width="2.2" stroke-linecap="round"/>' };
   const rvIcon = (k) => (k && RV_IC[k] ? `<svg class="rv-ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">${RV_IC[k]}</svg>` : '');
+  /* A search+list sheet pins its agreement (if any) and keeps the close control beside the field.
+     A full-height sheet with a .dock-legal keeps that dock at the bottom while the rest scrolls. */
+  function pinSheetDock(sheet) {
+    const dock = sheet.querySelector('.dock-legal');
+    const bar = sheet.querySelector(':scope > .pick-bar');
+    if (!dock && !bar) { sheet.classList.remove('has-dock'); return; }
+    if (dock && dock.parentElement !== sheet) sheet.appendChild(dock);
+    const stay = (ch) => ch.nodeType === 1 && (ch.classList.contains('sh-x') || ch.classList.contains('cover-x') || ch.classList.contains('grab') || ch.classList.contains('tall-hd') || ch.classList.contains('pick-bar') || ch.classList.contains('ios-sh') || ch.classList.contains('dock-legal') || (ch.tagName === 'H4' && !ch.classList.contains('tall-t')));
+    const scroll = document.createElement('div');
+    scroll.className = 'dock-scroll';
+    [...sheet.childNodes].forEach((ch) => { if (!stay(ch)) scroll.appendChild(ch); });
+    if (dock) sheet.insertBefore(scroll, dock);
+    else sheet.appendChild(scroll);
+    sheet.classList.add('has-dock');
+  }
+  /* B action sheet: choices about an action the person just started. ≤ 6 rows, never scrolls; the destructive row is
+     red and sits at the top. More than 6 rows is a list, so it opens as a D tall sheet instead. */
+  let stash = null;
+  // kept private: data.js replaces P.sheets after this file loads
+  const SYS_SHEETS = {};
+  SYS_SHEETS.__asTall = () => ({ tall: true, title: stash.title || '', sub: stash.msg || '', html: `<div class="group tall-list">${stash.items.map((it) => `<button class="cell as-row${it.destructive ? ' danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}><span class="tx"><b>${esc(it.t)}</b></span></button>`).join('')}</div>` });
+  SYS_SHEETS.__alertTall = () => ({ tall: true, title: stash.title || '', html: `<div class="pad tall-alert">${String(stash.msg || '').split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('')}</div><div class="dock-legal"><button class="btn primary${stash.danger ? ' danger' : ''}"${attrs(Object.assign({}, stash.then || { toast: stash.ok || '确定' }))}>${esc(stash.ok || '确定')}</button>${stash.cancel === false ? '' : `<button class="btn line" data-close>${esc(stash.cancel || '取消')}</button>`}</div>` });
   function openActionSheet(cfg) {
-    const items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
-    const solo = items.length === 1;
-    asheetEl.innerHTML = `<div class="rv-card"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${items.map((it) => `<button class="rv-btn ${solo && !it.destructive ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}<button class="rv-btn ghost" data-close>${solo && !items.some((x) => x.destructive) && cfg.icon ? '完成' : '取消'}</button></div></div>`;
+    let items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
+    items = items.filter((x) => x.destructive).concat(items.filter((x) => !x.destructive));
+    if (items.length > 6) { stash = Object.assign({}, cfg, { items }); asheetEl.classList.remove('on'); openSheet('__asTall'); return; }
+    const info = !!(cfg.info || cfg.icon || cfg.msg) && items.length <= 1 && !items.some((x) => x.destructive);
+    if (info && !items.length) items = [{ t: '知道了' }];
+    const one = info && items.length === 1;
+    const btns = items.map((it) => `<button class="rv-btn ${one || (items.length === 1 && !it.destructive) ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('');
+    const cancel = one ? '' : `<button class="rv-btn sec" data-close>${esc(cfg.cancel || '取消')}</button>`;
+    asheetEl.innerHTML = `<div class="rv-card${one ? ' info' : ''}"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${btns}${cancel}</div></div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => asheetEl.classList.add('on'));
   }
+  /* A alert: needs an answer now (destructive confirm, payment confirm, blocking error). Two HIG guards decide the
+     container here so every page inherits them:
+     - an alert that only informs (one OK button, not destructive, no follow-up action) is a C info card (知道了 style);
+     - an alert that would scroll or fill most of the screen becomes a D tall sheet with the same buttons docked. */
   function openDialog(cfg) {
     const ok = cfg.ok || '确定';
-    const okOn = Object.assign({}, cfg.then || { toast: ok });
+    const then = cfg.then || null;
+    const passive = !then || Object.keys(then).every((k) => k === 'close' || k === 'toast');
+    if (cfg.cancel === false && !cfg.danger && cfg.icon !== 'error' && cfg.icon !== 'warn' && passive && !cfg.alert) {
+      // long rules / explanations read better as a tall sheet than as a card that would have to scroll
+      if (String(cfg.msg || '').length > 120) { stash = Object.assign({}, cfg, { then: then && then.toast ? { toast: then.toast } : { close: '' } }); openSheet('__alertTall'); return; }
+      return openActionSheet({ info: true, icon: cfg.icon, title: cfg.title, msg: cfg.msg, items: [Object.assign({ t: ok }, then && then.toast ? { toast: then.toast } : { close: '' })] });
+    }
+    const okOn = Object.assign({}, then || { toast: ok });
     const icon = cfg.icon || (cfg.danger ? 'warn' : '');
-    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
+    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn sec" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
+    if (!cfg.alert && (dialogEl.offsetHeight > phone.offsetHeight * 0.6 || dialogEl.scrollHeight > dialogEl.clientHeight + 2)) {
+      stash = cfg; dialogEl.innerHTML = ''; openSheet('__alertTall'); return;
+    }
     scrim.classList.add('on'); requestAnimationFrame(() => dialogEl.classList.add('on'));
   }
   let tt;
@@ -629,6 +809,8 @@
     const inOverlay = el && el.closest('.sheet,.asheet,.dialog');
     const next = () => {
       if (inOverlay && !('keep' in d) && !d.sheet) closeOverlays();
+      if ('discard' in d) return closeOverlays();
+      if ('draft' in d) { closeOverlays(); return toast('已保存草稿'); }
       if ('back' in d) return pop();
       if (d.tab) return switchTab(d.tab, { state: d.state });
       if (d.push) return push(d.push, parse(d.params) || {}, d.pstate || 'normal');
@@ -653,13 +835,13 @@
     if (e.target === scrim) { closeTop(); return; }
     const tog = e.target.closest('[data-toggle]');
     if (tog) { tog.classList.toggle('on'); tog.setAttribute('aria-pressed', String(tog.classList.contains('on'))); P.haptic && P.haptic('selection'); if (tog.dataset.toggle) toast(tog.classList.contains('on') ? tog.dataset.toggle : (tog.dataset.toggleOff || ('已关闭' + tog.dataset.toggle.replace(/^已(开启|打开|设为|设置)?/, '')))); e.stopPropagation(); return; }
-    const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy]');
+    const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy],[data-discard],[data-draft]');
     if (!t || t.classList.contains('ti')) return;
     e.preventDefault();
     if (t.dataset.push) { P.setOrigin(t); t.classList.add('tap-hl'); setTimeout(() => t.classList.remove('tap-hl'), 260); setTimeout(() => run(t.dataset, t), 90); return; }
     run(t.dataset, t);
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlays(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTop(); });
 
   /* tab bar lens (Telegram iOS 26 reference): one shared highlight that travels between tabs. While it travels it
      swells into a clear glass droplet that overlaps the neighbours, then shrinks back onto the new tab. It can also be
@@ -895,7 +1077,13 @@
     if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
     // QA: ?pop=asheet | dialog | done — show the Revolut-style pop-ups
     const pq = location.search.match(/[?&]pop=(\w+)/);
-    if (pq) setTimeout(() => { if (pq[1] === 'asheet') openActionSheet({ title: '这条帖文', items: ['分享到…', '复制链接', '不感兴趣', { t: '举报', destructive: true }] }); else if (pq[1] === 'dialog') openDialog({ title: '退出外滩夜行俱乐部？', msg: '退出后你将看不到俱乐部频道，已报名的活动会保留。', ok: '退出俱乐部', cancel: '再想想', danger: true }); else openActionSheet({ icon: 'ok', title: '报名成功', msg: '活动开始前 2 小时会提醒你，票已放进票夹。', items: ['查看票夹'] }); }, 1500);
+    if (pq) setTimeout(() => {
+      if (pq[1] === 'asheet') openActionSheet({ title: '这条帖文', items: ['分享到…', '复制链接', '不感兴趣', { t: '举报', destructive: true }] });
+      else if (pq[1] === 'dialog') openDialog({ title: '退出外滩夜行俱乐部？', msg: '退出后你将看不到俱乐部频道，已报名的活动会保留。', ok: '退出俱乐部', cancel: '再想想', danger: true });
+      else if (pq[1] === 'verify') openSheet('__glassVerify', false, true);
+      else openActionSheet({ icon: 'ok', title: '报名成功', msg: '活动开始前 2 小时会提醒你，票已放进票夹。' });
+    }, 1500);
+    P.sheets.__glassVerify = () => ({ cover: true, html: `<div class="verify-body"><span class="verify-ic">${P.icon('check', 36)}</span><b>验证完成</b><p>手机号已验证，可以继续。</p></div><div class="dock-legal"><button class="btn primary" data-close>继续</button><button class="btn line" data-close>返回</button></div>` });
     if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
     if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
     const sh = location.search.match(/[?&]sheet=([\w-]+)/); if (sh) setTimeout(() => openSheet(sh[1], false, /[?&]cover\b/.test(location.search)), 700);

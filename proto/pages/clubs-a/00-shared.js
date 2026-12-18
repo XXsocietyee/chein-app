@@ -418,7 +418,7 @@ body .sheet .ios-sh .ios-x svg,body .sheet .ios-sh .ios-ok svg{width:16px;height
   const sheet = document.getElementById('sheet');
   const upgrade = () => {
     if (!sheet || !sheet.classList.contains('on')) return;
-    const h = sheet.querySelector(':scope > h4, :scope > .grab + h4');
+    const h = sheet.classList.contains('tall') ? null : sheet.querySelector(':scope > h4, :scope > .grab + h4'); // tall sheets (type D) use the large-title header from proto.js
     if (h && !sheet.querySelector('.ios-sh')) { const w = document.createElement('div'); w.innerHTML = head(h.textContent); h.replaceWith(w.firstChild); }
     const ok = sheet.querySelector('.ios-sh .ios-ok');
     if (ok && !ok.dataset.iosWired) {
