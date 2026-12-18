@@ -223,6 +223,12 @@ The profile arrays are empty because the App Store Connect API can turn `APP_GRO
 
 The developer portal has to assign `group.com.chengyinhub.chengyinApp` to both App IDs (`88M768NMZT` and `3BU9X4X7HB`). After that, recreate the two App Store profiles with certificate `RHM355T6GM` and archive again as build 24. Do not drop the app group from the entitlements to get past this check, and do not upload a signature the profiles do not allow.
 
+## Build 24 automatic retry
+
+The owner signed in again in Xcode → Settings → Accounts. The per-target Release manual signing was removed from `tools/generate_project.py` and the regenerated `project.pbxproj`, so both targets take `CODE_SIGN_STYLE=Automatic` from `Config/Base.xcconfig`. Debug was already automatic. No `CODE_SIGN_IDENTITY` and no profile specifier are passed on the `xcodebuild` command line.
+
+The retry uses `-allowProvisioningUpdates` and the Apple ID session, with no API-key flags, so Xcode can register `group.com.chengyinhub.chengyinApp` on both App IDs and create profiles. `-jobs 6`, shared `lockf`, DerivedData `~/Library/Caches/chein-build/dd-launch`, output `~/Library/Caches/chein-build/release-24`. Log: `~/Library/Caches/chein-build/launch-archive-24-auto.log`. Export, the seal check, and the internal upload follow only if this archive succeeds. If the session is still expired, the fallback is to read the portal state Xcode reports, recreate the two App Store profiles with the API, and archive manual again. Build 24 has still not been uploaded.
+
 ## Still open in this tree
 
 1. **Signature gap above.** Build 23 is the uploaded binary. Its sealed signature has no Sign in with Apple, no push, and no Live Activity app group. Build 24 is the source version and has no IPA. Automatic signing failed three times, and the manual archive failed because the new App Store profiles do not list `group.com.chengyinhub.chengyinApp`.

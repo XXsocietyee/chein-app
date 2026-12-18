@@ -138,12 +138,6 @@ def configurations(scope):
         if scope=='target' and name=='Release':
             if release_excluded_names: settings['EXCLUDED_SOURCE_FILE_NAMES']='$(inherited) '+release_excluded_names
             if METAL_ON: settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='$(inherited)'+METAL_COND
-            # Manual App Store signing for this target only. Debug stays Automatic via Base.xcconfig.
-            # The profile name stays off the xcodebuild command line so SPM targets are not asked for it.
-            settings['CODE_SIGN_STYLE']='Manual'
-            settings['CODE_SIGN_IDENTITY']='Apple Distribution'
-            settings['DEVELOPMENT_TEAM']='9VHY8N755R'
-            settings['PROVISIONING_PROFILE_SPECIFIER']='Chengyin AppStore 1218'
         extra={'baseConfigurationReference':release_config_ref if name=='Release' else config_ref} if scope=='target' else {}
         configs.append(obj(scope+name,isa='XCBuildConfiguration',name=name,buildSettings=settings,**extra))
     return obj(scope+'configs',isa='XCConfigurationList',buildConfigurations=configs,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
@@ -170,11 +164,6 @@ for name in ['Debug','Release']:
               # Components r1 (C2): same App Group as the app so the home widgets read QuestWidgetStore.
               'CODE_SIGN_ENTITLEMENTS':'Config/QuestifyLiveActivity.entitlements'}
     if name=='Debug': settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='DEBUG $(inherited)'
-    if name=='Release':
-        settings['CODE_SIGN_STYLE']='Manual'
-        settings['CODE_SIGN_IDENTITY']='Apple Distribution'
-        settings['DEVELOPMENT_TEAM']='9VHY8N755R'
-        settings['PROVISIONING_PROFILE_SPECIFIER']='Chengyin LiveActivity AppStore 1218'
     la_configs.append(obj('la'+name,isa='XCBuildConfiguration',name=name,baseConfigurationReference=release_config_ref if name=='Release' else config_ref,buildSettings=settings))
 la_config_list=obj('laconfigs',isa='XCConfigurationList',buildConfigurations=la_configs,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
 la_sources=obj('la-sources',isa='PBXSourcesBuildPhase',buildActionMask=2147483647,files=la_files,runOnlyForDeploymentPostprocessing=0)
