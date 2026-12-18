@@ -100,50 +100,67 @@
   });
 
   /* ======================= 提现记录 withdraw-history ======================= */
-  const WH = { more: false, pick: 'x1' };
+  if (typeof document !== 'undefined' && !document.getElementById('xm-wd')) {
+    const st = document.createElement('style');
+    st.id = 'xm-wd';
+    st.textContent = `
+.xm-wd{padding:0 16px 16px}
+.xm-wd-card{background:#141416;border-radius:16px;padding:8px;overflow:hidden}
+.xm-wd-li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:68px;padding:12px;box-sizing:border-box}
+.xm-wd-li+.xm-wd-li{margin-top:4px}
+.xm-wd-li .l{flex:1;min-width:0}
+.xm-wd-li .l b{display:block;margin-bottom:3px;color:#F8F8F8;font:400 14px/1.3 var(--sys)}
+.xm-wd-li .l span{display:block;color:#C7C7C7;font-size:12px}
+.xm-wd-li .r{max-width:150px;text-align:right}
+.xm-wd-li .r b{display:block;color:#F8F8F8;font:700 18px/1.2 var(--sys);font-variant-numeric:tabular-nums}
+.xm-wd-st{display:block;margin-top:2px;font-size:12px;color:#C7C7C7}
+.xm-wd-st.warn{color:#D58300}
+.xm-wd-st.ok{color:#22C55E}
+.xm-wd-st.err{color:#E5484D}
+.xm-wd-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:0;border:0;background:none;color:#F8F8F8;font:600 12px var(--sys);cursor:pointer}
+.xm-wd-fail{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 0 8px}
+.xm-wd-fail b{font:600 14px var(--sys)}
+.xm-wd-sk{display:flex;flex-direction:column;gap:8px;padding:0 16px}`;
+    document.head.appendChild(st);
+  }
   const MORE = [{ id: 'x5', time: '2026-10-15 10:02', amount: 260, status: 1 }, { id: 'x6', time: '2026-09-30 21:47', amount: 150, status: 1 }];
-  const wrow = (w) => { const [t, tone] = B.withdrawStatus[w.status]; return `<div class="ticketing-b-pr" data-tb="wh-pick" data-id="${w.id}" data-sheet="wd"><div class="l"><b>提现到银行卡</b><span>${esc(w.time)}</span></div><div class="r"><b>${B.money(w.amount)}</b><span class="ticketing-b-tone-${tone}">${t}</span></div></div>`; };
+  const wdYuan = (n) => {
+    const cents = Math.round(Number(n) * 100);
+    if (!Number.isFinite(cents) || cents < 0) return '—';
+    if (cents === 0) return '¥0';
+    const text = cents % 100 === 0 ? String(cents / 100) : cents % 10 === 0 ? (cents / 100).toFixed(1) : (cents / 100).toFixed(2);
+    return `−¥${text}`;
+  };
+  const wrow = (w) => {
+    const [t, tone] = B.withdrawStatus[w.status] || ['状态待确认', ''];
+    return `<div class="xm-wd-li"><div class="l"><b>提现到银行卡</b><span>${esc(w.time)}</span></div><div class="r"><b>${wdYuan(w.amount)}</b><span class="xm-wd-st ${tone}">${esc(t)}</span></div></div>`;
+  };
+  const wdMore = '<button type="button" class="xm-wd-more" data-tb="wh-more">加载更多</button>';
   P.page({
     id: 'withdraw-history', title: '提现记录', area: '积分与提现', route: '/subpackageMember/tixianjilu/tixianjilu',
-    states: ['normal', 'loading', 'empty', 'error', 'more-error', 'signed-out', 'no-permission'],
-    nav: { title: '', right: [{ icon: 'plus', label: '发起提现', on: { push: 'withdraw-apply' } }] },
-    sheets: {
-      cs: B.csSheet,
-      wd: () => {
-        const w = B.withdrawals.concat(MORE).find((x) => x.id === WH.pick) || B.withdrawals[0];
-        const [t, tone] = B.withdrawStatus[w.status];
-        const stages = [['发起提现', 1], ['平台审核', w.status !== 0 || true], ['银行处理', w.status !== 0], [w.status === 2 ? '已退回余额' : '到账', w.status !== 0]];
-        return `<h4>提现详情</h4><div style="text-align:center;margin:-4px 0 14px"><b style="font:700 28px var(--sysd)">${B.money(w.amount)}</b><div class="small ticketing-b-tone-${tone}">${t}</div></div>
-          <div class="ticketing-b-stage">${stages.map(([s, on]) => `<div class="${on ? 'on' : ''}">${s}</div>`).join('')}</div><div style="height:14px"></div>
-          <div class="ticketing-b-rows"><div class="ticketing-b-row"><span>到账银行卡</span><span>招商银行（6621）</span></div><div class="ticketing-b-row"><span>手续费</span><span>¥0.00</span></div><div class="ticketing-b-row"><span>申请时间</span><span>${esc(w.time)}</span></div><div class="ticketing-b-row tap" data-tb="copy" data-text="TX${w.id.toUpperCase()}20261208" data-label="流水号已复制"><span>流水号</span><span>TX${w.id.toUpperCase()}20261208 ${I('tb-copy', 12)}</span></div></div>
-          ${w.status === 2 ? '<div class="group-foot">失败原因：银行卡户名与实名信息不一致，提现金额已全部退回可提现余额</div>' : ''}
-          <div class="pad gap8" style="margin-top:16px">${w.status === 2 ? '<button class="btn primary" data-push="withdraw-apply">重新提现</button>' : ''}<button class="btn secondary" data-sheet="cs">对这笔提现有疑问</button></div>`;
-      },
-    },
+    states: ['normal', 'loading', 'empty', 'error', 'more', 'more-error', 'signed-out', 'no-permission'],
+    nav: { title: '提现记录' },
     render: ({ state }) => {
-      const head = `<div class="ticketing-b-lt">提现记录</div>`;
-      if (state === 'signed-out') return head + ui.error({ icon: 'person', title: '登录后查看提现记录', detail: '登录后同步你的收益与提现', label: '登录', on: { push: 'login' } });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看提现记录', detail: '提现记录仅对有收益的账户开放', action: { label: '重试', on: { busy: '', 'busy-then': { state: 'normal' } } } });
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + ui.error({ title: '提现记录加载失败' });
-      if (state === 'empty') return head + ui.empty({ icon: 'tb-wallet', title: '还没有发起提现', detail: '活动分润与协作收益结算后可以提现到银行卡', action: { label: '去提现', on: { push: 'withdraw-apply' } } });
-      const list = B.withdrawals.concat(WH.more ? MORE : []);
-      const tail = state === 'more-error'
-        ? `<div class="banner err" style="margin-top:12px">${I('warn', 16)}更多提现记录加载失败<button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`
-        : WH.more ? '<div class="ticketing-b-endnote">已经到底了</div>' : '<button class="ticketing-b-more" data-tb="wh-more">加载更多</button>';
-      return `${head}<div class="ticketing-b-rows" data-wlist>${list.map(wrow).join('')}</div>${tail}`;
+      if (state === 'signed-out') return ui.error({ icon: 'person', title: '登录后查看提现记录', detail: ' ', label: '登录', on: { push: 'login' } });
+      if (state === 'no-permission') return ui.error({ title: '当前身份不能查看提现记录', detail: ' ', label: '重试' });
+      if (state === 'loading') return `<div class="xm-wd-sk">${'<div class="sk" style="height:68px"></div>'.repeat(4)}</div>`;
+      if (state === 'error') return ui.error({ title: '提现记录加载失败', detail: ' ', label: '重试' });
+      if (state === 'empty') return ui.empty({ title: '还没有发起提现' });
+      const tail = state === 'normal' ? '' : wdMore;
+      const fail = state === 'more-error' ? '<div class="xm-wd-fail"><b>更多提现记录加载失败</b><button class="btn primary" data-busy data-busy-then=\'{"state":"more"}\'>重试</button></div>' : '';
+      return `<div class="xm-wd"><div class="xm-wd-card" data-wlist>${B.withdrawals.map(wrow).join('')}</div>${tail}${fail}</div>`;
     },
     bind: (root) => {
-      B.act('wh-pick', (el) => { WH.pick = el.dataset.id; });
       B.act('wh-more', (el) => {
-        el.classList.add('busy'); el.textContent = '加载中…';
-        setTimeout(() => {
-          if (!B.alive(root)) return;
-          WH.more = true;
-          const box = root.querySelector('[data-wlist]');
-          MORE.forEach((w) => { const d = document.createElement('div'); d.innerHTML = wrow(w); const r = d.firstElementChild; r.classList.add('ticketing-b-ins'); box.appendChild(r); });
-          el.outerHTML = '<div class="ticketing-b-endnote">已经到底了</div>';
-        }, 800);
+        const box = root.querySelector('[data-wlist]');
+        if (!box || box.querySelector('[data-wd-added]')) return;
+        MORE.forEach((w) => {
+          const d = document.createElement('div');
+          d.innerHTML = wrow(w);
+          d.firstElementChild.dataset.wdAdded = '1';
+          box.appendChild(d.firstElementChild);
+        });
+        el.remove();
       });
     },
   });
