@@ -237,7 +237,7 @@ struct L02MIHoursSheet: View {
                 .environment(\.locale, Locale(identifier: "en_GB"))
                 .tint(CheinColor.accent)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta - CheinRadius.xs / 2)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .cheinFieldBackground(CheinRadius.continuous(CheinRadius.s))
                 .onChange(of: value.wrappedValue) { _, _ in problem = nil }
                 .accessibilityLabel(Text(title.text(lang)))
         }
@@ -335,7 +335,7 @@ struct L02MISearchField: View {
         }
         .padding(.horizontal, CheinRadius.xs + CheinRadius.xs / 4)
         .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+        .cheinFieldBackground(CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
     }
