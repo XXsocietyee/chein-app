@@ -19,5 +19,6 @@
     'play-session': { kind: 'redesign', status: 'pending', date: '12-17', note: '游戏内导航：在地图弹窗里逐向导航，故事线自动打开' },
     'orienteering': { kind: 'redesign', status: 'pending', date: '12-17', note: '城市定向：地图弹窗内导航' },
     'roam': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/roam/index' },
+    'official-routes': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/official-routes/index' },
   };
 })(window.Proto);

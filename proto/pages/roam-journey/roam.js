@@ -354,8 +354,7 @@
       if (state === 'loading') return head + ui.skeleton('cards');
       if (state === 'error') return head + RJ.err('线路加载失败');
       if (state === 'empty') return head + RJ.empty('还没有上架的官方线路');
-      return `${head}<div class="§orl §xm" data-push="journey-xmas" role="button" aria-label="圣诞寻树"><div class="cv" style="background:url(assets/fe-night.jpg) center/cover;position:relative"><div class="§snow">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${4 + (i % 5)}s;animation-delay:-${i * 0.7}s"></i>`).join('')}</div></div><div class="§orlb"><b>圣诞寻树</b><span>10 座城 · 88 棵圣诞树 · 一个狄更斯的圣诞故事</span></div></div>
-        ${RJ.officialRoutes.map((r, i) => `<div class="§orl" style="animation-delay:${(i + 1) * 0.06}s" data-push="official-route" data-params='{"id":"${r.id}"}' role="button" aria-label="查看线路 ${esc(r.name)}">${i ? `<img src="${r.cover}" alt="">` : ''}<div class="§orlb"><b>${esc(r.name)}</b><span>${r.city} · ${r.km} km · ${RJ.hm(r.mins)}</span></div></div>`).join('')}`;
+      return `${head}${RJ.officialRoutes.map((r, i) => `<div class="§orl" style="animation-delay:${i * 0.06}s" data-push="official-route" data-params='{"id":"${r.id}"}' role="button" aria-label="查看线路 ${esc(r.name)}"><img src="${r.cover}" alt=""><div class="§orlb"><b>${esc(r.name)}</b><span>${r.city} · ${r.km} km · ${RJ.hm(r.mins)}</span></div></div>`).join('')}`;
     },
   });
   RJ.page({
