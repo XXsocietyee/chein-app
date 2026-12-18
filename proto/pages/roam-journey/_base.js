@@ -192,7 +192,7 @@
 
   /* MP cy-empty / cy-error, drawn as the native state box with the MP copy */
   RJ.empty = (title, sub, cta, on, icon) => P.ui.empty({ icon: icon || 'tray', title, detail: sub, action: cta ? { label: cta, on: on || { back: '' } } : null });
-  RJ.err = (title, retry, on) => P.ui.error({ title, detail: ' ', label: retry || '重试', on });
+  RJ.err = (title, retry, on) => P.ui.error({ title, detail: '', label: retry || '重试', on }).replace('class="state-box"', 'class="state-box xcx-err"');
   RJ.banner = (txt, retry, on) => `<div class="§msg">${P.esc(txt)}${retry ? `<button class="§msgbtn"${P.ui.attrs(on || { busy: '', 'busy-then': { state: 'normal' } })}>${P.esc(retry)}</button>` : ''}</div>`;
   RJ.lt = (t, sub) => `<div class="lt">${P.esc(t)}</div>${sub ? `<div class="subtitle">${P.esc(sub)}</div>` : ''}`;
 
@@ -247,18 +247,23 @@
 .§tile .ic{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--raised)}
 .§big{font:900 italic 64px/1 var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums}
 .§unit{font:600 15px var(--sys);color:var(--ink3);margin-left:6px}
-.§tot{padding:4px 20px 18px}.§totrow{display:flex;gap:29px;margin-top:10px}.§totrow b{display:block;font:800 italic 22px var(--sysd)}.§totrow span{font-size:12px;color:var(--ink3)}
-.§tools{display:flex;gap:10px;padding:0 16px 16px}
-.§tool{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:rgba(255,255,255,.06);font-size:12px;cursor:pointer;border:0;color:var(--ink)}
-.§tool:active{transform:scale(.96)}
+.§tot{padding:4px 16px 16px}.§totrow{display:flex;gap:28px;margin-top:10px}.§totrow b{display:block;font:800 italic 19px var(--sysd)}.§totrow span{font-size:12px;color:var(--ink3)}
+.§tools{display:flex;gap:8px;padding:0 16px 12px}
+.§tool{flex:1;min-height:47px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.08);font:600 12px var(--sys);cursor:pointer;border:0;color:var(--ink)}
+.§tool:active{opacity:.88}
+.state-box.xcx-err{border:0!important;background:transparent!important;box-shadow:none!important;min-height:46vh;margin:0!important;justify-content:center}
+.state-box.xcx-err .ico{display:none}
+.state-box.xcx-err b{font:600 19px var(--sys)!important}
 .§fogmap{position:relative;margin:0 16px 16px;height:230px;border-radius:16px;overflow:hidden;background:#0c1014}
 .§legend{position:absolute;left:10px;bottom:10px;display:flex;gap:12px;font-size:12px;padding:5px 10px;border-radius:100px;background:rgba(0,0,0,.6)}
 .§legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
-.§month{display:block;font:700 13px var(--sys);color:var(--ink3);margin:18px 20px 8px}
+.§month{display:block;font:700 12px var(--sys);color:var(--ink3);margin:8px 16px}
 .§rc{margin:0 16px 12px;border-radius:16px;background:var(--surface2);overflow:hidden;cursor:pointer;transition:transform .2s var(--spring);animation:rjin .5s var(--spring) both}
-.§rc:active{transform:scale(.97)}@keyframes rjin{from{opacity:0;transform:translateY(16px)}}
-.§rcmap{height:170px;background:#0c1014;position:relative}
-.§rcb{padding:12px 14px 14px}.§rcst{display:flex;gap:26px;margin-top:10px}.§rcst b{font:800 italic 18px var(--sysd)}.§rcst span{font-size:12px;color:var(--ink3);margin-left:3px}
+.§rc:active{opacity:.88}@keyframes rjin{from{opacity:0;transform:translateY(16px)}}
+.§rcmap{height:193px;position:relative;background-color:#15171C;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:34px 34px}
+.§only{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-9px 0 0 -9px;border-radius:50%;background:#8C88FF;border:3px solid #15171C}
+.§rcb{padding:12px 14px 14px}.§rcb .between b{font:800 17px var(--sys);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.§rcst{display:flex;gap:28px;padding-top:10px}.§rcst>div{display:flex;flex-direction:column;gap:2px}.§rcst b{font:800 italic 19px var(--sysd)}.§rcst span{font-size:12px;color:var(--ink3)}
 .§hex{width:30px;height:34px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#3a3a3c;display:grid;place-items:center;color:#fff}
 .§hex.gold{background:linear-gradient(160deg,#FFE27A,#D4A017);color:#5a3d00}
 .§hexl{width:60px;height:68px}

@@ -218,30 +218,36 @@
   });
 
   /* ======================= roam-history (/subpackageRoam/history) ======================= */
-  const runCard = (s, i) => `${s.month ? `<span class="§month">${s.month}</span>` : ''}<div class="§rc" style="animation-delay:${i * 0.06}s" data-push="roam-record" data-params='{"ts":"${s.ts}"}' role="button" aria-label="${s.dateCard} ${esc(s.title)}，${s.km} km"><div class="§rcmap">${RJ.map({ route: s.route, walked: 1, labels: false, lit: RJ.litBy([s.route]), viewBox: '20 200 360 360' })}</div><div class="§rcb"><div class="between"><div class="row" style="gap:6px">${I('route', 16)}<b>${esc(s.title)}</b></div><span class="tiny faint">${s.dateCard}</span></div><div class="§rcst"><div><b>${s.km}</b><span>km</span></div><div><b>${s.shops}</b><span>探店</span></div><div><b>${s.time}</b><span>用时</span></div></div>${s.medals.length || s.stamps ? `<div class="row" style="margin-top:10px">${s.medals.map(() => `<span class="§hex gold">${I('star', 14)}</span>`).join('')}${s.stamps ? `<span class="chip">${s.stamps} 枚邮票</span>` : ''}</div>` : ''}</div></div>`;
+  /* Captured account (history__normal + scroll1): 0.1 km, 3 trips, no fog map, single-point thumbs. */
+  const HIST = [
+    { ts: 'h1', month: '2026年10月', title: '城市漫游', date: '10月29日 周四 · 下午', km: '0.0', shops: '0', time: '0:02' },
+    { ts: 'h2', title: '城市漫游', date: '10月22日 周四 · 下午', km: '0.1', shops: '0', time: '97:04' },
+    { ts: 'h3', month: '2026年8月', title: '城市漫游', date: '8月20日 周四 · 下午', km: '0.0', shops: '—', time: '0:00' },
+  ];
+  const histCard = (s, i) => `${s.month ? `<span class="§month">${esc(s.month)}</span>` : ''}<div class="§rc" style="animation-delay:${i * 0.06}s" data-push="roam-record" data-params='{"ts":"${s.ts}"}' role="button" aria-label="${esc(s.date)} ${esc(s.title)}，${s.km} km"><div class="§rcmap"><i class="§only"></i></div><div class="§rcb"><div class="between"><div class="row" style="gap:5px;min-width:0">${I('route', 18)}<b>${esc(s.title)}</b></div><span class="tiny faint">${esc(s.date)}</span></div><div class="§rcst"><div><b>${esc(s.km)}</b><span>km</span></div><div><b>${esc(s.shops)}</b><span>探店</span></div><div><b>${esc(s.time)}</b><span>用时</span></div></div></div></div>`;
   RJ.page({
     id: 'roam-history', title: '漫游记录', route: '/subpackageRoam/history/index',
-    states: ['normal', 'loading', 'error', 'partial', 'local', 'empty', 'in-progress', 'signed-out'],
-    refs: {},
+    states: ['normal', 'loading', 'error', 'partial', 'local', 'empty', 'in-progress', 'signed-out', 'more'],
+    refs: { normal: 'xcx/subpackageRoam-history__normal', error: 'xcx/subpackageRoam-history__error__sim' },
     render: ({ state }) => {
       const head = RJ.lt('漫游记录');
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后查看你的漫游记录' });
+      if (state === 'signed-out') return head + ui.empty({ icon: 'lock', title: '登录后查看', action: { label: '登录', on: { push: 'login' } } });
       if (state === 'error') return head + RJ.err('漫游记录加载失败');
-      if (state === 'loading') return head + `<div class="pad small muted" role="status">正在读取漫游记录…</div>${ui.skeleton('cards')}`;
-      const tools = `<div class="§tools"><button class="§tool" data-push="tools-anniversary">${I('calendar', 24)}那年今日</button><button class="§tool" data-push="tools-monthly-recap">${I('filter', 24)}月度回顾</button><button class="§tool" data-push="tools-export">${I('down', 24)}导出</button></div>`;
-      if (state === 'empty' || state === 'in-progress') return head + tools + (state === 'in-progress' ? RJ.empty('正在漫游中', '结束后收录', '回到地图', { push: 'roam-session' }, 'route') : RJ.empty('还没有漫游记录', '', '出发第一次漫游', { push: 'roam-start' }, 'route'));
-      const list = state === 'partial' ? RJ.sessions.slice(0, 2) : RJ.sessions;
+      if (state === 'loading') return head + `<div class="pad small muted" role="status" style="text-align:center;padding-top:48px">正在读取漫游记录…</div>`;
+      const dl = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14"/></svg>';
+      const tools = `<div class="§tools"><button class="§tool" data-push="tools-anniversary">${I('calendar', 16)}那年今日</button><button class="§tool" data-push="tools-monthly-recap">${I('filter', 16)}月度回顾</button><button class="§tool" data-push="tools-export">${dl}导出</button></div>`;
+      if (state === 'empty') return head + tools + xcxArt('还没有漫游记录') + `<div style="display:flex;justify-content:center;margin-top:12px"><button class="btn primary" data-back>出发第一次漫游</button></div>`;
+      if (state === 'in-progress') return head + tools + `<div class="xcx-err" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 24px;text-align:center"><span style="width:56px;height:56px;border-radius:50%;background:var(--raised);display:grid;place-items:center">${I('clock', 26)}</span><b>正在漫游中</b><p class="small muted" style="margin:0">结束后收录</p><button class="btn primary" data-back>回到地图</button></div>`;
       return `${head}
         ${state === 'partial' ? `<div class="§msg" role="button" data-state="normal" style="cursor:pointer">漫游记录读取失败，当前仅显示已读取记录。点此重试</div>` : ''}
         ${state === 'local' ? `<div class="§msg">本机补充记录暂时无法读取</div>` : ''}
-        <div class="§tot"><div class="§big">13.6<span class="§unit">km</span></div><div class="§totrow"><div><b>4</b><span>次漫游</span></div><div><b>10</b><span>家店</span></div><div><b>5:11</b><span>用时</span></div></div></div>
+        <div class="§tot"><div class="§big" style="font-size:45px">0.1<span class="§unit">km</span></div><div class="§totrow"><div><b>3</b><span>次漫游</span></div><div><b>—</b><span>家店</span></div><div><b>97:07</b><span>用时</span></div></div></div>
         ${tools}
-        <div class="§fogmap">${RJ.map({ lit: RJ.litBy(['live', 'c', 'a', 'b']), routes: [{ key: 'live', col: 'rgba(140,136,255,.85)' }, { key: 'c', col: 'rgba(140,136,255,.55)' }], labels: false, viewBox: '0 160 400 520' })}<div class="§legend"><span><i style="background:#8C88FF"></i>已点亮区域</span><span><i style="background:#1D2233;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)"></i>仍有迷雾</span></div></div>
-        ${list.map(runCard).join('')}
-        ${state === 'partial' ? '' : `<div class="§msg" style="background:rgba(255,255,255,.06);color:var(--ink2);cursor:pointer;justify-content:center" data-rjact="moreRuns">加载更多漫游记录</div>`}<div style="height:40px"></div>`;
+        ${HIST.map(histCard).join('')}
+        ${state === 'more' ? `<div class="§msg" style="background:rgba(255,255,255,.06);color:var(--ink2);cursor:pointer;justify-content:center" data-rjact="moreRuns">加载更多漫游记录</div>` : ''}<div style="height:40px"></div>`;
     },
   });
-  RJ.act('moreRuns', (t) => { t.textContent = '正在读取漫游记录…'; setTimeout(() => { t.insertAdjacentHTML('beforebegin', X(runCard({ ts: 's5', title: '武康路慢走', dateCard: '10月30日', km: '2.4', shops: 2, time: '0:58', medals: [], stamps: 1, route: 'd', month: '2026年10月' }, 0))); t.remove(); }, 700); });
+  RJ.act('moreRuns', (t) => { t.textContent = '正在读取漫游记录…'; setTimeout(() => { if (t.isConnected) t.remove(); }, 700); });
 
   /* ======================= roam-record (/subpackageRoam/session) ======================= */
   RJ.page({
