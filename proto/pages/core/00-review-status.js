@@ -9,6 +9,7 @@
     'game-import': { kind: 'new', status: 'approved', date: '12-17', note: '导入游戏：表单 + 上传方式弹层' },
     'my-templates': { kind: 'new', status: 'approved', date: '12-17', note: '我的模板：我发布的 / 收藏 / 导入的' },
     // waiting for review
+    'popup-rules': { kind: 'new', status: 'pending', date: '12-18', note: '弹层规范：六种弹层类型（HIG）+ 高弹层状态变体（发布方 / 玩法 / 状态 / 查看者）' },
     'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '按小程序还原：topic-detail 导演台' },
     'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '俱乐部按身份区分：访客 / 成员 / 管理员 / 主理人（含各阶段）' },
     'published-coupons': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon/coupon。对照 subpackageMember-coupon__denied.jpg、__loading__sim.jpg' },
