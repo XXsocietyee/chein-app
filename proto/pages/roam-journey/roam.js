@@ -351,16 +351,48 @@
   });
 
   /* ======================= official-routes / official-route ======================= */
+  /* Captured list (subpackageRoam-official-routes__normal.jpg + scroll1).
+     Preset routes open official-route; platform topics open the topic page.
+     外滩夜线 is id 1, the route the detail screenshot loaded. */
+  const XCX_ROUTES = [
+    { id: 'xmas', kind: 'topic', name: '圣诞寻树', meta: '10 座城 · 88 棵圣诞树 · 一个狄更斯的圣诞故事', cover: 'assets/xcx/route-xmas.jpg' },
+    { id: '1', kind: 'preset', name: '外滩夜线', meta: '上海 · 2.4 公里 · 2 小时', cover: '', nodes: [
+      { order: 1, name: '外滩观景台', address: '上海市黄浦区中山东一路', stay: '30 分钟' },
+      { order: 2, name: '外白渡桥', address: '上海市黄浦区中山东一路北端', stay: '25 分钟' },
+      { order: 3, name: '东方明珠对岸', address: '上海市黄浦区中山东二路', stay: '30 分钟' },
+      { order: 4, name: '十六铺码头', address: '上海市黄浦区中山东二路501号', stay: '35 分钟' },
+    ] },
+    { id: 'wukang', kind: 'preset', name: '武康路文艺线', meta: '上海 · 1.8 公里 · 1 小时 30 分', cover: '' },
+    { id: 'yuyuan', kind: 'preset', name: '豫园老城线', meta: '上海 · 1.5 公里 · 1 小时 20 分', cover: '' },
+    { id: 'winter', kind: 'topic', name: '末日寒冬', meta: '上海', cover: 'assets/xcx/route-winter.jpg' },
+    { id: 'grad', kind: 'topic', name: '毕业清仓', meta: '厦门', cover: 'assets/xcx/route-grad.jpg' },
+    { id: 'band', kind: 'topic', name: '乐队重聚', meta: '西安', cover: 'assets/xcx/route-band.jpg' },
+    { id: 'cat', kind: 'topic', name: '一猫三主', meta: '上海', cover: 'assets/xcx/route-cat.jpg' },
+    { id: 'mask', kind: 'topic', name: '冒牌货', meta: '上海', cover: 'assets/xcx/route-mask.jpg' },
+  ];
+  const xcxArt = (title) => `<div class="xcx-art"><div class="fig"><i></i><img src="assets/xcx/empty_state_figure.svg" alt=""></div><b>${esc(title)}</b></div>`;
+  const feedSkel = (n) => `<div class="xcx-feedsk" role="status" aria-label="正在读取">${Array.from({ length: n }, () => '<div class="c"><i></i><div class="t"><b></b><b></b><b class="s"></b><span><em></em><em class="z"></em></span></div></div>').join('')}</div>`;
+  if (!document.getElementById('xcx-art-css')) {
+    const st = document.createElement('style');
+    st.id = 'xcx-art-css';
+    st.textContent = '.xcx-art{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px 8px}.xcx-art .fig{position:relative;width:168px;height:150px}.xcx-art .fig i{position:absolute;inset:8px 6px 0;background:url(assets/xcx/empty_state_bg.svg) center/contain no-repeat}.xcx-art .fig img{position:relative;width:100%;height:100%;object-fit:contain}.xcx-art b{margin-top:18px;font:600 15px var(--sys)}.xcx-feedsk{display:flex;flex-direction:column;gap:16px;padding:4px 16px 16px}.xcx-feedsk .c{border-radius:16px;overflow:hidden;background:#1c1c1e}.xcx-feedsk i{display:block;height:171px;background:#141416}.xcx-feedsk .t{padding:16px}.xcx-feedsk b{display:block;height:12px;border-radius:6px;background:#2e2e32;margin-top:8px}.xcx-feedsk b:first-child{width:70%;margin-top:0}.xcx-feedsk b.s{width:85%}.xcx-feedsk span{display:flex;gap:8px;margin-top:14px}.xcx-feedsk em{display:block;width:60px;height:22px;border-radius:99px;background:#2e2e32}.xcx-feedsk em.z{width:44px}.screen[data-page="official-routes"] .§orl,.screen[data-page="official-route"] .§node{border-radius:16px}.screen[data-page="official-routes"] .§orl img{height:171px;aspect-ratio:auto}.screen[data-page="official-routes"] .§orlb b{font-weight:600;font-size:16px}.screen[data-page="official-route"] .§no{border-color:var(--ink);color:var(--ink)}';
+    document.head.appendChild(st);
+  }
   RJ.page({
     id: 'official-routes', title: '官方线路', route: '/subpackageRoam/official-routes/index',
     states: ['normal', 'loading', 'error', 'empty'],
-    refs: { normal: 'B90-official-routes-content' },
+    refs: { normal: 'xcx/subpackageRoam-official-routes__normal', empty: 'xcx/subpackageRoam-official-routes__empty__sim', error: 'xcx/subpackageRoam-official-routes__error__sim', loading: 'xcx/subpackageRoam-official-routes__loading__sim' },
     render: ({ state }) => {
       const head = RJ.lt('官方线路');
-      if (state === 'loading') return head + ui.skeleton('cards');
+      if (state === 'loading') return head + feedSkel(3);
       if (state === 'error') return head + RJ.err('线路加载失败');
-      if (state === 'empty') return head + RJ.empty('还没有上架的官方线路');
-      return `${head}${RJ.officialRoutes.map((r, i) => `<div class="§orl" style="animation-delay:${i * 0.06}s" data-push="official-route" data-params='{"id":"${r.id}"}' role="button" aria-label="查看线路 ${esc(r.name)}"><img src="${r.cover}" alt=""><div class="§orlb"><b>${esc(r.name)}</b><span>${r.city} · ${r.km} km · ${RJ.hm(r.mins)}</span></div></div>`).join('')}`;
+      if (state === 'empty') return head + xcxArt('还没有上架的官方线路');
+      return `${head}${XCX_ROUTES.map((r, i) => {
+        const go = r.kind === 'topic'
+          ? `data-push="topic-detail" data-params='{"id":"${r.id}"}'`
+          : `data-push="official-route" data-params='{"id":"${r.id}"}'`;
+        return `<div class="§orl" style="animation-delay:${i * 0.06}s" ${go} role="button" aria-label="查看线路 ${esc(r.name)}">${r.cover ? `<img src="${r.cover}" alt="">` : ''}<div class="§orlb"><b>${esc(r.name)}</b><span>${esc(r.meta)}</span></div></div>`;
+      }).join('')}`;
     },
   });
   RJ.page({
