@@ -221,7 +221,7 @@
   const runCard = (s, i) => `${s.month ? `<span class="§month">${s.month}</span>` : ''}<div class="§rc" style="animation-delay:${i * 0.06}s" data-push="roam-record" data-params='{"ts":"${s.ts}"}' role="button" aria-label="${s.dateCard} ${esc(s.title)}，${s.km} km"><div class="§rcmap">${RJ.map({ route: s.route, walked: 1, labels: false, lit: RJ.litBy([s.route]), viewBox: '20 200 360 360' })}</div><div class="§rcb"><div class="between"><div class="row" style="gap:6px">${I('route', 16)}<b>${esc(s.title)}</b></div><span class="tiny faint">${s.dateCard}</span></div><div class="§rcst"><div><b>${s.km}</b><span>km</span></div><div><b>${s.shops}</b><span>探店</span></div><div><b>${s.time}</b><span>用时</span></div></div>${s.medals.length || s.stamps ? `<div class="row" style="margin-top:10px">${s.medals.map(() => `<span class="§hex gold">${I('star', 14)}</span>`).join('')}${s.stamps ? `<span class="chip">${s.stamps} 枚邮票</span>` : ''}</div>` : ''}</div></div>`;
   RJ.page({
     id: 'roam-history', title: '漫游记录', route: '/subpackageRoam/history/index',
-    states: ['normal', 'loading', 'error', 'partial', 'empty', 'in-progress', 'signed-out'],
+    states: ['normal', 'loading', 'error', 'partial', 'local', 'empty', 'in-progress', 'signed-out'],
     refs: {},
     render: ({ state }) => {
       const head = RJ.lt('漫游记录');
@@ -233,9 +233,10 @@
       const list = state === 'partial' ? RJ.sessions.slice(0, 2) : RJ.sessions;
       return `${head}
         ${state === 'partial' ? `<div class="§msg" role="button" data-state="normal" style="cursor:pointer">漫游记录读取失败，当前仅显示已读取记录。点此重试</div>` : ''}
+        ${state === 'local' ? `<div class="§msg">本机补充记录暂时无法读取</div>` : ''}
         <div class="§tot"><div class="§big">13.6<span class="§unit">km</span></div><div class="§totrow"><div><b>4</b><span>次漫游</span></div><div><b>10</b><span>家店</span></div><div><b>5:11</b><span>用时</span></div></div></div>
         ${tools}
-        <div class="§fogmap" data-push="roam-map">${RJ.map({ lit: RJ.litBy(['live', 'c', 'a', 'b']), routes: [{ key: 'live', col: 'rgba(255,214,10,.8)' }, { key: 'c', col: 'rgba(255,214,10,.6)' }], labels: false, viewBox: '0 160 400 520' })}<div class="§legend"><span><i style="background:#FFC44D"></i>已点亮区域</span><span><i style="background:#555"></i>仍有迷雾</span></div></div>
+        <div class="§fogmap">${RJ.map({ lit: RJ.litBy(['live', 'c', 'a', 'b']), routes: [{ key: 'live', col: 'rgba(140,136,255,.85)' }, { key: 'c', col: 'rgba(140,136,255,.55)' }], labels: false, viewBox: '0 160 400 520' })}<div class="§legend"><span><i style="background:#8C88FF"></i>已点亮区域</span><span><i style="background:#1D2233;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)"></i>仍有迷雾</span></div></div>
         ${list.map(runCard).join('')}
         ${state === 'partial' ? '' : `<div class="§msg" style="background:rgba(255,255,255,.06);color:var(--ink2);cursor:pointer;justify-content:center" data-rjact="moreRuns">加载更多漫游记录</div>`}<div style="height:40px"></div>`;
     },
