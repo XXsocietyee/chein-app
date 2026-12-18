@@ -256,29 +256,40 @@
   });
 
   /* ======================= 发票抬头 invoice-titles ======================= */
+  if (typeof document !== 'undefined' && !document.getElementById('xm-tt')) {
+    const st = document.createElement('style');
+    st.id = 'xm-tt';
+    st.textContent = `
+.xm-tt{padding:0 16px 16px}
+.xm-tt-li{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.xm-tt-li .tx{flex:1;min-width:0}
+.xm-tt-li b{display:block;font:600 16px var(--sys)}
+.xm-tt-li .sub{display:block;margin-top:4px;color:#C7C7C7;font-size:12px}
+.xm-tt-li .ed{border:0;background:none;color:#F8F8F8;font:600 14px var(--sys);cursor:pointer}
+.xm-tt-li .ed:disabled{opacity:.4;cursor:default}
+.xm-tt-li .del{width:32px;height:32px;padding:0;border:0;background:none;color:#C7C7C7;cursor:pointer}`;
+    document.head.appendChild(st);
+  }
   P.page({
     id: 'invoice-titles', title: '发票抬头', area: '发票', route: '/subpackageMember/invoice-titles/index',
     states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'unavailable', 'unknown'],
-    nav: { title: '' },
-    sheets: { cs: B.csSheet },
+    nav: { title: '发票抬头' },
     render: ({ state }) => {
-      const head = `<div class="ticketing-b-lt">发票抬头</div>`;
-      if (state === 'signed-out') return head + signed('登录后管理发票抬头');
-      if (state === 'unavailable') return head + unavailable();
-      const pend = state === 'unknown' ? `<div class="banner">${I('warn', 16)}<span>上次保存结果未确认<br><small>确认前请勿修改抬头</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal","toast":"已确认保存"}'>查询结果</button></div>` : '';
+      if (state === 'signed-out') return ui.empty({ icon: 'lock', title: '登录后管理发票抬头', action: { label: '微信登录', on: { push: 'login' } } });
+      if (state === 'unavailable') return ui.empty({ icon: 'lock', title: '发票功能暂未开放' });
+      const pend = state === 'unknown' ? '<div class="xm-iv-rec"><b>上次保存结果未确认</b><span>确认前请勿修改抬头</span><button type="button" data-busy data-busy-then=\'{"state":"normal"}\'>查询结果</button></div>' : '';
       const foot = `<div class="ticketing-b-foot"><button class="btn primary"${state === 'unknown' ? ' disabled' : ''} data-push="invoice-title-edit">新增发票抬头</button></div>`;
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + ui.error({ title: '发票抬头加载失败' });
-      if (state === 'empty' || !B.titles.length) return head + pend + ui.empty({ icon: 'tb-doc', title: '还没有发票抬头', detail: '添加后申请开票时可直接选择' }) + foot;
-      return `${head}${pend}<div class="ticketing-b-rows">${B.titles.map((t) => `<div class="ticketing-b-tcell" data-tt="${t.id}"><div class="tx"${A({ push: 'invoice-title-edit', params: { id: t.id }, pstate: 'edit' })}><b>${esc(t.name)}</b><span>${esc(B.titleLine(t))}</span></div><button class="ed"${A({ push: 'invoice-title-edit', params: { id: t.id }, pstate: 'edit' })}>编辑</button><button class="del" aria-label="删除 ${esc(t.name)}"${A({ dialog: { title: '删除发票抬头', msg: '删除后不影响已提交的申请。', ok: '删除', danger: true, cancel: '取消', then: { tb: 'tt-del', id: t.id, toast: '已删除' } } })}>${I('xmark', 15)}</button></div>`).join('')}</div>
-        <div class="group-foot">默认抬头会在申请开票时自动选中</div>${foot}`;
+      if (state === 'loading') return `<div class="xm-iv-sk">${'<div class="sk" style="height:64px"></div>'.repeat(3)}</div>`;
+      if (state === 'error') return ui.error({ title: '发票抬头加载失败', detail: ' ', label: '重试' });
+      if (state === 'empty' || !B.titles.length) return `<div class="xm-tt">${pend}</div>` + ui.empty({ title: '还没有发票抬头' }) + foot;
+      const lock = state === 'unknown' ? ' disabled' : '';
+      return `<div class="xm-tt">${pend}${B.titles.map((t) => `<div class="xm-tt-li" data-tt="${t.id}"><div class="tx"><b>${esc(t.name)}</b><span class="sub">${esc(B.titleLine(t))}</span></div><button type="button" class="ed"${lock}${A({ push: 'invoice-title-edit', params: { id: t.id }, pstate: 'edit' })}>编辑</button><button type="button" class="del" aria-label="删除${esc(t.name)}"${A({ dialog: { title: '删除发票抬头', msg: '删除后不影响已提交的申请。', ok: '删除', danger: true, cancel: '取消', then: { tb: 'tt-del', id: t.id } } })}>${I('xmark', 16)}</button></div>`).join('')}</div>${foot}`;
     },
     bind: (root, ctx) => {
       B.act('tt-del', (el, d) => {
-        const row = root.querySelector(`[data-tt="${d.id}"]`);
         const i = B.titles.findIndex((t) => t.id === d.id);
         if (i >= 0) B.titles.splice(i, 1);
-        if (row) { row.classList.add('ticketing-b-out'); setTimeout(() => { if (B.alive(root)) P.nav.setState(ctx.state); }, 320); }
+        if (B.alive(root)) P.nav.setState(ctx.state);
       });
     },
   });
