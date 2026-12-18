@@ -41,24 +41,6 @@
       "deletion": "Cleared by the roam consent withdraw path"
     },
     {
-      "file": "App/AppStorePrivacyManifestSectionView.swift",
-      "kinds": [
-        "userDefaults"
-      ],
-      "purpose": "Client audit / consent / recovery metadata (W01.1 / W09.6)",
-      "retention": "pending privacy review (session or explicit account scope)",
-      "deletion": "pending privacy review (cleared on sign-out or account deregistration)"
-    },
-    {
-      "file": "App/AppStoreReviewRejectionPreventionSectionView.swift",
-      "kinds": [
-        "userDefaults"
-      ],
-      "purpose": "Client audit / consent / recovery metadata (W01.1 / W09.6)",
-      "retention": "pending privacy review (session or explicit account scope)",
-      "deletion": "pending privacy review (cleared on sign-out or account deregistration)"
-    },
-    {
       "file": "App/ChapterStoryView.swift",
       "kinds": [
         "userDefaults"
@@ -66,6 +48,24 @@
       "purpose": "Narration autoplay switch bound to the device-local UserDefaults bool play.narrationOn (default on). No story text and nothing is uploaded.",
       "retention": "Device-local preference until the player changes the switch or deletes the app",
       "deletion": "Removed with the app's UserDefaults; not an account record"
+    },
+    {
+      "file": "App/CheinDataL03RoamWalkLive.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Device-local bool roamLivePurposeAcceptedV1: the player accepted the live-walk location purpose before a roam recording starts",
+      "retention": "Device-local until the player withdraws roam consent or deletes the app",
+      "deletion": "Cleared by the roam consent withdraw path (AppSessionRoamConsent); removed with the app"
+    },
+    {
+      "file": "App/CityIslandModel.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "DEBUG-only read of cityIsland.demo to replay a Dynamic Island demo. The read is inside #if DEBUG and stores no player data",
+      "retention": "n/a in Release (the read is compiled out)",
+      "deletion": "n/a in Release"
     },
     {
       "file": "App/ClubChannelMessagingView.swift",
@@ -159,15 +159,6 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
-      "file": "App/KeychainAndBiometricSessionSecuritySectionView.swift",
-      "kinds": [
-        "userDefaults"
-      ],
-      "purpose": "Client audit / consent / recovery metadata (W01.1 / W09.6)",
-      "retention": "pending privacy review (session or explicit account scope)",
-      "deletion": "pending privacy review (cleared on sign-out or account deregistration)"
-    },
-    {
       "file": "App/KeychainTokenStore.swift",
       "kinds": [
         "keychain"
@@ -220,6 +211,15 @@
       "purpose": "Device-local @AppStorage flag merchant.settleRemind.coopSettle: the merchant's on/off choice for 结算到账提醒. Preference only; it does not send money or call a settlement write.",
       "retention": "Device-local until the toggle changes or the app is deleted",
       "deletion": "Overwritten by the toggle; removed with the app's UserDefaults. Logout cleanup not verified"
+    },
+    {
+      "file": "App/MistSession.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Device-local Mist game ledger under Application Support/mist, one file per account scope. The file name is a hash, not the account id. Server sync is off",
+      "retention": "Device-local until the player deletes the app or the ledger file is removed",
+      "deletion": "Removed with the app's Application Support directory; per-account logout cleanup not separately verified"
     },
     {
       "file": "App/MerchantStoreCharacterView.swift",
@@ -663,6 +663,15 @@
       "purpose": "Club welcome presentation flags in injected UserDefaults",
       "retention": "待隐私评审确定 / pending privacy review",
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
+      "file": "Core/DoorReferralContracts.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Incoming share capture (inviter id and referral token) under incoming-share-capture-v1, written when a share URL is opened. The token is not logged",
+      "retention": "Device-local until IncomingShareCaptureStore.reset or the app is deleted",
+      "deletion": "reset() removes the UserDefaults key; also removed when the app is deleted"
     },
     {
       "file": "Core/ContentDraftSystemStorage.swift",

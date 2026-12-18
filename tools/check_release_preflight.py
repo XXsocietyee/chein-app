@@ -256,8 +256,9 @@ def check_no_debug_fixtures_or_test_host_in_release(root: Path, excluded_names: 
     app_code = "\n".join(code for _, code, _ in app_active)
     if "Fixture" in app_code:
         failures.append("App/QuestifyApp.swift contains Fixture symbol in Release projection")
-    if "SessionRootView(session:session)" not in app_code and "SessionRootView(session: session)" not in app_code:
-        failures.append("App/QuestifyApp.swift Release projection missing SessionRootView(session:)")
+    # SessionRootView was retired (b5040145e). The shipping root is NativeSessionRoot around CheinAppRoot.
+    if "NativeSessionRoot(session:" not in app_code or "CheinAppRoot(" not in app_code:
+        failures.append("App/QuestifyApp.swift Release projection missing NativeSessionRoot / CheinAppRoot")
 
 
 def check_switches_closed_for_production(root: Path, failures: list[str]) -> None:
