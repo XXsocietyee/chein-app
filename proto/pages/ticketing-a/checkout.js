@@ -1,7 +1,8 @@
-/* ticketing-a: 结算 (/pages/activity/baoming/baoming), 支付结果 (app result page after the result sheet),
-   参与人信息 (/pages/address/address?mode=participant). The purchase works end to end: ticket type sheet,
-   quantity stepper → live total, participants sheet, coupon picker, promo code, points, consent, payment
-   sheet (busy → success / failed / pending), sold out → waitlist → offered, closed, already signed up. */
+/* ticketing-a: 结算 (/pages/activity/baoming/baoming) rebuilt 1:1 from the mini-program (baoming.wxml/.wxss,
+   refs B22/B23/B25/B26): nav title 结算 · 参与人信息* → selected participant · 活动信息 · 费用明细 · (包含内容 ·
+   退款规则 · 候补状态) · 优惠码 · fixed bottom bar (consent check, 合计, 付款). One ticket per order, no stepper,
+   no coupon picker; payment goes through the system cashier → cy-result-sheet → order detail.
+   Also here: 支付结果 (app result page) and 参与人信息 (/pages/address/address?mode=participant). */
 (function (P) {
   'use strict';
   const A = P.ticketingA;
@@ -9,198 +10,290 @@
   const { ui, esc } = P;
   const I = P.icon;
   const on = A.on;
-  const chev = () => I('chev', 13).replace('<svg', '<svg class="chev"');
-  const MAX_PER_ORDER = 5;
-  const CO = (A.co = { state: 'normal', key: '', wl: 'none', tried: false, lastTotal: null, result: 'loading' });
+  const CO = (A.co = { state: 'normal', key: '', wl: 'none', result: 'loading', submitError: '', promoErr: '' });
 
+  /* the activity as the mini-program shows it in refs B22–B26 */
+  const ACT = { name: '外滩夜行档案', time: '8月24日 19:30', address: '外滩源' };
+  const TICKETS = [
+    { id: 'std', name: '标准票', price: 68 },
+    { id: 'duo', name: '双人票', price: 128 },
+    { id: 'family', name: '亲子票', price: 98, family: true },
+    { id: 'free', name: '免费体验票', price: 0 },
+  ];
+  const tk = () => TICKETS.find((t) => t.id === CO.tid) || TICKETS[0];
+  const PROMO_OFF = 8;
+  const POINTS = 320; // 100 积分 = ¥1
+
+  const css = `
+.bm{display:flex;flex-direction:column;min-height:calc(100% - 106px);background:#000;color:#F8F8F8}
+.bm-grow{flex:1 1 auto;min-height:24px}
+.bm-tap{cursor:pointer;transition:opacity .15s}.bm-tap:active{opacity:.6}
+.bm-signed{display:flex;align-items:center;justify-content:space-between;margin:12px 16px 0;padding:12px 16px;border-radius:12px;background:rgba(34,197,94,.14)}
+.bm-signed b{font-size:14px;color:#22C55E;font-weight:600}.bm-signed span{font-size:12px;color:#4C86FF}
+.bm-set{display:flex;align-items:center;justify-content:space-between;margin:16px 16px 12px}
+.bm-h{font:700 18px/20px var(--sysd);color:#F8F8F8}.bm-h i{font-style:normal;color:#E5484D;margin-left:4px}
+.bm-set .ar{width:20px;height:20px;color:#A8A8A8;display:grid;place-items:center}
+.bm-addr{margin:0 16px}.bm-addr span{font-size:14px;font-weight:700;color:#C7C7C7;margin-right:16px}
+.bm-fielderr{margin:8px 16px 0;font-size:12px;color:#E5484D}
+.bm-ie{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border-radius:12px;background:rgba(76,134,255,.14);margin:8px 16px 0}
+.bm-ie.net{background:rgba(213,131,0,.18)}.bm-ie.net .ic{color:#D58300}
+.bm-ie .ic{width:24px;height:24px;display:grid;place-items:center;color:#4C86FF;flex:none}
+.bm-ie .cp{flex:1 1 auto;min-width:120px}.bm-ie .cp b{display:block;font-size:14px;font-weight:600;line-height:1.3}.bm-ie .cp span{display:block;margin-top:4px;font-size:12px;color:#C7C7C7;line-height:1.6}
+.bm-ie .ac{min-width:72px;height:44px;padding:0 12px;display:flex;align-items:center;justify-content:center;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;background:none;border:0;color:#F8F8F8}
+.bm-box{margin:40px 16px 0}.bm-box .bm-h{margin-bottom:16px}
+.bm-act{display:flex;gap:16px}
+.bm-act .tu{width:80px;height:60px;border-radius:8px;overflow:hidden;flex:none;display:grid;place-items:center;background:linear-gradient(160deg,#2A2A2C,#141416)}
+.bm-act .tu svg{width:36px;height:27px}
+.bm-act .tx{min-width:0;flex:1}
+.bm-act .nm{font-size:16px;font-weight:700;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bm-act .tm{font-size:12px;color:#C7C7C7}
+.bm-act .dz{font-size:12px;line-height:14px;color:#C7C7C7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:3px;margin-top:2px}
+.bm-act .dz svg{color:#A8A8A8;flex:none}
+.bm-sec{margin:40px 16px 16px;font:700 18px/20px var(--sysd)}
+.bm-ly{margin:0 16px}
+.bm-li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;font-size:14px}
+.bm-li .l{flex:none;color:#F8F8F8}.bm-li .l small{font-size:12px}
+.bm-li .r{display:flex;align-items:center;gap:8px;flex:1;min-width:0;justify-content:flex-end;color:#F8F8F8;font-variant-numeric:tabular-nums}
+.bm-li .r .s{color:#C7C7C7}.bm-li .r .off{color:#C7C7C7}.bm-li .r svg{color:#A8A8A8}
+.bm-li.total{display:block;padding-top:16px}.bm-li.total .l{font-size:12px;color:#C7C7C7}
+.bm-li.total .r{display:block;margin-top:6px;font:800 28px/1.1 var(--sysd)}
+.bm-radio{width:14px;height:14px;border:2px solid rgba(255,255,255,.16);border-radius:50%;position:relative;flex:none;cursor:pointer}
+.bm-radio.on::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;background:#F8F8F8;transform:translate(-50%,-50%)}
+.bm-promo{display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end;min-width:0}
+.bm-promo input{flex:1;min-width:0;max-width:150px;height:30px;padding:0 8px;border-radius:8px;background:#141416;border:0;outline:0;color:#F8F8F8;font:14px var(--sys);text-align:right}
+.bm-promo input::placeholder{color:#9E9E9E}
+.bm-promo button{flex:none;padding:0 12px;height:30px;border-radius:999px;background:#F8F8F8;color:#0A0A0A;font:600 12px var(--sys);border:0;cursor:pointer}
+.bm-promo button.busy{opacity:.55}
+.bm-perr{padding:0 0 8px;font-size:12px;color:#E5484D;text-align:right}
+.bm-applied{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:4px 0 8px;border-radius:12px;background:#141416}
+.bm-applied .seal{width:22px;height:22px;border-radius:50%;background:#22C55E;color:#0A0A0A;display:grid;place-items:center;flex:none}
+.bm-applied .mn{flex:1;min-width:0}.bm-applied b{display:block;font-size:14px;font-weight:600}.bm-applied span{display:block;margin-top:2px;font-size:12px;color:#22C55E}
+.bm-applied button{width:28px;height:28px;border-radius:50%;background:#1C1C1E;border:0;color:#F8F8F8;display:grid;place-items:center;cursor:pointer;flex:none}
+.bm-wl{margin:40px 16px 0}.bm-wl .bm-h{margin-bottom:16px}
+.bm-wl .st{font-size:14px;font-weight:600}.bm-wl .st.ok{color:#22C55E}
+.bm-wl .tx{margin-top:6px;font-size:12px;color:#C7C7C7;line-height:1.5}
+.bm-wl .lk{display:inline-block;padding:12px 0;font-size:14px;color:#4C86FF;cursor:pointer;background:none;border:0}
+.bm-wl .acts{display:flex;gap:24px}
+.bm-btn2{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:12px;border-radius:12px;background:#2A2A2C;color:#F8F8F8;font:600 14px var(--sys);border:0;cursor:pointer}
+.bm-btn2.busy::after{content:"";width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+.bm-bottom{position:sticky;bottom:0;z-index:15;background:#000;padding-bottom:calc(12px + 22px)}
+.bm-closed{margin:10px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(213,131,0,.18);color:#D58300;font-size:12px;text-align:center}
+.bm-consent{display:flex;align-items:flex-start;margin:10px 16px 8px;cursor:pointer}
+.bm-consent .ck{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center}
+.bm-consent .ck.on{background:#22C55E;color:#fff}.bm-consent .ck.off{border:1.5px solid #A8A8A8;box-sizing:border-box}
+.bm-consent .ck.alert{border-color:#E5484D;animation:taShake .4s}
+.bm-consent .t{flex:1;min-width:0;font-size:12px;line-height:1.6;margin-left:6px;padding-top:1px}
+.bm-payrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 16px}
+.bm-sum{display:flex;flex-direction:column;flex:none}
+.bm-sum b{font:800 23px/26px var(--sysd);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bm-sum span{font-size:12px;color:#C7C7C7;margin-top:2px}
+.bm-cta{flex:1;min-width:0;min-height:44px;border-radius:12px;background:#F8F8F8;color:#0A0A0A;font:600 14px var(--sys);border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:transform .18s var(--spring)}
+.bm-cta:active{transform:scale(.97)}
+.bm-cta.dis{background:#141416;color:#9E9E9E}
+.bm-cta.busy::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+.bm-sk{padding:12px 16px}.bm-sk .c{margin-bottom:16px}
+.bm-sk .cv,.bm-sk .ln{background:linear-gradient(90deg,#191919,#242424,#191919);background-size:400% 100%;animation:bmSk 1.4s ease infinite}
+.bm-sk .cv{height:160px;border-radius:12px;margin-bottom:12px}
+.bm-sk .ln{height:14px;border-radius:7px;margin-top:8px}
+@keyframes bmSk{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.bm-ph{margin:0 16px;min-height:44px;border-radius:12px;background:#141416}
+.bm-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:40px 24px 0}
+.bm-empty .g{width:48px;height:48px;border-radius:50%;background:#1C1C1E;display:grid;place-items:center;color:#A8A8A8}
+.bm-empty b{font-size:16px}.bm-empty p{margin:0;font-size:13px;color:#C7C7C7}
+.bm-sheet{padding:0 16px 16px}
+.bm-pi{display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 0;border-bottom:.5px solid rgba(255,255,255,.16);cursor:pointer}
+.bm-pi .c{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.bm-pi .c b{font-size:14px;font-weight:600}.bm-pi .c span{font-size:12px;color:#C7C7C7}
+.bm-pi .pt{width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,.16);display:grid;place-items:center;box-sizing:border-box;flex:none}
+.bm-pi .pt.on{background:#F8F8F8;border-color:#F8F8F8}.bm-pi .pt.on::after{content:"";width:6px;height:6px;border-radius:50%;background:#0A0A0A}
+.bm-sheet .foot{margin-top:16px}
+.bm-opt{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 4px;border-bottom:.5px solid rgba(255,255,255,.1);cursor:pointer;font-size:15px}
+.bm-opt.on{font-weight:600}.bm-opt .ck{color:#F8F8F8}
+.bm-rs{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:12px 20px 36px}
+.bm-rs .bd{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin-bottom:6px}
+.bm-rs .bd.ok{background:#22C55E;color:#fff;animation:taPop .55s var(--spring)}
+.bm-rs .bd.fail{background:#2A2A2C;color:#F8F8F8;animation:taPop .55s var(--spring)}
+.bm-rs .bd.ld{border:3px solid rgba(255,255,255,.14);border-top-color:#F8F8F8;animation:spin .9s linear infinite}
+.bm-rs b{font:700 20px var(--sysd)}.bm-rs p{margin:0;font-size:13px;color:#C7C7C7}
+.bm-rs .why{margin-top:4px;font-size:12px;color:#A8A8A8}
+`;
+  if (!document.getElementById('bm-style')) { const st = document.createElement('style'); st.id = 'bm-style'; st.textContent = css; document.head.appendChild(st); }
+
+  const coverArt = '<svg viewBox="0 0 160 120" fill="none" aria-hidden="true"><path d="M26 92C46 92 44 60 70 60S96 84 112 50" stroke="#fff" stroke-opacity=".6" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/><circle cx="26" cy="92" r="6" fill="#fff" fill-opacity=".6"/><path d="M112 22c-10 0-17 7-17 16 0 12 17 28 17 28s17-16 17-28c0-9-7-16-17-16z" fill="#fff" fill-opacity=".78"/><circle cx="112" cy="38" r="6" fill="#000" fill-opacity=".45"/></svg>';
+  const arrowRight = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const pin = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
+  const check = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+  const money = (n) => A.money(n);
+  const ie = (o) => `<div class="bm-ie${o.net ? ' net' : ''}" role="alert"><span class="ic">${I(o.net ? 'wifioff' : 'info', 18)}</span><div class="cp"><b>${esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.action ? `<button class="ac"${o.attrs || ''}>${esc(o.action)}</button>` : ''}</div>`;
+
+  /* ---------- state → page data (mirrors the WXML data keys) ---------- */
+  const SOLD = ['sold-out', 'waitlist', 'offered'];
   function defaults(state, params) {
-    A.resetStore({ aid: params.aid || 'a1', tid: params.tid || 'std' });
-    CO.wl = state === 'waitlist' ? 'waiting' : state === 'offered' ? 'offered' : 'none';
-    CO.tried = false;
+    A.resetStore({ aid: 'a1', tid: 'std', picked: ['p1'], consent: true });
+    CO.tid = state === 'free' ? 'free' : state === 'family' ? 'family' : 'std';
+    CO.multi = state === 'multi-ticket';
+    CO.childAge = null;
+    CO.submitError = state === 'submit-failed' ? '报名服务暂时不可用，请稍后重试' : state === 'price-changed' ? '价格已更新，请重新确认' : state === 'failed' ? '支付失败，请重试' : '';
+    CO.refusal = state === 'already' ? '你已报名这场活动' : '';
+    CO.promoErr = state === 'promo-error' ? '优惠码无效或已使用' : '';
+    CO.promoBusy = false;
+    CO.wl = state === 'waitlist' ? 'WAITING' : state === 'offered' ? 'OFFERED' : state === 'sold-out' ? 'NONE' : '';
+    CO.partErr = '';
+    CO.payReady = state !== 'pay-unavailable';
+    CO.nonref = state === 'nonrefundable';
+    CO.confirmed = false;
     if (state === 'unchecked') S.consent = false;
-    if (state === 'no-participant') { S.picked = []; CO.tried = true; }
-    if (state === 'free') { S.aid = 'a2'; S.tid = 'free'; }
-    if (['sold-out', 'waitlist', 'offered'].includes(state)) S.tid = 'stu';
-    if (state === 'closed') S.tid = 'early';
-    if (state === 'submit-failed' || state === 'failed') S.qty = 1;
+    if (state === 'no-participant') { S.picked = []; CO.partErr = '请选择参与人信息'; }
+    if (state === 'participant-error') S.picked = [];
+    if (state === 'promo-applied') { S.promo = 'CHEIN8'; }
+    S.usePoints = state === 'points';
   }
-  const maxQty = () => { const t = A.ticket(); return Math.max(1, Math.min(MAX_PER_ORDER, t.left || 1)); };
-  const soldOut = (state) => ['sold-out', 'waitlist', 'offered'].includes(state);
-
-  function ctaInfo(state) {
-    const q = A.quote();
-    if (state === 'closed') return { text: '报名已截止', off: true, disabled: true };
-    if (state === 'already') return { text: '暂不可报名', off: true, act: { toast: '你已报名这场活动' } };
-    if (soldOut(state) && CO.wl !== 'offered') return { text: { none: '等待候补名额', waiting: '候补排队中', left: '已退出候补' }[CO.wl] || '等待候补名额', off: true, act: { toast: '本票种已满，可先加入候补' } };
-    if (state === 'paying') return { text: '', busy: true };
-    if (S.picked.length < A.need()) return { text: '请选择参与人信息', off: true, ta: 'pp-open' };
-    if (!S.consent) return { text: '请先勾选信息共享同意', off: true, ta: 'consent-alert' };
-    return { text: q.total > 0 ? '付款' : '确认报名', ta: 'pay' };
+  const picked = () => A.participants.find((p) => p.id === S.picked[0]);
+  function quote(state) {
+    const t = tk();
+    const club = state === 'member-discount' ? 10 : 0;
+    const promo = S.promo ? Math.min(PROMO_OFF, t.price - club) : 0;
+    const after = Math.max(0, t.price - club - promo);
+    const pts = state === 'points' || state === 'member-discount' ? POINTS : 0;
+    const pointsMoney = S.usePoints ? Math.min(pts / 100, after) : 0;
+    return { t, club, promo, pts, pointsMoney, pointsUsed: Math.round(pointsMoney * 100), total: Math.round((after - pointsMoney) * 100) / 100 };
   }
 
-  function participantsBlock(state) {
-    const need = A.need();
-    if (state === 'participant-error') return `<div class="ticketing-a-ierr err">${I('warn', 18)}<div class="tx"><b>参与人信息加载失败</b><span>网络异常，请稍后重试</span></div><button data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
-    const picked = S.picked.map((id) => A.participants.find((p) => p.id === id)).filter(Boolean);
-    const list = picked.length ? `<div class="ticketing-a-plist">${picked.map((p) => `<div class="ticketing-a-pchip" data-ta="pp-open">${esc(p.name)}<span>${esc(p.phone)}</span></div>`).join('')}</div>` : '';
-    const err = CO.tried && picked.length < need ? `<div class="ticketing-a-ierr err">${I('info', 18)}<div class="tx"><b>${need > 1 ? `本单需要 ${need} 位参与人，还差 ${need - picked.length} 位` : '请选择参与人信息'}</b></div><button data-ta="pp-open">去选择</button></div>` : '';
-    return list + err;
+  function cta(state, q) {
+    if (state === 'unavailable') return { text: '暂不可报名：暂无可用票', dis: true };
+    if (CO.refusal) return { text: '暂不可报名', dis: true };
+    if (SOLD.includes(state) && CO.wl !== 'OFFERED') return { text: CO.wl === 'WAITING' ? '候补排队中' : CO.wl === 'CANCELLED' ? '已退出候补' : '等待候补名额', dis: true };
+    if (state === 'closed') return { text: '报名已截止', dis: true };
+    if (state === 'paying') return { text: '提交中…', dis: true, busy: true };
+    if (!CO.payReady && q.total > 0) return { text: '重新检查支付服务', dis: true };
+    if (!picked()) return { text: '请选择参与人信息', dis: true };
+    return { text: q.total > 0 ? '付款' : '确认报名', dis: !S.consent || state === 'merchant-closed' };
   }
 
-  function feeBlock(state) {
-    const a = A.act(S.aid);
-    const q = A.quote();
+  function body(state) {
+    const q = quote(state);
     const t = q.t;
-    const many = a.tickets.length > 1 && CO.wl !== 'offered';
-    const mq = maxQty();
-    const c = A.coupons.find((x) => x.id === S.coupon);
-    const usable = A.coupons.filter((x) => A.couponUsable(x, q.sub)).length;
+    const p = picked();
+    const out = [];
+    if (state === 'already') out.push(`<div class="bm-signed bm-tap"${on({ push: 'participation-list' })} role="button" aria-label="你已报名这场活动，点击查看我的报名"><b>你已报名这场活动</b><span>查看我的报名</span></div>`);
+    out.push(`<div class="bm-set bm-tap" data-ta="bm-pp" role="button"><span class="bm-h">参与人信息<i aria-hidden="true">*</i></span><span class="ar">${arrowRight}</span></div>`);
+    if (state === 'participant-error') out.push(ie({ title: '参与人信息加载失败', sub: '网络异常，请稍后重试', action: '重试', attrs: ' data-ta="bm-pp-retry"' }));
+    if (p) out.push(`<div class="bm-addr bm-tap" data-ta="bm-pp"><span>${esc(p.name)}</span><span>${esc(p.phone)}</span></div>`);
+    if (CO.partErr) out.push(`<div class="bm-fielderr" role="alert">${esc(CO.partErr)}</div>`);
+    out.push(`<div class="bm-box"><div class="bm-h">活动信息</div><div class="bm-act"><div class="tu">${coverArt}</div><div class="tx"><div class="nm">${esc(ACT.name)}</div><div class="tm">${esc(ACT.time)}</div><div class="dz bm-tap"${on({ asheet: { title: ACT.address, items: [{ t: '在地图中打开', push: 'roam-map' }, { t: '复制地址', toast: '地址已复制' }] } })} role="button" aria-label="在地图中打开 ${esc(ACT.address)}">${pin}${esc(ACT.address)}</div></div></div></div>`);
+    if (state === 'unavailable') { out.push(`<div class="bm-empty"><span class="g">${I('clock', 22)}</span><b>暂无可用票</b></div>`); return out.join(''); }
+    if (state === 'closed') out.push(`<div class="bm-empty"><span class="g">${I('clock', 22)}</span><b>报名已截止</b></div>`);
+    // 费用明细
     const rows = [];
-    rows.push(`<div class="ticketing-a-row"${many ? ' data-ta="tk-sheet" aria-label="切换票种，当前 ' + esc(t.name) + '"' : ''}>${esc(t.name)}<b>${t.price ? A.money(t.price) : '免费'}${many ? chev() : ''}</b></div>`);
-    rows.push(`<div class="ticketing-a-row">数量${t.seats ? `<span class="tiny faint" style="margin-right:auto;margin-left:6px">每份 ${t.seats} 人</span>` : ''}<span class="ticketing-a-stepper" role="group" aria-label="数量"><button data-ta="qty" data-ta-d="-1" aria-label="减少"${S.qty <= 1 ? ' aria-disabled="true"' : ''}>${I('ta-minus', 16)}</button><output aria-live="polite">${S.qty}</output><button data-ta="qty" data-ta-d="1" aria-label="增加"${S.qty >= mq ? ' aria-disabled="true"' : ''}>${I('plus', 16)}</button></span></div>`);
-    rows.push(`<div class="ticketing-a-row">截止日期<b>${esc(t.deadline)}</b></div>`);
-    if (t.price > 0) {
-      rows.push(`<div class="ticketing-a-row">订单金额<b>${A.money(q.sub)}</b></div>`);
-      rows.push(`<div class="ticketing-a-row" data-ta="cpn-sheet" aria-label="选择优惠券">优惠券<b>${c ? `<span class="minus">-${A.money(q.coupon)}</span>` : `<span class="off">${usable ? usable + ' 张可用' : '暂无可用'}</span>`}${chev()}</b></div>`);
-      if (S.promo) rows.push(`<div class="ticketing-a-row">优惠码 ${esc(S.promo)}<b class="minus">-${A.money(q.promo)}</b></div>`);
-      rows.push(`<div class="ticketing-a-row" data-ta="points" role="switch" aria-checked="${S.usePoints}">积分抵扣${S.usePoints ? `（抵扣积分${q.pointsUsed}）` : `<span class="tiny faint" style="margin-right:auto;margin-left:6px">可用 ${A.points} 积分</span>`}<b><span class="minus">-${A.money2(q.pointsMoney)}</span><span class="ticketing-a-radio${S.usePoints ? ' on' : ''}"></span></b></div>`);
+    rows.push(CO.multi && CO.wl !== 'OFFERED'
+      ? `<div class="bm-li bm-tap" data-ta="bm-tk" role="button" aria-label="切换票种，当前 ${esc(t.name)}"><span class="l">${esc(t.name)}</span><span class="r">${money(t.price)}${I('chev', 14)}</span></div>`
+      : `<div class="bm-li"><span class="l">${esc(t.name)}</span><span class="r">${money(t.price)}</span></div>`);
+    if (state === 'rules') rows.push(`<div class="bm-li"><span class="l">截止日期</span><span class="r">2026-08-24 18:00</span></div>`);
+    if (t.family) rows.push(`<div class="bm-li bm-tap" data-ta="bm-age" role="button" aria-label="儿童年龄，${CO.childAge !== null ? CO.childAge + ' 岁' : '请选择'}"><span class="l">儿童年龄</span><span class="r">${CO.childAge !== null ? CO.childAge + ' 岁' : '请选择'}${I('chev', 14)}</span></div>`);
+    if (q.club > 0 || (q.pts && t.price > 0)) rows.push(`<div class="bm-li"><span class="l">订单金额</span><span class="r">${money(t.price)}</span></div>`);
+    if (q.club > 0) rows.push(`<div class="bm-li"><span class="l">俱乐部会员权益</span><span class="r"><span class="s">-${money(q.club)}</span></span></div>`);
+    if (q.promo > 0) rows.push(`<div class="bm-li"><span class="l">优惠码</span><span class="r"><span class="s">-${money(q.promo)}</span></span></div>`);
+    if (q.pts && t.price > 0) rows.push(`<div class="bm-li"><span class="l">积分抵扣${S.usePoints ? `<small>（抵扣积分${q.pointsUsed}）</small>` : ''}</span><span class="r"><span class="s">-${money(q.pointsMoney)}</span><span class="bm-radio${S.usePoints ? ' on' : ''}" data-ta="bm-points" role="button" aria-label="切换优惠"></span></span></div>`);
+    rows.push(`<div class="bm-li total"><div class="l">总计</div><div class="r">${money(q.total)}</div></div>`);
+    out.push(`<div class="bm-sec">费用明细</div><div class="bm-ly">${rows.join('')}</div>`);
+    if (state === 'rules') {
+      out.push(`<div class="bm-sec">包含内容</div><div class="bm-ly"><div class="bm-li"><span class="l">票种类型</span><span class="r">单人票</span></div><div class="bm-li"><span class="l">人数</span><span class="r">1 人</span></div></div>`);
+      out.push(`<div class="bm-sec">退款规则</div><div class="bm-ly">${[['集合前 24 小时以上', '全额退'], ['集合前 24 小时内', '退 50%'], ['开始后', '不退']].map(([w, r]) => `<div class="bm-li"><span class="l">${w}</span><span class="r">${r}</span></div>`).join('')}</div>`);
     }
-    rows.push(`<div class="ticketing-a-row total">总计<b class="ta-total">${A.money(q.total)}</b></div>`);
-    return `<div class="ticketing-a-sec"><h3>费用明细</h3><div class="ticketing-a-rows">${rows.join('')}</div></div>`;
+    if (SOLD.includes(state)) out.push(waitlist());
+    if (t.price > 0 && state !== 'closed') out.push(promoBlock());
+    out.push('<div class="bm-grow"></div>');
+    out.push(bottom(state, q));
+    return out.join('');
   }
 
-  function waitlistBlock(state) {
-    if (!soldOut(state)) return '';
+  function waitlist() {
     let inner;
-    if (CO.wl === 'offered') inner = `<div class="st ok">名额已为你保留</div><p>请在 <b class="ta-count">15:00</b> 内完成报名；下单后以支付结果为准。</p><button class="ticketing-a-link" data-ta="wl-giveup">放弃名额</button>`;
-    else if (CO.wl === 'waiting') inner = `<div class="st">候补排队中</div><p>有名额时系统会按加入顺序保留，请稍后回来刷新。你目前排在第 2 位。</p><div class="links"><button class="ticketing-a-link" data-ta="wl-refresh">刷新状态</button><button class="ticketing-a-link" data-ta="wl-leave">退出候补</button></div>`;
-    else if (CO.wl === 'left') inner = `<div class="st">已退出候补</div><p>本票种仍已满，如仍需参加可重新加入候补。</p><button class="btn secondary" data-ta="wl-join">重新加入候补</button>`;
-    else inner = `<div class="st">本票种已满</div><p>加入后按先到先得顺序候补；名额保留有时限。</p><button class="btn secondary" data-ta="wl-join">加入候补</button>`;
-    return `<div class="ticketing-a-wl"><h3>候补状态</h3>${inner}</div>`;
+    if (CO.wl === 'OFFERED') inner = `<div class="st ok">名额已为你保留</div><div class="tx">请在 <span class="bm-count">14:59</span> 内完成报名；下单后以支付结果为准。</div><button class="lk" data-ta="bm-wl-leave">放弃名额</button>`;
+    else if (CO.wl === 'WAITING') inner = `<div class="st">候补排队中</div><div class="tx">有名额时系统会按加入顺序保留，请稍后回来刷新。</div><div class="acts"><button class="lk" data-ta="bm-wl-refresh">刷新状态</button><button class="lk" data-ta="bm-wl-leave">退出候补</button></div>`;
+    else if (CO.wl === 'CANCELLED') inner = `<div class="st">已退出候补</div><div class="tx">本票种仍已满，如仍需参加可重新加入候补。</div><button class="bm-btn2" data-ta="bm-wl-join">重新加入候补</button>`;
+    else inner = `<div class="st">本票种已满</div><div class="tx">加入后按先到先得顺序候补；名额保留有时限。</div><button class="bm-btn2" data-ta="bm-wl-join">加入候补</button>`;
+    return `<div class="bm-wl"><div class="bm-h">候补状态</div>${inner}</div>`;
   }
 
   function promoBlock() {
-    const t = A.ticket();
-    if (!(t.price > 0)) return '';
     let inner;
-    if (S.promo) inner = `<div class="ticketing-a-applied"><span class="seal">${I('check', 16)}</span><div class="tx"><b>${esc(S.promo)} 已生效</b><span>立减 ¥8</span></div><button class="glass-btn" style="width:32px;height:32px" data-ta="promo-clear" aria-label="清除优惠码">${I('xmark', 14)}</button></div>`;
-    else inner = `<div class="ticketing-a-row">优惠码<span class="ticketing-a-promo"><input data-ta-input="promo" value="${esc(S.promoDraft)}" placeholder="输入优惠码" maxlength="32" aria-label="输入优惠码"${S.promoBusy ? ' disabled' : ''}><button class="btn ${S.promoBusy ? 'secondary' : 'primary'} small" style="width:auto;height:32px" data-ta="promo-apply">${S.promoBusy ? '核验中…' : '使用'}</button></span></div>${S.promoErr ? `<div class="tiny" style="color:#FF6961;padding:0 16px 12px">${esc(S.promoErr)}</div>` : ''}`;
-    return `<div class="ticketing-a-sec"><h3>优惠码</h3><div class="ticketing-a-rows">${inner}</div><div class="tiny faint" style="margin:6px 4px 0">可试用优惠码 CHEIN8</div></div>`;
+    if (S.promo) inner = `<div class="bm-applied" role="status" aria-label="优惠码 ${esc(S.promo)} 已生效"><span class="seal">${check(14)}</span><div class="mn"><b>${esc(S.promo)} 已生效</b><span>已减免 ¥${PROMO_OFF}</span></div><button data-ta="bm-promo-clear" aria-label="清除优惠码">${I('xmark', 12)}</button></div>`;
+    else inner = `<div class="bm-li"><span class="l">优惠码</span><span class="bm-promo"><input data-ta-input="bm-promo" value="${esc(S.promoDraft)}" placeholder="输入优惠码" maxlength="32" aria-label="输入优惠码"${CO.promoBusy ? ' disabled' : ''}><button class="${CO.promoBusy ? 'busy' : ''}" data-ta="bm-promo-apply" aria-label="${CO.promoBusy ? '核验中' : '使用优惠码'}">${CO.promoBusy ? '核验中…' : '使用'}</button></span></div>${CO.promoErr ? `<div class="bm-perr" role="alert">${esc(CO.promoErr)}</div>` : ''}`;
+    return `<div class="bm-sec">优惠码</div><div class="bm-ly">${inner}</div>`;
   }
 
-  function payBar(state) {
-    const q = A.quote();
-    const c = ctaInfo(state);
-    const roll = CO.lastTotal !== null && CO.lastTotal !== q.total;
-    CO.lastTotal = q.total;
-    const err = state === 'submit-failed' ? `<div class="ticketing-a-ierr" style="margin:0">${I('info', 18)}<div class="tx"><b>这次报名还没完成</b><span>报名服务暂时不可用，请稍后重试</span></div><button data-ta="pay">重新提交</button></div>`
-      : state === 'already' ? `<div class="ticketing-a-ierr" style="margin:0">${I('info', 18)}<div class="tx"><b>暂不可报名</b><span>你已有该票种报名，请从报名订单继续处理</span></div><button${on({ push: 'order-detail', params: { id: 'o1' } })}>查看订单</button></div>` : '';
-    const btnAttrs = c.busy ? ' class="btn primary busy"' : c.disabled ? ' class="btn primary" disabled' : ` class="btn primary"${c.off ? ' aria-disabled="true"' : ''}${c.ta ? ` data-ta="${c.ta}"` : on(c.act || {})}`;
-    return `<div class="ticketing-a-pay">${err}
-      <button class="ticketing-a-consent" data-ta="consent" role="checkbox" aria-checked="${S.consent}"><span class="ticketing-a-radio${S.consent ? ' on' : ''}"></span>同意将姓名、手机号提供给主办方，用于报名核验</button>
-      <div class="ticketing-a-payrow"><div class="ticketing-a-sum"><b class="${roll ? 'roll' : ''}">${A.money(q.total)}</b><span>合计${q.coupon + q.promo + q.pointsMoney > 0 ? ` · 已省 ${A.money(q.coupon + q.promo + q.pointsMoney)}` : ''}</span></div><button${btnAttrs}>${esc(c.text)}</button></div>${state === 'closed' ? '<div class="ticketing-a-closed">报名已截止，看看其它场次吧</div>' : ''}</div>`;
-  }
-
-  function coBody(state) {
-    const a = A.act(S.aid);
-    const signed = state === 'already' ? `<div class="ticketing-a-signed"${on({ push: 'participation-list' })} aria-label="你已报名这场活动，点击查看我的报名"><span>你已报名这场活动</span><b>查看我的报名</b></div>` : '';
-    const closed = state === 'closed' ? ui.empty({ icon: 'clock', title: '报名已截止', detail: '这一场的报名时间已经过了' }) : '';
-    return `${signed}
-      <div class="ticketing-a-pt" data-ta="pp-open"><span>参与人信息<i aria-hidden="true">*</i><em class="ticketing-a-reqt">必填</em></span><span class="r">${S.picked.length}/${A.need()}${I('chev', 14)}</span></div>
-      ${participantsBlock(state)}
-      <div class="ticketing-a-sec"><h3>活动信息</h3><div class="ticketing-a-act"${on({ asheet: { title: a.address, items: [{ t: '在地图中打开', push: 'roam-map' }, { t: '复制地址', toast: '地址已复制' }] } })} aria-label="在地图中打开 ${esc(a.address)}"><img src="${a.img}" alt=""><div><b>${esc(a.name)}</b><span>${esc(a.dateShort)}</span><span>${I('pin', 11)} 集合点 · ${esc(a.meeting)}</span></div></div></div>
-      ${closed}
-      ${state === 'closed' ? '' : feeBlock(state)}
-      <div class="ticketing-a-sec"><h3>包含内容</h3><div class="ticketing-a-rows"><div class="ticketing-a-row">线索卡<b>每人 1 套</b></div><div class="ticketing-a-row">终点热饮<b>每人 1 杯</b></div><div class="ticketing-a-row">入场方式<b>出示票夹入场码</b></div></div></div>
-      <div class="ticketing-a-sec"><h3>退款规则</h3><div class="ticketing-a-rows"><div class="ticketing-a-row">集合前 24 小时以上<b>全额退</b></div><div class="ticketing-a-row">集合前 24 小时内<b>退 50%</b></div><div class="ticketing-a-row">开始后<b>不退</b></div></div></div>
-      ${waitlistBlock(state)}
-      ${state === 'closed' || soldOut(state) && CO.wl !== 'offered' ? '' : promoBlock()}
-      <div style="height:16px"></div>
-      ${payBar(state)}`;
+  function bottom(state, q) {
+    const c = cta(state, q);
+    const showErr = CO.submitError && !(CO.refusal && state === 'already');
+    const err = showErr ? ie({ title: CO.refusal ? '暂不可报名' : '这次报名还没完成', sub: CO.submitError, action: CO.refusal ? '' : '重新提交', attrs: ' data-ta="bm-pay"' }) : '';
+    const ck = S.consent ? `<span class="ck on">${check(13)}</span>` : '<span class="ck off"></span>';
+    const saved = S.promo && q.promo > 0 ? `<span class="pm"> · 已省 ${money(q.promo)}</span>` : '';
+    return `<div class="bm-bottom">${err}${state === 'merchant-closed' ? '<div class="bm-closed" role="alert">商家暂停营业，暂不可报名</div>' : ''}
+      <div class="bm-consent" data-ta="bm-consent" role="checkbox" aria-checked="${S.consent}">${ck}<div class="t">同意将姓名、手机号提供给主办方，用于报名核验</div></div>
+      <div class="bm-payrow"><div class="bm-sum"><b>${money(q.total)}</b><span>合计${saved}</span></div><button class="bm-cta${c.dis ? ' dis' : ''}${c.busy ? ' busy' : ''}" data-ta="bm-pay"${c.dis ? ' aria-disabled="true"' : ''}>${esc(c.text)}</button></div></div>`;
   }
 
   A.refreshCo = () => {
     const root = A.screens('checkout');
     const box = root && root.querySelector('[data-ta-root]');
-    if (box) box.innerHTML = coBody(CO.state);
+    if (box) box.innerHTML = body(CO.state);
   };
 
   /* ---------- sheets ---------- */
   function ppSheet() {
-    const need = A.need();
-    const rows = A.participants.length ? A.participants.map((p) => `<div class="ticketing-a-opt${S.picked.includes(p.id) ? ' on' : ''}" data-ta="pp-tick" data-ta-id="${p.id}" role="checkbox" aria-checked="${S.picked.includes(p.id)}"><div class="tx"><b>${esc(p.name)}</b><span>${esc(p.phone)}</span></div><span class="ticketing-a-radio${S.picked.includes(p.id) ? ' on' : ''}"></span></div>`).join('')
-      : ui.empty({ icon: 'person', title: '还没有参与人信息', action: { label: '新增参与人信息', on: { push: 'participant-pick', params: { add: 1 } } } });
-    return `<h4>选择参与人信息</h4><div class="ticketing-a-sheet"><div class="sub">本单需要 ${need} 位参与人 · 已选 ${S.picked.length}</div>${rows}
-      <div class="gap8" style="display:flex;flex-direction:column;margin-top:10px"><button class="btn primary" data-ta="pp-done">完成</button><button class="btn secondary"${on({ push: 'participant-pick' })}>管理参与人信息</button></div></div>`;
+    const rows = A.participants.length
+      ? A.participants.map((p) => { const onp = S.picked[0] === p.id; return `<div class="bm-pi" data-ta="bm-pick" data-ta-id="${p.id}" role="radio" aria-checked="${onp}"><div class="c"><b>${esc(p.name)}</b><span>${esc(p.phone)}</span></div><span class="pt${onp ? ' on' : ''}" aria-hidden="true"></span></div>`; }).join('')
+      : `<div class="bm-empty" style="padding-top:12px"><b>还没有参与人信息</b><button class="bm-btn2" style="width:auto;padding:0 20px"${on({ push: 'participant-pick', params: { add: 1 } })}>新增参与人信息</button></div>`;
+    return `<h4>选择参与人信息</h4><div class="bm-sheet">${rows}<div class="foot"><button class="btn primary" style="border-radius:12px;height:44px;font-size:14px"${on({ push: 'participant-pick' })}>管理参与人信息</button></div></div>`;
+  }
+  function resultHtml(kind) {
+    const paid = quote(CO.state).total > 0;
+    if (kind === 'ok') return `<div class="bm-rs" role="alert"><span class="bd ok">${check(34)}</span><b>${paid ? '支付成功' : '报名成功'}</b><p>${paid ? '票已放入票夹，可随时出示入场码' : '票已放入票夹，出发前 30 分钟到集合点核验'}</p></div>`;
+    if (kind === 'fail') return `<div class="bm-rs" role="alert"><span class="bd fail">${I('info', 30)}</span><b>这笔没有付成功</b><p>未扣款，可重试</p><div class="why">支付失败，请重试</div></div>`;
+    return `<div class="bm-rs" role="alert"><span class="bd ld"></span><b>确认支付结果</b><p>正在确认支付</p></div>`;
   }
   const sheets = {
     participants: () => ppSheet(),
-    tickets: () => {
-      const a = A.act(S.aid);
-      return `<h4>选择票种</h4><div class="ticketing-a-sheet">${a.tickets.map((t) => { const off = t.left <= 0 || t.passed; return `<div class="ticketing-a-opt${t.id === S.tid ? ' on' : ''}${off ? ' off' : ''}" data-ta="tk-set" data-ta-id="${t.id}" role="radio" aria-checked="${t.id === S.tid}"><div class="tx"><b>${esc(t.name)}</b><span>${t.passed ? '该场次已过' : t.left > 0 ? `${esc(t.date)} · 剩余 ${t.left} 张` : '已售罄'}</span></div><span class="amt">${t.price ? A.money(t.price) : '免费'}</span></div>`; }).join('')}</div>`;
-    },
-    coupons: () => {
-      const q = A.quote();
-      const card = (c) => {
-        const ok = A.couponUsable(c, q.sub);
-        const why = c.expired ? '已过期' : c.id === 'c3' && S.aid !== 'a1' ? '不适用于本活动' : q.sub < (c.min || 0) ? `未满足使用门槛（满 ${c.min} 可用）` : '';
-        return `<div class="ticketing-a-cpn${ok ? '' : ' off'}" data-ta="cpn-set" data-ta-id="${c.id}" role="radio" aria-checked="${S.coupon === c.id}"><div class="v"><b>${c.rate ? c.rate * 10 + '折' : '¥' + c.off}</b><small>${c.min ? `满 ${c.min} 可用` : '无门槛'}</small></div><div class="tx"><b>${esc(c.name)}</b><span>${esc(c.scope)}</span><span class="${why ? 'why' : ''}">${why || esc(c.until)}</span></div><div class="r">${ok ? `<span class="ticketing-a-radio${S.coupon === c.id ? ' on' : ''}"></span>` : ''}</div></div>`;
-      };
-      const usable = A.coupons.filter((c) => A.couponUsable(c, q.sub));
-      const unusable = A.coupons.filter((c) => !A.couponUsable(c, q.sub));
-      return `<h4>选择优惠券</h4><div class="ticketing-a-sheet"><div class="ticketing-a-opt${S.coupon ? '' : ' on'}" data-ta="cpn-set" data-ta-id=""><div class="tx"><b>不使用优惠券</b></div><span class="ticketing-a-radio${S.coupon ? '' : ' on'}"></span></div>
-        <div class="group-title" style="margin:14px 4px 8px">可用（${usable.length}）</div>${usable.map(card).join('')}
-        <div class="group-title" style="margin:14px 4px 8px">不可用（${unusable.length}）</div>${unusable.map(card).join('')}
-        <button class="btn secondary" style="margin-top:8px"${on({ push: 'coupon-wallet' })}>查看我的优惠券</button></div>`;
-    },
-    pay: () => {
-      const q = A.quote();
-      const a = A.act(S.aid);
-      return `<h4>确认付款</h4><div class="ticketing-a-paysheet"><div class="amt">${A.money2(q.total)}</div><div class="who">${esc(a.name)} · ${esc(q.t.name)} × ${S.qty}</div>
-        <div class="ticketing-a-rows" style="background:rgba(255,255,255,.06)">
-          <div class="ticketing-a-row" data-ta="pay-method" data-ta-id="wx">${I('ta-wechat', 22)}<span style="flex:1;color:var(--ink)">微信支付</span><span class="ticketing-a-radio ${A.payMethod !== 'apple' ? 'on' : ''}"></span></div>
-          <div class="ticketing-a-row" data-ta="pay-method" data-ta-id="apple">${I('ta-apple', 22)}<span style="flex:1;color:var(--ink)">Apple Pay</span><span class="ticketing-a-radio ${A.payMethod === 'apple' ? 'on' : ''}"></span></div></div>
-        <button class="btn primary" data-ta="pay-go">确认支付 ${A.money2(q.total)}</button>
-        <div class="sim"><button data-ta="pay-fail">模拟：支付失败</button><button data-ta="pay-unknown">模拟：结果待确认</button><button data-ta="pay-cancel">取消支付</button></div></div>`;
-    },
+    tickets: () => `<h4>选择票种</h4><div class="bm-sheet">${TICKETS.filter((t) => !t.family).map((t) => `<div class="bm-opt${t.id === CO.tid ? ' on' : ''}" data-ta="bm-tk-set" data-ta-id="${t.id}" role="radio" aria-checked="${t.id === CO.tid}"><span>${esc(t.name)} · ${t.price ? money(t.price) : '免费'}</span>${t.id === CO.tid ? `<span class="ck">${check(18)}</span>` : ''}</div>`).join('')}</div>`,
+    ages: () => `<h4>儿童年龄</h4><div class="bm-sheet">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((a) => `<div class="bm-opt${CO.childAge === a ? ' on' : ''}" data-ta="bm-age-set" data-ta-id="${a}">${a} 岁${CO.childAge === a ? `<span class="ck">${check(18)}</span>` : ''}</div>`).join('')}</div>`,
     result: () => resultHtml(CO.result),
   };
-  function resultHtml(kind) {
-    if (kind === 'ok') return `<div class="ticketing-a-result"><span class="ticketing-a-ring ok">${I('check', 38)}</span><b>${A.quote().total > 0 ? '支付成功' : '报名成功'}</b><p>${A.quote().total > 0 ? '票已放入票夹，可随时出示入场码' : '票已放入票夹，出发前 30 分钟到集合点核验'}</p><span class="pill">订单号 CY20261211${String(1000 + S.qty)}</span></div>`;
-    if (kind === 'fail') return `<div class="ticketing-a-result"><span class="ticketing-a-ring bad">${I('xmark', 34)}</span><b>这笔没有付成功</b><p>未扣款，可重试</p><button class="btn secondary small" style="margin-top:8px" data-close>知道了</button></div>`;
-    return `<div class="ticketing-a-result"><span class="ticketing-a-ring spin"></span><b>确认支付结果</b><p>正在确认支付</p></div>`;
-  }
   function showResult(kind) {
     CO.result = kind;
     const sh = A.sheetEl();
-    if (sh.classList.contains('on')) { sh.innerHTML = '<div class="grab"></div>' + resultHtml(kind); } else P.openSheet('result');
+    if (sh.classList.contains('on')) sh.innerHTML = '<div class="grab"></div>' + resultHtml(kind); else P.openSheet('result');
   }
+  function unknownDialog() { P.openDialog({ title: '支付结果待确认', msg: '请勿重复支付，稍后到订单中查看结果', ok: '查看订单', then: { push: 'order-detail', params: { id: 'o1' } } }); }
 
   P.page({
     id: 'checkout', title: '结算', area: '票务 · 购买', route: '/pages/activity/baoming/baoming',
-    states: ['normal', 'unchecked', 'no-participant', 'participant-error', 'free', 'loading', 'error', 'submit-failed', 'paying', 'failed', 'pending', 'nonrefundable', 'sold-out', 'waitlist', 'offered', 'closed', 'already', 'gate', 'missing-param'],
+    states: ['normal', 'unchecked', 'submit-failed', 'loading', 'error', 'missing-param', 'gate', 'no-participant', 'participant-error', 'free', 'points', 'promo-applied', 'promo-error', 'multi-ticket', 'family', 'member-discount', 'rules', 'already', 'closed', 'unavailable', 'sold-out', 'waitlist', 'offered', 'merchant-closed', 'pay-unavailable', 'price-changed', 'nonrefundable', 'paying', 'failed', 'pending'],
     refs: { normal: 'B26-baoming-price', unchecked: 'B22-baoming-unchecked', 'submit-failed': 'B23-baoming-submitfail', loading: 'B25-baoming-skeleton' },
+    large: false,
     nav: { title: '结算' },
     sheets,
     render: ({ state, params }) => {
       const key = state + '|' + JSON.stringify(params);
       if (!A.keep && CO.key !== key) defaults(state, params);
-      CO.key = key; CO.state = state; CO.lastTotal = null;
-      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接缺少活动信息', action: { label: '返回', on: { back: '' } } });
-      if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:120px"></div><div class="sk" style="height:16px;width:60%"></div><div class="sk" style="height:150px"></div><div class="sk" style="height:16px;width:40%"></div></div><div class="ticketing-a-pay" style="position:absolute;left:0;right:0;bottom:0"><div class="sk" style="height:20px;width:70%"></div><button class="btn primary" aria-disabled="true" aria-label="正在加载" style="background:#1C1C1E"></button></div>`;
-      if (state === 'error') return ui.error({ title: '活动信息加载失败', detail: '网络异常，请检查网络后重试' });
-      if (state === 'gate') return ui.empty({ icon: 'lock', title: '仅俱乐部成员可报名', detail: '入会后可报名', action: { label: '去加入俱乐部', on: { push: 'club-detail', params: { id: 'c1' } } } });
-      return `<div class="ticketing-a-co" data-ta-root>${coBody(state)}</div>`;
+      CO.key = key; CO.state = state;
+      if (state === 'missing-param') return `<div class="bm"><div class="bm-empty" style="padding-top:120px"><span class="g">${I('info', 22)}</span><b>链接已失效</b><button class="bm-btn2" style="width:auto;padding:0 28px;background:#F8F8F8;color:#0A0A0A" data-back>返回</button></div></div>`;
+      if (state === 'loading') return `<div class="bm"><div class="bm-sk" role="status" aria-label="加载中">${[0, 1].map(() => '<div class="c"><div class="cv"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:35%"></div></div>').join('')}</div><div class="bm-grow"></div><div class="bm-bottom" aria-hidden="true"><div style="height:38px"></div><div class="bm-ph"></div></div></div>`;
+      if (state === 'error') return `<div class="bm">${ui.error({ title: '活动信息加载失败', detail: '加载失败，请重试' })}</div>`;
+      if (state === 'gate') return `<div class="bm">${ui.empty({ icon: 'lock', title: '仅俱乐部成员可报名', detail: '入会后可报名', action: { label: '去加入俱乐部', on: { push: 'club-detail', params: { id: 'c1' } } } })}</div>`;
+      return `<div class="bm" data-ta-root>${body(state)}</div>`;
     },
     bind: (root, ctx) => {
+      root.style.background = '#000';
       if (ctx.state === 'paying') setTimeout(() => { CO.result = 'loading'; P.openSheet('result'); }, 380);
       if (ctx.state === 'failed') setTimeout(() => showResult('fail'), 380);
-      if (ctx.state === 'pending') setTimeout(() => pendingDialog(), 380);
+      if (ctx.state === 'pending') setTimeout(unknownDialog, 380);
+      if (ctx.state === 'nonrefundable') setTimeout(() => A.actions['bm-pay'](), 380);
       if (ctx.state === 'offered') {
-        let left = 15 * 60;
+        let left = 15 * 60 - 1;
         const tick = setInterval(() => {
-          const el = root.querySelector('.ta-count');
           if (!document.contains(root)) return clearInterval(tick);
+          const el = root.querySelector('.bm-count');
           left = Math.max(0, left - 1);
           if (el) el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
         }, 1000);
@@ -208,29 +301,12 @@
     },
   });
 
-  function pendingDialog() {
-    P.openDialog({ title: '支付结果待确认', msg: '请勿重复支付，稍后到订单中查看结果', ok: '查看订单', cancel: '知道了', then: { push: 'order-detail', params: { id: 'o1' } } });
-  }
-  function goSuccess() {
-    const q = A.quote();
-    P.closeOverlays();
-    setTimeout(() => P.nav.push('checkout-success', { aid: S.aid, tid: S.tid, qty: S.qty, total: q.total }, q.total > 0 ? 'normal' : 'free'), 260);
-  }
-
   /* ---------- actions ---------- */
   Object.assign(A.actions, {
-    qty: (el) => {
-      const d = +el.dataset.taD;
-      const mq = maxQty();
-      const t = A.ticket();
-      if (d < 0 && S.qty <= 1) return P.toast('至少 1 张');
-      if (d > 0 && S.qty >= mq) return P.toast(t.left && t.left < MAX_PER_ORDER ? `仅剩 ${t.left} 张` : `每单最多 ${MAX_PER_ORDER} 张`);
-      S.qty += d;
-      if (S.picked.length > A.need()) S.picked = S.picked.slice(0, A.need());
-      if (S.coupon && !A.couponUsable(A.coupons.find((c) => c.id === S.coupon), A.quote().sub)) { S.coupon = null; P.toast('优惠券不再满足门槛，已取消使用'); }
-      A.refreshCo();
-    },
-    'pp-open': () => P.openSheet('participants'),
+    'bm-pp': () => P.openSheet('participants'),
+    'bm-pp-retry': () => { S.picked = ['p1']; A.flowState('normal'); },
+    'bm-pick': (el) => { S.picked = [el.dataset.taId]; CO.partErr = ''; CO.submitError = ''; P.closeOverlays(); A.refreshCo(); },
+    // participant-pick page (multi-select manage list) keeps using this
     'pp-tick': (el) => {
       const id = el.dataset.taId;
       const need = A.need();
@@ -238,78 +314,54 @@
       else if (need === 1) S.picked = [id];
       else if (S.picked.length >= need) return P.toast(`本单最多选择 ${need} 位参与人`);
       else S.picked = S.picked.concat(id);
-      const sh = A.sheetEl();
-      if (sh.classList.contains('on')) sh.innerHTML = '<div class="grab"></div>' + ppSheet();
       A.refreshCo();
       A.refreshPick && A.refreshPick();
     },
-    'pp-done': () => {
-      P.closeOverlays();
-      if (S.picked.length < A.need()) { CO.tried = true; A.refreshCo(); P.toast(`还差 ${A.need() - S.picked.length} 位参与人`); }
-    },
-    'tk-sheet': () => P.openSheet('tickets'),
-    'tk-set': (el) => {
-      const t = A.act(S.aid).tickets.find((x) => x.id === el.dataset.taId);
-      if (t.passed) return P.toast('该场次已过');
-      if (t.left <= 0) return P.toast('该票种已售罄');
-      S.tid = t.id; S.qty = Math.min(S.qty, maxQty());
-      if (S.picked.length > A.need()) S.picked = S.picked.slice(0, A.need());
-      P.closeOverlays(); A.refreshCo(); P.toast('已切换为' + t.name);
-    },
-    'cpn-sheet': () => P.openSheet('coupons'),
-    'cpn-set': (el) => {
-      const id = el.dataset.taId;
-      const c = A.coupons.find((x) => x.id === id);
-      if (c && !A.couponUsable(c, A.quote().sub)) return P.toast(c.expired ? '优惠券已过期' : '暂不满足使用条件');
-      S.coupon = id || null;
-      P.closeOverlays(); A.refreshCo();
-      if (c) P.toast(`已使用「${c.name}」`);
-    },
-    points: () => { S.usePoints = !S.usePoints; A.refreshCo(); },
-    consent: () => { S.consent = !S.consent; A.refreshCo(); },
-    'consent-alert': () => {
-      const c = A.screens('checkout').querySelector('.ticketing-a-consent');
-      c.classList.remove('alert'); void c.offsetWidth; c.classList.add('alert');
-      P.toast('请先勾选信息共享同意');
-    },
-    'input:promo': (el) => { S.promoDraft = el.value; },
-    'promo-apply': (el) => {
+    'bm-tk': () => P.openSheet('tickets'),
+    'bm-tk-set': (el) => { CO.tid = el.dataset.taId; S.promo = ''; P.closeOverlays(); A.refreshCo(); },
+    'bm-age': () => P.openSheet('ages'),
+    'bm-age-set': (el) => { CO.childAge = +el.dataset.taId; P.closeOverlays(); A.refreshCo(); },
+    'bm-points': () => { S.usePoints = !S.usePoints; CO.submitError = ''; A.refreshCo(); },
+    'bm-consent': () => { S.consent = !S.consent; CO.submitError = ''; A.refreshCo(); },
+    'input:bm-promo': (el) => { S.promoDraft = el.value; if (CO.promoErr) { CO.promoErr = ''; } },
+    'bm-promo-apply': () => {
+      if (CO.promoBusy) return;
       const code = (S.promoDraft || '').trim().toUpperCase();
-      if (!code) return P.toast('请输入优惠码');
-      S.promoBusy = true; S.promoErr = ''; A.refreshCo();
+      if (!code) { CO.promoErr = '请输入优惠码'; return A.refreshCo(); }
+      CO.promoBusy = true; CO.promoErr = ''; A.refreshCo();
       setTimeout(() => {
-        S.promoBusy = false;
-        if (/^CHEIN/.test(code)) { S.promo = code; P.toast('优惠码已生效'); } else S.promoErr = '优惠码无效或已过期';
+        CO.promoBusy = false;
+        if (/^CHEIN/.test(code)) { S.promo = code; S.promoDraft = ''; } else CO.promoErr = '优惠码无效或已使用';
         A.refreshCo();
       }, 850);
     },
-    'promo-clear': () => { S.promo = ''; S.promoDraft = ''; A.refreshCo(); },
-    pay: (el) => {
-      if (S.picked.length < A.need()) { CO.tried = true; A.refreshCo(); return A.actions['pp-open'](); }
-      if (!S.consent) return A.actions['consent-alert']();
-      if (CO.state === 'nonrefundable' && !CO.confirmed) {
-        return P.openDialog({ title: '本单不可退', msg: '该场次已开始，支付后不可退款。确认继续下单？', ok: '继续下单', cancel: '再想想', then: { 'ta-then': 'nonref-ok' } });
-      }
-      const q = A.quote();
-      if (q.total <= 0) {
-        el.classList.add('busy'); el.textContent = '';
-        CO.result = 'loading'; P.openSheet('result');
-        setTimeout(() => { showResult('ok'); setTimeout(goSuccess, 1100); }, 1000);
-        return;
-      }
-      P.openSheet('pay');
+    'bm-promo-clear': () => { S.promo = ''; S.promoDraft = ''; CO.promoErr = ''; A.refreshCo(); },
+    'bm-wl-join': (el) => { el.classList.add('busy'); el.textContent = ''; setTimeout(() => { A.flowState('waitlist'); CO.wl = 'WAITING'; A.refreshCo(); }, 900); },
+    'bm-wl-refresh': () => { A.flowState('offered'); CO.wl = 'OFFERED'; A.refreshCo(); },
+    'bm-wl-leave': () => { CO.wl = 'CANCELLED'; A.refreshCo(); },
+    'bm-pay': () => {
+      const st = CO.state;
+      const q = quote(st);
+      if (CO.refusal) { CO.submitError = CO.refusal; A.refreshCo(); return P.toast(CO.refusal); }
+      if (SOLD.includes(st) && CO.wl !== 'OFFERED') return P.toast(CO.wl === 'WAITING' ? '候补排队中，获得名额后才能报名' : CO.wl === 'CANCELLED' ? '你已退出候补，如仍需参加请重新加入' : '该票种已满，请先加入候补');
+      if (st === 'closed') return P.toast('该票种报名已截止');
+      if (st === 'unavailable') return P.toast('暂不可报名：暂无可用票');
+      if (st === 'merchant-closed') return P.toast('商家暂停营业，暂不可报名');
+      if (!CO.payReady && q.total > 0) { CO.payReady = true; A.refreshCo(); return P.toast('正在重新检查支付服务，请稍后重试'); }
+      if (!picked()) { CO.partErr = '请选择参与人信息'; A.refreshCo(); return P.openSheet('participants'); }
+      if (!S.consent) return P.toast('请同意向主办方提供报名信息');
+      if (tk().family && CO.childAge == null) return P.toast('请选择儿童年龄');
+      if (CO.nonref && !CO.confirmed && q.total > 0) return P.openDialog({ title: '本单不可退', msg: '该场次已开始，支付后不可退款。确认继续下单？', ok: '继续下单', cancel: '再想想', then: { 'ta-then': 'bm-nonref-ok' } });
+      CO.submitError = '';
+      const btn = A.screens('checkout').querySelector('.bm-cta');
+      if (btn) { btn.classList.add('busy', 'dis'); btn.textContent = '提交中…'; }
+      CO.result = 'loading'; P.openSheet('result');
+      setTimeout(() => {
+        showResult('ok');
+        setTimeout(() => { P.closeOverlays(); setTimeout(() => P.nav.push('order-detail', { id: 'o1' }), 260); }, 2000);
+      }, q.total > 0 ? 1400 : 900);
     },
-    'nonref-ok': () => { CO.confirmed = true; P.openSheet('pay'); },
-    'pay-method': (el) => { A.payMethod = el.dataset.taId; el.parentNode.querySelectorAll('.ticketing-a-radio').forEach((r) => r.classList.toggle('on', r.parentNode === el)); },
-    'pay-go': () => { const go = () => { showResult('loading'); setTimeout(() => { showResult('ok'); setTimeout(goSuccess, 1200); }, 1400); }; if (P.requireAccount) P.requireAccount('购买门票', go); else go(); },
-    'pay-fail': () => { showResult('loading'); setTimeout(() => { showResult('fail'); setTimeout(() => { P.closeOverlays(); A.flowState('submit-failed'); }, 1600); }, 1100); },
-    'pay-unknown': () => { showResult('loading'); setTimeout(() => { P.closeOverlays(); setTimeout(pendingDialog, 320); }, 1300); },
-    'pay-cancel': () => { P.closeOverlays(); P.toast('您已取消支付'); },
-    'wl-join': (el) => { el.classList.add('busy'); el.textContent = ''; setTimeout(() => { CO.wl = 'waiting'; A.flowState('waitlist'); P.toast('已加入候补'); }, 900); },
-    'wl-refresh': (el) => { el.textContent = '刷新中…'; setTimeout(() => { CO.wl = 'offered'; A.flowState('offered'); P.toast('有名额了，已为你保留'); }, 900); },
-    'wl-leave': () => P.openDialog({ title: '退出候补？', msg: '退出后需要重新排队。', ok: '退出候补', danger: true, then: { 'ta-then': 'wl-left' } }),
-    'wl-left': () => { CO.wl = 'left'; A.flowState('sold-out'); P.toast('已退出候补'); },
-    'wl-giveup': () => P.openDialog({ title: '放弃保留的名额？', msg: '名额会让给下一位候补玩家。', ok: '放弃名额', danger: true, then: { 'ta-then': 'wl-left' } }),
+    'bm-nonref-ok': () => { CO.confirmed = true; A.actions['bm-pay'](); },
   });
 
   /* ====================== 支付结果 ====================== */

@@ -9,37 +9,77 @@
   const S = M.store;
 
   /* ============ character · /subpackageMember/character/index ============ */
+  /* MP: subpackageMember/character — 标题「我的角色卡」;ready/template:头卡(本人角色卡|角色模板 + mono 标签 + 定义说明)→ 每个属性一张卡
+     (图标 + 名称 + 数值 / 进度条 / 星 / 保留范围 · 范围 / 等级)→ RPG 卡(动量 / 时钟 / 侧面 / 本局特质)→ 刷新角色卡;
+     其余状态一律 cy-empty(kind 图标 + 标题 + 按钮)。无可见属性 = 「链接已失效 · 返回」。 */
+  if (!document.getElementById('ch-css')) {
+    const st = document.createElement('style'); st.id = 'ch-css';
+    st.textContent = `
+.screen[data-page="character"]{background:#000}.screen[data-page="character"]>.amb{display:none}
+.ch{padding:16px 16px 32px;color:#F8F8F8}
+.ch-card{background:#1C1C1E;border-radius:16px;padding:16px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.08)}
+.ch-sec{margin-top:16px}
+.ch-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ch-t{font:400 16px var(--sys);overflow-wrap:anywhere}
+.ch-at{display:flex;align-items:center;gap:8px;min-width:0}
+.ch-v{font:400 18px var(--sys);font-variant-numeric:tabular-nums;flex-shrink:0}
+.ch-note{display:block;color:#C7C7C7;font:400 14px var(--sys);margin-top:8px;overflow-wrap:anywhere}
+.ch-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;color:#C7C7C7;font:400 11px var(--sys)}
+.ch-meter{height:8px;margin-top:12px;border-radius:999px;background:#48484A;overflow:hidden}.ch-meter i{display:block;height:100%;background:#F8F8F8}
+.ch-stars{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px;color:rgba(255,255,255,.4)}.ch-stars .on{color:#F8F8F8}
+.ch-tag{flex:none;padding:2px 8px;border-radius:999px;background:#141416;color:#A8A8A8;font:500 11px var(--sys);white-space:nowrap}
+.ch-btn{width:100%;height:44px;border-radius:999px;border:0;background:rgba(255,255,255,.1);color:#F8F8F8;font:600 14px var(--sys);cursor:pointer}
+.ch-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
+.ch-empty .g{width:80px;height:60px;display:flex;align-items:center;justify-content:center;color:#A8A8A8;margin-bottom:18px}
+.ch-empty b{font:600 14px var(--sys);color:#F8F8F8}
+.ch-empty button{margin-top:20px;padding:0 16px;height:38px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:500 12px var(--sys);cursor:pointer}
+.ch-spin{width:24px;height:24px;margin:0 0 12px;border:2px solid #A8A8A8;border-top-color:transparent;border-radius:50%;animation:chSpin .8s linear infinite}
+@keyframes chSpin{to{transform:rotate(360deg)}}
+`;
+    document.head.appendChild(st);
+  }
   const ATTRS = [
-    { k: 'stamina', label: '体力', icon: 'm-bolt', color: '#30D158', v: 72, min: 0, max: 100, type: 'bar', scope: '每局重置', desc: '走路、爬楼和夜间任务会消耗体力，补给点可以恢复。' },
-    { k: 'courage', label: '勇气', icon: 'star', color: '#FFD60A', v: 3, min: 0, max: 5, type: 'stars', scope: '同主题跨局保留', level: '胆大心细', desc: '决定你能否进入「夜行」支线。' },
-    { k: 'clue', label: '线索', icon: 'search', color: '#64A8FF', v: 7, min: 0, max: 20, type: 'number', scope: '每局重置', desc: '解谜时可以用线索换取提示。' },
+    { k: 'stamina', label: '体力', icon: 'm-bolt', color: '#30D158', v: 72, min: 0, max: 100, type: 'bar', scope: '每局重置' },
+    { k: 'courage', label: '勇气', icon: 'star', color: '#FFD60A', v: 3, min: 0, max: 5, type: 'stars', scope: '同主题跨局保留', level: '胆大心细' },
+    { k: 'clue', label: '线索', icon: 'search', color: '#64A8FF', v: 7, min: 0, max: 20, type: 'number', scope: '每局重置' },
   ];
+  const CH_BOX = {
+    loading: ['', '正在读取角色卡', ''],
+    'missing-param': ['info', '链接已失效', '返回'],
+    'no-attrs': ['info', '链接已失效', '返回'],
+    'signed-out': ['lock', '登录后查看本人角色卡', '微信登录'],
+    'no-permission': ['lock', '无权查看角色卡', '重新加载'],
+    unavailable: ['info', '暂时无法查看该主题', ''],
+    'session-changed': ['lock', '登录状态已变更', '重新加载'],
+    upgrade: ['clock', '请更新小程序', ''],
+    error: ['info', '角色卡暂时无法读取', '重新加载'],
+  };
   P.page({
     id: 'character', title: '我的角色卡', area: '我的', route: '/subpackageMember/character/index',
-    states: ['normal', 'running', 'template', 'loading', 'missing-param', 'signed-out', 'session-changed', 'no-permission', 'unavailable', 'upgrade', 'error'],
-    refs: { 'missing-param': 'D12a-character-missing' },
-    nav: { title: '', right: [{ icon: 'info', label: '说明', on: { sheet: 'charHelp' } }] },
-    sheets: {
-      charHelp: () => `<h4>角色卡是什么</h4><div class="pad"><p class="muted" style="margin-top:0">部分主题会给你一张角色卡。属性会随你在城市里的选择变化，影响能解锁的支线与结局。</p><button class="btn primary" data-close>知道了</button></div>`,
-      attr: () => { const a = ATTRS.find((x) => x.k === M.attrK) || ATTRS[0]; return `<h4>${a.label}</h4><div class="pad"><div class="member-kv"><span class="muted">当前</span><span>${a.v} / ${a.max}</span></div><div class="member-kv"><span class="muted">保留范围</span><span>${a.scope}</span></div><p class="muted">${a.desc}</p><button class="btn primary" data-close>知道了</button></div>`; },
-    },
+    states: ['normal', 'running', 'template', 'legacy', 'no-attrs', 'loading', 'missing-param', 'signed-out', 'session-changed', 'no-permission', 'unavailable', 'upgrade', 'error'],
+    refs: { 'missing-param': 'D12a-character-missing', 'no-attrs': 'D12a-character-missing' },
+    nav: { title: '' },
     render: ({ state }) => {
       const head = '<div class="lt">我的角色卡</div>';
-      const box = { loading: () => `<div class="state-box"><span class="member-spin"></span><b>正在读取角色卡</b></div>`, 'missing-param': () => ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } }), 'signed-out': () => ui.signedOut({ title: '登录后查看本人角色卡', detail: ' ' }).replace('>登录<', '>微信登录<'), 'session-changed': () => ui.noPermission({ title: '登录状态已变更', detail: ' ', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), 'no-permission': () => ui.noPermission({ title: '无权查看角色卡', detail: '只能查看自己参与的主题', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), unavailable: () => ui.empty({ icon: 'lock', title: '暂时无法查看该主题', detail: '主题已下架或暂停' }), upgrade: () => ui.empty({ icon: 'warn', title: '请更新小程序' }), error: () => ui.error({ title: '角色卡暂时无法读取', label: '重新加载' }) };
-      if (box[state]) return head + box[state]();
+      const box = CH_BOX[state];
+      if (box) {
+        const [g, t, cta] = box;
+        const on = cta === '返回' ? { back: '' } : cta === '微信登录' ? { push: 'login' } : { busy: '', 'busy-then': { state: 'normal' } };
+        return `${head}<div class="ch"><div class="ch-empty" role="status">${g ? `<span class="g">${I(g, 24)}</span>` : '<span class="ch-spin"></span>'}<b>${t}</b>${cta ? `<button${A(on)}>${cta}</button>` : ''}</div></div>`;
+      }
       const tpl = state === 'template', run = state === 'running';
-      const attr = (a) => { const v = tpl ? (a.type === 'stars' ? 1 : a.type === 'bar' ? 100 : 0) : a.v; const pct = Math.round((v - a.min) / (a.max - a.min) * 100);
-        return `<div class="member-card" data-mact="attr" data-k="${a.k}" style="cursor:pointer"><div class="between"><span class="row" style="gap:8px"><span style="color:${a.color}">${I(a.icon, 20)}</span><b style="font:700 17px var(--sysd)">${a.label}</b></span><b class="num" style="font:800 20px var(--cond)">${v}</b></div>${a.type === 'bar' ? `<div class="member-meter"><i style="width:${pct}%;background:${a.color}"></i></div>` : ''}${a.type === 'stars' ? `<div class="member-stars">${Array.from({ length: a.max }, (_, i) => `<span class="${i < v ? 'on' : ''}">${I('star', 20)}</span>`).join('')}</div>` : ''}<div class="member-meta"><span>${a.scope}</span><span>范围 ${a.min}–${a.max}</span></div>${a.level && !tpl ? `<div class="small muted" style="margin-top:6px">${a.level}</div>` : ''}</div>`; };
-      return `${head}<div class="member-card"><div class="between"><h4 style="margin:0">${tpl ? '角色模板' : '本人角色卡'}</h4>${M.tag(run ? '本局进行中' : tpl ? '尚未建卡' : '已建立', run ? 'green' : '')}</div><p style="margin:8px 0 0">${tpl ? '以下为角色模板的初始属性，尚未创建角色' : run ? '属性定义已随本局冻结' : '属性以当前已保存的记录为准'}</p>${tpl ? '<div style="height:12px"></div><button class="btn primary" data-push="play-session">开始游戏并建卡</button>' : ''}</div>
-        ${ATTRS.map(attr).join('')}
-        ${tpl ? '' : `<div class="member-card"><div class="between"><b style="font:700 17px var(--sysd)">动量</b><b class="num">${run ? 4 : 2} / 6</b></div><div class="member-meter"><i style="width:${run ? 66 : 33}%;background:var(--purple)"></i></div>
-          <div class="between small" style="margin-top:12px"><span>午夜钟声</span><span class="num">${run ? 3 : 1} / 4</span></div><div class="member-meter"><i style="width:${run ? 75 : 25}%;background:var(--orange)"></i></div>
-          <div class="between" style="margin-top:14px"><b>老城区的眼睛</b>${M.tag('侧面', '')}</div><p class="small" style="margin:4px 0 0">你记得每一条弄堂的近路。</p>
-          <div class="between" style="margin-top:14px"><b>欠了船夫一个人情</b>${M.tag('本局特质', '')}</div><p class="small" style="margin:4px 0 0">在码头相关节点可以免费过关一次。</p></div>`}
-        <div class="pad"><button class="btn secondary" data-busy data-busy-then='{"toast":"角色卡已刷新"}'>${I('m-refresh', 16)}刷新角色卡</button></div><div style="height:40px"></div>`;
+      const note = tpl ? '以下为角色模板的初始属性，尚未创建角色' : run ? '属性定义已随本局冻结' : state === 'legacy' ? '旧局未保存完整配置，当前展示可能随主题更新' : '属性以当前已保存的记录为准';
+      const attr = (a) => { const v = tpl ? a.min : a.v; const pct = Math.round((v - a.min) / (a.max - a.min) * 100);
+        return `<div class="ch-sec"><div class="ch-card"><div class="ch-hd"><span class="ch-at"><span style="color:${a.color};display:flex">${I(a.icon, 16)}</span><span class="ch-t">${a.label}</span></span><span class="ch-v">${v}</span></div>${a.type === 'bar' ? `<div class="ch-meter" aria-label="${a.label} ${v}，范围 ${a.min} 到 ${a.max}"><i style="width:${pct}%;background:${a.color}"></i></div>` : ''}${a.type === 'stars' ? `<div class="ch-stars" aria-label="${a.label} ${v} / ${a.max}">${Array.from({ length: a.max }, (_, i) => `<span${i < v ? ` class="on" style="color:${a.color}"` : ''}>${I('star', 16)}</span>`).join('')}</div>` : ''}<div class="ch-meta"><span>${a.scope}</span><span>范围 ${a.min}–${a.max}</span></div>${a.level && !tpl ? `<span class="ch-note">${a.level}</span>` : ''}</div></div>`; };
+      const rpg = tpl ? '' : `<div class="ch-sec"><div class="ch-card"><div class="ch-hd"><span class="ch-t">动量</span><span class="ch-v">${run ? 4 : 2} / 6</span></div>
+        <div class="ch-sec"><div class="ch-hd"><span>午夜钟声</span><span>${run ? 3 : 1} / 4</span></div><div class="ch-meter"><i style="width:${run ? 75 : 25}%"></i></div></div>
+        <div class="ch-sec"><div class="ch-hd"><span class="ch-t">老城区的眼睛</span><span class="ch-tag">侧面</span></div><span class="ch-note">你记得每一条弄堂的近路。</span></div>
+        <div class="ch-sec"><div class="ch-hd"><span class="ch-t">欠了船夫一个人情</span><span class="ch-tag">本局特质</span></div><span class="ch-note">在码头相关节点可以免费过关一次。</span></div></div></div>`;
+      return `${head}<div class="ch"><div class="ch-card"><div class="ch-hd"><span class="ch-t">${tpl ? '角色模板' : '本人角色卡'}</span><span class="ch-tag">${run ? '本局进行中' : tpl ? '尚未建卡' : '已建立'}</span></div><span class="ch-note">${note}</span></div>
+        ${ATTRS.map(attr).join('')}${rpg}
+        <div class="ch-sec"><button class="ch-btn" data-busy data-busy-then='{"state":"${state}"}'>刷新角色卡</button></div></div>`;
     },
   });
-  M.act.attr = (el) => { M.attrK = el.dataset.k; P.openSheet('attr'); };
 
   /* ============ orient-score · /subpackageMember/orient-score/index ============ */
   P.page({
@@ -195,63 +235,103 @@
   M.act.lbMetric = (el) => { M.lbExp = el.dataset.v === '1'; M.rerender(); };
 
   /* ============ video-bounty · /subpackageA/pages/video-bounty/index ============ */
-  const PLATFORMS = [['tiktok', 'TikTok', /tiktok\.com\/.+\/video\/\d+/], ['reels', 'Instagram Reels', /instagram\.com\/reels?\/[\w-]+/], ['youtube', 'YouTube', /(youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]+/]];
-  const SUBS0 = [{ id: 'v1', p: 'TikTok', st: '已通过', url: 'https://www.tiktok.com/@cy/video/7312', win: '统计窗口 2026.12.01 – 2026.12.31', cancel: false }, { id: 'v2', p: 'YouTube', st: '未通过', url: 'https://youtube.com/shorts/aB3k', note: '视频未出现主题打卡点', appeal: true }, { id: 'v3', p: 'Instagram Reels', st: '审核中', url: 'https://instagram.com/reel/Cx9', cancel: true }];
+  /* MP: subpackageA/pages/video-bounty — 标题「视频悬赏」;活动链接(campaignKey + topicId)才出现:平台胶囊 + 投稿卡(视频页链接 / 原视频分组 / 提交投稿);
+     然后胶囊「我的投稿 / 播放与应计」+ 列表(骨架 / 读取失败·重试 / 空态插画 / 分组行)。未登录 = cy-access-gate「登录后查看」。 */
+  if (!document.getElementById('vb-css')) {
+    const st = document.createElement('style'); st.id = 'vb-css';
+    st.textContent = `
+.screen[data-page="video-bounty"]{background:#000}.screen[data-page="video-bounty"]>.amb{display:none}
+.vb{display:flex;flex-direction:column;gap:12px;padding:0 16px 32px;color:#F8F8F8}
+.vb-tabs{display:flex;gap:8px;padding:7px 0;overflow-x:auto;scrollbar-width:none}
+.vb-tab{flex:none;padding:7px 14px;border-radius:999px;border:0;background:#1C1C1E;color:#F8F8F8;font:400 12px var(--sys);cursor:pointer;white-space:nowrap}
+.vb-tab.on{background:#F8F8F8;color:#0A0A0A;font-weight:500}
+.vb-form{display:flex;flex-direction:column;gap:12px;padding:16px;background:#0A0A0B;border:.5px solid rgba(255,255,255,.08);border-radius:16px}
+.vb-input{min-height:44px;padding:0 12px;border-radius:12px;background:#1C1C1E;border:.5px solid transparent;font:400 14px var(--sys);color:#F8F8F8;outline:none}
+.vb-input::placeholder{color:#9E9E9E}
+.vb-ferr{font:400 11px var(--sys);color:#E5484D}
+.vb-ierr{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;box-sizing:border-box;border-radius:12px;background:rgba(76,134,255,.14);font:600 14px var(--sys)}
+.vb-ierr span{color:#6C9BFF;display:flex}
+.vb-btn{height:44px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:600 16px var(--sys);cursor:pointer}
+.vb-btn.busy{opacity:.6}
+.vb-group{background:#0A0A0B;border:.5px solid rgba(255,255,255,.08);border-radius:16px;overflow:hidden}
+.vb-row{display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;padding:12px 16px;border-bottom:.5px solid rgba(255,255,255,.08)}
+.vb-row:last-child{border-bottom:0}
+.vb-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.vb-main b{font:600 14px var(--sys)}
+.vb-sub{font:400 11px var(--sys);color:#C7C7C7}
+.vb-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb-acts{flex:none;display:flex;flex-direction:column;align-items:flex-end}
+.vb-act{min-height:44px;line-height:44px;padding:0 8px;border:0;background:none;font:400 14px var(--sys);color:#F8F8F8;cursor:pointer}
+.vb-act.danger{color:#E5484D}
+.vb-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
+.vb-state b{font:600 14px var(--sys);color:#F8F8F8}
+.vb-state button{margin-top:12px;padding:0 24px;height:44px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+.vb-art{position:relative;width:180px;height:173px;margin-bottom:12px}
+.vb-art img{position:absolute}.vb-art .bg{left:0;top:0;width:100%;height:100%}.vb-art .fg{left:21.17%;top:14%;width:57.8%;height:72%}
+.vb-gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:560px;padding:0 16px;text-align:center}
+.vb-gate .g{width:120px;height:90px;display:flex;align-items:center;justify-content:center;color:#A8A8A8;margin-bottom:12px}
+.vb-gate b{font:600 18px var(--sys)}
+.vb-gate button{margin-top:12px;padding:0 16px;height:44px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+`;
+    document.head.appendChild(st);
+  }
+  const PLATFORMS = [['tiktok', 'TikTok'], ['reels', 'Instagram Reels'], ['youtube', 'YouTube']];
+  const SUBS0 = [
+    { id: 'v1', p: 'TikTok', st: '已通过', url: 'https://www.tiktok.com/@cy/video/7312', win: '统计至 2026.12.31' },
+    { id: 'v2', p: 'YouTube', st: '未通过', url: 'https://youtube.com/shorts/aB3k', note: '视频未出现主题打卡点', appeal: true, cancel: true },
+    { id: 'v3', p: 'Instagram Reels', st: '审核中', url: 'https://instagram.com/reel/Cx9', cancel: true },
+  ];
+  const ACC0 = [['¥96.00', '12040', '12040'], ['¥18.40', '2300', '5120']];
+  const VB = { tab: 0, platform: '', url: '', group: '' };
+  const vbArt = (t) => `<div class="vb-state" style="padding:32px 0"><div class="vb-art"><img class="bg" src="assets/xcx/empty_state_bg.svg" alt=""><img class="fg" src="assets/xcx/empty_state_figure.svg" alt=""></div><b>${t}</b></div>`;
   P.page({
     id: 'video-bounty', title: '视频悬赏', area: '我的', route: '/subpackageA/pages/video-bounty/index',
-    states: ['normal', 'missing-param', 'submitting', 'loading', 'empty', 'error', 'signed-out', 'invalid', 'submit-error', 'appeal'],
+    states: ['normal', 'missing-param', 'campaign', 'no-platform', 'no-url', 'submitting', 'submit-error', 'loading', 'empty', 'error', 'signed-out', 'appeal'],
     refs: { 'missing-param': 'F300-video-bounty-missing-param', error: 'F300-video-bounty-missing-param' },
-    nav: { title: '', right: [{ icon: 'info', label: '规则', on: { sheet: 'vbRules' } }] },
+    nav: { title: '' },
+    render: ({ state }) => {
+      if (state === 'signed-out') return `<div class="vb-gate" role="alert"><span class="g">${I('lock', 32)}</span><b>登录后查看</b><button data-push="login">登录</button></div>`;
+      const head = '<div class="lt">视频悬赏</div>';
+      if (!S.bounty.vbSubs) S.bounty.vbSubs = SUBS0.map((s) => Object.assign({}, s));
+      const campaign = ['campaign', 'no-platform', 'no-url', 'submitting', 'submit-error'].includes(state);
+      const form = campaign ? `<div class="vb-tabs" role="tablist">${PLATFORMS.map(([k, l]) => `<button class="vb-tab${VB.platform === k ? ' on' : ''}" role="tab" aria-selected="${VB.platform === k}" data-mact="vbPlat" data-v="${k}">${l}</button>`).join('')}</div>
+        ${state === 'no-platform' ? '<div class="vb-ferr" role="alert">请选择平台</div>' : ''}
+        <div class="vb-form"><input class="vb-input" id="m-vb-url" placeholder="视频页链接" maxlength="512" data-minput="vbUrl" value="${esc(VB.url)}">${state === 'no-url' ? '<div class="vb-ferr" role="alert">请填写视频链接</div>' : ''}
+          <input class="vb-input" id="m-vb-g" placeholder="原视频分组（选填）" maxlength="64" data-minput="vbGroup" value="${esc(VB.group)}">
+          ${state === 'submit-error' ? `<div class="vb-ierr" role="alert"><span>${I('info', 18)}</span>链接与所选平台不一致</div>` : ''}
+          <button class="vb-btn${state === 'submitting' ? ' busy' : ''}" data-mact="vbSubmit"${state === 'submitting' ? ' disabled' : ''}>提交投稿</button></div>` : '';
+      const tabs = `<div class="vb-tabs" role="tablist">${['我的投稿', '播放与应计'].map((l, i) => `<button class="vb-tab${VB.tab === i ? ' on' : ''}" role="tab" aria-selected="${VB.tab === i}" data-mact="vbTab" data-i="${i}">${l}</button>`).join('')}</div>`;
+      const failed = state === 'error' || state === 'missing-param';
+      let list;
+      if (state === 'loading') list = `<div class="gap12">${'<div class="row" style="gap:12px"><div class="sk" style="width:56px;height:56px;border-radius:12px"></div><div class="gap8" style="flex:1"><div class="sk" style="height:14px;width:70%"></div><div class="sk" style="height:11px;width:45%"></div></div></div>'.repeat(2)}</div>`;
+      else if (failed) list = `<div class="vb-state" role="alert"><b>读取失败</b><button data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+      else if (VB.tab === 0) list = state === 'empty' || !S.bounty.vbSubs.length ? vbArt('还没有投稿') : `<div class="vb-group">${S.bounty.vbSubs.map((s) => `<div class="vb-row"><div class="vb-main"><b>${esc(s.p)} · ${esc(s.st)}</b>${s.url ? `<span class="vb-sub vb-url">${esc(s.url)}</span>` : ''}${s.win ? `<span class="vb-sub">${esc(s.win)}</span>` : ''}${s.note ? `<span class="vb-sub">${esc(s.note)}</span>` : ''}</div><div class="vb-acts">${s.appeal ? `<button class="vb-act" data-mact="vbAppealOpen" data-id="${esc(s.id)}">申诉</button>` : ''}${s.cancel ? `<button class="vb-act danger"${A({ dialog: { title: '取消投稿', msg: '取消后这条投稿不再参与悬赏', danger: true, ok: '取消投稿', cancel: '保留', then: { mact: 'vbCancel', id: s.id } } })}>取消投稿</button>` : ''}</div></div>`).join('')}</div>`;
+      else list = state === 'empty' ? vbArt('还没有应计记录') : `<div class="vb-group">${ACC0.map(([a, v, g]) => `<div class="vb-row"><div class="vb-main"><b>${a}</b><span class="vb-sub">有效播放 ${v} · 同组合计 ${g}</span></div><span class="vb-sub">已记录（未开放兑付）</span></div>`).join('')}</div>`;
+      return `${head}<div class="vb">${form}${tabs}${list}</div>`;
+    },
     sheets: {
-      vbRules: () => `<h4>视频悬赏规则</h4><div class="pad"><p class="muted" style="margin-top:0">拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。</p><button class="btn primary" data-close>知道了</button></div>`,
       vbAppeal: () => `<h4>申诉</h4><div class="pad"><textarea class="member-ta" id="m-vb-appeal" maxlength="200" placeholder="说明理由" aria-label="说明理由"></textarea><div class="member-hint err" id="m-vb-appeal-h" hidden>请填写申诉说明</div><div style="height:12px"></div><button class="btn primary" data-mact="vbAppealSend">提交</button></div>`,
     },
-    render: ({ state }) => {
-      const head = '<div class="lt">视频悬赏</div>';
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后投稿并查看应计奖励' });
-      if (!S.bounty.subs) S.bounty.subs = SUBS0.slice();
-      const campaign = state !== 'missing-param';
-      const form = campaign ? `<div class="member-card"><div class="between"><h4 style="margin:0">外滩夜行 · 12 月视频征集</h4>${M.tag('进行中', 'green')}</div><p class="small" style="margin:6px 0 12px">每 1,000 有效播放 ¥8 · 单条上限 ¥400</p>
-          <div class="member-chipsel" style="padding:0;margin-bottom:12px">${PLATFORMS.map(([k, l]) => `<button class="${S.bounty.platform === k ? 'on' : ''}" data-mact="vbPlat" data-v="${k}">${l}</button>`).join('')}</div>
-          <input class="member-in" id="m-vb-url" placeholder="视频页链接" maxlength="512" data-minput="vbUrl" inputmode="url" value=""><div class="member-hint${state === 'invalid' || state === 'submit-error' ? ' err' : ''}" id="m-vb-h">${state === 'invalid' ? '请填写视频链接' : state === 'submit-error' ? '结果待确认，请刷新' : '只支持 https 公开链接'}</div>
-          <input class="member-in" id="m-vb-g" placeholder="原视频分组（选填）" maxlength="64" style="margin-top:10px">
-          <div style="height:12px"></div><button class="btn primary${state === 'submitting' ? ' busy' : ''}" id="m-vb-ok" disabled data-mact="vbSubmit">${state === 'submitting' ? '' : '提交投稿'}</button></div>` : '';
-      const subs = state === 'loading' ? ui.skeleton('list') : state === 'error' ? ui.error({ title: '读取失败' }) : state === 'empty' || !S.bounty.subs.length ? ui.empty({ icon: 'm-video', title: '还没有投稿' })
-        : `<div class="group">${S.bounty.subs.map((s) => `<div class="member-row" style="cursor:default"><div class="main"><b>${esc(s.p)} · ${esc(s.st)}</b><span style="word-break:break-all"><button class="link small" data-toast="已复制链接">${esc(s.url)}</button></span>${s.win ? `<span>${esc(s.win)}</span>` : ''}${s.note ? `<span>${esc(s.note)}</span>` : ''}</div><div class="gap8">${s.appeal ? `<button class="btn secondary small" data-mact="vbAppealOpen" data-id="${esc(s.id)}">申诉</button>` : ''}${s.cancel ? `<button class="btn danger small" style="height:34px;width:auto;padding:0 14px" data-dialog='${esc(JSON.stringify({ title: '取消投稿', msg: '取消后这条投稿不再参与悬赏', danger: true, ok: '取消投稿', cancel: '保留', then: { mact: 'vbCancel', id: s.id, toast: '已取消' } }))}'>取消投稿</button>` : ''}</div></div>`).join('')}</div>`;
-      const acc = state === 'loading' ? ui.skeleton('list') : state === 'error' ? ui.error({ title: '读取失败' }) : state === 'empty' ? ui.empty({ icon: 'tray', title: '还没有应计记录' })
-        : `<div class="group">${[['¥96.00', '12,040', '12,040', '已入账'], ['¥18.40', '2,300', '5,120', '统计中']].map(([a, v, g, s]) => `<div class="member-row" data-push="points-history"><div class="main"><b>${a}</b><span>有效播放 ${v} · 同组合计 ${g}</span></div><span class="small muted">${s}</span></div>`).join('')}</div>`;
-      return `${head}${form}${ui.seg(['我的投稿', '播放与应计'], 0, 'vb')}<div style="height:14px"></div>${ui.pane('vb', 0, subs)}${ui.pane('vb', 1, acc)}<div style="height:40px"></div>`;
-    },
     bind: (root, { state }) => {
-      if (state === 'submitting') setTimeout(() => { if (root.isConnected) { S.bounty.subs.unshift({ id: 'v' + Date.now(), p: (PLATFORMS.find((p) => p[0] === S.bounty.platform) || PLATFORMS[0])[1], st: '已提交', url: M.vbUrl || 'https://www.tiktok.com/@me/video/1', cancel: true }); P.nav.setState('normal'); P.toast('投稿已提交，等待审核'); } }, 1100);
-      if (state === 'appeal') setTimeout(() => { if (root.isConnected) { S.bounty.appealId = (S.bounty.subs.find((s) => s.appeal) || S.bounty.subs[1] || {}).id; P.openSheet('vbAppeal'); } }, 400);
+      if (state === 'submitting') setTimeout(() => { if (root.isConnected) { S.bounty.vbSubs.unshift({ id: 'v' + Date.now(), p: (PLATFORMS.find((p) => p[0] === VB.platform) || PLATFORMS[0])[1], st: '已提交', url: VB.url, cancel: true, appeal: false }); VB.platform = ''; VB.url = ''; VB.group = ''; VB.tab = 0; P.nav.setState('campaign'); P.toast('已提交'); } }, 1100);
+      if (state === 'appeal') setTimeout(() => { if (root.isConnected) { S.bounty.appealId = (S.bounty.vbSubs.find((s) => s.appeal) || {}).id; P.openSheet('vbAppeal'); } }, 400);
     },
   });
-  M.inp.vbUrl = (el) => {
-    const v = el.value.trim(); const h = document.getElementById('m-vb-h'); const b = document.getElementById('m-vb-ok');
-    const plat = PLATFORMS.find((p) => p[0] === S.bounty.platform);
-    let err = '', ok = false;
-    if (!v) err = '';
-    else if (!/^https:\/\//.test(v)) err = '只支持 https 公开链接';
-    else if (S.bounty.subs.some((s) => s.url === v)) err = '这条视频已经投过稿';
-    else if (!PLATFORMS.some((p) => p[2].test(v))) err = /tiktok|instagram|youtu/.test(v) ? '请填写视频页链接，不是主页链接' : '只支持 TikTok、Instagram Reels、YouTube';
-    else if (!plat[2].test(v)) err = '链接与所选平台不一致';
-    else ok = true;
-    el.classList.toggle('err', !!err); h.className = 'member-hint' + (err ? ' err' : ok ? ' ok' : ''); h.textContent = err || (ok ? '链接可以提交' : '只支持 https 公开链接');
-    if (b) b.disabled = !ok;
-  };
+  M.inp.vbUrl = (el) => { VB.url = el.value; };
+  M.inp.vbGroup = (el) => { VB.group = el.value; };
   Object.assign(M.act, {
-    vbPlat: (el) => { S.bounty.platform = el.dataset.v; el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === el)); const u = document.getElementById('m-vb-url'); if (u) M.inp.vbUrl(u); },
-    vbSubmit: () => { M.vbUrl = document.getElementById('m-vb-url').value.trim(); P.nav.setState('submitting'); },
-    vbCancel: (el) => { const s = S.bounty.subs.find((x) => x.id === el.dataset.id); if (s) { s.st = '已取消'; s.cancel = false; } setTimeout(() => M.rerender(), 40); },
+    vbTab: (el) => { VB.tab = +el.dataset.i; M.rerender(); },
+    vbPlat: (el) => { VB.platform = el.dataset.v; const s = M.curState(); M.rerender(s === 'no-platform' ? 'campaign' : s); },
+    vbSubmit: () => { if (!VB.platform) return P.nav.setState('no-platform'); if (!VB.url.trim()) return P.nav.setState('no-url'); P.nav.setState('submitting'); },
+    vbCancel: (el) => { const s = S.bounty.vbSubs.find((x) => x.id === el.dataset.id); if (s) { s.st = '已取消'; s.cancel = false; s.appeal = false; } P.closeOverlays(); P.toast('已取消'); setTimeout(() => M.rerender(), 40); },
     vbAppealOpen: (el) => { S.bounty.appealId = el.dataset.id; P.openSheet('vbAppeal'); },
     vbAppealSend: () => {
       const ta = document.getElementById('m-vb-appeal');
       const h = document.getElementById('m-vb-appeal-h');
       if (!ta || !ta.value.trim()) { if (h) h.hidden = false; return; }
-      const s = (S.bounty.subs || []).find((x) => x.id === S.bounty.appealId);
+      const s = (S.bounty.vbSubs || []).find((x) => x.id === S.bounty.appealId);
       P.closeOverlays();
-      if (s) { s.st = '申诉中'; s.appeal = false; }
+      if (s) { s.st = '申诉中'; s.appeal = false; s.note = ''; }
       P.toast('已提交申诉');
       setTimeout(() => M.rerender(), 40);
     },

@@ -118,36 +118,133 @@
   RJ.act('stampSave', () => P.nav.setState('saving'));
 
   /* ======================= p3-object-cards ======================= */
-  const pileSpots = (n) => Array.from({ length: n }, (_, i) => ({ x: 10 + ((i * 97) % 260), y: 400 - Math.floor(i / 4) * 70 - ((i * 31) % 30), r: ((i * 53) % 50) - 25 }));
+  /* MP: subpackageP3/pages/object-cards — 收集册 · 藏品:album-aura 深色底 + album-head(收集册 / 勋章 邮票 藏品 / 右侧「筛选」药丸 + ✦)
+     + 物品堆(地面线 + 右下木牌,物品掉落堆在地面)+ 状态(登录 / 无权 / 失败自动返回 / 骨架 / 空态);
+     点一件 → 飞到屏幕中间(名字 + 地点)→ 再点 → 详情半屏(名称 / 分类 / 物品信息·地点 / 3D 生成中)→ 名称行 → 改名半屏。 */
+  if (!document.getElementById('oc-css')) {
+    const st = document.createElement('style'); st.id = 'oc-css';
+    st.textContent = `
+.screen[data-page="p3-object-cards"]{background:#000;overflow:hidden}
+.screen[data-page="p3-object-cards"]>.amb{display:none}
+.oc-aura{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.oc-aura i{position:absolute;border-radius:50%;filter:blur(46px);opacity:.16;animation:ocDrift 16s ease-in-out infinite alternate}
+.oc-aura i:nth-child(1){width:300px;height:300px;left:-60px;top:110px;background:#CFE0FF}
+.oc-aura i:nth-child(2){width:280px;height:280px;left:190px;top:410px;background:#CDEFEB;animation-duration:19s;animation-delay:-6s}
+.oc-aura i:nth-child(3){width:260px;height:260px;left:0;top:680px;background:#E6E0FF;animation-duration:22s;animation-delay:-11s}
+@keyframes ocDrift{50%{transform:translate3d(50px,-40px,0) scale(1.18)}100%{transform:translate3d(-30px,30px,0) scale(.92)}}
+@media (prefers-reduced-motion:reduce){.oc-aura i{animation:none}}
+.oc-root{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;padding-top:92px;z-index:1}
+.oc-head{padding:0 16px}
+.oc-title{padding:8px 0 12px;font:600 32px/1.15 "Songti SC","STSong","Noto Serif SC",serif;color:#F8F8F8}
+.oc-bar{display:flex;align-items:center;gap:8px;padding-bottom:10px}
+.oc-seg{display:flex;gap:8px;flex:none}
+.oc-chip{min-width:56px;height:32px;padding:0 16px;border-radius:999px;border:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:600 12px var(--sys);color:#F8F8F8;background:#0A0A0B;box-shadow:0 1px 4px rgba(30,40,80,.06);cursor:pointer}
+.oc-chip.on{background:#F8F8F8;color:#0A0A0A;box-shadow:none}
+.oc-tools{margin-left:auto;display:flex;align-items:center;gap:8px}
+.oc-filter{height:32px;padding:0 12px 0 8px;border-radius:999px;border:0;display:flex;align-items:center;gap:6px;background:#0A0A0B;box-shadow:0 1px 4px rgba(30,40,80,.06);font:600 12px var(--sys);color:#F8F8F8;white-space:nowrap;cursor:pointer}
+.oc-filter.on{background:#F8F8F8;color:#0A0A0A;box-shadow:none}
+.oc-filter img{width:20px;height:20px;object-fit:contain}
+.oc-gather{position:relative;flex:none;width:44px;height:44px;margin-right:-6px;border:0;background:none;cursor:pointer;color:#F2F2F4}
+.oc-gather span{position:absolute;left:6.5px;top:6.5px;width:31px;height:31px;border-radius:50%;background:#0A0A0B;box-shadow:0 1px 4px rgba(30,40,80,.08);display:flex;align-items:center;justify-content:center}
+.oc-gather.on span{background:#F8F8F8;color:#0A0A0A}
+.oc-pile{position:relative;flex:1;min-height:0}
+.oc-floor{position:absolute;left:18px;right:18px;bottom:90px;height:18px;background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,0));border-top:1px solid rgba(255,255,255,.2)}
+.oc-post{position:absolute;right:88px;bottom:90px;width:5px;height:60px;background:#6b5a47}
+.oc-board{position:absolute;right:62px;bottom:126px;width:56px;height:24px;background:#8a7660}
+.oc-obj{position:absolute;width:76px;height:76px;cursor:pointer;transition:left .8s var(--spring),bottom .8s var(--spring),transform .8s var(--spring)}
+.oc-obj img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+.oc-obj.drop{animation:ocDrop .9s cubic-bezier(.3,1.4,.5,1) both}@keyframes ocDrop{from{transform:translateY(-560px) rotate(-40deg)}}
+@media (prefers-reduced-motion:reduce){.oc-obj.drop{animation:none}}
+.oc-state{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;text-align:center}
+.oc-state b{font:600 18px var(--sys);color:#F8F8F8}
+.oc-cta{margin-top:12px;padding:0 16px;height:44px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+.oc-sk{position:absolute;left:16px;right:16px;top:16px;display:flex;flex-direction:column;gap:12px}
+.oc-fly{position:absolute;inset:0;z-index:60;cursor:pointer}
+.oc-fly .veil{position:absolute;inset:0;background:rgba(12,12,14,.5);animation:ocFade .4s ease both}
+.oc-fly img{position:absolute;left:15%;top:calc(42% - 35vw);width:70%;max-width:281px;aspect-ratio:1;object-fit:contain;left:calc(50% - 140px);top:calc(42% - 140px);filter:drop-shadow(0 15px 25px rgba(0,0,0,.45));animation:ocFly .6s cubic-bezier(.2,.9,.25,1.06) both}
+.oc-fly .cap{position:absolute;left:0;right:0;top:68%;display:flex;flex-direction:column;align-items:center;gap:3px;animation:ocCap .3s ease .25s both}
+.oc-fly .cap b{font:600 20px "Songti SC","STSong","Noto Serif SC",serif;color:#fff}.oc-fly .cap span{font:400 12px var(--sys);color:rgba(255,255,255,.7)}
+@keyframes ocFade{from{opacity:0}}@keyframes ocFly{from{transform:scale(.3) rotate(-20deg);opacity:.4}}@keyframes ocCap{from{opacity:0;transform:translateY(8px)}}
+.oc-cats{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 16px}
+.oc-cat{width:calc((100% - 16px)/3);box-sizing:border-box;padding:12px 4px 10px;border-radius:16px;border:0;display:flex;flex-direction:column;align-items:center;gap:6px;background:#141416;font:500 12px var(--sys);color:#F8F8F8;cursor:pointer}
+.oc-cat.on{background:#F8F8F8;color:#0A0A0A}
+.oc-cat img{width:36px;height:36px;object-fit:contain}
+.oc-big{display:flex;flex-direction:column;padding:12px 16px 24px}
+.oc-big .stage{width:230px;height:192px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center}
+.oc-big .stage img{max-width:100%;max-height:100%;object-fit:contain}
+.oc-group{background:#1C1C1E;border-radius:16px;overflow:hidden}
+.oc-row{display:flex;align-items:center;height:50px;padding:0 16px;font:400 14px var(--sys);color:#F8F8F8}
+.oc-row+.oc-row{border-top:.5px solid rgba(255,255,255,.08)}
+.oc-row.tap{cursor:pointer}
+.oc-dot{width:25px;height:25px;border-radius:50%;margin-right:10px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+.oc-v{flex:1;min-width:0;margin-left:12px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-v.dim{color:#A8A8A8}
+.oc-sec{padding:21px 16px 8px;font:400 12px var(--sys);color:#A8A8A8}
+.oc-note{margin-top:12px;font:400 11px/1.6 var(--sys);color:#A8A8A8}
+`;
+    document.head.appendChild(st);
+  }
+  const OC_CATS = [['全部', 'all'], ['电子产品', 'electronics'], ['服饰', 'clothing'], ['鞋包', 'bags'], ['食物饮料', 'food'], ['书籍文具', 'books'], ['玩具摆件', 'toys'], ['日用杂物', 'daily'], ['其他', 'other']];
+  const OC_OBJ = [
+    { id: 'o1', title: '外滩夜行票根', cat: '其他', place: '外滩源', img: RJ.A('cat-other.png') },
+    { id: 'o2', title: '豆浆杯', cat: '食物饮料', place: '巷口豆浆', img: RJ.A('cat-food.png') },
+    { id: 'o3', title: '旧书一本', cat: '书籍文具', place: '苏州河书店', img: RJ.A('cat-books.png'), generating: 1 },
+    { id: 'o4', title: '帆布包', cat: '鞋包', place: '武康路', img: RJ.A('cat-bags.png') },
+    { id: 'o5', title: '胶片相机', cat: '电子产品', place: '弄堂照相馆', img: RJ.A('cat-electronics.png') },
+    { id: 'o6', title: '围巾', cat: '服饰', place: '北外滩', img: RJ.A('cat-clothing.png') },
+    { id: 'o7', title: '小熊挂件', cat: '玩具摆件', place: '豫园', img: RJ.A('cat-toys.png') },
+  ];
+  const OC = { filter: '全部', sel: 'o1', name: {} };
+  const ocIcon = (label) => RJ.A('cat-' + (OC_CATS.find((c) => c[0] === label) || OC_CATS[0])[1] + '.png');
+  const ocTitle = (o) => OC.name[o.id] || o.title;
+  const SPARK = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M9 1.5 10.3 5.7 14.5 7 10.3 8.3 9 12.5 7.7 8.3 3.5 7 7.7 5.7z"/><path d="M3.5 11.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></svg>';
   RJ.page({
-    id: 'p3-object-cards', title: '藏品', area: AREA, route: '/subpackageP3/pages/object-cards/index/index',
-    states: ['normal', 'gathered', 'filtered', 'filtered-empty', 'loading', 'empty', 'error', 'signed-out', 'no-permission', 'cat-failed', 'rename-fail', 'rename-net'],
-    refs: { normal: 'F94-object-cards-grid', empty: 'F94-object-cards-grid' },
+    id: 'p3-object-cards', title: '藏品册', area: AREA, route: '/subpackageP3/pages/object-cards/index/index',
+    states: ['normal', 'gathered', 'fly', 'detail', 'rename', 'rename-fail', 'rename-net', 'filtered', 'filtered-empty', 'cat-failed', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
+    refs: { empty: 'F94-object-cards-grid' },
     nav: { title: '', clear: true },
     render: ({ state }) => {
-      const filt = state === 'filtered' ? ['食物', 'food'] : state === 'filtered-empty' ? ['日用', 'daily'] : ['全部', 'all'];
-      const tools = `<button class="§pill${filt[1] !== 'all' ? ' w' : ''}" data-sheet="cats"><img src="${RJ.A('cat-' + filt[1] + '.png')}" alt="" width="18" height="18">${filt[0]}</button>${state === 'normal' || state === 'gathered' ? `<button class="§pill${state === 'gathered' ? ' w' : ''}" data-state="${state === 'gathered' ? 'normal' : 'gathered'}" aria-label="聚成一团">${I('sparkle', 14)}</button>` : ''}`;
-      const head = RJ.albumHead('object', tools);
-      if (state === 'signed-out') return head + RJ.empty('登录后查看自己的册子', '', '去登录', { push: 'login' }, 'person');
-      if (state === 'no-permission') return head + RJ.empty('当前身份不能查看', '', '', null, 'lock');
-      if (state === 'error') return head + RJ.empty('藏品册无法打开', '正在返回…', '', null, 'warn');
-      if (state === 'loading') return head + ui.skeleton('cards');
-      if (state === 'empty' || state === 'filtered-empty') return head + `<div class="§pile"><div class="§ground"></div>${RJ.empty(state === 'empty' ? '还没有收过东西' : '这一类还没收过东西', '', '', null, 'bag')}</div>`;
-      const list = state === 'filtered' ? RJ.objects.filter((o) => o.key === 'food') : RJ.objects;
-      const spots = pileSpots(list.length);
-      const catFail = state === 'cat-failed' ? '<div class="banner" style="margin:8px 16px">这一类没读到，再点一次试试</div>' : '';
-      return `${head}${catFail}<div class="§pile"><div class="§ground"></div>${list.map((o, i) => { const g = state === 'gathered'; const p = spots[i]; return `<div class="§obj drop" style="left:${g ? 130 + ((i * 13) % 40) - 20 : p.x}px;top:${g ? 200 + ((i * 17) % 40) - 20 : p.y}px;transform:rotate(${g ? i * 51 : p.r}deg);animation-delay:${i * 0.12}s" data-rjact="sheet" data-name="obj" data-arg="${o.id}" role="button" aria-label="${esc(o.title)}"><img src="${o.img}" alt=""></div>`; }).join('')}</div>`;
+      if (OC.pick) { OC.filter = OC.pick; OC.pick = null; } else if (state === 'filtered') OC.filter = '食物饮料'; else if (state === 'filtered-empty') OC.filter = '日用杂物'; else if (!['fly', 'detail', 'rename', 'rename-fail', 'rename-net', 'cat-failed'].includes(state)) OC.filter = '全部';
+      const access = state === 'signed-out' ? 'login' : state === 'no-permission' ? 'role' : '';
+      const loaded = !access && !['loading', 'error'].includes(state);
+      const list = loaded && state !== 'empty' ? OC_OBJ.filter((o) => OC.filter === '全部' || o.cat === OC.filter) : [];
+      const ball = state === 'gathered';
+      const head = `<div class="oc-head"><div class="oc-title">收集册</div><div class="oc-bar"><div class="oc-seg" role="tablist">${[['勋章', 'p3-badge-wall'], ['邮票', 'p3-stamp-album'], ['藏品', 'p3-object-cards']].map(([l, id]) => `<button class="oc-chip${id === 'p3-object-cards' ? ' on' : ''}" role="tab" aria-selected="${id === 'p3-object-cards'}" data-rjact="swap" data-id="${id}">${l}</button>`).join('')}</div>
+        <div class="oc-tools"><button class="oc-filter${OC.filter !== '全部' ? ' on' : ''}" data-sheet="cats" aria-label="筛选分类，当前${OC.filter}"><img src="${ocIcon(OC.filter)}" alt=""><span>${OC.filter}</span></button>${list.length > 1 ? `<button class="oc-gather${ball ? ' on' : ''}" data-rjact="ocGather" data-to="${ball ? 'normal' : 'gathered'}" aria-label="${ball ? '让它们落下来' : '聚成一团'}"><span>${SPARK}</span></button>` : ''}</div></div></div>`;
+      let body = '';
+      if (access) body = `<div class="oc-state"><b>${access === 'login' ? '登录后查看自己的册子' : '当前身份不能查看'}</b>${access === 'login' ? '<button class="oc-cta" data-push="login">去登录</button>' : ''}</div>`;
+      else if (state === 'error') body = '';
+      else if (state === 'loading') body = `<div class="oc-sk">${'<div class="sk" style="height:180px;border-radius:16px"></div>'.repeat(2)}</div>`;
+      else if (!list.length) body = `<div class="oc-state"><b>${OC.filter === '全部' ? '还没有收过东西' : '这一类还没收过东西'}</b></div>`;
+      else body = list.map((o, i) => { const x = 22 + ((i * 97) % 250), b = 92 + Math.floor(i / 4) * 52 + ((i * 31) % 18), r = ((i * 53) % 50) - 25;
+        const gx = 150 + ((i * 13) % 40) - 20, gb = 260 + ((i * 17) % 40) - 20;
+        return `<div class="oc-obj drop" style="left:${ball ? gx : x}px;bottom:${ball ? gb : b}px;transform:rotate(${ball ? i * 51 : r}deg);animation-delay:${i * 0.12}s" data-rjact="ocFly" data-id="${o.id}" role="button" aria-label="${esc(ocTitle(o))}"><img src="${o.img}" alt=""></div>`; }).join('');
+      const pile = `<div class="oc-pile" aria-label="藏品堆，共 ${list.length} 件，点一件放大看"><div class="oc-floor"></div><div class="oc-post"></div><div class="oc-board"></div>${body}</div>`;
+      const o = OC_OBJ.find((x) => x.id === OC.sel) || OC_OBJ[0];
+      const fly = state === 'fly' ? `<div class="oc-fly" data-rjact="ocFlyClose" role="dialog" aria-label="${esc(ocTitle(o))}"><div class="veil"></div><img src="${o.img}" alt="" data-rjact="ocFlyItem" role="button" aria-label="查看${esc(ocTitle(o))}的详情"><div class="cap"><b>${esc(ocTitle(o))}</b><span>${esc(o.place || o.cat)}</span></div></div>` : '';
+      return `<div class="oc-aura" aria-hidden="true"><i></i><i></i><i></i></div><div class="oc-root">${head}${pile}</div>${fly}`;
     },
     sheets: {
-      cats: () => `<h4>分类</h4><div class="§catg">${RJ.cats.map(([l, k]) => `<button class="§cat${k === 'all' ? ' on' : ''}" ${ui.attrs({ state: k === 'all' ? 'normal' : k === 'food' ? 'filtered' : 'filtered-empty' })}><img src="${RJ.A('cat-' + k + '.png')}" alt="">${l}</button>`).join('')}</div><div style="height:12px"></div>`,
-      obj: () => { const o = RJ.objects.find((x) => x.id === RJ.arg) || RJ.objects[0]; return `<h4>${esc(o.title)}</h4><div class="§center" style="margin-bottom:14px"><div class="§medal3d" style="width:180px;height:180px" data-rjact="spin"><div class="f" style="background:radial-gradient(circle,#2a2a2e,#151517);box-shadow:none"><img src="${o.img}" alt="" style="width:70%"></div><div class="b">${esc(o.place)}</div></div><span class="tiny faint">点一下翻面</span></div>
-        <div class="group"><div class="§ocrow" data-sheet="rename"><span class="§ocdot" style="background:#0A84FF">${I('pencil', 13)}</span><span>名称</span><span class="v" data-h="oname">${esc(o.title)}</span></div><div class="§ocrow"><span class="§ocdot" style="background:#FF9F0A">${I('filter', 13)}</span><span>分类</span><span class="v">${esc(o.cat)}</span></div></div>
-        <div class="group-title">物品信息</div><div class="group"><div class="§ocrow" data-push="poi-detail" data-params='{"id":"p1"}'><span class="§ocdot" style="background:#30D158">${I('pin', 13)}</span><span>地点</span><span class="v">${esc(o.place)}</span></div></div>${o.generating ? '<div class="tiny faint" style="text-align:center;margin-top:10px">3D 生成中</div>' : ''}<div style="height:10px"></div>`; },
-      rename: (ctx) => { const err = ctx.state === 'rename-fail' ? '改名没成功，请稍后重试' : ctx.state === 'rename-net' ? '网络异常，请重试' : ''; return `<h4>改名</h4><div class="field${err ? ' err' : ''}"><label>卡名</label><input maxlength="64" value="外滩夜行票根" placeholder="给这张卡起个名字" data-h="rn"><div class="hint"><span data-h="rne">${err}</span><span data-h="rnc">6/64</span></div></div><div class="pad"><button class="btn primary" data-rjact="rename">保存</button></div>`; },
+      cats: () => `<h4>分类</h4><div class="oc-cats">${OC_CATS.map(([l, k]) => `<button class="oc-cat${OC.filter === l ? ' on' : ''}" data-rjact="ocCat" data-l="${l}" aria-label="${l}" aria-selected="${OC.filter === l}"><img src="${RJ.A('cat-' + k + '.png')}" alt="">${l}</button>`).join('')}</div>`,
+      obj: () => { const o = OC_OBJ.find((x) => x.id === OC.sel) || OC_OBJ[0]; const t = ocTitle(o); return `<h4>${esc(t)}</h4><div class="oc-big"><div class="stage"><img src="${o.img}" alt="${esc(t)}"></div>
+        <div class="oc-group"><div class="oc-row tap" data-rjact="ocRename" role="button" aria-label="给${esc(t)}改名"><span class="oc-dot" style="background:#9DBE74">${I('pencil', 12)}</span><span>名称</span><span class="oc-v">${esc(t)}</span></div><div class="oc-row"><span class="oc-dot" style="background:#4B5C57">${I('filter', 12)}</span><span>分类</span><span class="oc-v dim">${esc(o.cat)}</span></div></div>
+        ${o.place ? `<div class="oc-sec">物品信息</div><div class="oc-group"><div class="oc-row"><span class="oc-dot" style="background:#7C8D58">${I('pin', 12)}</span><span>地点</span><span class="oc-v dim">${esc(o.place)}</span></div></div>` : ''}${o.generating ? '<span class="oc-note">3D 生成中</span>' : ''}</div>`; },
+      rename: (ctx) => { const o = OC_OBJ.find((x) => x.id === OC.sel) || OC_OBJ[0]; const v = ocTitle(o); const err = ctx.state === 'rename-fail' ? '改名没成功，请稍后重试' : ctx.state === 'rename-net' ? '网络异常，请重试' : ''; return `<h4>改名</h4><div class="field${err ? ' err' : ''}"><label>卡名</label><input maxlength="64" value="${esc(v)}" placeholder="给这张卡起个名字" data-h="rn"><div class="hint"><span data-h="rne">${err}</span><span data-h="rnc">${v.length}/64</span></div></div><div class="pad" style="padding-bottom:16px"><button class="btn primary" data-rjact="ocRenameSave">保存</button></div>`; },
     },
-    bind: (root, ctx) => { if (ctx.state === 'rename-fail' || ctx.state === 'rename-net') setTimeout(() => { if (RJ.alive(root)) P.openSheet('rename'); }, 80); },
+    bind: (root, ctx) => {
+      const s = ctx.state;
+      if (s === 'detail') setTimeout(() => { if (RJ.alive(root)) P.openSheet('obj'); }, 80);
+      if (s === 'rename' || s === 'rename-fail' || s === 'rename-net') setTimeout(() => { if (RJ.alive(root)) P.openSheet('rename'); }, 80);
+      if (s === 'cat-failed') setTimeout(() => { if (RJ.alive(root)) P.toast('这一类没读到，再点一次试试'); }, 200);
+      if (s === 'error') setTimeout(() => { if (!RJ.alive(root)) return; P.openActionSheet({ icon: 'error', title: '藏品册无法打开', items: [] }); setTimeout(() => { P.closeOverlays(); }, 2000); }, 200);
+    },
   });
-  RJ.act('spin', (t) => { const r = (+(t.dataset.r || 0)) + 180; t.dataset.r = r; t.style.transform = `rotateY(${r}deg)`; });
-  RJ.act('rename', (t) => { const sh = t.closest('.sheet'); const v = sh.querySelector('[data-h="rn"]').value.trim(); if (!v) { sh.querySelector('[data-h="rne"]').textContent = '名字不能为空'; sh.querySelector('.field').classList.add('err'); return; } t.classList.add('busy'); setTimeout(() => { P.closeOverlays(); P.toast('已改名为「' + v + '」'); }, 700); });
+  RJ.act('ocFly', (t) => { OC.sel = t.dataset.id; P.nav.setState('fly'); });
+  RJ.act('ocFlyClose', (t, e) => { if (e.target.closest('[data-rjact="ocFlyItem"]')) return; const f = t.closest('.oc-fly'); f.style.transition = 'opacity .35s'; f.style.opacity = '0'; setTimeout(() => P.nav.setState('normal'), 340); });
+  RJ.act('ocFlyItem', () => { P.nav.setState('normal'); setTimeout(() => P.openSheet('obj'), 120); });
+  RJ.act('ocCat', (t) => { OC.pick = t.dataset.l; P.closeOverlays(); setTimeout(() => P.nav.setState('normal'), 260); });
+  RJ.act('ocGather', (t) => { OC.pick = OC.filter; P.nav.setState(t.dataset.to); });
+  RJ.act('ocRename', () => { P.closeOverlays(); setTimeout(() => P.openSheet('rename'), 320); });
+  RJ.act('ocRenameSave', (t) => { const sh = t.closest('.sheet'); const v = sh.querySelector('[data-h="rn"]').value.trim(); if (!v) { sh.querySelector('[data-h="rne"]').textContent = '名字不能为空'; sh.querySelector('.field').classList.add('err'); return; } t.classList.add('busy'); setTimeout(() => { OC.name[OC.sel] = v; P.closeOverlays(); setTimeout(() => P.openSheet('obj'), 320); }, 700); });
   document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('[data-h="rn"]')) { const c = e.target.closest('.sheet').querySelector('[data-h="rnc"]'); if (c) c.textContent = e.target.value.length + '/64'; } });
 })(window.Proto);

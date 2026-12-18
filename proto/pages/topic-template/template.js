@@ -371,29 +371,6 @@
 
   /* ------------------------------------------------------------------ shared bits */
   const attr = (o) => P.ui.attrs(o);
-  const star5 = (r) => [1, 2, 3, 4, 5].map((i) => `<span class="${r >= i - 0.25 ? '' : 'off'}">${I('star', 15)}</span>`).join('');
-  const navBtn = (icon, label, on, extra) => `<button class="glass-btn${extra || ''}" aria-label="${label}"${attr(on)}>${I(icon, 21)}</button>`;
-  function plainNav(title) { return `<div class="nav"><div class="side"><button class="glass-btn" data-back aria-label="返回">${I('back', 21)}</button></div>${title ? `<span class="t">${esc(title)}</span>` : ''}<div class="side r"></div></div>`; }
-  function xbNav(o) {
-    return `<div class="nav clear topic-template-xb-nav"><div class="side"><button class="glass-btn" data-back aria-label="返回">${I('back', 21)}</button></div>
-      <div class="topic-template-xb-mini" aria-hidden="true"><img src="${o.cover}" alt=""><span>${esc(o.title)}</span></div>
-      <div class="side r">${o.right || ''}</div></div>`;
-  }
-  const skel = () => `<div class="topic-template-xb-skel gap12"><div class="sk" style="height:${px(500)}px;border-radius:4px"></div><div class="sk" style="height:14px;width:70%;border-radius:8px;margin-top:6px"></div><div class="sk" style="height:14px;width:40%;border-radius:8px"></div><div style="height:12px"></div><div class="sk" style="height:14px;border-radius:8px"></div><div class="sk" style="height:14px;border-radius:8px"></div><div class="sk" style="height:14px;width:85%;border-radius:8px"></div></div>`;
-  const notFound = (title) => P.ui.empty({ icon: 'warn', title: title || '链接已失效', detail: '这条链接里没有模板编号，可能是转发时被截断了', action: { label: '返回', on: { back: '' } } });
-  const loadErr = (title, sub) => P.ui.error({ title, detail: sub }).replace('</div>', '') + `<button class="link" data-back style="color:var(--ink3);margin-top:6px">返回</button></div>`;
-  function bindScrollChrome(root, maxRecede) {
-    const nav = root.querySelector('.topic-template-xb-nav');
-    const bg = root.querySelector('.topic-template-xb-bg');
-    const rm = reduced();
-    const on = () => {
-      const y = root.scrollTop;
-      if (nav) nav.classList.toggle('topic-template-xb-navc', y > 150);
-      if (bg && !rm) { const k = Math.min(1, y / (maxRecede || 240)); bg.style.transform = `translateY(${y * 0.35}px) scale(${1 + k * 0.06})`; bg.style.opacity = String(1 - k * 0.85); }
-    };
-    root.addEventListener('scroll', on, { passive: true });
-    on();
-  }
   // Delegated actions inside overlays (the sheet is outside the page screen, so bind() cannot reach it).
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-ttact]');
@@ -429,11 +406,159 @@
   const sheetReport = () => { LIVE.tpl.reason = ''; return `<h4>选择举报原因</h4><div class="topic-template-pv">${REPORT_REASONS.map((r) => `<button class="opt2" data-ttact="rp-reason" data-k="${r}">${r}</button>`).join('')}<button class="btn primary dim" data-ttact="rp-submit" style="margin-top:6px">提交举报</button></div>`; };
   const sheetViewer = () => { const v = LIVE.tpl.viewer || {}; return `<div class="topic-template-viewer"><img src="${v.img || ''}" alt="${esc(v.cap || '')}" data-close><p>${esc(v.cap || '')}</p><div class="pad" style="margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button></div></div>`; };
 
+  /* ================================================================== 按小程序还原 (12-17)
+     templatedetail.{wxml,wxss,js}, topic-preview/index.*, topic-detail/index.*; px = rpx / 2.
+     Own <style> (not tt.css) so zz-opt's 12px font floor does not touch the mini-program's 10–11px captions. */
+  const xcss = (k, t) => { if (document.getElementById('xcx-css-' + k)) return; const st = document.createElement('style'); st.id = 'xcx-css-' + k; st.textContent = t; document.head.appendChild(st); };
+  const X = (n) => 'assets/xcx/' + n;
+  Object.assign(P.icons, {
+    'xcx-back': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 19 8 12l7-7"/>',
+    'xcx-share': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 6 12 3 9 6m3-3v10M7 10c-.93 0-1.4 0-1.77.15a2 2 0 0 0-1.08 1.08C4 11.6 4 12.07 4 13v4.8c0 1.12 0 1.68.22 2.11.19.38.5.68.87.87.43.22.99.22 2.11.22h9.6c1.12 0 1.68 0 2.11-.22.38-.19.68-.5.87-.87.22-.43.22-.99.22-2.11V13c0-.93 0-1.4-.15-1.77a2 2 0 0 0-1.08-1.08C18.4 10 17.93 10 17 10"/>',
+    'xcx-arrowr': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6 6 6-6-6-6"/>',
+    'xcx-info': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 11v5m0 5a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm.05-13v.1h-.1V8z"/>',
+    'xcx-clock': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 7v5h5m-5 9a9 9 0 1 1 0-18 9 9 0 0 1 0 18z"/>',
+    'xcx-star': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2.33 10.34c-.31-.29-.14-.81.28-.86l6-.71a.5.5 0 0 0 .4-.29l2.53-5.49c.18-.39.73-.39.91 0l2.53 5.49a.5.5 0 0 0 .4.29l6 .71c.42.05.59.57.28.86l-4.44 4.1a.5.5 0 0 0-.15.47l1.18 5.93c.08.42-.36.74-.73.53l-5.28-2.95a.5.5 0 0 0-.49 0l-5.28 2.95c-.37.21-.82-.11-.73-.53l1.18-5.93a.5.5 0 0 0-.15-.47z"/>',
+    'xcx-starf': '<path fill="currentColor" d="M2.33 10.34c-.31-.29-.14-.81.28-.86l6-.71a.5.5 0 0 0 .4-.29l2.53-5.49c.18-.39.73-.39.91 0l2.53 5.49a.5.5 0 0 0 .4.29l6 .71c.42.05.59.57.28.86l-4.44 4.1a.5.5 0 0 0-.15.47l1.18 5.93c.08.42-.36.74-.73.53l-5.28-2.95a.5.5 0 0 0-.49 0l-5.28 2.95c-.37.21-.82-.11-.73-.53l1.18-5.93a.5.5 0 0 0-.15-.47z"/>',
+    'xcx-play': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 5.5 19 12 9 18.5z"/>',
+  });
+  Object.assign(P.stateNames, { 'mine-readonly': P.stateNames['mine-readonly'] || '他人个人模板' });
+  xcss('xcx-tpl', `
+    .screen[data-page="template-detail"],.screen[data-page="topic-template-detail"],.screen[data-page="topic-preview"]{background:#000}
+    .screen[data-page="template-detail"]>.amb,.screen[data-page="topic-template-detail"]>.amb,.screen[data-page="topic-preview"]>.amb{display:none}
+    .xt-bg{position:absolute;left:0;right:0;top:0;height:812px;z-index:0;overflow:hidden;pointer-events:none}
+    .xt-bg img{position:absolute;left:-12%;top:-15%;width:124%;height:130%;object-fit:cover;filter:blur(36px) saturate(1.35)}
+    .xt-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(136,136,136,.2) 0%,rgba(136,136,136,.2) 26%,rgba(2,1,4,.58) 34%,#000 44%,#000 100%)}
+    .xt{position:relative;z-index:1;color:#F8F8F8}
+    .xt-nav{position:sticky;top:0;z-index:30;height:100px;display:flex;align-items:flex-end;padding:0 16px 8px;pointer-events:none}
+    .xt-nav button{pointer-events:auto;width:34px;height:34px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;color:#F8F8F8;cursor:pointer;background:none}
+    .xt-nav.pill button{background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+    .xt-head{display:flex;align-items:center;gap:16px;padding:16px 16px 24px;margin-top:-8px}
+    .xt-head.top{align-items:flex-start}
+    .xt-cover{width:115px;height:115px;border-radius:16px;overflow:hidden;flex:none;background:#1C1C1E}
+    .xt-cover img{width:100%;height:100%;display:block;object-fit:cover}
+    .xt-cover .ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 38%,#141416,#141416 72%)}
+    .xt-cover .ph img{width:64px;height:64px;object-fit:contain}
+    .xt-meta{flex:1;min-width:0}
+    .xt-title{font-size:20px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+    .xt-sub{margin-top:4px;font-size:14px;color:rgba(255,255,255,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .xt-badge{display:inline-block;margin-top:8px;font-size:10px;font-weight:700;color:#0A0A0A;background:#F8F8F8;padding:2px 5px;border-radius:3px}
+    .xt-cta{display:flex;align-items:center;gap:12px;padding:0 16px;margin-bottom:32px}
+    .xt-btn{flex:1;min-width:0;min-height:44px;border:0;border-radius:12px;background:#F8F8F8;color:#0A0A0A;font:600 14px/1.6 var(--sys);cursor:pointer;transition:transform .15s,opacity .15s}
+    .xt-btn.ghost{background:rgba(255,255,255,.1);color:#F8F8F8;border-radius:999px}
+    .xt-btn:active,.xt-share:active{opacity:.92;transform:scale(.97)}
+    .xt-share{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#F8F8F8;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .xt-tabs{display:flex;height:44px;margin:0 16px 28px;border-bottom:1px solid rgba(255,255,255,.08)}
+    .xt-tabs button{position:relative;padding:0 12px;border:0;background:none;color:#A8A8A8;font:600 14px var(--sys);cursor:pointer}
+    .xt-tabs button.sel{color:#F8F8F8;font-weight:700}
+    .xt-tabs button.sel::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:1px;background:#F8F8F8}
+    .xt-block{padding:0 16px 44px}
+    .xt-block.lead{padding-bottom:24px}
+    .xt-st{display:flex;align-items:center;gap:6px;margin-bottom:12px;font-size:16px;font-weight:700}
+    .xt-st img{width:20px;height:20px;flex:none}
+    .xt-st svg{color:#C7C7C7}
+    .xt-st small{margin-left:auto;font-size:11px;font-weight:500;color:#C7C7C7}
+    .xt-body{font-size:14px;line-height:22px;color:#F8F8F8;white-space:pre-line}
+    .xt-body.soft{color:#C7C7C7}
+    .xt-body.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+    .xt-body.clamp4{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+    .xt-more{display:block;margin-top:10px;padding:0;border:0;background:none;font:600 14px var(--sys);color:#F8F8F8;cursor:pointer}
+    .xt-stats{display:flex;gap:8px;padding:0 16px 32px}
+    .xt-stats.wrap{flex-wrap:wrap;padding-bottom:24px}
+    .xt-stats.wrap .xt-stat{flex:0 0 calc((100% - 16px) / 3);box-sizing:border-box}
+    .xt-stat{flex:1;min-width:0;padding:10px;border-radius:12px;background:#141416}
+    .xt-stat b{display:block;font-size:16px;line-height:1.2;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+    .xt-stat span{display:block;margin-top:4px;font-size:11px;line-height:1.35;color:#C7C7C7}
+    .xt-card{padding:12px;border-radius:12px;background:#141416}
+    .xt-rule{max-height:none}.xt-rule.clamp{max-height:110px;overflow:hidden}
+    .xt-steps{display:flex;flex-direction:column;gap:8px}
+    .xt-step{display:flex;gap:12px}
+    .xt-mark{flex:none;width:22px;height:22px;border-radius:999px;background:#1C1C1E;font-size:11px;font-weight:700;line-height:22px;text-align:center}
+    .xt-kv{padding:4px 12px;border-radius:12px;background:#141416}
+    .xt-kv>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:.5px solid rgba(255,255,255,.08)}
+    .xt-kv>div:last-child{border-bottom:0}
+    .xt-kv span{flex:none;font-size:12px;color:#C7C7C7}
+    .xt-kv b{flex:1;min-width:0;text-align:right;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .xt-kv.cond>div{align-items:flex-start}.xt-kv.cond b{font-weight:500;line-height:1.5;white-space:normal}
+    .xt-chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 44px}
+    .xt-chips.in{padding:0}
+    .xt-chip{box-sizing:border-box;display:inline-flex;align-items:center;min-height:28px;padding:4px 10px;border:0;border-radius:999px;background:#141416;font:11px var(--sys);color:#F8F8F8}
+    .xt-chip.act{gap:4px;font-weight:600;cursor:pointer}
+    .xt-types{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
+    .xt-type{width:54px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
+    .xt-type i{width:44px;height:44px;border-radius:50%;background:#141416;display:flex;align-items:center;justify-content:center}
+    .xt-type img{width:30px;height:30px}
+    .xt-edition{border-radius:12px;overflow:hidden;background:#1C1C1E}
+    .xt-edition img{width:100%;height:260px;display:block;object-fit:cover;background:#141416}
+    .xt-edition div{padding:14px 14px 16px;font-size:14px;font-weight:600;line-height:20px}
+    .xt-nodes{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
+    .xt-node{width:116px;flex:none;cursor:pointer;transition:transform .15s}
+    .xt-node:active{transform:scale(.97)}
+    .xt-node img{width:116px;height:116px;display:block;border-radius:12px;background:#141416;object-fit:cover}
+    .xt-node b{display:block;padding-top:8px;font-size:12px;font-weight:700;line-height:1.4}
+    .xt-node small{display:block;margin-top:4px;font-size:11px;line-height:1.4;color:#C7C7C7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .xt-quote{display:flex;gap:12px}
+    .xt-quote img{flex:none;width:64px;height:64px;border-radius:8px;background:#1C1C1E;object-fit:cover}
+    .xt-quote img.medal{width:56px;height:56px;object-fit:contain;background:none}
+    .xt-quote b{display:block;font-size:12px;font-weight:700}
+    .xt-quote p{margin:4px 0 0;font-size:11px;line-height:1.6;color:#C7C7C7}
+    .xt-rating{display:flex;align-items:center;gap:12px}
+    .xt-rating>b{font-size:28px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+    .xt-rating .stars{display:flex;gap:4px;color:#FF9F0A;margin-bottom:4px}
+    .xt-rating span{font-size:11px;color:#C7C7C7}
+    .xt-caps{padding:4px 12px;margin:0 16px;border-radius:16px;background:#0A0A0B}
+    .xt-caprow{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:.5px solid rgba(255,255,255,.08)}
+    .xt-caprow:last-child{border-bottom:0}
+    .xt-caprow>span{flex:none;font-size:14px;font-weight:700;color:#C7C7C7;line-height:28px}
+    .xt-caprow>div{flex:1;display:flex;flex-wrap:wrap;gap:8px}
+    .xt-notice{padding:10px 12px;border-radius:12px;background:#0A0A0B}
+    .xt-notice b{display:block;font-size:12px;font-weight:400;line-height:1.5}
+    .xt-notice p{margin:4px 0 0;font-size:11px;line-height:1.6;color:#C7C7C7}
+    .xt-report{display:block;margin:12px 16px 0 auto;padding:0;border:0;background:none;font:11px/1.4 var(--sys);color:#C7C7C7;cursor:pointer}
+    .xt-pad{height:calc(40px + env(safe-area-inset-bottom))}
+    .xt-ch{display:flex;align-items:center;gap:12px;margin-top:8px;padding:10px 12px;border-radius:12px;background:#141416}
+    .xt-more+.xt-ch{margin-top:12px}
+    .xt-ch>div{flex:1;min-width:0}
+    .xt-ch b{display:block;font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .xt-ch span{display:block;margin-top:2px;font-size:11px;line-height:1.4;color:#C7C7C7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .xt-grp{padding:0 16px 16px}
+    .xt-grp h5{display:flex;align-items:center;gap:8px;margin:0;padding:4px 0 8px;font-size:16px;font-weight:700}
+    .xt-grp h5 i{flex:none;min-width:22px;height:22px;line-height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;text-align:center;background:#1C1C1E;font-size:11px;font-style:normal;font-weight:400}
+    .xt-stop{display:flex;align-items:flex-start;gap:12px;padding:12px;border-radius:12px;background:#141416}
+    .xt-stop+.xt-stop{margin-top:8px}
+    .xt-stop>i{flex:none;width:24px;height:24px;line-height:24px;border-radius:999px;text-align:center;background:#1C1C1E;font-size:11px;font-weight:700;font-style:normal}
+    .xt-stop>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+    .xt-stop b{align-self:stretch;font-size:14px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .xt-pill{max-width:100%;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:2px 8px 2px 4px;border-radius:999px;background:#1C1C1E;font-size:11px}
+    .xt-pill img{flex:none;width:18px;height:18px;border-radius:4px;object-fit:cover}
+    .xt-stop p{align-self:stretch;margin:0;font-size:12px;line-height:1.6;color:#C7C7C7;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+    .xt-dur{display:flex;align-items:center;gap:4px;font-size:11px;color:#C7C7C7}
+    .xt-state{padding-top:24px}
+    .xt-sk{padding:0 16px}
+    .xt-sk i{display:block;border-radius:8px;background:linear-gradient(90deg,#191919 25%,#242424 37%,#191919 63%);background-size:400% 100%;animation:xt-sk 1.4s ease infinite}
+    @keyframes xt-sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
+    @media (prefers-reduced-motion: reduce){.xt-sk i{animation:none;background:#191919}}
+    .xt-sk .hero{height:250px;border-radius:0;margin-bottom:16px}.xt-sk .ln{height:14px;margin-top:8px}.xt-sk .gap{height:16px}
+    .xt-empty{min-height:560px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
+    .xt-empty .gl{width:120px;height:90px;display:flex;align-items:center;justify-content:center;color:#A8A8A8;margin-bottom:12px}
+    .xt-empty b{font-size:18px;font-weight:600}
+    .xt-empty p{margin:8px 0 0;font-size:14px;line-height:1.6;color:#A8A8A8}
+    .xt-empty button{margin-top:12px;padding:0 24px;height:44px;border:0;border-radius:999px;background:#F8F8F8;color:#0A0A0A;font:12px var(--sys);cursor:pointer}
+    .xt-empty.sm{min-height:0;padding:24px 16px}.xt-empty.sm .gl{width:80px;height:60px}.xt-empty.sm b{font-size:14px}.xt-empty.sm button{padding:0 16px}
+    .topic-template-tp-intro p{white-space:normal}
+  `);
+  const xtNav = (pill) => `<div class="xt-nav${pill ? ' pill' : ''}"><button data-back aria-label="返回">${I('xcx-back', 22)}</button></div>`;
+  const xtSk = () => `<div class="xt-state">${xtNav(false)}<div class="xt-sk" aria-label="加载中"><i class="hero"></i><i class="ln" style="width:70%"></i><i class="ln" style="width:40%"></i><div class="gap"></div><i class="ln"></i><i class="ln"></i><i class="ln" style="width:85%"></i></div></div>`;
+  const xtEmpty = (o) => `<div class="xt-empty${o.sm ? ' sm' : ''}" role="status">${o.glyph ? `<div class="gl">${I(o.glyph, o.sm ? 24 : 32)}</div>` : ''}<b>${esc(o.title)}</b>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}${o.cta ? `<button${attr(o.on)}>${esc(o.cta)}</button>` : ''}</div>`;
+  const xtRetry = { busy: '', 'busy-then': { state: 'normal' } };
+  const xtSec = (img, t, note) => `<div class="xt-st">${img.indexOf('<svg') === 0 ? img : `<img src="${img}" alt="" aria-hidden="true">`}<span>${t}</span>${note ? `<small>${note}</small>` : ''}</div>`;
+  const xtTabs = (sel, pane) => `<div class="xt-tabs" role="tablist" data-tt-tabs="${pane}">${['详情', '能力'].map((t, i) => `<button role="tab" class="${i === sel ? 'sel' : ''}" data-p="${i}">${t}</button>`).join('')}</div>`;
+  const xtStat = (v, l) => `<div class="xt-stat"><b>${esc(v)}</b><span>${l}</span></div>`;
+
   /* ================================================================== 玩法模板详情 */
   P.page({
     id: 'template-detail', title: '玩法', area: '模板', route: '/pages/templatedetail/templatedetail',
-    states: ['normal', 'loading', 'error', 'missing-param', 'signed-out', 'mine', 'off-shelf', 'rejected'],
-    refs: { normal: 'B57-templatedetail-normal', loading: 'B58-templatedetail-loading', 'signed-out': 'B57-templatedetail-normal', mine: 'B57-templatedetail-normal' },
+    states: ['normal', 'loading', 'error', 'missing-param', 'mine', 'mine-readonly', 'rejected'],
+    refs: { normal: 'B57-templatedetail-normal', loading: 'B58-templatedetail-loading' },
     nav: false,
     sheets: {
       preview: (ctx) => {
@@ -442,104 +567,92 @@
         let body;
         if (d.method === 3) body = `<h5>${esc(d.question)}</h5>${d.options.map((o, i) => `<button class="opt2" data-ttact="pv-opt" data-k="${'ABCD'[i]}">${'ABCD'[i]}.${esc(o)}</button>`).join('')}<button class="btn primary dim" data-ttact="pv-done" style="margin-top:14px">完成预览</button>`;
         else if (d.method === 1) body = `<h5>${esc(d.question)}</h5><input data-ttact="pv-input" placeholder="输入预览答案" aria-label="预览答案"><button class="btn primary dim" data-ttact="pv-done" style="margin-top:22px">完成预览</button>`;
-        else body = `<div class="tips">该玩法验证方式为「${esc(d.methodStr)}」，请报名参与活动后体验。</div><button class="btn secondary" data-close>知道了</button>`;
+        else body = `<div class="tips">该玩法验证方式为「${esc(d.methodStr)}」，请报名参与活动后体验。</div>`;
         return `<div class="between" style="padding:0 16px 10px"><span style="width:34px"></span><h4 style="margin:0">节点交互预览</h4><button class="glass-btn" style="min-width:34px;height:34px;padding:0" data-close aria-label="关闭">${I('xmark', 16)}</button></div><div class="topic-template-pv">${body}</div>`;
       },
       report: sheetReport,
-      viewer: sheetViewer,
-      reviews: (ctx) => {
-        const g = findTpl(ctx.params.id); const d = detailOf(g);
-        const rv = [['阿柚', '店员接暗号的时候自己先笑场了，整桌人都很放松。'], ['城市漫步者', `「${g.title}」十几分钟就能玩完，适合等餐时来一局。`], ['小鹿', '规则一看就懂，下次带朋友再来。']];
-        return `<h4>评价 · ${d.rating}</h4><div class="between" style="margin:0 16px 12px"><div class="topic-template-xb-stars">${star5(+d.rating)}</div><span class="small muted">${d.comments} 条来自真实玩家</span></div>${rv.map(([n, t]) => `<div class="topic-template-rv"><b>${n}</b><p>${t}</p></div>`).join('')}<div class="pad" style="margin-top:6px"><button class="btn secondary" data-close>关闭</button></div>`;
-      },
     },
     render: ({ state, params }) => {
-      if (state === 'loading') return plainNav('') + skel();
-      if (state === 'error') return plainNav('') + loadErr('玩法没能打开', '网络异常，玩法详情加载失败。');
-      if (state === 'missing-param') return plainNav('') + notFound('链接已失效');
+      if (state === 'loading') return xtSk();
+      if (state === 'error') return `<div class="xt-state">${xtNav(false)}${xtEmpty({ title: '玩法没能打开', sub: '网络异常，玩法详情加载失败。', cta: '重试', on: xtRetry })}</div>`;
+      if (state === 'missing-param') return `<div class="xt-state">${xtNav(false)}${xtEmpty({ glyph: 'xcx-info', title: '链接已失效', cta: '返回', on: { back: '' } })}</div>`;
       const g = findTpl(params.id);
       const d = detailOf(g);
-      const mine = params.scope === 'my' || ['mine', 'off-shelf', 'rejected'].includes(state);
-      const out = state === 'signed-out';
-      const publisher = mine ? (P.data.me.name || '我的作品') : '城瘾';
-      const login = { push: 'login' };
+      const mine = params.scope === 'my' || ['mine', 'mine-readonly', 'rejected'].includes(state);
+      const canEdit = mine && state !== 'mine-readonly';
+      const publisher = mine ? (canEdit ? (P.data.me.name || '我的作品') : '创作者') : '城瘾';
+      const official = !mine;
       const tabSel = params.tab === 'capabilities' ? 1 : 0;
-      // nav
-      const right = mine
-        ? navBtn('ellipsis', '管理', { asheet: { title: g.title, items: [
-          { t: '继续编辑', push: 'template-editor', params: { id: g.id, scope: 'my' } },
-          { t: '复制为新模板', dialog: { title: '复制为新模板？', msg: '会生成一份新的草稿，原模板保持不变。', ok: '复制', then: { push: 'template-editor', params: { from: g.id, copy: 1 } } } },
-          state === 'off-shelf' ? { t: '重新上架', dialog: { title: '重新上架这个模板？', msg: '上架后其他人可以在模板广场看到并应用它。', ok: '上架', then: { state: 'mine' } } }
-            : { t: '下架', dialog: { title: '下架这个模板？', msg: '下架后模板广场里看不到它，已经应用的副本不受影响。', ok: '下架', then: { state: 'off-shelf' } } },
-          { t: '分享玩法', sheet: 'share' },
-          { t: '删除', destructive: true, dialog: { title: '删除这个模板？', msg: '删除后不能恢复，已经应用的副本不受影响。', ok: '删除', danger: true, then: { back: '' } } },
-        ] } })
-        : (out ? navBtn('heart', '收藏', login) : `<button class="glass-btn" data-toggle="已收藏" aria-label="收藏" aria-pressed="false">${I('heart', 21)}</button>`)
-          + navBtn('ellipsis', '更多', { asheet: { items: [{ t: '分享玩法', sheet: 'share' }, { t: '复制链接', toast: '链接已复制' }, out ? { t: '举报', push: 'login' } : { t: '举报', destructive: true, dialog: { title: '举报内容', msg: '确认举报这条内容？举报后将提交平台审核。', ok: '举报', danger: true, then: { sheet: 'report' } } }] } });
-      // CTA
-      const primary = mine
-        ? `<button class="tt-fill" data-push="template-editor" data-params='${JSON.stringify({ id: g.id, scope: 'my' })}'>继续编辑</button>`
-        : `<button class="tt-fill"${attr(out ? login : { push: 'template-editor', params: { from: g.id } })}>应用</button>`;
-      const own = state === 'off-shelf'
-        ? `<div class="topic-template-xb-own"><span class="topic-template-xb-status orange">已下架</span>模板广场里看不到它<button class="btn primary small" data-dialog='${JSON.stringify({ title: '重新上架这个模板？', msg: '上架后其他人可以在模板广场看到并应用它。', ok: '上架', then: { state: 'mine' } })}'>重新上架</button></div>`
-        : state === 'rejected'
-          ? `<div class="topic-template-xb-own"><span class="topic-template-xb-status red">未通过</span>修改后可重新提交<button class="btn primary small" data-push="template-editor" data-params='${JSON.stringify({ id: g.id, scope: 'my' })}'>去修改</button></div>`
-          : mine ? `<div class="topic-template-xb-own"><span class="topic-template-xb-status green">已上架</span>${g.uses} 次采用 · 96 次浏览<button class="btn secondary small" data-push="my-projects" data-params='{"tab":"template"}'>我的模板</button></div>` : '';
-      const signedBanner = out ? `<div class="banner info">${I('person', 16)}登录后可以应用和收藏玩法<button class="link" data-push="login" style="margin-left:auto">登录</button></div>` : '';
-      const sec = (img, t, note) => `<div class="topic-template-xb-st"><img src="${img}" alt="" aria-hidden="true"><span>${t}</span>${note ? `<small>${note}</small>` : ''}</div>`;
-      const descLong = d.desc.length > 70;
+      const primary = !mine ? `<button class="xt-btn ghost"${attr({ push: 'template-editor', params: { from: g.id } })}>应用</button>`
+        : canEdit ? `<button class="xt-btn"${attr({ push: 'template-editor', params: { id: g.id, scope: 'my' } })}>继续编辑</button>`
+          : `<button class="xt-btn" data-tab="publish">去模板广场选用</button>`;
+      const stars = [1, 2, 3, 4, 5].map((i) => I(+d.rating >= i ? 'xcx-starf' : 'xcx-star', 12)).join('');
       const details = `
-        <div class="topic-template-xb-block lead">${sec(A('3d/book.png'), '简介')}<div class="topic-template-xb-body${LIVE.tpl.desc ? '' : ' topic-template-xb-clamp'}" data-tt-desc>${esc(d.desc)}</div>${descLong ? `<button class="topic-template-xb-more" data-ttact="desc">${LIVE.tpl.desc ? '收起' : '更多'}</button>` : ''}</div>
-        ${state === 'rejected' ? `<div class="topic-template-xb-block"><div class="banner err" style="margin:0">审核反馈：封面图包含第三方商标，请替换后重新提交</div></div>` : ''}
-        <div class="topic-template-xb-stats"><div class="topic-template-xb-stat"><b>${g.uses}</b><span>采用次数</span></div><div class="topic-template-xb-stat"><b>${d.rating}</b><span>评分</span></div><div class="topic-template-xb-stat"><b>${g.mins} 分钟</b><span>预计时长</span></div></div>
-        <div class="topic-template-xb-block">${sec(A('cat/fun.png'), '规则')}<div class="topic-template-xb-rule${LIVE.tpl.rule ? '' : ' clamp'}">${d.rules.map((r, i) => `<div class="topic-template-xb-step"><i>${i + 1}</i><span>${esc(r)}</span></div>`).join('')}</div><button class="topic-template-xb-more" data-ttact="rule">${LIVE.tpl.rule ? '收起' : '更多'}</button></div>
-        <div class="topic-template-xb-block">${sec(A('3d/magnifier.png'), '怎么验证')}<div class="topic-template-xb-kv"><div><span>核验方式</span><b>${d.methodStr}</b></div>${d.question ? `<div><span>节点题面</span><b>${esc(d.question)}</b></div>` : ''}</div></div>
-        <div class="topic-template-xb-chiprow"><span class="topic-template-xb-chip">难度 ${esc(g.diff)}</span><span class="topic-template-xb-chip">${esc(g.people)}</span></div>
-        <div class="topic-template-xb-block">${sec(A('cat/city.png'), '分类与适用场景')}<div class="topic-template-xb-types">${d.scenes.map((s, i) => `<button class="topic-template-xb-type" data-push="template-shelf" data-params='${JSON.stringify({ tag: s })}'><span><img src="${d.sceneIcons[i]}" alt=""></span>${esc(s)}</button>`).join('')}</div></div>
-        <div class="topic-template-xb-block">${sec(A('3d/flashlight.png'), '所需物料')}<div class="topic-template-xb-chiprow in">${d.materials.map((m) => `<span class="topic-template-xb-chip">${esc(m)}</span>`).join('')}</div></div>
-        <div class="topic-template-xb-block">${sec(A('cat/travel.png'), '包含内容')}<div class="topic-template-xb-edition" data-ttact="viewer" data-img="${g.cover}" data-cap="${esc(g.title)}" data-sheet="viewer" role="button" aria-label="查看大图"><img src="${g.cover}" alt=""><div><span>${esc(g.title)}</span>${I('chev', 14)}</div></div></div>
-        <div class="topic-template-xb-block">${sec(A('3d/bulb.png'), '创作者说')}<div class="topic-template-xb-quote"><img src="${g.cover}" alt=""><div><b>${esc(publisher)}</b><p>${esc(d.story)}</p></div></div></div>
-        <div class="topic-template-xb-block">${sec(A('3d/star.png'), '评价')}<div class="topic-template-xb-rating" data-sheet="reviews" role="button"><b>${d.rating}</b><div><div class="topic-template-xb-stars">${star5(+d.rating)}</div><span class="small muted">${d.comments} 条来自真实玩家</span></div>${I('chev', 14).replace('<svg', '<svg style="margin-left:auto;opacity:.45"')}</div></div>`;
-      const capRows = [
-        { key: 'way', label: '方式', chips: [d.methodStr, { t: '节点预览', on: { sheet: 'preview' } }] },
-        { key: 'from', label: '来源', chips: [publisher] },
-        { key: 'ver', label: '版本', chips: ['v1.3', '更新于 12月1日', '2 次修订', '基于官方模板'] },
-      ];
-      const caps = `<div class="topic-template-xb-caps">${capRows.map((r) => {
-        const coll = r.chips.length > 3; const open = LIVE.tpl.cap[r.key];
-        return `<div class="topic-template-xb-caprow"><span>${r.label}</span><div class="${coll && !open ? 'clamp' : ''}">${r.chips.map((c) => typeof c === 'string' ? `<span class="topic-template-xb-chip">${esc(c)}</span>` : `<button class="topic-template-xb-chip act"${attr(c.on)}>${esc(c.t)}${I('chev', 12)}</button>`).join('')}</div>${coll ? `<button data-ttact="cap" data-k="${r.key}">${open ? '收起' : '展开'}</button>` : ''}</div>`;
-      }).join('')}</div>`;
-      const notice = `<div class="topic-template-xb-block"><div class="topic-template-xb-notice"><b>这是玩法模板，不能直接开团</b><p>${mine ? '这是你的玩法模板，可以继续编辑；玩家要在活动发布后才能玩到。' : '「应用」会把这个玩法复制成你自己的玩法模板；玩家要在活动发布后才能玩到。'}</p></div></div>`;
-      const report = mine ? '' : `<button class="topic-template-xb-report"${attr(out ? login : { dialog: { title: '举报内容', msg: '确认举报这条内容？举报后将提交平台审核。', ok: '举报', danger: true, then: { sheet: 'report' } } })}>举报</button>`;
-      return `<div class="topic-template-xb-bg"><img src="${g.cover}" alt=""></div>${xbNav({ cover: g.cover, title: g.title, right })}
-        <div class="topic-template-xb">
-          <div class="topic-template-xb-head"><div class="topic-template-xb-cover" data-ttact="viewer" data-img="${g.cover}" data-cap="${esc(g.title)}" data-sheet="viewer" role="button" aria-label="查看封面"><img src="${g.cover}" alt="${esc(g.title)} 的封面"></div>
-            <div class="topic-template-xb-meta"><div class="topic-template-xb-title">${esc(g.title)}</div><button class="topic-template-xb-sub" data-push="${mine ? 'me' : 'template-shelf'}">${esc(publisher)}</button>${mine ? '' : '<span class="topic-template-xb-badge">官方</span>'}</div></div>
-          ${signedBanner}
-          <div class="topic-template-xb-cta">${primary}<button class="topic-template-xb-share" data-sheet="share" aria-label="分享玩法">${I('share', 21)}</button></div>
-          ${own}
-          <div class="topic-template-xb-tabs">${tt.tabs(['详情', '能力'], tabSel, 'tplx')}</div>
+        <div class="xt-block lead">${xtSec(A('3d/book.png'), '简介')}<div class="xt-body soft${LIVE.tpl.desc ? '' : ' clamp'}" data-tt-desc>${esc(d.desc)}</div>${d.desc.length > 110 ? `<button class="xt-more" data-ttact="desc">${LIVE.tpl.desc ? '收起' : '更多'}</button>` : ''}</div>
+        ${state === 'rejected' ? '<div class="xt-block"><span class="xt-body">审核反馈：封面图包含第三方商标，请替换后重新提交</span></div>' : ''}
+        <div class="xt-stats">${xtStat(String(g.uses), '采用次数')}${xtStat(d.rating, '评分')}${xtStat(g.mins + ' 分钟', '预计时长')}</div>
+        <div class="xt-block">${xtSec(X('interaction.png'), '规则')}<div class="xt-card"><div class="xt-rule${LIVE.tpl.rule ? '' : ' clamp'}" data-tt-rule><div class="xt-steps">${d.rules.map((r, i) => `<div class="xt-step"><i class="xt-mark">${i + 1}</i><span class="xt-body soft">${esc(r)}</span></div>`).join('')}</div></div></div><button class="xt-more" data-ttact="rule">${LIVE.tpl.rule ? '收起' : '更多'}</button></div>
+        <div class="xt-block">${xtSec(A('3d/magnifier.png'), '怎么验证')}<div class="xt-kv"><div><span>核验方式</span><b>${d.methodStr}</b></div>${d.question ? `<div><span>节点题面</span><b>${esc(d.question)}</b></div>` : ''}</div></div>
+        <div class="xt-chips"><span class="xt-chip">难度 ${esc(g.diff)}</span><span class="xt-chip">${esc(g.people)}</span></div>
+        <div class="xt-block">${xtSec(X('city.png'), '分类与适用场景')}<div class="xt-types">${d.scenes.map((s, i) => `<div class="xt-type"><i><img src="${d.sceneIcons[i]}" alt="" aria-hidden="true"></i><span>${esc(s)}</span></div>`).join('')}</div></div>
+        <div class="xt-block">${xtSec(A('3d/flashlight.png'), '所需物料')}<div class="xt-chips in">${d.materials.map((m) => `<span class="xt-chip">${esc(m)}</span>`).join('')}</div></div>
+        <div class="xt-block">${xtSec(X('explore.png'), '包含内容')}<div class="xt-edition"><img src="${g.cover}" alt="" loading="lazy"><div>${esc(g.title)}</div></div></div>
+        <div class="xt-block">${xtSec(A('3d/bulb.png'), '创作者说')}<div class="xt-card xt-quote"><img src="${g.cover}" alt=""><div><b>${esc(publisher)}</b><p>${esc(d.story)}</p></div></div></div>
+        <div class="xt-block">${xtSec(A('3d/star.png'), '评价')}<div class="xt-card xt-rating"><b>${d.rating}</b><div><div class="stars">${stars}</div><span>${d.comments} 条来自真实玩家</span></div></div></div>`;
+      const caps = `<div class="xt-caps"><div class="xt-caprow"><span>方式</span><div><span class="xt-chip">${esc(d.methodStr)}</span><button class="xt-chip act"${attr({ sheet: 'preview' })}>节点预览${I('xcx-arrowr', 12)}</button></div></div><div class="xt-caprow"><span>来源</span><div><span class="xt-chip">${esc(publisher)}</span></div></div></div><div style="height:44px"></div>`;
+      const notice = `<div class="xt-block" style="padding-bottom:0"><div class="xt-notice"><b>这是玩法模板，不能直接开团</b><p>${mine ? (canEdit ? '这是你的玩法模板，可以继续编辑；玩家要在活动发布后才能玩到。' : '此个人模板仅供查看，请到模板广场的“游戏”中选用玩法；保存为自己的副本后可查看完整配置。') : '「应用」会把这个玩法复制成你自己的玩法模板；玩家要在活动发布后才能玩到。'}</p></div></div>`;
+      const report = canEdit ? '' : `<button class="xt-report" data-sheet="report">举报</button>`;
+      return `<div class="xt-bg"><img src="${g.cover}" alt=""></div>${xtNav(true)}
+        <div class="xt">
+          <div class="xt-head"><div class="xt-cover"><img src="${g.cover}" alt="${esc(g.title)} 的封面"></div>
+            <div class="xt-meta"><div class="xt-title">${esc(g.title)}</div><div class="xt-sub">${esc(publisher)}</div>${official ? '<span class="xt-badge">官方</span>' : ''}</div></div>
+          <div class="xt-cta">${primary}<button class="xt-share" data-sheet="share" aria-label="分享玩法">${I('xcx-share', 20)}</button></div>
+          ${xtTabs(tabSel, 'tplx')}
           ${P.ui.pane('tplx', 0, details, tabSel)}${P.ui.pane('tplx', 1, caps, tabSel)}
-          ${notice}${report}<div class="topic-template-xb-pad"></div>
+          ${notice}${report}<div class="xt-pad"></div>
         </div>`;
     },
     bind: (root, ctx) => {
       if (['loading', 'error', 'missing-param'].includes(ctx.state)) return;
-      bindScrollChrome(root, 240);
       root.addEventListener('click', (e) => {
         const t = e.target.closest('[data-ttact]'); if (!t) return;
         const a = t.dataset.ttact;
-        if (a === 'viewer') LIVE.tpl.viewer = { img: t.dataset.img, cap: t.dataset.cap };
-        else if (a === 'desc') { LIVE.tpl.desc = !LIVE.tpl.desc; root.querySelector('[data-tt-desc]').classList.toggle('topic-template-xb-clamp', !LIVE.tpl.desc); t.textContent = LIVE.tpl.desc ? '收起' : '更多'; }
-        else if (a === 'rule') { LIVE.tpl.rule = !LIVE.tpl.rule; t.previousElementSibling.classList.toggle('clamp', !LIVE.tpl.rule); t.textContent = LIVE.tpl.rule ? '收起' : '更多'; }
-        else if (a === 'cap') { const k = t.dataset.k; LIVE.tpl.cap[k] = !LIVE.tpl.cap[k]; t.previousElementSibling.classList.toggle('clamp', !LIVE.tpl.cap[k]); t.textContent = LIVE.tpl.cap[k] ? '收起' : '展开'; }
+        if (a === 'desc') { LIVE.tpl.desc = !LIVE.tpl.desc; root.querySelector('[data-tt-desc]').classList.toggle('clamp', !LIVE.tpl.desc); t.textContent = LIVE.tpl.desc ? '收起' : '更多'; }
+        else if (a === 'rule') { LIVE.tpl.rule = !LIVE.tpl.rule; root.querySelector('[data-tt-rule]').classList.toggle('clamp', !LIVE.tpl.rule); t.textContent = LIVE.tpl.rule ? '收起' : '更多'; }
       });
     },
   });
 
   /* ================================================================== 主题模板预览 (fan card stack) */
+  xcss('xcx-tp', `
+    .screen[data-page="topic-preview"] .topic-template-tp-stk{height:264px}
+    .screen[data-page="topic-preview"] .topic-template-tp-kc{top:46px;width:164px;height:164px;margin-left:-82px;border-radius:16px}
+    .screen[data-page="topic-preview"] .topic-template-tp-fc,.screen[data-page="topic-preview"] .topic-template-tp-bk{border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+    .screen[data-page="topic-preview"] .topic-template-tp-bk{padding:13px 13px 11px}
+    .screen[data-page="topic-preview"] .topic-template-tp-bk b{font:700 11.5px/1.3 var(--sys)}
+    .screen[data-page="topic-preview"] .topic-template-tp-bk ol{margin-top:10px;gap:7px}
+    .screen[data-page="topic-preview"] .topic-template-tp-bk li{font-size:10px;line-height:1.35;gap:7px}
+    .screen[data-page="topic-preview"] .topic-template-tp-bk small{font-size:9.5px}
+    .screen[data-page="topic-preview"] .topic-template-tp-bk small img{width:10px;height:10px}
+    .screen[data-page="topic-preview"] .topic-template-tp-title{margin-top:8px;padding:0 20px;font:800 26px/1.15 var(--sys)}
+    .screen[data-page="topic-preview"] .topic-template-tp-ck{margin-top:16px;padding:0 20px;gap:10px}
+    .screen[data-page="topic-preview"] .topic-template-tp-ck li{gap:9px;font-size:15px}
+    .screen[data-page="topic-preview"] .topic-template-tp-ck img{width:16px;height:16px;flex:none}
+    .screen[data-page="topic-preview"] .topic-template-tp-intro{margin-top:18px;padding:0 20px;gap:10px}
+    .screen[data-page="topic-preview"] .topic-template-tp-intro p{font-size:13.5px;line-height:1.7;color:rgba(255,255,255,.72)}
+    .screen[data-page="topic-preview"] .topic-template-tp-intro>div{display:flex;flex-direction:column;gap:3px}
+    .screen[data-page="topic-preview"] .topic-template-tp-intro b{font:700 14px var(--sys)}
+    .screen[data-page="topic-preview"] .topic-template-tp-intro span{font-size:12.5px;line-height:1.6;color:rgba(255,255,255,.6)}
+    .screen[data-page="topic-preview"] .topic-template-tp{padding-bottom:150px;min-height:100%;box-sizing:border-box}
+    .screen[data-page="topic-preview"] .topic-template-tp-cta{position:sticky;bottom:0;margin:0;padding:40px 16px calc(28px + env(safe-area-inset-bottom))}
+    .xtp-btn{margin:0!important;height:48px;border:0;border-radius:999px;background:#F8F8F8;color:#0A0A0A;font:700 15px var(--sys);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,opacity .15s}
+    .xtp-btn:active{opacity:.92;transform:scale(.97)}
+    .xtp-btn.pri{flex:1}
+    .xtp-btn.sec{flex:none;padding:0 22px;background:rgba(255,255,255,.12);color:#F8F8F8}
+    .xtp-state{padding:120px 16px 0}
+  `);
   const CROP = [[50, 50, 1], [18, 40, 1.7], [82, 35, 1.8], [30, 75, 1.9], [70, 70, 1.7], [45, 20, 2], [60, 55, 2.2], [25, 25, 1.9]];
-  const FAN_X = [0, 66, 116, 150];
+  const FAN_X = [0, 62, 108, 140];
   const FAN_R = [0, 6, 11, 15];
   function deckOf(t) {
     const nodes = chaptersOf(t).reduce((a, c) => a.concat(c.nodes), []);
@@ -568,7 +681,7 @@
       const a = Math.min(Math.abs(o), 3); const sg = Math.sign(o);
       let tf, z, op, fil = '';
       if (s.flip && !a) { tf = 'scale(1.25)'; z = 40; op = 1; }
-      else if (s.flip) { tf = `translateX(${sg * 132}px) translateY(8px) rotate(${sg * 8}deg) scale(.9)`; z = 10 - a; op = a === 1 ? 1 : 0; fil = 'brightness(.7)'; }
+      else if (s.flip) { tf = `translateX(${sg * 124}px) translateY(8px) rotate(${sg * 8}deg) scale(.9)`; z = 10 - a; op = a === 1 ? 1 : 0; fil = 'brightness(.7)'; }
       else { tf = `translateX(${sg * FAN_X[a]}px) translateY(${a * 6}px) rotate(${sg * FAN_R[a]}deg) scale(${1 - a * 0.07})`; z = 10 - a; op = a > 2 ? 0 : 1; fil = a ? `brightness(${1 - a * 0.22})` : ''; }
       el.style.transform = tf; el.style.zIndex = z; el.style.opacity = op; el.style.filter = fil;
       el.style.transitionDelay = root.dataset.settled ? '' : (Math.abs(o) * 0.09 + 0.05).toFixed(2) + 's';
@@ -583,9 +696,9 @@
     refs: { normal: 'B76-topic-preview-normal' },
     nav: { clear: true, title: '' },
     render: ({ state, params }) => {
-      if (state === 'loading') return `<div style="padding:24px 16px">${P.ui.skeleton('detail')}</div>`;
-      if (state === 'error') return P.ui.empty({ icon: 'warn', title: '主题模板加载失败', action: { label: '重试', on: { busy: '', 'busy-then': { state: 'normal' } } } });
-      if (state === 'missing-param') return notFound('链接已失效');
+      if (state === 'loading') return `<div class="xtp-state" style="padding-left:0;padding-right:0">${xtSk().replace(xtNav(false), '')}</div>`;
+      if (state === 'error') return `<div class="xtp-state">${xtEmpty({ sm: true, glyph: 'warn', title: '主题模板加载失败', cta: '重试', on: xtRetry })}</div>`;
+      if (state === 'missing-param') return `<div class="xtp-state">${xtEmpty({ sm: true, glyph: 'xcx-info', title: '链接已失效', cta: '返回', on: { back: '' } })}</div>`;
       const t = findTopicAny(params.id);
       if (LIVE.prev.id !== t.id) Object.assign(LIVE.prev, { id: t.id, sel: 0, flip: false });
       const deck = deckOf(t);
@@ -595,20 +708,19 @@
         const cr = CROP[i % CROP.length];
         return `<div class="topic-template-tp-kc" data-ttact="card" data-i="${i}" data-name="${esc(c.cover ? t.title : c.title)}" role="button" tabindex="0"><div class="topic-template-tp-kin">
           <div class="topic-template-tp-fc"><img src="${t.cover}" alt="" style="transform:scale(${cr[2]});transform-origin:${cr[0]}% ${cr[1]}%"></div>
-          <div class="topic-template-tp-bk"><b>${esc(c.title)}</b><ol>${c.steps.map((s, si) => `<li><em>${s === '…' ? '' : si + 1}</em><span>${esc(s)}</span></li>`).join('')}</ol>${c.foot ? `<small>${I('clock', 11)}${esc(c.foot)}</small>` : ''}</div></div></div>`;
+          <div class="topic-template-tp-bk"><b>${esc(c.title)}</b><ol>${c.steps.map((s, si) => `<li><em>${s === '…' ? '' : si + 1}</em><span>${esc(s)}</span></li>`).join('')}</ol>${c.foot ? `<small><img src="${X('clock.svg')}" alt="">${esc(c.foot)}</small>` : ''}</div></div></div>`;
       };
       return `<div class="topic-template-tp" style="--glow:${t.glow};margin-top:-106px;padding-top:106px">
         <div class="topic-template-tp-glow" aria-hidden="true"></div>
         <div class="topic-template-tp-stk${reduced() ? '' : ' pre'}" data-ttact="stack">${deck.map(card).join('')}</div>
-        <div class="topic-template-tp-hint">左右滑动切换 · 点最前面那张翻面</div>
         <div class="topic-template-tp-info">
           <b class="topic-template-tp-title topic-template-tp-rise" style="animation-delay:.25s">${esc(t.title)}</b>
-          <ul class="topic-template-tp-ck">${checks.map((c, i) => `<li class="topic-template-tp-rise" style="animation-delay:${(0.35 + i * 0.08).toFixed(2)}s">${I('check', 17)}<span>${esc(c)}</span></li>`).join('')}</ul>
-          <div class="topic-template-tp-intro"><p>${esc(t.sub)}。跟着线索走完 ${chs.length} 章，每一站都有一个小玩法等你完成；走到最后，就能拼出这座城市藏起来的答案。</p>${chs.map((c) => `<div><b>${esc(c.title)}</b><span>${esc(c.story)}</span></div>`).join('')}</div>
+          <ul class="topic-template-tp-ck">${checks.map((c, i) => `<li class="topic-template-tp-rise" style="animation-delay:${(0.35 + i * 0.08).toFixed(2)}s"><img src="${X('check.svg')}" alt=""><span>${esc(c)}</span></li>`).join('')}</ul>
+          <div class="topic-template-tp-intro"><p>${esc(t.sub)}</p>${chs.map((c) => `<div><b>${esc(c.title)}</b><span>${esc(c.story)}</span></div>`).join('')}</div>
         </div>
         <div class="topic-template-tp-cta"><i aria-hidden="true"></i><div>
-          <button class="btn secondary topic-template-tp-rise" style="animation-delay:.6s" data-push="topic-template-detail" data-params='${JSON.stringify({ id: t.id })}'>查看详情</button>
-          <button class="btn primary topic-template-tp-rise" style="animation-delay:.6s" data-busy data-busy-then='${JSON.stringify({ push: 'publish-topic', params: { fromTemplate: t.id } })}'>用这个模板</button>
+          <button class="xtp-btn sec topic-template-tp-rise" style="animation-delay:.6s" data-push="topic-template-detail" data-params='${JSON.stringify({ id: t.id })}'>查看详情</button>
+          <button class="xtp-btn pri topic-template-tp-rise" style="animation-delay:.6s" data-busy data-busy-then='${JSON.stringify({ push: 'publish-topic', params: { fromTemplate: t.id } })}'>用这个模板</button>
         </div></div>
       </div>`;
     },
@@ -644,48 +756,45 @@
     nav: false,
     sheets: { viewer: sheetViewer },
     render: ({ state, params }) => {
-      if (state === 'loading') return plainNav('') + skel();
-      if (state === 'error') return plainNav('') + loadErr('主题模板没能打开', '网络异常，主题模板加载失败。');
-      if (state === 'missing-param') return plainNav('') + notFound('链接已失效');
+      if (state === 'loading') return xtSk();
+      if (state === 'error') return `<div class="xt-state">${xtNav(false)}${xtEmpty({ title: '主题模板没能打开', sub: '网络异常，主题模板加载失败。', cta: '重试', on: xtRetry })}</div>`;
+      if (state === 'missing-param') return `<div class="xt-state">${xtNav(false)}${xtEmpty({ glyph: 'xcx-info', title: '链接已失效', cta: '返回', on: { back: '' } })}</div>`;
       const t = findTopicAny(params.id);
       const chs = chaptersOf(t);
       const free = t.productType !== 1;
       let no = 0;
-      const groups = chs.map((c, ci) => ({ no: ci + 1, name: c.title, stops: c.nodes.map((n, ni) => { no += 1; const g = tplByTitle(n.game); return { no, name: n.name, game: n.game, g, doText: TEASERS[(no - 1) % TEASERS.length], dur: '约 ' + n.mins + ' 分钟' }; }) }));
+      const groups = chs.map((c, ci) => ({ no: ci + 1, name: c.title, stops: c.nodes.map((n) => { no += 1; const g = tplByTitle(n.game); return { no, name: n.name, game: n.game, g, doText: TEASERS[(no - 1) % TEASERS.length], dur: '约 ' + n.mins + ' 分钟' }; }) }));
       const stops = groups.reduce((a, gr) => a.concat(gr.stops), []);
       const total = fmtMin(t.mins);
-      const opening = P.lang && P.lang() === 'en' ? `A theme template you can copy whole: ${chs.length} chapters of story and ${stops.length} stops, each with a ready-made mini game. After copying, swap any stop's place or game, and the story re-threads itself along your route.\nChapter one starts at an old door — the year carved on its plaque is the first number of the whole trail.` : `${t.sub}。这是一份可以整包复制的主题模板：${chs.length} 章剧情、${stops.length} 个节点，每个节点挂一个现成的小玩法。复制后你可以换掉任何一站的地点和玩法，剧情会跟着你的路线重新串起来。\n第一章从一扇老门开始——门牌上刻着建成的年份，那是整条线索的第一个数字。`;
-      const sec = (img, title) => `<div class="topic-template-xb-st">${img ? `<img src="${img}" alt="" aria-hidden="true">` : `<span style="color:#FFD60A">${I('star', 19)}</span>`}<span>${title}</span></div>`;
-      const stat = (v, l) => `<div class="topic-template-xb-stat"><b>${esc(v)}</b><span>${l}</span></div>`;
+      const opening = t.sub;
+      const tabSel = params.tab === 'capabilities' ? 1 : 0;
       const details = `
-        <div class="topic-template-xb-block lead">${sec(A('3d/book.png'), '剧情')}
-          <div class="topic-template-xb-body${LIVE.td.opening ? '' : ' topic-template-xb-clamp'}" data-tt-open>${esc(opening)}</div><button class="topic-template-xb-more" data-ttact="opening">${LIVE.td.opening ? '收起' : '展开'}</button>
-          ${chs.map((c, i) => `<div class="topic-template-td-ch"><i>${i + 1}</i><div><b>${esc(c.title)}</b><span>${esc(c.story)}</span></div></div>`).join('')}
+        <div class="xt-block lead">${xtSec(A('3d/book.png'), '剧情')}
+          <div class="xt-body soft${LIVE.td.opening ? '' : ' clamp4'}" data-tt-open>${esc(opening)}</div>
+          ${chs.map((c, i) => `<div class="xt-ch"><i class="xt-mark">${i + 1}</i><div><b>${esc(c.title)}</b><span>${esc(c.story)}</span></div></div>`).join('')}
         </div>
-        ${free ? '' : `<div class="topic-template-xb-stats">${stat(String(chs.length), '章节')}${stat(String(stops.length), '节点')}${stat(total, '总时长')}</div>`}
-        <div class="topic-template-xb-block">${sec(A('cat/travel.png'), '节点')}<div class="topic-template-xb-nodes">${stops.map((s) => `<div class="topic-template-xb-node" data-ttact="viewer" data-img="${s.g.cover}" data-cap="${esc(s.name + ' · ' + s.game)}" data-sheet="viewer" role="button" aria-label="查看大图"><img src="${s.g.cover}" alt="" loading="lazy"><b>${esc(s.name)}</b><small>${esc(s.doText)}</small></div>`).join('')}</div></div>
-        <div class="topic-template-xb-block">${sec('', '通关勋章')}<div class="topic-template-xb-quote" data-push="badges" role="button"><img src="${A('3d/star.png')}" alt="" style="object-fit:contain;background:var(--raised);padding:8px"><div><b>年轮收藏家</b><p>走完全部节点时点亮</p></div></div></div>`;
+        ${free ? '' : `<div class="xt-stats">${xtStat(String(chs.length), '章节')}${xtStat(String(stops.length), '节点')}${xtStat(total, '总时长')}</div>`}
+        <div class="xt-block">${xtSec(X('explore.png'), '节点')}<div class="xt-nodes">${stops.map((s) => `<div class="xt-node" data-ttact="viewer" data-img="${s.g.cover}" data-cap="${esc(s.name)}" data-sheet="viewer" role="button" aria-label="查看大图"><img src="${s.g.cover}" alt="" loading="lazy"><b>${esc(s.name)}</b><small>${esc(s.doText)}</small></div>`).join('')}</div></div>
+        <div class="xt-block">${xtSec(I('xcx-star', 15), '通关勋章')}<div class="xt-card xt-quote"><img class="medal" src="${A('3d/star.png')}" alt=""><div><b>年轮收藏家</b><p>走完全部节点时点亮</p></div></div></div>`;
       const summary = [['模式', free ? '自由探索' : '城市定向'], free ? ['时间', '可以跨天'] : null, ['章节', String(chs.length)], ['站点', String(stops.length)], ['玩法', String(new Set(stops.map((s) => s.game)).size)], ['总时长', total]].filter(Boolean);
-      const caps = `<div class="topic-template-xb-stats wrap">${summary.map(([l, v]) => stat(v, l)).join('')}</div>
-        ${groups.map((gr) => `<div class="topic-template-td-grp"><h5><i>${gr.no}</i>${esc(gr.name)}</h5>${gr.stops.map((s) => `<div class="topic-template-td-stop"><i>${s.no}</i><div><b>${esc(s.name)}</b><button class="topic-template-td-pill" data-push="template-detail" data-params='${JSON.stringify({ id: s.g.id })}'><img src="${s.g.cover}" alt="">${esc(s.game)}${I('chev', 11)}</button><p>${esc(s.doText)}</p><span class="topic-template-td-dur">${I('clock', 12)}${esc(s.dur)}</span></div></div>`).join('')}</div>`).join('')}
-        <div class="topic-template-xb-block"><div class="topic-template-xb-st"><span>采用条件</span></div><div class="topic-template-xb-kv">${[['地点', '需要到现场 · ' + stops.length + ' 个地点'], ['运营资料', '需预约 · 主持约 20 分钟'], ['验证', '待补充'], ['端侧', '待核实'], ['语言', '简体中文'], ['许可', '许可信息未提供'], ['版本', '第 3 版']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></div>`;
-      return `<div class="topic-template-xb-bg"><img src="${t.cover}" alt=""></div>${xbNav({ cover: t.cover, title: t.title, right: navBtn('ellipsis', '更多', { asheet: { items: [{ t: '分享主题模板', sheet: 'share' }, { t: '复制链接', toast: '链接已复制' }, { t: '举报', destructive: true, dialog: { title: '举报内容', msg: '确认举报这条内容？举报后将提交平台审核。', ok: '举报', danger: true, then: { toast: '已提交举报' } } }] } }) })}
-        <div class="topic-template-xb">
-          <div class="topic-template-xb-head"><div class="topic-template-xb-cover" data-ttact="viewer" data-img="${t.cover}" data-cap="${esc(t.title)}" data-sheet="viewer" role="button" aria-label="查看封面"><img src="${t.cover}" alt="${esc(t.title)} 的封面"></div>
-            <div class="topic-template-xb-meta"><div class="topic-template-xb-title">${esc(t.title)}</div><button class="topic-template-xb-sub" data-push="template-shelf">${esc(t.author || '创作者')}</button>${t.official ? '<span class="topic-template-xb-badge">官方</span>' : ''}</div></div>
-          <div class="topic-template-xb-cta"><button class="tt-fill" data-busy data-busy-then='${JSON.stringify({ push: 'publish-topic', params: { fromTemplate: t.id } })}'>用这个模板</button><button class="topic-template-xb-share" data-sheet="share" aria-label="分享主题模板">${I('share', 21)}</button></div>
-          <div class="topic-template-xb-tabs">${tt.tabs(['详情', '能力'], params.tab === 'capabilities' ? 1 : 0, 'tdx')}</div>
-          ${P.ui.pane('tdx', 0, details, params.tab === 'capabilities' ? 1 : 0)}${P.ui.pane('tdx', 1, caps, params.tab === 'capabilities' ? 1 : 0)}
-          <div class="topic-template-xb-pad"></div>
+      const caps = `<div class="xt-stats wrap">${summary.map(([l, v]) => xtStat(v, l)).join('')}</div>
+        ${groups.map((gr) => `<div class="xt-grp"><h5><i>${gr.no}</i><span>${esc(gr.name)}</span></h5>${gr.stops.map((s) => `<div class="xt-stop"><i>${s.no}</i><div><b>${esc(s.name)}</b><span class="xt-pill"><img src="${s.g.cover}" alt="" aria-hidden="true"><span>${esc(s.game)}</span></span><p>${esc(s.doText)}</p><span class="xt-dur">${I('xcx-clock', 11)}${esc(s.dur)}</span></div></div>`).join('')}</div>`).join('')}
+        <div class="xt-block" style="padding-top:8px">${xtSec('<svg width="0" height="0"></svg>', '采用条件')}<div class="xt-kv cond">${[['地点', '需要到现场 · ' + stops.length + ' 个地点'], ['运营资料', '需预约 · 主持约 20 分钟'], ['验证', '待补充'], ['端侧', '待核实'], ['语言', '简体中文'], ['许可', '许可信息未提供'], ['版本', '第 3 版']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></div>`;
+      return `<div class="xt-bg"><img src="${t.cover}" alt=""></div>${xtNav(true)}
+        <div class="xt">
+          <div class="xt-head top"><div class="xt-cover"><img src="${t.cover}" alt="${esc(t.title)} 的封面"></div>
+            <div class="xt-meta"><div class="xt-title">${esc(t.title)}</div><div class="xt-sub">${esc(t.author || '创作者')}</div>${t.official ? '<span class="xt-badge">官方</span>' : ''}</div></div>
+          <div class="xt-cta"><button class="xt-btn" data-busy data-busy-then='${JSON.stringify({ push: 'publish-topic', params: { fromTemplate: t.id } })}'>用这个模板</button><button class="xt-share" data-sheet="share" aria-label="分享主题模板">${I('xcx-share', 20)}</button></div>
+          ${xtTabs(tabSel, 'tdx')}
+          ${P.ui.pane('tdx', 0, details, tabSel)}${P.ui.pane('tdx', 1, caps, tabSel)}
+          <div class="xt-pad"></div>
         </div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state !== 'normal') return;
-      bindScrollChrome(root, 240);
       root.addEventListener('click', (e) => {
         const t = e.target.closest('[data-ttact]'); if (!t) return;
         if (t.dataset.ttact === 'viewer') LIVE.tpl.viewer = { img: t.dataset.img, cap: t.dataset.cap };
-        else if (t.dataset.ttact === 'opening') { LIVE.td.opening = !LIVE.td.opening; root.querySelector('[data-tt-open]').classList.toggle('topic-template-xb-clamp', !LIVE.td.opening); t.textContent = LIVE.td.opening ? '收起' : '展开'; }
       });
     },
   });

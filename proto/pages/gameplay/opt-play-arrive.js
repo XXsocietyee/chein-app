@@ -125,7 +125,7 @@
         'weak-gps': `<button class="btn primary" data-push="play-scan">扫码到达</button><button class="btn secondary" data-busy data-busy-then='{"state":"in-range"}'>重新定位</button>`,
         guard: `<button class="btn primary" data-push="play-scan">现场扫码</button><button class="btn secondary" data-state="appeal">申诉</button>`,
         appeal: `<button class="btn primary" data-sheet="opAppeal">填写申诉</button><button class="btn secondary" data-back>先不申诉</button>`,
-        'appeal-sent': `<button class="btn primary" data-push="play-session" data-pstate="leg">继续下一站</button>`,
+        'appeal-sent': `<button class="btn primary" data-push="play-session">继续下一站</button>`,
         pending: `<button class="btn secondary" data-back>稍后再看</button>`,
         passed: `<button class="btn primary" data-push="play-session" data-pstate="story">看故事</button>`,
       }[state];
@@ -191,7 +191,8 @@
   OP.wrapSheet = (pageId, name, extra) => { const d = P.pages[pageId]; if (!d || !d.sheets || !d.sheets[name]) return; const orig = d.sheets[name]; d.sheets[name] = (c) => { const r = orig(c); return (typeof r === 'string' ? r : r.html) + extra(c); }; };
   const start = P.start;
   P.start = function () {
-    OP.wrapSheet('play-session', 'tools', () => `<div style="height:12px"></div><div class="group-title">到达与核验</div>${ui.group([
+    // owner 12-17: play-session's 游玩工具 lists only the mini-program rows, so this group is no longer appended there
+    if (0) OP.wrapSheet('play-session', 'tools', () => `<div style="height:12px"></div><div class="group-title">到达与核验</div>${ui.group([
       { icon: 'pin', title: '到达核验', sub: '距离、精度、申诉', on: { push: 'play-arrive', pstate: 'approaching' } },
       { icon: 'qr', title: '扫码到达', sub: '定位不准时用现场的码', on: { push: 'play-scan' } },
       { icon: 'camera', title: '拍照证明', sub: '拍照 + 参考分', on: { push: 'play-proof', pstate: 'consent' } },

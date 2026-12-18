@@ -155,7 +155,8 @@
   const start0 = P.start;
   P.start = function () {
     if (/[?&]sealdemo\b/.test(location.search)) setTimeout(() => P.seal({ glyph: '定', title: '到站，盖印', sub: '外滩夜行计划 · 第 3 站', label: '城瘾' }), 1600);
-    ['play-session', 'poi-challenge', 'xmas-hunt', 'monopoly', 'city-stamp', 'roam-session', 'poi-detail', 'roam-map', 'orienteering'].forEach(wrap);
+    // play-session / poi-challenge follow the mini-program (owner 12-17): no hold-to-seal ceremony on their buttons
+    ['xmas-hunt', 'monopoly', 'city-stamp', 'roam-session', 'poi-detail', 'roam-map', 'orienteering'].forEach(wrap);
     return start0.apply(this, arguments);
   };
 })(window.Proto);

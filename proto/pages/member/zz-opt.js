@@ -71,8 +71,6 @@
 .om-empty{margin:0 16px 14px;padding:18px;border-radius:22px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:8px}
 .om-empty b{font:700 17px var(--sysd)}.om-empty p{margin:0;color:var(--ink2);font-size:13px;line-height:1.45}
 .om-empty .btn{margin-top:6px}
-/* profile-edit: 更换背景 as a full-width row (AUDIT-2 P2 #16) */
-.member-bgbtn{display:flex!important;width:calc(100% - 32px);margin:14px 16px 0;min-height:44px;justify-content:center;border-radius:12px!important;font-size:15px!important;padding:0 14px!important}
 `;
   document.head.appendChild(css);
 
