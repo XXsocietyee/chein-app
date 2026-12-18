@@ -32,7 +32,7 @@ class SignInWithAppleFlowContract(unittest.TestCase):
         self.assertRegex(base, r"(?m)^QUESTIFY_API_BASE_URL =\s*$")
         self.assertRegex(base, r"(?m)^QUESTIFY_SESSION_REALM =\s*$")
         self.assertIn("MARKETING_VERSION = 1.0.0\n", base)
-        self.assertIn("CURRENT_PROJECT_VERSION = 2\n", base)
+        self.assertIn("CURRENT_PROJECT_VERSION = 3\n", base)
         self.assertIn("PRODUCT_BUNDLE_IDENTIFIER = invalid.example.questify.ios\n", base)
         self.assertNotIn("chengyinhub.com", base)
         self.assertNotIn("DEVELOPMENT_TEAM", base)

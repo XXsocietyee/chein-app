@@ -93,7 +93,7 @@ class CB36OfflineContract(unittest.TestCase):
         self.assertIn('selfPlayPayment: Bool = false', runtime)
         config = (ROOT / 'Config/Base.xcconfig').read_text()
         self.assertIn('MARKETING_VERSION = 1.0.0\n', config)
-        self.assertIn('CURRENT_PROJECT_VERSION = 2\n', config)
+        self.assertIn('CURRENT_PROJECT_VERSION = 3\n', config)
         self.assertIn('QUESTIFY_API_BASE_URL =\n', config)
         self.assertIn('QUESTIFY_SESSION_REALM =\n', config)
         session = (ROOT / 'App/AppSession.swift').read_text()
