@@ -9,6 +9,8 @@
     'game-import': { kind: 'new', status: 'approved', date: '12-17', note: '导入游戏：表单 + 上传方式弹层' },
     'my-templates': { kind: 'new', status: 'approved', date: '12-17', note: '我的模板：我发布的 / 收藏 / 导入的' },
     // waiting for review
+    'sc-merchant-home': { kind: 'new', status: 'pending', date: '12-18', note: '收藏品 · 商家首页新增一行（按小程序 rv-aftercare-alert）：邀请做收藏品 / 待审核 / 未通过 / 上线后本周被找到 · 收藏者 / 已暂停' },
+    'sc-make': { kind: 'new', status: 'pending', date: '12-18', note: '收藏品 · 把招牌做成收藏品：介绍 → 物体扫描（LiDAR）或导入 USDZ/GLB → 名字、一句故事、稀有度、只在本店 → AR 预览 → 提交审核（IKEA 扫描流程 + Apple Store 放置物体）' },
     'station-reveal': { kind: 'new', status: 'pending', date: '12-18', note: '显形站 AR + 导入 3D 模型：不开 / 放在地上 / 认一张图；从「文件」或扫描 App 导入 GLB / USDZ，预览、审核状态、删除；导入说明为高弹层' },
     'ar-reveal': { kind: 'new', status: 'pending', date: '12-18', note: '玩家显形 AR：对准码 → 放在地上 / 认一张图 → 看不到时改成叠图（按小程序 ar-gate）' },
     'popup-rules': { kind: 'new', status: 'pending', date: '12-18', note: '弹层规范：六种弹层类型（HIG）+ 高弹层状态变体（发布方 / 玩法 / 状态 / 查看者）' },
