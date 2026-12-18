@@ -303,7 +303,7 @@ import QuestifyCore
                                       onSetPresence: presenceSwitch, onClearLocal: roamClearLocal,
                                       hidesPercentages: mistOn, mistRules: mistOn)
         }
-        .sheet(isPresented: $showingLocationPriming, onDismiss: {
+        .fullScreenCover(isPresented: $showingLocationPriming, onDismiss: {
             guard locationPrimingAllowed else { return }
             locationPrimingAllowed = false
             Task {
@@ -320,7 +320,7 @@ import QuestifyCore
                 locationPrimingAllowed = true
                 showingLocationPriming = false
             }, onSecondary: { showingLocationPriming = false })
-        }.cySheet(detents: [.large]) }
+        }.roleThemedPresentation() }
         .cySheet(isPresented: $confirmFinish) { finishConfirmSheet }
         .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.medium, .large]) }
         .sheet(item: $topicShop) { target in
