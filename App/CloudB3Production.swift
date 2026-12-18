@@ -110,7 +110,8 @@ extension AppSession: OrientScoreEntryProviding {
         return OrientScoreEntryProvider(service: service, token: { access.token }).orientScoreRoundsLoader(topicID: topicID, activityID: activityID)
     }
 
-    static func installSweepWriters(for session: AppSession) {
+    /// `/api/city/nodes/{id}/complete`, gated by role, market and the regional route table.
+    static func installChallengePOIWriter(for session: AppSession) {
         ChallengePOIWriterFactory.makeWriter = {
             ChallengePOIHTTPWriter(
                 configuration: { await MainActor.run { session.regionalConfiguration?.apiConfiguration } },
@@ -124,6 +125,10 @@ extension AppSession: OrientScoreEntryProviding {
                 } }
             )
         }
+    }
+
+    /// Host cancel (a refund) for 我的项目. Owned by the L17 lane: nothing installs it from the CheinUI root yet.
+    static func installMyProjectMutator(for session: AppSession) {
         MyProjectMutationFactory.makeMutator = {
             MyProjectHTTPMutator(
                 configuration: { await MainActor.run { session.regionalConfiguration?.apiConfiguration } },
@@ -205,47 +210,5 @@ extension AppSession: OrientScoreEntryProviding {
 
     private static func usable(_ value: (latitude: Double, longitude: Double)) -> Bool {
         value.latitude.isFinite && value.longitude.isFinite && !(value.latitude == 0 && value.longitude == 0)
-    }
-}
-
-struct CloudB3RootModifier: ViewModifier {
-    let session: AppSession
-    @State private var filingNumber: String?
-    @State private var reportUnread: Int?
-
-    init(session: AppSession) {
-        self.session = session
-        CloudB3SessionBridge.installSweepWriters(for: session)
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.playThemePresentationReader, CloudB3SessionBridge.facts(for: session))
-            .environment(\.playEmergencyLocationProvider, CloudB3SessionBridge.emergency(for: session))
-            .environment(\.imReviewAuditReader, CloudB3SessionBridge.reviewAudit(for: session))
-            .environment(\.imReportProgressUnread, reportUnread)
-            .environment(\.imReportProgressRefresh, { await refreshReportUnread() })
-            .environment(\.aigcFilingNumber, filingNumber)
-            .environment(\.squareRouteMap, CloudB3SessionBridge.routeMap(for: session))
-            .task(id: session.account?.id) {
-                let owner = session.account?.id
-                filingNumber = nil
-                reportUnread = nil
-                let filing = await CloudB3SessionBridge.filingNumber(session)
-                guard !Task.isCancelled, session.account?.id == owner else { return }
-                filingNumber = filing
-                let unread = await CloudB3SessionBridge.reportUnread(session)
-                guard !Task.isCancelled, session.account?.id == owner else { return }
-                reportUnread = unread
-            }
-    }
-
-    /// MP `subpackageB/pages/im/chat` `onShow` → `loadReportEntry`: re-read the 举报进度 unread count for the same account.
-    @MainActor private func refreshReportUnread() async {
-        let owner = session.account?.id
-        guard owner != nil else { return }
-        let unread = await CloudB3SessionBridge.reportUnread(session)
-        guard !Task.isCancelled, session.account?.id == owner else { return }
-        reportUnread = unread
     }
 }
