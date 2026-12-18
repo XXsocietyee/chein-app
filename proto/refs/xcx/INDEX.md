@@ -82,3 +82,69 @@ One row per file. `__sim` was rendered with `setData` and did not call the write
 | `subpackageTools-monthly-recap__error__sim.jpg` | `subpackageTools/monthly-recap/index` | error | setData status error | tools-monthly-recap |
 | `subpackageTools-monthly-recap__no-permission__sim.jpg` | `subpackageTools/monthly-recap/index` | no-permission | setData status no-permission | tools-monthly-recap |
 | `subpackageTools-monthly-recap__normal.jpg` | `subpackageTools/monthly-recap/index` | normal | navigateTo monthly-recap | tools-monthly-recap |
+| `club-apply__intro.jpg` | `pages/club/apply/index` | intro | navigateTo apply. 成为主理人 not tapped. Create redirects here because this account is not a club leader. | club-apply |
+| `club-badges__empty.jpg` | `pages/club/badges/index` | empty | navigateTo badges?clubId=990005. 还没有俱乐部勋章 | club-badges |
+| `club-badges__error__sim.jpg` | `pages/club/badges/index` | error | setData state error | club-badges |
+| `club-badges__loading__sim.jpg` | `pages/club/badges/index` | loading | setData state loading | club-badges |
+| `club-badges__missing-param__sim.jpg` | `pages/club/badges/index` | missing-param | setData state missing-param | club-badges |
+| `club-checkin-detail__loading__sim.jpg` | `pages/club/checkin-detail/index` | loading | setData state loading. Skeleton titled 核销详情 | club-checkin |
+| `club-checkin-detail__missing.jpg` | `pages/club/checkin-detail/index` | missing | navigateTo with no registrationId. 链接已失效 | club-checkin |
+| `club-customer-detail__missing.jpg` | `pages/club/customer-detail/index` | missing | navigateTo with no memberId. No customer id was on the list. 链接已失效 | club-customer-detail |
+| `club-customers__no-permission.jpg` | `pages/club/customers/index` | no-permission | navigateTo customers?clubId=990005. Access gate 「暂时不能查看」. Identical setData shells deleted. | club-customers |
+| `club-detail__admin__manage__sim.jpg` | `pages/club/detail/index` | admin manage | setData viewerIsAdmin, not owner, tab manage. 发布主题 not tapped. | club-detail |
+| `club-detail__loading__sim.jpg` | `pages/club/detail/index` | loading | setData detailLoaded false, welcome sheet closed | club-detail |
+| `club-detail__login__sim.jpg` | `pages/club/detail/index` | login | setData loginRequired. 登录后查看俱乐部. 登录 not tapped. | club-detail |
+| `club-detail__member.jpg` | `pages/club/detail/index` | member posts | detail?id=990005 (城市乐居人), closeWelcome, tab 帖文. 暂无帖文. 退出 not tapped. | club-detail |
+| `club-detail__member__events.jpg` | `pages/club/detail/index` | member events | switchTab 活动. 暂时俱乐部还没有活动 | club-detail |
+| `club-detail__member__overview.jpg` | `pages/club/detail/index` | member overview | switchTab 概览, welcome closed | club-detail |
+| `club-detail__member__overview__scroll1.jpg` | `pages/club/detail/index` | member overview scroll | pageScrollTo 640 on overview | club-detail |
+| `club-detail__notfound.jpg` | `pages/club/detail/index` | notfound | navigateTo detail?id=999999991. 俱乐部不存在. Stray 加入 float, not tapped. | club-detail |
+| `club-detail__notfound__sim.jpg` | `pages/club/detail/index` | notfound | setData notFound, welcome closed. 俱乐部没能打开. 返回 not tapped. | club-detail |
+| `club-detail__owner__events__sim.jpg` | `pages/club/detail/index` | owner events | setData isOwner, welcome closed, tab 活动. 发布主题 not tapped. | club-detail |
+| `club-detail__owner__manage__scroll1__sim.jpg` | `pages/club/detail/index` | owner manage scroll | pageScrollTo 560. 还没有项目, 自由探索期次, 邀约 rows. 发布主题 not tapped. | club-detail |
+| `club-detail__owner__manage__sim.jpg` | `pages/club/detail/index` | owner manage | setData isOwner, tab 管理. Stage card still 读取管理进度. 发布主题 not tapped. | club-detail |
+| `club-detail__owner__overview__sim.jpg` | `pages/club/detail/index` | owner overview | setData isOwner, welcome closed, tab 概览. Shows 邀请成员. | club-detail |
+| `club-detail__owner__settings__sim.jpg` | `pages/club/detail/index` | settings | setData settingsShow. Toggles not tapped (they POST public-visible). | club-detail |
+| `club-detail__owner__sim.jpg` | `pages/club/detail/index` | owner posts | setData isOwner, welcome closed, tab 帖文. Gear visible. 退出 not tapped. | club-detail |
+| `club-detail__visitor-pending__sim.jpg` | `pages/club/detail/index` | join pending | setData not joined, myJoinStatus 0. Float reads 等待主理人审核. Apply not tapped. | club-detail |
+| `club-detail__visitor__sim.jpg` | `pages/club/detail/index` | visitor | setData not joined, overview. 加入 float visible, not tapped. | club-detail |
+| `club-detail__welcome.jpg` | `pages/club/detail/index` | welcome | Member overview as it first opened, sheet 「欢迎加入「城市乐居人」」. 知道了 / 去看活动 not tapped. | club-detail |
+| `club-edit__denied.jpg` | `pages/club/edit/index` | denied | navigateTo edit?id=990005. 暂无编辑权限. Save not tapped. | club-edit |
+| `club-enroll__loading__sim.jpg` | `pages/club/enroll/index` | loading | setData permissionState loading | club-enroll |
+| `club-enroll__network-error__sim.jpg` | `pages/club/enroll/index` | network-error | setData permissionState network-error. 网络连接失败 / 重新检查. Real denied auto-back sheet painted as a blank frame and was deleted. | club-enroll |
+| `club-event-ops__error__sim.jpg` | `pages/club/event-ops/index` | error | setData state error | club-event-ops |
+| `club-event-ops__loading__sim.jpg` | `pages/club/event-ops/index` | loading | setData state loading | club-event-ops |
+| `club-event-ops__missing-param__sim.jpg` | `pages/club/event-ops/index` | missing-param | setData state missing-param | club-event-ops |
+| `club-event-ops__no-permission.jpg` | `pages/club/event-ops/index` | no-permission | navigateTo event-ops?clubId=990005. 当前身份不能运营活动 | club-event-ops |
+| `club-governance__appeal__ready.jpg` | `pages/club/governance/index` | appeal | navigateTo governance?appeal=1. 当前没有可申诉的封禁. Submit not tapped. | club-governance |
+| `club-governance__empty__sim.jpg` | `pages/club/governance/index` | empty | setData state empty | club-governance |
+| `club-governance__loading__sim.jpg` | `pages/club/governance/index` | loading | setData state loading | club-governance |
+| `club-governance__missing-param__sim.jpg` | `pages/club/governance/index` | missing-param | setData state missing-param | club-governance |
+| `club-governance__no-permission.jpg` | `pages/club/governance/index` | no-permission | navigateTo governance?clubId=990005. Member cannot govern. | club-governance |
+| `club-governance__report__ready.jpg` | `pages/club/governance/index` | report | navigateTo governance report for the club. 填写事实并提交平台 not tapped. | club-governance |
+| `club-group-code__empty__sim.jpg` | `pages/club/group-code/index` | empty | setData state empty. issue() not called. | club-group-code |
+| `club-group-code__invalid.jpg` | `pages/club/group-code/index` | invalid | navigateTo with no activityId or topicId. 缺少路线或场次信息. 进入俱乐部管理 not tapped. | club-group-code |
+| `club-group-code__loading__sim.jpg` | `pages/club/group-code/index` | loading | setData state loading. issue() not called. | club-group-code |
+| `club-group-code__no-permission__sim.jpg` | `pages/club/group-code/index` | no-permission | setData state no-permission. issue() not called. | club-group-code |
+| `club-group-code__selecting__sim.jpg` | `pages/club/group-code/index` | selecting | setData selecting with a fake option. onSelectActivity not called, so no QR was issued. | club-group-code |
+| `club-join-requests__no-permission.jpg` | `pages/club/join-requests/index` | no-permission | navigateTo join-requests?clubId=990005. Same access gate as customers. Identical shells deleted. | club-join-requests |
+| `club-notify__error__sim.jpg` | `pages/club/notify/index` | error | setData state error | club-notify |
+| `club-notify__loading__sim.jpg` | `pages/club/notify/index` | loading | setData state loading | club-notify |
+| `club-notify__missing-param__sim.jpg` | `pages/club/notify/index` | missing-param | setData state missing-param | club-notify |
+| `club-notify__no-permission.jpg` | `pages/club/notify/index` | no-permission | navigateTo notify?clubId=990005. 当前身份不能发通知 | club-notify |
+| `club-payout-receiver__error.jpg` | `pages/club/payout-receiver/index` | error | navigateTo payout-receiver?clubId=990005. 个人收款加载失败. 重新加载 not tapped. Bind not called. | club-payout |
+| `club-payout-receiver__loading__sim.jpg` | `pages/club/payout-receiver/index` | loading | setData state loading | club-payout |
+| `club-payout-receiver__missing.jpg` | `pages/club/payout-receiver/index` | missing | navigateTo with no clubId. 没有找到这个俱乐部 | club-payout |
+| `club-roles__empty__sim.jpg` | `pages/club/roles/index` | empty | setData state empty. Assign not called. | club-roles |
+| `club-roles__error__sim.jpg` | `pages/club/roles/index` | error | setData state error | club-roles |
+| `club-roles__loading__sim.jpg` | `pages/club/roles/index` | loading | setData state loading. Skeleton titled 角色与权限 | club-roles |
+| `club-roles__missing__sim.jpg` | `pages/club/roles/index` | missing | setData state missing | club-roles |
+| `club-roles__no-permission.jpg` | `pages/club/roles/index` | no-permission | navigateTo roles?clubId=990005. 当前身份不能管理角色 | club-roles |
+| `club-settlement__empty__sim.jpg` | `pages/club/settlement/index` | empty | setData state empty | club-settlement |
+| `club-settlement__error.jpg` | `pages/club/settlement/index` | error | navigateTo settlement?clubId=990005. 结算数据暂不可用. Rows not tapped. | club-settlement |
+| `club-settlement__loading__sim.jpg` | `pages/club/settlement/index` | loading | setData state loading | club-settlement |
+| `club-settlement__mine__empty.jpg` | `pages/club/settlement/index` | mine empty | navigateTo settlement?mine=1. 没有本人的历史结算记录 | club-settlement |
+| `club-settlement__missing-param__sim.jpg` | `pages/club/settlement/index` | missing-param | setData state missing-param | club-settlement |
+| `club-topic-detail__missing.jpg` | `pages/club/topic-detail/index` | missing | navigateTo with no topic id. Member club had no topic. activityId not passed, so the director did not start. 链接已失效 | club-topic-detail |
+| `club-topic-story__missing.jpg` | `pages/club/topic-story/index` | missing | navigateTo with no topic id. 链接已失效 | club-topic-story |
+| `club-workbench__redirect.jpg` | `pages/club/detail/index` | redirect | workbench?id=990005 redirectTo detail overview. A member cannot stay on the manage tab. | club-workbench |
