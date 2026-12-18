@@ -57,19 +57,14 @@ env:
           id: "auth.signIn"
 - assertNotVisible:
     id: "auth.error"
-- runFlow:
-    when:
-      visible:
-        id: "nav.back"
-    commands:
-      - tapOn:
-          id: "nav.back"
+# A successful sign-in opens 主页. 我的票夹 is the home-tab hero row, not a row on 主页.
+- tapOn:
+    id: "tab.home"
 - scrollUntilVisible:
     element:
       id: "home.tickets"
     direction: DOWN
-    timeout: 25000
-    centerElement: true
+    timeout: 20000
 - assertVisible:
     id: "home.tickets"
 - assertNotVisible:
