@@ -272,8 +272,12 @@ final class L19Session: ObservableObject {
     @Published var liveStop: L19LiveStopRef?
     /// The station whose command is in flight; one command at a time.
     @Published var liveBusy: Int?
-    /// A live provider is registered (the signed-in app): no page may score locally.
+    /// A live provider is registered (the signed-in app).
     var liveRegistered: Bool { CheinData.resolve(L19GamesData.self) != nil }
+    /// A creator's 本地试玩 of a theme: no real play behind it, nothing reaches the server.
+    var themePreview: Bool { L19PlayScope.from(params: routeParams) == nil && routeParams["theme"] != nil }
+    /// Only previews score on the phone; a real play's progress comes from the server.
+    var localScoring: Bool { !liveRegistered || themePreview }
     /// play-session shows the server-driven run instead of the embedded local game.
     var liveRun: Bool { livePlay?.availability == .active && !livePlayGated }
 
@@ -521,7 +525,7 @@ final class L19Session: ObservableObject {
     }
 
     func solveStop() {
-        guard !liveRegistered, let stop = currentStop, !doneStops.contains(stop.id) else {
+        guard localScoring, let stop = currentStop, !doneStops.contains(stop.id) else {
             shutSheets()
             show("normal")
             return
@@ -707,7 +711,7 @@ final class L19Session: ObservableObject {
 
     /// play-session with a live provider and a real `activityId` / `topicId`: read the play through the
     /// server-authoritative runtime and show the live run. Without a provider nothing changes (previews keep the
-    /// prototype game). With a provider and no scope, Release hides the local game: it scores on the phone.
+    /// prototype game). With a provider and no scope, Release hides the local game except a theme's 本地试玩.
     func loadLivePlay() async {
         guard pageID == "play-session", let data = CheinData.resolve(L19GamesData.self) else { return }
         guard let scope = L19PlayScope.from(params: routeParams) else {
@@ -715,8 +719,8 @@ final class L19Session: ObservableObject {
             #if DEBUG
             livePlayGated = false
             #else
-            livePlayGated = true
-            show("missing-param")
+            livePlayGated = !themePreview
+            if livePlayGated { show("missing-param") }
             #endif
             return
         }
@@ -927,7 +931,7 @@ final class L19Session: ObservableObject {
 
     /// Marks the stop the way the prototype does when a kit verdict lands, before 继续 closes the sheet.
     func recordKit(stopID: String, result: CheinCopy, points: Int, grantItem: Bool) {
-        guard !liveRegistered, !doneStops.contains(stopID) else { return }
+        guard localScoring, !doneStops.contains(stopID) else { return }
         doneStops.insert(stopID)
         solved.insert(stopID)
         self.points += points
