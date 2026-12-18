@@ -860,6 +860,39 @@ struct MemberDeepLinkDiscardModal: View {
 
 // MARK: - Native confirmation chrome (native r2)
 
+private struct MemberConfirmAlertBindingKey: EnvironmentKey {
+    static let defaultValue: Binding<Bool>? = nil
+}
+
+extension EnvironmentValues {
+    /// Set by `memberConfirmAlert`: a `MemberConfirmSheet` below draws as the system alert bound to it.
+    var memberConfirmAlertBinding: Binding<Bool>? {
+        get { self[MemberConfirmAlertBindingKey.self] }
+        set { self[MemberConfirmAlertBindingKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// A–F rule: a confirm is the system centred alert. Drop-in for `.cySheet(isPresented:onDismiss:)` around a
+    /// `Member…ConfirmSheet`: the content stays in the hierarchy (so it reads the locale), and its `MemberConfirmSheet`
+    /// renders as `.alert` instead of the sheet layout.
+    func memberConfirmAlert<Content: View>(
+        isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        let binding = Binding(get: { isPresented.wrappedValue }, set: { shown in
+            isPresented.wrappedValue = shown
+            if !shown { onDismiss?() }
+        })
+        return background {
+            if isPresented.wrappedValue {
+                content().environment(\.memberConfirmAlertBinding, binding)
+            }
+        }
+    }
+}
+
 /// Native replacement for `CYConfirmSheet` (same arguments): a system sheet with the title and message in an inset
 /// grouped list, consequences as SF Symbol labels, and the confirm / cancel pair as system buttons in the bottom bar.
 struct MemberConfirmSheet: View {
@@ -901,10 +934,32 @@ struct MemberConfirmSheet: View {
         self.onConfirm = onConfirm
     }
 
+    @Environment(\.memberConfirmAlertBinding) private var alertBinding
+
+    var body: some View {
+        if let alertBinding {
+            Color.clear.frame(width: 0, height: 0)
+                .alert(title, isPresented: alertBinding) {
+                    Button(confirmTitle, role: isDestructive ? .destructive : nil, action: onConfirm)
+                        .disabled(confirmDisabled)
+                        .memberOptionalIdentifier(confirmIdentifier)
+                    Button(role: .cancel) { onCancel?() } label: {
+                        if let cancelTitle { Text(verbatim: cancelTitle) } else { Text("action.cancel") }
+                    }
+                    .memberOptionalIdentifier(cancelIdentifier)
+                } message: {
+                    let lines = ([message] + consequences.map(\.text)).filter { !$0.isEmpty }
+                    if !lines.isEmpty { Text(verbatim: lines.joined(separator: "\n")) }
+                }
+        } else {
+            sheetBody
+        }
+    }
+
     /// Liquid Dark layered sheet (§7 tier 2, std-refs): left title + text2 message on the canvas, consequences in one
     /// dark grouped card (no dividers), and the confirm / cancel capsules pinned above the safe area. The canvas follows
-    /// the domain, so the merchant/editor hosts keep their light sheet.
-    var body: some View {
+    /// the domain, so the merchant/editor hosts keep their light sheet. Design fixtures still present this layout.
+    private var sheetBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
