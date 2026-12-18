@@ -399,7 +399,7 @@ import UIKit
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
-            .cySheet(item: $coverCropDraft) { draft in
+            .cyFullScreenCover(item: $coverCropDraft) { draft in
                 ScrollView {
                     TemplateImageCropView(
                         draft: draft,
@@ -414,8 +414,6 @@ import UIKit
                     .padding(.vertical, CYDS.Space.x4)
                 }
                 .background(CYDS.Tone.bg.ignoresSafeArea())
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
             }
     }
