@@ -13,7 +13,7 @@
     'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '俱乐部按身份区分：访客 / 成员 / 管理员 / 主理人（含各阶段）' },
     'published-coupons': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的优惠券（小程序有、原型缺）' },
     'official-inbox': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/activity/official-inbox/index' },
-    'official-mine': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的官方活动（小程序有、原型缺）' },
+    'official-mine': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/activity/official-mine/index' },
     'official-organizer': { kind: 'new', status: 'pending', date: '12-17', note: '主办控制台（小程序有、原型缺）' },
     'playkit-holder': { kind: 'new', status: 'pending', date: '12-17', note: '玩法组件承载页（小程序有、原型缺）' },
     'my-projects': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageA/pages/myproject/index' },

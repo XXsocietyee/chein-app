@@ -126,21 +126,26 @@
     states: ['normal', 'loading', 'error', 'no-permission', 'empty', 'refreshing', 'recover-error', 'stats'],
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('list');
-      if (state === 'no-permission') return ui.noPermission({ title: '没有官方发布权限', action: { label: '返回', on: { back: '' } } });
+      if (state === 'no-permission') return ui.empty({ icon: 'lock', title: '没有官方发布权限', action: { label: '返回', on: { back: '' } } });
       if (state === 'error') return ui.error({ title: '发布记录加载失败' });
       const events = state === 'empty' ? [] : EVENTS;
       const casts = state === 'empty' ? [] : CASTS;
       const ev = events.length
-        ? events.map((e) => `<div class="cell" data-push="official-detail" data-params='{"id":"${e.id}"}'><div class="tx"><b>${esc(e.title)}</b><span>${esc(e.city)}${e.category ? ' · ' + esc(e.category) : ''}</span></div><span class="val">${esc(e.st)}</span></div>${e.v2 ? `<button class="cell" data-push="official-organizer" data-params='{"id":"${e.id}"}'><div class="tx"><b>主办控制台 · 发布 / 暂停 / 恢复</b><span>${esc(e.title)}</span></div>${I('chev', 14)}</button>` : ''}`).join('')
-        : `<div style="padding:8px 0 16px">${ui.empty({ icon: 'calendar', title: '还没发过活动' })}</div>`;
+        ? events.map((e) => `<div class="xm-om-card" data-push="official-detail" data-params='{"id":"${e.id}"}' role="button" aria-label="查看${esc(e.title)}详情，${esc(e.st)}">
+            <div class="xm-om-row"><span class="xm-om-t">${esc(e.title)}</span><span class="xm-oi-status">${esc(e.st)}</span></div>
+            <span class="xm-om-sub">${esc(e.city)}${e.category ? ' · ' + esc(e.category) : ''}</span>
+            ${e.v2 ? `<button class="xm-om-link" data-push="official-organizer" data-params='{"id":"${e.id}"}' aria-label="打开${esc(e.title)}的主办控制台">主办控制台 · 发布 / 暂停 / 恢复</button>` : ''}</div>`).join('')
+        : ui.empty({ icon: 'calendar', title: '还没发过活动' });
       const bc = casts.length
-        ? casts.map((c, i) => `<div class="cell" data-om="stats" data-i="${i}"><div class="tx"><b>${esc(c.title)}</b><span>${esc(c.mode)} · 发给 ${esc(c.aud)} · ${esc(c.city)}</span></div><span class="val">${esc(c.st)}</span></div>
-          <div class="group-foot">${esc(state === 'stats' && i === 0 ? c.reach : c.reach)}</div>
-          ${c.recover ? `<div class="pad" style="padding-top:0"><button class="btn secondary" data-om="recover" data-i="${i}">安全恢复原投递</button>${state === 'recover-error' && i === 0 ? '<div class="banner err" style="margin-top:8px">这次恢复没有完成</div>' : ''}</div>` : ''}`).join('')
-        : `<div style="padding:8px 0 16px">${ui.empty({ icon: 'bell', title: '还没发过通知' })}</div>`;
-      return `${state === 'refreshing' ? '<div class="banner" style="margin:8px 16px">正在更新发布记录…</div>' : ''}
-        <div class="group-title">我发起的活动 · ${events.length}</div><div class="group">${ev}</div>
-        <div class="group-title">我发的通知 · ${casts.length}</div><div class="group">${bc}</div><div style="height:24px"></div>`;
+        ? casts.map((c, i) => `<div class="xm-om-card" data-om="stats" data-i="${i}" role="button" aria-label="查看${esc(c.title)}的触达与点击复盘">
+          <div class="xm-om-row"><span class="xm-om-t">${esc(c.title)}</span><span class="xm-oi-status">${esc(c.st)}</span></div>
+          <span class="xm-om-sub">${esc(c.mode)} · 发给 ${esc(c.aud)} · ${esc(c.city)}</span>
+          <div class="xm-om-stat" data-om-reach>${esc(c.reach)}</div>
+          ${c.recover ? `<button class="btn secondary" style="margin-top:8px" data-om="recover" data-i="${i}">安全恢复原投递</button>${state === 'recover-error' && i === 0 ? '<div class="banner err" style="margin-top:8px"><b>这次恢复没有完成</b></div>' : ''}` : ''}</div>`).join('')
+        : ui.empty({ icon: 'bell', title: '还没发过通知' });
+      return `<div class="xm-om">${state === 'refreshing' ? '<div class="xm-oi-sync" role="status">正在更新发布记录…</div>' : ''}
+        <div class="xm-om-sec">我发起的活动 · ${events.length}</div>${ev}
+        <div class="xm-om-sec">我发的通知 · ${casts.length}</div>${bc}<div style="height:32px"></div></div>`;
     },
     bind: (root) => {
       root.addEventListener('click', (e) => {
@@ -156,11 +161,10 @@
           return;
         }
         const c = CASTS[+b.dataset.i] || CASTS[0];
-        const foot = b.nextElementSibling;
-        if (foot && foot.classList.contains('group-foot')) {
+        const foot = b.querySelector('[data-om-reach]');
+        if (foot) {
           foot.textContent = '正在读取复盘…';
-          const line = c.id === 'b1' ? '站内触达 128 人 · 点击 40 人' : c.reach;
-          setTimeout(() => { if (foot.isConnected) foot.textContent = line; }, 600);
+          setTimeout(() => { if (foot.isConnected) foot.textContent = c.reach; }, 600);
         }
       });
     },
