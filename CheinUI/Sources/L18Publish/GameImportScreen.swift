@@ -1175,7 +1175,7 @@ private struct GameImportFittedSheet<Content: View>: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
-        .presentationDragIndicator(.hidden)
+        .presentationDragIndicator(.visible)
         .presentationCornerRadius(CheinRadius.sheet)
         .presentationBackground(CheinColor.ground)
     }
