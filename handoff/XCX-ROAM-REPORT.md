@@ -103,3 +103,46 @@ Normal and empty are the source new-player shell: score 0 积分, 总积分榜, 
 ## Review notes
 
 `proto/pages/core/00-review-status.js` lists each rebuilt page as `redesign` / `pending` / `12-17`, including `poi-detail` and `growth`.
+
+## Phase 2 — app adjustments to make after review
+
+Not applied. Phase 1 keeps the mini-program chrome so the restored pages can be reviewed as captured. The iOS project on `/Volumes/iOS_Dev_Drive` is not mounted; the app side below is the prototype nav bar and dock (`proto.js`: back chevron, collapsing large title, tabs 首页 / 漫游 / 俱乐部 / 帖文 / 模板 / 主页 / 频道). The mini-program side is `navigationStyle: custom` on every lane page, `cy-nav-bar` padding its right edge to the WeChat capsule (`menuButton`, about 96px), and a 5-item tab bar (首页 / 漫游 / 发布 / 俱乐部 / 我的).
+
+After review, the HTML changes are only these. Copy, cards, empty states, and uncaptured sample rows stay.
+
+### Bar and dock
+
+- **roam start / passport.** The page draws its own row: avatar, 漫游, 开始漫游 / 漫游护照. The avatar is placed on the capsule line (`chrome.actionTop`) and `goProfile` is `switchTab` to 我的. The prototype dock is already the app dock, and `stickDock` already hides it on the live map and the settle screen, which is where the mini-program hides `tabBar` (`screen` is `entry-map` or `intro` only). Change: drop the empty right gap that lines the avatar up with a capsule. Keep the avatar as a switch to 我的 (`data-tab="me"`). Keep the title and the segment in the page. Keep the dock on these two screens and off the map and the settle screen. Do not draw the 5-item WeChat bar.
+- **roam scene links.** A link into this tab has to `reLaunch`, because `navigateTo` cannot open a tab page. Change: select the roam tab and set the screen. Back from a page opened after that returns to the page that sent the link.
+- **roam settle share row.** The channels are 微信好友, 朋友圈, 小红书, 保存图片, 更多. 广场 stays off. Change: 微信好友 and 朋友圈 open the system share sheet (the existing 更多). 保存图片 stays.
+- **official-routes, official-route, roam-history, roam-record, my-teams, tools-goals, tools-monthly-recap, growth, p3-badge-wall, p3-stamp-album.** These already use the prototype nav bar plus the in-page large title (`cy-page-title` / `RJ.lt` / `.lt`). They do not draw a capsule. Leave that bar. The mini-program bar is back-only, with the title in the page and a capsule gutter on the right; the app bar already is the replacement, so no second title and no gutter get added.
+- **my-teams trailing buttons.** 加入码 and 地图 sit in the nav action slot, which the component shifts left of the capsule. Change: keep both as trailing nav buttons, flush to the trailing safe area. 加入码 still pushes the code entry. 地图 and 去地图找队伍 still push nearby. 我的 / 附近招募 stay an in-page segment.
+- **roam-nearby.** `cy-nav-bar` has `back` off. The real control is a glass pill on the capsule row (`capTop`, `capH`), and the filter row is `hudTop + 10` under the capsule. The prototype copies that with `nav: false` and `xcxn-back`. Change: keep the map full-bleed and the glass back, and pin the back to the leading safe area. Drop the empty bar. Sit the filter row under the status bar.
+- **city-stamp.** This page has no `cy-nav-bar`. Write and print use an in-page row (back, 今日城市签, a spacer the same width as the back). The camera is a cover with its own close. Change: keep it a full-screen cover with the dock off and the in-page row, because there is no system bar on this page. The spacer stays; it balances the back button. The camera close and 收下，出发 dismiss the cover.
+- **poi-detail.** The page draws no nav. Title and back belong to the scene sheet. The error state hides the prototype nav and draws 节点详情 plus a close. Change: that row is the sheet header, and the close dismisses the sheet. The share button on the uncaptured normal state moves into that header. The sample node 河边的那杯咖啡 stays until a successful shot exists.
+- **citynode-code.** The bar is only on 链接已失效 and the guest gate. The voucher’s exit is the card ✕, and the prototype back is already suppressed there. Change: missing and signed-out keep the native back and the 返回 button. The voucher keeps the ✕ and no chevron.
+
+### Back when the page is opened alone
+
+The mini-program cannot pop when `getCurrentPages().length` is 1. It then `switchTab`s to `/pages/roam/index` (history, session, official-routes, official-route, nearby, city-stamp, citynode 返回), `reLaunch`s roam (citynode ✕ and the guest gate, which wipes the stack), or calls `exitMiniProgram` (the default `cy-nav-bar` on my-teams, goals, monthly, growth, the album pages).
+
+Change, on each of those backs: pop when a page is underneath. When the page was opened alone, select a tab instead of exiting, and do not `reLaunch`:
+
+- roam subpages (routes, route, history, session, nearby, city-stamp, my-teams, goals, monthly, citynode) select the roam tab
+- growth selects 我的
+- citynode’s ✕ uses that same tab select, so a cold close no longer rebuilds the stack
+
+Two buttons that are pops in the prototype and tab-selects in the mini-program when the stack is empty:
+
+- history: 出发第一次漫游 and 回到地图
+- session: 返回漫游历史
+
+A normal push still pops. Session’s cold open selects the roam tab, which is what `goBack` does; it does not open history on its own.
+
+### Entry points
+
+- **p3-badge-wall empty, 去探索.** The source is `switchTab` to `/pages/index/index`. The prototype pushes home, which leaves a back stack. Change: select the home tab.
+- **growth, 去探索.** Already `data-tab="home"`, matching that `switchTab`. Leave it. 查看榜单 stays a push to the leaderboard. The leaderboard gets the same native bar when it is touched, with no capsule gutter.
+- **收集册 chips.** 勋章 / 邮票 / 藏品 use `redirectTo`, so Back returns to the page that opened the album. The prototype swap already pops and pushes. Leave that.
+- **p3-stamp-album, 打开集邮相机.** Stays a push. The camera page is a custom-nav cover; its close dismisses the cover and the dock stays off.
+- **Passport tiles and route cards** (漫游记录, 集邮册, 探索目标, 发现附近店铺, a route row) stay pushes. 开始漫游 and 打开地图 stay screen changes inside the roam tab.
