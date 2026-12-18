@@ -38,11 +38,9 @@ import SwiftUI
                 Text(String(localized: LocalizedStringResource("topicReview.coverSelection.notLoaded", defaultValue: "The image preview isn't shown here.", locale: locale)))
                     .cyText(.bodyCompact).accessibilityIdentifier(id("selectedCover.notLoaded"))
             } header: { Text(String(localized: LocalizedStringResource("topicReview.coverSelection.title", defaultValue: "Selected cover", locale: locale))) }
-        .cySheet(item: imageController.binding(originalImage)) { original in Group {
+        .cyFullScreenCover(item: imageController.binding(originalImage)) { original in Group {
             OwnedTopicCoverImageView(original: original) { imageController.close(original) }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
         }
         .onDisappear { if let originalImage { imageController.close(originalImage) } }
     }
