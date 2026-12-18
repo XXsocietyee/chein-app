@@ -438,45 +438,169 @@
     },
   });
 
+  /* 主页 = pages/member/index/index → subpackageMember/components/cy/profile (viewer="self", 玩家深色):
+     模糊封面 → 顶栏(设置 · 主页)→ 身份头(头像环/编辑/在线点 · 昵称 · Lv · 城市 · 连续探索)→ 关注/粉丝 → 票夹 →
+     cy-tabs fill 我的 / 帖文 / 成就 / 关于;积分任务半屏(如何获取积分). */
+  X.css('xcx-me', `
+.screen[data-page="me"]{background:#000}
+.screen[data-page="me"]>.nav .t{font:700 18px var(--sysd);letter-spacing:.5px}
+.xm-set{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;padding:0;cursor:pointer}
+.xm-set img{width:18px;height:18px;filter:brightness(0) invert(1)}
+.xm-hero{position:sticky;top:0;height:0;z-index:-1;pointer-events:none}
+.xm-hero>div{position:absolute;left:0;right:0;top:0;height:440px;overflow:hidden}
+.xm-hero img{width:110%;height:110%;margin:-5%;object-fit:cover;filter:blur(5px);opacity:.92;transform:scale(1.02)}
+.xm-hero>i{position:absolute;left:0;right:0;top:0;height:450px;background:linear-gradient(180deg,rgba(2,1,4,0) 0%,rgba(2,1,4,0) 56%,rgba(2,1,4,.1) 66%,rgba(2,1,4,.26) 75%,rgba(2,1,4,.46) 82%,rgba(2,1,4,.66) 88%,rgba(2,1,4,.84) 93%,rgba(2,1,4,.95) 97%,#000 100%)}
+.xm-body{padding:4px 16px 96px;color:#F8F8F8}
+.xm-id{margin-bottom:16px;padding-top:4px}
+.xm-gamer{display:flex;gap:12px;padding:10px 4px 14px;align-items:flex-start}
+.xm-avw{position:relative;flex:none;cursor:pointer}
+.xm-ring{width:66px;height:66px;border-radius:50%;padding:2px;box-sizing:border-box;background:#7A5CFF}
+.xm-ring img{width:100%;height:100%;border-radius:50%;border:1.5px solid #000;box-sizing:border-box;display:block;object-fit:cover;background:#141416}
+.xm-edit{position:absolute;top:0;right:0;width:18px;height:18px;border-radius:50%;background:#0A0A0B;border:1px solid rgba(255,255,255,.16);display:grid;place-items:center}
+.xm-edit img{width:9px;height:9px;filter:invert(1)}
+.xm-dot{position:absolute;bottom:3px;right:3px;width:11px;height:11px;border-radius:50%;background:#E8E8E8;border:2px solid #000}
+.xm-main{flex:1;min-width:0}
+.xm-name{font:700 18px/1.2 var(--sysd)}
+.xm-lv{margin-top:4px;font:600 12px var(--sys);color:#C7C7C7}
+.xm-meta{margin-top:5px;display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#F8F8F8}
+.xm-meta span{display:inline-flex;align-items:center;gap:4px}
+.xm-stats{display:flex;align-items:center;padding:12px 0}
+.xm-stats>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.xm-stats b{font:700 18px var(--sysd)}.xm-stats span{font-size:11px}
+.xm-stats i{width:0;height:26px;border-left:1px solid #A8A8A8}
+.xm-act{display:flex;gap:8px;margin:6px 0 10px}
+.xm-pri{flex:1;height:44px;border:0;border-radius:16px;background:rgba(255,255,255,.8);color:#000;font:700 14px var(--sys);display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+.xm-pri:active{opacity:.88}
+.xm-tabs{margin:0 0 16px}
+.xm-tabs .cyt-fill{border-bottom:0}
+.xm-tabs .cyt-fill button{color:rgba(255,255,255,.82);text-shadow:0 1px 6px rgba(0,0,0,.75)}
+.xm-tabs .cyt-fill button.sel{color:#F8F8F8}
+.xm-sh{display:flex;align-items:center;justify-content:space-between;margin:4px 0 7px}
+.xm-sh b{font:700 16px var(--sysd)}
+.xm-link{min-height:44px;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#C7C7C7;border:0;background:none;padding:0;cursor:pointer}
+.xm-st{font:700 18px var(--sysd);margin:14px 0 8px}
+.xm-st.flush{margin-top:0}
+.xm-hs{display:flex;gap:10px;overflow-x:auto;margin-bottom:12px;padding-bottom:4px;scrollbar-width:none}
+.xm-ord{position:relative;flex:none;width:250px;height:150px;border-radius:20px;overflow:hidden;background:linear-gradient(160deg,#5B6670,#2A2F35);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.xm-ord img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xm-ord .sh{position:absolute;left:0;right:0;bottom:0;height:88%;background:linear-gradient(180deg,rgba(48,48,48,0),rgba(48,48,48,.5) 45%,rgba(58,58,58,.85))}
+.xm-ord .tg{position:absolute;left:12px;top:12px;padding:3px 8px;border-radius:999px;font:700 11px/1.5 var(--sys);background:rgba(255,255,255,.92);color:#141414}
+.xm-ord .bd{position:absolute;left:0;right:0;bottom:0;padding:0 16px 16px;display:flex;flex-direction:column;gap:3px}
+.xm-ord .bd b{font:800 20px/1.25 var(--sysd);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xm-ord .bd small{font-size:11px;color:rgba(255,255,255,.72)}
+.xm-proj{display:flex;align-items:center;gap:10px;flex:none;width:320px;box-sizing:border-box;padding:12px;background:#0A0A0B;border-radius:12px;cursor:pointer}
+.xm-proj img{width:60px;height:60px;border-radius:8px;object-fit:cover;flex:none;background:#141416}
+.xm-proj div{flex:1;min-width:0;display:flex;flex-direction:column}
+.xm-proj b{font:700 14px/1.3 var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xm-proj small{margin-top:4px;font-size:11px;color:#A8A8A8}
+.xm-proj span{flex:none;padding:4px 10px;border-radius:999px;background:#141416;font:600 12px var(--sys);color:#C7C7C7}
+.xm-cell{margin-top:12px;border-radius:12px;background:#0A0A0B;overflow:hidden}
+.xm-cell button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border:0;background:none;color:#F8F8F8;font:400 14px var(--sys);cursor:pointer}
+.xm-cell svg{color:#A8A8A8}
+.xm-assets{display:flex;gap:10px;margin:0 0 12px}
+.xm-asset{flex:1;min-width:0;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;padding:14px 12px;border-radius:16px;background:#141416;border:.5px solid rgba(255,255,255,.08);box-sizing:border-box;cursor:pointer}
+.xm-asset .h{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#A8A8A8}
+.xm-asset .v{margin-top:8px;font:700 32px/1.1 var(--sysd);color:#F8F8F8;font-variant-numeric:tabular-nums}
+.xm-gs{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 10px}
+.xm-gs .m{display:flex;align-items:center;gap:6px;cursor:pointer}
+.xm-gs .g{width:22px;height:22px;border-radius:50%;background:#141416;border:1px solid rgba(255,255,255,.16);font:600 11px var(--sys);display:grid;place-items:center}
+.xm-gs .n{font:600 28px/1 var(--sysd)}
+.xm-gs button{min-height:44px;font-size:12px;color:#A8A8A8;background:none;border:0;cursor:pointer;padding:0 4px}
+.xm-rank{border-radius:12px;padding:14px 16px;margin-bottom:12px;background:#1C1C1E;cursor:pointer}
+.xm-rank .tt{display:block;margin-bottom:9px;font-size:12px;color:rgba(255,255,255,.92)}
+.xm-rank .bd{display:flex;align-items:center}
+.xm-rank .l{flex:1}.xm-rank .l b{font:600 22px/1.1 var(--sysd)}.xm-rank .l small,.xm-rank .r em{display:block;margin-top:3px;font-size:12px;color:#B8F5D8;font-style:normal}
+.xm-rank .sp{width:1px;height:32px;background:rgba(255,255,255,.25);margin:0 12px}
+.xm-rank .r{flex:1;text-align:right}.xm-rank .r small{display:block;font-size:11px;color:rgba(255,255,255,.8)}.xm-rank .r b{display:block;margin-top:3px;font:600 14px var(--sys)}
+.xm-rank .cmp{margin-top:10px;height:36px;border-radius:999px;background:rgba(0,0,0,.22);font:600 12px var(--sys);display:flex;align-items:center;justify-content:center;gap:4px}
+.xm-album{margin-top:8px;padding:8px 0 16px}
+.xm-album .hd{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:12px;color:#C7C7C7;cursor:pointer}
+.xm-album .row{display:flex;gap:8px;margin-top:8px}
+.xm-pile{position:relative;flex:1;height:118px;perspective:320px;cursor:pointer}
+.xm-pile .p3{position:absolute;left:0;right:0;top:0;height:88px;transform-style:preserve-3d;transform:rotateX(10deg) rotateY(-12deg);transition:transform .35s var(--ease)}
+.xm-pile:active .p3{transform:rotateX(0) rotateY(6deg)}
+.xm-pile .c{position:absolute;left:50%;top:4px;width:62px;height:76px;margin-left:-31px;display:flex;align-items:center;justify-content:center}
+.xm-pile .c img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 7px rgba(0,0,0,.35))}
+.xm-pile .c0{transform:translate3d(-11px,2px,-18px) rotate(-8deg);opacity:.4}.xm-pile .c1{transform:translate3d(9px,1px,-9px) rotate(6deg);opacity:.65}
+.xm-pile .t{position:absolute;left:0;right:0;bottom:0;text-align:center;font:600 12px var(--sys)}
+.xm-pub{display:flex;gap:8px;padding:12px 0}
+.xm-pub div{flex:1;min-height:80px;border-radius:16px;background:#141416;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.xm-pub b{font:700 18px var(--sysd)}.xm-pub span{font-size:11px;color:#C7C7C7}
+.xm-ah{display:flex;align-items:center;justify-content:space-between}
+.xm-ah button{min-height:44px;padding:0 8px;display:flex;align-items:center;gap:4px;color:#0A84FF;background:none;border:0;font:400 12px var(--sys);cursor:pointer}
+.xm-card{background:#141416;border:.5px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:4px;font-size:14px;line-height:1.55;color:#C7C7C7}
+.xm-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.xm-tag{display:inline-flex;align-items:center;gap:4px;font:400 12px var(--sys);padding:4px 9px;border-radius:999px;background:#0A0A0B;border:1px solid rgba(255,255,255,.08);color:#F8F8F8;cursor:pointer}
+.xm-bens{padding:4px 14px;margin-bottom:4px}
+.xm-ben{display:flex;align-items:center;gap:8px;padding:11px 0;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
+.xm-ben:last-child{border-bottom:0}
+.xm-ben>svg:first-child{flex:none;color:#F8F8F8}
+.xm-ben span{flex:1;font-size:12px;color:#F8F8F8}
+.xm-ben .ar{color:#9E9E9E}.xm-ben.lk>svg:first-child,.xm-ben.lk span,.xm-ben .lock{color:#A8A8A8}
+.xm-feed{margin:4px -16px 0}
+.xm-comp{display:flex;align-items:flex-start;gap:12px;padding:13px 16px;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
+.xm-comp img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.xm-comp div{flex:1;display:flex;flex-direction:column;gap:2px}.xm-comp b{font:600 14px var(--sys)}.xm-comp span{font-size:14px;color:#9E9E9E}
+.xm-comp p{margin:6px 0 0;display:flex;gap:16px;color:#C7C7C7}
+.xm-pts{display:flex;align-items:center;padding:12px 0 14px}
+.xm-pts>div{flex:1;text-align:center}.xm-pts small{display:block;font-size:11px;color:#A8A8A8;margin-bottom:4px}.xm-pts b{font:700 28px var(--sysd)}
+.xm-pts i{width:1px;height:28px;background:rgba(255,255,255,.16)}
+.xm-ptl{display:flex;flex-direction:column;gap:10px;padding-bottom:16px}
+.xm-ptr{display:flex;align-items:center;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.06)}
+.xm-ptr div{flex:1;min-width:0;margin-right:12px}.xm-ptr b{display:block;font:600 14px var(--sys)}.xm-ptr small{display:block;margin-top:2px;font-size:11px;color:#A8A8A8}
+.xm-ptr span{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font:700 14px var(--sys)}.xm-ptr span em{font:400 11px var(--sys);color:#A8A8A8;font-style:normal}
+`);
+  const arr = (n) => `<svg width="${n || 13}" height="${n || 13}" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const coupon = (n) => `<svg width="${n || 16}" height="${n || 16}" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5V14a2 2 0 0 0 0-4z"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.5 9v6M14.5 9v6"/></svg>`;
+  const gps = '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20.5 3.5 3.5 10.6l7 2.1 2.1 7z"/></svg>';
+  const BENEFITS = [['route', '发布路线 · 上限 不限', true], ['qr', '到店核销', false], ['route', '分支 / 条件玩法', false], ['flag', '博弈机制（竞速/对抗/协作）', false], ['house', '开放门店为城市节点', false], ['star', '勋章设计', false], ['people', '建群', false], ['ticket', '我的收益', false, true]];
+  const PTS = [['完成一次漫游', '走完任意一条路线', '+10', 1], ['发布帖文', '每天前 3 条', '+5', 0], ['邀请好友', '好友完成首单', '+20', 0]];
   P.page({
-    id: 'me', title: '主页', area: '核心', route: '/pages/member/index/index',
-    bg: 'assets/member/profile-hero.jpg',
-    states: ['normal', 'empty', 'loading', 'error', 'signed-out'],
-    refs: { normal: 'A32-member-home-player', empty: 'A34-member-home-empty' },
-    nav: { left: `<button class="glass-btn" data-push="settings" aria-label="设置">${P.icon('gear', 21)}</button>`, right: [{ icon: 'qr', label: '我的二维码', on: { sheet: 'myqr' } }] },
-    sheets: { myqr: () => `${P.ui.sheetHead ? P.ui.sheetHead('我的城瘾码', false) : '<h4>我的城瘾码</h4>'}<div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:22px;background:#fff;display:grid;place-items:center;color:#000">${P.icon('qr', 150)}</div><div class="muted small">让朋友扫一扫，加你为好友</div><button class="btn primary" data-toast="已保存到相册">保存图片</button></div>` },
+    id: 'me', title: '主页', area: '核心', route: '/pages/member/index/index', large: false,
+    states: ['normal', 'empty', 'points-loading', 'tab-post', 'tab-achv', 'tab-about', 'posts-empty', 'achv-empty', 'achv-error', 'error', 'loading', 'signed-out', 'denied'],
+    refs: { normal: 'A32-member-home-player', empty: 'A34-member-home-empty', 'points-loading': 'A35-member-points-skeleton', 'tab-post': 'A36-member-tab-post', 'tab-achv': 'A37-member-tab-achv', 'tab-about': 'A38-member-tab-about' },
+    nav: { title: '主页', keepLeft: true, left: `<button class="xm-set" data-push="settings" aria-label="打开设置"><img src="assets/xcx/icon_set.png" alt=""></button>` },
+    sheets: {
+      // 积分任务:双列统计头(我的积分 / 本周获得)+ 任务行
+      points: (ctx) => {
+        const ld = ctx.state === 'points-loading';
+        return `${P.ui.sheetHead ? P.ui.sheetHead('积分任务', false) : '<h4>积分任务</h4>'}<div class="pad"><div class="xm-pts"><div><small>我的积分</small><b>${ld ? '—' : '128'}</b></div><i></i><div><small>本周获得</small><b>+${ld ? 0 : 80}</b></div></div>${ld ? X.skList(3).replace('class="xsk"', 'class="xsk" style="padding:0"') : `<div class="xm-ptl">${PTS.map(([t, d, g, n]) => `<div class="xm-ptr"><div><b>${t}</b><small>${d}</small></div><span>${g}<em>${n ? '已获 ' + n + ' 次' : '待完成'}</em></span></div>`).join('')}</div>`}</div>`;
+      },
+    },
+    bind: (root, ctx) => { if (ctx.state === 'points-loading') setTimeout(() => P.openSheet('points'), 120); },
     render: ({ state }) => {
-      if (state === 'signed-out') return ui.signedOut();
-      if (state === 'loading') return ui.skeleton('profile');
-      if (state === 'error') return ui.error({ detail: '主页没有加载出来，检查网络后重试' });
-      const m = state === 'empty' ? Object.assign({}, data.me, { level: 'Lv.1 新手探索者', streak: 0, following: 0, fans: 0 }) : data.me;
-      const mine = state === 'empty'
-        ? ui.empty({ icon: 'ticket', title: '还没有订单和项目', detail: '去发现一个感兴趣的主题吧', action: { label: '去逛逛', on: { tab: 'publish' } } })
-        : `<div class="sec"><h3>我的订单</h3><button class="link" data-push="order-list">${P.icon('chev', 16)}</button></div><div class="pcard" style="margin:0 16px;width:230px;height:140px;background-image:url(assets/fe-night.jpg)" data-push="order-detail" data-params='{"id":"o1"}'><div class="cap"><b>外滩夜行路线</b></div></div>
-          <div class="sec"><h3>我的项目</h3><button class="link" data-push="my-projects">管理全部 ${P.icon('chev', 14)}</button></div>
-          <div class="group">${ui.cell({ title: '外滩夜行档案', sub: '8月1日 · 已发布', on: { push: 'project-detail' } })}${ui.cell({ icon: 'sparkle', title: '视频悬赏', sub: '参与城市影像征集', on: { push: 'video-bounty' } })}</div>`;
-      return `<div class="row" style="margin:6px 16px 18px;gap:14px"><div style="position:relative" data-push="profile-edit"><img class="avatar" src="${m.avatar}" width="74" height="74" alt="头像" style="box-shadow:0 0 0 2px var(--purple)"><span class="glass-btn" style="position:absolute;right:-6px;top:-6px;min-width:26px;height:26px;padding:0">${P.icon('pencil', 12)}</span></div><div><b style="font:700 20px var(--sysd)">${m.name}</b><div class="small muted">${m.level}</div><div class="tiny muted">${P.icon('pin', 12)} ${m.city} · 连续探索 ${m.streak} 天</div></div></div>
-        <div class="stat" style="margin:0 16px 18px"><div data-push="follow-list" style="cursor:pointer"><b>${m.following}</b><span>关注</span></div><div data-push="follow-list" data-params='{"tab":1}' style="cursor:pointer"><b>${m.fans}</b><span>粉丝</span></div></div>
-        <div class="pad" style="margin-bottom:18px"><button class="btn primary" data-push="ticket-wallet">${P.icon('ticket', 18)}票夹</button></div>
-        ${ui.seg(['我的', '成就', '帖文', '关于'], 0, 'mes')}
-        ${(() => {
-          const ex = P.meExtras ? P.meExtras({ state, P, ui, data }) : '';
-          const iPost = ex.indexOf('<div class="sec"><h3>我的帖文'); const iAbout = ex.indexOf('<div class="group" style="margin-top:12px">');
-          const achv = iPost > 0 ? ex.slice(0, iPost) : (state === 'empty' ? ex : ex);
-          const posts = iPost > 0 ? ex.slice(iPost, iAbout > 0 ? iAbout : undefined) : '';
-          const about = iAbout > 0 ? ex.slice(iAbout) : '';
-          return ui.pane('mes', 0, mine)
-            + ui.pane('mes', 1, `<div style="height:12px"></div>${achv}<div class="group" style="margin-top:12px">${ui.cell({ icon: 'route', title: '本月足迹', sub: '23 km · 光顾 4 家独立小店 · 发现 12 个建筑年份', on: { push: 'impact-month' } })}${ui.cell({ icon: 'medal', title: '城市点亮 12%', sub: '上海 · 已点亮 38 个街区', on: { push: 'roam-passport' } })}${ui.cell({ icon: 'star', title: '徽章墙', sub: '已获得 6 枚', on: { push: 'badges' } })}${ui.cell({ icon: 'sparkle', title: '成长中心', sub: '等级、经验与连续探索', on: { push: 'growth' } })}</div>`)
-            + ui.pane('mes', 2, (() => { // owner 12-12: drafts + published posts in full, right here; no composing from 我的
-              if (state === 'empty') return ui.empty({ icon: 'bubble', title: '还没有帖文和草稿', detail: '在帖文里发布后，会出现在这里' });
-              const T = P.thread; const me = data.me;
-              const mineP = T ? T.all().filter((x) => x.mine) : [];
-              const pubs = (mineP.length >= 2 ? mineP : (T ? T.all().slice(0, 3).map((x) => Object.assign({}, x, { who: me.name, mine: true, face: me.avatar })) : []));
-              const drafts = `<div class="sec me-sec"><h3>草稿<span>2</span></h3></div><div class="group">${ui.cell({ icon: 'pencil', title: '外滩夜行 · 第三站的灯', sub: '草稿 · 昨天 22:14 · 2 张图', on: { push: 'post-compose' } })}${ui.cell({ icon: 'pencil', title: '周末胶片散步记录', sub: '草稿 · 12月8日', on: { push: 'post-compose' } })}</div>`;
-              return `${drafts}<div class="sec me-sec"><h3>已发布<span>${pubs.length}</span></h3></div><div class="me-posts">${pubs.map((x) => T.post(x)).join('')}</div>`;
-            })())
-            + ui.pane('mes', 3, `<div style="height:12px"></div><div class="group">${ui.cell({ title: '个人简介', sub: '喜欢在城市里慢慢走的人。', on: { push: 'profile-edit' } })}${ui.cell({ title: '常驻城市', value: data.me.city || '上海', on: { push: 'city-picker' } })}${ui.cell({ title: '加入城瘾', value: '2026 年 8 月', chev: false })}</div>${about}`);
-        })()}`;
+      const hero = `<div class="xm-hero" aria-hidden="true"><div><img src="assets/xcx/member-hero.jpg" alt=""></div><i></i></div>`;
+      if (state === 'signed-out' || state === 'denied') return hero + `<div style="min-height:620px;display:flex;flex-direction:column;justify-content:center">${X.empty({ size: 'lg', glyph: 'lock', title: state === 'denied' ? '当前身份不能查看主页' : '登录后查看我的主页', cta: state === 'denied' ? '重试' : '登录', on: state === 'denied' ? { busy: '', 'busy-then': { state: 'normal' } } : { push: 'login' } })}</div>`;
+      if (state === 'loading') return hero + `<div class="pad gap12" style="padding-top:12px"><div class="row" style="gap:12px"><div class="sk" style="width:66px;height:66px;border-radius:50%"></div><div class="gap8" style="flex:1"><div class="sk" style="height:20px;width:50%"></div><div class="sk" style="height:12px;width:40%"></div></div></div><div class="sk" style="height:44px;border-radius:16px"></div><div class="sk" style="height:150px;border-radius:20px"></div></div>`;
+      const empty = state === 'empty';
+      const me = data.me;
+      const tabSel = state === 'tab-post' || state === 'posts-empty' ? 1 : /tab-achv|achv-|points-loading/.test(state) ? 2 : state === 'tab-about' ? 3 : 0;
+      const id = `<div class="xm-id"><div class="xm-gamer"><div class="xm-avw" data-push="profile-edit" role="button" aria-label="编辑个人资料"><div class="xm-ring"><img src="${me.avatar}" alt=""></div><span class="xm-edit"><img src="assets/xcx/icon_pen.svg" alt=""></span><span class="xm-dot"></span></div>
+        <div class="xm-main"><div class="xm-name">${esc(me.name)}</div><div class="xm-lv">Lv.1 城市探索者</div><div class="xm-meta"><span>${gps}${esc(me.city || '上海')}</span>${empty ? '' : '<span>连续探索：0天</span>'}</div></div></div>
+        ${empty ? '' : `<div class="xm-stats"><div data-push="follow-list"><b>${me.following}</b><span>关注</span></div><i></i><div data-push="follow-list" data-params='{"tab":1}'><b>${me.fans}</b><span>粉丝</span></div></div>`}</div>
+        <div class="xm-act"><button class="xm-pri" data-push="ticket-wallet" aria-label="票夹">${coupon(16)}票夹</button></div>`;
+      const tabs = `<div class="xm-tabs">${ui.seg(['我的', '帖文', '成就', '关于'], tabSel, 'mes')}</div>`;
+      /* ===== TAB · 我的(项目) ===== */
+      const err = state === 'error';
+      const orders = empty ? '' : `<div class="xm-sh"><b>我的订单</b><button class="xm-link" data-push="order-list" aria-label="查看全部订单">${arr()}</button></div>${err ? X.error({ title: '订单加载失败' }) : `<div class="xm-hs"><div class="xm-ord" data-push="order-detail" data-params='{"id":"o1"}' role="button" aria-label="待使用：外滩夜行路线"><img src="assets/topic-template/route_city_cover.jpg" alt=""><span class="sh"></span><span class="tg">待使用</span><div class="bd"><b>外滩夜行路线</b><small>城市定向 · 夜游</small></div></div></div>`}`;
+      const projects = `<div class="xm-sh"><b>我的项目</b><button class="xm-link" data-push="my-projects" aria-label="管理全部项目">管理全部${arr()}</button></div>${empty ? '' : err ? X.error({ title: '项目加载失败' }) : `<div class="xm-hs"><div class="xm-proj" data-push="project-detail" role="button"><img src="assets/topic-template/route_city_cover.jpg" alt=""><div><b>外滩夜行档案</b><small>8月1日</small></div><span>已发布</span></div></div>`}`;
+      const mine = `${orders}${projects}<div class="xm-cell"><button data-push="video-bounty">视频悬赏${arr(15)}</button></div>
+        <div class="xm-sh" style="margin-top:16px"><b>我的资产</b></div><div class="xm-assets"><div class="xm-asset" data-push="withdraw-history" role="button" aria-label="我的资产，账户余额0元"><div class="h"><span>账户余额</span>${arr(14)}</div><div class="v">¥0</div></div><div class="xm-asset" data-push="ticket-wallet" role="button" aria-label="通行证与礼品"><div class="h"><span>通行证与礼品</span>${arr(14)}</div><div class="v" style="font-size:0">${coupon(22)}</div></div></div>`;
+      /* ===== TAB · 帖文 ===== */
+      const posts = state === 'posts-empty' ? X.empty({ title: '还没有帖文' })
+        : `<div class="xm-feed"><div class="xm-comp" data-push="post-compose" role="button" aria-label="发帖文"><img src="${me.avatar}" alt=""><div><b>${esc(me.name)}</b><span>有什么新鲜好玩的分享吗？</span><p>${I('image', 22)}${I('pin', 22)}</p></div></div>${data.posts.map((p) => X.post(Object.assign({}, p, { who: me.name, face: me.avatar }))).join('')}</div>`;
+      /* ===== TAB · 成就 ===== */
+      const achv = state === 'achv-empty' ? X.empty({ glyph: 'tray', title: '成长记录从第一次探索开始' })
+        : state === 'achv-error' ? X.error({ title: '成长记录加载失败', retry: '重新加载' })
+          : `<div class="xm-gs"><div class="m" data-push="points-history" role="button" aria-label="城瘾积分 128"><span class="g">G</span><span class="n">128</span></div><button data-sheet="points" aria-label="如何获取积分">如何获取积分</button></div>
+        <div class="xm-rank" data-push="growth" role="button" aria-label="总积分排名 12，查看成长中心详情"><span class="tt">总积分排名</span><div class="bd"><div class="l"><b>12</b><small>↑ 3</small></div><span class="sp"></span><div class="r"><small>累计打卡</small><b>12 处</b><em>本周 +80 EXP</em></div></div><div class="cmp">查看详情${arr(14)}</div></div>
+        <div class="xm-album"><div class="hd" data-push="badges" role="button" aria-label="打开收集册"><span>收集册</span>${arr(16)}</div><div class="row">${[['medal', '勋章', 'badges'], ['stamp', '邮票', 'roam-passport'], ['object', '藏品', 'badges']].map(([k, t, to]) => `<div class="xm-pile" data-push="${to}" role="button" aria-label="收集册 · ${t}"><div class="p3"><span class="c c0"><img src="assets/xcx/album-${k}-3d.png" alt=""></span><span class="c c1"><img src="assets/xcx/album-${k}-3d.png" alt=""></span><span class="c"><img src="assets/xcx/album-${k}-3d.png" alt=""></span></div><span class="t">${t}</span></div>`).join('')}</div></div>`;
+      /* ===== TAB · 关于 ===== */
+      const about = `<div class="xm-ah"><div class="xm-st flush">个人介绍</div><button data-push="profile-edit" aria-label="编辑个人介绍">${I('pencil', 14)}编辑</button></div><div class="xm-card">还没有个人介绍</div>
+        <div class="xm-st">兴趣标签</div><div class="xm-tags"><span class="xm-tag" data-push="profile-edit" role="button" aria-label="添加兴趣">+ 添加兴趣</span></div>
+        <div class="xm-st">探索与更多</div><div class="xm-bens"><div class="xm-ben" data-push="coupon-wallet" role="button" aria-label="我的优惠券">${coupon(22)}<span>我的优惠券</span><span class="ar" style="flex:none">${arr(16)}</span></div><div class="xm-ben" data-push="invite" role="button" aria-label="邀请好友，分享城瘾给好友">${I('gift', 22)}<span>邀请好友</span><span class="ar" style="flex:none">${arr(16)}</span></div></div>
+        <div class="xm-st">当前权益</div><div class="xm-bens">${BENEFITS.map(([ic, t, on, route]) => `<div class="xm-ben${on ? '' : ' lk'}"${ui.attrs(on ? { toast: t } : route ? { push: 'withdraw-history' } : { toast: '升级后解锁' })}>${I(ic, 22)}<span>${esc(t)}</span>${on ? '' : `<span class="lock" style="flex:none">${I('lock', 15)}</span>`}</div>`).join('')}</div>`;
+      return `${hero}<div class="xm-body">${id}${tabs}${ui.pane('mes', 0, mine, tabSel)}${ui.pane('mes', 1, posts, tabSel)}${ui.pane('mes', 2, achv, tabSel)}${ui.pane('mes', 3, about, tabSel)}</div>`;
     },
   });
 
