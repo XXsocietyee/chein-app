@@ -71,25 +71,26 @@
   /* ---------------- styles ---------------- */
   tt.css('projects', `
     .topic-template-mp-list{padding:4px 16px 24px}
-    .topic-template-mp-card{background:var(--elev);border-radius:16px;padding:16px 16px 0;margin-top:12px;cursor:pointer;transition:transform .18s var(--spring),opacity .22s,max-height .3s var(--ease),margin .3s var(--ease),padding .3s var(--ease);overflow:hidden}
+    .topic-template-mp-sync{margin:0 16px 4px;display:inline-flex;align-items:center;min-height:28px;padding:4px 12px;border-radius:999px;background:var(--elev);color:var(--ink2);font-size:11px}
+    .topic-template-mp-card{background:var(--elev);border-radius:20px;padding:16px 16px 0;margin-top:12px;cursor:pointer;transition:transform .18s var(--spring),opacity .22s,max-height .3s var(--ease),margin .3s var(--ease),padding .3s var(--ease);overflow:hidden}
     .topic-template-mp-card:active{transform:scale(.98)}
     .topic-template-mp-main{display:flex;align-items:flex-start;gap:12px;padding-bottom:12px}
-    .topic-template-mp-cover{width:94px;height:94px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:var(--surface2)}
+    .topic-template-mp-cover{width:88px;height:88px;border-radius:12px;object-fit:cover;flex:0 0 auto;background:var(--raised)}
     .topic-template-mp-body{flex:1;min-width:0}
-    .topic-template-mp-head{display:flex;align-items:center;gap:8px;min-height:22px}
+    .topic-template-mp-head{display:flex;align-items:center;gap:8px;min-height:20px}
     .topic-template-mp-dot{width:7px;height:7px;border-radius:50%;background:var(--red);flex:0 0 auto}
-    .topic-template-mp-when{flex:1;min-width:0;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topic-template-mp-st{flex:none;margin-left:auto;font-size:12px;font-weight:600;color:var(--ink2);white-space:nowrap}
+    .topic-template-mp-when{flex:1;min-width:0;font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topic-template-mp-st{flex:none;margin-left:auto;font-size:11px;font-weight:600;color:var(--ink2);white-space:nowrap}
     .topic-template-mp-st.ok{color:var(--green)}.topic-template-mp-st.warn{color:#E3B341}.topic-template-mp-st.bad{color:var(--red)}.topic-template-mp-st.info{color:var(--link)}
     .topic-template-mp-more{flex:none;width:44px;height:44px;margin:-11px -10px -11px 0;border:0;background:none;color:var(--ink2);font:700 15px var(--sys);letter-spacing:1px;cursor:pointer;border-radius:22px}
     .topic-template-mp-more:active{background:rgba(255,255,255,.08)}
-    .topic-template-mp-tit{margin-top:8px;font:700 20px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topic-template-mp-addr{display:block;margin-top:4px;font-size:12px;color:var(--ink3);background:none;border:0;padding:0;cursor:pointer;max-width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topic-template-mp-type{display:inline-block;font-size:12px;color:var(--ink2);background:rgba(255,255,255,.1);padding:0 8px;line-height:19px;border-radius:8px;flex:none}
-    .topic-template-mp-meta{margin-top:6px;font-size:12px;color:var(--ink3)}
-    .topic-template-mp-bot{display:flex;align-items:center;min-height:47px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
-    .topic-template-mp-ops{display:flex;justify-content:flex-end;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
-    .topic-template-mp-op{height:38px;padding:0 14px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:none;color:var(--ink2);font:500 12px var(--sys);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform .18s var(--spring)}
+    .topic-template-mp-tit{margin-top:4px;font:600 16px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topic-template-mp-addr{display:block;margin-top:4px;font-size:11px;color:var(--ink2);background:none;border:0;padding:0;cursor:pointer;max-width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topic-template-mp-type{display:inline-block;font-size:11px;color:var(--ink2);background:var(--surface2);padding:0 6px;line-height:17px;border-radius:999px;flex:none}
+    .topic-template-mp-meta{margin-top:6px;font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topic-template-mp-bot{display:flex;align-items:center;min-height:44px;border-top:.5px solid var(--line);font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+    .topic-template-mp-ops{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:8px 0;border-top:.5px solid var(--line)}
+    .topic-template-mp-op{min-height:44px;padding:0 12px;border-radius:999px;border:.5px solid rgba(255,255,255,.16);background:none;color:var(--ink2);font:500 11px var(--sys);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform .18s var(--spring)}
     .topic-template-mp-op:active{transform:scale(.96)}
     .topic-template-mp-op.del{color:#FF6961;border-color:rgba(255,69,58,.35)}
     .topic-template-mp-op.busy{pointer-events:none;opacity:.6}
@@ -393,7 +394,7 @@
     return `<div class="topic-template-mp-card" data-pj="${p.id}"${ui.attrs(tap)}>
       <div class="topic-template-mp-main"><img class="topic-template-mp-cover" src="${p.cover || A('route_free_cover.jpg')}" alt="" loading="lazy">
         <div class="topic-template-mp-body"><div class="topic-template-mp-head">${RANK[p.status] != null ? '<i class="topic-template-mp-dot" aria-label="待处理"></i>' : ''}${p.invite ? '<span class="topic-template-mp-type">受邀</span>' : ''}<span class="topic-template-mp-when">${esc(p.when || '')}</span><span class="topic-template-mp-st ${ST_CLS[p.status] || ''}">${esc(p.status)}</span>${ops.length ? `<button class="topic-template-mp-more" aria-label="更多" data-ttcur="${p.id}"${ui.attrs({ asheet: { title: p.title, items: ops } })}>···</button>` : ''}</div>
-          <div class="topic-template-mp-tit">${esc(p.title)}</div>${p.address ? `<button class="topic-template-mp-addr" aria-label="在地图中打开 ${esc(p.address)}"${ui.attrs({ push: 'roam-map', params: { q: p.address } })}>${esc(p.address)}</button>` : ''}${p.status === '未通过' && p.reason ? `<div class="topic-template-mp-meta" style="color:#FF6961">审核意见：${esc(p.reason)}</div>` : ''}</div></div>
+          <div class="topic-template-mp-tit">${esc(p.title)}</div>${p.address ? `<button class="topic-template-mp-addr" aria-label="在地图中打开 ${esc(p.address)}"${ui.attrs({ push: 'roam-map', params: { q: p.address } })}>${esc(p.address)}</button>` : ''}</div></div>
       <div class="topic-template-mp-bot">${esc(bot)}</div></div>`;
   }
   function tplCard(p) {
@@ -406,7 +407,6 @@
     if (m === 'off') opsHtml.push(`<button class="topic-template-mp-op" data-busy${ui.attrs({ 'busy-then': { toast: '已上架广场' }, ttmarket: { id: p.id, m: 'on' } })}>重新上架</button>`);
     if (m === 'review') opsHtml.push(`<button class="topic-template-mp-op" data-busy${ui.attrs({ 'busy-then': { toast: '已撤回广场审核，可重新提交' }, ttmarket: { id: p.id, m: 'none' } })}>撤回审核</button>`);
     if (m !== 'none') opsHtml.push(`<button class="topic-template-mp-op" data-sheet="audit" data-ttcur="${p.id}" aria-label="查看${esc(n)}的审核记录">审核记录</button>`);
-    opsHtml.push(`<button class="topic-template-mp-op" aria-label="编辑${esc(n)}"${ui.attrs({ push: 'template-editor', params: { from: p.id } })}>编辑</button>`);
     opsHtml.push(`<button class="topic-template-mp-op del" aria-label="删除${esc(n)}"${ui.attrs({ dialog: { title: `删除节点玩法「${n}」？`, msg: '只是不想让别人再用的话，从玩法库下架就够了。已经引用了这个玩法的节点不受影响，此操作不可撤销。', ok: '删除玩法', danger: true, then: { toast: '节点玩法已删除', ttdel: p.id } } })}>删除</button>`);
     return `<div class="topic-template-mp-card" data-pj="${p.id}"${ui.attrs({ push: 'template-detail', params: { id: 'g1', mine: p.id } })}>
       <div class="topic-template-mp-main"><img class="topic-template-mp-cover" src="${p.cover}" alt="" loading="lazy"><div class="topic-template-mp-body">
@@ -418,40 +418,48 @@
 
   P.page({
     id: 'my-projects', title: '我的项目', area: '我的项目', route: '/subpackageA/pages/myproject/index',
-    states: ['normal', 'templates', 'activities', 'loading', 'empty', 'error', 'signed-out', 'no-permission', 'tpl-denied'],
+    states: ['normal', 'templates', 'activities', 'activities-plain', 'loading', 'empty', 'error', 'refreshing', 'capped', 'signed-out', 'no-permission', 'tpl-loading', 'tpl-error', 'tpl-denied'],
     refs: { normal: 'B43-myproject-topic', templates: 'B44-myproject-template' },
-    nav: { title: '', right: [{ icon: 'plus', label: '新建', on: { asheet: { title: '新建', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布单场活动', push: 'publish-activity' }, { t: '做一个玩法', push: 'publish-template' }] } } }] },
+    nav: { title: '' },
     sheets: { audit: auditSheet, appeal: appealSheet },
     render: ({ state }) => {
       const head = '<div class="lt">我的项目</div>';
       if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看我的项目', detail: '' });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看这些项目', detail: ' ', action: { label: '返回', on: { back: '' } } });
-      const def = state === 'templates' || state === 'tpl-denied' ? 2 : state === 'activities' ? 1 : 0;
+      if (state === 'no-permission') return head + `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前身份不能查看这些项目</b></div>`;
+      const tplTab = state === 'templates' || state === 'tpl-denied' || state === 'tpl-loading' || state === 'tpl-error';
+      const def = tplTab ? 2 : (state === 'activities' || state === 'activities-plain' ? 1 : 0);
       const sel = S.tabFor && S.tabFor.state === state ? S.tabFor.tab : def;
-      const tabs = `<div class="topic-template-mp-tabs">${tt.tabs(['主题', '活动', '模板'], sel, 'mp')}</div>`;
-      if (state === 'loading') return head + tabs + `<div class="topic-template-mp-loading"><i class="topic-template-mp-spin" aria-hidden="true"></i>项目加载中</div>${ui.skeleton('list')}`;
-      if (state === 'error') return head + tabs + ui.error({ title: '项目加载失败', detail: '网络异常，请重试' });
+      const tabs = `<div class="topic-template-mp-tabs">${ui.seg(['主题', '活动', '模板'], sel, 'mp', 'wide')}</div>`;
+      if (state === 'loading') return head + tabs + `<div class="topic-template-mp-state">${ui.empty({ icon: 'clock', title: '项目加载中' })}</div>`;
+      if (state === 'error') return head + tabs + ui.error({ title: '项目加载失败', detail: '项目加载失败，请重试' });
       const empty = state === 'empty';
       const sortP = (a, b) => (RANK[a.status] != null ? RANK[a.status] : 9) - (RANK[b.status] != null ? RANK[b.status] : 9);
       const topics = empty ? [] : live('topic').sort(sortP);
-      const acts = empty ? [] : live('activity').sort(sortP);
-      const tpls = empty ? [] : live('template');
-      const ttpls = empty ? [] : S.topicTpls.filter((t) => !S.removed[t.id]);
+      const acts = empty || state === 'activities-plain' ? [] : live('activity').sort(sortP);
+      const tpls = empty || state === 'tpl-loading' || state === 'tpl-error' ? [] : live('template');
+      const ttpls = empty || state === 'tpl-loading' || state === 'tpl-error' ? [] : S.topicTpls.filter((t) => !S.removed[t.id]);
+      const sync = state === 'refreshing' ? '<div class="topic-template-mp-sync" role="status">正在同步最新项目…</div>' : '';
+      const cap = state === 'capped' ? '<div class="topic-template-mp-foot">仅显示最近 200 条</div>' : '';
       const e1 = ui.empty({ icon: 'flag', title: '还没有主题', action: { label: '去发布', on: { push: 'publish-topic' } } });
-      const e2 = ui.empty({ icon: 'calendar', title: '还没有活动', action: { label: '发布单场活动', on: { push: 'publish-activity' } } });
+      const e2 = ui.empty({ icon: 'calendar', title: '还没有活动', action: state === 'activities-plain' ? null : { label: '发布单场活动', on: { push: 'publish-activity' } } });
       const e3 = state === 'tpl-denied'
-        ? ui.noPermission({ title: '当前身份不能查看这些模板', detail: ' ', action: { label: '返回', on: { back: '' } } })
-        : ui.empty({ icon: 'sparkle', title: '还没有模板', action: { label: '做一个玩法', on: { push: 'publish-template' } } });
-      const tplBody = state === 'tpl-denied' ? e3 : (tpls.length || ttpls.length ? `<div class="topic-template-mp-list">${ttpls.map(topicTplCard).join('')}${tpls.map(tplCard).join('')}</div>` : e3);
+        ? `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前身份不能查看这些模板</b></div>`
+        : state === 'tpl-error'
+          ? ui.error({ title: '节点玩法加载失败', detail: ' ', label: '重试' })
+          : state === 'tpl-loading'
+            ? ui.skeleton('cards')
+            : ui.empty({ icon: 'sparkle', title: '还没有模板', action: { label: '做一个玩法', on: { push: 'publish-template' } } });
+      const tplSync = state === 'refreshing' ? '<div class="topic-template-mp-sync" role="status">正在同步最新节点玩法…</div>' : '';
+      const tplBody = state === 'tpl-denied' || state === 'tpl-error' || state === 'tpl-loading' ? e3 : (tpls.length || ttpls.length ? `${tplSync}<div class="topic-template-mp-list">${ttpls.map(topicTplCard).join('')}${tpls.map(tplCard).join('')}</div>` : e3);
       const out = head + tabs
-        + ui.pane('mp', 0, topics.length ? `<div class="topic-template-mp-list">${topics.map(projectCard).join('')}</div>` : e1, sel)
-        + ui.pane('mp', 1, acts.length ? `<div class="topic-template-mp-list">${acts.map(projectCard).join('')}</div>` : e2, sel)
+        + ui.pane('mp', 0, topics.length ? `${sync}<div class="topic-template-mp-list">${topics.map(projectCard).join('')}</div>${cap}` : e1, sel)
+        + ui.pane('mp', 1, acts.length ? `${sync}<div class="topic-template-mp-list">${acts.map(projectCard).join('')}</div>${cap}` : e2, sel)
         + ui.pane('mp', 2, tplBody, sel);
       S.topicTpls.forEach((t) => { t.fresh = false; });
       return out;
     },
     bind: (root, ctx) => {
-      const strip = root.querySelector('[data-tt-tabs="mp"]');
+      const strip = root.querySelector('[data-pane="mp"]');
       if (strip) strip.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) S.tabFor = { state: ctx.state, tab: +b.dataset.p }; });
     },
   });

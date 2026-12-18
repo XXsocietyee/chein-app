@@ -16,6 +16,7 @@
     'official-mine': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的官方活动（小程序有、原型缺）' },
     'official-organizer': { kind: 'new', status: 'pending', date: '12-17', note: '主办控制台（小程序有、原型缺）' },
     'playkit-holder': { kind: 'new', status: 'pending', date: '12-17', note: '玩法组件承载页（小程序有、原型缺）' },
+    'my-projects': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageA/pages/myproject/index' },
     'play-session': { kind: 'redesign', status: 'pending', date: '12-17', note: '游戏内导航：在地图弹窗里逐向导航，故事线自动打开' },
     'orienteering': { kind: 'redesign', status: 'pending', date: '12-17', note: '城市定向：地图弹窗内导航' },
   };
