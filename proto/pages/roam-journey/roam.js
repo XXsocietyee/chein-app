@@ -252,8 +252,8 @@
   /* ======================= roam-record (/subpackageRoam/session) ======================= */
   RJ.page({
     id: 'roam-record', title: '本次漫游', route: '/subpackageRoam/session/index',
-    states: ['normal', 'loading', 'error', 'missing-param', 'shared-loading', 'gone', 'no-track', 'server-fact', 'no-places', 'no-rewards', 'share-open-error', 'share-drawing', 'share-no-track', 'share-private', 'share-nolink', 'share-fail', 'share-unmade', 'share-denied'],
-    refs: { 'missing-param': 'B09-session-notfound' },
+    states: ['normal', 'loading', 'error', 'missing-param', 'notfound', 'shared-loading', 'gone', 'no-track', 'server-fact', 'no-places', 'no-rewards', 'share-open-error', 'share-drawing', 'share-no-track', 'share-private', 'share-nolink', 'share-fail', 'share-unmade', 'share-denied'],
+    refs: { 'missing-param': 'xcx/subpackageRoam-session__notfound', notfound: 'xcx/subpackageRoam-session__notfound' },
     render: ({ state, params }) => {
       const s = RJ.sessions.find((x) => x.ts === params.ts) || RJ.sessions[0];
       const head = RJ.lt('本次漫游');
@@ -261,7 +261,7 @@
       if (state === 'shared-loading') return head + `<div class="pad small muted" role="status">正在打开朋友分享的足迹</div>` + ui.skeleton('detail');
       if (state === 'error') return head + RJ.err('这次漫游无法打开');
       if (state === 'share-open-error') return head + RJ.err('这条足迹无法打开');
-      if (state === 'missing-param') return head + RJ.empty('找不到这次漫游', '', '返回漫游历史', { back: '' }, 'route');
+      if (state === 'missing-param' || state === 'notfound') return head + ui.empty({ icon: 'info', title: '找不到这次漫游', action: { label: '返回漫游历史', on: { back: '' } } });
       if (state === 'gone') return head + RJ.empty('这条足迹已不再公开', '', '去漫游看看', { tab: 'roam' }, 'lock');
       const noRoute = state === 'no-track' || state === 'server-fact';
       const medals = state === 'no-rewards' ? [] : s.medals;
