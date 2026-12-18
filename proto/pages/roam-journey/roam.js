@@ -312,12 +312,12 @@
   RJ.page({
     id: 'poi-detail', title: '据点详情', route: '/subpackageRoam/poi-detail/index',
     states: ['normal', 'loading', 'error', 'unavailable', 'missing-param', 'catalog', 'completed', 'pending', 'merchant-error', 'review-fail'],
-    refs: {},
-    nav: { right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
+    refs: { error: 'xcx/subpackageRoam-poi-detail__error' },
+    nav: ({ state }) => state === 'error' ? false : { right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
     render: ({ state, params }) => {
       const p = RJ.poi(params.id || 'p1');
       if (state === 'loading') return ui.skeleton('detail');
-      if (state === 'error') return RJ.err('节点无法打开', '重试');
+      if (state === 'error') return `<div style="position:absolute;inset:0;background:#000;z-index:5;display:flex;flex-direction:column"><div style="display:flex;align-items:center;justify-content:space-between;padding:58px 16px 8px"><span style="width:32px"></span><b style="font:700 17px var(--sysd)">节点详情</b><button class="glass-btn" data-back aria-label="关闭">${I('xmark', 16)}</button></div><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px"><b style="font:700 17px var(--sysd)">节点无法打开</b><p class="small muted" style="margin:0;max-width:28ch">请求参数类型不匹配，参数[id]要求类型为：'Long'，但输入值为：'sh-shanyin-road'</p><button class="btn primary" data-busy data-busy-then='{"state":"error"}'>重试</button></div></div>`;
       if (state === 'unavailable') return RJ.empty('节点未开放或已下线', '', '返回地图', { back: '' }, 'lock');
       if (state === 'missing-param') return RJ.empty('找不到这个节点', '', '返回地图', { back: '' }, 'pin');
       const catalog = state === 'catalog', done = state === 'completed' || state === 'review-fail', pending = state === 'pending';
