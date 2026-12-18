@@ -764,13 +764,18 @@ struct L17TopicDetail: View {
         }
     }
 
+    /// A live server topic is not for sale (v1 takes no payment). Previews keep the prototype price.
+    private var sells: Bool { !liveMode || topic.price == 0 }
+
     private var ctaTitle: CheinCopy {
         switch state {
         case "applied": return L17Copy("去票夹", "Go to wallet")
         case "sold-out": return L17Copy("已售罄", "Sold out")
         case "ended": return L17Copy("已截止", "Closed")
         default:
-            return topic.price == 0 ? L17Copy("立即报名", "Sign up now") : L17Copy("¥\(topic.price) 立即购买", "¥\(topic.price) Buy now")
+            if topic.price == 0 { return L17Copy("立即报名", "Sign up now") }
+            if liveMode { return L17Copy("查看场次", "See sessions") }
+            return L17Copy("¥\(topic.price) 立即购买", "¥\(topic.price) Buy now")
         }
     }
 
@@ -792,7 +797,9 @@ struct L17TopicDetail: View {
         case "signed-out": session.go(CheinLink.to("login"))
         case "offline": session.report(L17Copy("网络未连接，请稍后再试", "No connection. Please try again later"))
         default:
-            if topic.price == 0 { session.present(.sessionPick) } else { session.present(.buy) }
+            // Priced live topics only browse sessions. The session sheet does not check out while live.
+            if sells { session.present(topic.price == 0 ? .sessionPick : .buy) }
+            else { session.present(.sessionPick) }
         }
     }
 
@@ -815,7 +822,7 @@ struct L17TopicDetail: View {
     private var bannerBody: some View {
         switch bannerState {
         case "signed-out":
-            L17Banner(symbol: "person", text: L17Copy("登录后可购买、收藏和评价", "Log in to buy, save, and review"), tone: CheinColor.accent, actionTitle: L17Copy("登录", "Log in")) { session.go(CheinLink.to("login")) }
+            L17Banner(symbol: "person", text: liveMode ? L17Copy("登录后可收藏和评价", "Log in to save and review") : L17Copy("登录后可购买、收藏和评价", "Log in to buy, save, and review"), tone: CheinColor.accent, actionTitle: L17Copy("登录", "Log in")) { session.go(CheinLink.to("login")) }
         case "sold-out":
             L17Banner(symbol: "ticket", text: L17Copy("本期票已售罄，收藏后加场会第一时间通知你", "Tickets sold out this period. Save it to be the first to know when sessions are added"))
         case "ended":
@@ -1201,6 +1208,7 @@ struct L17TopicDetail: View {
     private var teams: some View {
         Button(action: {
             if applied { session.go(CheinLink.to("my-teams")) }
+            else if liveMode { session.report(L17Copy("报名后可在地图上组队", "After you sign up, you can team up on the map")) }
             else { session.report(L17Copy("购买后可在地图上组队", "After purchase, you can team up on the map")) }
         }) {
             VStack(alignment: .leading, spacing: 0) {
@@ -1471,19 +1479,21 @@ struct L17TopicDetail: View {
             }
             if !applied {
                 VStack(spacing: 6) {
-                    L17Text(L17Copy("解锁完整体验", "Unlock the full experience"), style: .title3, weight: .bold, alignment: .center)
-                    L17Text(L17Copy("解锁后可看全部故事线、答题揭秘与到店权益", "Unlock every story line, the answers, and the shop perks"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-                    Text("¥\(shownPrice)")
-                        .font(.chein(.title1, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.vertical, 6)
-                    if state != "ended" {
-                        CheinButton(
-                            L17Copy("立即解锁", "Unlock now").text(lang),
-                            enabled: !ctaOff,
-                            disabledReason: ctaReason?.text(lang)
-                        ) {
-                            if signedOut { session.go(CheinLink.to("login")) } else { session.present(.buy) }
+                    if !liveMode {
+                        L17Text(L17Copy("解锁完整体验", "Unlock the full experience"), style: .title3, weight: .bold, alignment: .center)
+                        L17Text(L17Copy("解锁后可看全部故事线、答题揭秘与到店权益", "Unlock every story line, the answers, and the shop perks"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                        Text("¥\(shownPrice)")
+                            .font(.chein(.title1, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.vertical, 6)
+                        if state != "ended" {
+                            CheinButton(
+                                L17Copy("立即解锁", "Unlock now").text(lang),
+                                enabled: !ctaOff,
+                                disabledReason: ctaReason?.text(lang)
+                            ) {
+                                if signedOut { session.go(CheinLink.to("login")) } else { session.present(.buy) }
+                            }
                         }
                     }
                     CheinButton(L17Copy("已购？去票夹", "Already bought? Open tickets").text(lang), kind: .secondary) { session.go(CheinLink.to("ticket-wallet")) }
@@ -1552,7 +1562,7 @@ struct L17TopicDetail: View {
         let parts = L17TdSplit.title(chapter.title)
         return Button(action: {
             if locked {
-                session.present(signedOut ? .loginHint : .buy)
+                if !liveMode { session.present(signedOut ? .loginHint : .buy) }
             } else {
                 openFlip(index: index, key: index)
             }
@@ -1979,19 +1989,21 @@ struct L17SessionSheet: View {
                         .contentTransition(.numericText())
                         .animation(reduceMotion ? nil : CheinMotion.push, value: (picked?.3 ?? 0) * qty)
                 }
-                L17Commit(title: L17Copy("下一步 · 去结算", "Next · Go to checkout"), isComplete: picked != nil, missing: L17Copy("请选择还有余量的票种", "Choose a ticket type that is still available")) {
-                    guard picked != nil else {
-                        session.report(L17Copy("请选择还有余量的票种", "Choose a ticket type that is still available"))
-                        return
+                if !L17Live.isLive || session.cart.topic.price == 0 {
+                    L17Commit(title: L17Copy("下一步 · 去结算", "Next · Go to checkout"), isComplete: picked != nil, missing: L17Copy("请选择还有余量的票种", "Choose a ticket type that is still available")) {
+                        guard picked != nil else {
+                            session.report(L17Copy("请选择还有余量的票种", "Choose a ticket type that is still available"))
+                            return
+                        }
+                        session.dismissSheets()
+                        // topic.js sess-next: push checkout { topic, ticket, qty, day }.
+                        session.go(CheinLink.to("checkout"), params: [
+                            "topic": L17LiveCache.wireID(session.cart.topic.id),
+                            "ticket": picked?.1.zh ?? "",
+                            "qty": "\(qty)",
+                            "day": days[day].1
+                        ])
                     }
-                    session.dismissSheets()
-                    // topic.js sess-next: push checkout { topic, ticket, qty, day }.
-                    session.go(CheinLink.to("checkout"), params: [
-                        "topic": L17LiveCache.wireID(session.cart.topic.id),
-                        "ticket": picked?.1.zh ?? "",
-                        "qty": "\(qty)",
-                        "day": days[day].1
-                    ])
                 }
             }
             .padding(.horizontal, L17Metric.inset)
@@ -2233,15 +2245,19 @@ struct L17CheckoutSheet: View {
                             .contentTransition(.numericText(value: Double(total)))
                         L17Text(L17Copy("\(cart.headcount) 人", cart.headcount == 1 ? "1 person" : "\(cart.headcount) people"), style: .caption, color: CheinColor.textTertiary)
                     }
-                    L17TdBusyPill(title: L17Copy("去支付", "Pay"), isComplete: missing == nil, busy: paying, action: pay)
+                    if !L17Live.isLive {
+                        L17TdBusyPill(title: L17Copy("去支付", "Pay"), isComplete: missing == nil, busy: paying, action: pay)
+                    }
                 }
                 .padding(.top, CheinRadius.s)
-                CheinButton(L17Copy("在完整结算页打开", "Open on the full settlement page").text(lang), kind: .secondary) {
-                    session.dismissSheets()
-                    // topic.js buy sheet: push checkout { topic, sku, qty }.
-                    session.go(CheinLink.to("checkout"), params: ["topic": L17LiveCache.wireID(topic.id), "sku": cart.name.zh, "qty": "\(cart.qty)"])
+                if !L17Live.isLive {
+                    CheinButton(L17Copy("在完整结算页打开", "Open on the full settlement page").text(lang), kind: .secondary) {
+                        session.dismissSheets()
+                        // topic.js buy sheet: push checkout { topic, sku, qty }.
+                        session.go(CheinLink.to("checkout"), params: ["topic": L17LiveCache.wireID(topic.id), "sku": cart.name.zh, "qty": "\(cart.qty)"])
+                    }
+                    .padding(.top, CheinRadius.s - 2)
                 }
-                .padding(.top, CheinRadius.s - 2)
             }
             .padding(L17Metric.inset)
         }

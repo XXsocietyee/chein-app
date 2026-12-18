@@ -130,7 +130,7 @@ struct L13OrderListView: View {
                             onMute: { session.toast(L13Copy.muted, haptic: .selection) },
                             onDelete: { session.deleteOrder(order.id) }
                         ) {
-                            L13OrderCard(order: order, paying: payingID == order.id) { action in
+                            L13OrderCard(order: order, paying: payingID == order.id, offersPay: session.data == nil) { action in
                                 handle(action, order)
                             }
                         }
@@ -235,8 +235,7 @@ struct L13OrderListView: View {
     private func pay(_ order: L13Order) {
         guard payingID == nil else { return }
         if session.data != nil {
-            // Payment stays behind the app's release switch; no simulated success on live orders.
-            session.toast(L13LiveCopy.payUnavailable, haptic: .warning)
+            // The pay control is not built for a live order. Never mark one paid here.
             return
         }
         payingID = order.id
@@ -265,6 +264,8 @@ enum L13OrderAction {
 struct L13OrderCard: View {
     let order: L13Order
     var paying: Bool
+    /// Previews still simulate a payment. A registered live reader does not offer one.
+    var offersPay: Bool = true
     var onAction: (L13OrderAction) -> Void
     @Environment(\.cheinLang) private var lang
     @State private var pressed = false
@@ -395,7 +396,9 @@ struct L13OrderCard: View {
         case .pendingPayment:
             HStack(spacing: CheinRadius.xs) {
                 cardButton(L13Copy.cancel, access: L13Copy.cancelOrder, primary: false) { onAction(.cancel) }
-                cardButton(paying ? L13Copy.paying : L13Copy.pay, access: L13Copy.pay, primary: true, disabled: paying) { onAction(.pay) }
+                if offersPay {
+                    cardButton(paying ? L13Copy.paying : L13Copy.pay, access: L13Copy.pay, primary: true, disabled: paying) { onAction(.pay) }
+                }
             }
         case .notStarted:
             HStack(spacing: CheinRadius.xs) {

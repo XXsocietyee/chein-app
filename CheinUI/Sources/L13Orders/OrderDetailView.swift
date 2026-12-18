@@ -551,7 +551,7 @@ struct L13OrderDetailView: View {
 
     @ViewBuilder
     private var footer: some View {
-        if status == .pendingPayment {
+        if status == .pendingPayment, session.data == nil {
             bar {
                 CheinButton(
                     (paying ? L13Copy.paying : L13Copy.payAmount(L13Money.exact(order.wechat))).text(lang),
@@ -571,7 +571,9 @@ struct L13OrderDetailView: View {
 
     private var hasFooter: Bool {
         switch status {
-        case .pendingPayment, .completed, .notStarted, .inProgress, .refunding, .refunded, .cancelled:
+        case .pendingPayment:
+            session.data == nil
+        case .completed, .notStarted, .inProgress, .refunding, .refunded, .cancelled:
             true
         default:
             false
@@ -702,8 +704,7 @@ struct L13OrderDetailView: View {
     private func pay() {
         guard !paying else { return }
         if session.data != nil {
-            // Payment stays behind the app's release switch; no simulated success on live orders.
-            session.toast(L13LiveCopy.payUnavailable, haptic: .warning)
+            // The pay bar is not built for a live order. Never mark one paid here.
             return
         }
         paying = true

@@ -1141,6 +1141,8 @@ struct CheckoutView: View {
             L11Pill(title: t("请先勾选信息共享同意", "Check the box to allow info sharing first"), dimmed: true) {
                 alertConsent()
             }
+        } else if quote.total > 0, store.acceptsPayment == false {
+            EmptyView()
         } else {
             if store.payBusy {
                 L11Pill(title: "", busy: true) {}

@@ -1607,6 +1607,7 @@ struct L13TicketDetailView: View {
                 L13Text(copy: L13Copy.dynamicNote, style: .caption, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.code)
                     .padding(.top, -2)
+                if session.data == nil {
                 Button {
                     live = "used"
                     session.pulse(.light)
@@ -1627,6 +1628,7 @@ struct L13TicketDetailView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, L13PresentMetrics.landMargin)

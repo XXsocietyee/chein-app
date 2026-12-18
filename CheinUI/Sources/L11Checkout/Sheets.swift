@@ -448,18 +448,24 @@ struct L11SheetHost: View {
                 payMethod("wx", "message", t("微信支付", "WeChat Pay"))
                 payMethod("apple", "applelogo", "Apple Pay")
             }
-            CheinButton(t("确认支付 \(L11Money.fixed(store.quote.total))", "Confirm payment \(L11Money.fixed(store.quote.total))")) {
-                store.confirmPayment()
+            if store.acceptsPayment {
+                CheinButton(t("确认支付 \(L11Money.fixed(store.quote.total))", "Confirm payment \(L11Money.fixed(store.quote.total))")) {
+                    store.confirmPayment()
+                }
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CheinSpace.side) {
+                    #if DEBUG
                     sim(t("模拟：支付失败", "Simulated: Payment failed")) { store.failPayment() }
                     sim(t("模拟：结果待确认", "Simulated: Result pending confirmation")) { store.unknownPayment() }
+                    #endif
                     sim(t("取消支付", "Cancel payment")) { cancelPay() }
                 }
                 VStack(spacing: CheinRadius.xs) {
+                    #if DEBUG
                     sim(t("模拟：支付失败", "Simulated: Payment failed")) { store.failPayment() }
                     sim(t("模拟：结果待确认", "Simulated: Result pending confirmation")) { store.unknownPayment() }
+                    #endif
                     sim(t("取消支付", "Cancel payment")) { cancelPay() }
                 }
             }

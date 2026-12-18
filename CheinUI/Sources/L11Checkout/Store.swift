@@ -481,6 +481,9 @@ final class L11Store {
         pulse(.selection)
     }
 
+    /// v1 takes no payment. Previews and the review host keep the prototype pay sheet.
+    var acceptsPayment: Bool { !CheinData.liveFlag }
+
     func beginPay(lang: CheinLang) {
         guard checkoutState != "missing-param", !payBusy else { return }
         if picked.count < need {
@@ -502,6 +505,7 @@ final class L11Store {
             showSuccessPreview(free: true)
             return
         }
+        guard acceptsPayment else { return }
         sheet = .pay
         pulse(.medium)
     }
@@ -509,6 +513,7 @@ final class L11Store {
     func confirmNonrefundable() {
         nonrefConfirmed = true
         dialog = nil
+        guard acceptsPayment else { return }
         sheet = .pay
         pulse(.medium)
     }

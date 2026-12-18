@@ -179,7 +179,7 @@ struct ParticipationDetailScreen: View {
         case .scanVenue:
             L12SheetTitle(
                 title: L12Copy.scanTitle.text(lang), dismiss: dismiss,
-                primary: (L12Copy.simulateScan.text(lang), scanBusy, simulateScan)
+                primary: L12Live.data == nil ? (L12Copy.simulateScan.text(lang), scanBusy, simulateScan) : nil
             )
             scanSheet
         case .editSignup:
@@ -657,10 +657,12 @@ struct ParticipationDetailScreen: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            if scanBusy {
-                L12BusyButton()
-            } else {
-                CheinButton(L12Copy.simulateScan.text(lang)) { simulateScan() }
+            if L12Live.data == nil {
+                if scanBusy {
+                    L12BusyButton()
+                } else {
+                    CheinButton(L12Copy.simulateScan.text(lang)) { simulateScan() }
+                }
             }
             if let toast = session.toast { L12ToastBanner(text: toast) }
         }
