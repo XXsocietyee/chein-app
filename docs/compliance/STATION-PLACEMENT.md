@@ -100,7 +100,20 @@ Insurance to quote: CGL; Media/Tech E&O (nuisance/trespass claims of the Pokémo
 
 ## Code facts / 代码事实
 
-_(See next section, filled from the read-only backend review.)_
+Code basis: `XXsocietyee/chengyin` @ `ce4fdadd` (read-only). `S/` = `chengyinhub-system/src/main/java/com/chengyinhub/business/`.
+
+| 事实 / Fact | 依据 / Code |
+|---|---|
+| 站点字段 `cms_topic_node`：名称、地址、lng/lat（varchar）、图片、`checkin_code`、`business_time`（**自由文本**）、`node_audit_status` | `sql/base_schema_20260818.sql:1578-1600` |
+| 审核：仅商户归属节点需主办方审核；主办方自建节点**免审** | base_schema:1590 |
+| 主题级审核 `check_status` + 图文安全自动拦截转人工复核 | `S/.../TopicContentSafetyHold.java` |
+| **无距离/间距校验、无住宅/敏感地点排除**（未发现）；`OrientGeoService` 仅做坐标系转换 | `S/service/impl/OrientGeoServiceImpl.java:46-120` |
+| **无结构化开放时间**（仅 `business_time` 文本），无法按公园时段自动关闭 | — |
+| 举报：主题、模板、评论、IM、队伍、外部游戏、评价均有举报入口 + 客服工单 | `chengyinhub-admin/.../ApiSupportController.java:27` |
+| 举报首响 SLA：紧急（危险、未成年人安全、自伤）15 分钟，普通 24 小时；⚠️ 迁移注明「未在生产库执行」 | `S/service/support/CommunityReportPolicy.java:29-44`；`chengyinhub-admin/sql/migration_community_trust_20260828.sql:2` |
+| **无「站点」专属举报类别（住宅/滋扰）与 15 天结案统计**（未发现） | — |
+
+**需开发 / To build:** 发布时 40 m 住宅与敏感地点校验；结构化开放时间；站点举报类别 + 免登录网页表单 + 15 天/95% 统计；确认社区信任迁移已上生产。
 
 ---
 
