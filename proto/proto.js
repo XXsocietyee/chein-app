@@ -832,7 +832,7 @@
     if (e.target === scrim) { closeTop(); return; }
     const tog = e.target.closest('[data-toggle]');
     if (tog) { tog.classList.toggle('on'); tog.setAttribute('aria-pressed', String(tog.classList.contains('on'))); P.haptic && P.haptic('selection'); if (tog.dataset.toggle) toast(tog.classList.contains('on') ? tog.dataset.toggle : (tog.dataset.toggleOff || ('已关闭' + tog.dataset.toggle.replace(/^已(开启|打开|设为|设置)?/, '')))); e.stopPropagation(); return; }
-    const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy]');
+    const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy],[data-discard],[data-draft]');
     if (!t || t.classList.contains('ti')) return;
     e.preventDefault();
     if (t.dataset.push) { P.setOrigin(t); t.classList.add('tap-hl'); setTimeout(() => t.classList.remove('tap-hl'), 260); setTimeout(() => run(t.dataset, t), 90); return; }
