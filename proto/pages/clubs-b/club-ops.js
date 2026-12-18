@@ -125,7 +125,9 @@
   cuCss.textContent = `
 .screen[data-page="club-customers"]{background:#F3F4F4;color:#000}
 .screen[data-page="club-customers"]>.amb{display:none}
-.screen[data-page="club-customers"]>.nav{color:#000;background:transparent}
+.screen[data-page="club-customers"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-customers"]>.nav::before,.screen[data-page="club-customers"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-customers"].scrolled>.nav::after{display:none!important}
 .screen[data-page="club-customers"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .phone:has(#stack>.screen:last-child[data-page="club-customers"]) .status{color:#000}
 .screen[data-page="club-customers"] .clubs-b-pt{margin:${cupx(48)}px ${cupx(32)}px ${cupx(16)}px;padding:0;font:${cupx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0;color:#000}
@@ -213,49 +215,131 @@
   B.fn.cuFilter = (i) => { CU.filter = i; B.rr(B.top().state === 'no-match' ? 'normal' : undefined); };
   B.fn.cuClear = () => { CU.filter = 0; CU.kw = ''; B.rr(B.top().state === 'no-match' || B.top().state === 'empty' ? 'normal' : undefined); };
 
-  /* ======================= club-customer-detail ======================= */
+  /* ======================= club-customer-detail =======================
+     pages/club/customer-detail: nav title 客户, page title is the person's name. */
+  const cdx = (r) => Math.round(r * 402 / 750);
+  const cdCss = document.createElement('style');
+  cdCss.textContent = `
+.screen[data-page="club-customer-detail"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-customer-detail"]>.amb{display:none}
+.screen[data-page="club-customer-detail"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-customer-detail"]>.nav::before,.screen[data-page="club-customer-detail"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-customer-detail"].scrolled>.nav::after{display:none!important}
+.screen[data-page="club-customer-detail"]>.nav .t{color:#000}
+.screen[data-page="club-customer-detail"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.phone:has(#stack>.screen:last-child[data-page="club-customer-detail"]) .status{color:#000}
+.screen[data-page="club-customer-detail"] .cd{padding:0 ${cdx(32)}px ${cdx(48)}px}
+.screen[data-page="club-customer-detail"] .cd-head{position:relative;padding-right:${cdx(128)}px}
+.screen[data-page="club-customer-detail"] .cd-name{margin:${cdx(48)}px 0 ${cdx(16)}px;font:${cdx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0;color:#000}
+.screen[data-page="club-customer-detail"] .cd-ava{position:absolute;right:0;top:${cdx(32)}px;width:${cdx(112)}px;height:${cdx(112)}px;border-radius:999px;background:#EAEBEE;color:#171717;display:flex;align-items:center;justify-content:center;overflow:hidden;font:700 ${cdx(36)}px/1 var(--sys)}
+.screen[data-page="club-customer-detail"] .cd-ava img{width:100%;height:100%;object-fit:cover}
+.screen[data-page="club-customer-detail"] .cd-last,.screen[data-page="club-customer-detail"] .cd-amt-l,.screen[data-page="club-customer-detail"] .cd-phone{display:block;font-size:${cdx(24)}px;color:#6F6F6F}
+.screen[data-page="club-customer-detail"] .cd-amt{margin-top:${cdx(32)}px}
+.screen[data-page="club-customer-detail"] .cd-amt b{display:block;margin-top:${cdx(12)}px;font-size:${cdx(64)}px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.screen[data-page="club-customer-detail"] .cd-amt b.lock{font-size:${cdx(36)}px;font-weight:700;color:#6F6F6F}
+.screen[data-page="club-customer-detail"] .cd-phone-row{display:flex;align-items:center;gap:${cdx(16)}px}
+.screen[data-page="club-customer-detail"] .cd-phone{margin-top:${cdx(12)}px}
+.screen[data-page="club-customer-detail"] .cd-call{width:${cdx(88)}px;height:${cdx(88)}px;margin-top:${cdx(4)}px;border:0;background:transparent;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.screen[data-page="club-customer-detail"] .cd-sec{display:block;margin:${cdx(48)}px 0 ${cdx(16)}px;font-size:${cdx(24)}px;font-weight:500;color:#6B6B6B}
+.screen[data-page="club-customer-detail"] .cd-secrow{display:flex;align-items:baseline;justify-content:space-between}
+.screen[data-page="club-customer-detail"] .cd-secrow .cd-sec{margin-bottom:${cdx(16)}px}
+.screen[data-page="club-customer-detail"] .cd-sec.edit{font-size:${cdx(32)}px;color:#000}
+.screen[data-page="club-customer-detail"] .cd-cancel{border:0;background:transparent;color:#6B6B6B;font-size:${cdx(28)}px;cursor:pointer}
+.screen[data-page="club-customer-detail"] .cd-stats{display:flex;gap:${cdx(20)}px}
+.screen[data-page="club-customer-detail"] .cd-stat{flex:1;min-width:0;padding:${cdx(28)}px ${cdx(24)}px;border-radius:${cdx(32)}px;background:#EEEEEE}
+.screen[data-page="club-customer-detail"] .cd-stat b{display:block;font-size:${cdx(44)}px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.screen[data-page="club-customer-detail"] .cd-stat span{display:block;margin-top:${cdx(8)}px;font-size:${cdx(22)}px;line-height:1.2;color:#6F6F6F}
+.screen[data-page="club-customer-detail"] .cd-rec{display:flex;align-items:center;padding:${cdx(24)}px ${cdx(32)}px;border-radius:${cdx(32)}px;background:#fff;cursor:pointer}
+.screen[data-page="club-customer-detail"] .cd-rec+.cd-rec{margin-top:${cdx(20)}px}
+.screen[data-page="club-customer-detail"] .cd-date{width:${cdx(92)}px;flex:none}
+.screen[data-page="club-customer-detail"] .cd-date b{display:block;font-size:${cdx(36)}px;font-weight:700}
+.screen[data-page="club-customer-detail"] .cd-date span{display:block;margin-top:${cdx(8)}px;font-size:${cdx(22)}px;color:#6F6F6F}
+.screen[data-page="club-customer-detail"] .cd-rec .main{flex:1;min-width:0}
+.screen[data-page="club-customer-detail"] .cd-rec .main b{display:block;font-size:${cdx(32)}px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.screen[data-page="club-customer-detail"] .cd-rec .sub{margin-top:${cdx(12)}px;font-size:${cdx(22)}px}
+.screen[data-page="club-customer-detail"] .cd-rec .sub i{font-style:normal;color:#6F6F6F}
+.screen[data-page="club-customer-detail"] .cd-rec .ok{color:#0B7A57}
+.screen[data-page="club-customer-detail"] .cd-rec .warn{color:#96610A}
+.screen[data-page="club-customer-detail"] .cd-rec .bad{color:#D0323B}
+.screen[data-page="club-customer-detail"] .cd-rec .chev{flex:none;margin-left:${cdx(16)}px;color:#6F6F6F}
+.screen[data-page="club-customer-detail"] .cd-none{padding:${cdx(28)}px;border:1px dashed #DBDBDB;border-radius:${cdx(32)}px;text-align:center;font-size:${cdx(28)}px;font-weight:600}
+.screen[data-page="club-customer-detail"] .cd-card{padding:${cdx(24)}px ${cdx(32)}px;border-radius:${cdx(32)}px;background:#fff}
+.screen[data-page="club-customer-detail"] .cd-tags{display:flex;flex-wrap:wrap;gap:${cdx(12)}px}
+.screen[data-page="club-customer-detail"] .cd-tag{display:inline-flex;align-items:center;gap:${cdx(8)}px;padding:${cdx(8)}px ${cdx(20)}px;border:0;border-radius:${cdx(16)}px;background:#E6E6E6;color:#6B6B6B;font-size:${cdx(22)}px}
+.screen[data-page="club-customer-detail"] .cd-foot{display:flex;align-items:center;justify-content:space-between;gap:${cdx(24)}px;margin-top:${cdx(24)}px}
+.screen[data-page="club-customer-detail"] .cd-remark{flex:1;min-width:0;font-size:${cdx(22)}px;color:#6B6B6B}
+.screen[data-page="club-customer-detail"] .cd-edit{flex:none;height:${cdx(64)}px;padding:0 ${cdx(32)}px;border:0;border-radius:999px;background:#000;color:#fff;font:500 ${cdx(24)}px/1 var(--sys);cursor:pointer}
+.screen[data-page="club-customer-detail"] .cd-form{display:flex;align-items:center;gap:${cdx(16)}px;margin-top:${cdx(24)}px}
+.screen[data-page="club-customer-detail"] .cd-input,.screen[data-page="club-customer-detail"] .cd-ta{box-sizing:border-box;border:0;border-radius:${cdx(24)}px;background:#E6E6E6;color:#000;font-size:${cdx(28)}px}
+.screen[data-page="club-customer-detail"] .cd-input{flex:1;min-width:0;height:${cdx(64)}px;padding:0 ${cdx(24)}px}
+.screen[data-page="club-customer-detail"] .cd-input::placeholder,.screen[data-page="club-customer-detail"] .cd-ta::placeholder{color:#6F6F6F}
+.screen[data-page="club-customer-detail"] .cd-add{flex:none;height:${cdx(64)}px;padding:0 ${cdx(32)}px;border:0;border-radius:999px;background:#fff;color:#000;font-size:${cdx(24)}px;cursor:pointer}
+.screen[data-page="club-customer-detail"] .cd-ta{display:block;width:100%;height:${cdx(160)}px;margin-top:${cdx(24)}px;padding:${cdx(24)}px;resize:none}
+.screen[data-page="club-customer-detail"] .cd-card .btn.primary{margin-top:${cdx(24)}px;background:#000;color:#fff}
+.screen[data-page="club-customer-detail"] .clubs-b-inline-err{margin:${cdx(16)}px 0 0}
+.screen[data-page="club-customer-detail"] .clubs-b-inline-err span{color:#404040}
+.screen[data-page="club-customer-detail"] .cd-sk{padding:${cdx(24)}px ${cdx(32)}px}
+.screen[data-page="club-customer-detail"] .cd-sk i{display:block;height:${cdx(180)}px;margin-bottom:${cdx(32)}px;border-radius:${cdx(32)}px;background:#ECEFF3}
+.screen[data-page="club-customer-detail"] .state-box,.screen[data-page="club-customer-detail"] .state-box b{color:#000}
+.screen[data-page="club-customer-detail"] .state-box p{color:#404040}
+.screen[data-page="club-customer-detail"] .btn.primary{background:#000;color:#fff}
+`;
+  document.head.appendChild(cdCss);
   const CD = { editing: false, tags: null, remark: null, draftTags: [], draftRemark: '', err: '' };
   const cdCustomer = (params) => B.customers.find((c) => String(c.id) === String(params.memberId)) || B.customers[0];
+  const cdDay = (day) => { const m = /^(\d{2})-(\d{2})$/.exec(day || ''); return m ? `${Number(m[1])}月${Number(m[2])}日` : ''; };
+  const CD_RECS = [
+    { d: '31', m: '8月', t: '外滩夜行 · 霓虹拾光', s: '已核销', tone: 'ok' },
+    { d: '12', m: '8月', t: '苏州河夜航', s: '已退款', tone: 'bad' },
+    { d: '28', m: '7月', t: '外滩建筑线索', s: '待核销', tone: 'warn' },
+  ];
   P.page({
     id: 'club-customer-detail', title: '客户', area: '俱乐部 · 主理人', route: '/pages/club/customer-detail/index',
-    states: ['normal', 'no-amount', 'no-records', 'editing', 'save-failed', 'save-unconfirmed', 'loading', 'no-permission', 'refused', 'error', 'signed-out'],
+    states: ['normal', 'no-amount', 'callable', 'readonly', 'no-records', 'editing', 'save-failed', 'save-unconfirmed', 'loading', 'no-permission', 'refused', 'error', 'network-error'],
     nav: { title: '客户' },
+    large: false,
     render: ({ state, params }) => {
-      if (state === 'loading') return B.loading('正在加载客户详情', 'profile');
-      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '请登录后查看俱乐部信息' });
-      if (state === 'no-permission') return ui.empty({ icon: 'lock', title: '当前身份不能查看客户', action: { label: '返回', primary: false, on: { back: '' } } });
-      if (state === 'refused') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
-      if (state === 'error') return ui.error({ title: '客户详情加载失败', detail: '网络异常，稍后再试一次', label: '重试加载' });
+      if (state === 'loading') return `<div class="cd-sk" role="status" aria-label="正在加载客户详情">${'<i></i>'.repeat(4)}</div>`;
+      if (state === 'no-permission') return ui.empty({ icon: 'lock', title: '当前身份不能查看客户', action: { label: '返回', on: { back: '' } } });
+      if (state === 'refused') return ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'error' || state === 'network-error') return ui.error({ icon: state === 'network-error' ? 'wifioff' : 'warn', title: '客户详情加载失败', detail: '网络异常，稍后再试一次', label: '重试加载' });
       const c = cdCustomer(params);
       if (CD.id !== c.id) { CD.id = c.id; CD.tags = c.tags.slice(); CD.remark = c.remark; CD.editing = false; }
-      if (state === 'editing' || state === 'save-failed' || state === 'save-unconfirmed') { if (!CD.editing) { CD.editing = true; CD.draftTags = CD.tags.slice(); CD.draftRemark = CD.remark; } }
-      CD.err = state === 'save-unconfirmed' ? '网络异常，标签与备注可能没保存成功，请重新打开确认' : state === 'save-failed' ? '标签与备注没保存成功，请重试' : CD.err;
+      const editingState = state === 'editing' || state === 'save-failed' || state === 'save-unconfirmed';
+      if (editingState) { if (!CD.editing) { CD.draftTags = CD.tags.slice(); CD.draftRemark = CD.remark; } CD.editing = true; }
+      else CD.editing = false;
+      CD.err = state === 'save-unconfirmed' ? '网络异常，标签与备注可能没保存成功，请重新打开确认' : state === 'save-failed' ? '标签与备注没保存成功，请重试' : (editingState ? CD.err : '');
       const amountLocked = state === 'no-amount';
-      const records = state === 'no-records' ? [] : [
-        { d: '31', m: '8月', t: '外滩夜行 · 霓虹拾光', s: '已核销', tone: 'var(--green)' },
-        { d: '12', m: '8月', t: '苏州河夜航', s: '已退款', tone: 'var(--red)' },
-        { d: '28', m: '7月', t: '外滩建筑线索', s: '待核销', tone: 'var(--orange)' },
-      ];
-      const tagChip = (t, i, edit) => `<span class="chip" style="height:28px;padding:0 11px;font-size:13px${edit ? ';cursor:pointer' : ''}"${edit ? `${B.cb('cdRemoveTag', i)} role="button" aria-label="移除标签 ${esc(t)}"` : ''}>${esc(t)}${edit ? ' <b style="opacity:.6">×</b>' : ''}</span>`;
+      const records = state === 'no-records' ? [] : CD_RECS;
+      const phone = state === 'callable' ? '13812345621' : c.phone;
+      const callable = /^1\d{10}$/.test(phone);
+      const canEdit = state !== 'readonly';
+      const day = cdDay(c.day);
+      const last = day ? (CD.remark ? `最近互动 ${day} · ${CD.remark}` : `最近互动 ${day}`) : '尚未发生互动';
+      const ava = `<span class="cd-ava">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc((c.name || '城')[0])}</span>`;
+      const tag = (t, i, edit) => edit
+        ? `<button class="cd-tag" type="button"${B.cb('cdRemoveTag', i)} aria-label="移除标签 ${esc(t)}">${esc(t)}<span class="cd-tag-x">×</span></button>`
+        : `<span class="cd-tag">${esc(t)}</span>`;
       const view = !CD.editing
-        ? `<div class="clubs-b-card" style="padding:14px 16px">${CD.tags.length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${CD.tags.map((t, i) => tagChip(t, i)).join('')}</div>` : ''}
-            <div class="between"><span class="small ${CD.remark ? 'muted' : 'faint'}">${CD.remark ? '备注：' + esc(CD.remark) : '还没有备注'}</span><button class="clubs-b-mini"${B.cb('cdEdit')} aria-label="编辑标签与备注">编辑</button></div></div>`
-        : `<div class="clubs-b-card clubs-b-ins" style="padding:14px 0 16px">${CD.draftTags.length ? `<div class="row pad" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${CD.draftTags.map((t, i) => tagChip(t, i, true)).join('')}</div>` : ''}
-            <div class="row pad" style="gap:8px"><input id="clubs-b-cd-tag" class="clubs-b-input" style="margin:0;flex:1;background:var(--raised)" maxlength="12" placeholder="加个标签，例如：常客" aria-label="新标签"><button class="clubs-b-mini pri" style="height:44px;padding:0 18px"${B.cb('cdAddTag')}>添加</button></div>
-            <textarea id="clubs-b-cd-remark" class="clubs-b-ta" style="background:var(--raised)" maxlength="200" placeholder="备注：口味偏好、常带谁、下次要留意什么" aria-label="备注">${esc(CD.draftRemark)}</textarea>
-            <div class="pad tiny faint" style="text-align:right;margin-top:4px"><span id="clubs-b-cd-n">${CD.draftRemark.length}</span>/200</div>
+        ? `<div class="cd-card">${CD.tags.length ? `<div class="cd-tags">${CD.tags.map((t, i) => tag(t, i, false)).join('')}</div>` : ''}<div class="cd-foot"><span class="cd-remark">${CD.remark ? '备注：' + esc(CD.remark) : '还没有备注'}</span>${canEdit ? `<button class="cd-edit" type="button"${B.cb('cdEdit')} aria-label="编辑标签与备注">编辑</button>` : ''}</div></div>`
+        : `<div class="cd-card">${CD.draftTags.length ? `<div class="cd-tags">${CD.draftTags.map((t, i) => tag(t, i, true)).join('')}</div>` : ''}
+            <div class="cd-form"><input id="clubs-b-cd-tag" class="cd-input" maxlength="12" placeholder="加个标签，例如：常客" aria-label="新标签"><button class="cd-add" type="button"${B.cb('cdAddTag')} aria-label="添加标签">添加</button></div>
+            <textarea id="clubs-b-cd-remark" class="cd-ta" maxlength="200" placeholder="备注：口味偏好、常带谁、下次要留意什么" aria-label="备注">${esc(CD.draftRemark)}</textarea>
             ${CD.err ? B.inlineErr({ title: '标签与备注没保存成功', sub: CD.err, action: '重试保存', on: { busy: '', 'busy-then': { state: 'normal', toast: '已保存' } } }) : ''}
-            <div class="pad" style="margin-top:14px"><button class="btn primary" id="clubs-b-cd-save"${B.cb('cdSave')}>保存</button></div></div>`;
-      return `<div class="between" style="margin:4px 16px 2px"><div class="clubs-b-pt" style="margin:0">${esc(c.name)}</div>${B.mark(c.name, c.avatar, 60)}</div>
-        <div class="pad small faint">最近互动 ${c.day.replace('-', '月')}日${CD.remark ? ' · ' + esc(CD.remark) : ''}</div>
-        <div class="pad" style="margin-top:18px"><div class="tiny faint">累计实付</div><div style="font:800 28px var(--sysd);${amountLocked ? 'color:var(--ink3);font-size:20px;font-weight:600' : ''}">${amountLocked ? '无查看权限' : '¥1,280.00'}</div></div>
-        <div class="row pad" style="margin-top:6px"><span class="small muted">${esc(c.phone)}</span>${c.phone.includes('*') ? `<button class="clubs-b-call"${B.at({ asheet: B.phoneSheet(c.name, c.phone) })} aria-label="拨打 ${esc(c.name)} 的电话">${I('handset', 17)}</button>` : ''}</div>
-        ${B.sec('客户概览')}
-        <div class="clubs-b-stat3">${[[c.verified, '到店次数'], [c.pending, '待核销'], [1, '已退款']].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
-        ${B.sec('参与记录')}
-        ${records.length ? `<div class="gap8 pad">${records.map((r) => `<div class="clubs-b-card" style="margin:0;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer" data-push="topic-detail" data-params='{"id":"t1"}' role="button" aria-label="查看活动 ${esc(r.t)}"><div style="width:48px;text-align:center"><b style="font:700 20px var(--sysd);display:block">${r.d}</b><span class="tiny faint">${r.m}</span></div><div style="flex:1;min-width:0"><b style="font:500 15px var(--sys)">${esc(r.t)}</b><div class="small"><span style="color:${r.tone}">${r.s}</span><span class="faint"> · 查看活动</span></div></div>${I('chev', 14)}</div>`).join('')}</div>` : `<div class="clubs-b-card" style="padding:22px;text-align:center"><span class="muted small">暂无参与记录</span></div>`}
-        <div class="clubs-b-sec"><span>${CD.editing ? '编辑标签与备注' : '标签与备注'}</span>${CD.editing ? `<button class="link" style="font:500 15px var(--sys)"${B.cb('cdCancel')} aria-label="取消编辑标签与备注">取消</button>` : ''}</div>
-        ${view}<div class="spacer"></div>`;
+            <button class="btn primary" id="clubs-b-cd-save" type="button"${B.cb('cdSave')}>保存</button></div>`;
+      const recs = records.length
+        ? records.map((r) => `<div class="cd-rec" data-push="topic-detail" data-params='{"id":"t1"}' role="button" tabindex="0" aria-label="查看活动 ${esc(r.t)}"><div class="cd-date"><b>${r.d}</b><span>${r.m}</span></div><div class="main"><b>${esc(r.t)}</b><div class="sub"><span class="${r.tone}">${r.s}</span><i> · 查看活动</i></div></div><span class="chev">${I('chev', cdx(28))}</span></div>`).join('')
+        : '<div class="cd-none">暂无参与记录</div>';
+      return `<div class="cd"><div class="cd-head"><h1 class="cd-name">${esc(c.name)}</h1>${ava}</div>
+        <span class="cd-last">${esc(last)}</span>
+        <div class="cd-amt"><span class="cd-amt-l">累计实付</span><b class="${amountLocked ? 'lock' : ''}">${amountLocked ? '无查看权限' : '¥1,280.00'}</b></div>
+        ${phone ? `<div class="cd-phone-row"><span class="cd-phone">${esc(phone)}</span>${callable ? `<button class="cd-call" type="button"${B.at({ asheet: B.phoneSheet(c.name, phone) })} aria-label="拨打 ${esc(c.name)} 的电话">${I('handset', cdx(32))}</button>` : ''}</div>` : ''}
+        <span class="cd-sec">客户概览</span>
+        <div class="cd-stats">${[[c.verified, '到店次数'], [c.pending, '待核销'], [1, '已退款']].map(([n, l]) => `<div class="cd-stat"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+        <span class="cd-sec">参与记录</span>
+        ${recs}
+        <div class="cd-secrow"><span class="cd-sec${CD.editing ? ' edit' : ''}">${CD.editing ? '编辑标签与备注' : '标签与备注'}</span>${CD.editing ? `<button class="cd-cancel" type="button"${B.cb('cdCancel')} aria-label="取消编辑标签与备注">取消</button>` : ''}</div>
+        ${view}</div>`;
     },
     bind: (root) => {
       const ta = root.querySelector('#clubs-b-cd-remark');

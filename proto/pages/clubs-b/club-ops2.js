@@ -46,7 +46,9 @@
 .screen[data-page="club-event-ops"]>.amb,.screen[data-page="club-director"]>.amb{display:none}
 .phone:has(#stack>.screen:last-child[data-page="club-event-ops"]) .status,
 .phone:has(#stack>.screen:last-child[data-page="club-director"]) .status{color:#000}
-.screen[data-page="club-event-ops"]>.nav,.screen[data-page="club-director"]>.nav{color:#000}
+.screen[data-page="club-event-ops"]>.nav,.screen[data-page="club-director"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-event-ops"]>.nav::before,.screen[data-page="club-director"]>.nav::before,.screen[data-page="club-event-ops"].scrolled>.nav::before,.screen[data-page="club-director"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-event-ops"].scrolled>.nav::after,.screen[data-page="club-director"].scrolled>.nav::after{display:none!important}
 .screen[data-page="club-event-ops"]>.nav .glass-btn,.screen[data-page="club-director"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .screen[data-page="club-event-ops"] .clubs-b-pt,.screen[data-page="club-director"] .clubs-b-pt{margin:${eopx(48)}px ${eopx(32)}px ${eopx(16)}px;font:${eopx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0;color:#000}
 .screen[data-page="club-event-ops"] .clubs-b-sec,.screen[data-page="club-director"] .clubs-b-sec{margin:${eopx(32)}px ${eopx(32)}px ${eopx(12)}px;font:${eopx(36)}px/1.2 var(--sysd);font-weight:800;color:#000}
