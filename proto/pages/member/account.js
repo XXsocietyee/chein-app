@@ -524,32 +524,48 @@
   M.inp.followFilter = (el) => { const q = el.value.trim(); el.closest('.screen').querySelectorAll('.member-urow').forEach((r) => { r.hidden = q && r.dataset.name.indexOf(q) < 0; }); };
   M.act.openUser = (el) => P.nav.push('user-profile', { id: el.dataset.id });
 
-  /* ============ address-list · /pages/address/address ============ */
+  /* ============ address-list · /pages/address/address ============
+     xcx parity: address.wxml — cy-nav-bar + cy-page-title 参与人信息; rows (姓名 · 手机号 bold, underlined 编辑,
+     d_close ×) with a hairline under each; cy-empty / cy-error; cy-footer-bar 新增参与人信息. Tapping a row hands
+     it back to the opener (报名页) and returns. Delete goes through the three-step danger confirm. */
+  if (!document.getElementById('xp-addr-css')) {
+    const st = document.createElement('style'); st.id = 'xp-addr-css';
+    st.textContent = `
+    .xp-dz{margin:0 16px;display:flex;flex-direction:column}.xp-dz.xp-body2{min-height:calc(100% - 252px)}
+    .xp-dzli{display:flex;align-items:flex-start;gap:8px;border-bottom:.5px solid rgba(255,255,255,.16);margin-top:12px;padding-bottom:8px;cursor:pointer;transition:opacity .3s,transform .3s}
+    .xp-dzli:active{opacity:.92;transform:scale(.99)}
+    .xp-dzli.leaving{opacity:0;transform:translateX(-24px)}
+    .xp-dzli .l{flex:1;min-width:0;padding-top:4px}
+    .xp-dzli .l div{margin-bottom:6px;overflow:hidden}
+    .xp-dzli .l span{font:700 14px var(--sys);color:#C7C7C7;margin-right:16px}
+    .xp-dzli .ed,.xp-dzli .xb{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;cursor:pointer}
+    .xp-dzli .ed{font:12px var(--sys);color:#C7C7C7;text-decoration:underline}
+    .xp-dzli .xb img{width:24px;height:24px}
+    .xp-dz .xp-empty{flex:1}
+    `;
+    document.head.appendChild(st);
+  }
   P.page({
     id: 'address-list', title: '参与人信息', area: '我的', route: '/pages/address/address',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing', 'delete-failed'],
+    // address.js loadState: loading | ready (list / empty) | error (cy-error 重试); refreshing over a snapshot;
+    // delete: danger confirm → busy → done card | 「没能完成」 (delete-failed)
+    states: ['normal', 'loading', 'empty', 'error', 'refreshing', 'delete-failed', 'signed-out'],
     refs: { normal: 'A60-address-list' },
     nav: { title: '' },
-    render: ({ state, params }) => {
-      const head = `<div class="lt">参与人信息</div>${params.pick ? '<div class="subtitle">选择本次报名的参与人</div>' : ''}`;
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后管理常用参与人信息' });
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + ui.error({ title: '参与人信息加载失败' });
+    render: ({ state }) => {
+      const head = '<div class="lt xp-lt">参与人信息</div>';
+      if (state === 'signed-out') return head + `<div class="xp-dz">${M.xpEmpty({ glyph: 'lock', title: '登录后查看', cta: '登录', on: { push: 'login' } })}</div>`;
+      if (state === 'loading') return head + `<div class="xp-dz">${ui.skeleton('list')}</div>`;
+      if (state === 'error') return head + `<div class="xp-dz">${M.xpEmpty({ glyph: 'wifi', title: '网络异常，请重试', cta: '重试', on: { state: 'normal' } })}</div>`;
       const list = state === 'empty' ? [] : S.addresses;
-      const body = list.length ? `<div class="group">${list.map((a) => `<div class="member-row" data-mact="pickAddr" data-id="${a.id}"><div class="main"><b>${esc(a.name)}<span style="display:inline;margin-left:10px;color:var(--ink2);font-size:15px">${esc(a.phone)}</span></b></div><button class="btn secondary small" data-push="address-edit"${A({ params: { id: a.id } })}>编辑</button><button class="member-x" aria-label="删除${esc(a.name)}" data-mact="askDelAddr" data-id="${a.id}"${state === 'delete-failed' ? ' data-fail="网络错误，请重试"' : ''}>${I('xmark', 14)}</button></div>`).join('')}</div><div class="group-foot">报名活动时可直接选择，手机号仅用于活动联系</div>`
-        : ui.empty({ icon: 'person', title: '还没有参与人信息', detail: '添加后，报名时一键填入' });
-      return `${head}${state === 'refreshing' ? '<div class="banner info">正在更新参与人信息…</div>' : ''}${body}<div style="height:100px"></div><div class="cta"><button class="btn primary" data-push="address-edit">新增参与人信息</button></div>`;
+      const rows = list.map((a) => `<div class="xp-dzli" role="button" data-mact="pickAddr" data-id="${a.id}"><div class="l"><div><span>${esc(a.name)}</span><span>${esc(a.phone)}</span></div></div><button class="ed" aria-label="编辑${esc(a.name)}" data-push="address-edit"${A({ params: { id: a.id } })}>编辑</button><button class="xb" aria-label="删除${esc(a.name)}" data-mact="askDelAddr" data-id="${a.id}"${state === 'delete-failed' ? ' data-fail="网络错误，请重试"' : ''}><img src="${XA}d_close.png" alt=""></button></div>`).join('');
+      return `${head}${state === 'refreshing' ? '<div class="xp-refresh"><span role="status">正在更新参与人信息…</span></div>' : ''}<div class="xp-dz xp-body2">${list.length ? rows : M.xpEmpty({ title: '还没有参与人信息' })}</div><div class="xp-foot"><button class="xp-btn pri" data-push="address-edit">新增参与人信息</button></div>`;
     },
     bind: (root, { state }) => { if (state === 'refreshing') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1200); },
   });
   Object.assign(M.act, {
-    pickAddr: (el, e) => {
-      if (e.target.closest('button')) return; const a = S.addresses.find((x) => x.id === el.dataset.id);
-      el.parentElement.querySelectorAll('.member-row').forEach((r) => r.style.background = ''); el.style.background = 'rgba(10,132,255,.14)';
-      // address.js selectAddress: in participant mode (报名页 ?mode=participant) the row is handed back and the page closes
-      if (el.closest('.screen').querySelector('.subtitle')) { setTimeout(() => { P.nav.pop(); setTimeout(() => P.toast('已选择 ' + a.name), 380); }, 180); return; }
-      P.toast('已选择 ' + a.name);
-    },
+    // address.js selectAddress: emit addressSelected to the opener, then navigateBack
+    pickAddr: (el, e) => { if (e.target.closest('button')) return; P.nav.pop(); },
     askDelAddr: (el) => { const id = el.dataset.id; M.danger('address.delete', { fail: el.dataset.fail || null, run: () => M.act.delAddr({ dataset: { id } }) }); },
     delAddr: (el) => { const id = el.dataset.id; const row = document.querySelector(`.screen:last-child [data-mact="pickAddr"][data-id="${id}"]`); if (row) row.classList.add('leaving'); setTimeout(() => { S.addresses = S.addresses.filter((a) => a.id !== id); M.rerender(); }, 300); },
   });
