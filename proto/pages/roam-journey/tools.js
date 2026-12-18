@@ -1,13 +1,13 @@
 /* Lane roam-journey · /subpackageTools: 月度回顾, 探索目标, 那年今日, 导出探索记录. (时光胶囊 has no MP page on master — not drawn.) */
 (function (P) {
   'use strict';
-  const RJ = P.rj, I = P.icon, esc = P.esc, ui = P.ui, X = RJ.X;
+  const RJ = P.rj, I = P.icon, esc = P.esc, ui = P.ui;
   const AREA = '漫游工具';
   const loginMsg = (t) => RJ.banner(t || '请先登录', '登录', { push: 'login' });
   const xcxArt = (title) => `<div class="xcx-art"><div class="fig"><i></i><img src="assets/xcx/empty_state_figure.svg" alt=""></div><b>${esc(title)}</b></div>`;
   if (!document.getElementById('gl-xcx-css')) {
     const st = document.createElement('style'); st.id = 'gl-xcx-css';
-    st.textContent = '.gl-seg{display:flex;margin:8px 16px 0;padding:3px;border-radius:12px;background:#1C1C1E}.gl-seg button{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font:600 15px var(--sys);cursor:pointer}.gl-seg button.on{background:#48484A;color:#fff}.gl-sec{display:flex;align-items:baseline;justify-content:space-between;margin:28px 16px 10px;font:700 20px var(--sysd)}.gl-fab{position:absolute;right:20px;bottom:34px;top:auto;float:none}';
+    st.textContent = '.gl-seg{display:flex;margin:8px 16px 0;padding:3px;border-radius:12px;background:#1C1C1E}.gl-seg button{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font:600 15px var(--sys);cursor:pointer}.gl-seg button.on{background:#48484A;color:#fff}.gl-sec{display:flex;align-items:baseline;justify-content:space-between;margin:28px 16px 10px;font:700 20px var(--sysd)}.gl-fab{position:absolute;right:20px;bottom:34px;top:auto;float:none}.mr-chart{display:flex;align-items:flex-end;gap:8px;height:177px;margin:0 16px 16px;padding:14px 16px 12px;border-radius:22px;background:#1C1C1E}.mr-chart .§col{height:100%}.mr-chart .§col b{opacity:0}.mr-chart .§col.max b,.mr-chart .§col.on b{opacity:1;color:var(--ink)}.mr-chart .§bar{width:33px;flex:none;border-radius:4px 4px 0 0;background:rgba(255,255,255,.55)}.mr-chart .§col.max .§bar,.mr-chart .§col.on .§bar{background:#fff}';
     document.head.appendChild(st);
   }
   /* Create-form dates are the 2026-12-18 capture, not the prototype clock (2026-12-11). */
@@ -21,31 +21,33 @@
 
   /* ======================= tools-monthly-recap ======================= */
   const MR = { m: 12, kind: 0 };
-  const MONTHS = { 12: { c: [5, 4, 2], w: [[1, 0, 1], [2, 1, 0], [0, 2, 1], [2, 1, 0]] }, 11: { c: [3, 2, 1], w: [[1, 1, 0], [0, 0, 1], [2, 1, 0], [0, 0, 0]] }, 10: { c: [0, 0, 0], w: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] } };
-  const ITEMS = [[['外滩源一小圈', '12-10'], ['苏州河胶片计划', '12-06'], ['老城慢行', '12-03']], [['外滩源', '12-10'], ['老门柱', '12-10']], [['芙城公园 · 老门柱', '12-10']]];
   const KINDS = ['路线', '首次地点', '城市签'];
+  /* December 2026 is the captured account: 1 route (圣诞颂歌, week 3), 0 places, 0 stamps. Other months were not captured. */
+  const DEC = { c: [1, 0, 0], weeks: [0, 0, 1, 0, 0], items: [['圣诞颂歌', '12/18']] };
   const mrBody = (state) => {
-    const d = MONTHS[MR.m] || MONTHS[10]; const zero = state === 'empty' || !d.c.some(Boolean);
-    const weeks = d.w.map((w) => w[MR.kind]); const max = Math.max(...weeks);
-    const items = zero ? [] : ITEMS[MR.kind].map(([t, dt]) => [t, dt.replace(/^12/, String(MR.m))]);
-    return `${state === 'error' ? RJ.banner('暂时没读到，请重试', '重试') : ''}${state === 'signed-out' ? loginMsg('请先登录后使用') : ''}
+    const dec = MR.m === 12 && (state === 'normal');
+    const counts = dec ? DEC.c : [0, 0, 0];
+    const series = DEC.weeks.map((n) => (dec && MR.kind === 0 ? n : 0));
+    const max = Math.max(...series);
+    const items = dec && MR.kind === 0 ? DEC.items : [];
+    const showEmpty = !items.length && state !== 'loading' && state !== 'error';
+    return `${state === 'error' ? RJ.banner('月度回顾没有读到', '重试') : ''}${state === 'signed-out' ? RJ.banner('请先登录后使用', '重试') : ''}
       ${state === 'loading' ? '<div class="pad small muted">正在读取当月记录…</div>' : ''}
-      ${!zero && state !== 'loading' && state !== 'signed-out' ? `<div class="§hero">${d.c[0]}</div><div class="§herol">次路线完成</div><div class="§stats"><div><b>${d.c[1]}</b><span>首次地点</span></div><div><b>${d.c[2]}</b><span>城市签</span></div></div><p class="tiny faint" style="margin:10px 16px 0">仅权威完成路线会话、主题首次通关、已结算漫游地点与本人有效城市签；不从报名或客户端进度推测完成</p>` : ''}
+      ${dec ? `<div class="§hero">${counts[0]}</div><div class="§herol">次路线完成</div><div class="§stats"><div><b>${counts[1]}</b><span>首次地点</span></div><div><b>${counts[2]}</b><span>城市签</span></div></div>` : ''}
       <div class="chips" data-pickgroup>${KINDS.map((k, i) => `<button class="${i === MR.kind ? 'sel' : ''}" data-rjact="mrKind" data-i="${i}">${k}</button>`).join('')}</div>
-      ${!zero && state === 'normal' ? `<div style="font:700 17px var(--sysd);margin:18px 16px 4px">每周${KINDS[MR.kind]}</div><div class="§chart">${weeks.map((c, i) => `<div class="§col${c === max && max ? ' max' : ''}" data-rjact="mrWeek" data-label="第${i + 1}周 · ${c} 次"><b>${c}</b><div class="§bar" style="height:${max ? Math.max(6, (c / max) * 100) : 6}px"></div><span>第${i + 1}周</span></div>`).join('')}</div>` : ''}
-      ${items.length && state === 'normal' ? `<div class="group">${items.map(([t, dt]) => `<div class="cell §rise" data-push="roam-record"><div class="tx"><b>${esc(t)}</b><span>2026-${dt} · ${KINDS[MR.kind]}</span></div></div>`).join('')}</div><div class="tiny faint" style="text-align:center;margin:14px;cursor:pointer" data-rjact="mrMore">读取下一页</div>` : state === 'normal' || state === 'empty' ? '<div style="text-align:center;font:700 15px var(--sysd);margin:50px 0">这一类本月没有记录</div>' : ''}`;
+      ${max > 0 ? `<div style="font:700 20px var(--sysd);margin:22px 16px 8px">每周${KINDS[MR.kind]}</div><div class="mr-chart">${series.map((c, i) => `<div class="§col${c === max ? ' max' : ''}" data-rjact="mrWeek" data-label="第${i + 1}周 · ${c} 次"><b>${c}</b><div class="§bar" style="height:${Math.round((c / max) * 118)}px"></div><span>第${i + 1}周</span></div>`).join('')}</div>` : ''}
+      ${items.length ? `<div class="group">${items.map(([t, dt]) => `<div class="cell"><div class="tx"><b>${esc(t)}</b><span>${esc(dt)} · ${KINDS[MR.kind]}</span></div></div>`).join('')}</div>` : showEmpty ? '<div style="text-align:center;font:700 17px var(--sysd);margin:48px 0">这一类本月没有记录</div>' : ''}`;
   };
   RJ.page({
     id: 'tools-monthly-recap', title: '月度回顾', area: AREA, route: '/subpackageTools/monthly-recap/index',
     states: ['normal', 'loading', 'empty', 'error', 'signed-out'],
-    refs: { normal: 'F98-monthly-recap', 'signed-out': 'F98-monthly-recap' },
+    refs: { normal: 'xcx/subpackageTools-monthly-recap__normal', empty: 'xcx/subpackageTools-monthly-recap__empty__sim', error: 'xcx/subpackageTools-monthly-recap__error__sim', 'signed-out': 'xcx/subpackageTools-monthly-recap__no-permission__sim' },
     render: ({ state }) => `${RJ.lt('月度回顾')}<div class="§mrnav"><button class="§mrarr" data-rjact="mrMonth" data-d="-1" aria-label="上个月"${MR.m <= 10 ? ' disabled' : ''}>${I('back', 18)}</button><b style="font:700 17px var(--sysd)" data-h="mlab">2026 年 ${MR.m} 月</b><button class="§mrarr" data-rjact="mrMonth" data-d="1" aria-label="下个月"${MR.m >= 12 ? ' disabled' : ''}>${I('chev', 18)}</button></div><div data-h="mrb">${mrBody(state)}</div>`,
   });
   const mrRefresh = (t) => { const s = t.closest('.screen'); const st = (s && s.dataset.page === 'tools-monthly-recap') ? (location.hash.match(/state=([\w-]+)/) || [0, 'normal'])[1] : 'normal'; P.nav.setState(st); };
   RJ.act('mrKind', (t) => { MR.kind = +t.dataset.i; mrRefresh(t); });
   RJ.act('mrMonth', (t) => { MR.m = Math.max(10, Math.min(12, MR.m + +t.dataset.d)); mrRefresh(t); });
   RJ.act('mrWeek', (t) => { t.parentNode.querySelectorAll('[data-rjact="mrWeek"]').forEach((x) => x.classList.toggle('on', x === t)); P.toast(t.dataset.label); });
-  RJ.act('mrMore', (t) => { t.textContent = '正在读取…'; setTimeout(() => { const g = t.previousElementSibling; g.insertAdjacentHTML('beforeend', X(`<div class="cell §rise" data-push="roam-record"><div class="tx"><b>武康路慢走</b><span>2026-${MR.m}-01 · ${KINDS[MR.kind]}</span></div></div>`)); t.remove(); }, 600); });
 
   /* ======================= tools-goals ======================= */
   const GOALS = [];
