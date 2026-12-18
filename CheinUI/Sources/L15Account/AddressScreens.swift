@@ -1145,6 +1145,8 @@ struct LaneSheetTitle: View {
                     .background(.ultraThinMaterial, in: Circle())
             }
             .buttonStyle(LanePressStyle())
+            .accessibilityLabel(Text(hub.text(C("关闭", "Close"))))
+            .accessibilityIdentifier("sheet.close")
             Text(hub.text(title))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)

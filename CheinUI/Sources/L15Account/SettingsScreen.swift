@@ -103,6 +103,7 @@ struct SettingsScreen: View {
                         .background(CheinColor.secondaryFill, in: Capsule())
                     }
                     .buttonStyle(LanePressStyle())
+                    .accessibilityIdentifier("settings.signOut")
                     .padding(.horizontal, CheinSpace.side)
                     // proto logout .pad: margin 26 0 40.
                     .padding(.top, CheinSpace.titleToContent + 2)

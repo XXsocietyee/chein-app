@@ -266,6 +266,7 @@ struct MarketScreen: View {
             }
             .buttonStyle(L12PressStyle())
             .padding(.horizontal, CheinSpace.side)
+            .accessibilityIdentifier("market.membership")
             ForEach(Array(products.enumerated()), id: \.element.id) { index, product in
                 Button {
                     session.open(CheinLink.to("market-pass"), params: ["id": product.id])

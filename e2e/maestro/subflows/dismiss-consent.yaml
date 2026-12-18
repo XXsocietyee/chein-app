@@ -1,0 +1,19 @@
+appId: invalid.example.questify.ios
+---
+# The usage-consent sheet covers the dock until 同意. A launch that already agreed skips it.
+- extendedWaitUntil:
+    visible:
+      id: "authEntry.gate.agree"
+    timeout: 6000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "authEntry.gate.agree"
+    commands:
+      - tapOn:
+          id: "authEntry.gate.agree"
+- extendedWaitUntil:
+    visible:
+      id: "tab.home"
+    timeout: 30000

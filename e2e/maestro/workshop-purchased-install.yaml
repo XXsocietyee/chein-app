@@ -1,62 +1,32 @@
 appId: invalid.example.questify.ios
-name: Workshop Purchased / Install
+name: My projects (no purchase)
 tags:
   - e2e
   - workshop
 ---
-# Assumes signed-in session (run after login.yaml).
-# Known TEST backend status (docs/release/e2e/E2E-20261113b.md N4):
-# - Empty-catalog / purchased-library state has dedicated identifiers tested once inside Settings.
+# Opens 我的项目. Does not buy or install anything.
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
-# Switch to Passport tab and open Settings via `account.settings`.
-- extendedWaitUntil:
-    visible:
-      id: "rootTabBar.tab.player.3"
-    timeout: 15000
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
 - tapOn:
-    id: "rootTabBar.tab.player.3"
-- extendedWaitUntil:
-    visible:
-      id: "account.settings"
-    timeout: 15000
-- tapOn:
-    id: "account.settings"
-
-# Open Workshop Purchased Library (`account.workshopPurchased`).
+    id: "dock.avatar"
 - scrollUntilVisible:
-    element:
-      id: "account.workshopPurchased"
+    element: "我的项目"
     direction: DOWN
-    timeout: 10000
-- tapOn:
-    id: "account.workshopPurchased"
-
-# Verify purchased rows and paid install flow if catalog items exist.
-- runFlow:
-    when:
-      visible:
-        id: "workshopPurchased.row\\..*"
-    commands:
-      - tapOn:
-          id: "workshopPurchased.row\\..*"
-      - extendedWaitUntil:
-          visible:
-            id: "workshopPurchased.status"
-          timeout: 10000
-      - runFlow:
-          when:
-            visible:
-              id: "workshopPaidInstall.entry"
-          commands:
-            - tapOn:
-                id: "workshopPaidInstall.entry"
-            - extendedWaitUntil:
-                visible:
-                  id: "workshopPaidInstall.authority"
-                timeout: 10000
-            - tapOn:
-                id: "workshopPaidInstall.confirm"
+    timeout: 20000
+    centerElement: true
+- tapOn: "我的项目"
+- extendedWaitUntil:
+    visible: "我的项目"
+    timeout: 20000
+- assertNotVisible: "开通通行证"
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: workshop-purchased-install

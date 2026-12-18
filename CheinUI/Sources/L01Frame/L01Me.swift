@@ -34,7 +34,7 @@ struct MeRoot: View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "主页", en: "Profile")) {
-                    L01IconButton(system: "gearshape", label: CheinCopy(zh: "设置", en: "Settings")) { session.open("settings") }
+                    L01IconButton(system: "gearshape", label: CheinCopy(zh: "设置", en: "Settings"), identifier: "me.settings") { session.open("settings") }
                         .background(.ultraThinMaterial, in: Circle())
                     if source == .preview {
                         L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.presentSheet(.qr) }

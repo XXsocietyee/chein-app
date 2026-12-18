@@ -1,0 +1,15 @@
+appId: invalid.example.questify.ios
+---
+# System permission alerts are optional. Later flows pre-grant them on launch.
+- tapOn:
+    text: "允许"
+    optional: true
+- tapOn:
+    text: "Allow While Using App"
+    optional: true
+- tapOn:
+    text: "Allow Once"
+    optional: true
+- tapOn:
+    text: "Allow"
+    optional: true

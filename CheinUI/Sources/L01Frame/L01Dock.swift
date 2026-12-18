@@ -64,6 +64,7 @@ struct L01Dock: View {
                 .accessibilityShowsLargeContentViewer()
                 #endif
                 .accessibilityLabel(Text(tab.title.text(lang)))
+                .accessibilityIdentifier("tab.\(tab.rawValue)")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }

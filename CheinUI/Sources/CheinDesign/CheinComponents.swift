@@ -93,6 +93,7 @@ public struct CheinBackButton: View {
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
+        .accessibilityIdentifier("nav.back")
         .cheinHaptic(.selection, trigger: taps)
     }
 }

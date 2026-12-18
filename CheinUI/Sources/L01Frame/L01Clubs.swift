@@ -391,6 +391,7 @@ private struct L01ClubsCard: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("club.card")
         .accessibilityHint(Text(CheinCopy(zh: "长按查看更多操作", en: "Touch and hold for more actions").text(lang)))
     }
 

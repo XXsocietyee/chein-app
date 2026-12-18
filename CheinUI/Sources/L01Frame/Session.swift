@@ -810,6 +810,7 @@ struct L01IconButton: View {
     let system: String
     var label: CheinCopy
     var haptic: CheinHaptic = .selection
+    var identifier: String? = nil
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -827,7 +828,19 @@ struct L01IconButton: View {
         .buttonStyle(L01PressStyle(scale: 0.9))
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
+        .modifier(L01OptionalIdentifier(id: identifier))
         .cheinHaptic(haptic, trigger: taps)
+    }
+}
+
+struct L01OptionalIdentifier: ViewModifier {
+    let id: String?
+    func body(content: Content) -> some View {
+        if let id {
+            content.accessibilityIdentifier(id)
+        } else {
+            content
+        }
     }
 }
 

@@ -258,6 +258,7 @@ struct L02TopicList: View {
             .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L02PressStyle(scale: 0.97))
+        .accessibilityIdentifier("topic.card")
         .accessibilityLabel(Text("\(topic.title.text(lang))，\(topic.sub.text(lang))，\(topic.priceText(lang))"))
         .accessibilityHint(Text(CheinCopy(zh: "打开主题详情", en: "Opens theme details").text(lang)))
     }
@@ -630,6 +631,7 @@ struct L02ActivityList: View {
             .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L02PressStyle(scale: 0.97))
+        .accessibilityIdentifier("activity.card")
         .accessibilityLabel(Text(CheinCopy(zh: "查看活动 \(event.title.zh)", en: "View event \(event.title.en)").text(lang)))
     }
 

@@ -95,6 +95,7 @@ public struct L01SignInForm: View {
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.destructive)
                         .padding(.horizontal, CheinSpace.side)
+                        .accessibilityIdentifier("auth.error")
                 }
                 actions
                     .padding(.top, CheinRadius.s)
@@ -173,7 +174,8 @@ public struct L01SignInForm: View {
                 title: codeTitle,
                 primary: false,
                 compact: true,
-                busy: channel?.sending ?? codeBusy
+                busy: channel?.sending ?? codeBusy,
+                identifier: "auth.sendCode"
             ) { sendCode() }
             .disabled((channel?.cooldown ?? 0) > 0)
             .fixedSize(horizontal: true, vertical: false)
@@ -191,7 +193,8 @@ public struct L01SignInForm: View {
                 primary: true,
                 compact: false,
                 busy: channel?.signingIn ?? (submitting || loginBusy),
-                busyLabel: CheinCopy(zh: "正在登录", en: "Signing in")
+                busyLabel: CheinCopy(zh: "正在登录", en: "Signing in"),
+                identifier: "auth.signIn"
             ) { signIn(apple: false) }
             .disabled(channel?.locked == true)
             if let channel {
@@ -341,12 +344,17 @@ fileprivate struct L01LoginField: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .animation(CheinMotion.glass, value: error)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(label.text(lang)))
     }
 
     @ViewBuilder
     private var field: some View {
+        rawField
+            .accessibilityLabel(Text(label.text(lang)))
+            .accessibilityIdentifier(kind == .phone ? "auth.phone" : "auth.code")
+    }
+
+    @ViewBuilder
+    private var rawField: some View {
         switch kind {
         case .phone:
             #if os(iOS)
@@ -376,6 +384,7 @@ fileprivate struct L01LoginPill: View {
     let compact: Bool
     let busy: Bool
     var busyLabel: CheinCopy? = nil
+    var identifier: String? = nil
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -414,6 +423,7 @@ fileprivate struct L01LoginPill: View {
         .allowsHitTesting(!busy)
         .cheinHaptic(compact ? .light : .medium, trigger: taps)
         .accessibilityLabel(Text((busy ? (busyLabel ?? title) : title).text(lang)))
+        .modifier(L01OptionalIdentifier(id: identifier))
         .accessibilityAddTraits(busy ? .updatesFrequently : [])
     }
 }
