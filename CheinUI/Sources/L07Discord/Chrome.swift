@@ -62,12 +62,7 @@ extension View {
 
     @ViewBuilder
     func discordSheetDetents(full: Bool) -> some View {
-        #if os(iOS)
-        self.presentationDetents(full ? [.large] : [.medium, .large])
-            .presentationDragIndicator(.visible)
-        #else
-        self
-        #endif
+        cheinPresentation(full ? .tall : .medium)
     }
 
     /// Prototype `.field input`: 58 pt box, 22 pt continuous corners, red wash on `.err`.
