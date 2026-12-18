@@ -86,9 +86,8 @@ import SwiftUI
             }
         }
         .onChange(of: previewScene) { _, phase in if phase != .active { clearAttachment() } }
-        .cyDialogSheet("d7.channelChat.imageUnavailable", isPresented: $previewUnavailable) {
-            Button("action.close", role: .cancel) {}
-        }
+        .cyToast(message: Binding(get: { previewUnavailable ? "d7.channelChat.imageUnavailable" : nil },
+                                  set: { if $0 == nil { previewUnavailable = false } }))
         .onChange(of: history.client.identity) { _, _ in clearAttachment() }
         .onDisappear { clearAttachment() }
         .cySheet(isPresented: $voicePresented) { Group {
