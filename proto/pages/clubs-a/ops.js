@@ -251,58 +251,168 @@
   });
 
   /* =============================== 俱乐部勋章 =============================== */
-  const BADGES = [{ n: '开荒元老', d: '俱乐部最早的 10 位成员', c: 8 }, { n: '夜行十次', d: '参加满 10 次外滩夜行', c: 3 }, { n: '最佳 NPC', d: '在活动里扮演 NPC 获得好评', c: 1 }];
-  const badgeRow = (b, owner, fresh) => `<div class="clubs-a-badge${fresh ? ' clubs-a-insert' : ''}" data-badge="${esc(b.n)}"><span class="md">${I('medal', 22)}</span><div class="mn"><b>${esc(b.n)}</b><span>${esc(b.d || '')}${b.d ? ' · ' : ''}已颁发 <i data-c style="font-style:normal">${b.c}</i> 人</span></div>${owner ? `<button class="clubs-a-mini pri" data-ca="grant" data-n="${esc(b.n)}" aria-label="把 ${esc(b.n)} 颁给成员">颁发</button>` : ''}</div>`;
+  const bdx = (r) => Math.round(r * 402 / 750);
+  const bdCss = document.createElement('style');
+  bdCss.textContent = `
+.screen[data-page="club-badges"]{background:#F3F4F4;color:#000;padding-bottom:${bdx(64)}px}
+.screen[data-page="club-badges"]>.amb{display:none}
+.screen[data-page="club-badges"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-badges"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-badges"]>.nav::before,.screen[data-page="club-badges"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-badges"].scrolled>.nav::after{display:none!important}
+.phone:has(#stack>.screen:last-child[data-page="club-badges"]) .status{color:#000}
+.screen[data-page="club-badges"]>.lt{margin:${bdx(48)}px ${bdx(32)}px 0!important;color:#000!important;font:${bdx(58)}px/1.22 var(--sysd)!important;font-weight:800!important;letter-spacing:0!important;width:auto;max-width:none}
+.screen[data-page="club-badges"] .bd-sub{margin:${bdx(8)}px ${bdx(32)}px ${bdx(16)}px;color:#6B6B6B;font-size:${bdx(28)}px;line-height:1.6}
+.screen[data-page="club-badges"] .bd-sec{margin:${bdx(48)}px ${bdx(32)}px 0}
+.screen[data-page="club-badges"] .bd-sub+.bd-sec,.screen[data-page="club-badges"] .bd-sub+.bd-float+.bd-sec{margin-top:0}
+.screen[data-page="club-badges"] .bd-h{display:block;color:#000;font-size:${bdx(28)}px;font-weight:700}
+.screen[data-page="club-badges"] .bd-card{margin-top:${bdx(32)}px;padding:0 ${bdx(28)}px;border-radius:${bdx(32)}px;background:#fff}
+.screen[data-page="club-badges"] .bd-row{position:relative;display:flex;align-items:center;gap:${bdx(24)}px;padding:${bdx(24)}px 0}
+.screen[data-page="club-badges"] .bd-row+.bd-row::before{content:"";position:absolute;top:0;left:${bdx(112)}px;right:0;border-top:1px solid #E8E8E8}
+.screen[data-page="club-badges"] .bd-ico{flex:none;width:${bdx(88)}px;height:${bdx(88)}px;display:flex;align-items:center;justify-content:center;border-radius:${bdx(24)}px;background:#fff;color:#33363C}
+.screen[data-page="club-badges"] .bd-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:${bdx(8)}px}
+.screen[data-page="club-badges"] .bd-tx b{overflow:hidden;color:#000;font-size:${bdx(28)}px;font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.screen[data-page="club-badges"] .bd-tx span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#6B6B6B;font-size:${bdx(22)}px;line-height:1.5}
+.screen[data-page="club-badges"] .bd-grant{flex:none;min-width:${bdx(88)}px;min-height:${bdx(88)}px;padding:0 0 0 ${bdx(20)}px;border:0;background:transparent;color:#33363C;font-size:${bdx(24)}px;font-weight:700;cursor:pointer}
+.screen[data-page="club-badges"] .bd-grant.off{opacity:.45;pointer-events:none}
+.screen[data-page="club-badges"] .bd-btn{width:100%;min-height:${bdx(88)}px;border:0;border-radius:${bdx(24)}px;background:#000;color:#fff;font-size:${bdx(28)}px;font-weight:700;cursor:pointer}
+.screen[data-page="club-badges"] .bd-float{position:absolute;left:50%;top:108px;z-index:4;transform:translateX(-50%);padding:${bdx(8)}px ${bdx(24)}px;border-radius:999px;background:#fff;color:#6B6B6B;font-size:${bdx(22)}px;white-space:nowrap}
+.screen[data-page="club-badges"] .bd-inline{display:flex;flex-wrap:wrap;align-items:center;gap:${bdx(24)}px;min-height:${bdx(88)}px;padding:${bdx(16)}px ${bdx(24)}px;box-sizing:border-box;border-radius:${bdx(24)}px;background:rgba(37,99,235,.10);color:#000}
+.screen[data-page="club-badges"] .bd-inline>i{flex:none;width:${bdx(48)}px;height:${bdx(48)}px;display:flex;align-items:center;justify-content:center;color:#2563EB}
+.screen[data-page="club-badges"] .bd-icopy{flex:1 1 auto;min-width:${bdx(240)}px}
+.screen[data-page="club-badges"] .bd-icopy b{display:block;font-size:${bdx(28)}px;font-weight:600}
+.screen[data-page="club-badges"] .bd-icopy span{display:block;margin-top:${bdx(8)}px;color:#404040;font-size:${bdx(22)}px;font-weight:400;line-height:1.6}
+.screen[data-page="club-badges"] .bd-iact{flex:none;min-width:${bdx(144)}px;height:${bdx(88)}px;padding:0 ${bdx(24)}px;border:0;border-radius:999px;background:transparent;color:#000;font-size:${bdx(24)}px;font-weight:600;cursor:pointer}
+.screen[data-page="club-badges"] .bd-sk{padding:${bdx(24)}px ${bdx(32)}px}
+.screen[data-page="club-badges"] .bd-sk i{display:block;height:${bdx(88)}px;margin-bottom:${bdx(16)}px;border-radius:${bdx(16)}px;background:#ECEFF3}
+.screen[data-page="club-badges"] .state-box,.screen[data-page="club-badges"] .state-box b{color:#000}
+.screen[data-page="club-badges"] .state-box p{color:#404040}
+.screen[data-page="club-badges"] .state-box{background:transparent;border-color:#E8E8E8}
+.screen[data-page="club-badges"] .state-box .ico{background:#E6E6E6;color:#000}
+.screen[data-page="club-badges"] .btn.primary{background:#000;color:#fff}
+`;
+  document.head.appendChild(bdCss);
+  const BADGES = [
+    { n: '开荒元老', d: '俱乐部最早的 10 位成员' },
+    { n: '夜行十次', d: '参加满 10 次外滩夜行' },
+    { n: '最佳 NPC', d: '在活动里扮演 NPC 获得好评' },
+  ];
+  const NAME_MAX = 120;
+  const DESC_MAX = 255;
+  const UNKNOWN_SUB = '列表里还没看到这枚勋章。可下拉刷新再确认；确认确实没建成后，点「我已确认」再提交';
+  const bdLen = (s) => Array.from(String(s || '')).length;
+  const bdInline = (title, sub, action, ca) => `<div class="bd-inline" role="alert"><i aria-hidden="true">${I('info', bdx(36))}</i><div class="bd-icopy"><b>${esc(title)}</b><span>${esc(sub)}</span></div>${action ? `<button type="button" class="bd-iact" ${ca}>${esc(action)}</button>` : ''}</div>`;
+  const badgeRow = (b, owner, granting) => `<div class="bd-row"><span class="bd-ico" aria-hidden="true">${I('star', bdx(40))}</span><div class="bd-tx"><b>${esc(b.n)}</b>${b.d ? `<span>${esc(b.d)}</span>` : ''}</div>${owner ? `<button type="button" class="bd-grant${granting ? ' off' : ''}" data-ca="grant" data-n="${esc(b.n)}" aria-label="把 ${esc(b.n)} 颁给成员"${granting ? ' aria-disabled="true"' : ''}>颁发</button>` : ''}</div>`;
+  const sheetNote = (title, sub, action, ca) => `<div role="alert" data-note style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:47px;margin:0 16px 12px;padding:8px 12px;border-radius:13px;background:rgba(37,99,235,.18);color:#fff"><span style="color:#7CB3FF;display:flex">${I('info', 18)}</span><div style="flex:1;min-width:140px"><b style="display:block;font-size:15px;font-weight:600">${esc(title)}</b>${sub ? `<span style="display:block;margin-top:4px;color:#C7C7C7;font-size:12px;line-height:1.5">${esc(sub)}</span>` : ''}</div>${action ? `<button type="button" ${ca} style="min-width:72px;height:44px;border:0;background:transparent;color:#fff;font-size:13px;font-weight:600;cursor:pointer">${esc(action)}</button>` : ''}</div>`;
   P.page({
     id: 'club-badges', title: '俱乐部勋章', area: '俱乐部', route: '/pages/club/badges/index',
-    states: ['normal', 'member', 'empty', 'loading', 'error', 'stale', 'create-unknown'],
-    
-    nav: { title: '' },
+    states: ['normal', 'member', 'empty', 'member-empty', 'loading', 'missing-param', 'error', 'network-error', 'refreshing', 'refresh-error', 'submitted-unseen', 'granting', 'create-unknown', 'create-failed', 'members-loading', 'members-error', 'members-offline', 'members-empty'],
+    nav: { title: '', left: `<button class="glass-btn plain" aria-label="返回" data-back>${P.icon('back', 21)}</button>` },
+    large: false,
     render: ({ state, params }) => {
       const cl = A.club(params);
-      const owner = state !== 'member';
-      const head = A.pageTitle('俱乐部勋章', cl.name);
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + box('warn', '勋章列表没加载成功', '网络开小差了，请稍后重试', '<button class="btn primary" data-busy data-busy-then=\'{"state":"normal"}\'>重新加载</button><button class="btn secondary" data-back>返回</button>');
-      const unknown = state === 'create-unknown';
-      const create = owner ? `<div class="pad" style="margin-bottom:14px"><button class="btn secondary" data-ca="create"${unknown ? ' aria-disabled="true"' : ''}>${I('plus', 18)}创建勋章</button></div>` : '';
-      if (state === 'empty') return head + create + `<div data-blist>${box('medal', '还没有俱乐部勋章', owner ? '创建一枚，颁给为俱乐部出力的成员' : '')}</div>`;
-      const unknownBar = unknown ? `<div data-unknown>${A.inlineErr('创建结果未确认', '网络中断，结果未确认，正在刷新列表，确认前不能再次提交', '我已确认', 'data-ca="ack-unknown"')}</div>` : '';
-      return `${head}${state === 'stale' ? `<div data-stale>${A.inlineErr('列表没刷新成功', '显示的是上次读取的勋章', '重试', 'data-ca="stale-retry"')}</div>` : ''}${unknownBar}${create}<div class="group-title" data-btitle style="margin-top:0">全部勋章 · ${BADGES.length} 枚</div><div class="group" data-blist>${BADGES.map((b) => badgeRow(b, owner)).join('')}</div>`;
+      const head = `<div class="lt clubs-a-title">俱乐部勋章</div>${cl.name ? `<div class="bd-sub">${esc(cl.name)}</div>` : ''}`;
+      if (state === 'loading') return head + `<div class="bd-sk" role="status" aria-label="正在读取俱乐部勋章">${'<i></i>'.repeat(4)}</div>`;
+      if (state === 'missing-param') return head + ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'network-error') return head + ui.error({ icon: 'wifioff', title: '勋章列表没加载成功', detail: '检查网络连接后重试', label: '重新加载' });
+      if (state === 'error') return head + ui.error({ icon: 'info', title: '勋章列表没加载成功', detail: '勋章列表暂时没读到', label: '重新加载' });
+      const owner = state !== 'member' && state !== 'member-empty';
+      const empty = state === 'empty' || state === 'member-empty';
+      const granting = state === 'granting';
+      const float = state === 'refreshing' ? '<div class="bd-float" role="status">正在确认勋章列表…</div>' : '';
+      const refreshSub = state === 'submitted-unseen' ? '新勋章已提交，但列表里暂时没看到，稍后下拉刷新确认' : (state === 'refresh-error' ? '勋章列表暂时没读到' : '');
+      const err = refreshSub ? bdInline('列表没刷新成功', refreshSub, '重新加载', 'data-ca="reload"') : '';
+      const create = owner ? `<div class="bd-sec"><button type="button" class="bd-btn" data-ca="create">创建勋章</button></div>` : '';
+      const list = empty ? '' : `<div class="bd-sec"><b class="bd-h" data-btitle>全部勋章 · ${BADGES.length} 枚</b><div class="bd-card" data-blist>${BADGES.map((b) => badgeRow(b, owner, granting)).join('')}</div></div>`;
+      const blank = empty ? ui.empty({ icon: 'medal', title: '还没有俱乐部勋章' }) : '';
+      return `${head}${float}${err}${create}${blank}${list}`;
     },
     bind: (root, ctx) => {
-      let count = ctx.state === 'empty' ? 0 : BADGES.length;
-      let failCreate = true;
-      const createSheet = () => A.openSheet(`<h4>创建勋章</h4><div class="field" data-bfield><label>勋章名</label><input data-casf="bn" maxlength="12" placeholder="例如：开荒元老" aria-label="勋章名"><div class="hint"><span data-berr></span><span data-bc>0/12</span></div></div><div class="field"><label>说明（选填）</label><textarea data-casf="bd" maxlength="60" placeholder="这枚勋章颁给谁、为什么" aria-label="说明（选填）" style="min-height:80px"></textarea></div><div data-cerr></div><div class="pad"><button class="btn primary" data-cas="create">创建</button></div>`, {
-        input: (t) => { if (t.dataset.casf === 'bn') { document.querySelector('[data-bc]').textContent = t.value.length + '/12'; document.querySelector('[data-bfield]').classList.remove('err'); document.querySelector('[data-berr]').textContent = ''; } },
+      const sheetKind = { 'create-unknown': 'unknown', 'create-failed': 'failed', 'members-loading': 'loading', 'members-error': 'error', 'members-offline': 'offline', 'members-empty': 'empty' }[ctx.state];
+      if (!sheetKind) P.closeOverlays();
+      if (['loading', 'missing-param', 'error', 'network-error'].includes(ctx.state)) return;
+      const q = (sel) => document.querySelector('.sheet.on ' + sel);
+      const paintCount = (key, max) => {
+        const input = q(`[data-casf="${key}"]`);
+        const c = q(`[data-bc="${key}"]`);
+        if (!input || !c) return;
+        const n = bdLen(input.value);
+        c.textContent = n + '/' + max;
+        c.style.color = n > max ? '#D0323B' : '';
+      };
+      const showFieldErr = (key, text) => {
+        const el = q(`[data-berr="${key}"]`);
+        if (el) el.textContent = text || '';
+      };
+      const createSheet = (mode) => A.openSheet(`<h4>创建勋章</h4>
+        <div class="field" style="margin:0 16px 16px"><label style="display:flex;align-items:center;gap:6px">勋章名 <span style="color:#D0323B">*</span><span data-bc="bn" style="margin-left:auto">0/${NAME_MAX}</span></label><input data-casf="bn" placeholder="例如：开荒元老" aria-label="勋章名，必填"><div class="hint"><span data-berr="bn" style="color:#D0323B"></span></div></div>
+        <div class="field" style="margin:0 16px 16px"><label style="display:flex;align-items:center">说明（选填）<span data-bc="bd" style="margin-left:auto">0/${DESC_MAX}</span></label><textarea data-casf="bd" placeholder="这枚勋章颁给谁、为什么" aria-label="说明（选填）" style="min-height:88px"></textarea><div class="hint"><span data-berr="bd" style="color:#D0323B"></span></div></div>
+        <div data-cerr>${mode === 'unknown' ? sheetNote('创建结果未确认', UNKNOWN_SUB, '我已确认', 'data-cas="ack"') : (mode === 'failed' ? sheetNote('勋章没有创建', '勋章没有创建成功', '', '') : '')}</div>
+        <div class="pad"><button class="btn primary" data-cas="create"${mode === 'unknown' ? ' aria-disabled="true" style="opacity:.45"' : ''}>创建</button></div>`, {
+        input: (t) => {
+          const key = t.dataset.casf === 'bd' ? 'bd' : 'bn';
+          paintCount(key, key === 'bn' ? NAME_MAX : DESC_MAX);
+          showFieldErr(key, '');
+        },
+        ack: () => {
+          const box = q('[data-cerr]');
+          if (box) box.innerHTML = '';
+          const b = q('[data-cas="create"]');
+          if (b) { b.removeAttribute('aria-disabled'); b.style.opacity = ''; }
+        },
         create: (b) => {
-          const n = document.querySelector('[data-casf="bn"]').value.trim(); const d = document.querySelector('[data-casf="bd"]').value.trim();
-          if (!n) { document.querySelector('[data-bfield]').classList.add('err'); document.querySelector('[data-berr]').textContent = '请填写勋章名'; return; }
-          if (BADGES.some((x) => x.n === n)) { document.querySelector('[data-bfield]').classList.add('err'); document.querySelector('[data-berr]').textContent = '已有同名勋章'; return; }
-          A.busy(b, 900, () => {
-            if (failCreate && n.length > 6) { failCreate = false; document.querySelector('[data-cerr]').innerHTML = A.inlineErr('勋章没有创建', '名称超过 6 个字时服务端拒绝了一次，请再试', '', ''); return; }
+          if (b.getAttribute('aria-disabled') === 'true') { P.toast('先核对上次的创建结果'); return; }
+          const name = (q('[data-casf="bn"]').value || '').trim();
+          const desc = (q('[data-casf="bd"]').value || '').trim();
+          const ne = !name ? '请填写勋章名' : (bdLen(name) > NAME_MAX ? '勋章名最多 120 个字' : '');
+          const de = bdLen(desc) > DESC_MAX ? '说明最多 255 个字' : '';
+          showFieldErr('bn', ne);
+          showFieldErr('bd', de);
+          if (ne || de) return;
+          A.busy(b, 700, () => {
             P.closeOverlays();
-            const list = root.querySelector('[data-blist]');
-            if (!count) { list.outerHTML = '<div class="group-title" data-btitle style="margin-top:0"></div><div class="group" data-blist></div>'; }
-            count++; root.querySelector('[data-blist]').insertAdjacentHTML('afterbegin', badgeRow({ n, d, c: 0 }, true, true));
-            root.querySelector('[data-btitle]').textContent = '全部勋章 · ' + count + ' 枚'; P.toast('勋章已创建');
+            const row = badgeRow({ n: name, d: desc }, true, false);
+            let list = root.querySelector('[data-blist]');
+            if (!list) {
+              const blank = root.querySelector('.state-box');
+              if (blank) blank.remove();
+              const host = root.querySelector('.bd-sec');
+              if (host) host.insertAdjacentHTML('afterend', `<div class="bd-sec"><b class="bd-h" data-btitle></b><div class="bd-card" data-blist></div></div>`);
+              list = root.querySelector('[data-blist]');
+            }
+            if (!list) return;
+            list.insertAdjacentHTML('afterbegin', row);
+            const title = root.querySelector('[data-btitle]');
+            if (title) title.textContent = '全部勋章 · ' + list.querySelectorAll('.bd-row').length + ' 枚';
           });
         },
       });
-      A.mount(root, null, {}, () => '', {
-        create: (el) => { if (el.getAttribute('aria-disabled') === 'true') { P.toast('先核对上次的创建结果'); return; } createSheet(); },
-        'ack-unknown': () => { const u = root.querySelector('[data-unknown]'); if (u) u.remove(); const b = root.querySelector('[data-ca="create"]'); if (b) b.removeAttribute('aria-disabled'); },
-        'stale-retry': (el) => A.busy(el, 800, () => { root.querySelector('[data-stale]').remove(); P.toast('已刷新'); }),
-        grant: (el) => A.openSheet(`<h4>颁给谁？</h4><div class="small muted" style="margin:-6px 20px 12px;text-align:center">勋章：${esc(el.dataset.n)}</div><div class="group">${A.members.map((m) => `<div class="cell" data-cas="g" data-m="${esc(m.name)}" aria-label="颁给 ${esc(m.name)}"><img class="avatar" src="${m.avatar}" width="32" height="32" alt=""><div class="tx"><b>${esc(m.name)}</b><span>${m.role === 'owner' ? '主理人' : esc(m.join)}</span></div>${chev()}</div>`).join('')}</div><div style="height:12px"></div>`, {
-          g: (b) => {
-            const member = b.dataset.m; const badge = el.dataset.n;
+      const grantName = { current: '开荒元老' };
+      const openGrant = (name, mode) => {
+        grantName.current = name || '开荒元老';
+        let body = '';
+        if (mode === 'loading') body = `<div class="pad" role="status" aria-label="正在读取成员名单">${'<div class="sk" style="height:44px;margin:0 8px 8px;border-radius:10px"></div>'.repeat(3)}</div>`;
+        else if (mode === 'error') body = sheetNote('成员名单没加载成功', '成员名单暂时没读到', '重新加载', 'data-cas="mreload"');
+        else if (mode === 'offline') body = sheetNote('成员名单没加载成功', '网络没连上，检查后重试', '重新加载', 'data-cas="mreload"');
+        else if (mode === 'empty') body = `<div class="state-box" style="margin:8px 16px"><b>暂无成员</b></div>`;
+        else body = `<div class="group">${A.members.map((m) => `<div class="cell" data-cas="g" data-m="${esc(m.name)}" aria-label="颁给 ${esc(m.name)}"><img class="avatar" src="${m.avatar}" width="${bdx(72)}" height="${bdx(72)}" alt=""><div class="tx"><b>${esc(m.name)}</b></div>${m.role === 'owner' ? '<span class="val">主理人</span>' : ''}</div>`).join('')}</div>`;
+        A.openSheet(`<h4>颁给谁？</h4><div class="small muted" style="margin:-6px 20px 12px">勋章：${esc(grantName.current)}</div>${body}<div style="height:12px"></div>`, {
+          mreload: () => openGrant(grantName.current, 'ready'),
+          g: (el) => {
+            const member = el.dataset.m;
+            const badge = grantName.current;
             P.closeOverlays();
-            setTimeout(() => A.confirm({ title: '把「' + badge + '」颁给 ' + member + '？', msg: '颁发后对方会拿到这枚俱乐部勋章。', ok: '颁发勋章' }, () => {
-              const c = el.closest('.clubs-a-badge').querySelector('[data-c]'); c.textContent = String(+c.textContent + 1); P.toast('勋章已颁发');
-            }), 320);
+            setTimeout(() => A.confirm({ title: '把「' + badge + '」颁给 ' + member + '？', msg: '颁发后对方会拿到这枚俱乐部勋章。', ok: '颁发勋章' }, () => P.toast('勋章已颁发')), 320);
           },
-        }, true),
+        }, true);
+      };
+      A.mount(root, null, {}, () => '', {
+        create: () => createSheet(''),
+        reload: (el) => { const bar = el.closest('.bd-inline'); if (bar) bar.remove(); },
+        grant: (el) => openGrant(el.dataset.n, 'ready'),
       });
+      if (sheetKind === 'unknown' || sheetKind === 'failed') setTimeout(() => { if (document.body.contains(root)) createSheet(sheetKind); }, 40);
+      else if (sheetKind) setTimeout(() => { if (document.body.contains(root)) openGrant('开荒元老', sheetKind); }, 40);
     },
   });
 
