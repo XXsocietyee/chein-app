@@ -11,9 +11,9 @@ class EntitlementsContract(unittest.TestCase):
 
     def test_sign_in_with_apple_and_widget_app_group_only(self):
         plist = plistlib.loads((ROOT / 'Config/Questify.entitlements').read_bytes())
-        # US launch r1 (app-pay): plus the Apple Pay merchant id. Components r1 (C7): plus push for Live Activity tokens.
+        # 1.0 review notes: no in-app payment, so the Apple Pay merchant entitlement is not requested.
+        # Components r1 (C7): plus push for Live Activity tokens.
         self.assertEqual(plist, {'aps-environment': 'development', 'com.apple.developer.applesignin': ['Default'],
-                                 'com.apple.developer.in-app-payments': ['merchant.com.chengyinhub.chengyinApp'],
                                  **self.GROUP})
 
     def test_widget_extension_has_only_the_app_group(self):

@@ -63,8 +63,8 @@ final class SignInWithAppleFlowTests: XCTestCase {
         let plist = try PropertyListSerialization.propertyList(from: data, options: [], format: &format)
         let dict = try XCTUnwrap(plist as? [String: Any])
         let values = try XCTUnwrap(dict[SignInWithAppleEntitlement.key] as? [String])
-        // The entitlements file also carries the app group and Apple Pay merchant keys;
-        // only the Sign in with Apple value is pinned here.
+        // The entitlements file also carries push and the app group.
+        // 1.0 does not request the Apple Pay merchant. Only the Sign in with Apple value is pinned here.
         XCTAssertEqual(values, SignInWithAppleEntitlement.requiredValues)
         XCTAssertEqual(values.count, 1)
         XCTAssertTrue(SignInWithAppleEntitlement(values: values).isSatisfied)

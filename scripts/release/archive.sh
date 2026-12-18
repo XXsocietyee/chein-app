@@ -60,22 +60,40 @@ with open(out_path, "wb") as handle:
     plistlib.dump(payload, handle)
 PY
 
-AUTH_ARGS=()
-if [[ -n "${APP_STORE_CONNECT_KEY_PATH:-}" || -n "${APP_STORE_CONNECT_KEY_ID:-}" || -n "${APP_STORE_CONNECT_ISSUER_ID:-}" ]]; then
-  if [[ -z "${APP_STORE_CONNECT_KEY_PATH:-}" || -z "${APP_STORE_CONNECT_KEY_ID:-}" || -z "${APP_STORE_CONNECT_ISSUER_ID:-}" ]]; then
-    echo "error: partial App Store Connect API key env vars set; set APP_STORE_CONNECT_KEY_PATH, APP_STORE_CONNECT_KEY_ID, and APP_STORE_CONNECT_ISSUER_ID together or none." >&2
-    exit 1
-  fi
-  if [[ ! -f "$APP_STORE_CONNECT_KEY_PATH" ]]; then
-    echo "error: APP_STORE_CONNECT_KEY_PATH does not exist: $APP_STORE_CONNECT_KEY_PATH" >&2
-    exit 1
-  fi
-  AUTH_ARGS+=(
-    -authenticationKeyPath "$APP_STORE_CONNECT_KEY_PATH"
-    -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID"
-    -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
-  )
+# The Xcode Apple ID session on this Mac is expired, so automatic signing has to
+# use the API key. Accept this script's names or the ASC_* / APP_STORE_CONNECT_API_*
+# names from ~/.appstoreconnect/env.sh. Never print the key or its path.
+if [[ -z "${APP_STORE_CONNECT_KEY_ID:-}" && -n "${ASC_KEY_ID:-}" ]]; then
+  APP_STORE_CONNECT_KEY_ID="$ASC_KEY_ID"
 fi
+if [[ -z "${APP_STORE_CONNECT_ISSUER_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
+  APP_STORE_CONNECT_ISSUER_ID="$ASC_ISSUER_ID"
+fi
+if [[ -z "${APP_STORE_CONNECT_KEY_PATH:-}" && -n "${ASC_KEY_PATH:-}" ]]; then
+  APP_STORE_CONNECT_KEY_PATH="$ASC_KEY_PATH"
+fi
+if [[ -z "${APP_STORE_CONNECT_KEY_ID:-}" && -n "${APP_STORE_CONNECT_API_KEY_ID:-}" ]]; then
+  APP_STORE_CONNECT_KEY_ID="$APP_STORE_CONNECT_API_KEY_ID"
+fi
+if [[ -z "${APP_STORE_CONNECT_ISSUER_ID:-}" && -n "${APP_STORE_CONNECT_API_ISSUER_ID:-}" ]]; then
+  APP_STORE_CONNECT_ISSUER_ID="$APP_STORE_CONNECT_API_ISSUER_ID"
+fi
+if [[ -z "${APP_STORE_CONNECT_KEY_PATH:-}" && -n "${APP_STORE_CONNECT_API_KEY_PATH:-}" ]]; then
+  APP_STORE_CONNECT_KEY_PATH="$APP_STORE_CONNECT_API_KEY_PATH"
+fi
+if [[ -z "${APP_STORE_CONNECT_KEY_PATH:-}" || -z "${APP_STORE_CONNECT_KEY_ID:-}" || -z "${APP_STORE_CONNECT_ISSUER_ID:-}" ]]; then
+  echo "error: refusing to archive without the App Store Connect API key. Set APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, and APP_STORE_CONNECT_KEY_PATH." >&2
+  exit 1
+fi
+if [[ ! -f "$APP_STORE_CONNECT_KEY_PATH" ]]; then
+  echo "error: APP_STORE_CONNECT_KEY_PATH does not exist." >&2
+  exit 1
+fi
+AUTH_ARGS=(
+  -authenticationKeyPath "$APP_STORE_CONNECT_KEY_PATH"
+  -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID"
+  -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+)
 
 # This Mac compiles @Observable / @State only with the plugin sandbox off, and only one
 # xcodebuild may run at a time. Callers wrap this script in lockf on

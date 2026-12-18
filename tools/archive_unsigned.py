@@ -193,21 +193,21 @@ def check_apple_entitlement(failures):
         failures.append("Base.xcconfig does not map QUESTIFY_APP_ENTITLEMENTS_NO/YES to the two app entitlement files")
         return
     group = {"com.apple.security.application-groups": ["group.com.chengyinhub.chengyinApp"]}
+    # 1.0 takes no in-app payment, so the Release entitlements do not request Apple Pay.
     base = {
         "aps-environment": "development",  # the App Store profile sets production at signing
         "com.apple.developer.applesignin": ["Default"],
-        "com.apple.developer.in-app-payments": ["merchant.com.chengyinhub.chengyinApp"],
         **group,
     }
     expected = {"NO": base, "YES": {**base, "com.apple.developer.associated-domains": ["applinks:www.chengyinhub.com"]}}
     for key, relative in files.items():
         if plistlib.loads((ROOT / relative).read_bytes()) != expected[key]:
-            failures.append(relative + " is not push + Sign in with Apple + Apple Pay merchant + App Group" + (" + applinks" if key == "YES" else ""))
+            failures.append(relative + " is not push + Sign in with Apple + App Group" + (" + applinks" if key == "YES" else ""))
             return
     if plistlib.loads((ROOT / "Config/QuestifyLiveActivity.entitlements").read_bytes()) != group:
         failures.append("widget entitlement file is not the App Group only")
         return
-    print("Push, Sign in with Apple, Apple Pay merchant and widget App Group entitlements: kept. No other entitlement added.")
+    print("Push, Sign in with Apple and widget App Group entitlements: kept. Apple Pay is not requested. No other entitlement added.")
 
 
 def xcconfig_version_assignments(text):

@@ -218,10 +218,15 @@ elif "-exportArchive" in args:
             )
             stub_xcodebuild.chmod(0o755)
 
+            key_file = tmp_root / "AuthKey.p8"
+            key_file.write_text("not a real key\n")
             env = dict(os.environ)
             env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
             env["RELEASE_CONFIRM"] = "deploy-now"
             env["RELEASE_OUT_DIR"] = str(out_dir)
+            env["APP_STORE_CONNECT_KEY_ID"] = "ABCD123456"
+            env["APP_STORE_CONNECT_ISSUER_ID"] = "00000000-0000-0000-0000-000000000000"
+            env["APP_STORE_CONNECT_KEY_PATH"] = str(key_file)
 
             res = subprocess.run([str(archive_sh)], cwd=tmp_root, env=env, capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
@@ -235,6 +240,11 @@ elif "-exportArchive" in args:
             calls = calls_log.read_text()
             self.assertIn("-destination generic/platform=iOS ARCHS=arm64", calls)
             self.assertIn("-configuration Release", calls)
+            self.assertEqual(calls.count("-allowProvisioningUpdates"), 2)
+            self.assertEqual(calls.count("-authenticationKeyPath"), 2)
+            self.assertEqual(calls.count("-authenticationKeyID"), 2)
+            self.assertEqual(calls.count("-authenticationKeyIssuerID"), 2)
+            self.assertNotIn("CODE_SIGNING_ALLOWED=NO", calls)
 
     def test_release_preflight_passes_on_repo_and_detects_open_switch(self):
         self.assertEqual(preflight.run_checks(ROOT), [])

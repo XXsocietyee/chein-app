@@ -36,7 +36,7 @@ public enum StripePayWire {
     public static let applePayChannel = "APPLE_PAY"
     /// The only currency this channel accepts (StripePaymentService.CURRENCY_USD). Any other currency stays on the China flow.
     public static let currency = "USD"
-    /// Apple Pay merchant identifier (also in Config/Questify.entitlements `com.apple.developer.in-app-payments`).
+    /// Apple Pay merchant identifier. Release entitlements do not request it: this version takes no in-app payment.
     public static let merchantIdentifier = "merchant.com.chengyinhub.chengyinApp"
     public static let countryCode = "US"
     /// Hosts a Stripe Checkout URL may point at. Anything else is refused before Safari opens.

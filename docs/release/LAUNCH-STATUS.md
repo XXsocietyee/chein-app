@@ -90,16 +90,18 @@ Polled `GET /v1/builds?filter[app]=6832441069&filter[version]=23` later the same
 
 The build record's auto-notify flag is on, and the app has no TestFlight group and no individual tester, so that flag has no audience. This upload added neither.
 
-`scripts/release/archive.sh` still signs with automatic signing during `archive`. The IPA above did not come from that signing path. Re-running the script on this Mac will hit the same expired Apple ID session until someone signs in again in Xcode → Settings → Accounts.
+`scripts/release/archive.sh` now refuses to archive unless the App Store Connect API key is set (`APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_PATH`, or the `ASC_*` names in `~/.appstoreconnect/env.sh`). It passes `-allowProvisioningUpdates` and `-authenticationKeyPath` / `-authenticationKeyID` / `-authenticationKeyIssuerID` on both `archive` and `-exportArchive`. The 1.0.0 (23) IPA did not come from that path. It was an unsigned archive, then an export.
 
 ## What the signature actually contains
 
-`Config/Questify.entitlements` declares:
+Build 23 was archived while `Config/Questify.entitlements` still declared:
 
 - `aps-environment` = `development` (a store profile normally rewrites this to `production`)
 - Sign in with Apple (`Default`)
 - `com.apple.developer.in-app-payments` = `merchant.com.chengyinhub.chengyinApp`
 - `com.apple.security.application-groups` = `group.com.chengyinhub.chengyinApp`
+
+That merchant key is gone from the Release entitlements after build 23. See "Build 24 preparation" below. The sealed IPA never carried it.
 
 `Config/QuestifyLiveActivity.entitlements` declares the same app group.
 
@@ -157,6 +159,21 @@ No crash. Launch, every dock tab, the two home pushes, Me, Settings, 账号注�
 
 Signed-out gates are the guest rules. The network errors and the disabled sign-in belong to QA Debug build 2. They are not Release compile failures. Bilingual eyebrows (EDITOR'S PICKS next to 推荐主题) are the designed lockup.
 
+## Build 24 preparation
+
+Not archived. The QA lane (`qa/player-functional`, worktree `/Users/fanning/chein-int-qa`) holds `~/Library/Caches/chein-build/.build.lock` for its Debug rebuild. There is no `handoff/QA-PLAYER-REPORT.md` yet. The latest Maestro results file in that worktree (`e2e/maestro/results/20261218-033929`) is 8 pass / 10 fail and is not the report. Build 24 waits until that report says the player flows pass. Then this lane merges `origin/qa/player-functional`, bumps `CURRENT_PROJECT_VERSION` to 24, archives with the API key, checks the sealed entitlements, and uploads with no testers and no notification.
+
+App Store Connect bundle ids, read and then changed only for App Groups:
+
+| App ID | Resource | Already on | Changed |
+| --- | --- | --- | --- |
+| `com.chengyinhub.chengyinApp` | `88M768NMZT` | `PUSH_NOTIFICATIONS`, `APPLE_ID_AUTH` (Sign in with Apple, primary app consent), `ASSOCIATED_DOMAINS`, `IN_APP_PURCHASE` | `APP_GROUPS` enabled. `APPLE_PAY` was absent and was not enabled. |
+| `com.chengyinhub.chengyinApp.LiveActivity` | `3BU9X4X7HB` | `IN_APP_PURCHASE` | `APP_GROUPS` enabled. Push and Sign in with Apple are not on this extension id. Its entitlements file does not request them. |
+
+The capability settings for `APP_GROUPS` came back null. The App Store Connect settings enum has no group-identifier key (`ICLOUD_VERSION`, `DATA_PROTECTION_PERMISSION_LEVEL`, `APPLE_ID_AUTH_APP_CONSENT` only), so the API can turn the capability on and cannot name `group.com.chengyinhub.chengyinApp`. The entitlements file still names that group. The signed archive has to seal it. If automatic signing rejects the group, the group has to be selected on both identifiers in the developer portal before a retry. Do not enable Apple Pay to get past that.
+
+`Config/Questify.entitlements` and `Config/QuestifyAssociatedDomains.entitlements` now request push, Sign in with Apple, and the app group. They do not request `com.apple.developer.in-app-payments`. `Config/QuestifyLiveActivity.entitlements` is still the app group only. `CURRENT_PROJECT_VERSION` is still 23 until the QA merge.
+
 ## Still open in this tree
 
 1. **Signature gap above.** Build 23 is uploaded. Sign in with Apple, push, and the Live Activity app group are not in the sealed signature. Fixing that is a new build number, a signed archive that carries `Config/Questify.entitlements`, and a new upload. This note does not start that rebuild.
@@ -186,23 +203,20 @@ Do these in order. Step 1 is done. Step 3 is the decision that decides whether b
 2. The app has no TestFlight group and this build has no individual tester. Leave it that way until you explicitly decide to invite someone.
 3. Do not upload 23 again. A replacement uses `./scripts/release/bump-version.sh 1.0.0 24` (or any build number above 23). Never reuse a build number.
 
-### 2. Restore a signing session that can seal the entitlements file
+### 2. Build 24 signs with the API key
 
-The API key used for the upload is in `~/.appstoreconnect/env.sh` (mode private). The script names it needs are `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, and `APP_STORE_CONNECT_KEY_PATH`. This machine's env file stores the same values as `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_KEY_PATH`. Keep the `.p8` outside the repo. The required role is App Manager or Admin.
+The API key stays in `~/.appstoreconnect/env.sh` (mode private). `scripts/release/archive.sh` reads `APP_STORE_CONNECT_KEY_*` or the `ASC_*` names. Keep the `.p8` outside the repo.
 
-1. On this Mac, open Xcode → Settings → Accounts and sign in again to team `9VHY8N755R`. The bearer token that `xcodebuild archive` uses is expired. The API key cannot refresh that token.
-2. After the account works, the documented command is `RELEASE_CONFIRM=deploy-now ./scripts/release/archive.sh` with those three key variables set. It archives `generic/platform=iOS` for team `9VHY8N755R` and writes under `~/Library/Caches/chein-build/dd-launch`.
-3. On the exported `.app`, run `codesign -d --entitlements :- Payload/Questify.app` and require `com.apple.developer.applesignin`, `aps-environment`, and `com.apple.security.application-groups` before you upload. Build 23 does not have those keys. Uploading another archive with the same four-key signature repeats this gap.
+1. Source the env file, then `RELEASE_CONFIRM=deploy-now ./scripts/release/archive.sh`. That archives `generic/platform=iOS` for team `9VHY8N755R` with `-allowProvisioningUpdates` and the API key on both archive and export, and writes under `~/Library/Caches/chein-build/dd-launch`. Do not pass `CODE_SIGNING_ALLOWED=NO`.
+2. On the exported app and the Live Activity extension, `codesign -d --entitlements :-` must show `com.apple.developer.applesignin` = `Default`, `aps-environment` = `production`, and `com.apple.security.application-groups` = `group.com.chengyinhub.chengyinApp`. It must not show `com.apple.developer.in-app-payments`.
+3. App Groups is already enabled on both identifiers (`88M768NMZT`, `3BU9X4X7HB`). Push and Sign in with Apple are already on the app identifier. Apple Pay is off. The API could not store the group identifier inside the capability. If the archive rejects the group, select `group.com.chengyinhub.chengyinApp` on both identifiers in the developer portal and archive again under a new build number.
+4. Upload with `RELEASE_CONFIRM=deploy-now ./scripts/release/upload.sh <ipa>`. Add no testers and send no notification.
 
-### 3. Decide whether build 23 is the TestFlight binary
+### 3. Build 23 stays uploaded. Build 24 waits on QA
 
-**Use 23** when the internal check is phone sign-in, guest browse, and the production API. Sign in with Apple, push, and Live Activity data sharing will not work on this binary. Apple Pay is also absent, which matches the current "no payment" review note.
+Build 23 is the binary already on TestFlight. Phone sign-in and guest browse can be checked on it. Sign in with Apple, push, and Live Activity sharing will not work on that signature.
 
-**Replace 23** when Sign in with Apple or the Live Activity app group must work for the reviewer:
-
-1. Developer portal → Identifiers → `com.chengyinhub.chengyinApp`. Enable App Groups and select `group.com.chengyinhub.chengyinApp`. Enable the same group on `com.chengyinhub.chengyinApp.LiveActivity`. Sign in with Apple and Push Notifications should already be on; confirm them. Leave Apple Pay off for this version unless you also change `docs/release/app-review-notes.md`.
-2. Bump the build (step 1.5). Commit and push.
-3. Archive with a live Xcode account (step 2), confirm the sealed entitlements, then `RELEASE_CONFIRM=deploy-now ./scripts/release/upload.sh <ipa>`. Add no testers and send no notification.
+Build 24 is the replacement that seals those entitlements. It is not archived until `qa/player-functional` reports the player flows passing. Then merge that branch, bump to 24, archive, verify `codesign`, and upload.
 
 ### 4. WeChat AppID, Pay merchant, OpenSDK
 

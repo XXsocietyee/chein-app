@@ -73,7 +73,7 @@ Values the app or backend cannot invent. Each row says where the value goes and 
 backend secrets go in the deployment's environment / `application-*.yml` overrides, not in git.
 ## US payment: Stripe + Apple Pay (fix/1128-us-pay, audit P0-3 / P1-3)
 | Value | Where | Placeholder / current | Notes |
-| Apple Pay merchant ID | `Config/Questify.entitlements` `com.apple.developer.in-app-payments`; `Core/StripePayContracts.swift` `StripePayWire.merchantIdentifier` | `merchant.com.chengyinhub.chengyinApp` | Must be registered in the Apple Developer account and enabled on the App ID. The two places must match. |
+| Apple Pay merchant ID | `Core/StripePayContracts.swift` `StripePayWire.merchantIdentifier` only. Not in `Config/Questify.entitlements` for 1.0. | `merchant.com.chengyinhub.chengyinApp` | Review notes say this version takes no payment, so the App ID must not gain Apple Pay and the Release signature must not request `com.apple.developer.in-app-payments`. Put the entitlement back only in a version whose review notes allow Apple Pay. |
 | Apple Pay Payment Processing Certificate | Apple Developer → Merchant IDs, CSR from Stripe Dashboard → Settings → Apple Pay | none | Required for the backend's `POST /v1/tokens` `pk_token` exchange (`StripeHttpGateway.createApplePayToken`). Without it every Apple Pay confirm is declined. |
 | `stripe.enabled` | backend config (`StripeProperties`, prefix `stripe`) | `false` | `true` lists `APPLE_PAY` on USD quotes. |
 | `stripe.secret-key` | backend env only | `sk_live_…` (secret) | Never in the app or in git. |
