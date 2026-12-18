@@ -415,7 +415,7 @@ struct ClubOperationsWorkspaceView: View {
         }
         .interactiveDismissDisabled(dirty || state.locksForm || (target == .create && (createStepBar.step ?? 0) > 0))
         .modifier(ClubCreateHostAutoOpen(active: hostAutoOpenActive, identity: identity, governance: hostApplication))
-        .cyDialogSheet(target == .create ? "club.ops.create.discardTitle" : "club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
+        .confirmationDialog(target == .create ? "club.ops.create.discardTitle" : "club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
             if !profileDraftEnabled {
                 Button(target == .create ? "club.ops.create.discard" : "club.ops.discard", role: .destructive) { dismiss() }
             } else {

@@ -82,23 +82,17 @@ import SwiftUI
             scanning = true
             scanRequest.wrappedValue = false
         }
-        .cySheet(isPresented: $scanning) {
+        .cyFullScreenCover(isPresented: $scanning) {
                 NativeQRScanner { raw in
                     scanning = false
                     Task { await handle(raw) }
                 }
-                .cySheet(detents: [.large])
             }
-            .cyDialogSheet(Text("club.scan.wrongEntry"), isPresented: Binding(get: { wrongEntry != nil }, set: { if !$0 { wrongEntry = nil } })) {
-                Button("club.scan.gotIt", role: .cancel) {}
-            } message: {
-                if let wrongEntry { Text(wrongEntry) }
-            }
-        .cyDialogSheet(resultTitle.map { Text($0) } ?? Text(verbatim: ""), isPresented: $showsResult) {
-            Button("club.scan.ok", role: .cancel) {}
-        } message: {
-            if let resultMessage { Text(verbatim: resultMessage) }
-        }
+            .cyToast(message: $wrongEntry)
+        .cyToast(message: Binding(get: { showsResult && resultMessage == nil ? resultTitle : nil },
+                                  set: { if $0 == nil { showsResult = false } }))
+        .cyToast(verbatimMessage: Binding(get: { showsResult ? resultMessage : nil },
+                                          set: { if $0 == nil { showsResult = false } }))
     }
 
     /// `ClubScanRoute` explains a bad code in Chinese. The alert uses the matching catalog key.

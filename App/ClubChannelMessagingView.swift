@@ -1912,7 +1912,7 @@ struct ChannelMessageModerationPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .cyDialogSheet(
+            .confirmationDialog(
                 appLocalized("im.chat.more.report", locale: locale),
                 isPresented: reportShown,
                 titleVisibility: .visible,
