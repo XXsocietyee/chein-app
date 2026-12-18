@@ -1249,6 +1249,8 @@ struct OnbStampPage: View {
     @Environment(\.cheinLoginHost) private var loginHost
     /// Live app only: the player chose to stamp without a photo (the prototype hold-to-seal).
     @State private var skipPhoto = false
+    /// Live app only: the first-stamp photo kept on this phone, shown in the passport's first slot.
+    @State private var stampPhoto: Image?
 
     private var manual: Bool { state == "stamp-manual" }
     /// The real app (not previews or the review host) takes the first stamp with the stamp camera.
@@ -1322,6 +1324,7 @@ struct OnbStampPage: View {
 
     private func startFog() {
         if state == "stamp-done" {
+            loadStampPhoto()
             reveals = L01OnbFog.ring(fx: 0.5, fy: 0.3, rad: 120, radius: mistRadius, instant: true, start: 0)
             if L01OnbFlow.justSealed {
                 L01OnbFlow.justSealed = false
@@ -1331,6 +1334,15 @@ struct OnbStampPage: View {
                 }
             }
         }
+    }
+
+    private func loadStampPhoto() {
+        #if os(iOS)
+        guard case .host = loginHost, !skipPhoto,
+              let data = OnbStampStore.standard?.load(),
+              let image = UIImage(data: data) else { return }
+        stampPhoto = Image(uiImage: image)
+        #endif
     }
 
     private func fogRing() async {
@@ -1547,7 +1559,7 @@ struct OnbStampPage: View {
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: CheinSpace.side)
-                L01OnbPassport(glyph: d.glyph, rest: rest)
+                L01OnbPassport(glyph: d.glyph, rest: rest, photo: stampPhoto)
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isImage)
                     .accessibilityLabel(Text(CheinCopy(
@@ -1952,6 +1964,7 @@ fileprivate struct L01OnbChipStyle: ButtonStyle {
 fileprivate struct L01OnbPassport: View {
     let glyph: String
     let rest: [CheinCopy]
+    var photo: Image? = nil
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var landed = false
@@ -1971,7 +1984,7 @@ fileprivate struct L01OnbPassport: View {
             .foregroundStyle(CheinColor.primaryText.opacity(0.86))
             .padding(.bottom, 12)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 4), spacing: CheinRadius.xs) {
-                L01OnbInk(glyph: glyph, size: L01OnbM.passInk)
+                firstStamp
                     .rotationEffect(.degrees(landed || reduce ? -4 : -14))
                     .scaleEffect(landed || reduce ? 1 : 1.7)
                     .opacity(landed ? 1 : 0)
@@ -2010,6 +2023,23 @@ fileprivate struct L01OnbPassport: View {
         .rotationEffect(.degrees(-1.2))
         .onAppear {
             withAnimation(reduce ? CheinMotion.glass.delay(0.15) : CheinMotion.pop.delay(0.15)) { landed = true }
+        }
+    }
+
+    @ViewBuilder
+    private var firstStamp: some View {
+        if let photo {
+            let shape = l01OnbInkShape(L01OnbM.passInk * 0.21)
+            photo
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: L01OnbM.passInk - 6, height: L01OnbM.passInk - 6)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(CheinColor.sealInk, lineWidth: 3))
+                .frame(width: L01OnbM.passInk, height: L01OnbM.passInk)
+                .accessibilityHidden(true)
+        } else {
+            L01OnbInk(glyph: glyph, size: L01OnbM.passInk)
         }
     }
 }

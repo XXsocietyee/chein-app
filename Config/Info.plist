@@ -12,6 +12,7 @@
     <key>QuestifyWeChatPayMerchantID</key><string>$(QUESTIFY_WECHAT_PAY_MERCHANT_ID)</string>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>QuestifyAppLinkDomain</key><string>$(QUESTIFY_APP_LINK_DOMAIN)</string>
+    <key>QuestifyICPFiling</key><string>$(QUESTIFY_ICP_FILING)</string>
     <key>QuestifyWithdrawSupportWeChatID</key><string>$(QUESTIFY_WITHDRAW_SUPPORT_WECHAT_ID)</string>
     <key>CYStampImageOrigins</key><string>$(QUESTIFY_IMAGE_ORIGINS)</string>
     <key>CYWeatherKitEnabled</key><string>$(CY_WEATHERKIT_ENABLED)</string>
@@ -21,7 +22,7 @@
         <dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>alipay-return</string><key>CFBundleURLSchemes</key><array><string>$(QUESTIFY_ALIPAY_RETURN_URL_SCHEME)</string></array></dict>
     </array>
     <key>LSApplicationQueriesSchemes</key><array><string>weixin</string><string>weixinULAPI</string><string>weixinURLParamsAPI</string><string>alipay</string><string>alipays</string><string>iosamap</string><string>baidumap</string></array>
-    <key>NSPhotoLibraryAddUsageDescription</key><string>Save a walk card, a medal card, a city stamp slip, or a club game code to Photos when you choose Save to Photos.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>Save your first stamp photo, a walk card, a medal card, a city stamp slip, or a club game code to Photos when you choose to save it to Photos.</string>
     <key>NSSupportsLiveActivities</key><true/>
     <key>UIAppFonts</key><array><string>NotoSerifSC-Regular.otf</string><string>NotoSerifSC-Bold.otf</string><string>CYWenKai-Regular.ttf</string></array>
     <key>UIBackgroundModes</key><array><string>location</string></array>

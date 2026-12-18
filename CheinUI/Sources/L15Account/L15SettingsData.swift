@@ -33,12 +33,15 @@ public struct L15SettingsAbout: Sendable, Equatable {
     public let filingNumber: String?
     /// CN service number; nil in other markets.
     public let contactPhone: String?
+    /// ICP 备案号 from the build config; nil hides the row.
+    public let icpFiling: String?
 
-    public init(version: String?, build: String?, filingNumber: String?, contactPhone: String?) {
+    public init(version: String?, build: String?, filingNumber: String?, contactPhone: String?, icpFiling: String? = nil) {
         self.version = version
         self.build = build
         self.filingNumber = filingNumber
         self.contactPhone = contactPhone
+        self.icpFiling = icpFiling
     }
 }
 

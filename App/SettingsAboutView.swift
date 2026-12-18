@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// pages/shezhi/about/index. MP order: logo · 城瘾 · 版本 · filing, one menu card (协议 · 隐私保护指引 · 联系我们), then 素材署名. No player-code card.
-/// Reads the same bundle facts and CN contact. Missing facts stay an em dash. No ICP, address, or legal body.
+/// Reads the same bundle facts and CN contact. Missing facts stay an em dash. No address or legal body; the ICP row
+/// shows only when `QUESTIFY_ICP_FILING` is set.
 /// The generative-AI filing number (`aigcFilingNo`) shows under the version only when the features read supplies it.
 @MainActor struct SettingsAboutView: View {
     let market: RegionalMarket?
@@ -74,6 +75,7 @@ import UIKit
                 // App-only facts (no MP row): storefront market and the onboarding replay follow the MP menu.
                 ProfileSettingsMPCellList {
                     marketRow
+                    if let icp = appInformation.icpFiling { icpRow(icp) }
                     if FirstLaunchOnboarding.isEnabled {
                         Button { showsOnboardingReplay = true } label: {
                             aboutRowChrome(Label("onboarding.replay", systemImage: "play.circle").environment(\.settingsTileTint, SettingsTint.gray))
@@ -197,6 +199,23 @@ import UIKit
         .accessibilityLabel(Text("region.market"))
         .accessibilityValue(Text(verbatim: SettingsHomePage.marketText(market)))
         .accessibilityIdentifier("settingsNative.about.market")
+    }
+
+    private func icpRow(_ number: String) -> some View {
+        let title = AppLanguage.interfaceIsChinese(locale) ? "ICP 备案号" : "ICP filing"
+        return LabeledContent {
+            Text(verbatim: number)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        } label: {
+            Label { Text(verbatim: title) } icon: { Image(systemName: "checkmark.seal") }
+                .environment(\.settingsTileTint, SettingsTint.gray)
+        }
+        .frame(minHeight: CYDS.Size.touch)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(Text(verbatim: number))
+        .accessibilityIdentifier("settingsNative.about.icpFiling")
     }
 
     private func copy(_ phone: String) {

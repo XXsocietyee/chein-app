@@ -4,6 +4,8 @@ public struct SettingsAppInformation: Equatable {
     public let displayName: String?
     public let version: String?
     public let build: String?
+    /// ICP 备案号 from `QUESTIFY_ICP_FILING` (Info.plist `QuestifyICPFiling`); nil hides the About row.
+    public let icpFiling: String?
     public init(info: [String: Any]) {
         func value(_ key: String) -> String? {
             guard let string = info[key] as? String else { return nil }
@@ -14,6 +16,7 @@ public struct SettingsAppInformation: Equatable {
         displayName = value("CFBundleDisplayName") ?? value("CFBundleName")
         version = value("CFBundleShortVersionString")
         build = value("CFBundleVersion")
+        icpFiling = value("QuestifyICPFiling")
     }
     public static func current(bundle: Bundle = .main) -> Self { Self(info: bundle.infoDictionary ?? [:]) }
 }
