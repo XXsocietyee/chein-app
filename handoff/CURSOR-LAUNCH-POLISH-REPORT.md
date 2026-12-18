@@ -9,6 +9,7 @@ xcodebuild, no simulator, no `/Volumes/iOS_Dev_Drive`, no production data, no ke
 |---|---|
 | `d6ba1c733` | onb-stamp: the Photos purpose string names the first-stamp photo, and the passport shows the photo |
 | `0444dded9` | settings: ICP filing row on About, read from `QUESTIFY_ICP_FILING` (empty, so the row is hidden) |
+| `e322fe937` | share: copy-link URLs built from `QUESTIFY_SHARE_BASE_URL`, and hidden while it is empty (follow-up, see section 5) |
 
 ## 1. onb-stamp
 
@@ -108,7 +109,35 @@ Other hard-coded production hosts:
   (asset base).
 - Image-host allow lists: `Core/PlayStationImage.swift:90`, and
   `App/NativeR2/FreeExplore/NativeStampAlbumView.swift:391-392`, which also allows
-  `xianghuioss.oss-cn-shanghai.aliyuncs.com`. That is a second bucket; confirm it is ours.
+  `xianghuioss.oss-cn-shanghai.aliyuncs.com`. That is a second bucket; confirm it is ours. The full bucket list is
+  in "Hard-coded OSS buckets" below.
+
+### Hard-coded OSS buckets
+
+Two buckets, both Aliyun OSS `oss-cn-shanghai`, hard-coded in shipping code and resources. There are 18 hits in
+`App`, `Core`, `CheinUI`, `LiveActivityWidget`, `Config` and `Resources`. I also searched for other storage or CDN
+hosts (`myqcloud`, `qiniu`, `clouddn`, `cdn.`) and found only the test host `cdn.example.invalid` in
+`App/DesignSystem/CYCachedAsyncImage.swift:344`.
+
+**`chengyin-oss.oss-cn-shanghai.aliyuncs.com`** (17 hits):
+
+| file:line | what it does |
+|---|---|
+| `App/MPGap/XmasHunt/XmasHuntModels.swift:48` | `remoteURL` = `…/upload/xfer-20261207/xmas/catalog.json`. The Christmas hunt catalog is fetched straight from OSS, not through the API. |
+| `Resources/XmasHuntCatalog.json:1` (12 URLs) | Bundled fallback catalog. City backgrounds `…/upload/xfer-20261207/xmas/img/{bj,cd,gz,hk,hrb,mo,qd,sh,sz,tj,xa}-bg-1.jpg` and `…/xmas/img/rk-107.jpg`. |
+| `App/NativeR2/Games/PlayXferParityKit.swift:137` | `base` = `…/upload/xfer-20261207/`, the asset base for the ported mini-program games. |
+| `App/NativeR2/FreeExplore/NativeStampAlbumView.swift:391` | `StampAlbumPicURL.trustedHosts`, the hosts the stamp album trusts for `picUrl`. |
+| `Core/PlayStationImage.swift:90` | `secured(_:)` upgrades `http://` to `https://` for this host and `www.chengyinhub.com` only. |
+| `App/DesignFixtures/XmasHuntFixtures.swift:9` | `imageBase` `…/xmas/placeholder/`. Fixture only, not reachable in Release. |
+
+**`xianghuioss.oss-cn-shanghai.aliyuncs.com`** (1 hit):
+
+| file:line | what it does |
+|---|---|
+| `App/NativeR2/FreeExplore/NativeStampAlbumView.swift:392` | `StampAlbumPicURL.trustedHosts`. This is the only place the bucket appears. Confirm it belongs to us; if it doesn't, remove it. |
+
+Not a fixed host but related: `Core/ClubProfileMediaUpload.swift:255` and `Core/PlayCreatorTailRoutes.swift:220` rewrite
+any `http://<bucket>.oss-<region>.aliyuncs.com/` upload URL to `https`. That is a pattern, so any bucket matches.
 - `https://chein.app` share links. That is not our domain (Universal Links use `www.chengyinhub.com`):
   - `CheinUI/Sources/L06Messages/Session.swift:236` "复制链接" copies `https://chein.app/share`.
   - `CheinUI/Sources/L12Passes/Model.swift:90` `shareURL = "https://chein.app"`, copied by
@@ -116,13 +145,38 @@ Other hard-coded production hosts:
   - `CheinUI/Sources/L19Games/L19Model.swift:656` `copyShareLink()` copies `https://chein.app/share`.
   - `CheinUI/Sources/L02Discover/Scan.swift:371` uses `chein.app/t/CY-7Q2K` as sample text in the link sheet.
 
-  This is prototype copy. If these pages are live in the CheinUI root, players copy a link to a domain we don't
-  serve. Recommend pointing them at `https://www.chengyinhub.com/app/...` or hiding the copy action. Not fixed here:
-  it touches several lanes.
+  This was prototype copy, and players would have copied a link to a domain we don't serve. Fixed in the follow-up;
+  see section 5.
 - Expected, and not a problem: `www.chengyinhub.com` Universal Link and share pages
   (`Core/InboundLinkCatalog*.swift`, `Core/AppUniversalLinkRouter.swift`, `App/RoamHistoryViews.swift:647`,
   `App/SocialInviteHistoryView.swift:30`), WeChat UL `https://www.chengyinhub.com/app/`, map and POI source links
   (amap, Apple Maps, government and venue sites), and attribution links (game-icons.net, ansimuz.itch.io).
+
+## 5. Follow-up: share links (`e322fe937`)
+
+- `Config/OwnerValues.xcconfig`: `QUESTIFY_SHARE_BASE_URL =` (empty), next to the ICP key. Write it as
+  `https:/$()/host/path`. `Config/Info.plist` carries it as `QuestifyShareBaseURL`.
+- `CheinUI/Sources/CheinDesign/CheinShareLink.swift`: `CheinShareLink.base` is nil when the value is blank,
+  unexpanded (`$(`), not https, has no host, or has user info, a query or a fragment. `link(_ path:)` joins the base
+  and a path with exactly one `/`.
+- **When it is empty (the default),** the three copy-link actions that used to copy `https://chein.app…` are hidden.
+  The functions also return early, so nothing is copied and no "已复制链接" toast shows:
+  - Messages (`L06Messages`): `L06Session.copyLink()` and a new `copyLinkItem`. The action is left out of the post
+    long-press menu, the post nav "more" menu and the other-user post "more" menu (`PostViews.swift`), the card
+    context menu (`PeopleViews.swift`), and the share sheet target list (`ChannelViews.swift`).
+  - Passes (`L12Passes`): `L12Data.shareActions` leaves out the `copiesLink` action, and `L12Data.shareURL` is now
+    optional (`Model.swift`, `Session.swift`).
+  - Games (`L19Games`): the 复制链接 target in `L19ShareBoard` is hidden, and `copyShareLink()` returns early.
+  - Scan link sheet (`L02Discover/Scan.swift`): the sample line reads "邀请链接 · 来自 阿柚 的邀请" /
+    "Invite link · Invite from A-You".
+- **When it is set,** the links keep their old paths on the new base: messages and games copy `<base>/share`, passes
+  copy `<base>`. The scan sample shows `<host>/t/CY-7Q2K · …`. No new UI or copy beyond the neutral scan line.
+- Not changed: many other CheinUI pages have a "复制链接" action that only shows a "Link copied" toast and copies
+  nothing. Examples: `L01Frame/Session.swift:675`, `L08Clubs/ClubDetail.swift:2364`, `L17Topics/Topics.swift:390`,
+  `L02Discover/Chrome.swift:402`. They copy no wrong domain, but the toast claims a copy that didn't happen. That is a
+  separate cleanup. (The teams invite sheet, `L10Teams/Support.swift:1284`, copies the team code. That is fine.)
+- No unit test was added. The CI compile check builds the app, not the CheinUI test targets, so a new test could not
+  be checked from here.
 
 ## Checks run here
 
@@ -141,6 +195,11 @@ Other hard-coded production hosts:
 on `0444dded9` (both code commits): `** BUILD SUCCEEDED **` (iOS Simulator, no signing), no `error:` lines. An
 earlier run (50304635841, on `d6ba1c733` only) was cancelled by the workflow's concurrency group when the second run
 started. This report commit changes only Markdown.
+
+Follow-up: run [50336160801](https://github.com/XXsocietyee/chein-app/actions/runs/50336160801) on `e322fe937`
+(share links) is also green: `** BUILD SUCCEEDED **`, no `error:` lines. For this commit,
+`tools/archive_unsigned.py`, `tools/check_release_preflight.py` and `tools/check_l2_environment_configs.py` still
+pass. The three failures in `tools/tests/test_swift_source_basenames.py` were already on the base commit.
 
 ## Not checked
 
