@@ -99,7 +99,8 @@ import UIKit
             version: info.version,
             build: info.build,
             filingNumber: filing,
-            contactPhone: SettingsSourceContact.phone(market: session.operationalMarket)
+            contactPhone: SettingsSourceContact.phone(market: session.operationalMarket),
+            icpFiling: info.icpFiling
         )
     }
 

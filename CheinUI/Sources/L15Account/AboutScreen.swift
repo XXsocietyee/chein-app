@@ -98,6 +98,11 @@ struct AboutScreen: View {
                     AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star", action: {
                         hub.say(C("打开 App Store", "Open App Store"), haptic: .light)
                     })
+                    if let icp = live?.icpFiling {
+                        AccountRow(title: C("ICP 备案号", "ICP filing"), value: C(icp, icp), systemImage: "checkmark.seal", showsChevron: false, action: {
+                            copyText(icp)
+                        })
+                    }
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.tight) {
                     Text(hub.text(C("素材署名", "Asset credits")))
