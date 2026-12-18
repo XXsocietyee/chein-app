@@ -49,7 +49,7 @@ public struct CheinButton: View {
             .buttonStyle(CheinButtonPressStyle(kind: kind))
             .disabled(!isEnabled)
             .cheinHaptic(haptic, trigger: taps)
-            .modifier(CheinOptionalIdentifier(identifier))
+            .modifier(CheinOptionalIdentifier(identifier: identifier))
 
             if !isEnabled, let disabledReason, !disabledReason.isEmpty {
                 Text(disabledReason)
