@@ -203,7 +203,7 @@ private struct OwnMediaAudioPreviewViewIdentity: Hashable {
             onDismiss: { model.close(offered) }) { item in Group {
             OwnMediaAudioPreviewSheet(model: model, offered: item.id)
         }
-        .presentationDetents([.large])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         }
     }
