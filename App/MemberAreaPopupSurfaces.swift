@@ -1085,10 +1085,20 @@ struct MemberOptionSheet<ID: Hashable>: View {
     var closeIdentifier: String? = nil
     let onSelect: (ID) -> Void
     let onClose: () -> Void
+    @Environment(\.cyOptionDialogBinding) private var dialogBinding
+
+    /// Under `cyOptionSheetDialog` the system action sheet (A–F: a list of choices is B); otherwise the sheet below.
+    var body: some View {
+        if let dialogBinding {
+            CYOptionDialogAnchor(title: title, items: items, isPresented: dialogBinding, onSelect: onSelect, onClose: onClose)
+        } else {
+            sheetBody
+        }
+    }
 
     /// Liquid Dark option list: one dark grouped card, each row a 44 pt symbol circle + title (+ subtitle), the selected
     /// row checked, a danger row in the destructive colour. No dividers; 关闭 stays in the toolbar (detented sheet).
-    var body: some View {
+    @ViewBuilder private var sheetBody: some View {
         NavigationStack {
             ScrollView {
                 CYGroupedCard {
