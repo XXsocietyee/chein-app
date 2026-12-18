@@ -219,33 +219,83 @@
   }
 
   /* =============================== 团核销码 =============================== */
-  const SESSIONS = [['s1', '08-09 外滩夜行 · 19:00 场'], ['s2', '08-10 外滩夜行 · 20:00 场']];
+  const gcx = (r) => Math.round(r * 402 / 750);
+  const gcCss = document.createElement('style');
+  gcCss.textContent = `
+.screen[data-page="club-group-code"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-group-code"]>.amb{display:none}
+.screen[data-page="club-group-code"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-group-code"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-group-code"]>.nav::before,.screen[data-page="club-group-code"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-group-code"].scrolled>.nav::after{display:none!important}
+.phone:has(#stack>.screen:last-child[data-page="club-group-code"]) .status{color:#000}
+.screen[data-page="club-group-code"]>.lt{margin:${gcx(48)}px ${gcx(32)}px ${gcx(16)}px!important;color:#000!important;font:${gcx(58)}px/1.22 var(--sysd)!important;font-weight:800!important;letter-spacing:0!important;width:auto;max-width:none}
+.screen[data-page="club-group-code"] .gc-item{display:flex;align-items:center;justify-content:space-between;gap:${gcx(16)}px;margin:${gcx(24)}px ${gcx(32)}px 0;padding:${gcx(32)}px ${gcx(24)}px;border:0;border-radius:${gcx(16)}px;background:#EEEEEE;color:#000;font-size:${gcx(28)}px;text-align:left;cursor:pointer}
+.screen[data-page="club-group-code"] .gc-miss{margin:${gcx(48)}px ${gcx(32)}px 0;color:#000;font-size:${gcx(28)}px;font-weight:600;text-align:center}
+.screen[data-page="club-group-code"] .gc-manage{display:flex;align-items:center;justify-content:space-between;min-height:${gcx(88)}px;margin:${gcx(32)}px ${gcx(32)}px 0;padding:0 ${gcx(32)}px;border:0;border-radius:999px;background:#000;color:#fff;font-size:${gcx(28)}px;cursor:pointer}
+.screen[data-page="club-group-code"] .state-box,.screen[data-page="club-group-code"] .state-box b{color:#000}
+.screen[data-page="club-group-code"] .state-box p{color:#404040}
+.screen[data-page="club-group-code"] .state-box{background:transparent;border-color:#E8E8E8}
+.screen[data-page="club-group-code"] .state-box .ico{background:#E6E6E6;color:#000}
+.screen[data-page="club-group-code"] .btn.primary{background:#000;color:#fff}
+.screen[data-page="club-group-code"] .gc-mask{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.50)}
+.screen[data-page="club-group-code"] .gc-sheet{position:absolute;left:${gcx(24)}px;right:${gcx(24)}px;bottom:${gcx(24)}px;z-index:31;display:flex;flex-direction:column;border-radius:24px;background:rgba(44,44,46,.98);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 -12px 40px rgba(0,0,0,.55)}
+.screen[data-page="club-group-code"] .gc-head{display:flex;align-items:center;gap:${gcx(16)}px;padding:${gcx(16)}px ${gcx(32)}px ${gcx(8)}px}
+.screen[data-page="club-group-code"] .gc-head b{flex:1;min-width:0;overflow:hidden;color:#fff;font-size:${gcx(36)}px;font-weight:700;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
+.screen[data-page="club-group-code"] .gc-x{flex:none;width:${gcx(88)}px;height:${gcx(88)}px;border:0;background:transparent;color:rgba(255,255,255,.70);cursor:pointer}
+.screen[data-page="club-group-code"] .gc-card{display:flex;flex-direction:column;align-items:center;gap:${gcx(28)}px;padding:0 ${gcx(40)}px ${gcx(48)}px}
+.screen[data-page="club-group-code"] .gc-qr{width:${gcx(518)}px;height:${gcx(516)}px;max-width:100%;display:flex;align-items:center;justify-content:center;border-radius:${gcx(24)}px;background:#F8F8F8;overflow:hidden}
+.screen[data-page="club-group-code"] .gc-qr.ph{background:#3A3A3C;color:rgba(255,255,255,.62);font-size:${gcx(24)}px}
+.screen[data-page="club-group-code"] .gc-name{color:#fff;font-size:${gcx(28)}px;font-weight:500;text-align:center}
+.screen[data-page="club-group-code"] .gc-save{width:${gcx(88)}px;height:${gcx(88)}px;border:0;border-radius:999px;background:transparent;color:#fff;cursor:pointer}
+.screen[data-page="club-group-code"] .gc-err{display:flex;flex-direction:column;align-items:center;gap:${gcx(32)}px;width:100%;padding:${gcx(64)}px ${gcx(32)}px}
+.screen[data-page="club-group-code"] .gc-err p{margin:0;color:rgba(255,255,255,.80);font-size:${gcx(28)}px;line-height:1.5;text-align:center}
+.screen[data-page="club-group-code"] .gc-retry{min-height:${gcx(64)}px;padding:0 ${gcx(32)}px;border:0;border-radius:999px;background:#3A3A3C;color:#4C86FF;font-size:${gcx(24)}px;cursor:pointer}
+`;
+  document.head.appendChild(gcCss);
+  const SESSIONS = [['s1', '外滩夜行档案 · 8月9日 19:00'], ['s2', '外滩夜行档案 · 8月10日 20:00']];
+  const GC_ERR = {
+    error: '团码暂时没能生成，请稍后重试',
+    'error-net': '网络异常，请重试',
+    'error-qr': '团码二维码生成失败，请稍后重试',
+    'error-fail': '出码失败',
+    'error-pick': '请选择具体场次',
+    'error-load': '场次加载失败',
+    'error-none': '暂无可出示团码的场次',
+  };
   P.page({
     id: 'club-group-code', title: '团核销码', area: '俱乐部', route: '/pages/club/group-code/index',
-    states: ['normal', 'ready', 'loading', 'error', 'empty', 'invalid', 'no-permission'],
+    states: ['normal', 'selecting', 'empty', 'invalid', 'no-permission', 'ready', 'loading', 'error', 'error-net', 'error-qr', 'error-fail', 'error-pick', 'error-load', 'error-none'],
     refs: { normal: 'C51-club-groupcode' },
-    nav: ({ state }) => ({ title: '', left: state === 'ready' || state === 'loading' || state === 'error' ? `<button class="glass-btn" data-back aria-label="关闭">${I('xmark', 19)}</button>` : undefined }),
+    nav: { title: '', left: `<button class="glass-btn plain" aria-label="返回" data-back>${P.icon('back', 21)}</button>` },
+    large: false,
     render: ({ state, params }) => {
-      const manage = `<div class="group" style="margin-top:16px">${ui.cell({ title: '进入俱乐部管理', on: { push: 'club-detail', params: { id: (params && params.clubId) || 'c1' }, pstate: 'owner' } })}</div>`;
-      if (state === 'normal') return `${A.pageTitle('选择场次')}<div class="group">${SESSIONS.map(([id, n]) => `<div class="cell" style="min-height:56px" data-ca="pick" data-n="${n}"><div class="tx"><b>${n}</b></div>${I('chev', 14)}</div>`).join('')}</div>`;
-      if (state === 'empty') return `${A.pageTitle('选择场次')}${box('calendar', '暂无可带队的场次', '在俱乐部管理里发布主题、开一场后再来')}`;
-      if (state === 'invalid') return `${A.pageTitle('团核销码')}${box('warn', '缺少路线或场次信息')}${manage}`;
-      if (state === 'no-permission') return `${A.pageTitle('团核销码')}${box('lock', '当前身份不能出码', '', `<button class="btn primary" ${at({ push: 'club-detail', pstate: 'owner' })}>进入俱乐部管理</button>`)}`;
-      const name = (params && params.name) || SESSIONS[0][1];
-      const inner = state === 'loading' ? '<div class="sk" style="width:220px;height:220px;margin:14px auto;border-radius:16px"></div>'
-        : state === 'error' ? `<div style="height:220px;display:grid;place-items:center"><div>${I('warn', 28)}<div style="margin:8px 0 12px">出码失败</div><button class="btn secondary small" data-state="ready">重试</button></div></div>`
-          : `<div class="qr" data-qr>${A.qr(name + Date.now())}</div><div class="num" data-num>${String(100000 + Math.floor(Math.random() * 899999))}</div><div class="small muted" style="margin-top:8px" data-cd>30s 后自动刷新</div>`;
-      return `${A.pageTitle('活动核验团码')}<div class="clubs-a-code clubs-a-rise"><b>${esc(name)} · 团核销码</b><div class="small muted" style="margin-top:4px">合作商家扫码登记</div>${inner}</div>
-        ${state === 'ready' ? `<div class="row pad" style="gap:10px;margin-top:16px"><button class="btn secondary" data-ca="save">${I('down', 18)}保存到相册</button><button class="btn secondary" data-ca="refresh">刷新</button></div><div class="group-foot" style="text-align:center">有些玩法要把码打印出来贴在站点上，现场靠纸质码核销</div>` : ''}`;
+      const head = (t) => `<div class="lt clubs-a-title">${esc(t)}</div>`;
+      if (state === 'normal' || state === 'selecting') {
+        return `${head('选择场次')}${SESSIONS.map(([, n]) => `<button type="button" class="gc-item" data-ca="pick" data-n="${esc(n)}">${esc(n)}${I('chev', gcx(32))}</button>`).join('')}`;
+      }
+      if (state === 'empty') return `${head('选择场次')}${ui.empty({ icon: 'calendar', title: '暂无可带队的场次' })}`;
+      if (state === 'invalid') return `${head('团核销码')}<div class="gc-miss">缺少路线或场次信息</div><button type="button" class="gc-manage" ${at({ push: 'club-detail', pstate: 'owner' })}><span>进入俱乐部管理</span>${I('chev', gcx(32))}</button>`;
+      if (state === 'no-permission') return `${head('团核销码')}${ui.empty({ icon: 'lock', title: '当前身份不能出码', action: { label: '进入俱乐部管理', on: { push: 'club-detail', pstate: 'owner' } } })}`;
+      const name = (params && params.name) || '本团';
+      const err = GC_ERR[state];
+      const body = err
+        ? `<div class="gc-err"><p>${esc(err)}</p><button type="button" class="gc-retry" data-ca="retry" aria-label="重新出码">重试</button></div>`
+        : `<div class="gc-qr${state === 'loading' ? ' ph' : ''}" data-qr>${state === 'loading' ? '生成中' : A.qr(name)}</div>`;
+      const save = state === 'ready' ? `<button type="button" class="gc-save" data-ca="save" aria-label="保存游戏码到相册，可打印后贴在节点"><svg width="${gcx(48)}" height="${gcx(48)}" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v10M8 10l4 4 4-4M5 19h14"/></svg></button>` : '';
+      return `<div class="gc-mask" data-back aria-label="关闭当前面板"></div><div class="gc-sheet" role="dialog" aria-label="活动核验团码"><div class="gc-head"><b>活动核验团码</b><button type="button" class="gc-x" data-back aria-label="关闭活动核验团码">${I('xmark', gcx(44))}</button></div><div class="gc-card">${body}<div class="gc-name">${esc(name)}</div>${save}</div></div>`;
     },
     bind: (root, ctx) => {
-      let left = 30;
-      const refresh = () => { const q = root.querySelector('[data-qr]'); if (!q) return; q.classList.add('fade'); setTimeout(() => { q.innerHTML = A.qr(Date.now()); root.querySelector('[data-num]').textContent = String(100000 + Math.floor(Math.random() * 899999)); q.classList.remove('fade'); }, 250); left = 30; };
-      if (ctx.state === 'ready') A.interval(root, () => { left -= 1; if (left <= 0) refresh(); const cd = root.querySelector('[data-cd]'); if (cd) cd.textContent = left + 's 后自动刷新'; }, 1000);
       A.mount(root, null, {}, () => '', {
-        pick: (el) => { P.nav.pop(); setTimeout(() => P.nav.push('club-group-code', { name: el.dataset.n }, 'ready'), 60); },
-        save: (el) => A.confirm({ title: '保存到相册？', msg: '城瘾想把团核销码保存为图片', ok: '保存' }, () => P.toast('已保存到相册')),
-        refresh,
+        pick: (el) => { if (ctx.params) ctx.params.name = el.dataset.n; P.nav.setState('ready'); },
+        save: () => P.toast('已存到相册，可打印后贴在节点'),
+        retry: () => {
+          P.nav.setState('loading');
+          setTimeout(() => {
+            const top = document.querySelector('#stack>.screen:last-child');
+            if (top && top.dataset.page === 'club-group-code') P.nav.setState('ready');
+          }, 700);
+        },
       });
     },
   });
