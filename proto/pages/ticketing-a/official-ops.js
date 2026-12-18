@@ -39,6 +39,25 @@
 .xm-oo-chip{display:inline-flex;align-items:center;min-height:32px;margin:6px 6px 0 0;padding:0 10px;border-radius:999px;background:var(--raised);color:var(--ink2);border:0;font-size:12px;cursor:pointer}
 .xm-oo-chip.on,.xm-oo-chip.sel{background:#F8F8F8;color:#0A0A0A}
 .xm-oo textarea{width:100%;min-height:72px;margin-top:8px;border-radius:12px;border:0;background:var(--strong);color:var(--ink);padding:10px;font:inherit}
+.screen[data-page="official-inbox"],.screen[data-page="official-mine"],.screen[data-page="official-organizer"]{background:#000}
+.screen[data-page="official-inbox"]>.lt,.screen[data-page="official-mine"]>.lt,.screen[data-page="official-organizer"]>.lt{margin-top:24px!important;margin-bottom:8px!important;font:800 29px/1.22 var(--sysd)!important}
+.xm-fill{min-height:calc(100% - 168px);display:flex}
+.xm-fill>.xm-gate{flex:1;justify-content:center}
+.xm-gate{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 16px;color:#F8F8F8}
+.xm-gate .xm-ic{width:80px;height:60px;display:flex;align-items:center;justify-content:center;color:#A8A8A8;margin-bottom:12px}
+.xm-gate.lg .xm-ic{width:120px;height:90px}
+.xm-gate .xm-ic svg{width:24px;height:24px}
+.xm-gate.lg .xm-ic svg{width:32px;height:32px}
+.xm-gate b{font:600 14px/1.4 var(--sys);color:#F8F8F8}
+.xm-gate.lg b{font-size:18px;line-height:1.3}
+.xm-gate .xm-sub{margin-top:4px;font-size:11px;line-height:1.4;color:#A8A8A8}
+.xm-gate.lg .xm-sub{margin-top:8px;font-size:14px}
+.xm-gate .xm-cta{margin-top:12px;height:44px;width:auto;padding:0 16px;font:600 12px var(--sys)}
+.xm-gate .xm-cta.retry{padding:0 24px}
+.xm-spin{width:24px;height:24px;margin-bottom:12px;border:2px solid #A8A8A8;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.xm-art{position:relative;width:260px;height:250px;margin-bottom:12px}
+.xm-art .bg{position:absolute;left:.03%;top:0;width:99.94%;height:99.94%;object-fit:contain}
+.xm-art .fg{position:absolute;left:21.17%;top:14%;width:57.8%;height:72%;object-fit:contain}
 `;
     document.head.appendChild(s);
   }
@@ -48,6 +67,23 @@
     CO_ORGANIZER: '与主办方共同承办本场活动，按下方职责范围履约。',
     FULFILLMENT_MERCHANT: '以商家身份在指定范围和时段内提供履约服务。',
   };
+  const GLYPH = {
+    lock: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.23047 9H7.2002C6.08009 9 5.51962 9 5.0918 9.21799C4.71547 9.40973 4.40973 9.71547 4.21799 10.0918C4 10.5196 4 11.0801 4 12.2002V17.8002C4 18.9203 4 19.4801 4.21799 19.9079C4.40973 20.2842 4.71547 20.5905 5.0918 20.7822C5.5192 21 6.07902 21 7.19694 21H16.8031C17.921 21 18.48 21 18.9074 20.7822C19.2837 20.5905 19.5905 20.2842 19.7822 19.9079C20 19.4805 20 18.9215 20 17.8036V12.1969C20 11.079 20 10.5192 19.7822 10.0918C19.5905 9.71547 19.2837 9.40973 18.9074 9.21799C18.4796 9 17.9203 9 16.8002 9H14.7689M9.23047 9H14.7689M9.23047 9C9.10302 9 9 8.89668 9 8.76923V6C9 4.34315 10.3431 3 12 3C13.6569 3 15 4.34315 15 6V8.76923C15 8.89668 14.8964 9 14.7689 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 11V16M12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12C21 16.9706 16.9706 21 12 21ZM12.0498 8V8.1L11.9502 8.1002V8H12.0498Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  function gate(o) {
+    const ic = o.art
+      ? '<div class="xm-art" aria-hidden="true"><img class="bg" src="assets/topic-template/empty_state_bg.svg" alt=""><img class="fg" src="assets/topic-template/empty_state_figure.svg" alt=""></div>'
+      : o.spin
+        ? '<i class="xm-spin" aria-hidden="true"></i>'
+        : o.icon
+          ? `<span class="xm-ic">${GLYPH[o.icon]}</span>`
+          : '';
+    const sub = o.sub ? `<span class="xm-sub">${esc(o.sub)}</span>` : '';
+    const btn = o.action ? `<button class="btn primary xm-cta${o.retry ? ' retry' : ''}"${ui.attrs(o.action)}>${esc(o.label)}</button>` : '';
+    const inner = `<div class="xm-gate${o.lg ? ' lg' : ''}">${ic}<b>${esc(o.title)}</b>${sub}${btn}</div>`;
+    return o.fill ? `<div class="xm-fill">${inner}</div>` : inner;
+  }
   const INVITES = [
     { id: 'p1', title: '外滩夜行档案', city: '上海', role: 'CO_ORGANIZER', roleLabel: '协办方', status: 'INVITED', statusLabel: '待你确认', scope: '本场整体职责', window: '12月1日 09:00 — 12月31日 22:00', capacity: '承接名额 2', summary: '沿外滩负责夜间接待与集合点签到。', paused: '' },
     { id: 'p2', title: '苏州河胶片计划', city: '全国', role: 'FULFILLMENT_MERCHANT', roleLabel: '商家履约', status: 'ACCEPTED', statusLabel: '已接受', scope: '指定节点职责', window: '未限定服务时段', capacity: '', summary: '在指定节点提供到店履约。', paused: '本场活动已暂停，恢复前以主办通知为准。' },
@@ -87,7 +123,7 @@
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('list');
       if (state === 'error') return ui.error({ title: '邀约加载失败', detail: '网络异常，请重试' });
-      if (state === 'empty') return ui.empty({ icon: 'tray', title: '暂无待处理的活动职责' });
+      if (state === 'empty') return gate({ fill: true, art: true, lg: true, title: '暂无待处理的活动职责' });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '' });
       const list = (state === 'submitting' || state === 'action-error' ? INVITES.slice(0, 1) : INVITES).map((it) => inviteCard(it, state)).join('');
       return `<div class="xm-oi">${state === 'refreshing' ? '<div class="xm-oi-sync" role="status">正在同步最新邀约…</div>' : ''}${list}</div>`;
@@ -126,7 +162,7 @@
     states: ['normal', 'loading', 'error', 'no-permission', 'empty', 'refreshing', 'recover-error', 'stats'],
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('list');
-      if (state === 'no-permission') return ui.empty({ icon: 'lock', title: '没有官方发布权限', action: { label: '返回', on: { back: '' } } });
+      if (state === 'no-permission') return gate({ lg: true, icon: 'lock', title: '无官方发布权限', label: '返回', action: { back: '' } });
       if (state === 'error') return ui.error({ title: '发布记录加载失败' });
       const events = state === 'empty' ? [] : EVENTS;
       const casts = state === 'empty' ? [] : CASTS;
@@ -209,10 +245,10 @@
       privacy: () => `<h4>隐私保护</h4><div class="pad" style="padding-bottom:24px"><div class="small">仅在你使用对应功能时收集必要信息</div><div class="small" style="margin-top:8px">可随时在「设置 · 隐私与定位」中撤回授权</div><div class="tiny muted" style="margin:14px 0">继续即表示同意《用户服务协议》《隐私保护指引》</div><button class="btn primary" data-toast="已同意并继续" data-close>同意并继续</button><button class="btn secondary" style="margin-top:8px" data-close>暂不同意</button></div>`,
     },
     render: ({ state }) => {
-      if (state === 'loading') return ui.empty({ icon: 'clock', title: '正在确认主办身份' });
-      if (state === 'missing') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
-      if (state === 'denied') return ui.noPermission({ title: '只有本场主办方可以使用控制台', detail: '当前身份不能管理这场活动', action: { label: '返回', on: { back: '' } } });
-      if (state === 'error') return ui.error({ title: '控制台加载失败' });
+      if (state === 'loading') return gate({ spin: true, title: '正在确认主办身份' });
+      if (state === 'missing') return gate({ icon: 'info', title: '链接已失效', label: '返回', action: { back: '' } });
+      if (state === 'denied') return gate({ icon: 'lock', title: '只有本场主办方可以使用控制台', sub: '只有本场主办方可以使用控制台', label: '返回', action: { back: '' } });
+      if (state === 'error') return gate({ title: '控制台加载失败', sub: '网络没连上，请重试', label: '重试', retry: true, action: { state: 'ready' } });
       if (state === 'account') return ui.error({ title: '控制台加载失败', detail: '账号状态已变化，请重新加载' });
       const paused = state === 'paused';
       const published = paused || state === 'success';
