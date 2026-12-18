@@ -37,7 +37,7 @@
 .xm-oo-item{display:block;margin-top:4px;color:var(--ink2);font-size:12px}
 .xm-oo-item.block{color:var(--red)}
 .xm-oo-chip{display:inline-flex;align-items:center;min-height:32px;margin:6px 6px 0 0;padding:0 10px;border-radius:999px;background:var(--raised);color:var(--ink2);border:0;font-size:12px;cursor:pointer}
-.xm-oo-chip.on{background:#F8F8F8;color:#0A0A0A}
+.xm-oo-chip.on,.xm-oo-chip.sel{background:#F8F8F8;color:#0A0A0A}
 .xm-oo textarea{width:100%;min-height:72px;margin-top:8px;border-radius:12px;border:0;background:var(--strong);color:var(--ink);padding:10px;font:inherit}
 `;
     document.head.appendChild(s);
@@ -198,7 +198,7 @@
   };
 
   function pauseForm(showError) {
-    return PAUSE.map(([key, label, presets]) => `<div style="margin-top:14px"><div class="small muted">${label}</div><div class="chips" style="padding:8px 0">${presets.map((p) => `<button type="button" data-oo-key="${key}" data-oo-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div><textarea data-oo-extra="${key}" maxlength="200" placeholder="补充说明（没有合适选项时必填）" aria-label="${label}补充说明" style="width:100%;min-height:72px;border-radius:12px;border:.5px solid var(--line);background:transparent;color:inherit;padding:10px"></textarea></div>`).join('')
+    return PAUSE.map(([key, label, presets]) => `<div style="margin-top:14px"><div class="xm-oo-meta" style="margin-top:0">${label}</div><div>${presets.map((p) => `<button type="button" class="xm-oo-chip" data-oo-key="${key}" data-oo-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div><textarea data-oo-extra="${key}" maxlength="200" placeholder="补充说明（没有合适选项时必填）" aria-label="${label}补充说明"></textarea></div>`).join('')
       + (showError ? '<div class="banner err" style="margin-top:10px"><b>还不能提交</b><div>暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句</div></div>' : '');
   }
 
@@ -216,9 +216,9 @@
       if (state === 'account') return ui.error({ title: '控制台加载失败', detail: '账号状态已变化，请重新加载' });
       const paused = state === 'paused';
       const published = paused || state === 'success';
-      const head = `<div class="group"><div class="cell" style="cursor:default"><div class="tx"><b>外滩夜行档案</b><span>生命周期：${paused ? '已暂停' : published ? '已排期' : '草稿'}</span></div><span class="chip ${paused ? 'orange' : ''}">${paused ? '已暂停' : '正常运行'}</span></div>${paused ? '<div class="group-foot">暂停原因：天气或安全原因</div>' : ''}</div>`;
-      const recovery = state === 'recovery' ? `<div class="card" style="margin:12px 16px;padding:14px 16px"><b>发布活动</b><div class="small" style="margin:6px 0">原请求结果待确认；输入已保留，请查询或按原请求重试</div><button class="link" data-toast="请求号已复制">复制请求号</button><div class="gap8" style="margin-top:10px"><button class="btn secondary" data-oo="query">查询原请求</button><button class="btn secondary" data-oo="retry-cmd">按原输入重试</button><button class="btn secondary" data-oo="cancel-cmd">终止尚未执行的请求</button></div><div class="tiny muted" style="margin-top:8px">终止只针对未执行的原请求；已经提交的业务不会撤销。</div></div>` : '';
-      const success = state === 'success' ? '<div class="banner" style="margin:12px 16px"><b>活动已发布</b><div>已按平台最新记录刷新。</div></div>' : '';
+      const head = `<div class="xm-oo-card"><div class="xm-om-row"><span class="xm-oo-title">外滩夜行档案</span><span class="xm-oi-status">${paused ? '已暂停' : '正常运行'}</span></div><span class="xm-oo-meta">生命周期：${paused ? '已暂停' : published ? '已排期' : '草稿'}</span>${paused ? '<span class="xm-oo-meta">暂停原因：天气或安全原因</span>' : ''}</div>`;
+      const recovery = state === 'recovery' ? `<div class="xm-oo-card" role="status"><span class="xm-oo-title">发布活动</span><span class="xm-oo-meta">原请求结果待确认；输入已保留，请查询或按原请求重试</span><button class="link" data-toast="请求号已复制">复制请求号</button><div class="gap8" style="margin-top:10px"><button class="btn secondary" data-oo="query">查询原请求</button><button class="btn secondary" data-oo="retry-cmd">按原输入重试</button><button class="btn secondary" data-oo="cancel-cmd">终止尚未执行的请求</button></div><span class="xm-oo-hint">终止只针对未执行的原请求；已经提交的业务不会撤销。</span></div>` : '';
+      const success = state === 'success' ? '<div class="xm-oo-card" role="status"><span class="xm-oo-title">活动已发布</span><span class="xm-oo-meta">已按平台最新记录刷新。</span></div>' : '';
       let check = '<div class="small">通过发布检查后对报名可见。</div><div class="small" style="margin-top:6px">发布检查已通过。</div>';
       let scheduleDisabled = false;
       let scheduleHint = '';
@@ -235,13 +235,21 @@
       }
       const scheduleBtn = `<button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-oo="schedule"${scheduleDisabled ? ' disabled aria-disabled="true"' : ''}>${state === 'submitting' ? '' : '发布活动'}</button>${scheduleHint ? `<div class="tiny muted" style="margin-top:8px">${scheduleHint}</div>` : ''}`;
       const pauseBlock = paused
-        ? `<label class="small">风险处理说明 *</label><textarea id="oo-resume" maxlength="200" placeholder="说明暂停原因已如何处理" aria-label="风险处理说明" style="width:100%;min-height:88px;margin-top:8px;border-radius:12px;border:.5px solid var(--line);background:transparent;color:inherit;padding:10px"></textarea><div style="margin-top:12px"><button class="btn primary" data-oo="resume">恢复活动</button></div>`
+        ? `<div class="xm-oo-meta" style="margin-top:0">风险处理说明</div><textarea id="oo-resume" maxlength="200" placeholder="说明暂停原因已如何处理" aria-label="风险处理说明"></textarea><div style="margin-top:12px"><button class="btn primary" data-oo="resume">恢复活动</button></div>`
         : `${pauseForm(state === 'form-error')}<div style="margin-top:12px"><button class="btn danger" data-oo="pause">暂停活动</button></div>`;
-      const attend = `<div class="group-title">赛事联络与到场签到</div><div class="group">${ui.cell({ title: '扫描候选码', on: { sheet: 'privacy' } })}${ui.cell({ title: '核验到场签到', sub: '核验到场签到，不核销任何权益。', on: { toast: '请使用完整的本场签到码，不是号码布或核销码' } })}</div>`;
-      return `${recovery}${head}${success}
-        <div class="group-title">发布活动</div><div class="card" style="margin:0 16px;padding:14px 16px">${check}<div style="margin-top:12px">${scheduleBtn}</div></div>
-        <div class="group-title">暂停与恢复</div><div class="card" style="margin:0 16px;padding:14px 16px">${pauseBlock}</div>
-        ${attend}<div style="height:28px"></div>`;
+      const attend = `<div class="xm-oo-sec">赛事联络与到场签到</div><div class="xm-oo-card">
+        <span class="xm-oo-meta" style="margin-top:0">主办值班 · 活动当天</span>
+        <span class="xm-oo-meta">签到窗口：尚未配置（北京时间）</span>
+        <span class="xm-oo-hint">拨号不代表已接听或救援已受理；不上传你的位置。保险不是参与必要条件。</span>
+        <div class="xm-oo-meta">我已确认以上岗位电话可公开，并负责其有效性</div>
+        <button class="btn secondary" style="margin-top:8px" data-toast="已保存联系与签到配置">保存联系与签到配置</button>
+        <input aria-label="完整签到码" placeholder="完整签到码（不是号码布）" style="width:100%;margin-top:8px;min-height:44px;border:0;border-radius:12px;background:var(--strong);color:var(--ink);padding:0 12px">
+        <div class="xm-oi-actions"><button class="btn secondary" data-sheet="privacy">扫描候选码</button><button class="btn secondary" data-toast="请使用完整的本场签到码，不是号码布或核销码">核验到场签到</button></div>
+      </div>`;
+      return `<div class="xm-oo">${recovery}${head}${success}
+        <div class="xm-oo-sec">发布活动</div><div class="xm-oo-card">${check}<div style="margin-top:12px">${scheduleBtn}</div></div>
+        <div class="xm-oo-sec">暂停与恢复</div><div class="xm-oo-card">${pauseBlock}</div>
+        ${attend}</div>`;
     },
     bind: (root, ctx) => {
       const picked = {};
