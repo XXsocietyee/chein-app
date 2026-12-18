@@ -118,42 +118,89 @@
     },
   });
 
-  /* ======================= club-customers (客户) ======================= */
+  /* ======================= club-customers (客户) =======================
+     pages/club/customers: theme-merchant. count, filter chips, search, then rows. */
+  const cupx = (r) => Math.round(r * 402 / 750);
+  const cuCss = document.createElement('style');
+  cuCss.textContent = `
+.screen[data-page="club-customers"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-customers"]>.amb{display:none}
+.screen[data-page="club-customers"]>.nav{color:#000;background:transparent}
+.screen[data-page="club-customers"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.phone:has(#stack>.screen:last-child[data-page="club-customers"]) .status{color:#000}
+.screen[data-page="club-customers"] .clubs-b-pt{margin:${cupx(48)}px ${cupx(32)}px ${cupx(16)}px;padding:0;font:${cupx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0;color:#000}
+.screen[data-page="club-customers"] .cu-count{padding:0 ${cupx(32)}px;font-size:${cupx(24)}px;color:#6F6F6F;font-variant-numeric:tabular-nums}
+.screen[data-page="club-customers"] .cu-chips{display:flex;gap:${cupx(20)}px;margin:${cupx(22)}px 0 0;padding:0 ${cupx(32)}px;overflow-x:auto}
+.screen[data-page="club-customers"] .cu-chip{flex:none;height:${cupx(68)}px;padding:0 ${cupx(28)}px;border:0;border-radius:999px;background:#fff;color:#000;font:500 ${cupx(24)}px/1 var(--sys);cursor:pointer}
+.screen[data-page="club-customers"] .cu-chip.on{background:#000;color:#fff}
+.screen[data-page="club-customers"] .cu-search{display:flex;align-items:center;gap:${cupx(16)}px;min-height:${cupx(88)}px;margin:${cupx(14)}px ${cupx(32)}px 0;padding:0 ${cupx(24)}px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 ${Math.max(1, cupx(2))}px #E8E8E8;color:#6B6B6B}
+.screen[data-page="club-customers"] .cu-search.on{background:#EFEFEF}
+.screen[data-page="club-customers"] .cu-search:focus-within{box-shadow:inset 0 0 0 ${Math.max(1, cupx(2))}px #DBDBDB}
+.screen[data-page="club-customers"] .cu-search input{flex:1;min-width:0;height:${cupx(88)}px;border:0;background:transparent;color:#000;font:${cupx(28)}px/1.4 var(--sys);outline:none}
+.screen[data-page="club-customers"] .cu-search input::placeholder{color:#6F6F6F}
+.screen[data-page="club-customers"] .cu-clear{width:${cupx(36)}px;height:${cupx(36)}px;border:0;border-radius:999px;background:#DBDBDB;color:#404040;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.screen[data-page="club-customers"] .cu-list{margin-top:${cupx(32)}px;padding:0 ${cupx(32)}px}
+.screen[data-page="club-customers"] .cu-row{display:flex;align-items:flex-start;width:100%;padding:0;cursor:pointer}
+.screen[data-page="club-customers"] .cu-ava{flex:none;width:${cupx(80)}px;height:${cupx(80)}px;margin-top:${cupx(8)}px;border-radius:999px;background:#EAEBEE;color:#171717;display:flex;align-items:center;justify-content:center;overflow:hidden;font:700 ${cupx(28)}px/1 var(--sys)}
+.screen[data-page="club-customers"] .cu-ava img{width:100%;height:100%;object-fit:cover}
+.screen[data-page="club-customers"] .cu-body{flex:1;min-width:0;display:flex;align-items:flex-start;margin-left:${cupx(24)}px;padding:${cupx(8)}px 0 ${cupx(24)}px;border-bottom:${Math.max(1, cupx(2))}px solid #E8E8E8}
+.screen[data-page="club-customers"] .cu-row:last-child .cu-body{border-bottom:0}
+.screen[data-page="club-customers"] .cu-main{flex:1;min-width:0}
+.screen[data-page="club-customers"] .cu-name{display:flex;align-items:center;gap:${cupx(12)}px;min-width:0}
+.screen[data-page="club-customers"] .cu-name b{min-width:0;font-size:${cupx(32)}px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.screen[data-page="club-customers"] .cu-tag{flex:none;padding:${cupx(2)}px ${cupx(8)}px;border-radius:${cupx(16)}px;background:#E6E6E6;color:#6B6B6B;font-size:${cupx(20)}px;font-weight:400}
+.screen[data-page="club-customers"] .cu-meta,.screen[data-page="club-customers"] .cu-sub{display:block;margin-top:${cupx(12)}px;font-size:${cupx(24)}px;color:#6F6F6F;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.screen[data-page="club-customers"] .cu-chev{flex:none;margin:${cupx(20)}px 0 0 ${cupx(16)}px;color:#6F6F6F}
+.screen[data-page="club-customers"] .cu-sk{padding:${cupx(24)}px ${cupx(32)}px}
+.screen[data-page="club-customers"] .cu-skrow{display:flex;align-items:center;gap:${cupx(24)}px;padding:${cupx(24)}px 0;border-bottom:1px solid #E8E8E8}
+.screen[data-page="club-customers"] .cu-skrow i{display:block;border-radius:${cupx(16)}px;background:#ECEFF3}
+.screen[data-page="club-customers"] .cu-skrow .av{width:${cupx(88)}px;height:${cupx(88)}px;border-radius:999px;flex:none}
+.screen[data-page="club-customers"] .cu-skrow div{flex:1}
+.screen[data-page="club-customers"] .cu-skrow .ln{height:${cupx(28)}px;margin-top:${cupx(16)}px}
+.screen[data-page="club-customers"] .cu-skrow .ln:first-child{margin-top:0;width:50%}
+.screen[data-page="club-customers"] .cu-skrow .ln.w{width:80%}
+.screen[data-page="club-customers"] .state-box,.screen[data-page="club-customers"] .state-box b{color:#000}
+.screen[data-page="club-customers"] .state-box p{color:#404040}
+.screen[data-page="club-customers"] .btn.primary{background:#000;color:#fff}
+`;
+  document.head.appendChild(cuCss);
   const CU = { filter: 0, kw: '' };
   const FILTERS = ['全部', '回头客', '新客', '有备注'];
   const custList = (f) => B.customers.filter((c) => {
-    const CU = f;
-    if (CU.filter === 1 && c.verified < 2) return false;
-    if (CU.filter === 2 && !c.isNew) return false;
-    if (CU.filter === 3 && !c.remark) return false;
-    if (CU.kw && !(c.name + c.remark + c.last).includes(CU.kw)) return false;
+    if (f.filter === 1 && c.verified < 2) return false;
+    if (f.filter === 2 && !c.isNew) return false;
+    if (f.filter === 3 && !c.remark) return false;
+    if (f.kw && !(c.name + c.remark + c.last).includes(f.kw)) return false;
     return true;
   });
-  const custRows = (list) => list.map((c, i) => `<div class="clubs-b-member clubs-b-ins" style="padding:12px 16px;cursor:pointer;animation-delay:${i * 40}ms" data-push="club-customer-detail" data-params='{"memberId":${c.id}}' role="button" aria-label="查看客户 ${esc(c.name)}">
-      ${B.mark(c.name, c.avatar, 43)}<div class="tx"><b>${esc(c.name)}${c.remark ? ' <span class="clubs-b-badge" style="display:inline;margin-left:4px;font-size:12px">备注</span>' : ''}</b><span>${esc(B.custMeta(c))}</span><span>${esc(c.remark || c.phone)}</span></div>${B.chev()}</div>`).join('');
+  const custAva = (c) => `<span class="cu-ava">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc((c.name || '城')[0])}</span>`;
+  const custRows = (list) => list.map((c) => `<div class="cu-row" data-push="club-customer-detail" data-params='{"memberId":${c.id}}' role="button" tabindex="0" aria-label="查看客户 ${esc(c.name)}">${custAva(c)}<div class="cu-body"><div class="cu-main"><div class="cu-name"><b>${esc(c.name)}</b>${c.remark ? '<span class="cu-tag">备注</span>' : ''}</div><span class="cu-meta">${esc(B.custMeta(c))}</span>${(c.remark || c.phone) ? `<span class="cu-sub">${esc(c.remark || c.phone)}</span>` : ''}</div><span class="cu-chev" aria-hidden="true">${I('chev', cupx(28))}</span></div></div>`).join('');
   P.page({
     id: 'club-customers', title: '客户', area: '俱乐部 · 主理人', route: '/pages/club/customers/index',
-    states: ['normal', 'loading', 'empty', 'no-match', 'error', 'offline', 'no-permission', 'missing-param', 'signed-out'],
-    nav: { title: '' },
+    states: ['normal', 'loading', 'empty', 'no-match', 'error', 'network-error', 'no-permission', 'missing-param'],
+    nav: { title: '', left: `<button class="glass-btn plain" aria-label="返回" data-back>${P.icon('back', 21)}</button>` },
     render: ({ state }) => {
       const head = B.pt('客户');
-      if (state === 'loading') return head + B.loading('正在加载客户名单');
-      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看', detail: '请登录后查看俱乐部信息' });
-      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
-      if (state === 'no-permission') return head + ui.empty({ icon: 'lock', title: '当前身份不能查看客户', action: { label: '返回', primary: false, on: { back: '' } } });
+      if (state === 'loading') {
+        const row = `<div class="cu-skrow"><i class="av"></i><div><i class="ln"></i><i class="ln w"></i></div></div>`;
+        return `${head}<div class="cu-sk" role="status" aria-label="正在加载客户名单">${row.repeat(5)}</div>`;
+      }
+      if (state === 'missing-param') return head + ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'no-permission') return head + ui.empty({ icon: 'lock', title: '当前身份不能查看客户', action: { label: '返回', on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '客户名单加载失败', detail: '客户名单暂时不可用', label: '重试加载' });
-      if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '客户名单加载失败', detail: '检查网络后重新加载客户名单', label: '重试加载' });
+      if (state === 'network-error') return head + ui.error({ icon: 'wifioff', title: '客户名单加载失败', detail: '检查网络后重新加载客户名单', label: '重试加载' });
       const F = state === 'no-match' ? { filter: 3, kw: '不存在的人' } : CU;
-      const empty = state === 'empty';
-      const list = empty ? [] : custList(F);
-      const total = empty ? 0 : B.customers.length;
-      const top = `<div class="clubs-b-count">${total} 位 · 本月新增 ${empty ? 0 : 2}</div>
-        <div class="chips" role="tablist" aria-label="筛选客户">${FILTERS.map((f, i) => `<button class="${i === F.filter ? 'sel' : ''}" role="tab" aria-selected="${i === F.filter}"${B.cb('cuFilter', i)} aria-label="按 ${f} 筛选客户">${f}</button>`).join('')}</div>
-        <div class="searchf" style="margin:10px 16px 6px">${I('search', 16)}<input id="clubs-b-cu-kw" placeholder="搜索" value="${esc(F.kw)}" aria-label="搜索客户" enterkeyhint="search">${F.kw ? `<button class="link" style="color:var(--ink3)"${B.cb('cuClear')} aria-label="清除">${I('xmark', 14)}</button>` : ''}</div>`;
+      const none = state === 'empty';
+      const list = none ? [] : custList(F);
+      const filtered = F.filter !== 0 || !!F.kw;
+      const monthNew = list.filter((c) => c.isNew).length;
+      const top = `<div class="cu-count">${list.length} 位 · 本月新增 ${monthNew}</div>
+        <div class="cu-chips" role="tablist">${FILTERS.map((f, i) => `<button class="cu-chip${i === F.filter ? ' on' : ''}" role="tab" aria-selected="${i === F.filter}" aria-pressed="${i === F.filter}"${B.cb('cuFilter', i)} aria-label="按 ${f} 筛选客户">${f}</button>`).join('')}</div>
+        <div class="cu-search${F.kw ? ' on' : ''}">${I('search', cupx(32))}<input id="clubs-b-cu-kw" placeholder="搜索" value="${esc(F.kw)}" aria-label="搜索客户" enterkeyhint="search">${F.kw ? `<button class="cu-clear"${B.cb('cuClear')} aria-label="清除">${I('xmark', 12)}</button>` : ''}</div>`;
       let body;
-      if (empty && !F.kw && !F.filter) body = ui.empty({ icon: 'people', title: '还没有客户' });
+      if (!list.length && !filtered) body = ui.empty({ icon: 'people', title: '还没有客户' });
       else if (!list.length) body = ui.empty({ icon: 'search', title: '没有符合条件的客户', action: { label: '查看全部客户', on: {} } }).replace('<button class="btn primary"', `<button class="btn primary"${B.cb('cuClear')}`);
-      else body = `<div id="clubs-b-cu-list" style="margin-top:6px">${custRows(list)}</div><div class="clubs-b-hint">没有更多了</div>`;
+      else body = `<div class="cu-list" id="clubs-b-cu-list">${custRows(list)}</div>`;
       return head + top + body + '<div class="spacer"></div>';
     },
     bind: (root) => {
