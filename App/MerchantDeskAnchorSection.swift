@@ -96,7 +96,7 @@ struct MerchantDeskAnchorAcceptance:Equatable {
             visit.invalidate();clear();flow.suspend()
             if visit.visible,phase == .active{let captured=visit.revision;Task{await reload(captured)}}
         }
-        .cySheet(isPresented:$confirm,onDismiss:{frozen=nil}){
+        .cyConfirmAlert(isPresented:$confirm,onDismiss:{frozen=nil}){
             CYConfirmSheet(
                 title:String(localized:LocalizedStringResource("merchant.desk.anchor.confirm",table:"MerchantDeskSkuSupply",locale:locale)),
                 message:{
@@ -116,8 +116,6 @@ struct MerchantDeskAnchorAcceptance:Equatable {
                     }
                 }
             )
-            .cyDomainSheet(detents:[.half])
-            .themeDomain(.merchant)
         }
         .onChange(of:confirm){_,shown in if !shown{frozen=nil}}
         .onChange(of:radius){_,_ in frozen=nil;confirm=false}

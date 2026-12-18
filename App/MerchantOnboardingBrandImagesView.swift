@@ -42,7 +42,7 @@ import UIKit
                 await model.selectBrandImage(selected); photo = nil
             }
         }
-        .cySheet(isPresented: $uploadConfirmationPresented) {
+        .cyConfirmAlert(isPresented: $uploadConfirmationPresented) {
             CYConfirmSheet(
                 title: appLocalized("merchant.onboardingBrand.uploadTitle", locale: locale),
                 message: appLocalized("merchant.onboardingBrand.uploadMessage", locale: locale),
@@ -53,8 +53,6 @@ import UIKit
                     }
                 }
             )
-            .cyDomainSheet(detents: [.half])
-            .themeDomain(.merchant)
         }
         .onChange(of: model.identity) { _, _ in photo = nil; pickerPresented = false; uploadConfirmationPresented = false }
     }
