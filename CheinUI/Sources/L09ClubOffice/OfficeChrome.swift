@@ -172,7 +172,7 @@ struct OfficeHost<Content: View>: View {
                 noticeTick += 1
                 shareItem = nil
             }
-            .officeFullSheet()
+            .cheinPresentation(.medium)
         }
         .task(id: noticeTick) {
             guard notice != nil else { return }
@@ -1088,11 +1088,7 @@ enum OfficePasteboard {
 extension View {
     @ViewBuilder
     func officeFullSheet() -> some View {
-        #if os(iOS)
-        self.presentationDetents([.large]).presentationDragIndicator(.visible)
-        #else
-        self
-        #endif
+        cheinPresentation(.tall)
     }
 }
 
