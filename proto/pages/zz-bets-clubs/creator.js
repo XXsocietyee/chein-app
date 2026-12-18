@@ -20,7 +20,7 @@
         ? `<div class="bc-chain">${I('people', 15)}<span>基于 <b>@阿柚</b>《外滩夜行档案》</span><span class="arr">←</span><span><b>@城瘾官方</b>《城市定向入门》</span></div>`
         : `<div class="bc-chain">${I('people', 15)}<span>基于 <b>@城瘾官方</b>《城市定向入门》</span></div>`;
       const head = `<div class="bc-tf-cover" style="background-image:url(${TPL.img})"></div>
-        <div class="bc-tf-id"><b>${copy ? '外滩夜行档案 · 杭州版' : TPL.title}</b><div class="by"><img src="${copy ? X.AV[2] : 'assets/avatar.jpg'}" alt=""><span>@${copy ? '小满' : TPL.by}</span>${copy ? '' : '<span class="bc-vb">创作者</span>'}</div>${chain}</div>
+        <div class="bc-tf-id"><b>${copy ? '外滩夜行档案 · 杭州版' : TPL.title}</b><div class="by"><img src="${copy ? X.AV[2] : 'assets/avatar.jpg'}" alt=""><span>@${copy ? '小满' : TPL.by}</span>${copy ? '' : '<span class="bc-vb">认证创作者</span>'}</div>${chain}</div>
         <div class="bc-tiles"><div><b>${TPL.stops}</b><span>站点</span></div><div><b>${TPL.km}</b><span>公里</span></div><div><b>${copy ? '96' : TPL.plays}</b><span>人玩过</span></div></div>`;
       const cities = `<div class="bc-hd"><b>正在 6 个城市运行</b><span>都署着原作者</span></div><div class="bc-cities">${CITIES.map(([c, w]) => `<button${at({ toast: `${c}版 · ${w}` })}><b>${c}</b><span>${w}</span></button>`).join('')}</div>`;
       let cta;
@@ -55,7 +55,7 @@
       if (state === 'loading') return ui.skeleton('profile');
       const fresh = state === 'new';
       const head = `<div class="bc-cp-hd"><img src="assets/avatar.jpg" alt=""><b>探索者</b><span>@explorer · 上海</span></div>
-        <div class="bc-cp-stats">${(fresh ? [['0', '人玩过'], ['0', '完成'], ['0', '城市'], ['0', '被复用']] : [['1,284', '人玩过'], ['862', '完成'], ['6', '城市'], ['14', '被复用']]).map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>`;
+        <div class="bc-cp-stats">${(fresh ? [['0', '人玩过'], ['0', '完成'], ['0', '城市数'], ['0', '被复用']] : [['1,284', '人玩过'], ['862', '完成'], ['6', '城市数'], ['14', '被复用']]).map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>`;
       const make = `<div class="bc-cp-make"><button${at({ push: 'mini-template' })}><span>${I('plus', 22)}</span><b>迷你模板</b><small>3–5 站 · 约 10 分钟</small></button><button${at({ push: 'walk-record' })}><span>${I('route', 22)}</span><b>边走边录</b><small>走完直接做成模板</small></button><button${at({ push: 'publish-topic' })}><span>${I('pencil', 22)}</span><b>完整编辑器</b><small>章节、剧情、奖励</small></button></div>`;
       if (fresh) return head + make + ui.empty({ icon: 'route', title: '做第一个模板', detail: '选 3 个你熟悉的地方，每站出一道到现场才答得出的题。10 分钟就能提交。', action: { label: '开始做迷你模板', on: { push: 'mini-template' } } });
       return `${head}${make}<div class="bc-pad" style="margin-top:16px">${ui.seg(['我的模板 · 3', '复用了我的 · ' + FORKS.length], 0, 'cp')}</div>
