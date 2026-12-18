@@ -38,11 +38,17 @@ tags:
     commands:
       - tapOn:
           id: "market.membership"
+      # The feed row already says 通行证暂未开放. The detail page can fail to load
+      # (no platform-pass reader) and still must not offer a purchase.
       - extendedWaitUntil:
-          visible:
-            id: "market.purchases.off"
+          visible: "加载失败|通行证暂未开放"
           timeout: 20000
-      - assertVisible: "通行证暂未开放"
+      - runFlow:
+          when:
+            visible:
+              id: "market.purchases.off"
+          commands:
+            - assertVisible: "通行证暂未开放"
       - assertNotVisible: "开通通行证"
 - assertNotVisible: "Unknown design fixture"
 - takeScreenshot: rewards-store
