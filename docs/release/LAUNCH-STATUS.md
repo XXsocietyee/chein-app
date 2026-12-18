@@ -70,7 +70,25 @@ Upload used `scripts/release/upload.sh` (`xcrun altool --upload-app`) with `RELE
 | uploadedDate | `2026-12-18T04:17:09-08:00` |
 | Retry | Part 6 hit `NSURLErrorDomain -1005` once; altool retried; all parts then uploaded |
 
-A builds query for app `6832441069` immediately after the upload still listed only 22 (`VALID`, uploaded `2026-11-29T15:02:52-08:00`), 21, and 20. Processing had not created the build 23 record yet. This note does not call 23 `VALID`. Do not upload 23 again. If processing rejects it, bump `CURRENT_PROJECT_VERSION` above 23 and archive a new pair. Never reuse a build number.
+A builds query immediately after the upload still listed only 22 (`VALID`, uploaded `2026-11-29T15:02:52-08:00`), 21, and 20. Processing had not created the build record yet.
+
+Polled `GET /v1/builds?filter[app]=6832441069&filter[version]=23` later the same morning. Build 23 is **VALID**. Do not upload 23 again.
+
+| Field | Value |
+| --- | --- |
+| Build id | `481214ee-6803-4201-8a3c-0860f4ab3dd4` (same id as the buildUpload) |
+| `processingState` | `VALID` |
+| Version | 1.0.0 (`preReleaseVersion` `53937f49-b25e-4e67-b8bb-2e580392e06b`, platform `IOS`) / build 23 |
+| `uploadedDate` on the build | `2026-12-18T04:18:41-08:00` |
+| `expired` | false |
+| `usesNonExemptEncryption` | false |
+| `internalBuildState` | `READY_FOR_BETA_TESTING` |
+| `externalBuildState` | `READY_FOR_BETA_SUBMISSION` |
+| `autoNotifyEnabled` | true on the build record |
+| TestFlight groups on the app | 0 |
+| Individual testers on this build | 0 |
+
+The build record's auto-notify flag is on, and the app has no TestFlight group and no individual tester, so that flag has no audience. This upload added neither.
 
 `scripts/release/archive.sh` still signs with automatic signing during `archive`. The IPA above did not come from that signing path. Re-running the script on this Mac will hit the same expired Apple ID session until someone signs in again in Xcode → Settings → Accounts.
 
@@ -146,7 +164,7 @@ Signed-out gates are the guest rules. The network errors and the disabled sign-i
 3. **onb-stamp follow-ups.** `NSPhotoLibraryAddUsageDescription` lists walk card, medal card, city stamp slip, and club game code. It does not mention the first-stamp photo. The local JPEG is not read by the passport or the album yet; `OnbStampStore.standard.load()` is the hook. The purpose string was left unchanged because the contract checks cover it.
 4. **Contract ratchet** stays at the 311 baseline. Nothing new failed preflight.
 5. **ICP 备案号** is not in this repo. `docs/release/support-playbook.md` and `docs/release/community-guidelines.md` still say `[ICP_FILING_PLACEHOLDER]`. `App/SettingsAboutView.swift` does not paint an ICP row.
-6. **Build 23 processing** was not confirmed `VALID` at upload time (04:17 PT).
+6. **Build 23** finished processing as `VALID` (`READY_FOR_BETA_TESTING`). Its signature still lacks Sign in with Apple, push, and the app group. The replacement build is 24, and it waits on the QA lane.
 
 Review items that are in the tree and were re-checked as source, not as a device install of build 23:
 
@@ -160,15 +178,13 @@ Review items that are in the tree and were re-checked as source, not as a device
 
 ## Owner checklist
 
-Do these in order. Steps 1–2 are waiting on Apple. Step 3 is the decision that decides whether build 23 is the binary you test.
+Do these in order. Step 1 is done. Step 3 is the decision that decides whether build 23 is the binary you test.
 
-### 1. Watch build 23 finish processing
+### 1. Build 23 finished processing
 
-1. Open App Store Connect → Apps → Questify (Apple ID `6832441069`, bundle `com.chengyinhub.chengyinApp`) → TestFlight → iOS Builds.
-2. Wait until 1.0.0 (23) leaves Processing. The upload id is `481214ee-6803-4201-8a3c-0860f4ab3dd4`, uploaded `2026-12-18T04:17:09-08:00`.
-3. If export compliance asks: the app sets `ITSAppUsesNonExemptEncryption` to false. Answer that the app does not use non-exempt encryption.
-4. Leave testers empty and send no TestFlight notification until you explicitly decide to. The upload already followed that rule.
-5. If the build is rejected for a binary reason, bump the build with `./scripts/release/bump-version.sh 1.0.0 <n>` where `<n>` is greater than every build already on this app, commit `Config/Base.xcconfig`, push `native/launch-1217`, and archive again. Do not reuse 23.
+1. App Store Connect already shows 1.0.0 (23) as `VALID`, internal state `READY_FOR_BETA_TESTING`, for app `6832441069`. Build id `481214ee-6803-4201-8a3c-0860f4ab3dd4`. `usesNonExemptEncryption` is false, so export compliance is answered.
+2. The app has no TestFlight group and this build has no individual tester. Leave it that way until you explicitly decide to invite someone.
+3. Do not upload 23 again. A replacement uses `./scripts/release/bump-version.sh 1.0.0 24` (or any build number above 23). Never reuse a build number.
 
 ### 2. Restore a signing session that can seal the entitlements file
 
