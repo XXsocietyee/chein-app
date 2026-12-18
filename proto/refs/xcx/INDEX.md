@@ -171,3 +171,27 @@ One row per file. `__sim` was rendered with `setData` and did not call the write
 | `subpackageA-myproject__template.jpg` | `subpackageA/pages/myproject/index` | template | switchTypeTab template. Four templates. 提交广场 / 删除 / 另存为模板 not tapped. | my-projects |
 | `subpackageA-myproject__topic__scroll1.jpg` | `subpackageA/pages/myproject/index` | topic scroll | pageScrollTo 700 on the topic list. Cards not opened. | my-projects |
 | `subpackageMember-coupon__denied.jpg` | `subpackageMember/coupon/coupon` | denied | POST /api/coupon/mypublishlist (list read) returned 当前身份不能查看优惠券. Stop / create / 查看我的优惠券 not tapped. | published-coupons |
+| `subpackageMember-coupon__loading__sim.jpg` | `subpackageMember/coupon/coupon` | loading | setData loadState loading. Stop and create not called. | published-coupons |
+| `subpackageMember-coupon-qr__loading__sim.jpg` | `subpackageMember/coupon-qr/index` | loading | setData a voucher shell with qrState loading. couponHistoryId left null. refreshToken not called. | coupon-detail |
+| `subpackageMember-coupon-qr__missing.jpg` | `subpackageMember/coupon-qr/index` | missing | navigateTo with no id. 链接已失效. onShow returned before refreshToken. | coupon-detail |
+| `subpackageMember-coupon-qr__notmine__sim.jpg` | `subpackageMember/coupon-qr/index` | notmine | setData entryState notmine. couponHistoryId left null. | coupon-detail |
+| `subpackageMember-coupon-wallet__empty.jpg` | `subpackageMember/coupon-wallet/index` | empty | POST /api/coupon/myrecvlist. 这里还没有优惠券. openCode not called. | coupon-wallet |
+| `subpackageMember-invoice__unavailable.jpg` | `subpackageMember/invoice/index` | unavailable | POST /api/invoice/list. 发票功能暂未开放. 申请开票, 撤回, and 管理抬头 not tapped. | invoice-list |
+| `subpackageMember-invoice-apply__unavailable.jpg` | `subpackageMember/invoice-apply/index` | unavailable | Reads titles and eligible orders, then the feature-off shell. Submit not tapped. | invoice-apply |
+| `subpackageMember-invoice-title-edit__unavailable.jpg` | `subpackageMember/invoice-title-edit/index` | unavailable | Opened with no id. 发票功能暂未开放. Nothing typed. Save not tapped. | invoice-title-edit |
+| `subpackageMember-invoice-titles__unavailable.jpg` | `subpackageMember/invoice-titles/index` | unavailable | POST /api/invoice/titles. 发票功能暂未开放. Delete and edit not tapped. | invoice-titles |
+| `subpackageMember-mycanyu__detail.jpg` | `subpackageMember/mycanyu/mycanyu` | detail | goOrder opens the participation sheet for an id already on the list. Cancel and 查看报名凭证 not tapped. 开始游戏 not tapped. | participation-list |
+| `subpackageMember-mycanyu__ready.jpg` | `subpackageMember/mycanyu/mycanyu` | ready | POST /api/registration/my-joined. Three completed visits. 查看报名凭证 not tapped. | participation-list |
+| `subpackageMember-mycanyuinfo__detail.jpg` | `subpackageMember/mycanyuinfo/mycanyuinfo` | detail | Deep link for an id already on the participation list. Cancel and 开始游戏 not tapped. | participation-detail |
+| `subpackageMember-myinvite__empty.jpg` | `subpackageMember/myinvite/myinvite` | empty | navigateTo, stack depth 2. POST /api/user/invite_list. 还没有人接受你的邀请. onClose not called. | invite |
+| `subpackageMember-order__ready.jpg` | `subpackageMember/order/order` | ready | Order history, ten rows. Pay, refund, and cancel not tapped. detailId not passed. | order-list |
+| `subpackageMember-order__scroll1.jpg` | `subpackageMember/order/order` | scroll | pageScrollTo 700. | order-list |
+| `subpackageMember-orderinfo__ready.jpg` | `subpackageMember/orderinfo/orderinfo` | ready | registration/info for order 96, already on the list. Pay, refund, follow, and join not tapped. | order-detail |
+| `subpackageMember-orderinfo__scroll1.jpg` | `subpackageMember/orderinfo/orderinfo` | scroll | pageScrollTo 700. 联系客服 and 复制订单号 not tapped. | order-detail |
+| `subpackageMember-points-history__income.jpg` | `subpackageMember/points-history/index` | income | onFilter income. Local filter. The loaded rows are all income, so the list matches 全部 and the 获得 chip is selected. | points-history |
+| `subpackageMember-points-history__ready.jpg` | `subpackageMember/points-history/index` | ready | POST /api/points/list. Filter 全部. | points-history |
+| `subpackageMember-signup__flipped__sim.jpg` | `subpackageMember/signup/index` | flipped | setData flipped true and qrState error. The back is a blank face with the title. _loadQr not called. No QR was issued. | ticket-wallet |
+| `subpackageMember-signup__ready.jpg` | `subpackageMember/signup/index` | ready | claim-phone was intercepted. Proof against 127.0.0.1 returned blocked before navigate. Cards and 开始游戏 not tapped. QR stayed idle. | ticket-wallet |
+| `subpackageMember-tixianjilu__empty.jpg` | `subpackageMember/tixianjilu/tixianjilu` | empty | POST /api/withdrawal/list. 还没有发起提现. The withdraw apply page was not opened. | withdraw-history |
+| `topic-tickets__ok.jpg` | `pages/topic/tickets/index` | ok | POST /api/topic/list. Five themes. 选择 not tapped. | topic-tickets |
+| `topic-tickets__open.jpg` | `pages/topic/tickets/index` | open | onOpen index 1. Local layout only. 选择 not tapped. | topic-tickets |
