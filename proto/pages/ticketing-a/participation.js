@@ -40,11 +40,12 @@
 .xm-pd-card .ds{margin-top:8px;color:#C7C7C7;font-size:13px;line-height:1.45}
 .xm-pd-link{display:block;width:calc(100% - 32px);margin:0 16px 10px;padding:16px;border:0;border-radius:16px;background:#1C1C1E;color:#F8F8F8;text-align:left;font:600 16px var(--sys);cursor:pointer}
 .xm-pd-rule{display:flex;gap:10px;margin:0 16px 16px;color:#C7C7C7;font-size:14px;line-height:1.5}
-.xm-pd-bar{position:sticky;bottom:0;display:flex;flex-direction:column;gap:8px;margin-top:24px;padding:8px 16px 28px;background:#000}
+.screen[data-page="participation-detail"]{display:flex;flex-direction:column}
+.xm-pd-bar{position:sticky;bottom:0;display:flex;flex-direction:column;gap:8px;margin-top:auto;padding:8px 16px 28px;background:#000}
 .xm-pd-pair{display:flex;gap:8px}
 .xm-pd-play,.xm-pd-contact,.xm-pd-cancel{height:44px;border-radius:10px;font:600 15px var(--sys);cursor:pointer}
 .xm-pd-play{flex:1.35;border:0;background:#F8F8F8;color:#0A0A0A}
-.xm-pd-contact{flex:1;border:0;background:#1C1C1E;color:#F8F8F8}
+.xm-pd-contact{flex:1;border:0;background:#3A3A3C;color:#F8F8F8}
 .xm-pd-cancel{flex:1;border:1px solid #E5484D;background:transparent;color:#E5484D}
 .xm-pd-scan{height:44px;border:0;border-radius:10px;background:#F8F8F8;color:#0A0A0A;font:600 15px var(--sys);cursor:pointer}
 #sheet:has(.xm-pd-sheet){background:#1C1C1E!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
