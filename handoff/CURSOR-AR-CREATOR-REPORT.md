@@ -9,7 +9,7 @@ Branch `cursor/ar-creator`. There are four commits after `54a4a8a59`, and each o
 | `e87e44b5b` | Creator setup, USDZ/GLB/Reality import with on-device conversion, Object Capture, 在 AR 里试放 |
 | (this file) | Report |
 
-Compile run: **see the "Compile" section at the end**.
+Compile run (green): https://github.com/XXsocietyee/chein-app/actions/runs/50381938482
 
 ## What changed
 
@@ -94,3 +94,8 @@ After that, add `"usdz", "reality"` to `serverModelExtensions`. That is the only
 5. **One commit for steps 2–4**: the model row opens both the scanner and the how-to sheet, so separate commits would not compile on their own.
 
 ## Compile
+**Green:** https://github.com/XXsocietyee/chein-app/actions/runs/50381938482 (iOS Simulator build, no signing; commit `ar-player: card material opacity…`).
+
+History:
+- Run 50374434998 failed once on `.transparent(opacity: 1)`, which needs a float literal. That is fixed.
+- Run 50371568022 never got a macOS runner (capacity).
