@@ -72,8 +72,8 @@ struct ClubMemberActionMenu: View {
     }
 }
 
-/// Heavy confirmation (MC-33): fit sheet, title on one line, the object under it, consequence rows,
-/// the softer alternative as the secondary, the destructive action as a red pill at the bottom.
+/// Heavy confirmation (MC-33): title, the object, consequence rows, the softer alternative and the destructive action.
+/// Present it with `clubConsequenceAlert` (the system alert, per the A–F rule).
 struct ClubConsequenceSheet: View {
     let title: String
     var objectName: String?
@@ -137,6 +137,37 @@ struct ClubConsequenceSheet: View {
         .presentationDetents([.medium, .large])
         .sensoryFeedback(.warning, trigger: presented)
         .onAppear { presented += 1 }
+    }
+}
+
+extension ClubConsequenceSheet {
+    /// The same decision as system alert buttons: the red confirm, the softer alternative, then Cancel.
+    @ViewBuilder fileprivate var alertButtons: some View {
+        Button(confirmTitle, role: .destructive, action: onConfirm)
+            .accessibilityIdentifier("club.consequence.confirm")
+        if let alternativeTitle, let onAlternative {
+            Button(alternativeTitle, action: onAlternative)
+                .accessibilityIdentifier("club.consequence.alternative")
+        }
+        Button("action.cancel", role: .cancel) {}
+    }
+
+    /// The object, each consequence, and the alternative's hint, one per line (an alert has no icon rows).
+    fileprivate var alertMessage: String {
+        ([objectName ?? ""] + consequences.map(\.text) + [alternativeHint ?? ""]).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+}
+
+extension View {
+    /// A–F rule: a heavy confirm is the system centred alert. Presents a `ClubConsequenceSheet` value as `.alert`.
+    func clubConsequenceAlert(isPresented: Binding<Bool>, _ make: @escaping () -> ClubConsequenceSheet?) -> some View {
+        let sheet = isPresented.wrappedValue ? make() : nil
+        return alert(sheet?.title ?? "", isPresented: isPresented) {
+            sheet?.alertButtons
+        } message: {
+            if let message = sheet?.alertMessage, !message.isEmpty { Text(verbatim: message) }
+        }
+        .sensoryFeedback(.warning, trigger: isPresented.wrappedValue) { _, shown in shown }
     }
 }
 
