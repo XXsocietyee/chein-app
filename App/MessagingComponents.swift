@@ -478,7 +478,7 @@ struct MessagingSenderName: View {
         .socialLiquidCanvas()
         .themeDomain(.player)
         .cyPlainPlayer()
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.impact(weight: .light), trigger: selectPulse)
         .accessibilityIdentifier("im.routePicker.sheet")

@@ -1037,7 +1037,7 @@ private struct MessagingBubble: View {
             }
             .cySheet(isPresented: $showPeerReport) {
                 CommunityMemberReportSheet(memberID: peerReportMemberID)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
         }
