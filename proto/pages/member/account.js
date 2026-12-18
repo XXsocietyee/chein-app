@@ -7,8 +7,65 @@
   const esc = P.esc;
   const A = ui.attrs;
   const S = M.store;
-  // AUDIT-5 P1-21: mirrored bottom scroll-edge band (blur + fade) behind the sticky 保存, so rows never read through the pill
-  if (!document.getElementById('acct-edge-css')) { const st = document.createElement('style'); st.id = 'acct-edge-css'; st.textContent = '.screen[data-page="profile-edit"] .cta::before{content:"";position:absolute;left:0;right:0;top:-28px;bottom:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(10,10,11,0),rgba(10,10,11,.88) 55%);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}'; document.head.appendChild(st); }
+  /* ============ xcx parity (12-17): shared look of the member pages rebuilt from the mini-program ============
+     Sizes are the mini-program's rpx / 2. cy-cell (icon 22 · body 14 · arrow-right 16 · hairline), cy-page-title
+     (29/800), cy-btn (44 high; primary #F8F8F8 / secondary #1C1C1E), cy-footer-bar (fixed, page bg, pill button),
+     cy-empty (glyph + 18/600 title), page bg #000. */
+  const XP_CSS = `
+  .screen[data-page="settings"],.screen[data-page="user-profile"],.screen[data-page="profile-edit"],.screen[data-page="crop"],.screen[data-page="address-list"],.screen[data-page="legal"],.screen[data-page="privacy"]{background:#000!important}
+  .screen[data-page="settings"]>.amb,.screen[data-page="user-profile"]>.amb,.screen[data-page="profile-edit"]>.amb,.screen[data-page="crop"]>.amb,.screen[data-page="address-list"]>.amb,.screen[data-page="legal"]>.amb,.screen[data-page="privacy"]>.amb{display:none}
+  .xp-body{min-height:calc(100% - 202px)}
+  .xp-lt{font:800 29px/1.22 var(--sysd)!important;margin:12px 16px 8px!important;letter-spacing:0!important}
+  .xp-menu{display:flex;flex-direction:column;gap:8px}
+  .xp-cell{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .xp-cell:active{background:rgba(255,255,255,.06)}
+  .xp-cell::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:1px;background:rgba(255,255,255,.08)}
+  .xp-cell .ic{width:22px;height:22px;flex:0 0 auto;filter:brightness(0) invert(1)}
+  .xp-cell .bd{flex:1;min-width:0}
+  .xp-cell .tt{font-size:14px;line-height:1.3;color:#F8F8F8}
+  .xp-cell .ds{margin-top:4px;font-size:12px;line-height:1.3;color:#A8A8A8}
+  .xp-cell .ar{flex:0 0 auto;width:16px;height:16px;margin-right:2px;color:#A8A8A8}
+  .xp-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;padding:8px 20px;border:0;border-radius:12px;font:700 14px/1.6 var(--sys);cursor:pointer;transition:transform .18s var(--spring),opacity .2s}
+  .xp-btn:active{transform:scale(.97)}
+  .xp-btn.pri{background:#F8F8F8;color:#0A0A0A}
+  .xp-btn.alt{background:#1C1C1E;color:#F8F8F8;font-weight:600}
+  .xp-btn.pill{border-radius:999px}
+  .xp-btn.sm{width:auto;padding:0 16px;font-size:12px}
+  .xp-btn:disabled,.xp-btn.dis{background:rgba(255,255,255,.04);color:#9E9E9E;cursor:default;transform:none}
+  .xp-btn.busy{opacity:.72;pointer-events:none}
+  .xp-foot{position:sticky;bottom:0;z-index:15;padding:12px 16px 46px;background:#000}
+  .xp-foot .xp-btn{border-radius:999px}
+  .xp-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
+  .xp-empty .gl{width:120px;height:90px;display:grid;place-items:center;color:#C7C7C7;margin-bottom:12px}
+  .xp-empty .spin{width:24px;height:24px;margin-bottom:12px;border:2px solid #C7C7C7;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+  .xp-empty b{font:600 18px/1.3 var(--sys);color:#F8F8F8}
+  .xp-empty p{margin:8px 0 0;font-size:14px;line-height:1.6;color:#C7C7C7}
+  .xp-empty .ecta{margin-top:12px;padding:0 16px;height:44px;border-radius:999px;border:0;background:#F8F8F8;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+  .xp-empty.sm b{font-size:14px}
+  .xp-refresh{display:flex;justify-content:center;margin:0 16px 16px}
+  .xp-refresh span{padding:4px 12px;border-radius:999px;background:#1C1C1E;color:#C7C7C7;font-size:12px;white-space:nowrap}
+  .xp-ierr{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:rgba(229,72,77,.12);color:#F8F8F8;font-size:14px;line-height:1.4}
+  .xp-ierr .tx{flex:1;min-width:0}.xp-ierr .tx span{display:block;margin-top:2px;font-size:12px;color:#C7C7C7}
+  .xp-ierr button{flex:0 0 auto;background:none;border:0;color:#F8F8F8;font:600 14px var(--sys);text-decoration:underline;cursor:pointer;padding:0}
+  @media (prefers-reduced-motion:reduce){.xp-empty .spin{animation:none}}
+  `;
+  if (!document.getElementById('xp-member-css')) { const st = document.createElement('style'); st.id = 'xp-member-css'; st.textContent = XP_CSS; document.head.appendChild(st); }
+  const XA = 'assets/xcx/member/';
+  // the sample avatar stands in for the mini-program's default /images/d_profile.png
+  M.xpAvatar = () => (S.profile.avatar === 'assets/avatar.jpg' ? XA + 'd_profile.png' : S.profile.avatar);
+  M.xpArrow = '<svg class="ar" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12H19M13 18L19 12L13 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  M.xpChev = (cls) => `<svg class="${cls || 'cv'}" viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  // cy-cell: icon (mono-tinted svg from the mini-program), title, optional description, arrow-right, hairline
+  M.xpCell = (o) => `<div class="xp-cell" role="button" tabindex="0" aria-label="${esc(o.title)}${o.desc ? '，' + esc(o.desc) : ''}"${A(o.on)}>${o.icon ? `<img class="ic" src="${XA + o.icon}" alt="">` : ''}<div class="bd"><div class="tt">${esc(o.title)}</div>${o.desc ? `<div class="ds">${esc(o.desc)}</div>` : ''}</div>${o.arrow === false ? '' : M.xpArrow}</div>`;
+  // cy-empty (glyph | loading spinner) + title + sub + cta
+  const GLYPH = {
+    info: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg>',
+    wifi: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r=".8" fill="currentColor"/></svg>',
+    lock: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
+  };
+  M.xpEmpty = (o) => `<div class="xp-empty${o.sm ? ' sm' : ''}" role="status">${o.loading ? '<span class="spin" aria-hidden="true"></span>' : o.glyph ? `<span class="gl" aria-hidden="true">${GLYPH[o.glyph] || ''}</span>` : ''}<b>${esc(o.title)}</b>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}${o.cta ? `<button class="ecta"${A(o.on)}>${esc(o.cta)}</button>` : ''}</div>`;
+  // cy-inline-error: title + sub + optional action
+  M.xpErr = (title, sub, action, on) => `<div class="xp-ierr" role="alert"><div class="tx">${esc(title)}${sub ? `<span>${esc(sub)}</span>` : ''}</div>${action ? `<button${A(on)}>${esc(action)}</button>` : ''}</div>`;
 
   /* ============ G5 audit · three-step danger confirm (utils/danger-actions.js + components/cy/danger-confirm) ============
      1 confirm card: question title, optional line, consequence list, 取消 / red confirm pill;
@@ -53,71 +110,153 @@
     }, 900);
   };
 
-  /* ============ profile-edit · /pages/gerenziliao/gerenziliao ============ */
+  /* ============ profile-edit · /pages/gerenziliao/gerenziliao ============
+     xcx parity: gerenziliao.wxml — overlay nav (back only), blurred hero + centred 104px avatar with the edit dot under it,
+     name, 「更换背景」 pill; three rv-groups (昵称 · 个人介绍 | 手机号 | 探索作品 · 联系二维码 · 路线偏好); save state
+     (cy-progress-status / cy-inline-error); cy-footer-bar 保存 (disabled until a nickname exists). Sheets: 个人介绍,
+     探索作品, 联系二维码, 昵称 (cy-field + check / suggestions), 路线偏好 (cy-category-sheet). */
+  if (!document.getElementById('xp-pe-css')) {
+    const st = document.createElement('style'); st.id = 'xp-pe-css';
+    st.textContent = `
+    .xp-rvbg{position:absolute;left:0;right:0;top:0;height:320px;overflow:hidden;z-index:0;pointer-events:none}
+    .xp-rvbg img{width:110%;height:110%;margin:-5%;object-fit:cover;filter:blur(20px);transform:scale(1.06)}
+    .xp-rvbg i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,.45) 55%,#000 100%)}
+    .xp-rvhead{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding-top:0}
+    .xp-rvava{position:relative;width:104px;height:104px;border-radius:50%;border:0;padding:0;background:none;cursor:pointer}
+    .xp-rvava img{width:104px;height:104px;border-radius:50%;object-fit:cover;display:block;background:#F5D9A8}
+    .xp-rvava .ring{position:absolute;inset:-5px;border-radius:50%;border:3px solid #F8F8F8;opacity:0;transition:opacity .2s}
+    .xp-rvava.up .ring{opacity:.9;border-right-color:transparent;animation:spin 1s linear infinite}
+    .xp-rvedit{margin-top:-22px;z-index:2;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;cursor:pointer}
+    .xp-rvedit span{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#F8F8F8;color:#0A0A0A;border:2px solid #000;box-sizing:border-box}
+    .xp-rvname{margin-top:12px;font:700 18px var(--sysd);color:#F8F8F8}
+    .xp-rvreview{margin-top:8px;padding:0 16px;text-align:center;font-size:12px;color:#E5484D}
+    .xp-rvbgbtn{margin-top:4px;min-height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;cursor:pointer;padding:0}
+    .xp-rvbgbtn span{height:28px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:6px;font-size:11px;color:#fff;background:rgba(0,0,0,.38)}
+    .xp-rvgroup{position:relative;z-index:1;margin:16px 16px 0;border-radius:16px;background:#0A0A0B;overflow:hidden}
+    .xp-rvrow{position:relative;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 12px 0 16px;box-sizing:border-box;cursor:pointer;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}
+    .xp-rvrow:active{background:rgba(255,255,255,.05)}
+    .xp-rvrow+.xp-rvrow::before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:rgba(255,255,255,.16)}
+    .xp-rvrow .k{flex:none;font-size:14px;color:#F8F8F8}
+    .xp-rvrow .v{flex:1;min-width:0;text-align:right;font-size:14px;color:#C7C7C7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .xp-rvrow .v.empty{color:#A8A8A8}
+    .xp-rvrow .cv{flex:none;color:#A8A8A8}
+    .xp-rvrow.stk{flex-direction:column;align-items:stretch;gap:4px;padding-top:12px;padding-bottom:12px}
+    .xp-rvrow .line{display:flex;align-items:center;justify-content:space-between}
+    .xp-rvrow .intro{font-size:12px;line-height:1.6;color:#C7C7C7;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+    .xp-rvthumbs{flex:1;display:flex;justify-content:flex-end;gap:6px}.xp-rvthumbs img{width:32px;height:32px;border-radius:8px;object-fit:cover}
+    .xp-rvchips{flex:1;min-width:0;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+    .xp-rvchips span{padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.04);font-size:11px;color:#C7C7C7}
+    .xp-pesave{position:relative;z-index:1;margin:16px 16px 16px}
+    .xp-prog{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#1C1C1E;font-size:14px;color:#F8F8F8}
+    .xp-prog .tx span{display:block;font-size:12px;color:#C7C7C7;margin-top:2px}
+    .xp-prog .sp{width:16px;height:16px;border:2px solid #C7C7C7;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;flex:none}
+    .xp-prog .ok{width:18px;height:18px;border-radius:50%;background:#22C55E;color:#000;display:grid;place-items:center;flex:none}
+    .xp-ta{display:block;width:100%;height:180px;box-sizing:border-box;margin-top:10px;padding:10px;border:0;border-radius:12px;background:#1C1C1E;color:#F8F8F8;font:14px/1.6 var(--sys);resize:none;outline:none}
+    .xp-ta.filled,.xp-in.filled{background:#3B3B3D}
+    .xp-count{display:block;text-align:right;margin-top:6px;font-size:11px;color:#A8A8A8;font-variant-numeric:tabular-nums}
+    .xp-in{display:block;width:100%;height:48px;box-sizing:border-box;margin-top:10px;padding:0 14px;border:0;border-radius:12px;background:#1C1C1E;color:#F8F8F8;font:14px var(--sys);outline:none}
+    .xp-in.err{box-shadow:inset 0 0 0 1px #E5484D}
+    .xp-help{margin:6px 2px 0;font-size:12px;color:#A8A8A8}.xp-help.err{color:#E5484D}.xp-help.ok{color:#22C55E}
+    .xp-nlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border:0;background:none;color:#F8F8F8;font:14px var(--sys);cursor:pointer;padding:0}
+    .xp-nsug{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .xp-nsug .hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#C7C7C7}
+    .xp-nsug .hd .xp-nlink{font-size:12px;margin:-12px 0}
+    .xp-nchips{display:flex;flex-wrap:wrap;gap:8px}.xp-nchips button{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#1C1C1E;color:#F8F8F8;font:14px var(--sys);cursor:pointer}
+    .xp-pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+    .xp-pgrid.one{grid-template-columns:minmax(0,1fr);width:50%;margin-left:auto;margin-right:auto}
+    .xp-ptile{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden}
+    .xp-ptile img.p{width:100%;height:100%;object-fit:cover;display:block}
+    .xp-ptile .xb{position:absolute;right:6px;top:6px;width:20px;height:20px;border:0;padding:0;background:none;cursor:pointer}
+    .xp-ptile .xb img{width:20px;height:20px}
+    .xp-padd{aspect-ratio:1;border-radius:16px;border:1px dashed rgba(255,255,255,.16);background:#0A0A0B;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#F8F8F8;font:500 14px var(--sys);cursor:pointer}
+    .xp-padd img{width:30px;height:30px}
+    .xp-cats{display:flex;flex-wrap:wrap;gap:8px;padding:4px 16px 0}
+    .xp-cats button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:none;color:#C7C7C7;font:14px var(--sys);cursor:pointer}
+    .xp-cats button.on{background:#F8F8F8;color:#0A0A0A;border-color:#F8F8F8}
+    .xp-sheetfoot{padding:16px 16px 0}
+    `;
+    document.head.appendChild(st);
+  }
   const TAKEN = ['城瘾玩家', '探索者', '城市漫游者', 'admin'];
   const suggest = (base) => { const b = (base || '城瘾玩家').slice(0, 8); return [b + '_沪', b + '2026', '夜行' + b, b + '·漫游'].sort(() => Math.random() - 0.5).slice(0, 3); };
+  // the nickname row reads 「未填写」 until the player saves one (the header falls back to 城瘾玩家, as in the shot)
+  const nickOf = () => (S.profile.nickSet ? S.profile.name : '');
+  const editIc = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+  const imgIc = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>';
   P.page({
     id: 'profile-edit', title: '个人资料', area: '我的', route: '/pages/gerenziliao/gerenziliao',
-    bg: () => S.profile.hero || 'assets/member/profile-hero.jpg',
-    states: ['normal', 'editing', 'empty', 'loading', 'error', 'offline', 'refreshing', 'submitting', 'success', 'failed', 'save-taken', 'avatar-rejected', 'nick-checking', 'nick-error', 'signed-out'],
-    refs: { normal: 'A52-gerenziliao-default', editing: 'A53-gerenziliao-editing', empty: 'A52-gerenziliao-default' },
-    nav: { title: '', clear: true, right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '预览我的公开主页', push: 'user-profile', params: { self: 1 } }, { t: '参与人信息', push: 'address-list' }, { t: '复制我的城瘾号', toast: '已复制城瘾号 CY208816' }] } } }] },
+    // gerenziliao.js: loading → load error (data / network) → ready (+ refreshing); save: saving → saved / save error
+    // (retryable network vs refused nickname); avatar upload ring + rejected review line; nickname check states.
+    states: ['normal', 'editing', 'filled', 'loading', 'error', 'offline', 'refreshing', 'avatar-uploading', 'avatar-rejected', 'submitting', 'success', 'failed', 'save-taken', 'nick-checking', 'nick-error', 'signed-out'],
+    refs: { normal: 'A52-gerenziliao-default', editing: 'A53-gerenziliao-editing' },
+    nav: { title: '', clear: true },
+    large: false,
     sheets: {
-      intro: () => `<h4>个人介绍</h4><div class="pad"><textarea class="member-ta" id="m-intro" maxlength="140" placeholder="介绍一下你自己" data-mcount="m-intro-c">${esc(S.profile.intro)}</textarea><div class="member-count" id="m-intro-c">${S.profile.intro.length}/140</div><div style="height:12px"></div><button class="btn primary" data-mact="saveIntro">完成</button></div>`,
-      name: () => `<h4>昵称</h4><div class="pad"><input class="member-in" id="m-name" maxlength="24" value="${esc(S.profile.name)}" placeholder="请输入昵称" data-minput="nick" autocomplete="off"><div class="member-hint" id="m-name-h">2–24 个字，可用中英文、数字</div><div id="m-name-s"></div><div style="height:14px"></div><button class="btn primary" id="m-name-ok" data-mact="saveName">完成</button></div>`,
-      pics: () => `<h4>探索作品</h4><div class="pad"><div class="member-grid3" id="m-pics">${picTiles()}</div><div class="tiny faint" style="margin:10px 2px">最多 9 张，点 × 删除</div><button class="btn primary" data-mact="savePics">完成</button></div>`,
-      wechat: () => `<h4>联系二维码</h4><div class="pad"><div class="member-grid3" id="m-wx">${wxTile()}</div><div class="tiny faint" style="margin:10px 2px">仅互相关注的玩家可以看到</div><button class="btn primary" data-close data-toast="联系二维码已更新">完成</button></div>`,
-      prefs: () => `<h4>路线偏好</h4><div class="member-chipsel" id="m-prefs">${M.prefOptions.map((t) => `<button class="${S.profile.prefs.includes(t) ? 'on' : ''}" data-mact="pref" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="pad" style="margin-top:16px"><div class="tiny faint" style="margin:0 2px 10px">最多选 3 个，会用于推荐主题</div><button class="btn primary" data-mact="savePrefs">完成</button></div>`,
+      intro: () => `<h4>个人介绍</h4><div class="pad"><textarea class="xp-ta${S.profile.intro ? ' filled' : ''}" id="m-intro" maxlength="140" placeholder="介绍一下你自己" data-mcount="m-intro-c" data-minput="taFill">${esc(S.profile.intro)}</textarea><span class="xp-count" id="m-intro-c">${S.profile.intro.length}/140</span></div><div class="xp-sheetfoot"><button class="xp-btn pri pill" data-mact="saveIntro">完成</button></div>`,
+      name: () => `<h4>昵称</h4><div class="pad"><input class="xp-in${nickOf() ? ' filled' : ''}" id="m-name" maxlength="24" value="${esc(nickOf())}" placeholder="请输入昵称" data-minput="nick" autocomplete="off"><div class="xp-help" id="m-name-h"></div><div id="m-name-s"></div></div><div class="xp-sheetfoot"><button class="xp-btn pri pill" id="m-name-ok" data-mact="saveName">完成</button></div>`,
+      pics: () => `<h4>探索作品</h4><div class="pad"><div class="xp-pgrid" id="m-pics">${picTiles()}</div></div><div class="xp-sheetfoot"><button class="xp-btn pri pill" data-mact="savePics">完成</button></div>`,
+      wechat: () => `<h4>联系二维码</h4><div class="pad"><div class="xp-pgrid one" id="m-wx">${wxTile()}</div></div><div class="xp-sheetfoot"><button class="xp-btn pri pill" data-close data-mact="saveWx">完成</button></div>`,
+      // cy-category-sheet type=1 (路线偏好): pick tags, 确定
+      prefs: () => `<h4>路线偏好</h4><div class="xp-cats" id="m-prefs">${M.prefOptions.map((t) => `<button class="${S.profile.prefs.includes(t) ? 'on' : ''}" data-mact="pref" data-v="${esc(t)}" aria-pressed="${S.profile.prefs.includes(t)}">${esc(t)}</button>`).join('')}</div><div class="xp-sheetfoot"><button class="xp-btn pri pill" data-mact="savePrefs">确定</button></div>`,
     },
     render: ({ state }) => {
-      if (state === 'signed-out') return `<div style="height:20px"></div>${ui.signedOut({ detail: '登录后编辑头像、昵称和路线偏好' })}`;
-      if (state === 'loading') return `<div class="pad gap12" style="margin-top:10px"><div class="sk" style="width:111px;height:111px;border-radius:50%;align-self:center"></div>${'<div class="sk" style="height:52px"></div>'.repeat(5)}<div class="tiny faint" style="text-align:center">正在读取个人资料</div></div>`;
-      if (state === 'error') return ui.error({ title: '资料暂时不可用', detail: '请稍后重新加载', label: '重新加载' });
-      if (state === 'offline') return ui.error({ icon: 'wifioff', title: '网络没连上', detail: '检查网络连接后重试', label: '重新加载' });
-      const p = state === 'empty' ? { name: '', intro: '', phone: '', pics: [], wechat: '', prefs: [], avatar: M.img('avatar-default.webp'), hero: S.profile.hero } : S.profile;
-      const rv = (v, emptyText) => v ? `<span class="member-rv">${esc(v)}</span>` : `<span class="member-rv empty">${emptyText || '未填写'}</span>`;
-      const save = state === 'submitting' ? `<div class="banner info" style="margin-top:14px"><span class="member-spin" style="width:16px;height:16px;border-width:2px"></span>正在保存资料 · 请勿离开本页</div>`
-        : state === 'success' ? `<div class="banner info member-celebrate-card" style="margin-top:14px;background:rgba(48,209,88,.14);color:#5BE584">${I('check', 16)}资料已保存</div>`
-        : state === 'failed' ? `<div class="banner err" style="margin-top:14px">${I('warn', 16)}<span>资料没有保存<br><span class="tiny" style="opacity:.8">网络没连上，请检查后重试</span></span> <button class="link" data-state="submitting" data-mact="retrySave" style="margin-left:auto">重试保存</button></div>`
-        // gerenziliao.js saveInfo: a nickname refused at save time is not retryable — the player has to pick another one
-        : state === 'save-taken' ? `<div class="banner err" style="margin-top:14px">${I('warn', 16)}<span>资料没有保存<br><span class="tiny" style="opacity:.8">昵称已被占用，请换一个</span></span> <button class="link" data-sheet="name" style="margin-left:auto">改昵称</button></div>` : '';
-      const refreshing = state === 'refreshing' ? '<div class="banner info" style="position:relative;z-index:2;margin:0 16px 8px" role="status">正在确认个人资料…</div>' : '';
-      const review = state === 'avatar-rejected' ? '头像未通过图片安全复核，正在撤下，请换一张' : S.profile.avatarReview ? '头像已更新，图片安全复核中；未通过会被撤下' : '';
-      return `${refreshing}<div class="member-hero"><img class="bg" src="${p.hero}" alt=""></div>
-        <div class="member-head">
-          <div class="member-ava${S.profile.uploading ? ' uploading' : ''}" role="button" tabindex="0" aria-label="修改头像" data-asheet='${esc(JSON.stringify({ title: '修改头像', items: [{ t: '拍照', push: 'crop', params: { round: 1, from: 'avatar' } }, { t: '从相册选择', push: 'crop', params: { round: 1, from: 'avatar' } }, { t: '使用微信头像', mact: 'wxAvatar' }] }))}'><img src="${p.avatar}" alt=""><span class="dot">${I('pencil', 13)}</span></div>
-          <div class="member-name" data-hero-title>${esc(p.name || '城瘾玩家')}</div>
-          ${review ? `<div class="member-review"${state === 'avatar-rejected' ? ' style="color:#FF8A80"' : ''}>${review}</div>` : ''}
-          <button class="member-bgbtn" data-asheet='${esc(JSON.stringify({ title: '更换背景', items: [{ t: '从相册选择', push: 'crop', params: { from: 'hero' } }, { t: '恢复默认背景', toast: '已恢复默认背景' }] }))}'>${I('m-image', 14)}更换背景</button>
+      if (state === 'signed-out') return M.xpEmpty({ glyph: 'lock', title: '登录后查看', sub: '登录后编辑头像、昵称和路线偏好', cta: '登录', on: { push: 'login' } });
+      if (state === 'loading') return `<div style="padding:12px 16px 48px">${ui.skeleton('list')}<div class="tiny faint" style="text-align:center;margin-top:12px">正在读取个人资料</div></div>`;
+      if (state === 'error') return M.xpEmpty({ glyph: 'info', title: '资料暂时不可用', sub: '请稍后重新加载', cta: '重新加载', on: { state: 'normal' } });
+      if (state === 'offline') return M.xpEmpty({ glyph: 'wifi', title: '网络没连上', sub: '检查网络连接后重试', cta: '重新加载', on: { state: 'normal' } });
+      const filled = state === 'filled';
+      const p = filled ? { name: '夜行城瘾玩家', intro: '喜欢胶片和老街，周末常在苏州河边走。', phone: '13800008001', pics: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/city-camera.jpg'], wechat: 'assets/member/logo.webp', prefs: ['城市探索', '摄影'] } : Object.assign({}, S.profile, { name: nickOf() });
+      const uploading = state === 'avatar-uploading' || S.profile.uploading;
+      const canSave = !!p.name && !uploading;
+      const review = state === 'avatar-rejected' ? '头像未通过图片安全复核，正在撤下，请换一张' : '';
+      const emptyV = '<span class="v empty">未填写</span>';
+      const chev = M.xpChev('cv');
+      const avaSheet = esc(JSON.stringify({ items: [{ t: '用微信头像', mact: 'wxAvatar' }, { t: '从相册选择', push: 'crop', params: { round: 1, from: 'avatar' } }, { t: '拍照', push: 'crop', params: { round: 1, from: 'avatar' } }] }));
+      const saveState = state === 'submitting' ? `<div class="xp-prog" role="status"><span class="sp"></span><div class="tx">正在保存资料<span>请勿离开本页</span></div></div>`
+        : state === 'success' ? `<div class="xp-prog" role="status"><span class="ok">${I('check', 12)}</span><div class="tx">资料已保存<span>请勿离开本页</span></div></div>`
+        : state === 'failed' ? M.xpErr('资料没有保存', '网络没连上，请检查后重试', '重试保存', { mact: 'saveProfile' })
+        : state === 'save-taken' ? M.xpErr('资料没有保存', '昵称已被占用，请换一个') : '';
+      return `<div class="xp-body"><div class="xp-rvbg" aria-hidden="true"><img src="${p.hero || S.profile.hero}" alt=""><i></i></div>
+        ${state === 'refreshing' ? '<div class="xp-refresh" style="position:relative;z-index:2"><span role="status">正在确认个人资料…</span></div>' : ''}
+        <div class="xp-rvhead">
+          <button class="xp-rvava${uploading ? ' up' : ''}" aria-label="修改头像" data-asheet='${avaSheet}'><img src="${M.xpAvatar()}" alt=""><span class="ring" aria-hidden="true"></span></button>
+          <button class="xp-rvedit" aria-label="修改头像" data-asheet='${avaSheet}'><span>${editIc}</span></button>
+          <div class="xp-rvname">${esc(p.name || '城瘾玩家')}</div>
+          ${review ? `<div class="xp-rvreview" role="status">${review}</div>` : ''}
+          <button class="xp-rvbgbtn" aria-label="更换背景" data-asheet='${esc(JSON.stringify({ items: [{ t: '从相册选择', push: 'crop', params: { from: 'hero' } }, { t: '拍照', push: 'crop', params: { from: 'hero' } }] }))}'><span>${imgIc}更换背景</span></button>
         </div>
-        <div class="group">${M.rcell({ title: '昵称', right: rv(p.name), on: { sheet: 'name' } })}${M.rcell({ title: '个人介绍', right: p.intro ? '' : rv(''), below: p.intro ? `<span class="member-intro">${esc(p.intro)}</span>` : '', on: { sheet: 'intro' } })}</div>
-        <div style="height:14px"></div>
-        <div class="group">${M.rcell({ title: '手机号', right: rv(p.phone ? p.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '', '未绑定'), on: { asheet: { title: '手机号', items: p.phone ? [{ t: '更换手机号', push: 'login' }, { t: '解除绑定', destructive: true, dialog: { title: '解除绑定手机号？', msg: '解绑后将无法通过短信验证注销账号', danger: true, ok: '解除绑定', then: { mact: 'unbindPhone', toast: '已解除绑定' } } }] : [{ t: '使用微信绑定的手机号', mact: 'bindPhone' }, { t: '输入其他手机号', push: 'login' }] } } })}</div>
-        <div style="height:14px"></div>
-        <div class="group">
-          ${M.rcell({ title: '探索作品', right: p.pics.length ? `<span class="member-thumbs">${p.pics.slice(0, 3).map((s) => `<img src="${s}" alt="">`).join('')}</span>` : rv(''), on: { sheet: 'pics' } })}
-          ${M.rcell({ title: '联系二维码', right: p.wechat ? `<span class="member-thumbs"><img src="${p.wechat}" alt=""></span>` : rv(''), on: { sheet: 'wechat' } })}
-          ${M.rcell({ title: '路线偏好', right: p.prefs.length ? `<span class="member-pchips">${p.prefs.map((t) => `<span>${esc(t)}</span>`).join('')}</span>` : rv(''), on: { sheet: 'prefs' } })}
+        <div class="xp-rvgroup">
+          <div class="xp-rvrow" role="button" aria-label="编辑昵称" data-sheet="name"><span class="k">昵称</span>${p.name ? `<span class="v">${esc(p.name)}</span>` : emptyV}${chev}</div>
+          ${p.intro ? `<div class="xp-rvrow stk" role="button" aria-label="编辑个人介绍" data-sheet="intro"><div class="line"><span class="k">个人介绍</span>${chev}</div><span class="intro">${esc(p.intro)}</span></div>` : `<div class="xp-rvrow" role="button" aria-label="编辑个人介绍" data-sheet="intro"><span class="k">个人介绍</span>${emptyV}${chev}</div>`}
         </div>
-        <div class="pad">${save}</div>
-        <div style="height:90px"></div>
-        <div class="cta"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-mact="saveProfile"${state === 'submitting' ? ' disabled' : ''}>${state === 'submitting' ? '保存中…' : '保存'}</button></div>`;
+        <div class="xp-rvgroup">
+          <button class="xp-rvrow" aria-label="${p.phone ? '更换手机号' : '绑定手机号'}" data-mact="bindPhone"><span class="k">手机号</span>${p.phone ? `<span class="v">${p.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2')}</span>` : '<span class="v empty">未绑定</span>'}<span class="cv" style="display:flex">${editIc.replace(/13/g, '16')}</span></button>
+        </div>
+        <div class="xp-rvgroup">
+          <div class="xp-rvrow" role="button" aria-label="编辑探索作品" data-sheet="pics"><span class="k">探索作品</span>${p.pics.length ? `<span class="xp-rvthumbs">${p.pics.slice(0, 3).map((s) => `<img src="${s}" alt="">`).join('')}</span>` : emptyV}${chev}</div>
+          <div class="xp-rvrow" role="button" aria-label="编辑联系二维码" data-sheet="wechat"><span class="k">联系二维码</span>${p.wechat ? `<span class="xp-rvthumbs"><img src="${p.wechat}" alt=""></span>` : emptyV}${chev}</div>
+          <div class="xp-rvrow" role="button" aria-label="编辑路线偏好" data-sheet="prefs"><span class="k">路线偏好</span>${p.prefs.length ? `<span class="xp-rvchips">${p.prefs.map((t) => `<span>${esc(t)}</span>`).join('')}</span>` : emptyV}${chev}</div>
+        </div>
+        <div class="xp-pesave">${saveState}</div></div>
+        <div class="xp-foot"><button class="xp-btn pri${state === 'submitting' ? ' busy' : ''}" data-mact="saveProfile" aria-label="${state === 'submitting' ? '正在保存个人资料' : '保存个人资料'}"${canSave && !['submitting', 'success'].includes(state) ? '' : ' disabled'}>${state === 'submitting' ? '保存中…' : '保存'}</button></div>`;
     },
     bind: (root, { state }) => {
-      if (state === 'editing') setTimeout(() => { if (root.isConnected && !root.classList.contains('under')) P.openSheet('intro'); }, 480);
+      const open = (n, fn) => setTimeout(() => { if (root.isConnected && !root.classList.contains('under')) { P.openSheet(n); if (fn) fn(); } }, 480);
+      if (state === 'editing') open('intro');
       if (state === 'refreshing') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1400);
-      // gerenziliao.js checkNickname: checking → available / taken / invalid / error (重新检查, or save anyway)
-      if (state === 'nick-checking' || state === 'nick-error') setTimeout(() => {
-        if (!root.isConnected || root.classList.contains('under')) return;
-        P.openSheet('name'); const i = document.getElementById('m-name'); if (i) i.value = '夜行城瘾玩家';
+      if (state === 'avatar-uploading') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1600);
+      // saveInfo: a refused nickname opens the 昵称 sheet with the reason and suggestions
+      if (state === 'save-taken') open('name', () => { const i = document.getElementById('m-name'); if (i) { i.value = '城瘾玩家'; M.inp.nick(i); } });
+      if (state === 'nick-checking' || state === 'nick-error') open('name', () => {
+        const i = document.getElementById('m-name'); if (i) i.value = '夜行城瘾玩家';
         if (state === 'nick-error') nickError(); else M.act.recheckNick();
-      }, 480);
+      });
     },
   });
-  function nickHint(cls, txt) { const h = document.getElementById('m-name-h'); if (h) { h.className = 'member-hint ' + cls; h.textContent = txt; } }
+  function nickHint(cls, txt) { const h = document.getElementById('m-name-h'); if (h) { h.className = 'xp-help ' + cls; h.textContent = txt; } }
   function nickError() {
     nickHint('', '暂时没查到昵称是否可用，可以重试或直接保存');
-    const s2 = document.getElementById('m-name-s'); if (s2) s2.innerHTML = '<div style="margin-top:10px"><button class="link small" data-mact="recheckNick">重新检查</button></div>';
+    const s2 = document.getElementById('m-name-s'); if (s2) s2.innerHTML = '<div style="display:flex;justify-content:flex-end"><button class="xp-nlink" data-mact="recheckNick">重新检查</button></div>';
   }
   M.act.recheckNick = () => {
     const s2 = document.getElementById('m-name-s'); if (s2) s2.innerHTML = '';
@@ -126,46 +265,51 @@
   };
   const picPool = ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/city-camera.jpg', 'assets/flavor-tour.jpg', 'assets/treasure-hunter.jpg', 'assets/midlife-day.jpg', 'assets/heat-escape.jpg', 'assets/home-bg.jpg', 'assets/club_apply_hero.jpg'];
   M.tmpPics = null;
+  const delBtn = (act, label, i) => `<button class="xb" data-mact="${act}"${i != null ? ` data-i="${i}"` : ''} aria-label="${label}"><img src="${XA}del.png" alt=""></button>`;
   function picTiles() {
     if (!M.tmpPics) M.tmpPics = S.profile.pics.slice();
-    return M.tmpPics.map((s, i) => `<div class="member-tile"><img src="${s}" alt=""><button class="x" data-mact="delPic" data-i="${i}" aria-label="删除这张作品图">${I('xmark', 12)}</button></div>`).join('') + (M.tmpPics.length < 9 ? `<button class="member-tile add" data-mact="addPic">${I('plus', 22)}<span>上传路线照片</span></button>` : '');
+    return M.tmpPics.map((s, i) => `<div class="xp-ptile"><img class="p" src="${s}" alt="">${delBtn('delPic', '删除这张作品图', i)}</div>`).join('') + (M.tmpPics.length < 9 ? `<button class="xp-padd" data-mact="addPic"><img src="${XA}d_sctb.png" alt="">上传路线照片</button>` : '');
   }
-  function wxTile() { return S.profile.wechat ? `<div class="member-tile"><img src="${S.profile.wechat}" alt=""><button class="x" data-mact="delWx" aria-label="清除联系二维码">${I('xmark', 12)}</button></div>` : `<button class="member-tile add" data-mact="addWx">${I('qr', 22)}<span>上传联系二维码</span></button>`; }
+  function wxTile() { return S.profile.wechat ? `<div class="xp-ptile"><img class="p" src="${S.profile.wechat}" alt="" style="object-fit:contain">${delBtn('delWx', '清除微信号')}</div>` : `<button class="xp-padd" data-mact="addWx"><img src="${XA}d_sctb.png" alt="">上传联系二维码</button>`; }
   Object.assign(M.act, {
-    saveIntro: () => { const v = document.getElementById('m-intro').value.trim(); S.profile.intro = v; P.closeOverlays(); M.rerender('normal'); P.toast(v ? '个人介绍已更新' : '已清空个人介绍'); },
+    saveIntro: () => { const v = document.getElementById('m-intro').value.trim(); S.profile.intro = v; P.closeOverlays(); M.rerender('normal'); },
     saveName: (el) => {
-      const v = document.getElementById('m-name').value.trim();
-      if (v.length < 2) { M.inp.nick(document.getElementById('m-name')); P.toast('昵称至少 2 个字'); return; }
-      if (TAKEN.includes(v) && v !== S.profile.name) { P.toast('这个昵称已被占用，换一个试试'); return; }
-      M.busy(el, 700, () => { S.profile.name = v; P.closeOverlays(); M.rerender('normal'); P.toast('昵称已更新'); });
+      const i = document.getElementById('m-name'); const v = i.value.trim();
+      M.inp.nick(i); if (i.classList.contains('err')) return;
+      M.busy(el, 500, () => { S.profile.name = v; S.profile.nickSet = !!v; P.closeOverlays(); M.rerender('normal'); });
     },
     pickNick: (el) => { const i = document.getElementById('m-name'); i.value = el.dataset.v; M.inp.nick(i); },
     moreNick: () => { const i = document.getElementById('m-name'); M.inp.nick(i, true); },
     delPic: (el) => { M.tmpPics.splice(+el.dataset.i, 1); document.getElementById('m-pics').innerHTML = picTiles(); },
-    addPic: () => { M.tmpPics.push(picPool[M.tmpPics.length % picPool.length]); document.getElementById('m-pics').innerHTML = picTiles(); P.toast('已上传 1 张'); },
-    savePics: () => { S.profile.pics = M.tmpPics.slice(); M.tmpPics = null; P.closeOverlays(); M.rerender('normal'); P.toast('探索作品已更新'); },
+    addPic: () => { M.tmpPics.push(picPool[M.tmpPics.length % picPool.length]); document.getElementById('m-pics').innerHTML = picTiles(); },
+    savePics: () => { S.profile.pics = M.tmpPics.slice(); M.tmpPics = null; P.closeOverlays(); M.rerender('normal'); },
     delWx: () => { S.profile.wechat = ''; document.getElementById('m-wx').innerHTML = wxTile(); },
-    addWx: () => { S.profile.wechat = 'assets/member/logo.webp'; document.getElementById('m-wx').innerHTML = wxTile(); P.toast('已上传联系二维码'); M.rerender(); },
-    pref: (el) => { const on = el.classList.contains('on'); const n = document.querySelectorAll('#m-prefs button.on').length; if (!on && n >= 3) { P.toast('最多选 3 个'); return; } el.classList.toggle('on'); },
-    savePrefs: () => { S.profile.prefs = [...document.querySelectorAll('#m-prefs button.on')].map((b) => b.dataset.v); P.closeOverlays(); M.rerender('normal'); P.toast('路线偏好已更新'); },
-    wxAvatar: () => { S.profile.uploading = true; M.rerender(); setTimeout(() => { S.profile.uploading = false; S.profile.avatar = M.img('memoji-2.webp'); S.profile.avatarReview = true; M.rerender(); P.toast('头像已上传，审核中'); }, 1300); },
-    bindPhone: () => { S.profile.phone = '13800008001'; M.rerender(); P.toast('已绑定手机号'); },
-    unbindPhone: () => { S.profile.phone = ''; setTimeout(() => M.rerender(), 50); },
-    saveProfile: () => { P.nav.setState('submitting'); setTimeout(() => { if (M.curState() === 'submitting') P.nav.setState('success'); }, 1300); },
-    retrySave: () => { setTimeout(() => { if (M.curState() === 'submitting') P.nav.setState('success'); }, 1300); },
+    addWx: () => { S.profile.wechat = 'assets/member/logo.webp'; document.getElementById('m-wx').innerHTML = wxTile(); },
+    saveWx: () => setTimeout(() => M.rerender('normal'), 320),
+    pref: (el) => { el.classList.toggle('on'); el.setAttribute('aria-pressed', String(el.classList.contains('on'))); },
+    savePrefs: () => { S.profile.prefs = [...document.querySelectorAll('#m-prefs button.on')].map((b) => b.dataset.v); P.closeOverlays(); M.rerender('normal'); },
+    // open-type="chooseAvatar": 用微信头像 / 相册 / 拍照 → crop → upload (ring) → review
+    wxAvatar: () => { P.closeOverlays(); S.profile.uploading = true; M.rerender('normal'); setTimeout(() => { S.profile.uploading = false; S.profile.avatar = M.img('memoji-2.webp'); M.rerender('normal'); }, 1300); },
+    // open-type="getPhoneNumber": WeChat's own phone-number authorisation sheet, then /api/getwxbindphone
+    bindPhone: () => P.openDialog({ title: '申请获取并验证你的手机号', msg: '城瘾 申请使用你微信绑定的手机号 138****8001', ok: '允许', cancel: '不允许', then: { mact: 'bindPhoneOk' } }),
+    bindPhoneOk: () => { S.profile.phone = '13800008001'; setTimeout(() => M.rerender(), 60); },
+    saveProfile: (el) => { if (el && el.disabled) return; P.nav.setState('submitting'); setTimeout(() => { if (M.curState() === 'submitting') { P.nav.setState('success'); P.toast('资料已保存'); } }, 1300); },
   });
+  M.inp.taFill = (el) => el.classList.toggle('filled', !!el.value);
   M.inp.nick = (el, more) => {
-    const v = el.value.trim(); const h = document.getElementById('m-name-h'); const s = document.getElementById('m-name-s'); const ok = document.getElementById('m-name-ok');
-    if (!h) return;
-    let cls = '', txt = '2–24 个字，可用中英文、数字', sug = '';
-    if (v && v.length < 2) { cls = 'err'; txt = '昵称至少 2 个字'; }
-    else if (/[<>{}\\]/.test(v)) { cls = 'err'; txt = '昵称只能用文字、数字和 _ # - . · 空格'; }
-    else if (v && TAKEN.includes(v) && v !== S.profile.name) { cls = 'err'; txt = '这个昵称已被占用，换一个试试'; sug = suggest(v); }
-    else if (v && v !== S.profile.name) { cls = 'ok'; txt = '这个昵称可以用'; }
+    const v = el.value.trim(); const s = document.getElementById('m-name-s'); const ok = document.getElementById('m-name-ok');
+    if (!document.getElementById('m-name-h')) return;
+    el.classList.toggle('filled', !!el.value);
+    let cls = '', txt = '', sug = '';
+    if (!v) { cls = ''; txt = ''; }
+    else if (Array.from(v).length < 2) { cls = 'err'; txt = '昵称至少 2 个字'; }
+    else if (/[<>{}\\@!?]/.test(v)) { cls = 'err'; txt = '昵称只能用文字、数字和 _ # - . · 空格'; }
+    else if (TAKEN.includes(v) && v !== nickOf()) { cls = 'err'; txt = '这个昵称已被占用，换一个试试'; sug = suggest(v); }
+    else if (v !== nickOf()) { cls = 'ok'; txt = '这个昵称可以用'; }
     if (more) sug = suggest(v);
-    h.className = 'member-hint ' + cls; h.textContent = txt; el.classList.toggle('err', cls === 'err');
-    s.innerHTML = sug ? `<div class="between" style="margin-top:12px"><span class="small muted">可以用这些昵称</span><button class="link small" data-mact="moreNick">换一批</button></div><div class="member-sugg">${sug.map((t) => `<button data-mact="pickNick" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
-    if (ok) ok.disabled = cls === 'err';
+    nickHint(cls, txt); el.classList.toggle('err', cls === 'err');
+    s.innerHTML = sug ? `<div class="xp-nsug"><div class="hd"><span>可以用这些昵称</span><button class="xp-nlink" data-mact="moreNick" aria-label="换一批推荐昵称">换一批</button></div><div class="xp-nchips">${sug.map((t) => `<button data-mact="pickNick" data-v="${esc(t)}" aria-label="使用昵称 ${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : '';
+    if (ok) ok.disabled = false;
   };
 
   /* ============ crop · /pages/crop/index ============ */
