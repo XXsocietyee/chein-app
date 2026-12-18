@@ -286,7 +286,7 @@
   });
   document.addEventListener('click', (e) => {
     const t = e.target.closest('.sheet [data-pf]'); if (!t) return;
-    if (t.dataset.pf === 'orient-theme') { P.closeOverlays(); P.play.start('orient', { title: '老建筑年份线索', chapter: '第 1 章', page: 'play-session' }); setTimeout(() => P.nav.push('play-session'), 200); }
+    if (t.dataset.pf === 'orient-theme') { P.closeOverlays(); P.play.start('orient', { title: '老建筑年份线索', chapter: '第 1 章', page: 'play-session' }); setTimeout(() => P.nav.push('play-session', {}, 'leg'), 200); }
     if (t.dataset.pf === 'orient-score') { P.closeOverlays(); P.play.start('score', { title: '徐汇梧桐区定向', page: 'orienteering' }); setTimeout(() => P.nav.push('orienteering'), 200); }
   });
 
@@ -443,7 +443,7 @@
       if (ctx.state === 'done' && S.active && S.active.mode === 'score') P.play.finish({ km: 2.6, line: '5/5 检查点 · 用时计分' });
     });
     wrap('play-session', (root, ctx) => {
-      if (['normal', 'map', 'walk', 'gate', 'hold', 'story', 'journal', 'flight'].includes(ctx.state)) P.play.touch('orient', { page: 'play-session', paused: false, title: (S.active && S.active.mode === 'orient' && S.active.title) || '外滩夜行计划' });
+      if (['leg', 'gate', 'hold', 'story', 'journal', 'flight', 'intro'].includes(ctx.state)) P.play.touch('orient', { page: 'play-session', paused: false, title: (S.active && S.active.mode === 'orient' && S.active.title) || '外滩夜行计划' });
       if (ctx.state === 'success' && S.active && S.active.mode === 'orient') P.play.finish({ km: 3.2, line: '6/6 站 · 第 3 章 · 通关' });
     });
   };

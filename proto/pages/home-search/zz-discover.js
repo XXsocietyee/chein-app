@@ -1,6 +1,7 @@
 /* Discovery completeness (gap #8, #23, #24): notification settings for the mini-program's subscribed reminders
    (utils/subscribe.js: 报名成功 / 活动开始 / 退款) + roam recall, push-permission prompt on the inbox, QR door-code entry and
-   universal links (pages/index/index.js scan-entry), "login resumes the pending action". */
+   universal links (pages/index/index.js scan-entry), "login resumes the pending action", search-map "搜索这片区域" and a
+   活动 / 店铺 layer switch (pages/searchmap/index.js 428-434, 606-644). */
 (function (P) {
   'use strict';
   const { ui, esc } = P;
@@ -69,9 +70,24 @@
       nt.nav = { title: '通知', right: [{ icon: 'gear', label: '通知设置', on: { push: 'notify-settings' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '全部标为已读', hs: 'notifAll' }, { t: '通知设置', push: 'notify-settings' }] } } }] };
       const r = nt.render; nt.render = (ctx) => { const html = r(ctx); return (!pushOn && ctx.state === 'normal') ? `<div class="np-card" data-np><span class="ic">${I('bell', 20)}</span><div><b>打开推送，不错过集合时间</b><span>报名成功、活动开始和退款进度会第一时间告诉你</span></div><button class="btn small" style="background:#F8F8F8;color:#000" data-np-on>打开</button></div>` + html : html; };
     }
-    // search-map: 「搜索这片区域」/ 全部·活动·店铺 图层切换已撤下 —— 小程序 pages/searchmap 没有这两件(拖动地图后自动重查,
-    // 见 search.js search-map bind;12-17 按小程序还原)。
-    // home feed: no scan entry — the mini-program home (pages/index/index) has no 扫一扫 button (owner 12-17 xcx parity)
+    const sm = P.pages['search-map'];
+    if (sm && !sm._z) {
+      sm._z = true; const b0 = sm.bind;
+      sm.bind = (root, ctx) => {
+        if (b0) b0(root, ctx);
+        const map = root.querySelector('[data-hsm="map"]'); if (!map) return;
+        map.insertAdjacentHTML('beforeend', `<button class="sm-area" hidden data-sm-area>${I('search', 14)}搜索这片区域</button><div class="sm-layers" role="tablist" aria-label="地图图层">${['全部', '活动', '店铺'].map((t, i) => `<button role="tab" class="${i ? '' : 'sel'}" data-sm-l="${i}">${t}</button>`).join('')}</div>`);
+        let down = null;
+        map.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+        map.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 24) root.querySelector('[data-sm-area]').hidden = false; down = null; });
+        map.addEventListener('wheel', () => { root.querySelector('[data-sm-area]').hidden = false; }, { passive: true });
+        root.querySelector('[data-sm-area]').addEventListener('click', (e) => { e.stopPropagation(); const a = e.currentTarget; a.innerHTML = '<span class="sp"></span>正在搜索…'; setTimeout(() => { a.hidden = true; a.innerHTML = I('search', 14) + '搜索这片区域'; root.querySelectorAll('[data-hsm="mk"]').forEach((m, i) => { m.classList.remove('in'); void m.offsetWidth; m.classList.add('in'); m.style.animationDelay = i * 60 + 'ms'; }); P.toast('这片区域有 ' + root.querySelectorAll('[data-hsm="mk"]').length + ' 个结果'); }, 800); });
+        root.querySelectorAll('[data-sm-l]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); root.querySelectorAll('[data-sm-l]').forEach((x) => x.classList.toggle('sel', x === b)); const k = +b.dataset.smL; root.querySelectorAll('[data-hsm="mk"]').forEach((m) => { m.hidden = (k === 1 && m.classList.contains('m')) || (k === 2 && !m.classList.contains('m')); }); }));
+      };
+    }
+    // home feed: scan entry next to search
+    const hf = P.pages['home-feed'];
+    if (hf && !hf._z) { hf._z = true; const n0 = hf.nav; hf.nav = (ctx) => { const n = typeof n0 === 'function' ? n0(ctx) : n0; if (!n) return n; return Object.assign({}, n, { right: [{ icon: 'qr', label: '扫一扫', on: { push: 'scan-entry' } }].concat(n.right || []) }); }; }
     return start.apply(this, arguments);
   };
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-np-on]'); if (!b) return; e.stopPropagation(); P.openDialog({ title: '“城瘾”想给你发送通知', msg: '通知可能包括提醒、声音和图标标记。可以在“设置”中更改。', cancel: '不允许', ok: '允许', then: { toast: '已打开推送通知' } }); pushOn = true; const c = b.closest('[data-np]'); if (c) c.remove(); }, true);
@@ -93,6 +109,10 @@
 .se-row .glass-btn{flex-direction:column;height:72px;width:96px;border-radius:22px;font-size:12px}
 .se-card{display:flex;gap:12px;align-items:center;margin:14px 16px 0;padding:12px;border-radius:16px;background:rgba(255,255,255,.08)}
 .se-card img{width:64px;height:64px;border-radius:12px;object-fit:cover}
-.se-card small{display:block;font-size:12px;color:var(--ink3)}.se-card b{display:block;font:700 15px var(--sysd)}.se-card span{display:block;font-size:13px;color:var(--ink2)}`;
+.se-card small{display:block;font-size:12px;color:var(--ink3)}.se-card b{display:block;font:700 15px var(--sysd)}.se-card span{display:block;font-size:13px;color:var(--ink2)}
+.sm-area{position:absolute;left:50%;top:118px;transform:translateX(-50%);z-index:5;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:16px;border:0;background:#F8F8F8;color:#0A0A0A;font:600 13px var(--sys);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;animation:ctxIn .3s cubic-bezier(.3,1.25,.5,1)}
+.sm-layers{position:absolute;right:12px;top:164px;z-index:5;display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:12px;background:rgba(30,30,34,.7);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.sm-layers button{height:30px;padding:0 10px;border:0;border-radius:12px;background:none;color:var(--ink2);font:600 12px var(--sys);cursor:pointer}
+.sm-layers button.sel{background:rgba(255,255,255,.16);color:#fff}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })(window.Proto);

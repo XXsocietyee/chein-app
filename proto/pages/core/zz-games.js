@@ -79,13 +79,14 @@
     def('city-fog', 'mist', { title: '城市迷雾' });
     def('orient-world', 'orient');
     withEntry('orient-world', 'story');
-    // owner 12-17: pages/play/index is rebuilt to match the mini-program (gameplay/play-session.js), no longer the embedded theme-world game
+    // owner 12-12: the play screen IS the finished theme-world game, except the nav states (2026-12-17)
+    withNav('play-session', 'orient', { title: '城市定向' }, 'story');
     withNav('orienteering', 'orient', { title: '城市定向' }, 'orient');
     return start.apply(this, arguments);
   };
   // routes into the games
   const _push = P.nav.push;
-  const REDIRECT = { orienteering: 'orient-world', 'roam-start': 'city-fog' };
+  const REDIRECT = { 'play-session': 'orient-world', orienteering: 'orient-world', 'roam-start': 'city-fog' };
   P.nav.push = function (id, params, state) {
     const top = document.querySelector('#stack > .screen:last-child');
     const fromHub = top && /play-hub|roam|topic-detail|fe-play/.test(top.dataset.page || '');

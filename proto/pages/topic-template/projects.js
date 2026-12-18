@@ -50,6 +50,11 @@
     { id: 'd2', title: '自由探索怎么玩', description: '没有固定顺序，按自己的节奏走', time: '2026-11-18 16:30', html: '<p>自由探索没有固定路线。主题会给出一组站点，你可以按任意顺序到访，每到一站就盖一枚印章。</p><p>集齐指定数量的印章即可完成主题，领取 <a>城市印记</a>。</p>' },
     { id: 'd3', title: '漫游与城市印章', description: '走过的街区会被点亮', time: '2026-11-02 09:15', html: '<p>开启漫游后，城瘾会记录你走过的街区，并在地图上点亮它们。在地标附近停留，还能收集城市印章。</p>' },
   ];
+  const TPLS = [
+    { id: 'g1', title: '城市线索路线', desc: '沿着老建筑的门牌年份，拼出城市年轮的线索', cover: A('route_city_cover.jpg'), used: 0 },
+    { id: 'g5', title: '拍照时刻', desc: '在指定机位复刻一张老照片', cover: tt.cover('game-photo-moment'), used: 1650 },
+    { id: 'g3', title: '暗号接头', desc: '向店员说出暗号，换取线索卡', cover: tt.cover('game-secret-code'), used: 742 },
+  ];
   const INCOME = [
     { id: 'i1', ev: 1, title: '城市线索路线 · 门票分润', date: '今天', income: true, amount: '23.40' },
     { id: 'i2', ev: 2, title: '品牌合作 · 外滩夜行', date: '昨天', income: true, amount: '120.00' },
@@ -160,6 +165,29 @@
     .topic-template-pd-sub{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--ink2)}
     .topic-template-pd-sub button{margin-left:auto;background:none;border:0;color:var(--link);font:13px var(--sys);cursor:pointer;display:inline-flex;align-items:center;gap:2px;padding:4px 0}
     .topic-template-pd-qr{width:200px;height:200px;margin:0 auto;border-radius:22px;background:#fff;color:#000;display:grid;place-items:center}
+    .topic-template-ig-mode{display:flex;align-items:center;gap:12px;margin:0 16px 12px;background:var(--elev);border:.5px solid var(--line);border-radius:12px;padding:12px 16px}
+    .topic-template-ig-ico{width:39px;height:39px;border-radius:50%;background:var(--raised);border:.5px solid rgba(255,255,255,.14);display:grid;place-items:center;flex:0 0 auto}
+    .topic-template-ig-mode b{flex:1;font:700 17px var(--sysd)}
+    .topic-template-ig-mode .btn{width:107px}
+    .topic-template-ig-tpl{display:flex;gap:12px;margin:0 16px 12px;background:var(--elev);border:.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;transition:transform .18s var(--spring)}
+    .topic-template-ig-tpl:active{transform:scale(.98)}
+    .topic-template-ig-tpl img{width:86px;height:86px;border-radius:8px;object-fit:cover;flex:0 0 auto}
+    .topic-template-ig-tpl .m{flex:1;min-width:0;display:flex;flex-direction:column}
+    .topic-template-ig-tpl .m b{font:600 15px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topic-template-ig-tpl .m p{margin:4px 0 0;font-size:13px;color:var(--ink2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+    .topic-template-ig-tpl .f{margin-top:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink3)}
+    .topic-template-ig-tpl .f .btn{width:76px;height:36px}
+    .topic-template-ig-more{display:flex;align-items:center;justify-content:center;gap:4px;margin:4px auto 0;background:none;border:0;color:var(--ink3);font:13px var(--sys);padding:10px 16px;cursor:pointer}
+    .topic-template-ig-h{margin:28px 16px 12px;font:700 20px var(--sysd)}
+    .topic-template-ig-rule{margin:0 16px;border-top:1px solid var(--line)}
+    .topic-template-ig-err{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 16px;padding:26px 16px;border-radius:16px;border:.5px solid var(--line);text-align:center}
+    .topic-template-ig-err b{font-size:15px}.topic-template-ig-err p{margin:0;font-size:13px;color:var(--ink3)}
+    .topic-template-if-title{margin:6px 16px 0;font:700 20px/1.3 var(--sysd)}
+    .topic-template-if-meta{margin:8px 16px 0;padding-bottom:14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink3);display:flex;justify-content:space-between;align-items:center}
+    .topic-template-if-html{padding:14px 16px 40px;font-size:15px;line-height:1.75;color:var(--ink2)}
+    .topic-template-if-html h5{font:600 17px var(--sysd);color:var(--ink);margin:18px 0 6px}
+    .topic-template-if-html p{margin:0 0 12px}.topic-template-if-html ul{margin:0 0 12px;padding-left:20px}
+    .topic-template-if-html a{color:#4C86FF;cursor:pointer}
     .topic-template-er-hero{display:flex;flex-direction:column;align-items:center;padding:26px 16px 30px}
     .topic-template-er-label{font-size:13px;color:var(--ink3);font-weight:500}
     .topic-template-er-amt{margin-top:6px;font:700 51px/1.1 var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums}
@@ -431,9 +459,7 @@
   /* ================= project-detail ================= */
   const PD_STATUS = { normal: null, review: '审核中', rejected: '未通过', draft: '草稿', empty: '进行中' };
   P.page({
-    // route: the host view is pages/topic/components/project-host, rendered by merchantinfo when role === 'host'
-    // (/pages/topic/index/index is the player page = topic-detail in topic.js)
-    id: 'project-detail', title: '项目主页', area: '我的项目', route: '/pages/topic/merchantinfo/merchantinfo',
+    id: 'project-detail', title: '项目主页', area: '我的项目', route: '/pages/topic/index/index',
     states: ['normal', 'review', 'rejected', 'draft', 'loading', 'error', 'empty', 'no-permission'],
     nav: ({ params }) => ({ clear: true, title: '', right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '编辑', push: 'project-edit', params: { id: params.id || 'pj1' } }, { t: '查看玩家视角', push: 'topic-detail', params: { id: 't1' } }, { t: '定价', push: 'topic-pricing', params: { id: params.id || 'pj1' } }, { t: '分享', sheet: 'share' }, { t: '审核记录', sheet: 'audit' }, { t: '下架', destructive: true, dialog: { title: '下架这条主题？', msg: '下架后玩家看不到它，已售出的票不受影响，随时可以重新上架。', ok: '下架', danger: true, then: { toast: '已下架，可随时重新上架' } } }] } } }] }),
     sheets: {
@@ -510,132 +536,57 @@
     },
   });
 
-  /* ================= info-guide / info-detail (按小程序还原 12-17) =================
-     subpackageA/pages/infomation/infomation.{wxml,wxss} + infomationdetail.{wxml,wxss};
-     components/cy/{empty,error,skeleton,cell,btn}. px = rpx / 2. */
-  Object.assign(P.icons, {
-    'xcx-flag': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 21V15.69M4 15.69C9.82 11.14 14.18 20.24 20 15.69V4.31C14.18 8.86 9.82-.24 4 4.31v11.38z"/>',
-    'xcx-route': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8.12 15.88A3 3 0 1 0 9 18a3 3 0 0 0-.88-2.12zm0 0 7.76-7.76m0 0A3 3 0 1 0 15 6a3 3 0 0 0 .88 2.12z"/>',
-    'xcx-gps': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4.36 3.1 20.16 7.97c.87.27.96 1.45.16 1.85l-6.7 3.35a1 1 0 0 0-.45.45l-3.35 6.7c-.4.8-1.58.71-1.85-.16L3.1 4.36c-.23-.77.49-1.49 1.26-1.26z"/>',
-    'xcx-info': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 11v5m0 5a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm.05-13v.1h-.1V8z"/>',
-    'xcx-arrowr': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6 6 6-6-6-6"/>',
-    'xcx-chev': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/>',
-  });
-  Object.assign(P.stateNames, { 'tpl-error': '现成玩法加载失败', 'docs-error': '玩法文档加载失败', 'tpl-empty': '现成玩法为空', 'docs-empty': '玩法文档为空' });
-  // own <style> (not tt.css): zz-opt rescales tt.css font sizes to a 12px floor, the mini-program uses 11px captions
-  const xcss = (k, t) => { if (document.getElementById('xcx-css-' + k)) return; const st = document.createElement('style'); st.id = 'xcx-css-' + k; st.textContent = t; document.head.appendChild(st); };
-  xcss('xcx-info', `
-    .screen[data-page="info-guide"],.screen[data-page="info-detail"]{background:#000}
-    .screen[data-page="info-guide"]>.amb,.screen[data-page="info-detail"]>.amb{display:none}
-    .screen[data-page="info-guide"]>.lt,.screen[data-page="info-detail"]>.lt{font-size:29px}
-    .xi-modes{display:flex;flex-direction:column;gap:12px;margin:0 16px}
-    .xi-mode{display:flex;align-items:center;gap:12px;background:#0A0A0B;border:.5px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 16px}
-    .xi-mode-hd{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
-    .xi-mode-ico{width:36px;height:36px;flex:none;border-radius:50%;background:#1C1C1E;border:.5px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;color:#F8F8F8}
-    .xi-mode-name{font-size:16px;font-weight:700;color:#F8F8F8}
-    .xi-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#F8F8F8;color:#0A0A0A;font:600 12px/1.6 var(--sys);cursor:pointer;transition:transform .15s,opacity .15s}
-    .xi-btn:active{opacity:.92;transform:scale(.97)}
-    .xi-mode .xi-btn{width:100px}
-    .xi-sec{display:flex;align-items:baseline;gap:8px;margin:32px 16px 12px}
-    .xi-sec b{font-size:18px;font-weight:700;color:#F8F8F8}
-    .xi-tpl{display:flex;gap:12px;margin:0 16px 10px;background:#0A0A0B;border:.5px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;cursor:pointer;transition:transform .15s,opacity .15s}
-    .xi-tpl:active{opacity:.92;transform:scale(.98)}
-    .xi-tpl-pic{width:80px;height:80px;flex:none;border-radius:8px;background:#1C1C1E;object-fit:cover}
-    .xi-tpl-main{flex:1;min-width:0;display:flex;flex-direction:column}
-    .xi-tpl-name{font-size:14px;font-weight:700;color:#F8F8F8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .xi-tpl-desc{margin-top:4px;font-size:12px;line-height:1.6;color:#A8A8A8;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-    .xi-tpl-foot{margin-top:auto;padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-    .xi-tpl-used{font-size:11px;color:#A8A8A8}
-    .xi-tpl .xi-btn{width:80px}
-    .xi-more{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:44px;background:none;border:0;color:#A8A8A8;font:600 12px var(--sys);cursor:pointer}
-    .xi-docs{margin:0 16px;background:#0A0A0B;border:.5px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden}
-    .xi-cell{display:flex;align-items:center;gap:12px;min-height:64px;padding:0 16px;cursor:pointer}
-    .xi-cell:active{background:rgba(255,255,255,.06)}
-    .xi-cell-body{flex:1;min-width:0}
-    .xi-cell-t{font-size:14px;line-height:1.3;color:#F8F8F8}
-    .xi-cell-d{margin-top:4px;font-size:12px;line-height:1.3;color:#A8A8A8}
-    .xi-cell svg{flex:none;color:#A8A8A8}
-    .xi-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
-    .xi-empty-art{position:relative;width:180px;height:173px;margin-bottom:12px}
-    .xi-empty-art img{position:absolute}
-    .xi-empty-art .bg{left:.03%;top:0;width:99.94%;height:99.94%}
-    .xi-empty-art .fg{left:21.17%;top:14%;width:57.8%;height:72%}
-    .xi-empty-glyph{width:80px;height:60px;display:flex;align-items:center;justify-content:center;color:#A8A8A8;margin-bottom:12px}
-    .xi-empty-t{font-size:14px;font-weight:600;color:#F8F8F8}
-    .xi-empty-s{margin-top:4px;font-size:11px;line-height:1.6;color:#A8A8A8}
-    .xi-empty-cta{margin-top:12px;padding:0 16px;height:44px;line-height:44px;border:0;border-radius:999px;background:#F8F8F8;color:#0A0A0A;font:12px var(--sys);cursor:pointer}
-    .xi-empty-retry{padding:0 24px}
-    .xi-empty.lg .xi-empty-art{width:260px;height:250px}
-    .xi-empty.lg .xi-empty-glyph{width:120px;height:90px}
-    .xi-empty.lg .xi-empty-t{font-size:18px}
-    .xi-empty.lg .xi-empty-s{margin-top:8px;font-size:14px}
-    .xi-fill{min-height:calc(100% - 150px);display:flex;flex-direction:column;justify-content:center}
-    .xi-sk{padding:12px 16px}
-    .xi-sk i{display:block;border-radius:8px;background:linear-gradient(90deg,#191919 25%,#242424 37%,#191919 63%);background-size:400% 100%;animation:xi-sk 1.4s ease infinite}
-    @keyframes xi-sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
-    @media (prefers-reduced-motion: reduce){.xi-sk i{animation:none;background:#191919}}
-    .xi-sk .ln{height:14px;margin-top:8px}.xi-sk .ln:first-child{margin-top:0}
-    .xi-sk-card{margin-bottom:16px}.xi-sk-card .cv{height:160px;border-radius:12px;margin-bottom:12px}
-    .xi-sk-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:.5px solid rgba(255,255,255,.08)}
-    .xi-sk-row .av{width:44px;height:44px;border-radius:999px;flex:none}.xi-sk-row .mn{flex:1}
-    .xi-sk-detail .hero{height:250px;margin-bottom:16px}.xi-sk-detail .gap{height:16px}
-    .xi-dt{padding:24px 16px 40px}
-    .xi-dt-title{font-size:18px;font-weight:700;line-height:1.6;color:#F8F8F8;margin-bottom:10px}
-    .xi-dt-meta{margin-bottom:16px;padding-bottom:10px;border-bottom:.5px solid rgba(255,255,255,.16);font-size:12px;color:#A8A8A8}
-    .xi-dt-html{font-size:14px;line-height:1.6;color:#F8F8F8}
-    .xi-dt-html p{margin:10px 0;word-break:break-all}
-    .xi-dt-html h5{font-size:16px;font-weight:700;margin:16px 0 10px}
-    .xi-dt-html ul{padding-left:20px;margin:10px 0}.xi-dt-html li{margin:5px 0}
-    .xi-dt-html a{color:#F8F8F8;text-decoration:none}
-  `);
-  // shared state blocks for this pair (cy-empty / cy-error / cy-skeleton)
-  const xiArt = '<div class="xi-empty-art" aria-hidden="true"><img class="bg" src="assets/xcx/empty_state_bg.svg" alt=""><img class="fg" src="assets/xcx/empty_state_figure.svg" alt=""></div>';
-  const xiEmpty = (o) => `<div class="xi-empty${o.lg ? ' lg' : ''}" role="status">${o.art ? xiArt : o.glyph ? `<div class="xi-empty-glyph">${I(o.glyph, o.lg ? 32 : 24)}</div>` : ''}<div class="xi-empty-t">${esc(o.title)}</div>${o.sub ? `<div class="xi-empty-s">${esc(o.sub)}</div>` : ''}${o.cta ? `<button class="xi-empty-cta${o.retry ? ' xi-empty-retry' : ''}"${ui.attrs(o.on)}>${esc(o.cta)}</button>` : ''}</div>`;
-  const xiSk = {
-    card: (n) => `<div class="xi-sk" aria-label="加载中">${'<div class="xi-sk-card"><i class="cv"></i><i class="ln" style="width:60%"></i><i class="ln" style="width:35%"></i></div>'.repeat(n)}</div>`,
-    list: (n) => `<div class="xi-sk" aria-label="加载中">${'<div class="xi-sk-row"><i class="av"></i><div class="mn"><i class="ln" style="width:50%"></i><i class="ln" style="width:80%"></i></div></div>'.repeat(n)}</div>`,
-    detail: () => '<div class="xi-sk xi-sk-detail" style="padding-top:0" aria-label="加载中"><i class="hero"></i><i class="ln" style="width:70%"></i><i class="ln" style="width:40%"></i><div class="gap"></div><i class="ln"></i><i class="ln"></i><i class="ln" style="width:85%"></i></div>',
-  };
-  // 现成玩法 = 发布广场上架的前 N 个(screenshot B35: 1 个,无简介、未被使用)
-  const INFO_TPLS = [{ id: 'g1', title: '城市线索路线', desc: '', cover: A('route_city_cover.jpg'), used: 0 }];
-  const MODES = [['城市定向', 'xcx-flag', { tab: 'home' }], ['自由探索', 'xcx-route', { tab: 'home' }], ['漫游', 'xcx-gps', { tab: 'roam' }]];
+  /* ================= info-guide ================= */
+  const MODES = [['城市定向', 'flag', { tab: 'home' }], ['自由探索', 'route', { tab: 'home' }], ['漫游', 'nav', { tab: 'roam' }]];
   P.page({
     id: 'info-guide', title: '城瘾玩法', area: '我的项目', route: '/subpackageA/pages/infomation/infomation',
     states: ['normal', 'loading', 'empty', 'error', 'tpl-error', 'docs-error', 'tpl-empty', 'docs-empty'],
     refs: { normal: 'B35-infomation-content', empty: 'B36-infomation-empty' },
     nav: { title: '' },
     render: ({ state }) => {
-      const modes = `<div class="xi-modes">${MODES.map((m) => `<div class="xi-mode"><div class="xi-mode-hd"><span class="xi-mode-ico">${I(m[1], 22)}</span><span class="xi-mode-name">${m[0]}</span></div><button class="xi-btn"${ui.attrs(m[2])}>去看看</button></div>`).join('')}</div>`;
-      const tplOk = INFO_TPLS.map((t) => `<div class="xi-tpl" role="button"${ui.attrs({ push: 'template-detail', params: { id: t.id } })}><img class="xi-tpl-pic" src="${t.cover}" alt="" loading="lazy"><div class="xi-tpl-main"><div class="xi-tpl-name">${esc(t.title)}</div>${t.desc ? `<div class="xi-tpl-desc">${esc(t.desc)}</div>` : ''}<div class="xi-tpl-foot"><span class="xi-tpl-used">${t.used > 0 ? '已玩 ' + t.used + ' 次' : ''}</span><button class="xi-btn"${ui.attrs({ push: 'template-detail', params: { id: t.id } })}>开始</button></div></div></div>`).join('')
-        + `<button class="xi-more" data-tab="publish">更多玩法${I('xcx-arrowr', 14)}</button>`;
-      const tplEmpty = xiEmpty({ art: true, title: '还没有上架的现成玩法', cta: '去发布广场', on: { tab: 'publish' } });
-      const tplErr = xiEmpty({ title: '现成玩法加载失败', sub: '网络异常，请稍后重试', cta: '重新加载', retry: true, on: { busy: '', 'busy-then': { state: 'normal' } } });
-      const docOk = `<div class="xi-docs">${D.infoDocs.map((d) => `<div class="xi-cell" role="button"${ui.attrs({ push: 'info-detail', params: { id: d.id } })}><div class="xi-cell-body"><div class="xi-cell-t">${esc(d.title)}</div>${d.description ? `<div class="xi-cell-d">${esc(d.description)}</div>` : ''}</div>${I('xcx-chev', 16)}</div>`).join('')}</div>`;
-      const docEmpty = xiEmpty({ art: true, title: '暂无玩法说明' });
-      const docErr = xiEmpty({ title: '玩法文档加载失败', sub: '网络异常，请稍后重试', cta: '重试', retry: true, on: { busy: '', 'busy-then': { state: 'normal' } } });
-      const pick = {
-        loading: [xiSk.card(3), xiSk.list(2)], error: [tplErr, docErr], 'tpl-error': [tplErr, docOk], 'docs-error': [tplOk, docErr],
-        empty: [tplEmpty, docEmpty], 'tpl-empty': [tplEmpty, docOk], 'docs-empty': [tplOk, docEmpty],
-      }[state] || [tplOk, docOk];
-      return `<div class="lt">城瘾玩法</div>${modes}<div class="xi-sec"><b>现成玩法</b></div>${pick[0]}<div class="xi-sec"><b>玩法文档</b></div>${pick[1]}<div style="height:calc(32px + env(safe-area-inset-bottom))"></div>`;
+      const modes = MODES.map((m) => `<div class="topic-template-ig-mode"><span class="topic-template-ig-ico">${I(m[1], 20)}</span><b>${m[0]}</b><button class="btn primary small" style="height:42px"${ui.attrs(m[2])}>去看看</button></div>`).join('');
+      let tpls; let docs;
+      const tplErr = `<div class="topic-template-ig-err"><span class="ico" style="color:var(--ink3)">${I('warn', 24)}</span><b>现成玩法加载失败</b><p>网络异常，请重试</p><button class="btn secondary small" data-busy${ui.attrs({ 'busy-then': { state: 'normal' } })}>重新加载</button></div>`;
+      const docErr = `<div class="topic-template-ig-err"><span class="ico" style="color:var(--ink3)">${I('warn', 24)}</span><b>玩法文档加载失败</b><p>网络异常，请重试</p><button class="btn secondary small" data-busy${ui.attrs({ 'busy-then': { state: 'normal' } })}>重试</button></div>`;
+      const tplOk = () => TPLS.map((t) => `<div class="topic-template-ig-tpl"${ui.attrs({ push: 'template-detail', params: { id: t.id } })}><img src="${t.cover}" alt="" loading="lazy"><div class="m"><b>${esc(t.title)}</b><p>${esc(t.desc)}</p><div class="f"><span>${t.used > 0 ? '已玩 ' + t.used + ' 次' : ''}</span><button class="btn primary small"${ui.attrs({ push: 'template-detail', params: { id: t.id, start: 1 } })}>开始</button></div></div></div>`).join('')
+          + `<button class="topic-template-ig-more" data-tab="publish">更多玩法 ${I('arrowr', 14)}</button>`;
+      const docOk = () => ui.group(D.infoDocs.map((d) => ({ title: d.title, sub: d.description, on: { push: 'info-detail', params: { id: d.id } } })));
+      if (state === 'loading') { tpls = ui.skeleton('list').replace(/<div class="row pad">/g, '<div class="row pad" style="margin-bottom:4px">'); docs = '<div class="pad gap8"><div class="sk" style="height:48px"></div><div class="sk" style="height:48px"></div></div>'; }
+      else if (state === 'error') { tpls = tplErr; docs = docErr; }
+      else if (state === 'tpl-error') { tpls = tplErr; docs = docOk(); }
+      else if (state === 'docs-error') { tpls = tplOk(); docs = docErr; }
+      else if (state === 'empty') {
+        tpls = ui.empty({ icon: 'sparkle', title: '还没有上架的现成玩法', action: { label: '去发布广场', primary: false, on: { tab: 'publish' } } });
+        docs = ui.empty({ icon: 'doc', title: '暂无玩法说明' });
+      } else if (state === 'tpl-empty') {
+        tpls = ui.empty({ icon: 'sparkle', title: '还没有上架的现成玩法', action: { label: '去发布广场', primary: false, on: { tab: 'publish' } } });
+        docs = docOk();
+      } else if (state === 'docs-empty') {
+        tpls = tplOk();
+        docs = ui.empty({ icon: 'doc', title: '暂无玩法说明' });
+      } else {
+        tpls = tplOk();
+        docs = docOk();
+      }
+      return `<div class="lt">城瘾玩法</div>${modes}<div class="topic-template-ig-h">现成玩法</div>${tpls}<div class="topic-template-ig-h">玩法文档</div>${state === 'normal' ? '' : ''}${docs}<div style="height:40px"></div>`;
     },
   });
 
   /* ================= info-detail ================= */
   P.page({
     id: 'info-detail', title: '玩法详情', area: '我的项目', route: '/subpackageA/pages/infomationdetail/infomationdetail',
-    states: ['normal', 'loading', 'missing-param', 'not-found', 'error'],
-    refs: { loading: 'B38-infodetail-loading', 'missing-param': 'B39-infodetail-badparam', 'not-found': 'B37-infodetail-content' },
-    nav: { title: '' },
+    states: ['normal', 'loading', 'missing-param', 'unavailable', 'error'],
+    refs: { normal: 'B37-infodetail-content', loading: 'B38-infodetail-loading', 'missing-param': 'B39-infodetail-badparam', unavailable: 'B37-infodetail-content' },
+    nav: { title: '', right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
     render: ({ state, params }) => {
       const head = '<div class="lt">玩法详情</div>';
-      const back = { back: '' };
-      if (state === 'loading') return head + `<div style="margin:0 -0px">${xiSk.detail()}</div>`;
-      if (state === 'missing-param') return head + `<div class="xi-fill">${xiEmpty({ lg: true, glyph: 'xcx-info', title: '链接已失效', cta: '返回', on: back })}</div>`;
-      if (state === 'not-found') return head + `<div class="xi-fill">${xiEmpty({ lg: true, title: '这篇玩法说明不在了', cta: '返回玩法列表', on: back })}</div>`;
-      if (state === 'error') return head + `<div class="xi-fill">${xiEmpty({ lg: true, art: true, title: '加载失败', sub: '网络异常，请稍后重试', cta: '重试', retry: true, on: { busy: '', 'busy-then': { state: 'normal' } } })}</div>`;
+      if (state === 'loading') return head + `<div class="pad gap12"><div class="sk" style="height:28px;width:70%"></div><div class="sk" style="height:14px;width:40%"></div><div class="sk" style="height:16px"></div><div class="sk" style="height:16px"></div><div class="sk" style="height:16px;width:85%"></div><div class="sk" style="height:140px"></div></div>`;
+      if (state === 'missing-param') return head + `<div style="height:140px"></div>` + ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } }).replace('class="state-box"', 'class="state-box" style="border:0"');
+      if (state === 'unavailable') return head + `<div style="height:140px"></div>` + ui.empty({ icon: 'doc', title: '这篇玩法说明暂时没有内容', action: { label: '返回玩法列表', primary: false, on: { push: 'info-guide' } } }).replace('class="state-box"', 'class="state-box" style="border:0"');
+      if (state === 'error') return head + ui.error({ title: '玩法说明加载失败' });
       const d = D.infoDocs.find((x) => x.id === params.id) || D.infoDocs[0];
-      return head + `<div class="xi-dt"><div class="xi-dt-title">${esc(d.title)}</div><div class="xi-dt-meta">${esc(d.time)}</div><div class="xi-dt-html">${d.html.replace(/<a>/g, '<a>')}</div></div>`;
+      return head + `<div class="topic-template-if-title">${esc(d.title)}</div><div class="topic-template-if-meta"><span>${esc(d.time)}</span><button class="link small" data-sheet="share">分享</button></div><div class="topic-template-if-html">${d.html.replace(/<a>/g, '<a data-push="badges">')}</div>
+        ${ui.group(D.infoDocs.filter((x) => x.id !== d.id).map((x) => ({ title: x.title, sub: x.description, on: { push: 'info-detail', params: { id: x.id } } })), '更多玩法说明')}<div style="height:40px"></div>`;
     },
   });
 

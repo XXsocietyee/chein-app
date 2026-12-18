@@ -20,8 +20,7 @@
     <button class="rv-btn" style="margin-top:16px" data-ubg="">恢复默认</button></div>`;
   const css = document.createElement('style'); css.textContent = `.ubg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ubg-grid button{aspect-ratio:3/4;border-radius:16px;border:0;cursor:pointer;background:center/cover rgba(255,255,255,.08);color:#fff}.ubg-up{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 13px var(--sys)}.ubg-it.on{box-shadow:0 0 0 3px #fff}`;
   document.head.appendChild(css);
-  // owner 12-17 xcx parity: 我的 (me) draws the mini-program's own .pc-hero-bg (pages/core/roots.js), so only 帖文 follows the picked background
-  const apply = () => { ['post-feed'].forEach((id) => document.querySelectorAll(`#stack > .screen[data-page="${id}"]`).forEach((r) => { const u = own() || 'assets/member/profile-hero.jpg'; P.setAmb(r, u); })); };
+  const apply = () => { ['me', 'post-feed'].forEach((id) => document.querySelectorAll(`#stack > .screen[data-page="${id}"]`).forEach((r) => { const u = own() || 'assets/member/profile-hero.jpg'; P.setAmb(r, u); })); };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ubg]'); if (!b) return;
     const v = b.dataset.ubg;
@@ -32,12 +31,17 @@
   const start0 = P.start;
   P.start = function () {
     const r = start0.apply(this, arguments);
-    const pf = P.pages['post-feed'];
-    // me: no ambient override — the page renders its own hero image like cy-profile .pc-hero-bg
+    const me = P.pages.me, pf = P.pages['post-feed'];
+    if (me) { me.bg = () => own() || 'assets/member/profile-hero.jpg'; }
     if (pf) { pf.bg = () => own() || 'assets/member/profile-hero.jpg'; }
     return r;
   };
-  // owner 12-17 xcx parity: tapping your own avatar on 主页 goes straight to 编辑资料 (cy-profile onAvatarTap → goUserInfo); no background action sheet
+  // owner 12-12: no background button in the top bar — tapping your profile photo on 主页 offers it
+  document.addEventListener('click', (e) => {
+    const av = e.target.closest('.screen[data-page="me"] [data-push="profile-edit"]'); if (!av || !av.querySelector('img')) return;
+    e.stopPropagation(); e.preventDefault();
+    P.openActionSheet({ title: '主页', items: [{ t: '编辑资料', push: 'profile-edit' }, { t: '更换主页背景', sheet: 'userBg' }] });
+  }, true);
   // per-screen hooks: clubs follows the visible tab's top club; channel follows the selected server
   const firstImg = (el) => { if (!el) return ''; const n = [...el.querySelectorAll('[style*="background-image"], img')].find((x) => x.offsetParent !== null || x.closest('[data-pane-for]:not([hidden])')); if (!n) return ''; if (n.tagName === 'IMG') return n.getAttribute('src'); const m = (n.getAttribute('style') || '').match(/url\(['"]?([^'")]+)/); return m ? m[1] : ''; };
   const hookClubs = (root) => {
@@ -52,7 +56,6 @@
   new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
     if (n.nodeType !== 1 || !n.classList.contains('screen')) return;
     const id = n.dataset.page;
-    // clubs (发现) keeps the mini-program's plain #0A0A0B page — no blurred club background (owner 12-17 xcx parity)
-    if (id === 'channel') hookChannel(n); else if (id === 'post-feed') setTimeout(apply, 30);
+    if (id === 'clubs') hookClubs(n); else if (id === 'channel') hookChannel(n); else if (id === 'me' || id === 'post-feed') setTimeout(apply, 30);
   }))).observe(document.getElementById('stack'), { childList: true });
 })(window.Proto);

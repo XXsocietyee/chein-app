@@ -7,65 +7,8 @@
   const esc = P.esc;
   const A = ui.attrs;
   const S = M.store;
-  /* ============ xcx parity (12-17): shared look of the member pages rebuilt from the mini-program ============
-     Sizes are the mini-program's rpx / 2. cy-cell (icon 22 · body 14 · arrow-right 16 · hairline), cy-page-title
-     (29/800), cy-btn (44 high; primary #F8F8F8 / secondary #1C1C1E), cy-footer-bar (fixed, page bg, pill button),
-     cy-empty (glyph + 18/600 title), page bg #000. */
-  const XP_CSS = `
-  .screen[data-page="settings"],.screen[data-page="user-profile"],.screen[data-page="profile-edit"],.screen[data-page="crop"],.screen[data-page="address-list"],.screen[data-page="legal"],.screen[data-page="privacy"]{background:#000!important}
-  .screen[data-page="settings"]>.amb,.screen[data-page="user-profile"]>.amb,.screen[data-page="profile-edit"]>.amb,.screen[data-page="crop"]>.amb,.screen[data-page="address-list"]>.amb,.screen[data-page="legal"]>.amb,.screen[data-page="privacy"]>.amb{display:none}
-  .xp-body{min-height:calc(100% - 202px)}
-  .xp-lt{font:800 29px/1.22 var(--sysd)!important;margin:12px 16px 8px!important;letter-spacing:0!important}
-  .xp-menu{display:flex;flex-direction:column;gap:8px}
-  .xp-cell{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .xp-cell:active{background:rgba(255,255,255,.06)}
-  .xp-cell::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:1px;background:rgba(255,255,255,.08)}
-  .xp-cell .ic{width:22px;height:22px;flex:0 0 auto;filter:brightness(0) invert(1)}
-  .xp-cell .bd{flex:1;min-width:0}
-  .xp-cell .tt{font-size:14px;line-height:1.3;color:#F8F8F8}
-  .xp-cell .ds{margin-top:4px;font-size:12px;line-height:1.3;color:#A8A8A8}
-  .xp-cell .ar{flex:0 0 auto;width:16px;height:16px;margin-right:2px;color:#A8A8A8}
-  .xp-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;padding:8px 20px;border:0;border-radius:12px;font:700 14px/1.6 var(--sys);cursor:pointer;transition:transform .18s var(--spring),opacity .2s}
-  .xp-btn:active{transform:scale(.97)}
-  .xp-btn.pri{background:#F8F8F8;color:#0A0A0A}
-  .xp-btn.alt{background:#1C1C1E;color:#F8F8F8;font-weight:600}
-  .xp-btn.pill{border-radius:999px}
-  .xp-btn.sm{width:auto;padding:0 16px;font-size:12px}
-  .xp-btn:disabled,.xp-btn.dis{background:rgba(255,255,255,.04);color:#9E9E9E;cursor:default;transform:none}
-  .xp-btn.busy{opacity:.72;pointer-events:none}
-  .xp-foot{position:sticky;bottom:0;z-index:15;padding:12px 16px 46px;background:#000}
-  .xp-foot .xp-btn{border-radius:999px}
-  .xp-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
-  .xp-empty .gl{width:120px;height:90px;display:grid;place-items:center;color:#C7C7C7;margin-bottom:12px}
-  .xp-empty .spin{width:24px;height:24px;margin-bottom:12px;border:2px solid #C7C7C7;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
-  .xp-empty b{font:600 18px/1.3 var(--sys);color:#F8F8F8}
-  .xp-empty p{margin:8px 0 0;font-size:14px;line-height:1.6;color:#C7C7C7}
-  .xp-empty .ecta{margin-top:12px;padding:0 16px;height:44px;border-radius:999px;border:0;background:#F8F8F8;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
-  .xp-empty.sm b{font-size:14px}
-  .xp-refresh{display:flex;justify-content:center;margin:0 16px 16px}
-  .xp-refresh span{padding:4px 12px;border-radius:999px;background:#1C1C1E;color:#C7C7C7;font-size:12px;white-space:nowrap}
-  .xp-ierr{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:rgba(229,72,77,.12);color:#F8F8F8;font-size:14px;line-height:1.4}
-  .xp-ierr .tx{flex:1;min-width:0}.xp-ierr .tx span{display:block;margin-top:2px;font-size:12px;color:#C7C7C7}
-  .xp-ierr button{flex:0 0 auto;background:none;border:0;color:#F8F8F8;font:600 14px var(--sys);text-decoration:underline;cursor:pointer;padding:0}
-  @media (prefers-reduced-motion:reduce){.xp-empty .spin{animation:none}}
-  `;
-  if (!document.getElementById('xp-member-css')) { const st = document.createElement('style'); st.id = 'xp-member-css'; st.textContent = XP_CSS; document.head.appendChild(st); }
-  const XA = 'assets/xcx/member/';
-  // the sample avatar stands in for the mini-program's default /images/d_profile.png
-  M.xpAvatar = () => (S.profile.avatar === 'assets/avatar.jpg' ? XA + 'd_profile.png' : S.profile.avatar);
-  M.xpArrow = '<svg class="ar" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12H19M13 18L19 12L13 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  M.xpChev = (cls) => `<svg class="${cls || 'cv'}" viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  // cy-cell: icon (mono-tinted svg from the mini-program), title, optional description, arrow-right, hairline
-  M.xpCell = (o) => `<div class="xp-cell" role="button" tabindex="0" aria-label="${esc(o.title)}${o.desc ? '，' + esc(o.desc) : ''}"${A(o.on)}>${o.icon ? `<img class="ic" src="${XA + o.icon}" alt="">` : ''}<div class="bd"><div class="tt">${esc(o.title)}</div>${o.desc ? `<div class="ds">${esc(o.desc)}</div>` : ''}</div>${o.arrow === false ? '' : M.xpArrow}</div>`;
-  // cy-empty (glyph | loading spinner) + title + sub + cta
-  const GLYPH = {
-    info: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg>',
-    wifi: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r=".8" fill="currentColor"/></svg>',
-    lock: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
-  };
-  M.xpEmpty = (o) => `<div class="xp-empty${o.sm ? ' sm' : ''}" role="status">${o.loading ? '<span class="spin" aria-hidden="true"></span>' : o.glyph ? `<span class="gl" aria-hidden="true">${GLYPH[o.glyph] || ''}</span>` : ''}<b>${esc(o.title)}</b>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}${o.cta ? `<button class="ecta"${A(o.on)}>${esc(o.cta)}</button>` : ''}</div>`;
-  // cy-inline-error: title + sub + optional action
-  M.xpErr = (title, sub, action, on) => `<div class="xp-ierr" role="alert"><div class="tx">${esc(title)}${sub ? `<span>${esc(sub)}</span>` : ''}</div>${action ? `<button${A(on)}>${esc(action)}</button>` : ''}</div>`;
+  // AUDIT-5 P1-21: mirrored bottom scroll-edge band (blur + fade) behind the sticky 保存, so rows never read through the pill
+  if (!document.getElementById('acct-edge-css')) { const st = document.createElement('style'); st.id = 'acct-edge-css'; st.textContent = '.screen[data-page="profile-edit"] .cta::before{content:"";position:absolute;left:0;right:0;top:-28px;bottom:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(10,10,11,0),rgba(10,10,11,.88) 55%);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}'; document.head.appendChild(st); }
 
   /* ============ G5 audit · three-step danger confirm (utils/danger-actions.js + components/cy/danger-confirm) ============
      1 confirm card: question title, optional line, consequence list, 取消 / red confirm pill;
@@ -110,153 +53,71 @@
     }, 900);
   };
 
-  /* ============ profile-edit · /pages/gerenziliao/gerenziliao ============
-     xcx parity: gerenziliao.wxml — overlay nav (back only), blurred hero + centred 104px avatar with the edit dot under it,
-     name, 「更换背景」 pill; three rv-groups (昵称 · 个人介绍 | 手机号 | 探索作品 · 联系二维码 · 路线偏好); save state
-     (cy-progress-status / cy-inline-error); cy-footer-bar 保存 (disabled until a nickname exists). Sheets: 个人介绍,
-     探索作品, 联系二维码, 昵称 (cy-field + check / suggestions), 路线偏好 (cy-category-sheet). */
-  if (!document.getElementById('xp-pe-css')) {
-    const st = document.createElement('style'); st.id = 'xp-pe-css';
-    st.textContent = `
-    .xp-rvbg{position:absolute;left:0;right:0;top:0;height:320px;overflow:hidden;z-index:0;pointer-events:none}
-    .xp-rvbg img{width:110%;height:110%;margin:-5%;object-fit:cover;filter:blur(20px);transform:scale(1.06)}
-    .xp-rvbg i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,.45) 55%,#000 100%)}
-    .xp-rvhead{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding-top:0}
-    .xp-rvava{position:relative;width:104px;height:104px;border-radius:50%;border:0;padding:0;background:none;cursor:pointer}
-    .xp-rvava img{width:104px;height:104px;border-radius:50%;object-fit:cover;display:block;background:#F5D9A8}
-    .xp-rvava .ring{position:absolute;inset:-5px;border-radius:50%;border:3px solid #F8F8F8;opacity:0;transition:opacity .2s}
-    .xp-rvava.up .ring{opacity:.9;border-right-color:transparent;animation:spin 1s linear infinite}
-    .xp-rvedit{margin-top:-22px;z-index:2;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;cursor:pointer}
-    .xp-rvedit span{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#F8F8F8;color:#0A0A0A;border:2px solid #000;box-sizing:border-box}
-    .xp-rvname{margin-top:12px;font:700 18px var(--sysd);color:#F8F8F8}
-    .xp-rvreview{margin-top:8px;padding:0 16px;text-align:center;font-size:12px;color:#E5484D}
-    .xp-rvbgbtn{margin-top:4px;min-height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;cursor:pointer;padding:0}
-    .xp-rvbgbtn span{height:28px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:6px;font-size:11px;color:#fff;background:rgba(0,0,0,.38)}
-    .xp-rvgroup{position:relative;z-index:1;margin:16px 16px 0;border-radius:16px;background:#0A0A0B;overflow:hidden}
-    .xp-rvrow{position:relative;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 12px 0 16px;box-sizing:border-box;cursor:pointer;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}
-    .xp-rvrow:active{background:rgba(255,255,255,.05)}
-    .xp-rvrow+.xp-rvrow::before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:rgba(255,255,255,.16)}
-    .xp-rvrow .k{flex:none;font-size:14px;color:#F8F8F8}
-    .xp-rvrow .v{flex:1;min-width:0;text-align:right;font-size:14px;color:#C7C7C7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .xp-rvrow .v.empty{color:#A8A8A8}
-    .xp-rvrow .cv{flex:none;color:#A8A8A8}
-    .xp-rvrow.stk{flex-direction:column;align-items:stretch;gap:4px;padding-top:12px;padding-bottom:12px}
-    .xp-rvrow .line{display:flex;align-items:center;justify-content:space-between}
-    .xp-rvrow .intro{font-size:12px;line-height:1.6;color:#C7C7C7;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-    .xp-rvthumbs{flex:1;display:flex;justify-content:flex-end;gap:6px}.xp-rvthumbs img{width:32px;height:32px;border-radius:8px;object-fit:cover}
-    .xp-rvchips{flex:1;min-width:0;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
-    .xp-rvchips span{padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.04);font-size:11px;color:#C7C7C7}
-    .xp-pesave{position:relative;z-index:1;margin:16px 16px 16px}
-    .xp-prog{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#1C1C1E;font-size:14px;color:#F8F8F8}
-    .xp-prog .tx span{display:block;font-size:12px;color:#C7C7C7;margin-top:2px}
-    .xp-prog .sp{width:16px;height:16px;border:2px solid #C7C7C7;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;flex:none}
-    .xp-prog .ok{width:18px;height:18px;border-radius:50%;background:#22C55E;color:#000;display:grid;place-items:center;flex:none}
-    .xp-ta{display:block;width:100%;height:180px;box-sizing:border-box;margin-top:10px;padding:10px;border:0;border-radius:12px;background:#1C1C1E;color:#F8F8F8;font:14px/1.6 var(--sys);resize:none;outline:none}
-    .xp-ta.filled,.xp-in.filled{background:#3B3B3D}
-    .xp-count{display:block;text-align:right;margin-top:6px;font-size:11px;color:#A8A8A8;font-variant-numeric:tabular-nums}
-    .xp-in{display:block;width:100%;height:48px;box-sizing:border-box;margin-top:10px;padding:0 14px;border:0;border-radius:12px;background:#1C1C1E;color:#F8F8F8;font:14px var(--sys);outline:none}
-    .xp-in.err{box-shadow:inset 0 0 0 1px #E5484D}
-    .xp-help{margin:6px 2px 0;font-size:12px;color:#A8A8A8}.xp-help.err{color:#E5484D}.xp-help.ok{color:#22C55E}
-    .xp-nlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border:0;background:none;color:#F8F8F8;font:14px var(--sys);cursor:pointer;padding:0}
-    .xp-nsug{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-    .xp-nsug .hd{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#C7C7C7}
-    .xp-nsug .hd .xp-nlink{font-size:12px;margin:-12px 0}
-    .xp-nchips{display:flex;flex-wrap:wrap;gap:8px}.xp-nchips button{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#1C1C1E;color:#F8F8F8;font:14px var(--sys);cursor:pointer}
-    .xp-pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
-    .xp-pgrid.one{grid-template-columns:minmax(0,1fr);width:50%;margin-left:auto;margin-right:auto}
-    .xp-ptile{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden}
-    .xp-ptile img.p{width:100%;height:100%;object-fit:cover;display:block}
-    .xp-ptile .xb{position:absolute;right:6px;top:6px;width:20px;height:20px;border:0;padding:0;background:none;cursor:pointer}
-    .xp-ptile .xb img{width:20px;height:20px}
-    .xp-padd{aspect-ratio:1;border-radius:16px;border:1px dashed rgba(255,255,255,.16);background:#0A0A0B;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#F8F8F8;font:500 14px var(--sys);cursor:pointer}
-    .xp-padd img{width:30px;height:30px}
-    .xp-cats{display:flex;flex-wrap:wrap;gap:8px;padding:4px 16px 0}
-    .xp-cats button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:none;color:#C7C7C7;font:14px var(--sys);cursor:pointer}
-    .xp-cats button.on{background:#F8F8F8;color:#0A0A0A;border-color:#F8F8F8}
-    .xp-sheetfoot{padding:16px 16px 0}
-    `;
-    document.head.appendChild(st);
-  }
+  /* ============ profile-edit · /pages/gerenziliao/gerenziliao ============ */
   const TAKEN = ['城瘾玩家', '探索者', '城市漫游者', 'admin'];
   const suggest = (base) => { const b = (base || '城瘾玩家').slice(0, 8); return [b + '_沪', b + '2026', '夜行' + b, b + '·漫游'].sort(() => Math.random() - 0.5).slice(0, 3); };
-  // the nickname row reads 「未填写」 until the player saves one (the header falls back to 城瘾玩家, as in the shot)
-  const nickOf = () => (S.profile.nickSet ? S.profile.name : '');
-  const editIc = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
-  const imgIc = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>';
   P.page({
     id: 'profile-edit', title: '个人资料', area: '我的', route: '/pages/gerenziliao/gerenziliao',
-    // gerenziliao.js: loading → load error (data / network) → ready (+ refreshing); save: saving → saved / save error
-    // (retryable network vs refused nickname); avatar upload ring + rejected review line; nickname check states.
-    states: ['normal', 'editing', 'filled', 'loading', 'error', 'offline', 'refreshing', 'avatar-uploading', 'avatar-rejected', 'submitting', 'success', 'failed', 'save-taken', 'nick-checking', 'nick-error', 'signed-out'],
-    refs: { normal: 'A52-gerenziliao-default', editing: 'A53-gerenziliao-editing' },
-    nav: { title: '', clear: true },
-    large: false,
+    bg: () => S.profile.hero || 'assets/member/profile-hero.jpg',
+    states: ['normal', 'editing', 'empty', 'loading', 'error', 'offline', 'refreshing', 'submitting', 'success', 'failed', 'save-taken', 'avatar-rejected', 'nick-checking', 'nick-error', 'signed-out'],
+    refs: { normal: 'A52-gerenziliao-default', editing: 'A53-gerenziliao-editing', empty: 'A52-gerenziliao-default' },
+    nav: { title: '', clear: true, right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '预览我的公开主页', push: 'user-profile', params: { self: 1 } }, { t: '参与人信息', push: 'address-list' }, { t: '复制我的城瘾号', toast: '已复制城瘾号 CY208816' }] } } }] },
     sheets: {
-      intro: () => `<h4>个人介绍</h4><div class="pad"><textarea class="xp-ta${S.profile.intro ? ' filled' : ''}" id="m-intro" maxlength="140" placeholder="介绍一下你自己" data-mcount="m-intro-c" data-minput="taFill">${esc(S.profile.intro)}</textarea><span class="xp-count" id="m-intro-c">${S.profile.intro.length}/140</span></div><div class="xp-sheetfoot"><button class="xp-btn pri pill" data-mact="saveIntro">完成</button></div>`,
-      name: () => `<h4>昵称</h4><div class="pad"><input class="xp-in${nickOf() ? ' filled' : ''}" id="m-name" maxlength="24" value="${esc(nickOf())}" placeholder="请输入昵称" data-minput="nick" autocomplete="off"><div class="xp-help" id="m-name-h"></div><div id="m-name-s"></div></div><div class="xp-sheetfoot"><button class="xp-btn pri pill" id="m-name-ok" data-mact="saveName">完成</button></div>`,
-      pics: () => `<h4>探索作品</h4><div class="pad"><div class="xp-pgrid" id="m-pics">${picTiles()}</div></div><div class="xp-sheetfoot"><button class="xp-btn pri pill" data-mact="savePics">完成</button></div>`,
-      wechat: () => `<h4>联系二维码</h4><div class="pad"><div class="xp-pgrid one" id="m-wx">${wxTile()}</div></div><div class="xp-sheetfoot"><button class="xp-btn pri pill" data-close data-mact="saveWx">完成</button></div>`,
-      // cy-category-sheet type=1 (路线偏好): pick tags, 确定
-      prefs: () => `<h4>路线偏好</h4><div class="xp-cats" id="m-prefs">${M.prefOptions.map((t) => `<button class="${S.profile.prefs.includes(t) ? 'on' : ''}" data-mact="pref" data-v="${esc(t)}" aria-pressed="${S.profile.prefs.includes(t)}">${esc(t)}</button>`).join('')}</div><div class="xp-sheetfoot"><button class="xp-btn pri pill" data-mact="savePrefs">确定</button></div>`,
+      intro: () => `<h4>个人介绍</h4><div class="pad"><textarea class="member-ta" id="m-intro" maxlength="140" placeholder="介绍一下你自己" data-mcount="m-intro-c">${esc(S.profile.intro)}</textarea><div class="member-count" id="m-intro-c">${S.profile.intro.length}/140</div><div style="height:12px"></div><button class="btn primary" data-mact="saveIntro">完成</button></div>`,
+      name: () => `<h4>昵称</h4><div class="pad"><input class="member-in" id="m-name" maxlength="24" value="${esc(S.profile.name)}" placeholder="请输入昵称" data-minput="nick" autocomplete="off"><div class="member-hint" id="m-name-h">2–24 个字，可用中英文、数字</div><div id="m-name-s"></div><div style="height:14px"></div><button class="btn primary" id="m-name-ok" data-mact="saveName">完成</button></div>`,
+      pics: () => `<h4>探索作品</h4><div class="pad"><div class="member-grid3" id="m-pics">${picTiles()}</div><div class="tiny faint" style="margin:10px 2px">最多 9 张，点 × 删除</div><button class="btn primary" data-mact="savePics">完成</button></div>`,
+      wechat: () => `<h4>联系二维码</h4><div class="pad"><div class="member-grid3" id="m-wx">${wxTile()}</div><div class="tiny faint" style="margin:10px 2px">仅互相关注的玩家可以看到</div><button class="btn primary" data-close data-toast="联系二维码已更新">完成</button></div>`,
+      prefs: () => `<h4>路线偏好</h4><div class="member-chipsel" id="m-prefs">${M.prefOptions.map((t) => `<button class="${S.profile.prefs.includes(t) ? 'on' : ''}" data-mact="pref" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="pad" style="margin-top:16px"><div class="tiny faint" style="margin:0 2px 10px">最多选 3 个，会用于推荐主题</div><button class="btn primary" data-mact="savePrefs">完成</button></div>`,
     },
     render: ({ state }) => {
-      if (state === 'signed-out') return M.xpEmpty({ glyph: 'lock', title: '登录后查看', sub: '登录后编辑头像、昵称和路线偏好', cta: '登录', on: { push: 'login' } });
-      if (state === 'loading') return `<div style="padding:12px 16px 48px">${ui.skeleton('list')}<div class="tiny faint" style="text-align:center;margin-top:12px">正在读取个人资料</div></div>`;
-      if (state === 'error') return M.xpEmpty({ glyph: 'info', title: '资料暂时不可用', sub: '请稍后重新加载', cta: '重新加载', on: { state: 'normal' } });
-      if (state === 'offline') return M.xpEmpty({ glyph: 'wifi', title: '网络没连上', sub: '检查网络连接后重试', cta: '重新加载', on: { state: 'normal' } });
-      const filled = state === 'filled';
-      const p = filled ? { name: '夜行城瘾玩家', intro: '喜欢胶片和老街，周末常在苏州河边走。', phone: '13800008001', pics: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/city-camera.jpg'], wechat: 'assets/member/logo.webp', prefs: ['城市探索', '摄影'] } : Object.assign({}, S.profile, { name: nickOf() });
-      const uploading = state === 'avatar-uploading' || S.profile.uploading;
-      const canSave = !!p.name && !uploading;
-      const review = state === 'avatar-rejected' ? '头像未通过图片安全复核，正在撤下，请换一张' : '';
-      const emptyV = '<span class="v empty">未填写</span>';
-      const chev = M.xpChev('cv');
-      const avaSheet = esc(JSON.stringify({ items: [{ t: '用微信头像', mact: 'wxAvatar' }, { t: '从相册选择', push: 'crop', params: { round: 1, from: 'avatar' } }, { t: '拍照', push: 'crop', params: { round: 1, from: 'avatar' } }] }));
-      const saveState = state === 'submitting' ? `<div class="xp-prog" role="status"><span class="sp"></span><div class="tx">正在保存资料<span>请勿离开本页</span></div></div>`
-        : state === 'success' ? `<div class="xp-prog" role="status"><span class="ok">${I('check', 12)}</span><div class="tx">资料已保存<span>请勿离开本页</span></div></div>`
-        : state === 'failed' ? M.xpErr('资料没有保存', '网络没连上，请检查后重试', '重试保存', { mact: 'saveProfile' })
-        : state === 'save-taken' ? M.xpErr('资料没有保存', '昵称已被占用，请换一个') : '';
-      return `<div class="xp-body"><div class="xp-rvbg" aria-hidden="true"><img src="${p.hero || S.profile.hero}" alt=""><i></i></div>
-        ${state === 'refreshing' ? '<div class="xp-refresh" style="position:relative;z-index:2"><span role="status">正在确认个人资料…</span></div>' : ''}
-        <div class="xp-rvhead">
-          <button class="xp-rvava${uploading ? ' up' : ''}" aria-label="修改头像" data-asheet='${avaSheet}'><img src="${M.xpAvatar()}" alt=""><span class="ring" aria-hidden="true"></span></button>
-          <button class="xp-rvedit" aria-label="修改头像" data-asheet='${avaSheet}'><span>${editIc}</span></button>
-          <div class="xp-rvname">${esc(p.name || '城瘾玩家')}</div>
-          ${review ? `<div class="xp-rvreview" role="status">${review}</div>` : ''}
-          <button class="xp-rvbgbtn" aria-label="更换背景" data-asheet='${esc(JSON.stringify({ items: [{ t: '从相册选择', push: 'crop', params: { from: 'hero' } }, { t: '拍照', push: 'crop', params: { from: 'hero' } }] }))}'><span>${imgIc}更换背景</span></button>
+      if (state === 'signed-out') return `<div style="height:20px"></div>${ui.signedOut({ detail: '登录后编辑头像、昵称和路线偏好' })}`;
+      if (state === 'loading') return `<div class="pad gap12" style="margin-top:10px"><div class="sk" style="width:111px;height:111px;border-radius:50%;align-self:center"></div>${'<div class="sk" style="height:52px"></div>'.repeat(5)}<div class="tiny faint" style="text-align:center">正在读取个人资料</div></div>`;
+      if (state === 'error') return ui.error({ title: '资料暂时不可用', detail: '请稍后重新加载', label: '重新加载' });
+      if (state === 'offline') return ui.error({ icon: 'wifioff', title: '网络没连上', detail: '检查网络连接后重试', label: '重新加载' });
+      const p = state === 'empty' ? { name: '', intro: '', phone: '', pics: [], wechat: '', prefs: [], avatar: M.img('avatar-default.webp'), hero: S.profile.hero } : S.profile;
+      const rv = (v, emptyText) => v ? `<span class="member-rv">${esc(v)}</span>` : `<span class="member-rv empty">${emptyText || '未填写'}</span>`;
+      const save = state === 'submitting' ? `<div class="banner info" style="margin-top:14px"><span class="member-spin" style="width:16px;height:16px;border-width:2px"></span>正在保存资料 · 请勿离开本页</div>`
+        : state === 'success' ? `<div class="banner info member-celebrate-card" style="margin-top:14px;background:rgba(48,209,88,.14);color:#5BE584">${I('check', 16)}资料已保存</div>`
+        : state === 'failed' ? `<div class="banner err" style="margin-top:14px">${I('warn', 16)}<span>资料没有保存<br><span class="tiny" style="opacity:.8">网络没连上，请检查后重试</span></span> <button class="link" data-state="submitting" data-mact="retrySave" style="margin-left:auto">重试保存</button></div>`
+        // gerenziliao.js saveInfo: a nickname refused at save time is not retryable — the player has to pick another one
+        : state === 'save-taken' ? `<div class="banner err" style="margin-top:14px">${I('warn', 16)}<span>资料没有保存<br><span class="tiny" style="opacity:.8">昵称已被占用，请换一个</span></span> <button class="link" data-sheet="name" style="margin-left:auto">改昵称</button></div>` : '';
+      const refreshing = state === 'refreshing' ? '<div class="banner info" style="position:relative;z-index:2;margin:0 16px 8px" role="status">正在确认个人资料…</div>' : '';
+      const review = state === 'avatar-rejected' ? '头像未通过图片安全复核，正在撤下，请换一张' : S.profile.avatarReview ? '头像已更新，图片安全复核中；未通过会被撤下' : '';
+      return `${refreshing}<div class="member-hero"><img class="bg" src="${p.hero}" alt=""></div>
+        <div class="member-head">
+          <div class="member-ava${S.profile.uploading ? ' uploading' : ''}" role="button" tabindex="0" aria-label="修改头像" data-asheet='${esc(JSON.stringify({ title: '修改头像', items: [{ t: '拍照', push: 'crop', params: { round: 1, from: 'avatar' } }, { t: '从相册选择', push: 'crop', params: { round: 1, from: 'avatar' } }, { t: '使用微信头像', mact: 'wxAvatar' }] }))}'><img src="${p.avatar}" alt=""><span class="dot">${I('pencil', 13)}</span></div>
+          <div class="member-name" data-hero-title>${esc(p.name || '城瘾玩家')}</div>
+          ${review ? `<div class="member-review"${state === 'avatar-rejected' ? ' style="color:#FF8A80"' : ''}>${review}</div>` : ''}
+          <button class="member-bgbtn" data-asheet='${esc(JSON.stringify({ title: '更换背景', items: [{ t: '从相册选择', push: 'crop', params: { from: 'hero' } }, { t: '恢复默认背景', toast: '已恢复默认背景' }] }))}'>${I('m-image', 14)}更换背景</button>
         </div>
-        <div class="xp-rvgroup">
-          <div class="xp-rvrow" role="button" aria-label="编辑昵称" data-sheet="name"><span class="k">昵称</span>${p.name ? `<span class="v">${esc(p.name)}</span>` : emptyV}${chev}</div>
-          ${p.intro ? `<div class="xp-rvrow stk" role="button" aria-label="编辑个人介绍" data-sheet="intro"><div class="line"><span class="k">个人介绍</span>${chev}</div><span class="intro">${esc(p.intro)}</span></div>` : `<div class="xp-rvrow" role="button" aria-label="编辑个人介绍" data-sheet="intro"><span class="k">个人介绍</span>${emptyV}${chev}</div>`}
+        <div class="group">${M.rcell({ title: '昵称', right: rv(p.name), on: { sheet: 'name' } })}${M.rcell({ title: '个人介绍', right: p.intro ? '' : rv(''), below: p.intro ? `<span class="member-intro">${esc(p.intro)}</span>` : '', on: { sheet: 'intro' } })}</div>
+        <div style="height:14px"></div>
+        <div class="group">${M.rcell({ title: '手机号', right: rv(p.phone ? p.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '', '未绑定'), on: { asheet: { title: '手机号', items: p.phone ? [{ t: '更换手机号', push: 'login' }, { t: '解除绑定', destructive: true, dialog: { title: '解除绑定手机号？', msg: '解绑后将无法通过短信验证注销账号', danger: true, ok: '解除绑定', then: { mact: 'unbindPhone', toast: '已解除绑定' } } }] : [{ t: '使用微信绑定的手机号', mact: 'bindPhone' }, { t: '输入其他手机号', push: 'login' }] } } })}</div>
+        <div style="height:14px"></div>
+        <div class="group">
+          ${M.rcell({ title: '探索作品', right: p.pics.length ? `<span class="member-thumbs">${p.pics.slice(0, 3).map((s) => `<img src="${s}" alt="">`).join('')}</span>` : rv(''), on: { sheet: 'pics' } })}
+          ${M.rcell({ title: '联系二维码', right: p.wechat ? `<span class="member-thumbs"><img src="${p.wechat}" alt=""></span>` : rv(''), on: { sheet: 'wechat' } })}
+          ${M.rcell({ title: '路线偏好', right: p.prefs.length ? `<span class="member-pchips">${p.prefs.map((t) => `<span>${esc(t)}</span>`).join('')}</span>` : rv(''), on: { sheet: 'prefs' } })}
         </div>
-        <div class="xp-rvgroup">
-          <button class="xp-rvrow" aria-label="${p.phone ? '更换手机号' : '绑定手机号'}" data-mact="bindPhone"><span class="k">手机号</span>${p.phone ? `<span class="v">${p.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2')}</span>` : '<span class="v empty">未绑定</span>'}<span class="cv" style="display:flex">${editIc.replace(/13/g, '16')}</span></button>
-        </div>
-        <div class="xp-rvgroup">
-          <div class="xp-rvrow" role="button" aria-label="编辑探索作品" data-sheet="pics"><span class="k">探索作品</span>${p.pics.length ? `<span class="xp-rvthumbs">${p.pics.slice(0, 3).map((s) => `<img src="${s}" alt="">`).join('')}</span>` : emptyV}${chev}</div>
-          <div class="xp-rvrow" role="button" aria-label="编辑联系二维码" data-sheet="wechat"><span class="k">联系二维码</span>${p.wechat ? `<span class="xp-rvthumbs"><img src="${p.wechat}" alt=""></span>` : emptyV}${chev}</div>
-          <div class="xp-rvrow" role="button" aria-label="编辑路线偏好" data-sheet="prefs"><span class="k">路线偏好</span>${p.prefs.length ? `<span class="xp-rvchips">${p.prefs.map((t) => `<span>${esc(t)}</span>`).join('')}</span>` : emptyV}${chev}</div>
-        </div>
-        <div class="xp-pesave">${saveState}</div></div>
-        <div class="xp-foot"><button class="xp-btn pri${state === 'submitting' ? ' busy' : ''}" data-mact="saveProfile" aria-label="${state === 'submitting' ? '正在保存个人资料' : '保存个人资料'}"${canSave && !['submitting', 'success'].includes(state) ? '' : ' disabled'}>${state === 'submitting' ? '保存中…' : '保存'}</button></div>`;
+        <div class="pad">${save}</div>
+        <div style="height:90px"></div>
+        <div class="cta"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-mact="saveProfile"${state === 'submitting' ? ' disabled' : ''}>${state === 'submitting' ? '保存中…' : '保存'}</button></div>`;
     },
     bind: (root, { state }) => {
-      const open = (n, fn) => setTimeout(() => { if (root.isConnected && !root.classList.contains('under')) { P.openSheet(n); if (fn) fn(); } }, 480);
-      if (state === 'editing') open('intro');
+      if (state === 'editing') setTimeout(() => { if (root.isConnected && !root.classList.contains('under')) P.openSheet('intro'); }, 480);
       if (state === 'refreshing') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1400);
-      if (state === 'avatar-uploading') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1600);
-      // saveInfo: a refused nickname opens the 昵称 sheet with the reason and suggestions
-      if (state === 'save-taken') open('name', () => { const i = document.getElementById('m-name'); if (i) { i.value = '城瘾玩家'; M.inp.nick(i); } });
-      if (state === 'nick-checking' || state === 'nick-error') open('name', () => {
-        const i = document.getElementById('m-name'); if (i) i.value = '夜行城瘾玩家';
+      // gerenziliao.js checkNickname: checking → available / taken / invalid / error (重新检查, or save anyway)
+      if (state === 'nick-checking' || state === 'nick-error') setTimeout(() => {
+        if (!root.isConnected || root.classList.contains('under')) return;
+        P.openSheet('name'); const i = document.getElementById('m-name'); if (i) i.value = '夜行城瘾玩家';
         if (state === 'nick-error') nickError(); else M.act.recheckNick();
-      });
+      }, 480);
     },
   });
-  function nickHint(cls, txt) { const h = document.getElementById('m-name-h'); if (h) { h.className = 'xp-help ' + cls; h.textContent = txt; } }
+  function nickHint(cls, txt) { const h = document.getElementById('m-name-h'); if (h) { h.className = 'member-hint ' + cls; h.textContent = txt; } }
   function nickError() {
     nickHint('', '暂时没查到昵称是否可用，可以重试或直接保存');
-    const s2 = document.getElementById('m-name-s'); if (s2) s2.innerHTML = '<div style="display:flex;justify-content:flex-end"><button class="xp-nlink" data-mact="recheckNick">重新检查</button></div>';
+    const s2 = document.getElementById('m-name-s'); if (s2) s2.innerHTML = '<div style="margin-top:10px"><button class="link small" data-mact="recheckNick">重新检查</button></div>';
   }
   M.act.recheckNick = () => {
     const s2 = document.getElementById('m-name-s'); if (s2) s2.innerHTML = '';
@@ -265,105 +126,67 @@
   };
   const picPool = ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/city-camera.jpg', 'assets/flavor-tour.jpg', 'assets/treasure-hunter.jpg', 'assets/midlife-day.jpg', 'assets/heat-escape.jpg', 'assets/home-bg.jpg', 'assets/club_apply_hero.jpg'];
   M.tmpPics = null;
-  const delBtn = (act, label, i) => `<button class="xb" data-mact="${act}"${i != null ? ` data-i="${i}"` : ''} aria-label="${label}"><img src="${XA}del.png" alt=""></button>`;
   function picTiles() {
     if (!M.tmpPics) M.tmpPics = S.profile.pics.slice();
-    return M.tmpPics.map((s, i) => `<div class="xp-ptile"><img class="p" src="${s}" alt="">${delBtn('delPic', '删除这张作品图', i)}</div>`).join('') + (M.tmpPics.length < 9 ? `<button class="xp-padd" data-mact="addPic"><img src="${XA}d_sctb.png" alt="">上传路线照片</button>` : '');
+    return M.tmpPics.map((s, i) => `<div class="member-tile"><img src="${s}" alt=""><button class="x" data-mact="delPic" data-i="${i}" aria-label="删除这张作品图">${I('xmark', 12)}</button></div>`).join('') + (M.tmpPics.length < 9 ? `<button class="member-tile add" data-mact="addPic">${I('plus', 22)}<span>上传路线照片</span></button>` : '');
   }
-  function wxTile() { return S.profile.wechat ? `<div class="xp-ptile"><img class="p" src="${S.profile.wechat}" alt="" style="object-fit:contain">${delBtn('delWx', '清除微信号')}</div>` : `<button class="xp-padd" data-mact="addWx"><img src="${XA}d_sctb.png" alt="">上传联系二维码</button>`; }
+  function wxTile() { return S.profile.wechat ? `<div class="member-tile"><img src="${S.profile.wechat}" alt=""><button class="x" data-mact="delWx" aria-label="清除联系二维码">${I('xmark', 12)}</button></div>` : `<button class="member-tile add" data-mact="addWx">${I('qr', 22)}<span>上传联系二维码</span></button>`; }
   Object.assign(M.act, {
-    saveIntro: () => { const v = document.getElementById('m-intro').value.trim(); S.profile.intro = v; P.closeOverlays(); M.rerender('normal'); },
+    saveIntro: () => { const v = document.getElementById('m-intro').value.trim(); S.profile.intro = v; P.closeOverlays(); M.rerender('normal'); P.toast(v ? '个人介绍已更新' : '已清空个人介绍'); },
     saveName: (el) => {
-      const i = document.getElementById('m-name'); const v = i.value.trim();
-      M.inp.nick(i); if (i.classList.contains('err')) return;
-      M.busy(el, 500, () => { S.profile.name = v; S.profile.nickSet = !!v; P.closeOverlays(); M.rerender('normal'); });
+      const v = document.getElementById('m-name').value.trim();
+      if (v.length < 2) { M.inp.nick(document.getElementById('m-name')); P.toast('昵称至少 2 个字'); return; }
+      if (TAKEN.includes(v) && v !== S.profile.name) { P.toast('这个昵称已被占用，换一个试试'); return; }
+      M.busy(el, 700, () => { S.profile.name = v; P.closeOverlays(); M.rerender('normal'); P.toast('昵称已更新'); });
     },
     pickNick: (el) => { const i = document.getElementById('m-name'); i.value = el.dataset.v; M.inp.nick(i); },
     moreNick: () => { const i = document.getElementById('m-name'); M.inp.nick(i, true); },
     delPic: (el) => { M.tmpPics.splice(+el.dataset.i, 1); document.getElementById('m-pics').innerHTML = picTiles(); },
-    addPic: () => { M.tmpPics.push(picPool[M.tmpPics.length % picPool.length]); document.getElementById('m-pics').innerHTML = picTiles(); },
-    savePics: () => { S.profile.pics = M.tmpPics.slice(); M.tmpPics = null; P.closeOverlays(); M.rerender('normal'); },
+    addPic: () => { M.tmpPics.push(picPool[M.tmpPics.length % picPool.length]); document.getElementById('m-pics').innerHTML = picTiles(); P.toast('已上传 1 张'); },
+    savePics: () => { S.profile.pics = M.tmpPics.slice(); M.tmpPics = null; P.closeOverlays(); M.rerender('normal'); P.toast('探索作品已更新'); },
     delWx: () => { S.profile.wechat = ''; document.getElementById('m-wx').innerHTML = wxTile(); },
-    addWx: () => { S.profile.wechat = 'assets/member/logo.webp'; document.getElementById('m-wx').innerHTML = wxTile(); },
-    saveWx: () => setTimeout(() => M.rerender('normal'), 320),
-    pref: (el) => { el.classList.toggle('on'); el.setAttribute('aria-pressed', String(el.classList.contains('on'))); },
-    savePrefs: () => { S.profile.prefs = [...document.querySelectorAll('#m-prefs button.on')].map((b) => b.dataset.v); P.closeOverlays(); M.rerender('normal'); },
-    // open-type="chooseAvatar": 用微信头像 / 相册 / 拍照 → crop → upload (ring) → review
-    wxAvatar: () => { P.closeOverlays(); S.profile.uploading = true; M.rerender('normal'); setTimeout(() => { S.profile.uploading = false; S.profile.avatar = M.img('memoji-2.webp'); M.rerender('normal'); }, 1300); },
-    // open-type="getPhoneNumber": WeChat's own phone-number authorisation sheet, then /api/getwxbindphone
-    bindPhone: () => P.openDialog({ title: '申请获取并验证你的手机号', msg: '城瘾 申请使用你微信绑定的手机号 138****8001', ok: '允许', cancel: '不允许', then: { mact: 'bindPhoneOk' } }),
-    bindPhoneOk: () => { S.profile.phone = '13800008001'; setTimeout(() => M.rerender(), 60); },
-    saveProfile: (el) => { if (el && el.disabled) return; P.nav.setState('submitting'); setTimeout(() => { if (M.curState() === 'submitting') { P.nav.setState('success'); P.toast('资料已保存'); } }, 1300); },
+    addWx: () => { S.profile.wechat = 'assets/member/logo.webp'; document.getElementById('m-wx').innerHTML = wxTile(); P.toast('已上传联系二维码'); M.rerender(); },
+    pref: (el) => { const on = el.classList.contains('on'); const n = document.querySelectorAll('#m-prefs button.on').length; if (!on && n >= 3) { P.toast('最多选 3 个'); return; } el.classList.toggle('on'); },
+    savePrefs: () => { S.profile.prefs = [...document.querySelectorAll('#m-prefs button.on')].map((b) => b.dataset.v); P.closeOverlays(); M.rerender('normal'); P.toast('路线偏好已更新'); },
+    wxAvatar: () => { S.profile.uploading = true; M.rerender(); setTimeout(() => { S.profile.uploading = false; S.profile.avatar = M.img('memoji-2.webp'); S.profile.avatarReview = true; M.rerender(); P.toast('头像已上传，审核中'); }, 1300); },
+    bindPhone: () => { S.profile.phone = '13800008001'; M.rerender(); P.toast('已绑定手机号'); },
+    unbindPhone: () => { S.profile.phone = ''; setTimeout(() => M.rerender(), 50); },
+    saveProfile: () => { P.nav.setState('submitting'); setTimeout(() => { if (M.curState() === 'submitting') P.nav.setState('success'); }, 1300); },
+    retrySave: () => { setTimeout(() => { if (M.curState() === 'submitting') P.nav.setState('success'); }, 1300); },
   });
-  M.inp.taFill = (el) => el.classList.toggle('filled', !!el.value);
   M.inp.nick = (el, more) => {
-    const v = el.value.trim(); const s = document.getElementById('m-name-s'); const ok = document.getElementById('m-name-ok');
-    if (!document.getElementById('m-name-h')) return;
-    el.classList.toggle('filled', !!el.value);
-    let cls = '', txt = '', sug = '';
-    if (!v) { cls = ''; txt = ''; }
-    else if (Array.from(v).length < 2) { cls = 'err'; txt = '昵称至少 2 个字'; }
-    else if (/[<>{}\\@!?]/.test(v)) { cls = 'err'; txt = '昵称只能用文字、数字和 _ # - . · 空格'; }
-    else if (TAKEN.includes(v) && v !== nickOf()) { cls = 'err'; txt = '这个昵称已被占用，换一个试试'; sug = suggest(v); }
-    else if (v !== nickOf()) { cls = 'ok'; txt = '这个昵称可以用'; }
+    const v = el.value.trim(); const h = document.getElementById('m-name-h'); const s = document.getElementById('m-name-s'); const ok = document.getElementById('m-name-ok');
+    if (!h) return;
+    let cls = '', txt = '2–24 个字，可用中英文、数字', sug = '';
+    if (v && v.length < 2) { cls = 'err'; txt = '昵称至少 2 个字'; }
+    else if (/[<>{}\\]/.test(v)) { cls = 'err'; txt = '昵称只能用文字、数字和 _ # - . · 空格'; }
+    else if (v && TAKEN.includes(v) && v !== S.profile.name) { cls = 'err'; txt = '这个昵称已被占用，换一个试试'; sug = suggest(v); }
+    else if (v && v !== S.profile.name) { cls = 'ok'; txt = '这个昵称可以用'; }
     if (more) sug = suggest(v);
-    nickHint(cls, txt); el.classList.toggle('err', cls === 'err');
-    s.innerHTML = sug ? `<div class="xp-nsug"><div class="hd"><span>可以用这些昵称</span><button class="xp-nlink" data-mact="moreNick" aria-label="换一批推荐昵称">换一批</button></div><div class="xp-nchips">${sug.map((t) => `<button data-mact="pickNick" data-v="${esc(t)}" aria-label="使用昵称 ${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : '';
-    if (ok) ok.disabled = false;
+    h.className = 'member-hint ' + cls; h.textContent = txt; el.classList.toggle('err', cls === 'err');
+    s.innerHTML = sug ? `<div class="between" style="margin-top:12px"><span class="small muted">可以用这些昵称</span><button class="link small" data-mact="moreNick">换一批</button></div><div class="member-sugg">${sug.map((t) => `<button data-mact="pickNick" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+    if (ok) ok.disabled = cls === 'err';
   };
 
-  /* ============ crop · /pages/crop/index ============
-     xcx parity: crop/index.wxml — centred title bar (裁剪, or 裁剪 i/n for a queue), stage (whole photo, frame with the
-     outside darkened, round for avatars / rule-of-thirds grid otherwise) and a 56px bottom bar of small pills
-     取消 · 还原 · 选取. No-source / read-error / waiting stages; export error inline (使用原图). */
-  if (!document.getElementById('xp-crop-css')) {
-    const st = document.createElement('style'); st.id = 'xp-crop-css';
-    st.textContent = `
-    .xp-crop{position:absolute;inset:0;display:flex;flex-direction:column;background:#000}
-    .xp-crop .nv{flex:none;background:#1C1C1E;padding-top:54px}
-    .xp-crop .nv b{display:flex;align-items:center;justify-content:center;height:44px;font:600 16px var(--sysd);color:#F8F8F8}
-    .xp-crop .stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;touch-action:none;cursor:grab}
-    .xp-crop .stage.empty{display:block;background:#1C1C1E;padding:32px 16px;cursor:default}
-    .xp-crop .stage.wait{display:flex;cursor:default}
-    .xp-crop .frame{position:relative;width:300px;height:300px;pointer-events:none}
-    .xp-crop .frame.wide{height:169px}
-    .xp-crop .frame img{position:absolute;left:50%;top:50%;width:440px;max-width:none;transform-origin:center;user-select:none;-webkit-user-drag:none}
-    .xp-crop .stage.settle img{transition:transform .3s var(--spring)}
-    .xp-crop .mask{position:absolute;inset:0;border:1px solid rgba(255,255,255,.72);box-shadow:0 0 0 2000px rgba(0,0,0,.6);z-index:1}
-    .xp-crop .frame.round .mask{border-radius:50%}
-    .xp-crop .grid{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,transparent calc(33.33% - 1px),rgba(255,255,255,.5) 33.33%,transparent calc(33.33% + 1px),transparent calc(66.66% - 1px),rgba(255,255,255,.5) 66.66%,transparent calc(66.66% + 1px)),linear-gradient(180deg,transparent calc(33.33% - 1px),rgba(255,255,255,.5) 33.33%,transparent calc(33.33% + 1px),transparent calc(66.66% - 1px),rgba(255,255,255,.5) 66.66%,transparent calc(66.66% + 1px))}
-    .xp-crop .xerr{position:absolute;left:16px;right:16px;bottom:16px;z-index:2}
-    .xp-crop .bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;height:56px;padding:0 16px 34px;box-sizing:content-box;background:#000;border-top:.5px solid rgba(255,255,255,.16)}
-    .xp-crop .bar.missing{justify-content:center}
-    .xp-crop .bar button{min-height:44px;display:flex;align-items:center;border:0;background:none;padding:0;cursor:pointer}
-    .xp-crop .bar button span{display:flex;align-items:center;height:32px;padding:0 16px;border-radius:999px;font:600 12px var(--sys);background:#0A0A0B;color:#F8F8F8}
-    .xp-crop .bar button.ok span,.xp-crop .bar.missing button span{background:#F8F8F8;color:#0A0A0A}
-    .xp-crop .bar.missing button{flex:1}.xp-crop .bar.missing button span{flex:1;justify-content:center}
-    .xp-crop .bar button.busy span{color:rgba(10,10,10,.4)}
-    .xp-crop .bar button:active{opacity:.78}
-    `;
-    document.head.appendChild(st);
-  }
+  /* ============ crop · /pages/crop/index ============ */
   P.page({
     id: 'crop', title: '裁剪', area: '我的', route: '/pages/crop/index',
-    // crop/index.js sourceState: missing | error | waiting | ready; ready + busy (导出中) / exportError; queue title 裁剪 i/n
     states: ['normal', 'queue', 'missing-param', 'loading', 'error', 'submitting', 'failed'],
     refs: { 'missing-param': 'A54-crop-nosource' },
     nav: false,
     render: ({ state, params }) => {
       const round = !!params.round;
-      const title = state === 'queue' ? '裁剪 2/3' : '裁剪';
+      // crop/index.js: several picked photos are cropped one by one and the title counts them (裁剪 2/3)
+      const title = state === 'queue' ? '裁剪 2/3' : params.from === 'hero' ? '裁剪背景' : '裁剪头像';
       if (state === 'queue') state = 'normal';
       const src = params.from === 'hero' ? 'assets/home-bg.jpg' : 'assets/avatar.jpg';
       let stage;
-      if (state === 'missing-param') stage = `<div class="stage empty">${M.xpEmpty({ glyph: 'info', title: '没有可裁剪的图片' })}</div>`;
-      else if (state === 'error') stage = `<div class="stage empty">${M.xpEmpty({ glyph: 'info', title: '图片没能打开', sub: '这张图片暂时无法读取，请重试', cta: '重试', on: { state: 'normal' } })}</div>`;
-      else if (state === 'loading') stage = `<div class="stage wait" aria-label="正在准备要裁剪的图片">${M.xpEmpty({ loading: true, title: '正在准备图片' })}</div>`;
-      else stage = `<div class="stage" data-crop><div class="frame${round ? ' round' : params.from === 'hero' ? ' wide' : ''}"><img src="${src}" alt="" draggable="false"><span class="mask"></span>${round ? '' : '<span class="grid"></span>'}</div>${state === 'failed' ? `<div class="xerr">${M.xpErr('裁剪没有完成', '裁剪结果没有生成，请重试或使用原图', '使用原图', { mact: 'cropDone', orig: '1' })}</div>` : ''}</div>`;
-      const ready = ['normal', 'submitting', 'failed'].includes(state);
-      const bar = state === 'missing-param' ? `<div class="bar missing"><button data-back aria-label="返回上一页"><span>返回上一页</span></button></div>`
-        : `<div class="bar"><button data-back aria-label="取消"><span>取消</span></button>${ready ? `<button data-mact="cropReset" aria-label="还原"><span>还原</span></button><button class="ok${state === 'submitting' ? ' busy' : ''}" data-mact="cropDone" aria-label="${state === 'submitting' ? '处理中' : state === 'failed' ? '重试裁剪' : '选取'}"><span>${state === 'submitting' ? '处理中' : state === 'failed' ? '重试裁剪' : '选取'}</span></button>` : state === 'error' ? `<button class="ok" data-mact="cropDone" data-orig="1" aria-label="使用未经裁剪的原图"><span>使用原图</span></button>` : ''}</div>`;
-      return `<div class="xp-crop"><div class="nv"><b>${title}</b></div>${stage}${bar}</div>`;
+      if (state === 'missing-param') stage = `<div class="stage">${ui.empty({ icon: 'm-image', title: '没有可裁剪的图片' })}</div>`;
+      else if (state === 'error') stage = `<div class="stage">${ui.error({ title: '图片没能打开', detail: '这张图片暂时无法读取，请重试或使用原图', label: '重试' })}</div>`;
+      else if (state === 'loading') stage = `<div class="stage"><div class="gap12" style="align-items:center"><span class="member-spin"></span><span class="muted">正在准备图片</span></div></div>`;
+      else stage = `<div class="stage" data-crop><img src="${src}" alt="待裁剪图片" draggable="false"><div class="frame${round ? ' round' : ''}">${round ? '' : '<i class="gv"></i><i class="gh"></i>'}</div>${state === 'failed' ? `<div style="position:absolute;left:16px;right:16px;bottom:56px;z-index:4" class="banner err">${I('warn', 16)}<span>裁剪没有完成<br><span class="tiny" style="opacity:.8">裁剪结果没有生成，请重试或使用原图</span></span> <button class="link" data-mact="cropDone" data-orig="1" style="margin-left:auto">使用原图</button></div>` : ''}<div class="zoom"><div class="stepper"><button data-mact="cropZoom" data-d="-1" aria-label="缩小">−</button><button data-mact="cropZoom" data-d="1" aria-label="放大">+</button></div></div></div>`;
+      const right = state === 'missing-param' ? '' : state === 'error' ? `<button class="ok" data-mact="cropDone" data-orig="1">使用原图</button>` : state === 'loading' ? '<span></span>' : `<button class="ok${state === 'submitting' ? ' busy' : ''}" data-mact="cropDone">${state === 'submitting' ? '处理中' : state === 'failed' ? '重试裁剪' : '选取'}</button>`;
+      return `<div class="member-crop"><div class="title">${title}</div>${stage}<div class="bar"><button data-back>${state === 'missing-param' ? '返回上一页' : '取消'}</button>${['normal', 'failed', 'submitting'].includes(state) ? '<button data-mact="cropReset">还原</button>' : ''}${right}</div></div>`;
     },
     bind: (root, { state }) => {
       const st = root.querySelector('[data-crop]'); if (!st) return;
@@ -374,125 +197,48 @@
       let drag = null;
       st.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; drag = { x: e.clientX - pose.x, y: e.clientY - pose.y }; st.classList.remove('settle'); st.setPointerCapture(e.pointerId); });
       st.addEventListener('pointermove', (e) => { if (!drag) return; pose.x = e.clientX - drag.x; pose.y = e.clientY - drag.y; apply(); });
-      const end = () => { if (!drag) return; drag = null; const lim = 70 * pose.s; st.classList.add('settle'); pose.x = Math.max(-lim, Math.min(lim, pose.x)); pose.y = Math.max(-lim, Math.min(lim, pose.y)); apply(); };
+      const end = () => { if (!drag) return; drag = null; const lim = 110 * pose.s; st.classList.add('settle'); pose.x = Math.max(-lim, Math.min(lim, pose.x)); pose.y = Math.max(-lim, Math.min(lim, pose.y)); apply(); };
       st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
       st.addEventListener('wheel', (e) => { e.preventDefault(); pose.s = Math.max(1, Math.min(3, pose.s - e.deltaY * 0.002)); apply(); }, { passive: false });
       if (state === 'submitting') setTimeout(() => { if (root.isConnected) M.act.cropDone(null, null, true); }, 1000);
     },
   });
   Object.assign(M.act, {
-    cropReset: () => { if (!M.crop) return; const st = document.querySelector('.screen:last-child [data-crop]'); if (st) st.classList.add('settle'); Object.assign(M.crop, { x: 0, y: 0, s: 1 }); M.cropApply(); },
+    cropZoom: (el) => { if (!M.crop) return; M.crop.s = Math.max(1, Math.min(3, M.crop.s + 0.25 * +el.dataset.d)); M.cropApply(); },
+    cropReset: () => { if (!M.crop) return; const st = document.querySelector('.screen:last-child [data-crop]'); if (st) st.classList.add('settle'); Object.assign(M.crop, { x: 0, y: 0, s: 1 }); M.cropApply(); P.toast('已还原'); },
     cropDone: (el, e, auto) => {
-      const finish = () => { const hero = !!document.querySelector('.screen:last-child .xp-crop .frame.wide'); P.nav.pop(); if (hero) { S.profile.hero = 'assets/home-bg.jpg'; } else { S.profile.avatar = M.img('memoji-1.webp'); } setTimeout(() => { M.rerender(); if (hero) P.toast('背景已更新'); }, 430); };
+      const finish = () => { const hero = location.hash.indexOf('crop') > -1 && (document.querySelector('.screen:last-child .member-crop .title') || {}).textContent === '裁剪背景'; P.nav.pop(); if (hero) { S.profile.hero = 'assets/home-bg.jpg'; } else { S.profile.avatar = 'assets/avatar.jpg'; S.profile.avatarReview = true; } setTimeout(() => { M.rerender(); P.toast(hero ? '背景已更新' : '头像已上传，审核中'); }, 430); };
       if (auto || (el && el.dataset.orig)) return finish();
       P.nav.setState('submitting');
     },
   });
 
-  /* ============ user-profile · /pages/userinfo/userinfo ============
-     xcx parity: userinfo.wxml → cy-profile viewer="other" (subpackageMember/components/cy/profile). Nav: back · 主页.
-     Fixed blurred cover (mer1.jpg) fading to black; id card (66px ringed avatar + dot, name, Lv line, 📍城市; 关注 | 粉丝);
-     actions 关注 (white) + ··· (member-more-menu: 分享主页 / 举报); cy-tabs fill 帖文 · 成就 · 关于.
-     Public 成就 = three tiles 发布内容 / 获赞 / 粉丝; 关于 = 个人介绍 card (+ 兴趣标签 / 探索作品 when present).
-     No 1v1 发消息 on another player's profile (removed in the mini-program for WeChat review). Missing userId →
-     cy-nav-bar + 个人主页 title + cy-empty missing-param 「返回」. */
-  if (!document.getElementById('xp-up-css')) {
-    const st = document.createElement('style'); st.id = 'xp-up-css';
-    st.textContent = `
-    .xp-pfbg{position:absolute;left:0;right:0;top:0;height:450px;overflow:hidden;z-index:0;pointer-events:none}
-    .xp-pfbg img{width:110%;height:110%;margin:-5%;object-fit:cover;filter:blur(5px);opacity:.92;transform:scale(1.02)}
-    .xp-pfbg i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,1,4,0) 0%,rgba(2,1,4,0) 56%,rgba(2,1,4,.10) 66%,rgba(2,1,4,.26) 75%,rgba(2,1,4,.46) 82%,rgba(2,1,4,.66) 88%,rgba(2,1,4,.84) 93%,rgba(2,1,4,.95) 97%,#000 100%)}
-    .xp-pf{position:relative;z-index:1;padding:0 16px 90px}
-    .xp-pf .idc{padding-top:4px;margin-bottom:16px}
-    .xp-pf .gm{display:flex;gap:12px;padding:10px 4px 14px;align-items:flex-start}
-    .xp-pf .avw{position:relative;flex:none}
-    .xp-pf .ring{width:66px;height:66px;border-radius:50%;padding:2px;box-sizing:border-box;background:linear-gradient(135deg,#F8F8F8,rgba(255,255,255,.16))}
-    .xp-pf .ring img{width:100%;height:100%;border-radius:50%;border:1.5px solid #000;box-sizing:border-box;display:block;object-fit:cover;background:#141416}
-    .xp-pf .dot{position:absolute;right:3px;bottom:3px;width:11px;height:11px;border-radius:50%;background:#F8F8F8;border:2px solid #000}
-    .xp-pf .mn{flex:1;min-width:0}
-    .xp-pf .nm{font:700 18px/1.2 var(--sysd);color:#F8F8F8}
-    .xp-pf .lv{margin-top:4px;font:600 12px var(--sys);color:#C7C7C7}
-    .xp-pf .meta{margin-top:5px;display:flex;gap:8px;font-size:11px;color:#F8F8F8}
-    .xp-pf .meta span{display:inline-flex;align-items:center;gap:4px}
-    .xp-pf .st{display:flex;align-items:center;padding:12px 0}
-    .xp-pf .st div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
-    .xp-pf .st b{font:700 18px var(--sysd);color:#F8F8F8;font-variant-numeric:tabular-nums}
-    .xp-pf .st span{font-size:11px;color:#F8F8F8}
-    .xp-pf .st i{width:0;height:26px;border-left:1px solid #A8A8A8;flex:none}
-    .xp-pf .acts{display:flex;gap:8px;margin:6px 0 10px}
-    .xp-pf .acts button{height:44px;border-radius:16px;border:0;font:700 14px var(--sys);display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;transition:transform .2s var(--spring),background .25s,color .25s}
-    .xp-pf .acts button:active{opacity:.88}
-    .xp-pf .acts .fo{flex:1;background:#F8F8F8;color:#000}
-    .xp-pf .acts .fo.on{background:#141416;color:#C7C7C7}
-    .xp-pf .acts .fo.busy{opacity:.72;transform:scale(.985)}
-    .xp-pf .acts .mo{width:44px;flex:none;background:rgba(255,255,255,.8);color:#000}
-    .xp-pf .cyt-fill{border-bottom:0;margin-bottom:16px}
-    .xp-pf .cyt-fill button{color:rgba(255,255,255,.82);text-shadow:0 1px 6px rgba(0,0,0,.75)}
-    .xp-pf .cyt-fill button.sel{color:#F8F8F8}
-    .xp-pf .pub{display:flex;gap:8px;padding:12px 0}
-    .xp-pf .pub div{flex:1;min-height:80px;border-radius:16px;background:#141416;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-    .xp-pf .pub b{font:700 18px var(--sysd);color:#F8F8F8}.xp-pf .pub span{font-size:11px;color:#C7C7C7}
-    .xp-pf .sect{font:700 18px var(--sysd);color:#F8F8F8;margin:14px 0 8px}.xp-pf .sect.flush{margin-top:0}
-    .xp-pf .icard{background:#141416;border:.5px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.55;color:#C7C7C7;margin-bottom:4px}
-    .xp-pf .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-    .xp-pf .tags span{font-size:12px;padding:4px 9px;border-radius:999px;background:#0A0A0B;border:1px solid rgba(255,255,255,.08);color:#C7C7C7}
-    .xp-pf .works{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
-    .xp-pf .works img{width:75px;height:75px;border-radius:8px;object-fit:cover;background:#141416;cursor:zoom-in}
-    .xp-pf .post{display:flex;gap:10px;padding:12px 0;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
-    .xp-pf .post>img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
-    .xp-pf .post .mn b{font-size:14px;color:#F8F8F8}.xp-pf .post .mn small{margin-left:6px;font-size:12px;color:#A8A8A8}
-    .xp-pf .post p{margin:4px 0 8px;font-size:14px;line-height:1.5;color:#F8F8F8}
-    .xp-pf .post .ph{height:180px;border-radius:12px;background:center/cover #141416}
-    .xp-upmiss{display:flex;flex-direction:column;min-height:calc(100% - 160px);padding:0 16px}
-    `;
-    document.head.appendChild(st);
-  }
-  const pin = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8z"/></svg>';
-  const moreIc = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+  /* ============ user-profile · /pages/userinfo/userinfo ============ */
   P.page({
-    id: 'user-profile', title: '主页', area: '我的', route: '/pages/userinfo/userinfo',
-    // cy-profile (viewer=other): loading placeholder (cy-profile-loading), posts empty / list / load error,
-    // follow submitting → 已关注; userinfo.js missingUser → missing-param.
-    states: ['normal', 'posts', 'about', 'achievements', 'followed', 'loading', 'error', 'missing-param'],
-    refs: { normal: 'A42-userinfo-other' },
-    large: false,
-    nav: ({ state }) => (state === 'missing-param' ? { title: '' } : { title: '主页' }),
-    sheets: {
-      // member-more-menu (cy-scene-sheet): 分享主页 · 举报 — 「屏蔽」 is not offered (no write path yet)
-      more: () => `<h4>更多</h4>${M.xpCell({ title: '分享主页', arrow: false, on: { sheet: 'share' } })}${M.xpCell({ title: '举报', arrow: false, on: { push: 'report', params: { target: '用户' } } })}<div style="height:8px"></div>`,
-    },
+    id: 'user-profile', title: '个人主页', area: '我的', route: '/pages/userinfo/userinfo',
+    states: ['normal', 'self', 'empty', 'loading', 'error', 'missing-param', 'blocked'],
+    refs: { normal: 'A42-userinfo-other', empty: 'A42-userinfo-other' },
+    nav: ({ state }) => ({ title: '', right: state === 'missing-param' || state === 'self' ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'share' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '举报', push: 'report', params: { target: '用户' } }, { t: '拉黑', destructive: true, dialog: { title: '拉黑阿柚？', msg: '拉黑后对方不能关注你、给你发消息，也看不到你的帖文', danger: true, ok: '拉黑', then: { state: 'blocked' } } }] } } }] }),
     render: ({ state, params }) => {
-      if (state === 'missing-param') return `<div class="lt xp-lt">个人主页</div><div class="xp-upmiss">${M.xpEmpty({ glyph: 'info', title: '链接已失效', cta: '返回', on: { back: '' } })}</div>`;
-      const bg = `<div class="xp-pfbg" aria-hidden="true"><img src="${XA}profile-hero.jpg" alt=""><i></i></div>`;
-      if (state === 'loading') return `${bg}<div class="xp-pf">${ui.skeleton('profile')}</div>`;
-      const u = M.people.find((p) => p.id === params.id) || { id: 'u0', name: '探索者', a: XA + 'd_profile.png' };
-      const busyFollow = state === 'followed' ? 1 : 0;
-      const on = !!S.following[u.id] || !!busyFollow;
-      const tab = state === 'about' ? 2 : state === 'achievements' ? 1 : 0;
-      const hasPosts = state === 'posts';
-      const posts = state === 'error' ? M.xpEmpty({ glyph: 'info', title: '帖文加载失败', cta: '重试', on: { state: 'normal' } })
-        : hasPosts ? P.data.posts.map((p) => `<div class="post" data-push="post-detail" data-params='{"id":"${p.id}"}'><img src="${u.a}" alt=""><div class="mn" style="flex:1;min-width:0"><b>${esc(u.name)}</b><small>${esc(p.when)}</small><p>${esc(p.text)}</p>${p.img ? `<div class="ph" style="background-image:url(${p.img})"></div>` : ''}</div></div>`).join('')
-        : M.xpEmpty({ title: '还没有帖文', sm: true });
-      const intro = params.id ? '喜欢胶片和老街的人。' : '';
-      return `${bg}<div class="xp-pf">
-        <div class="idc">
-          <div class="gm"><div class="avw"><div class="ring"><img src="${u.a}" alt=""></div><span class="dot" aria-hidden="true"></span></div>
-            <div class="mn"><div class="nm">${esc(u.name)}</div><div class="lv">Lv.1 城市探索者</div><div class="meta"><span>${pin}上海</span></div></div></div>
-          <div class="st"><div data-push="follow-list"${A({ params: { who: u.name } })}><b>${params.id ? 86 : 0}</b><span>关注</span></div><i></i><div data-push="follow-list"${A({ params: { who: u.name, tab: 1 } })}><b>${(params.id ? 212 : 0) + (on ? 1 : 0)}</b><span>粉丝</span></div></div>
-        </div>
-        <div class="acts"><button class="fo${on ? ' on' : ''}" data-mact="followBig" data-id="${u.id}" aria-label="${on ? '已关注' : '关注'}">${on ? I('check', 16) : ''}<span>${on ? '已关注' : '关注'}</span></button><button class="mo" data-sheet="more" aria-label="打开更多操作">${moreIc}</button></div>
-        ${ui.seg(['帖文', '成就', '关于'], tab, 'ups')}
-        ${ui.pane('ups', 0, posts, tab)}
-        ${ui.pane('ups', 1, `<div class="pub"><div><b>0</b><span>发布内容</span></div><div><b>0</b><span>获赞</span></div><div><b>${on ? 1 : 0}</b><span>粉丝</span></div></div>`, tab)}
-        ${ui.pane('ups', 2, `<div class="sect flush">个人介绍</div><div class="icard">${esc(intro || '还没有个人介绍')}</div>${params.id ? `<div class="sect">兴趣标签</div><div class="tags"><span>摄影</span><span>夜游</span></div><div class="sect">探索作品</div><div class="works">${['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/city-camera.jpg'].map((s) => `<img src="${s}" alt="查看大图" data-toast="查看大图">`).join('')}</div>` : ''}`, tab)}
-      </div>`;
+      if (state === 'missing-param') return `<div class="lt">个人主页</div>${ui.empty({ icon: 'person', title: '链接已失效', detail: '这个主页链接缺少用户信息', action: { label: '返回', on: { back: '' } } })}`;
+      if (state === 'loading') return ui.skeleton('profile');
+      if (state === 'error') return ui.error({ title: '资料加载失败' });
+      const self = state === 'self' || params.self;
+      const u = self ? { name: S.profile.name, a: S.profile.avatar, sub: 'Lv.1 城市探索者' } : (M.people.find((p) => p.id === params.id) || M.people[0]);
+      const fid = u.id || 'u2';
+      const on = !!S.following[fid];
+      if (state === 'blocked') return `<div class="member-ptop"><img src="${u.a}" alt="" style="filter:grayscale(1)"><b style="font:700 20px var(--sysd)" data-hero-title>${esc(u.name)}</b></div>${ui.empty({ icon: 'lock', title: '你已拉黑对方', detail: '对方不能关注你或给你发消息', action: { label: '解除拉黑', on: { dialog: { title: '解除拉黑？', ok: '解除', then: { state: 'normal' } } } } })}`;
+      const posts = state === 'empty' ? ui.empty({ icon: 'bubble', title: '还没有帖文' }) : P.data.posts.map((p) => `<div class="card" style="margin:0 16px 12px" data-push="post-detail" data-params='{"id":"${p.id}"}'><div class="tiny faint">${p.where} · ${p.when}</div><p style="margin:6px 0 10px">${p.text}</p><div class="pcard" style="height:150px;background-image:url(${p.img})"></div></div>`).join('');
+      return `<div class="member-ptop"><img src="${u.a}" alt="头像"><b style="font:700 20px var(--sysd)" data-hero-title>${esc(u.name)}</b><span class="small muted">${esc(u.sub)}</span><span class="tiny faint">${I('pin', 12)} 上海</span></div>
+        <div class="stat" style="margin:0 16px 16px"><div data-push="follow-list"${A({ params: { who: u.name } })} style="cursor:pointer"><b>${self ? M.profileStats.following : 86}</b><span>关注</span></div><div data-push="follow-list"${A({ params: { who: u.name, tab: 1 } })} style="cursor:pointer"><b>${self ? M.profileStats.fans : 212 + (on ? 1 : 0)}</b><span>粉丝</span></div><div style="cursor:default"><b>1,024</b><span>获赞</span></div></div>
+        <div class="pad row" style="margin-bottom:18px">${self ? `<button class="btn primary" data-push="profile-edit">编辑资料</button>` : `<button class="btn ${on ? 'secondary' : 'primary'}" data-mact="followBig" data-id="${fid}">${on ? I('check', 16) + '已关注' : '关注'}</button><button class="btn secondary" data-push="im-chat"${A({ params: { name: u.name } })}>${I('bubble', 16)}发消息</button>`}</div>
+        ${ui.seg(['帖文', '成就', '关于'], 0, 'ups')}<div style="height:14px"></div>
+        ${ui.pane('ups', 0, posts)}
+        ${ui.pane('ups', 1, `<div class="group">${ui.cell({ icon: 'medal', title: '徽章 6 枚', sub: '夜行者 · 初探 · 开始在场', on: { push: 'badges' } })}${ui.cell({ icon: 'm-trophy', title: '总积分榜 · 第 4 名', sub: '本周 +320 EXP', on: { push: 'leaderboard' } })}</div>`)}
+        ${ui.pane('ups', 2, `<div class="group">${ui.cell({ title: '个人介绍', sub: self ? (S.profile.intro || '未填写') : '喜欢胶片和老街的人。', on: self ? { push: 'profile-edit' } : { asheet: { items: [{ t: '复制简介', toast: '已复制简介' }] } } })}${ui.cell({ title: '路线偏好', value: (self ? S.profile.prefs : ['摄影', '夜游']).join(' · '), on: { push: 'topic-list' } })}${ui.cell({ title: '加入俱乐部', value: '苏州河摄影社', on: { push: 'club-detail', params: { id: 'c2' } } })}</div>`)}`;
     },
   });
-  M.act.followBig = (el) => {
-    const id = el.dataset.id; if (el.classList.contains('busy')) return;
-    el.classList.add('busy'); el.querySelector('span').textContent = '处理中…';
-    setTimeout(() => { S.following[id] = !(S.following[id] || el.classList.contains('on')); M.rerender(M.curState() === 'followed' ? 'normal' : undefined); }, 600);
-  };
+  M.act.followBig = (el) => { const id = el.dataset.id; M.busy(el, 600, () => { S.following[id] = !S.following[id]; M.rerender(); P.toast(S.following[id] ? '已关注' : '已取消关注'); }); };
 
   /* ============ follow-list (app-only: 关注 / 粉丝) ============ */
   P.page({
@@ -524,48 +270,32 @@
   M.inp.followFilter = (el) => { const q = el.value.trim(); el.closest('.screen').querySelectorAll('.member-urow').forEach((r) => { r.hidden = q && r.dataset.name.indexOf(q) < 0; }); };
   M.act.openUser = (el) => P.nav.push('user-profile', { id: el.dataset.id });
 
-  /* ============ address-list · /pages/address/address ============
-     xcx parity: address.wxml — cy-nav-bar + cy-page-title 参与人信息; rows (姓名 · 手机号 bold, underlined 编辑,
-     d_close ×) with a hairline under each; cy-empty / cy-error; cy-footer-bar 新增参与人信息. Tapping a row hands
-     it back to the opener (报名页) and returns. Delete goes through the three-step danger confirm. */
-  if (!document.getElementById('xp-addr-css')) {
-    const st = document.createElement('style'); st.id = 'xp-addr-css';
-    st.textContent = `
-    .xp-dz{margin:0 16px;display:flex;flex-direction:column}.xp-dz.xp-body2{min-height:calc(100% - 252px)}
-    .xp-dzli{display:flex;align-items:flex-start;gap:8px;border-bottom:.5px solid rgba(255,255,255,.16);margin-top:12px;padding-bottom:8px;cursor:pointer;transition:opacity .3s,transform .3s}
-    .xp-dzli:active{opacity:.92;transform:scale(.99)}
-    .xp-dzli.leaving{opacity:0;transform:translateX(-24px)}
-    .xp-dzli .l{flex:1;min-width:0;padding-top:4px}
-    .xp-dzli .l div{margin-bottom:6px;overflow:hidden}
-    .xp-dzli .l span{font:700 14px var(--sys);color:#C7C7C7;margin-right:16px}
-    .xp-dzli .ed,.xp-dzli .xb{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;cursor:pointer}
-    .xp-dzli .ed{font:12px var(--sys);color:#C7C7C7;text-decoration:underline}
-    .xp-dzli .xb img{width:24px;height:24px}
-    .xp-dz .xp-empty{flex:1}
-    `;
-    document.head.appendChild(st);
-  }
+  /* ============ address-list · /pages/address/address ============ */
   P.page({
     id: 'address-list', title: '参与人信息', area: '我的', route: '/pages/address/address',
-    // address.js loadState: loading | ready (list / empty) | error (cy-error 重试); refreshing over a snapshot;
-    // delete: danger confirm → busy → done card | 「没能完成」 (delete-failed)
-    states: ['normal', 'loading', 'empty', 'error', 'refreshing', 'delete-failed', 'signed-out'],
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing', 'delete-failed'],
     refs: { normal: 'A60-address-list' },
     nav: { title: '' },
-    render: ({ state }) => {
-      const head = '<div class="lt xp-lt">参与人信息</div>';
-      if (state === 'signed-out') return head + `<div class="xp-dz">${M.xpEmpty({ glyph: 'lock', title: '登录后查看', cta: '登录', on: { push: 'login' } })}</div>`;
-      if (state === 'loading') return head + `<div class="xp-dz">${ui.skeleton('list')}</div>`;
-      if (state === 'error') return head + `<div class="xp-dz">${M.xpEmpty({ glyph: 'wifi', title: '网络异常，请重试', cta: '重试', on: { state: 'normal' } })}</div>`;
+    render: ({ state, params }) => {
+      const head = `<div class="lt">参与人信息</div>${params.pick ? '<div class="subtitle">选择本次报名的参与人</div>' : ''}`;
+      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后管理常用参与人信息' });
+      if (state === 'loading') return head + ui.skeleton('list');
+      if (state === 'error') return head + ui.error({ title: '参与人信息加载失败' });
       const list = state === 'empty' ? [] : S.addresses;
-      const rows = list.map((a) => `<div class="xp-dzli" role="button" data-mact="pickAddr" data-id="${a.id}"><div class="l"><div><span>${esc(a.name)}</span><span>${esc(a.phone)}</span></div></div><button class="ed" aria-label="编辑${esc(a.name)}" data-push="address-edit"${A({ params: { id: a.id } })}>编辑</button><button class="xb" aria-label="删除${esc(a.name)}" data-mact="askDelAddr" data-id="${a.id}"${state === 'delete-failed' ? ' data-fail="网络错误，请重试"' : ''}><img src="${XA}d_close.png" alt=""></button></div>`).join('');
-      return `${head}${state === 'refreshing' ? '<div class="xp-refresh"><span role="status">正在更新参与人信息…</span></div>' : ''}<div class="xp-dz xp-body2">${list.length ? rows : M.xpEmpty({ title: '还没有参与人信息' })}</div><div class="xp-foot"><button class="xp-btn pri" data-push="address-edit">新增参与人信息</button></div>`;
+      const body = list.length ? `<div class="group">${list.map((a) => `<div class="member-row" data-mact="pickAddr" data-id="${a.id}"><div class="main"><b>${esc(a.name)}<span style="display:inline;margin-left:10px;color:var(--ink2);font-size:15px">${esc(a.phone)}</span></b></div><button class="btn secondary small" data-push="address-edit"${A({ params: { id: a.id } })}>编辑</button><button class="member-x" aria-label="删除${esc(a.name)}" data-mact="askDelAddr" data-id="${a.id}"${state === 'delete-failed' ? ' data-fail="网络错误，请重试"' : ''}>${I('xmark', 14)}</button></div>`).join('')}</div><div class="group-foot">报名活动时可直接选择，手机号仅用于活动联系</div>`
+        : ui.empty({ icon: 'person', title: '还没有参与人信息', detail: '添加后，报名时一键填入' });
+      return `${head}${state === 'refreshing' ? '<div class="banner info">正在更新参与人信息…</div>' : ''}${body}<div style="height:100px"></div><div class="cta"><button class="btn primary" data-push="address-edit">新增参与人信息</button></div>`;
     },
     bind: (root, { state }) => { if (state === 'refreshing') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1200); },
   });
   Object.assign(M.act, {
-    // address.js selectAddress: emit addressSelected to the opener, then navigateBack
-    pickAddr: (el, e) => { if (e.target.closest('button')) return; P.nav.pop(); },
+    pickAddr: (el, e) => {
+      if (e.target.closest('button')) return; const a = S.addresses.find((x) => x.id === el.dataset.id);
+      el.parentElement.querySelectorAll('.member-row').forEach((r) => r.style.background = ''); el.style.background = 'rgba(10,132,255,.14)';
+      // address.js selectAddress: in participant mode (报名页 ?mode=participant) the row is handed back and the page closes
+      if (el.closest('.screen').querySelector('.subtitle')) { setTimeout(() => { P.nav.pop(); setTimeout(() => P.toast('已选择 ' + a.name), 380); }, 180); return; }
+      P.toast('已选择 ' + a.name);
+    },
     askDelAddr: (el) => { const id = el.dataset.id; M.danger('address.delete', { fail: el.dataset.fail || null, run: () => M.act.delAddr({ dataset: { id } }) }); },
     delAddr: (el) => { const id = el.dataset.id; const row = document.querySelector(`.screen:last-child [data-mact="pickAddr"][data-id="${id}"]`); if (row) row.classList.add('leaving'); setTimeout(() => { S.addresses = S.addresses.filter((a) => a.id !== id); M.rerender(); }, 300); },
   });

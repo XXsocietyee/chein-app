@@ -110,36 +110,6 @@
   /* ======================================================================
      CSS
      ====================================================================== */
-  Object.assign(P.stateNames, { 'merchant-closed': P.stateNames['merchant-closed'] || '商家暂停营业' });
-  /* 12-17 按小程序还原: /pages/topic/index/index 封面屏 (.slide-txt / .cv-type / .cover-title / .cv-btn) and
-     /pages/topic/tickets/index states. Own <style> so zz-opt's 12px font floor does not apply. */
-  (function () {
-    if (document.getElementById('xcx-css-topic')) return;
-    const st = document.createElement('style'); st.id = 'xcx-css-topic';
-    st.textContent = `
-    .xtd-cover::after{display:none}
-    body .screen[data-page="topic-detail"] .topic-template-tpd-stat{display:flex;overflow-x:auto;padding:10px 8px;row-gap:0;background:#0A0A0B}
-    body .screen[data-page="topic-detail"] .topic-template-tpd-stat .c{flex:0 0 104px;padding:0}
-    body .screen[data-page="topic-detail"] .topic-template-tpd-stat .c+.c{border-left:.5px solid rgba(255,255,255,.16)}
-    body .screen[data-page="topic-detail"] .topic-template-tpd-stat .l,body .screen[data-page="topic-detail"] .topic-template-tpd-stat .s{font-size:11px;letter-spacing:.22px;color:#C7C7C7}
-    .xtd-txt{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 27px calc(62px + env(safe-area-inset-bottom));text-align:center;color:#fff;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,.1) 48%,rgba(0,0,0,.78) 78%,rgba(0,0,0,.92) 100%)}
-    .xtd-type{font-size:11.5px;letter-spacing:2px;color:rgba(255,255,255,.8);border:.5px solid rgba(255,255,255,.4);padding:4px 9.5px;border-radius:11.5px;margin-bottom:13.5px}
-    .xtd-title{font-size:32.5px;line-height:1.15;font-weight:600;letter-spacing:-.5px}
-    .xtd-sub{margin-top:11.5px;max-width:260px;font-size:13.5px;line-height:1.55;color:rgba(255,255,255,.78)}
-    .xtd-btn{margin-top:25px;height:46px;padding:0 32.5px;border-radius:23px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);border:.5px solid rgba(255,255,255,.38);font:600 14.5px var(--sys);color:#fff;-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);cursor:pointer;transition:transform .15s,opacity .15s}
-    .xtd-btn:active{opacity:.92;transform:scale(.97)}
-    .xtd-closed{margin:10px 16px 0;font-size:12px;color:#FF9F0A}
-    .xtd-art{position:relative;width:260px;height:250px}
-    .xtd-art img{position:absolute}.xtd-art .bg{left:0;top:0;width:100%;height:100%}.xtd-art .fg{left:21.17%;top:14%;width:57.8%;height:72%}
-    .xtd-esub{margin:-8px 0 0;font-size:14px;color:#A8A8A8}
-    .screen[data-page="topic-tickets"]{background:#141416}
-    .screen[data-page="topic-tickets"]>.amb{display:none}
-    .xtk-t{font:600 15px var(--sys);color:#F8F8F8;margin-left:2px;white-space:nowrap}
-    .xtk-state{padding-top:30vh;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:14px;color:rgba(244,242,236,.6)}
-    .xtk-state button{min-width:44px;height:44px;padding:0 24px;border:0;border-radius:999px;background:#F4F2EC;color:#111;font:14px var(--sys);cursor:pointer}
-    `;
-    document.head.appendChild(st);
-  })();
   tt.css('topic', `
     .topic-template-tpd-cover{position:relative;height:874px;margin-top:-106px;overflow:hidden;background:#0b0f1c}
     .topic-template-tpd-cover .kb{position:absolute;inset:0;background:center/cover no-repeat;animation:topic-template-tpd-kb 14s ease-in-out infinite alternate}
@@ -637,14 +607,14 @@
 
   P.page({
     id: 'topic-detail', title: '主题详情', area: '主题', route: '/pages/topic/index/index',
-    states: ['normal', 'story', 'route', 'loading', 'error', 'missing-param', 'not-found', 'signed-out', 'sold-out', 'ended', 'applied', 'merchant-closed'],
+    states: ['normal', 'route', 'loading', 'error', 'missing-param', 'signed-out', 'sold-out', 'ended', 'applied', 'offline'],
     refs: { normal: 'C23-topic-index-detail', route: 'C24-topic-index-route', 'missing-param': 'C25-topic-index-missing' },
     nav: ({ state, params }) => {
-      if (state === 'error' || state === 'missing-param' || state === 'not-found') return { title: '' };
+      if (state === 'error' || state === 'missing-param') return { title: '' };
       const T = topicOf(params);
       return {
         clear: true, title: state === 'route' ? T.title : '',
-        right: [],
+        right: state === 'loading' ? [] : [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '分享', sheet: 'share' }, { t: '查看路线地图', push: 'roam-map' }, { t: '举报', destructive: true, asheet: { title: '选择举报原因', items: [{ t: '内容不实或夸大', toast: '举报已提交，我们会尽快处理' }, { t: '涉及违法违规', toast: '举报已提交，我们会尽快处理' }, { t: '其他（填写说明）', push: 'report' }] } }] } } }],
       };
     },
     sheets: {
@@ -658,20 +628,22 @@
     },
     render: ({ state, params }) => {
       if (state === 'loading') return `<div class="topic-template-tpd-skel">${ui.skeleton('detail')}</div>`;
-      if (state === 'error') return `<div class="topic-template-tpd-missing"><div class="xtd-art" aria-hidden="true"><img class="bg" src="assets/xcx/empty_state_bg.svg" alt=""><img class="fg" src="assets/xcx/empty_state_figure.svg" alt=""></div><b>主题详情加载失败</b><p class="xtd-esub">网络异常，请稍后重试</p><button class="btn primary small" style="height:44px;padding:0 24px" data-busy data-busy-then='{"state":"normal"}'>重新加载</button></div>`;
-      if (state === 'not-found') return `<div class="topic-template-tpd-missing"><span class="ic">${I('info', 30)}</span><b>主题不存在或已下架</b><button class="btn primary small" style="height:44px;padding:0 22px" data-back>返回</button></div>`;
+      if (state === 'error') return ui.error({ title: '主题详情加载失败', detail: '主题详情暂时无法加载，请稍后重试。', label: '重新加载' });
       if (state === 'missing-param') return `<div class="topic-template-tpd-missing"><span class="ic">${I('info', 30)}</span><b>链接已失效</b><button class="btn primary small" style="height:44px;padding:0 22px" data-back>返回</button></div>`;
       const T = topicOf(params);
       const cta = heroCta(state, T);
-      const tab = state === 'route' ? 2 : state === 'story' ? 1 : 0;
+      const tab = state === 'route' ? 2 : 0;
       const fav = !!S.fav[T.id];
       const favBtn = state === 'signed-out'
         ? `<button class="topic-template-tpd-sq" aria-label="收藏主题" data-push="login">${I('tp-bookmark', 22)}</button>`
         : `<button class="topic-template-tpd-sq${fav ? ' on' : ''}" aria-label="收藏主题" data-toggle="已收藏" data-ttact="tp-fav" data-id="${T.id}"><span class="off-i">${I('tp-bookmark', 22)}</span><span class="on-i">${I('tp-bookmark-on', 22)}</span></button>`;
-      const banner = state === 'merchant-closed' ? '<div class="xtd-closed" role="alert">商家暂停营业，暂不可报名</div>' : '';
+      const banner = state === 'signed-out' ? `<div class="banner info topic-template-tpd-banner">${I('person', 16)}登录后可购买、收藏和评价 <button class="link" data-push="login" style="margin-left:auto">登录</button></div>`
+        : state === 'sold-out' ? `<div class="banner topic-template-tpd-banner">${I('ticket', 16)}本期票已售罄，收藏后加场会第一时间通知你</div>`
+          : state === 'ended' ? `<div class="banner err topic-template-tpd-banner">${I('clock', 16)}主题已截止，不再开放购买</div>`
+            : state === 'applied' ? `<div class="banner info topic-template-tpd-banner">${I('ticket', 16)}你已购买此主题，通行证在票夹里 <button class="link" data-push="ticket-wallet" style="margin-left:auto">去票夹</button></div>` : '';
       const gallery = [T.cover].concat(TD.gallery.filter((g) => g !== T.cover)).slice(0, 3);
-      return `<section class="topic-template-tpd-cover xtd-cover" id="tp-s1"><div class="kb" style="background-image:url(${T.cover})"></div>
-        <div class="xtd-txt"><span class="xtd-type">${esc(T.type)}</span><div class="xtd-title">${esc(T.title)}</div><div class="xtd-sub">${esc(T.sub)}</div><button class="xtd-btn" data-ttact="tp-go-detail" aria-label="查看详情与报名">查看详情与报名</button></div></section>
+      return `<section class="topic-template-tpd-cover tt-wel" id="tp-s1"><div class="kb" style="background-image:url(${T.cover})"></div>${tt.welcome(T, D.chapters, TD.chapterImgs)}${state === 'offline' ? `<div class="off">${ui.offline()}</div>` : ''}
+        <div class="txt tt-wel-txt"><span class="ty">${esc(T.type)}</span><h1>${esc(T.title)}</h1><p>${esc(T.sub)}</p><button class="tt-wel-cta" data-ttact="tp-go-detail" aria-label="查看详情与报名">查看详情与报名${I('chev', 14)}</button></div></section>
         <section id="tp-s2"><div class="topic-template-tpd-hero"><div class="trk" data-tp-trk>${gallery.map((g) => `<div style="background-image:url(${g})"></div>`).join('')}</div><div class="shade"></div><div class="dots" data-tp-dots>${gallery.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
           <div class="info"><div class="topic-template-tpd-by" role="button"${at({ push: 'friend-profile', params: { name: TD.publisher.name } })}><img src="${TD.publisher.avatar}" alt="">${P.lang() === 'en' ? `<span>Published by</span><b>${esc(T.author || TD.publisher.name)}</b>` : `<b>${esc(T.author || TD.publisher.name)}</b><span>发布</span>`}</div>
           <span class="topic-template-tpd-place">${esc(T.city)} · ${esc(T.type)}</span><h2>${esc(T.title)}</h2><div class="desc">${esc(TD.heroIntro)}</div>
@@ -834,13 +806,11 @@
     id: 'topic-tickets', title: '主题', area: '主题', route: '/pages/topic/tickets/index',
     states: ['normal', 'loading', 'error', 'empty'],
     refs: { normal: 'C64-topic-tickets-stack' },
-    // cy-nav-bar title="主题" title-align="left": the title sits next to the back arrow, no large title
-    nav: { title: '', left: `<button class="glass-btn plain" data-back aria-label="返回">${P.icon('back', 21)}</button><span class="xtk-t">主题</span>` },
-    large: false,
+    nav: { title: '主题', right: [{ icon: 'search', label: '搜索', on: { push: 'topic-list' } }] },
     render: ({ state }) => {
-      if (state === 'loading') return '<div class="xtk-state" aria-live="polite">正在取票</div>';
-      if (state === 'error') return '<div class="xtk-state"><span>票夹没取到</span><button data-busy data-busy-then=\'{"state":"normal"}\'>重试</button></div>';
-      if (state === 'empty') return '<div class="xtk-state">这座城市还没有主题</div>';
+      if (state === 'loading') return `<div class="topic-template-tk-state" aria-live="polite"><div class="sk" style="width:370px;max-width:90%;height:196px;border-radius:22px"></div><span>正在取票</span></div>`;
+      if (state === 'error') return `<div class="topic-template-tk-state"><span>票夹没取到</span><button class="btn secondary small" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+      if (state === 'empty') return `<div class="topic-template-tk-state">${I('ticket', 30)}<span>这座城市还没有主题</span><button class="btn secondary small" data-push="city-picker">换个城市</button></div>`;
       const ts = D.topics.map((t, i) => `<div class="t" role="listitem"><div class="hd" role="button" data-ttact="tk-open" data-i="${i}" aria-label="打开主题 ${esc(t.title)}"><div class="im" style="background-image:url(${t.cover})"></div><span class="no">No.${String(i + 1).padStart(3, '0')}</span><span class="n">${esc(t.title)}</span><span class="c">${esc(t.city)} · ${LOOK[i]}</span></div>
         <div class="bd"><div class="d">${esc(t.sub)}</div><div class="m"><div><b>${t.hours * 60}</b><span>分钟</span></div><div><b>${(2 + i * 0.4).toFixed(1)}</b><span>公里</span></div><div><b>${3 + (i % 3)}</b><span>章</span></div><div><b>${LOOK[i]}</b><span>外观</span></div></div>
         <div class="perf" aria-hidden="true"></div><div class="stub"><div><span class="live">● ${t.sold} 人已报名</span><span class="route">一条步行路线 · ${esc(t.city)}</span></div><button class="go"${at({ push: 'topic-detail', params: { id: t.id } })} aria-label="选择 ${esc(t.title)}">选择</button></div></div></div>`).join('');

@@ -113,7 +113,12 @@
       rc.insertAdjacentHTML('afterbegin', P.replay.html({ title: r.title, when: r.when || '刚刚', km: r.km, mins: r.mins, stamps: r.stamps || 5, pct: 12.9, glyph: { explore: '探', monopoly: '店', score: '分', orient: '定' }[r.mode] || '印' }));
       rc.style.paddingTop = '0'; P.replay.bind(root);
     });
-    // journey-report: no replay hero (12-18 xcx-parity — the mini-program 本局战报 has none)
+    wrap('journey-report', (root, ctx) => {
+      if (!['normal', 'legacy'].includes(ctx.state) || root.querySelector('.gp-rp')) return;
+      const nav = root.querySelector(':scope > .nav'); const lt = root.querySelector(':scope > .lt');
+      const html = P.replay.html({ title: '外滩夜行计划', when: '12月12日', km: 3.2, mins: 74, stamps: 5, pct: 12.9, glyph: '定' });
+      (lt || nav).insertAdjacentHTML('afterend', html); P.replay.bind(root);
+    });
     wrap('roam-session', (root, ctx) => {
       if (ctx.state !== 'recap' || root.querySelector('.gp-rp')) return;
       const nav = root.querySelector(':scope > .nav');
