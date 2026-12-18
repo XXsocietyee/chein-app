@@ -36,7 +36,7 @@
     'ticket-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '小程序没有独立入场码页，出示在票夹翻面，此页转到票夹' },
     'publishkit': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publishkit/index/index 分包占位，进入后回到首页' },
     'publish-template': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/template-intro/index' },
-    'template-editor': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/temp/index 登录与加载失败文案；编辑器正文未逐行对完' },
+    'template-editor': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/temp/index。对照 publish-temp__new.jpg：新建直接打开选择玩法，互动页、九宫格不可选' },
     'publish-activity': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/activity/index。对照 denied、login、checking、form、content、tickets' },
     'publish-topic': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/fabu/index。对照 publish-fabu__new.jpg：浅底、已存本机、9 项未填、空章节无按钮' },
     'publish-map': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/fabu/index?view=map。对照 publish-fabu__map.jpg：空白浅色地图，无搜索无图钉' },

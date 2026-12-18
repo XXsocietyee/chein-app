@@ -402,6 +402,28 @@
     .topic-template-pa-tcard span{font-size:12px;color:var(--ink3)}
     .topic-template-pa-tcard .rv{position:absolute;top:8px;left:8px;font-size:12px;padding:2px 8px;border-radius:8px;background:rgba(255,159,10,.9);color:#000;font-weight:600}
     .topic-template-pa-tcard.rev{opacity:.6}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page){background:#F3F4F4;color:#000}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page)>.amb{display:none}
+    .phone:has(.stack>.screen[data-page="template-editor"]:last-child:has(.tt-fresh-page)) .status{color:#000}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .nav .t,.screen[data-page="template-editor"]:has(.tt-fresh-page) .glass-btn{color:#000}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-sec b{color:#000;font:700 15px var(--sys)}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-pill{background:transparent;color:#6B6B6B;font-weight:400;height:auto;padding:0}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-box{background:#fff!important;border-radius:12px;color:#000}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-box .topic-template-pt-pill{background:#EEEEEE;color:#000;height:28px;padding:0 10px;border-radius:14px;font-weight:500}
+    .screen[data-page="template-editor"]:has(.tt-fresh-page) .topic-template-pt-row .tx b{color:#000}
+    #sheet:has([data-pt-sheet="game"]){background:#fff!important;color:#000;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-color:#E8E8E8;max-height:78%}
+    #sheet:has([data-pt-sheet="game"]) .grab::before{background:#fff!important}
+    #sheet:has([data-pt-sheet="game"]) .grab::after{background:#DBDBDB}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-eh b,#sheet:has([data-pt-sheet="game"]) .topic-template-pt-eh button{color:#000}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-eh button.done{font-weight:600}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-gtabs button{background:#F2F2F2;color:#000}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-gtabs button.sel{background:#000;color:#fff}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-grow{border-bottom-color:#F0F0F0}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-grow .tx b{color:#000}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-grow .tx span{color:#8A8A8A}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-ck{border-color:#D0D0D0}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-sfoot{color:#6B6B6B;border-top-color:#F0F0F0}
+    #sheet:has([data-pt-sheet="game"]) .topic-template-pt-pill{background:#F2F2F2;color:#000}
     @media (prefers-reduced-motion: reduce){
       .topic-template-pi,.topic-template-pi-field,.topic-template-pi-copy,.topic-template-pi-cta{animation:none!important;transition:none!important}
       .topic-template-pt-res .big,.topic-template-pt-pvroll,.topic-template-pt-pvdone .ok{animation:none}
@@ -656,7 +678,7 @@
     ['互动', ['estimate', 'hidden', 'profile', 'mixer', 'note', 'dailySign', 'album']],
     ['挑战', ['steps', 'react', 'shake', 'quiet', 'compass', 'shout', 'countdown', 'stopwatch', 'typeIn']]];
   const MP_ALL = []; MP_ORDER.forEach(([cat, keys]) => keys.forEach((k) => { if (GAMES[k]) { GAMES[k].cat = cat; MP_ALL.push(GAMES[k]); } }));
-  const PICK_TABS = [{ title: '全部', items: MP_ALL }].concat(['问答', '推理', '互动', '挑战'].map((t) => ({ title: t, items: MP_ALL.filter((x) => x.cat === t) })));
+  const PICK_TABS = GAME_GROUPS.map((gr) => ({ title: gr.title, tint: gr.tint, items: gr.items }));
   const PARTICIPATION = [{ key: 'direct', label: '直接参与', sub: '直接开始' }, { key: 'gps', label: '定位到达', sub: '到达节点后开始' }, { key: 'scan', label: '扫码参与', sub: '扫现场码后开始' }];
   const PRESENT = [{ key: 'inline', label: '内嵌故事流' }, { key: 'fullscreen', label: '整屏' }];
   const DIFF = [{ key: 'easy', label: '简单' }, { key: 'medium', label: '中等' }, { key: 'hard', label: '困难' }];
@@ -764,7 +786,7 @@
 
   function gameRow() {
     const gm = gameOf();
-    if (!gm) return `<div class="${C}row" role="button"${act('gamesheet')}><div class="tx"><b>选择玩法</b>${ED.errors.finish ? `<span style="color:#FF6961">${esc(ED.errors.finish)}</span>` : '<span>问答、推理、互动、挑战四类</span>'}</div><span class="${C}pill">选择${I('chev', 13)}</span></div>`;
+    if (!gm) return `<div class="${C}row" role="button"${act('gamesheet')}><div class="tx"><b>选择玩法</b>${ED.errors.finish ? `<span style="color:#FF6961">${esc(ED.errors.finish)}</span>` : ''}</div><span class="${C}pill">选择${I('chev', 13)}</span></div>`;
     return `<div class="${C}row${ins('game')}" data-ptid="game" role="button"${act('gamesheet')}><span class="${C}gi ${gm.tint}">${I(gm.icon, 22)}</span><div class="tx"><b>${esc(gm.label)}</b><span>${esc(gm.group)} · ${esc(gm.sub)}</span></div><span class="${C}pill">更换</span></div>`;
   }
   function stp(path, val, min, max, step, unit) {
@@ -1032,13 +1054,20 @@
   ACTS.pick = (el) => { const inSheet = !!el.closest('#sheet'); const cfg = PICKS[el.dataset.what](); cfg.back = inSheet ? 'mod' : ''; if (inSheet) { P.closeOverlays(); setTimeout(() => openChoice(cfg), 320); } else openChoice(cfg); };
   /* game sheet */
   const GS = { tab: 0, pick: '' };
-  ACTS.gamesheet = (el) => { const inSheet = !!el.closest('#sheet'); GS.pick = ED.game; GS.tab = 0; GS.back = inSheet; if (inSheet) { P.closeOverlays(); setTimeout(() => P.openSheet('game'), 320); } else P.openSheet('game'); };
+  ACTS.gamesheet = (el) => {
+    const inSheet = !!el.closest('#sheet');
+    GS.pick = ED.game;
+    const found = PICK_TABS.findIndex((t) => t.items.some((it) => it.key === ED.game));
+    GS.tab = ED.game && found >= 0 ? found : 2;
+    GS.back = inSheet;
+    if (inSheet) { P.closeOverlays(); setTimeout(() => P.openSheet('game'), 320); } else P.openSheet('game');
+  };
   SHEETS.game = () => {
     const gr = PICK_TABS[GS.tab] || PICK_TABS[0]; const sel = GS.pick ? GAMES[GS.pick] : null;
-    return `<div data-pt-sheet="game"><div class="${C}eh"><button class="tt-gx" data-close-own${act('gameexit')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>选择玩法</b><button class="tt-gc"${act('gamedone')} aria-label="完成">${P.icon('check', 18)}</button></div>
+    return `<div data-pt-sheet="game"><div class="${C}eh"><button data-close-own${act('gameexit')}>退出</button><b>选择玩法</b><button class="done"${act('gamedone')}>完成</button></div>
       <div class="${C}gtabs" role="tablist">${PICK_TABS.map((x, i) => `<button role="tab" aria-selected="${i === GS.tab}" class="${i === GS.tab ? 'sel' : ''}"${act('gtab', { i })}>${x.title}</button>`).join('')}</div>
-      <div class="${C}glist">${gr.items.map((it) => `<div class="${C}grow${it.reason ? ' off' : ''}" role="radio" aria-checked="${GS.pick === it.key}"${act('gpick', { k: it.key })}><span class="${C}gi grey">${I(it.icon, 22)}</span><div class="tx"><b>${it.label}</b><span>${esc(it.reason || it.sub)}</span></div><span class="${C}ck${GS.pick === it.key ? ' on' : ''}">${GS.pick === it.key ? I('check', 13) : ''}</span></div>`).join('')}</div>
-      <div class="${C}sfoot"><div class="grow">${sel ? `<b>${sel.label}</b>${esc(sel.sub)}` : '<b>还没选玩法</b>点一行选中'}</div>${sel ? `<button class="${C}pill"${act('gprev')}>预览</button>` : `<button class="${C}pill"${act('gprevnone')}>预览</button>`}</div></div>`;
+      <div class="${C}glist">${gr.items.map((it) => `<div class="${C}grow${it.reason ? ' off' : ''}" role="radio" aria-checked="${GS.pick === it.key}"${it.reason ? '' : ''}${act('gpick', { k: it.key })}><span class="${C}gi ${gr.tint || 'plain'}">${I(it.icon, 22)}</span><div class="tx"><b>${it.label}</b><span>${esc(it.reason || it.sub)}</span></div><span class="${C}ck${GS.pick === it.key ? ' on' : ''}">${GS.pick === it.key ? I('check', 13) : ''}</span></div>`).join('')}</div>
+      <div class="${C}sfoot"><div class="grow">${sel ? `<b>${sel.label}</b>${esc(sel.reason || sel.sub)}` : '选一个玩法'}</div><button class="${C}pill"${sel ? act('gprev') : act('gprevnone')}>预览</button></div></div>`;
   };
   ACTS.gtab = (el) => { GS.tab = +el.dataset.i; repaintSheet(); };
   ACTS.gpick = (el) => { const it = GAMES[el.dataset.k]; if (it.reason) { P.toast(it.reason); return; } GS.pick = el.dataset.k; repaintSheet(); };
@@ -1230,11 +1259,13 @@
     id: 'template-editor', title: '编辑玩法模板', area: '发布', route: '/pages/publish/temp/index',
     states: ['normal', 'loading', 'error', 'load-access', 'load-op', 'load-invalid', 'draft', 'submitting', 'review', 'rejected', 'failed', 'signed-out'],
     refs: { normal: 'B52-temp-init' },
-    nav: ({ state }) => ({
+    nav: ({ state }) => {
+      const fresh = state === 'normal' && !ED.game && !ED.title && !ED.from && !ED.dirty;
+      return {
       title: state === 'review' ? '' : '编辑玩法模板',
-      left: `<button class="glass-btn" aria-label="返回"${state === 'review' || state === 'signed-out' || state === 'loading' || state === 'error' ? ' data-back' : act('back')}>${I('back', 21)}</button>`,
-      right: ['normal', 'draft', 'rejected', 'failed'].includes(state) ? [state === 'draft' ? `<span class="${C}badge">${I('doc', 13)}草稿</span>` : '', { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看预览', ttact: 'pt-preview2' }, { t: '保存草稿', ttact: 'pt-draft' }, { t: '分享给合作者', sheet: 'share' }, { t: '放弃编辑', destructive: true, dialog: { title: '放弃未保存的玩法？', msg: '本次修改尚未保存为草稿。', ok: '放弃', danger: true, then: { ttact: 'pt-discard' } } }] } } }] : [],
-    }),
+      left: `<button class="glass-btn plain" aria-label="返回"${state === 'review' || state === 'signed-out' || state === 'loading' || state === 'error' || fresh ? ' data-back' : act('back')}>${I('back', 21)}</button>`,
+      right: fresh ? [] : ['normal', 'draft', 'rejected', 'failed'].includes(state) ? [state === 'draft' ? `<span class="${C}badge">${I('doc', 13)}草稿</span>` : '', { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看预览', ttact: 'pt-preview2' }, { t: '保存草稿', ttact: 'pt-draft' }, { t: '分享给合作者', sheet: 'share' }, { t: '放弃编辑', destructive: true, dialog: { title: '放弃未保存的玩法？', msg: '本次修改尚未保存为草稿。', ok: '放弃', danger: true, then: { ttact: 'pt-discard' } } }] } } }] : [],
+    }; },
     sheets: { choice: () => SHEETS.choice(), game: () => SHEETS.game(), tools: () => SHEETS.tools(), cats: () => SHEETS.cats(), collab: () => SHEETS.collab(), mod: () => ({ html: SHEETS.mod(), full: true }), addmod: () => SHEETS.addmod(), preview: () => ({ html: SHEETS.preview(), full: true }) },
     render: ({ state, params }) => {
       if (params && params.from && ED.from !== params.from) ED = fromGame(D.findGame(params.from));
@@ -1246,9 +1277,21 @@
       if (state === 'load-invalid') return `<div class="${C}ed">${ui.error({ title: '玩法详情加载失败', detail: '模板编号无效，请返回后重试', label: '重新加载' })}</div>`;
       if (state === 'signed-out') return `<div class="${C}ed"><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后编辑玩法模板</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
       if (state === 'review') return reviewBody();
+      if (state === 'normal' && !ED.title && !ED.game && !ED.from && !ED.dirty) {
+        const join = PARTICIPATION.find((p) => p.key === ED.join) || PARTICIPATION[1];
+        return `<div class="${C}ed tt-fresh-page">${secH('pt-mod-finish', '玩法', { rm: 'finish' })}<div class="${C}box">${gameRow()}</div>${secH('', '参与方式')}<div class="${C}box"><div class="${C}row" role="button"${act('pick', { what: 'join' })}><div class="tx"><b>${esc(join.label)}</b></div>${I('chev', 14)}</div></div></div>`;
+      }
       return editorBody(state);
     },
-    bind: (root, { state }) => { root.dataset.ptState = state; },
+    bind: (root, { state }) => {
+      root.dataset.ptState = state;
+      if (state === 'normal' && !ED.game && !ED.title && !ED.from && !ED.dirty && !root.dataset.gameOpened) {
+        root.dataset.gameOpened = '1';
+        GS.pick = '';
+        GS.tab = 2;
+        setTimeout(() => { if (root.isConnected) P.openSheet('game'); }, 60);
+      }
+    },
   });
   ACTS.preview2 = () => { P.closeOverlays(); setTimeout(() => openPreview('', 'arrival'), 320); };
 
