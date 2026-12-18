@@ -35,3 +35,38 @@ https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech
 ## Report
 `handoff/CURSOR-AR-CREATOR-REPORT.md`: what changed (file:line), screenshots not required, compile run link, anything
 the backend rejects, open questions (USDZ support → v1.1 server-side conversion; AI-generated 3D not accepted in v1).
+
+## UPDATE (owner 12-18, overrides the parity rule above): app-first AR, polished
+> "AR doesn't need to be consistent with the mini-program. If the app can do things more completely or better, then
+> it's fine. I don't plan to include AR in the mini-program; the app needs to be sufficiently polished and optimized."
+
+Keep the mini-program's JSON keys where they exist (`scan.arMode`, `scan.modelUrl`, `overlayUrl`) so old templates still
+play, but design the native experience Apple-first. Study before coding (Apple docs + sample code + WWDC):
+RealityKit (`RealityView`/`ARView`, `AnchorEntity(.plane)`, `ModelEntity`, gestures `installGestures` /
+`ManipulationComponent`), ARKit (`ARWorldTrackingConfiguration`: planeDetection, `environmentTexturing = .automatic`,
+`frameSemantics .personSegmentationWithDepth` people occlusion, `sceneReconstruction = .mesh` + scene-understanding
+occlusion/physics on LiDAR, runtime `ARReferenceImage` from the creator's photo for MARKER, `ARCoachingOverlayView`),
+Object Capture for iOS (`ObjectCaptureSession` + `ObjectCaptureView`, `PhotogrammetrySession`; WWDC23 "Meet Object
+Capture for iOS", sample "Scanning objects using Object Capture"; LiDAR iPhones only — feature-detect
+`ObjectCaptureSession.isSupported`), AR Quick Look (`QLPreviewController` / `ARQuickLookPreviewItem`) for USDZ preview.
+ARGeoTracking is not available in mainland China — do not use it.
+
+Scope, in order (commit per step, compile-green each time):
+1. **Player AR polish** (`PlayKitSpatialRevealView`): move to RealityKit if it improves quality (shadows/grounding,
+   environment lighting, people occlusion, LiDAR occlusion), coaching overlay instead of custom pills, tap-to-place +
+   pinch/rotate/drag, appear animation (spring scale-in), haptic on place, Reduce Motion respected, graceful fallback to
+   the 2D overlay when AR is unsupported/denied/fails, camera-permission copy. Keep frame rate ≥ 60 on iPhone 12+.
+2. **Creator setup** (publish editor 显形 station): AR mode (不开 / 放在地上 / 认一张图), MARKER = take or pick the
+   reference photo (validate it's trackable: size/contrast; ask for physical width in cm), 3D model row, scale (real-size
+   in cm or fit), "在 AR 里试放" live test button that opens the player AR with the draft model.
+3. **3D model import**: Files + share-sheet "Open in 城瘾" for `.usdz`, `.glb`, `.reality`; convert GLB → USDZ on device
+   (GLTFKit2 → SCNScene → write .usdz, or a better path you find) so RealityKit loads one format; validate (≤ 50 MB
+   upload cap unless the backend says less; triangle/texture budget with a clear warning; auto-center + ground the pivot);
+   AR Quick Look preview; upload through the creator media upload/review service; review state; remove.
+4. **In-app scanning** on LiDAR devices: `ObjectCaptureView` guided capture → on-device `PhotogrammetrySession`
+   (reduced detail) → preview → use as the station model. Non-LiDAR: show the import how-to (Scaniverse / Polycam /
+   KIRI export USDZ or GLB). AI image-to-3D generated models are not accepted (China AIGC filing).
+5. Tall sheets / pop-ups per the A–F rule. zh + en strings. Unit tests for validation/convert; Maestro flow for the
+   creator settings (camera/AR steps tagged `local-only`).
+Check what the TEST backend accepts (file types/size for model upload; does it store usdz?) — read repo chengyin
+read-only and report; propose the smallest backend change if USDZ is rejected (do not deploy).
