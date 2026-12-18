@@ -76,34 +76,36 @@
   }
 
   /* ---------------- posts ---------------- */
-  function postCard(p, c, i) {
+  function postCard(p, c) {
+    // cy-post-card (club detail): 36pt avatar on the left rail, body indented, actions are 赞 / 评论 / 转发 / 分享.
     const mod = [];
-    if (p.mine || (c.manage && p.notice)) mod.push(`<button data-ca="post-edit">编辑</button>`);
-    if (c.manage && p.notice) mod.push(`<button data-ca="post-pin">${p.pinned === false ? '置顶' : '取消置顶'}</button>`);
-    if (p.edited) mod.push(`<button data-ca="post-history">历史</button>`);
-    if (c.manage || p.mine) mod.push(`<button data-ca="post-del">删除</button>`);
-    if (!p.mine) mod.push(`<button data-ca="post-report">举报</button>`);
-    if (P.thread) { // Threads-style card, same as 帖文 (owner review 3)
-      const extra = `${c.joined || mod.length ? `<div class="clubs-a-mod">${mod.join('')}</div>` : ''}<div class="clubs-a-comments" hidden>${commentsHtml(p, c)}</div>`;
-      return P.thread.post({ id: p.id, who: p.who, face: p.avatar, when: p.when + (p.edited ? ' · 已编辑' : ''), text: p.text, imgs: p.img ? [p.img] : [], likes: p.likes, comments: p.comments.length, reposts: Math.round(p.likes / 5), shares: Math.round(p.likes / 8), mine: p.mine, notice: p.notice },
-        { club: true, cls: 'clubs-a-post', clamp: true, textAttr: 'data-ca="post-expand" style="cursor:pointer"', replyAttr: 'data-ca="comments"', extra });
+    if (!p.repost) {
+      if (p.mine || (c.manage && p.notice)) mod.push(`<button data-ca="post-edit">编辑</button>`);
+      if (c.manage && p.notice) mod.push(`<button data-ca="post-pin">${p.pinned === false ? '置顶' : '取消置顶'}</button>`);
+      if (p.edited) mod.push(`<button data-ca="post-history">历史</button>`);
+      if (c.manage || p.mine) mod.push(`<button data-ca="post-del">删除</button>`);
+      if (!p.mine) mod.push(`<button data-ca="post-report">举报</button>`);
     }
-    return `<article class="clubs-a-post" data-post="${p.id}" style="animation-delay:${i * 70}ms">
-      <div class="hd"><img class="avatar" src="${p.avatar}" width="40" height="40" alt="" ${at({ push: 'friend-profile', params: { name: p.who } })} style="cursor:pointer">
-        <div class="who" ${at({ push: 'friend-profile', params: { name: p.who } })}><b>${esc(p.who)}</b>${p.notice ? ' <span class="chip orange">公告</span>' : ''}<div class="tiny faint">${esc(p.when)}${p.edited ? ' · 已编辑' : ''}</div></div>
-        ${p.mine ? '' : `<button class="clubs-a-follow" data-toggle="已关注" aria-label="关注 ${esc(p.who)}"></button>`}</div>
-      <p class="clamp" data-ca="post-expand" style="cursor:pointer">${esc(p.text)}</p>
-      ${p.img ? `<div class="img" style="background-image:url(${p.img})" data-ca="post-img" data-img="${p.img}" role="button" aria-label="查看大图"></div>` : ''}
-      <div class="clubs-a-acts">
-        <button data-ca="like" aria-pressed="false">${I('heart', 17)}<span>${p.likes}</span></button>
-        <button data-ca="comments">${I('bubble', 17)}<span>${p.comments.length}</span></button>
-        <button data-ca="repost" aria-label="转发">${I('clubs-a-repost', 17)}</button>
-        <button data-sheet="share" aria-label="分享">${I('share', 17)}</button>
-        <span style="flex:1"></span>
-        <button ${at({ push: 'post-detail', params: { id: p.id } })} aria-label="查看详情">${I('chev', 14)}</button>
+    const follow = p.mine ? '' : `<button class="clubs-a-follow" data-toggle aria-label="关注 ${esc(p.who)}"></button>`;
+    return `<article class="clubs-a-post" data-post="${p.id}">
+      <img class="ava" src="${p.avatar}" alt="" ${at({ push: 'friend-profile', params: { name: p.who } })}>
+      ${follow}
+      <div class="main">
+        <div class="hd">
+          <div class="who" ${at({ push: 'friend-profile', params: { name: p.who } })}><b>${esc(p.who)}</b>${p.notice ? ' <span class="chip">公告</span>' : ''}<div class="tiny">${esc(p.when)}${p.edited ? ' · 已编辑' : ''}</div></div>
+        </div>
+        <p class="clamp" data-ca="post-expand" ${at({ push: 'post-detail', params: { id: p.id } })}>${esc(p.text)}</p>
+        ${p.img ? `<div class="img" style="background-image:url(${p.img})" data-ca="post-img" data-img="${p.img}" role="button" aria-label="查看大图"></div>` : ''}
+        <div class="clubs-a-acts">
+          <button data-ca="like" aria-pressed="false" aria-label="点赞，当前 ${p.likes}">${I('heart', 20)}<span>${p.likes || ''}</span></button>
+          <button data-ca="comments" aria-label="查看评论，当前 ${p.comments.length}">${I('bubble', 20)}<span>${p.comments.length || ''}</span></button>
+          <button data-ca="repost" aria-label="转发">${I('clubs-a-repost', 20)}</button>
+          <span style="flex:1"></span>
+          <button data-sheet="share" aria-label="分享到微信">${I('share', 20)}</button>
+        </div>
+        ${mod.length ? `<div class="clubs-a-mod">${mod.join('')}</div>` : ''}
+        <div class="clubs-a-comments" hidden>${commentsHtml(p, c)}</div>
       </div>
-      ${c.joined || mod.length ? `<div class="clubs-a-mod">${mod.join('')}</div>` : ''}
-      <div class="clubs-a-comments" hidden>${commentsHtml(p, c)}</div>
     </article>`;
   }
   function commentsHtml(p, c) {
@@ -117,30 +119,29 @@
   function postsPane(state, c) {
     // memberPostAllowed == 0 hides the composer for ordinary members. Owner, admin, and moderators still post.
     const canPost = c.joined && (c.postAllowed || c.owner || c.role === 'admin');
-    const composer = canPost && P.thread ? P.thread.composeRow({ clubId: c.club.id }) : canPost ? `<div class="clubs-a-composer" ${at({ push: 'post-compose', params: { clubId: c.club.id } })} role="button" aria-label="发布俱乐部动态">
-        <img class="avatar" src="assets/avatar.jpg" width="40" height="40" alt=""><div style="flex:1"><b class="small">探索者</b><div class="muted small">有什么新鲜好玩的分享吗？</div>
-        <div class="tools">${I('clubs-a-image', 20)}${I('pin', 20)}${I('flag', 20)}</div></div></div>` : '';
+    const composer = canPost ? `<div class="clubs-a-composer" ${at({ push: 'post-compose', params: { clubId: c.club.id } })} role="button" aria-label="发布俱乐部动态">
+        <img class="avatar" src="assets/avatar.jpg" width="39" height="39" alt=""><div style="flex:1"><b class="who">探索者</b><div class="ph">有什么新鲜好玩的分享吗？</div>
+        <div class="tools">${I('clubs-a-image', 22)}${I('pin', 22)}${I('flag', 22)}</div></div></div>` : '';
     if (state === 'loading') return ui.skeleton('cards');
     if (state === 'posts-error') return composer + ui.error({ title: '帖文加载失败', detail: '网络开小差了，请稍后重试', on: { busy: '', 'busy-then': { state: c.role === 'member' ? 'normal' : c.role } } });
     if (state === 'posts-empty' || state === 'manage-empty' || c.club.id === 'c3') return composer + ui.empty({ icon: 'bubble', title: '暂无帖文', detail: c.joined ? '' : '入会后可发布' });
     const notice = A.posts.find((p) => p.notice);
-    return `${notice ? `<div class="clubs-a-notice" data-ca="goto-notice" role="button">${I('clubs-a-pin', 15)}<span>${esc(notice.text)}</span>${I('chev', 12)}</div>` : ''}${composer}${A.posts.map((p, i) => postCard(p, c, i)).join('')}`;
+    const pinned = notice ? `<div class="clubs-a-notice" data-ca="goto-notice" role="button" aria-label="公告：${esc(notice.text)}"><div class="k">公告 · 新人先看</div><div class="row"><i class="dot"></i><span>${esc(notice.text)}</span></div></div>` : '';
+    return `${pinned}${composer}${A.posts.map((p) => postCard(p, c)).join('')}`;
   }
 
   /* ---------------- events ---------------- */
   function eventsPane(state, c) {
     if (state === 'loading') return ui.skeleton('list');
-    const head = c.perms.publish ? `<div class="clubs-a-sechead"><i></i><button data-sheet="publish" aria-label="发布主题">发布主题${I('plus', 14)}</button><button ${at({ push: 'publish-activity', params: clubParams(c) })} aria-label="发布活动">发布活动${I('plus', 14)}</button></div>` : '';
-    if (state === 'events-empty' || state === 'manage-empty' || c.club.topics === 0) return head + ui.empty({ icon: 'calendar', title: '暂时俱乐部还没有活动', action: c.perms.publish ? { label: '发布主题', on: { sheet: 'publish' } } : null });
-    return head + A.events.map((e, i) => `<div class="clubs-a-ev ev2" style="animation-delay:${i * 80}ms" ${at({ push: 'activity-detail', params: { id: e.id, clubId: c.club.id } })} role="button" aria-label="${esc(e.name)}">
-      <div class="cv" style="background-image:url(${e.img})">
-        <span class="st ${e.tone === 'live' ? 'live' : ''}"><i></i>${esc(e.tag)}</span>
-        ${c.joined && !c.owner ? `<button class="more" aria-label="${esc(e.name)} 更多操作" ${at({ asheet: { title: e.name, items: [{ t: '举报活动', push: 'report', params: { kind: 'activity', id: e.id } }] } })}>${I('ellipsis', 16)}</button>` : ''}
-        <i class="pb" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
-        <div class="cap"><div class="nm">${esc(e.name)}</div><div class="tm">${I('pin', 12)} ${esc(e.addr)} · ${esc(e.cat)}</div></div>
-      </div>
-      <div class="meta">${e.signup ? `<span><b>${e.signup}</b> 已报名</span>` : ''}${e.stations ? `<span><b>${e.stations}</b> 个节点</span>` : ''}${e.km ? `<span>路线 <b>${e.km}</b></span>` : ''}
-        ${c.perms.code ? `<button class="clubs-a-mini" ${at({ push: 'club-group-code', params: { clubId: c.club.id, activityId: e.id, name: e.name }, pstate: 'ready' })}>出示团码</button>` : ''}</div></div>`).join('');
+    if (state === 'events-empty' || state === 'manage-empty' || c.club.topics === 0) return ui.empty({ icon: 'calendar', title: '暂时俱乐部还没有活动', action: c.perms.publish ? { label: '发布主题', on: { sheet: 'publish' } } : null });
+    return A.events.map((e) => `<div class="clubs-a-ev" ${at({ push: 'activity-detail', params: { id: e.id, clubId: c.club.id } })} role="button" aria-label="${esc(e.name)}">
+      <div class="cv" style="background-image:url(${e.img})"><span class="st ${e.tone === 'live' ? 'live' : ''}">${esc(e.tag)}</span></div>
+      <div class="bd">
+        <div class="nm">${esc(e.name)}</div>
+        <div class="tm">${esc(e.addr)} · ${esc(e.cat)}</div>
+        <div class="stats">${e.signup ? `<div><b>${esc(e.signup)}</b><span>已报名</span></div>` : ''}${e.stations ? `<div><b>${esc(e.stations)}</b><span>节点</span></div>` : ''}${e.km ? `<div><b>${esc(e.km)}</b><span>路线</span></div>` : ''}</div>
+        ${(c.perms.code || (c.joined && !c.owner)) ? `<div class="acts">${c.perms.code ? `<button class="clubs-a-mini" ${at({ push: 'club-group-code', params: { clubId: c.club.id, activityId: e.id, name: e.name }, pstate: 'ready' })}>出示团码</button>` : ''}${c.joined && !c.owner ? `<button class="clubs-a-mini" aria-label="${esc(e.name)} 更多操作" ${at({ asheet: { title: e.name, items: [{ t: '举报活动', push: 'report', params: { kind: 'activity', id: e.id } }] } })}>${I('ellipsis', 16)}</button>` : ''}</div>` : ''}
+      </div></div>`).join('');
   }
 
   /* ---------------- overview ---------------- */
@@ -159,8 +160,7 @@
       ${memberRows ? `<div class="group" style="margin-top:6px">${memberRows}</div>` : ''}
       <div class="clubs-a-sechead" style="margin-top:18px"><span>本团贡献榜 · 本周</span><i></i>${c.joined ? `<button data-ca="sort" aria-label="切换榜单排序">${'<span data-sortlabel>综合</span>'}${I('down', 12)}</button>` : ''}</div>
       ${c.joined ? `<div class="clubs-a-lb">${board}</div>` : lock('贡献榜')}
-      ${c.role === 'member' ? `<div class="group-title">治理与安全</div><div class="group">${ui.cell({ title: '举报俱乐部', destructive: true, on: { push: 'report', params: { kind: 'club', id: cl.id } } })}</div>` : ''}
-      ${c.manage ? `<div class="group-title">治理与安全</div><div class="group">${ui.cell({ title: '封禁申诉', on: { push: 'appeal', params: { kind: 'club' } } })}${c.owner ? '' : ui.cell({ title: '举报俱乐部', destructive: true, on: { push: 'report', params: { kind: 'club', id: cl.id } } })}</div>` : ''}
+      ${c.manage ? `<div class="group-title">治理与安全</div><div class="group">${ui.cell({ title: '封禁申诉', on: { push: 'appeal', params: { kind: 'club' } } })}${c.owner ? '' : ui.cell({ title: '举报俱乐部', on: { push: 'report', params: { kind: 'club', id: cl.id } } })}</div>` : ''}
       ${!c.joined && c.role !== 'pending' ? `<div style="height:40px"></div>` : ''}`;
   }
   function memberRow(m, c, managed) {
@@ -184,9 +184,8 @@
       return `<div class="clubs-a-quick">
           <button data-sheet="share" aria-label="分享俱乐部"><span>${I('share', 22)}</span>分享</button>
           <button data-ca="settings" aria-label="打开俱乐部设置"><span>${I('ellipsis', 22)}</span>设置</button></div>
-        <div class="clubs-a-now"><div class="k"><i></i>现在要做</div><div class="t">发布第一个主题</div><div class="h">有了主题，成员才能报名；游玩和完成数据会出现在这里</div></div>
-        <div class="group-title">项目</div>${ui.empty({ icon: 'calendar', title: '还没有项目', detail: '发布第一个主题后，成员就能报名', action: { label: '发布主题', on: { sheet: 'publish' } } })}
-        <div class="group-title">成员</div>${ui.empty({ icon: 'people', title: '还没有其他成员', detail: '把俱乐部分享给朋友，邀请他们加入', action: { label: '邀请成员', on: { sheet: 'share' } } })}`;
+        <div class="clubs-a-now"><div class="k"><i></i>现在要做</div><div class="t">发布主题</div></div>
+        ${ui.empty({ icon: 'calendar', title: '还没有项目', action: { label: '发布主题', on: { sheet: 'publish' } } })}`;
     }
     const offBanner = off ? `<div class="banner err" role="status">${I('wifioff', 16)}网络未连接，显示的是上次缓存的数据；扫码核销和开一场需要联网</div>` : '';
     const dis = off ? ' disabled aria-disabled="true" style="opacity:.4"' : '';
@@ -287,15 +286,14 @@
       const policyText = cl.joinPolicy === 1 ? '需审核' : '公开';
       const joinFloat = c.joined ? '' : `<div class="clubs-a-joinfloat${defTab === 2 ? '' : ' hide'}" data-joinfloat>${c.role === 'pending'
         ? '<button class="clubs-a-joinbtn pending" aria-disabled="true">等待主理人审核</button>'
-        : `<button class="clubs-a-joinbtn" data-ca="join" aria-label="加入俱乐部"><span class="ck">${I('check', 18)}</span><span data-jl>${cl.joinPolicy === 1 ? (state === 'rejected' ? '重新申请' : '申请加入') : '加入'}</span></button>`}</div>`;
-      return `${state === 'offline' ? `<div style="position:relative;z-index:25;margin-top:-50px">${ui.offline()}</div>` : ''}
+        : `<button class="clubs-a-joinbtn" data-ca="join" aria-label="加入俱乐部"><span class="ck">${I('check', 16)}</span><span data-jl>${cl.joinPolicy === 1 ? (state === 'rejected' ? '重新申请' : '申请加入') : '加入'}</span></button>`}</div>`;
+      return `${joinFloat}${state === 'offline' ? `<div style="position:relative;z-index:25">${ui.offline()}</div>` : ''}
         <div class="clubs-a-cover" style="background-image:url(${cl.cover || A.img('club_cover_default.jpg')})" data-ca="img" data-img="${cl.cover || A.img('club_cover_default.jpg')}" role="img" aria-label="${esc(cl.name)} 封面"></div>
         <div class="clubs-a-profile"><div class="clubs-a-id"><img class="clubs-a-logo" src="${cl.logo || A.img('d_logo.png')}" alt="${esc(cl.name)} Logo" data-ca="img" data-img="${cl.logo || A.img('d_logo.png')}"><div class="clubs-a-name" data-hero-title>${esc(cl.name)}</div>
           <button class="glass-btn" data-sheet="share" aria-label="分享俱乐部">${I('share', 19)}</button></div>
           <div class="clubs-a-meta"><div>${I('people', 16)}<span>${esc(cl.type)} · ${cl.members} 名成员</span></div>
             <div>${I(cl.joinPolicy === 1 ? 'lock' : 'check', 16)}<span class="grow">${policyText}加入</span>${c.joined && !c.owner ? '<button class="clubs-a-quit" data-ca="quit" aria-label="退出俱乐部">退出</button>' : ''}</div></div>
-          ${state === 'rejected' ? '<span class="clubs-a-reason">申请未通过：本月名额已满，下月初再来吧</span>' : ''}
-          ${state === 'admin-removed' ? `<div class="banner" role="status" data-removed style="margin:12px 0 0">${I('info', 16)}<span style="flex:1">你已不是这个俱乐部的管理员，管理入口已收起。成员功能照常可用。</span><button class="btn secondary small" style="width:auto;padding:0 14px" data-ca="ack-removed">知道了</button></div>` : ''}</div>
+          ${state === 'rejected' ? '<span class="clubs-a-reason">申请未通过：本月名额已满，下月初再来吧</span>' : ''}</div>
         <div class="clubs-a-tabs">${ui.seg(tabs, defTab, 'cdt').replace('style=""', '')}</div>
         <div class="clubs-a-feed">
           ${ui.pane('cdt', 0, postsPane(state, c), defTab)}
@@ -307,7 +305,6 @@
     bind: (root, ctx) => {
       const c = ctxOf(ctx.state, ctx.params);
       const cl = c.club;
-      if (P.thread) P.thread.bind(root);
       const float = root.querySelector('[data-joinfloat]');
       // join pill only on 概览; hides while scrolling down, returns on scroll up (owner 2026-10-22)
       root.querySelectorAll('.clubs-a-tabs [data-seg] button').forEach((b) => b.addEventListener('click', () => { if (float) float.classList.toggle('hide', b.dataset.p !== '2'); }));

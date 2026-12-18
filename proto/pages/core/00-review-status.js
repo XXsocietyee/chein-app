@@ -10,7 +10,7 @@
     'my-templates': { kind: 'new', status: 'approved', date: '12-17', note: '我的模板：我发布的 / 收藏 / 导入的' },
     // waiting for review
     'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '自创设计，将按小程序 活动运营(event-ops) 重做' },
-    'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '俱乐部按身份区分：访客 / 成员 / 管理员 / 主理人（含各阶段）' },
+    'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/club/detail/index' },
     'published-coupons': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的优惠券（小程序有、原型缺）' },
     'official-inbox': { kind: 'new', status: 'pending', date: '12-17', note: '官方活动邀约（小程序有、原型缺）' },
     'official-mine': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的官方活动（小程序有、原型缺）' },

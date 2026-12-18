@@ -1,11 +1,9 @@
-/* Club ↔ channel and club lifecycle (gap #22): 进入频道 on club detail, join-request queue, owner transfer, dissolved state,
-   club poster. Patches club-detail at boot; new pages club-join-requests / club-transfer. */
+/* Join-request queue and owner-transfer pages. Club detail is the mini-program page and is not patched here. */
 (function (P) {
   'use strict';
   const { ui, esc } = P;
   const I = P.icon;
   const J = (o) => esc(JSON.stringify(o));
-  const chanFor = (clubId) => { const cv = P.chan && P.chan.convs; if (!cv) return 'c1'; const hit = Object.values(cv).find((c) => c.kind === 'channel' && c.club === clubId); return hit ? hit.id : 'c1'; };
 
   const REQS = [
     { n: '小满', a: 'assets/member/memoji-2.webp', note: '想拍外滩夜景，周五晚上都有空', when: '10 分钟前', mutual: '阿柚 等 2 位成员是好友' },
@@ -85,62 +83,7 @@
     },
   });
 
-  const start = P.start;
-  P.start = function () {
-    const cd = P.pages['club-detail'];
-    if (cd && !cd._z3) {
-      cd._z3 = true;
-      if (!cd.states.includes('dissolved')) cd.states.push('dissolved');
-      const r0 = cd.render; const b0 = cd.bind;
-      cd.render = (ctx) => {
-        if (ctx.state === 'dissolved') return `<div class="clubs-a-cover" style="background-image:url(assets/club_apply_hero.jpg);filter:grayscale(1) brightness(.6)" role="img" aria-label="俱乐部封面（已解散）"></div>
-          <div class="state-box" style="margin-top:-40px;position:relative">${I('info', 26)}<b data-hero-title>外滩夜行俱乐部 已解散</b><p>主理人在 12 月 8 日解散了这个俱乐部。历史帖文和活动记录仍可查看，频道已变为只读。</p>
-          <button class="btn secondary" data-push="channel-chat" data-params='${J({ id: 'c1' })}'>查看只读频道</button><button class="btn secondary" data-tab="clubs" style="margin-top:10px">发现其他俱乐部</button></div>`;
-        return r0(ctx);
-      };
-      cd.bind = (root, ctx) => {
-        if (b0) b0(root, ctx);
-        if (ctx.state === 'dissolved') return;
-        const share = root.querySelector('.clubs-a-id .glass-btn[data-sheet="share"]');
-        const clubId = (ctx.params && ctx.params.id) || 'c1';
-        const name = (root.querySelector('.clubs-a-name') || {}).textContent || '俱乐部';
-        if (share) {
-          // audit-2 P0 #5: the 频道 entry lives on the meta row, not the title row, so the club name never wraps mid-word
-          const metaRow = root.querySelector('.clubs-a-meta > div:last-child');
-          if (metaRow) metaRow.insertAdjacentHTML('beforeend', `<button class="cz-chan" data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}' aria-label="进入${esc(name)}频道">${I('bubble', 15)}<span>进入频道</span></button>`);
-          // P1 #7: 退出 becomes a destructive item in a ⋯ menu next to share
-          const quit = root.querySelector('.clubs-a-quit');
-          if (quit) { quit.hidden = true; share.insertAdjacentHTML('afterend', `<button class="glass-btn cz-more" aria-label="更多" data-asheet='${J({ title: name, items: [{ t: '进入频道', push: 'channel', params: { from: 'club', sel: chanFor(clubId) } }, { t: '生成俱乐部海报', czposter: '1' }, { t: '举报', push: 'report', params: { kind: 'club', id: clubId } }, { t: '退出俱乐部', destructive: true, czquit: '1' }] })}'>${I('ellipsis', 18)}</button>`); }
-          share.removeAttribute('data-sheet');
-          share.addEventListener('click', () => P.poster && P.poster({ kind: 'club', title: name, sub: (root.querySelector('.clubs-a-meta span') || {}).textContent || '', img: (root.querySelector('.clubs-a-cover') || {}).dataset ? root.querySelector('.clubs-a-cover').dataset.img : '', stats: [['26', '成员'], ['4', '近期活动'], ['3', '条路线']] }));
-        }
-        const st = ctx.state || '';
-        const ownerLike = st === 'owner' || st.indexOf('owner-') === 0 || (P.clubsA.manageStates || []).includes(st);
-        const manageable = ownerLike || st === 'admin' || (st.indexOf('admin-') === 0 && st !== 'admin-removed');
-        if (manageable) {
-          const feed = root.querySelector('.clubs-a-feed');
-          if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span>${ctx.state === 'manage-empty' ? '' : '<em>3</em>'}</button><button data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}'>${I('hash', 18)}<span>频道管理</span></button>${ownerLike ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
-        }
-      };
-    }
-    return start.apply(this, arguments);
-  };
-  document.addEventListener('click', (e) => {
-    const q = e.target.closest('[data-czquit],[data-czposter]'); if (!q) return;
-    const scr = document.querySelector('#stack > .screen:last-child'); P.closeOverlays();
-    if (q.dataset.czquit) { const b = scr && scr.querySelector('.clubs-a-quit'); if (b) setTimeout(() => b.click(), 280); }
-    else { const sh = scr && scr.querySelector('.clubs-a-id .glass-btn[aria-label="分享"], .clubs-a-id .glass-btn:not(.cz-more)'); if (sh) setTimeout(() => sh.click(), 280); }
-  });
-  const css = `/* 进入频道: a grey pill button (owner rule: no blue text-only buttons); 36pt visual inside a 44pt hit area */
-.cz-chan{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;height:36px;margin-left:10px;padding:0 14px 0 12px;border:.5px solid rgba(255,255,255,.14);border-radius:16px;background:rgba(255,255,255,.12);color:var(--ink);font:600 13px var(--sys);cursor:pointer;position:relative;transition:transform .2s var(--spring)}
-.cz-chan::after{content:"";position:absolute;inset:-4px}
-.cz-chan:active{transform:scale(.95)}
-.clubs-a-id .clubs-a-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
-.cz-more{margin-left:8px}
-.cz-mgr{display:flex;gap:8px;margin:6px 16px 10px}
-.cz-mgr button{flex:1;min-height:52px;border:0;border-radius:16px;background:rgba(255,255,255,.08);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12px var(--sys);cursor:pointer;position:relative}
-.cz-mgr em{position:absolute;top:6px;right:12px;min-width:18px;height:18px;border-radius:8px;background:#FF453A;color:#fff;font:600 12px var(--sys);font-style:normal;display:grid;place-items:center;padding:0 5px}
-.jr-row{align-items:flex-start;transition:transform .35s var(--ease),opacity .3s}
+  const css = `.jr-row{align-items:flex-start;transition:transform .35s var(--ease),opacity .3s}
 .jr-row .tx span{white-space:normal}
 .jr-acts{display:flex;flex-direction:column;gap:6px}
 .jr-row.gone.ok{transform:translateX(40px);opacity:0}.jr-row.gone.no{transform:translateX(-40px);opacity:0}`;

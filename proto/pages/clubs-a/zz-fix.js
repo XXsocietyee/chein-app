@@ -1,16 +1,13 @@
-/* Audit-2 fixes for the clubs-a lane (ada/AUDIT-2.md §4).
-   - P1 #12 club 帖文 cards: 编辑 / 置顶 / 历史 / 删除 / 举报 move from a row of small text buttons into the post's ⋯ menu.
-   - P1 #6 club-detail tabs: underline aligns with the tab labels (no double inset).
-   - #32 club-ai-plan: the 项目工具 → AI 策划 item now opens a real page instead of a dead link.
-   - Hit areas ≥ 44 pt for the remaining small text buttons in the club header. */
+/* Audit-2 leftovers that still match the mini-program.
+   - Club post moderation stays on the card (编辑 / 置顶 / 历史 / 删除 / 举报). The ⋯ handler only runs if a post still exposes data-t2="more".
+   - Club-detail tab underline aligns with the tab labels.
+   - club-ai-plan remains registered here until that surface is rebuilt from the mini-program. */
 (function (P) {
   'use strict';
   const I = P.icon; const esc = P.esc;
   const st = document.createElement('style');
   st.textContent = `
-.clubs-a-post .clubs-a-mod{display:none}
 .clubs-a-tabs .seg{margin:0}
-.clubs-a-quit{min-height:44px}
 .cz-ai .hero{margin:4px 16px 16px;padding:18px;border-radius:22px;background:linear-gradient(135deg,rgba(94,92,230,.35),rgba(10,132,255,.18));border:.5px solid rgba(255,255,255,.12)}
 .cz-ai .hero b{display:block;font:700 20px var(--sysd);margin-bottom:6px}
 .cz-ai .hero p{margin:0;color:var(--ink2);font-size:13px;line-height:1.5}
