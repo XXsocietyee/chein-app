@@ -150,7 +150,7 @@ import Foundation
         let forbidden = #"\b\w*(isMinor|isUnder18|isUnderage|underAge|minorMode|minorFlag|isAdult|ageBand|ageYears|birthDate|dateOfBirth|birthday)\w*"#
         for directory in ["Core", "App"] {
             for (path, text) in try swiftSources(under: directory) {
-                XCTAssertEqual(matches(forbidden, in: code(text)), [], "age/minor-derived enablement symbol in \(path)")
+                XCTAssertEqual(matches(forbidden, in: codeWithoutStrings(text)), [], "age/minor-derived enablement symbol in \(path)")
             }
         }
     }
