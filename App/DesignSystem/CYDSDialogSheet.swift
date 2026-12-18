@@ -1,13 +1,9 @@
 import SwiftUI
 
-// G11 design system: confirmations and action lists are bottom sheets (MP `cy-sheet` / `cy-option-sheet`),
-// never a system alert or confirmation dialog.
-//
-// `cyDialogSheet` takes the arguments of `.confirmationDialog` and `.alert`, so a screen moves over by changing
-// the modifier name. The title and message sit in the sheet body; the buttons are pinned at the bottom in the
-// order the screen wrote them. A button's kind comes from its role: destructive is red, cancel is the quiet
-// secondary, any other is the primary. A tap runs the button's action and closes the sheet, as the system
-// dialog did. Swiping the sheet down closes it without an action.
+// Owner rule 12-18 (A–F): a confirm is the system alert, so iOS draws its own Liquid Glass. `cyDialogSheet` keeps
+// the arguments of `.alert` and presents exactly that; a screen that offers a list of choices uses the system
+// `.confirmationDialog` instead. (G11 drew these as bottom sheets; `CYDSDialogSheet` below is that layout, kept for
+// the design fixtures.)
 
 /// The style of the buttons inside a dialog sheet.
 struct CYDSDialogButtonStyle: PrimitiveButtonStyle {
@@ -94,21 +90,14 @@ private struct CYDSDialogSheetModifier<Actions: View, Message: View>: ViewModifi
     let message: () -> Message
 
     func body(content: Content) -> some View {
-        content.cySheet(isPresented: $isPresented) {
-            CYDSDialogSheet(
-                title: title,
-                close: { isPresented = false },
-                actions: actions(),
-                message: message()
-            )
-        }
+        content.alert(title, isPresented: $isPresented, actions: actions, message: message)
     }
 }
 
 // MARK: - Text title
 
 extension View {
-    /// `.confirmationDialog` / `.alert` as a design-system bottom sheet.
+    /// The system `.alert` (A–F: a confirm is a centred alert).
     func cyDialogSheet<A: View, M: View>(
         _ title: Text,
         isPresented: Binding<Bool>,
