@@ -774,7 +774,9 @@
     const ok = cfg.ok || '确定';
     const then = cfg.then || null;
     const passive = !then || Object.keys(then).every((k) => k === 'close' || k === 'toast');
-    if (cfg.cancel === false && !cfg.danger && cfg.icon !== 'error' && passive && !cfg.alert) {
+    if (cfg.cancel === false && !cfg.danger && cfg.icon !== 'error' && cfg.icon !== 'warn' && passive && !cfg.alert) {
+      // long rules / explanations read better as a tall sheet than as a card that would have to scroll
+      if (String(cfg.msg || '').length > 120) { stash = Object.assign({}, cfg, { then: then && then.toast ? { toast: then.toast } : { close: '' } }); openSheet('__alertTall'); return; }
       return openActionSheet({ info: true, icon: cfg.icon, title: cfg.title, msg: cfg.msg, items: [Object.assign({ t: ok }, then && then.toast ? { toast: then.toast } : { close: '' })] });
     }
     const okOn = Object.assign({}, then || { toast: ok });
