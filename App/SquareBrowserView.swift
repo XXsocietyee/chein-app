@@ -258,9 +258,12 @@ import SwiftUI
             .cySheet(item: $cloudEditor) { item in Group {
                 if let actions { NavigationStack { SocialActionEditorView(purpose: item.purpose, target: item.target, coordinator: actions, initialText: item.text, contentGeneration: item.generation) }.id(actions.identity) }
             }.cySheet(detents: [.large]) }
-            .cySheet(item: $actionPost) { post in Group {
-                SquareCloudPostActions(owner: post.memberID == actions?.identity.accountID, bookmarkable: post.generation == .communityV1 && actions != nil, bookmarked: false, summary: post.contents ?? "", onEdit: editAction(post), onBookmark: bookmarkAction(post), onDelete: deleteAction(post), onReport: reportAction(post), onClose: { actionPost = nil })
-            }.cySheet(detents: [.large]) }
+            .background {
+                if let post = actionPost {
+                    SquareCloudPostActions(owner: post.memberID == actions?.identity.accountID, bookmarkable: post.generation == .communityV1 && actions != nil, bookmarked: false, summary: post.contents ?? "", onEdit: editAction(post), onBookmark: bookmarkAction(post), onDelete: deleteAction(post), onReport: reportAction(post), onClose: { actionPost = nil }, asDialog: true)
+                        .id(post.id)
+                }
+            }
             // burn6 (std-refs §10.1): 举报 steps confirm → reasons, so it is a pushed page, not a sheet.
             .navigationDestination(isPresented: cloudReportShown) {
                 if let item = cloudReport { SquareReportView(target: item.target, context: reportContext) }
