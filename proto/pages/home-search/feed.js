@@ -225,39 +225,81 @@
   });
 
   /* ======================= activity-list (官方活动) ======================= */
+  /* pages/activity/list/index.wxml: cy-nav-bar 官方活动 → cy-search → cy-tabs chip → 摘要行(我发布的 / 邀约) → 活动卡;
+     卡 = 4:3 封面(无封面时 cover-route 兜底) + 标题 / 状态章 / 副题 / 时间·城市·人数 / 全城已点亮。 */
   const EV = [
-    { id: 'a1', title: '外滩夜行 · 冬夜篇', sub: '跟着灯光点亮整条外滩', tab: 0, status: '进行中', v: 'green', live: true, time: '12月1日 - 12月31日', city: '上海', n: 1284, pct: 37, img: 'assets/fe-night.jpg', mine: true },
-    { id: 'a2', title: '苏州河胶片计划 · 全城接力', sub: '每人一站，拼出一条完整的河', tab: 0, status: '进行中', v: 'green', live: true, time: '11月20日 - 12月20日', city: '上海', n: 632, pct: 62, img: 'assets/shanghai-slice.jpg' },
-    { id: 'a4', title: '圣诞颂歌 · 城市夜游', sub: '选一座城，去找圣诞树', tab: 1, status: '即将上线', v: 'orange', time: '12月20日 - 12月26日', city: '上海', n: null, pct: -1, img: '', gap: '报名 12月15日 开放' },
-    { id: 'a5', title: '城市相机 · 秋日限定', sub: '用一卷胶片记住梧桐区', tab: 2, status: '已结束', v: '', time: '10月1日 - 11月15日', city: '上海', n: 2310, pct: 100, img: 'assets/city-camera.jpg', mine: true },
+    { id: 'a1', title: '外滩夜行档案', sub: '', tab: 0, status: '进行中', live: true, time: '进行中', city: '上海', n: null, pct: 62, img: '' },
+    { id: 'a4', title: '苏州河夜行计划', sub: '沿河点亮三处城市记忆', tab: 1, status: '即将开始', live: false, time: '9月6日 19:00—21:00', city: '上海', n: 42, pct: -1, img: '' },
+    { id: 'a5', title: '城市相机 · 秋日限定', sub: '用一卷胶片记住梧桐区', tab: 2, status: '已结束', live: false, time: '已结束', city: '上海', n: 2310, pct: -1, img: 'assets/city-camera.jpg' },
   ];
-  const EMPTY = ['暂无进行中的活动', '暂无即将上线的活动', '暂无已结束的活动', '还没有参与的活动'];
-  const oe = (e, i) => `<div class="${K}oe" style="animation-delay:${i * 50}ms"${a({ push: 'official-detail', params: { id: e.id } })} aria-label="查看活动 ${esc(e.title)}"><div class="cv"${e.img ? ` style="background-image:url(${e.img})"` : ` role="img" aria-label="${esc(e.title)} 暂无封面"`}>${e.img ? '' : I('route', 40)}</div><div class="bd"><div class="tr"><b>${esc(e.title)}</b><span class="chip ${e.v}">${e.live ? I('play', 10) : ''}${e.status}</span></div><div class="sub">${esc(e.sub)}</div>${e.gap ? `<div class="small" style="margin-top:6px;color:#FFB340">${esc(e.gap)}</div>` : ''}<div class="mt">${esc(e.time)} · ${esc(e.city)} · ${e.n != null ? e.n.toLocaleString() + ' 人' : '—'}参与</div>${e.pct >= 0 ? `<div class="pg"><span class="b"><i style="width:${e.pct}%"></i></span><span>全城已点亮 ${e.pct}%</span></div>` : ''}</div></div>`;
-  const evList = (tab, kw) => {
-    const arr = EV.filter((e) => (tab === 3 ? e.mine : e.tab === tab) && (!kw || (e.title + e.sub + e.city).toLowerCase().includes(kw.toLowerCase())));
-    const sum = arr.length ? (P.lang() === 'en' ? `${arr.length} ${['ongoing', 'upcoming', 'ended', 'joined'][tab]} ${arr.length === 1 ? 'event' : 'events'}` : `共 ${arr.length} 场${['进行中', '即将上线', '已结束', '我参与的'][tab]}活动`) : '';
-    const body = arr.length ? arr.map(oe).join('') : P.ui.empty({ icon: tab === 1 ? 'clock' : 'calendar', title: kw ? '没有找到相关活动' : EMPTY[tab], detail: kw ? `换个关键词试试，当前：「${kw}」` : '' });
-    return `<div class="${K}sum"><span>${sum}</span><span class="row" style="gap:14px"><button class="link small" data-push="official-mine">我发布的</button><button class="link small" data-push="official-inbox">邀约</button></span></div>${body}`;
+  const TABS = ['进行中', '即将上线', '已结束', '我的'];
+  const EMPTY = ['暂无进行中的活动', '暂无即将上线的活动', '暂无已结束的活动', '还没有参与的官方活动'];
+  P.xcx && P.xcx.css && P.xcx.css('xcx-activity-list', `
+.oe-top{position:sticky;top:100px;z-index:10;background:#000;padding:8px 16px 0}
+.oe-search{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:999px;background:#3B3B3D;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);color:#A8A8A8}
+.oe-search input{flex:1;min-width:0;background:none;border:0;outline:none;color:#F2F2F4;font:400 14px var(--sys)}
+.oe-search input::placeholder{color:#9E9E9E}
+.oe-tabs{display:flex;gap:8px;padding:19px 0 15px;overflow-x:auto;scrollbar-width:none}
+.oe-tabs button{flex:none;height:auto;padding:8px 15px;border:0;border-radius:999px;background:#1C1C1E;color:#F8F8F8;font:400 12px var(--sys);cursor:pointer}
+.oe-tabs button.sel{background:#F8F8F8;color:#0A0A0A;font-weight:500}
+.oe-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.oe-sum>span{font-size:11px;color:#A8A8A8}
+.oe-links{display:flex;align-items:center;gap:4px;margin-right:-8px}
+.oe-links button{display:flex;align-items:center;gap:4px;min-height:44px;min-width:44px;padding:0 8px;border:0;background:none;color:#F8F8F8;font:400 11px var(--sys);cursor:pointer}
+.oe-list{padding:8px 16px 24px}
+.oe-card{background:#0A0A0B;border:1px solid rgba(255,255,255,.08);border-radius:22px;overflow:hidden;margin-bottom:12px;cursor:pointer;animation:${K}rise .45s var(--spring) both}
+.oe-cover{position:relative;padding-top:75%;background:#141416 center/cover no-repeat}
+.oe-cover .fb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,rgba(28,28,30,.82),#0A0A0B)}
+.oe-cover .fb img{width:48px;height:36px}
+.oe-body{padding:12px}
+.oe-tr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.oe-tr b{flex:1;min-width:0;font:700 16px var(--sysd);color:#F8F8F8}
+.oe-badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 9px;border-radius:999px;font:500 12px var(--sys);color:#F8F8F8;flex:none}
+.oe-sub{display:block;margin-top:4px;font-size:12px;color:#A8A8A8}
+.oe-meta{margin-top:8px;font-size:12px}.oe-meta .tm{color:#D58300;font-weight:600}.oe-meta .f{color:#A8A8A8}
+.oe-col{margin-top:8px}.oe-bar{height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.oe-bar i{display:block;height:100%;border-radius:999px;background:#F8F8F8}
+.oe-pct{display:block;margin-top:4px;font-size:11px;color:#F8F8F8}
+.oe-sync{display:block;padding:8px 16px 0;font-size:11px;color:#C7C7C7}
+.oe-fill{min-height:480px;display:flex;flex-direction:column;justify-content:center}
+`);
+  const playIc = '<svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+  const arrowIc = '<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const oe = (e, i) => `<div class="oe-card" style="animation-delay:${i * 30}ms"${a({ push: 'official-detail', params: { id: e.id } })} role="button" aria-label="查看活动 ${esc(e.title)}"><div class="oe-cover"${e.img ? ` style="background-image:url('${e.img}')"` : ''}>${e.img ? '' : `<div class="fb" role="img" aria-label="${esc(e.title)} 暂无封面"><img src="assets/xcx/cover-route.svg" alt=""></div>`}</div>
+    <div class="oe-body"><div class="oe-tr"><b>${esc(e.title)}</b><span class="oe-badge">${e.live ? playIc : ''}${esc(e.status)}</span></div>${e.sub ? `<span class="oe-sub">${esc(e.sub)}</span>` : ''}
+    <div class="oe-meta"><span class="tm">${esc(e.time)}</span>${e.city ? `<span class="f"> · ${esc(e.city)}</span>` : ''}<span class="f"> · ${e.n != null ? e.n + ' 人' : '—'}参与</span></div>${e.pct >= 0 ? `<div class="oe-col"><div class="oe-bar"><i style="width:${e.pct}%"></i></div><span class="oe-pct">全城已点亮 ${e.pct}%</span></div>` : ''}</div></div>`;
+  const summary = (tab, n, kw) => (kw ? `「${kw}」${n} 个结果` : tab === 1 ? `${n} 场活动即将开始` : `${TABS[tab]} · 共 ${n} 个活动`);
+  const evOut = (tab, kw, mineEmpty) => {
+    const arr = tab === 3 ? (mineEmpty ? [] : []) : EV.filter((e) => e.tab === tab && (!kw || (e.title + e.sub + e.city).toLowerCase().includes(kw.toLowerCase())));
+    if (arr.length) return { sum: summary(tab, arr.length, kw), body: `<div class="oe-list">${arr.map(oe).join('')}</div>` };
+    const em = kw ? P.xcx.empty({ size: 'lg', glyph: 'search', title: '没有找到相关活动', sub: '换个关键词，或看看其他分类' })
+      : tab === 3 ? P.xcx.empty({ size: 'lg', glyph: 'info', title: EMPTY[3], sub: '报名或发起活动后，会显示在这里' })
+        : P.xcx.empty({ size: 'lg', glyph: tab === 1 ? 'clock' : 'info', title: EMPTY[tab] });
+    return { sum: '', body: `<div class="oe-fill">${em}</div>` };
   };
-  const manageRow = (inbox) => `<div class="between" style="margin:0 16px 8px"><span></span><span class="row" style="gap:14px"><button class="link small" data-push="official-mine">我发布的</button>${inbox ? '<button class="link small" data-push="official-inbox">邀约</button>' : ''}</span></div>`;
   P.page({
-    id: 'activity-list', title: '官方活动', area: '首页', route: '/pages/activity/list/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing', 'denied'],
+    id: 'activity-list', title: '官方活动', area: '首页', route: '/pages/activity/list/index', large: false,
+    states: ['normal', 'upcoming', 'ended', 'mine', 'loading', 'empty', 'error', 'signed-out', 'denied', 'refreshing'],
+    refs: { normal: 'B27-activity-list-ongoing', mine: 'B28-activity-list-mine', upcoming: 'B29-activity-list-upcoming' },
+    nav: { title: '官方活动' },
     render: ({ state }) => {
-      const top = `<div class="searchf" style="margin-bottom:10px" data-hsal="sf">${I('search', 16)}<input placeholder="搜索活动名称或城市" aria-label="搜索活动" data-hsal="kw"></div><div class="chips" data-hsal="tabs">${['进行中', '即将上线', '已结束', '我的'].map((t, i) => `<button class="${(state === 'signed-out' || state === 'denied' ? i === 3 : i === 0) ? 'sel' : ''}" data-i="${i}">${t}</button>`).join('')}</div>`;
-      if (state === 'loading') return top + manageRow(false) + `<div class="pad gap12">${'<div class="sk" style="height:250px;border-radius:16px"></div>'.repeat(2)}</div>`;
-      if (state === 'error') return top + manageRow(false) + P.ui.error({ title: '活动列表没能打开' });
-      if (state === 'signed-out') return top + manageRow(true) + `<div data-hsal="out">${P.ui.signedOut({ title: '登录后查看我的活动', detail: '你参与过的官方活动会出现在这里' })}</div>`;
-      if (state === 'denied') return top + manageRow(true) + `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前身份不能查看这些活动</b><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
-      if (state === 'empty') return top + manageRow(true) + `<div data-hsal="out">${P.ui.empty({ icon: 'calendar', title: EMPTY[0] })}</div>`;
-      return top + (state === 'refreshing' ? `<div class="${K}refresh"><span>正在更新活动列表…</span></div>` : '') + `<div data-hsal="out">${evList(0, '')}</div>`;
+      const tab = state === 'upcoming' ? 1 : state === 'ended' ? 2 : /mine|signed-out|denied/.test(state) ? 3 : 0;
+      const busy = state === 'loading' || state === 'error';
+      const top = (sum) => `<div class="oe-top">${tab === 3 ? '' : `<label class="oe-search" data-hsal="sf">${I('search', 16)}<input placeholder="搜索活动名称或城市" aria-label="搜索活动" data-hsal="kw"></label>`}<div class="oe-tabs" role="tablist" data-hsal="tabs">${TABS.map((t, i) => `<button role="tab" class="${i === tab ? 'sel' : ''}" data-i="${i}">${t}</button>`).join('')}</div>
+        <div class="oe-sum"><span data-hsal="sum">${esc(sum || '')}</span><span class="oe-links"><button data-push="official-mine" aria-label="我发布的">我发布的${arrowIc}</button>${busy ? '' : `<button data-push="official-inbox" aria-label="邀约">邀约${arrowIc}</button>`}</span></div></div>`;
+      if (state === 'loading') return top('') + `<div style="padding-top:8px">${P.xcx.skFeed(3)}</div>`;
+      if (state === 'error') return top('') + `<div class="oe-fill">${P.xcx.error({ title: '活动列表没能打开', sub: '网络开小差了，请稍后重试' })}</div>`;
+      if (state === 'signed-out') return top('') + `<div class="oe-fill">${P.xcx.empty({ size: 'lg', glyph: 'lock', title: '登录后查看我的活动', cta: '登录', on: { push: 'login' } })}</div>`;
+      if (state === 'denied') return top('') + `<div class="oe-fill">${P.xcx.empty({ size: 'lg', glyph: 'lock', title: '当前身份不能查看这些活动', cta: '重试', on: { busy: '', 'busy-then': { state: 'mine' } } })}</div>`;
+      if (state === 'empty') return top('') + `<div data-hsal="out"><div class="oe-fill">${P.xcx.empty({ size: 'lg', glyph: 'info', title: EMPTY[0] })}</div></div>`;
+      const o = evOut(tab, '');
+      return top(o.sum) + (state === 'refreshing' ? '<span class="oe-sync" role="status">正在更新活动列表…</span>' : '') + `<div data-hsal="out">${o.body}</div>`;
     },
     bind: (root, ctx) => {
-      if (!['normal', 'refreshing'].includes(ctx.state)) return;
-      let tab = 0; const out = root.querySelector('[data-hsal="out"]'); const kw = root.querySelector('[data-hsal="kw"]'); const sf = root.querySelector('[data-hsal="sf"]');
-      const draw = () => { out.innerHTML = evList(tab, kw.value.trim()); sf.hidden = tab === 3; };
-      root.querySelector('[data-hsal="tabs"]').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; tab = +b.dataset.i; draw(); });
-      kw.addEventListener('input', draw);
+      const out = root.querySelector('[data-hsal="out"]'); const tabs = root.querySelector('[data-hsal="tabs"]'); if (!tabs) return;
+      const stateOf = ['normal', 'upcoming', 'ended', 'mine'];
+      tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; P.nav.setState(stateOf[+b.dataset.i]); });
+      const kw = root.querySelector('[data-hsal="kw"]'); const sum = root.querySelector('[data-hsal="sum"]');
+      if (kw && out) { let t; kw.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { const tab = Math.max(0, stateOf.indexOf(ctx.state)); const o = evOut(tab, kw.value.trim()); out.innerHTML = o.body; if (sum) sum.textContent = o.sum; }, 200); }); }
     },
   });
 
