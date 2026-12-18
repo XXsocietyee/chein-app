@@ -108,6 +108,9 @@ case "$DERIVED_DATA_PATH" in
 esac
 
 echo "==> Archiving $SCHEME ($CONFIGURATION, generic/platform=iOS, arm64, version=$MARKETING_VERSION ($BUILD_NUMBER), team=$TEAM_ID)"
+# An empty identity makes automatic signing ask for an iOS App Development profile,
+# which goes through the expired Xcode Apple ID. Apple Distribution asks for the
+# store profile the API key can update. Do not set CODE_SIGNING_ALLOWED=NO.
 xcodebuild \
   -jobs 6 \
   -IDEPackageSupportDisableManifestSandbox=YES \
@@ -127,6 +130,8 @@ xcodebuild \
   INDEX_ENABLE_DATA_STORE=NO \
   VALIDATE_CAS_EXEC=/usr/bin/true \
   'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox' \
+  'CODE_SIGN_IDENTITY=Apple Distribution' \
+  'CODE_SIGN_IDENTITY[sdk=iphoneos*]=Apple Distribution' \
   clean archive
 
 echo "==> Exporting IPA with $EXPORT_OPTIONS_PLIST"
