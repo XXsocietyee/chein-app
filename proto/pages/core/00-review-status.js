@@ -18,6 +18,7 @@
     'playkit-holder': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/playkit/index/index' },
     'order-list': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/order/order' },
     'order-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/orderinfo/orderinfo' },
+    'refund': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：取消确认为 danger-actions 弹窗，无退款表单页' },
     'ticket-wallet': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/signup/index' },
     'coupon-wallet': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon-wallet/index' },
     'coupon-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon-qr/index' },

@@ -1,5 +1,5 @@
-/* ticketing-b · 我的订单 (subpackageMember/order → scene-member-order-history), 订单详情 (orderinfo → scene-member-order-detail),
-   取消并退款 (order.cancel-refund flow: reasons + amounts + confirm + result). */
+/* ticketing-b · 我的订单 (subpackageMember/order → scene-member-order-history), 订单详情 (orderinfo → scene-member-order-detail).
+   取消是 danger-actions 确认弹窗，没有单独的退款表单页。 */
 (function (P) {
   const B = P.ticketingB;
   const { ui } = P;
@@ -15,8 +15,8 @@
   /* ---------- actions shared by list + detail ---------- */
   function rerender() { const top = B.top(); if (top) P.nav.setState(top.__tbState || currentState()); }
   function currentState() { const h = location.hash.match(/state=([\w-]+)/); return h ? h[1] : 'normal'; }
-  B.act('order-cancel', (el, d) => { const o = B.order(d.id); o.status = 'cancelled'; P.toast('订单已取消'); setTimeout(rerender, 60); });
-  B.act('order-cancel-free', (el, d) => { const o = B.order(d.id); o.status = 'cancelled'; P.toast('报名已取消'); setTimeout(rerender, 60); });
+  B.act('order-cancel', (el, d) => { const o = B.order(d.id); o.status = 'cancelled'; P.toast('已取消'); setTimeout(rerender, 60); });
+  B.act('order-cancel-free', (el, d) => { const o = B.order(d.id); o.status = 'cancelled'; P.toast('取消请求已受理，请刷新订单查看结果'); setTimeout(rerender, 60); });
   B.act('order-refund', (el, d) => { const o = B.order(d.id); o.status = 'refunding'; P.toast('取消请求已受理，请刷新订单查看结果'); setTimeout(rerender, 60); });
   B.act('order-pay', (el, d) => {
     const o = B.order(d.id);
@@ -40,7 +40,7 @@
   });
   const refundDialog = (o) => ({
     title: '取消报名？',
-    msg: '取消后报名资格失效，现金退款和积分返还按本单实际支付记录处理。可免费取消至 12月11日 19:30。名额释放，错过后需要重新报名。已领取同行席位的同伴会同时失去游玩资格。此操作不可撤销，取消后这张票作废。',
+    msg: '取消后报名资格失效，现金退款和积分返还按本单实际支付记录处理。可免费取消至 2026-12-11 19:30。名额释放，错过后需要重新报名。已领取同行席位的同伴会同时失去游玩资格。此操作不可撤销，取消后这张票作废。',
     ok: '取消并退款', danger: true, cancel: '取消',
     then: { tb: 'order-refund', id: o.id },
   });
@@ -51,7 +51,7 @@
     let acts = '';
     if (o.status === 'pending_payment') acts = `<button${A({ dialog: cancelDialog(o) })} aria-label="取消订单">取消订单</button><button class="pri" data-tb="order-pay" data-id="${o.id}" aria-label="立即支付">立即支付</button>`;
     else if (o.status === 'not_started' || o.status === 'in_progress') {
-      acts = (o.status === 'not_started' ? (o.free ? `<button${A({ dialog: freeDialog(o) })} aria-label="取消报名">取消报名</button>` : `<button${A({ push: 'refund', params: { id: o.id } })} aria-label="取消并退款">取消并退款</button>`) : '')
+      acts = (o.status === 'not_started' ? (o.free ? `<button${A({ dialog: freeDialog(o) })} aria-label="取消报名">取消报名</button>` : `<button${A({ dialog: refundDialog(o) })} aria-label="取消并退款">取消并退款</button>`) : '')
         + `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="${o.status === 'manual_refund' ? '查看处理进度' : '查看详情'}">${o.status === 'manual_refund' ? '查看处理进度' : '查看详情'}</button>`;
     } else if (o.status === 'manual_refund') acts = `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看处理进度">查看处理进度</button>`;
     else if (o.status === 'refunding' || o.status === 'refunded') acts = `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看退款详情">查看退款详情</button>`;
@@ -407,81 +407,88 @@
     },
   });
 
-  /* ======================= 取消并退款 refund ======================= */
-  const REASONS = ['行程有变，去不了了', '买错场次或票种', '天气原因', '同伴无法参加', '活动内容与预期不符', '其他原因'];
-  const RF = { reason: -1, qty: 0, note: '' };
-  function refundCalc(o, qty) {
-    const per = o.price; const gross = per * qty;
-    const pointsBack = Math.round(o.points * qty / o.qty);
-    const pointYuan = Math.round(o.pointYuan * qty / o.qty * 100) / 100;
-    return { gross, fee: 0, pointsBack, cash: gross - pointYuan };
+  /* ======================= 取消确认 refund ======================= */
+  /* There is no refund form page. order.cancel / order.cancel-free / order.cancel-refund
+     are cy-danger-confirm modals (utils/danger-actions.js). This page id stays so the
+     panel can open each confirm; the list buttons open the same copy via P.openDialog. */
+  const RF_HOP = { on: false, from: 'normal' };
+  const RF_FLOW = {
+    normal: {
+      title: '取消报名？',
+      content: '取消后报名资格失效，现金退款和积分返还按本单实际支付记录处理。可免费取消至 2026-12-11 19:30。',
+      rows: [['calendar', '名额释放，错过后需要重新报名'], ['warn', '已领取同行席位的同伴会同时失去游玩资格'], ['warn', '此操作不可撤销，取消后这张票作废']],
+      ok: '取消并退款',
+      toast: '取消请求已受理，请刷新订单查看结果',
+      status: 'refunding',
+    },
+    free: {
+      title: '取消报名？',
+      content: '本单未收取费用，取消后报名资格失效。',
+      rows: [['calendar', '名额释放，需要时请重新报名'], ['warn', '此操作不可撤销，取消后这张票作废']],
+      ok: '取消报名',
+      toast: '取消请求已受理，请刷新订单查看结果',
+      status: 'cancelled',
+    },
+    unpaid: {
+      title: '取消这个待支付订单？',
+      content: '',
+      rows: [['xmark', '订单关闭，不再保留名额'], ['warn', '此操作不可撤销，需要时请重新下单']],
+      ok: '取消订单',
+      toast: '已取消',
+      status: 'cancelled',
+    },
+  };
+  if (typeof document !== 'undefined' && !document.getElementById('xm-rf')) {
+    const st = document.createElement('style');
+    st.id = 'xm-rf';
+    st.textContent = `
+.xm-rf{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center}
+.xm-rf-mask{position:absolute;inset:0;background:rgba(0,0,0,.56)}
+.xm-rf-card{position:relative;z-index:1;width:320px;max-width:calc(100% - 32px);box-sizing:border-box;padding:8px 16px 12px;border-radius:16px;background:#4D4D4D;border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column}
+.xm-rf-x{position:absolute;top:8px;right:0;width:44px;height:44px;border:0;background:transparent;color:#C7C7C7;display:grid;place-items:center;cursor:pointer}
+.xm-rf-card h2{min-height:44px;margin:0;padding:0 44px;display:flex;align-items:center;justify-content:center;text-align:center;font:700 18px/1.3 var(--sysd);color:#F8F8F8}
+.xm-rf-card p{margin:0 0 12px;text-align:center;font-size:14px;line-height:1.6;color:#C7C7C7}
+.xm-rf-rows{display:flex;flex-direction:column;gap:12px;padding:12px;margin-bottom:16px}
+.xm-rf-rows div{display:flex;align-items:flex-start;gap:10px;color:#A8A8A8;font-size:14px;line-height:1.4}
+.xm-rf-rows span{flex:1;text-align:left;color:#C7C7C7}
+.xm-rf-acts{display:flex;gap:8px}
+.xm-rf-acts button{flex:1;min-height:44px;border:0;border-radius:16px;font:700 16px var(--sys);cursor:pointer}
+.xm-rf-acts .no{background:#141416;color:#F8F8F8}
+.xm-rf-acts .yes{background:#E5484D;color:#fff}
+.xm-rf-load{position:relative;z-index:1;color:#F8F8F8;font:600 14px var(--sys)}
+`;
+    document.head.appendChild(st);
   }
   P.page({
-    id: 'refund', title: '取消并退款', area: '订单与退款', route: '/subpackageMember/orderinfo/orderinfo',
-    states: ['normal', 'submitting', 'success', 'failed', 'closed', 'loading', 'error', 'signed-out'],
-    nav: { title: '取消并退款' },
-    sheets: { cs: B.csSheet, rules: () => `<h4>退款规则</h4><div class="pad gap12 small muted"><p style="margin:0">· 开场前 24 小时前申请：全额退款，无手续费。</p><p style="margin:0">· 开场前 24 小时内：不可自助退款，可申请人工售后。</p><p style="margin:0">· 积分抵扣部分按比例返还积分账户；现金原路退回，1–3 个工作日到账。</p><p style="margin:0">· 已领取同行席位的同伴会同时失去游玩资格。</p><button class="btn primary" data-close>知道了</button></div>` },
+    id: 'refund', title: '取消确认', area: '订单与退款', route: '/subpackageMember/orderinfo/orderinfo',
+    states: ['normal', 'free', 'unpaid', 'submitting'],
+    large: false,
+    nav: false,
     render: ({ state, params }) => {
-      const o = B.order(params.id || 'o1');
-      if (!RF.qty || RF.qty > o.qty || RF.id !== o.id) { RF.qty = o.qty; RF.id = o.id; RF.reason = -1; RF.note = ''; }
-      const c = refundCalc(o, RF.qty);
-      const summary = `<div class="lrow"${A({ push: 'order-detail', params: { id: o.id } })}><img src="${o.img}" alt=""><div class="tx"><b>${esc(o.title)}</b><div class="s">${esc(o.ticket)} × ${o.qty} · ${esc(o.when)}</div><div class="m">实付 ${B.money(B.paid(o) - o.pointYuan)}${o.points ? ` + ${o.points} 积分` : ''}</div></div></div>`;
-      if (state === 'loading') return ui.skeleton('list');
-      /* State gaps (account area): the refund quote did not load; the session expired before the form opened. */
-      if (state === 'error') return ui.error({ title: '退款信息加载失败', detail: '没拿到这笔订单的可退金额，钱没有变动，请稍后重试' });
-      if (state === 'signed-out') return ui.signedOut({ title: '登录后申请退款', detail: '登录下单的账号，才能为这笔订单申请退款' });
-      if (state === 'success') {
-        return `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>退款申请已提交</b><p>预计退回 ${B.money(c.cash)}${c.pointsBack ? ` 和 ${c.pointsBack} 积分` : ''}，平台审核通过后 1–3 个工作日原路到账</p></div>
-          <div class="ticketing-b-tl"><div class="st done"><span class="dot"></span><div><div class="tt">提交退款申请</div><div class="tm">刚刚 · ${esc(REASONS[Math.max(RF.reason, 0)])}</div></div></div><div class="st current"><span class="dot"></span><div><div class="tt">平台审核</div><div class="tm">通常 2 小时内</div></div></div><div class="st todo"><span class="dot"></span><div><div class="tt">原路退回微信</div></div></div></div>
-          <div class="pad gap12" style="margin-top:24px"><button class="btn primary"${A({ push: 'order-detail', params: { id: o.id }, pstate: 'refunding' })}>查看退款进度</button><button class="btn secondary" data-push="ticket-wallet">返回票夹</button></div>`;
-      }
-      if (state === 'failed') {
-        return `<div class="ticketing-b-result"><span class="ring err">${I('xmark', 36)}</span><b>退款申请未提交</b><p>订单状态已变化，请刷新后重试。钱没有被扣，也没有重复提交。</p></div>
-          <div class="pad gap12"><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>刷新后重试</button><button class="btn secondary" data-sheet="cs">联系客服</button></div>`;
-      }
-      if (state === 'closed') {
-        return `<div class="banner">${I('warn', 16)}已过退款截止时间（开场前 24 小时）</div>${summary}
-          ${ui.empty({ icon: 'lock', title: '这单不能自助退款', detail: '如遇特殊情况（场次取消、身体不适等），可申请人工售后，客服会在 24 小时内联系你', action: { label: '申请人工售后', on: { dialog: { title: '申请人工售后？', msg: '客服会核对订单情况，处理结果通过站内消息通知你。', ok: '提交申请', then: { toast: '已提交人工售后，客服会在 24 小时内联系你' } } } } })}
-          <div class="pad"><button class="btn secondary" data-sheet="cs">联系客服</button></div>`;
-      }
-      const sub = state === 'submitting';
-      return `${summary}
-        ${o.qty > 1 ? `<div class="ticketing-b-sec">退几张</div><div class="ticketing-b-rows"><div class="ticketing-b-row"><span style="color:var(--ink)">退款张数 <b class="num" data-rq>${RF.qty}</b> / ${o.qty}</span><span class="stepper"><button data-tb="rf-qty" data-d="-1" aria-label="少退一张">−</button><button data-tb="rf-qty" data-d="1" aria-label="多退一张">+</button></span></div></div><div class="group-foot">部分退款后，剩余的票仍可在票夹使用</div>` : ''}
-        <div class="ticketing-b-sec">退款原因</div>
-        <div class="ticketing-b-rows" role="radiogroup" aria-label="退款原因">${REASONS.map((r, i) => `<div class="ticketing-b-radio${RF.reason === i ? ' on' : ''}" data-tb="rf-reason" data-i="${i}" role="radio" aria-checked="${RF.reason === i}">${I(RF.reason === i ? 'tb-radio-on' : 'tb-radio', 22)}<span>${r}</span></div>`).join('')}</div>
-        <div class="ticketing-b-ta" data-rnote${RF.reason === REASONS.length - 1 ? '' : ' hidden'}><textarea maxlength="200" placeholder="说说遇到了什么问题（选填）" aria-label="补充说明">${esc(RF.note)}</textarea><div class="cnt"><span data-rcnt>${RF.note.length}</span>/200</div></div>
-        <div class="ticketing-b-sec">退款金额</div>
-        <div class="ticketing-b-rows">${row('退票金额', `<span data-rg>${B.money(c.gross)}</span>`)}${row('退款手续费', '<span class="ticketing-b-tone-ok">¥0.00 · 开场前 24 小时外免手续费</span>')}${o.points ? row('积分返还', `<span data-rp>${c.pointsBack}</span> 积分`) : ''}${row('预计退回微信', `<span data-rc>${B.money(c.cash)}</span>`, null, 'total')}</div>
-        <div class="group-foot">现金原路退回，审核通过后 1–3 个工作日到账。<button class="link small" data-sheet="rules">退款规则</button></div>
-        <div class="ticketing-b-sec">取消后</div>
-        <div class="ticketing-b-conseq"><div>${I('calendar', 15)}名额释放，错过后需要重新报名</div>${o.qty > 1 ? `<div>${I('warn', 15)}已领取同行席位的同伴会同时失去游玩资格</div>` : ''}<div>${I('warn', 15)}此操作不可撤销</div></div>
-        <div class="ticketing-b-foot"><button class="btn danger${sub ? ' busy' : ''}" data-tb="rf-submit"${RF.reason < 0 && !sub ? ' disabled' : ''}>${sub ? '' : '提交退款申请'}</button></div>
-        <button class="ticketing-b-dev" style="margin-bottom:30px" data-state="failed">模拟：提交失败</button>`;
+      if (state === 'submitting') return `<div class="xm-rf"><div class="xm-rf-mask"></div><div class="xm-rf-load">处理中...</div></div>`;
+      const flow = RF_FLOW[state] || RF_FLOW.normal;
+      const rows = flow.rows.map(([icon, text]) => `<div>${I(icon, 18)}<span>${esc(text)}</span></div>`).join('');
+      return `<div class="xm-rf"><div class="xm-rf-mask"></div><div class="xm-rf-card" role="dialog" aria-label="${esc(flow.title)}"><button class="xm-rf-x" data-back aria-label="关闭">${I('xmark', 18)}</button><h2>${esc(flow.title)}</h2>${flow.content ? `<p>${esc(flow.content)}</p>` : ''}<div class="xm-rf-rows">${rows}</div><div class="xm-rf-acts"><button class="no" data-back>取消</button><button class="yes" data-tb="rf-go" data-id="${esc(params.id || 'o1')}" data-from="${esc(state)}">${esc(flow.ok)}</button></div></div></div>`;
     },
     bind: (root, ctx) => {
-      const o = B.order(ctx.params.id || 'o1');
-      if (ctx.state === 'submitting') { setTimeout(() => { if (B.alive(root)) { o.status = 'refunding'; o.reason = REASONS[Math.max(RF.reason, 0)]; P.nav.setState('success'); } }, 1400); return; }
-      if (ctx.state !== 'normal') return;
-      const btn = root.querySelector('[data-tb="rf-submit"]');
-      const upd = () => {
-        const c = refundCalc(o, RF.qty);
-        const set = (sel, v) => { const e = root.querySelector(sel); if (e) e.textContent = v; };
-        set('[data-rq]', RF.qty); set('[data-rg]', B.money(c.gross)); set('[data-rc]', B.money(c.cash)); set('[data-rp]', c.pointsBack);
-      };
-      B.act('rf-qty', (el) => { const n = RF.qty + Number(el.dataset.d); if (n < 1 || n > o.qty) { P.toast(n < 1 ? '至少退 1 张' : `最多退 ${o.qty} 张`); return; } RF.qty = n; upd(); });
-      B.act('rf-reason', (el) => {
-        RF.reason = Number(el.dataset.i);
-        root.querySelectorAll('.ticketing-b-radio').forEach((r, i) => { const on = i === RF.reason; r.classList.toggle('on', on); r.setAttribute('aria-checked', String(on)); r.querySelector('svg').outerHTML = I(on ? 'tb-radio-on' : 'tb-radio', 22); });
-        root.querySelector('[data-rnote]').hidden = RF.reason !== REASONS.length - 1;
-        btn.disabled = false;
+      B.act('rf-go', (el) => {
+        RF_HOP.on = true;
+        RF_HOP.from = el.dataset.from || ctx.state || 'normal';
+        RF_HOP.id = el.dataset.id || 'o1';
+        P.nav.setState('submitting');
       });
-      const ta = root.querySelector('textarea');
-      ta.addEventListener('input', () => { RF.note = ta.value; root.querySelector('[data-rcnt]').textContent = ta.value.length; });
-      B.act('rf-submit', () => {
-        if (RF.reason < 0) { P.toast('请选择退款原因'); return; }
-        const c = refundCalc(o, RF.qty);
-        P.openDialog({ title: '取消报名？', msg: `取消后报名资格失效，现金退款 ${B.money(c.cash)}${c.pointsBack ? `、返还 ${c.pointsBack} 积分` : ''}，按本单实际支付记录处理。开场前 24 小时内不可退款。`, ok: '确认退款', danger: true, cancel: '再想想', then: { state: 'submitting' } });
-      });
+      if (ctx.state === 'submitting' && RF_HOP.on) {
+        const flow = RF_FLOW[RF_HOP.from] || RF_FLOW.normal;
+        const id = RF_HOP.id;
+        RF_HOP.on = false;
+        setTimeout(() => {
+          if (!B.alive(root)) return;
+          const o = B.order(id);
+          o.status = flow.status;
+          P.toast(flow.toast);
+          P.nav.pop();
+        }, 700);
+      }
     },
   });
 })(window.Proto);
