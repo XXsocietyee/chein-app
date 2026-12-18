@@ -1471,4 +1471,15 @@
       else if (!openTpl) CP.mode = '';
     },
   });
+
+  /* pages/publishkit/index：分包占位。误入后 wx.reLaunch 回首页。不画发布界面。 */
+  P.page({
+    id: 'publishkit', title: '发布', area: '发布', route: '/pages/publishkit/index/index',
+    states: ['normal'],
+    nav: false,
+    render: () => '',
+    bind: (root) => {
+      setTimeout(() => { if (root.isConnected && !root.classList.contains('leave')) P.nav.switchTab('home'); }, 0);
+    },
+  });
 })(window.Proto);
