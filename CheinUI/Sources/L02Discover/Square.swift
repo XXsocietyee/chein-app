@@ -104,6 +104,7 @@ private enum L02SQPop: Equatable {
     case person
     case deletePost
     case deleteComment(String)
+    case blockAuthor
 }
 
 // MARK: - Screen
@@ -146,6 +147,11 @@ struct L02Square: View {
     @State private var retryBusy = false
     /// The live post (nil = prototype sample data).
     @State private var livePost: L02LiveSquarePost?
+    /// What the open report sheet is about (live posts only).
+    @State private var reportTarget: CheinReportTarget?
+    /// Live comment id → author member id, so a blocked author's comments drop out at once.
+    @State private var commentAuthors: [String: Int] = [:]
+    @ObservedObject private var blocked = CheinBlocked.shared
 
     @State private var hapLight = 0
     @State private var hapSelect = 0
@@ -279,7 +285,8 @@ struct L02Square: View {
         case "loading": loadingView
         case "error": errorView
         case "gone", "missing-param", "closed", "unavailable": goneView
-        default: thread
+        default:
+            if blocked.contains(livePost?.authorID) { goneView } else { thread }
         }
     }
 
@@ -354,6 +361,8 @@ struct L02Square: View {
         case "gone": return (.init(zh: "链接已失效", en: "Link has expired"), L02Copy.back)
         case "missing-param": return (.init(zh: "没有找到这条帖文", en: "Couldn't find this post"), .init(zh: "返回上一页", en: "Back to previous page"))
         case "closed": return (.init(zh: "社区暂未开放", en: "Community isn’t open yet"), .init(zh: "返回上一页", en: "Back to previous page"))
+        case _ where blocked.contains(livePost?.authorID):
+            return (.init(zh: "你已拉黑该作者，不再显示 TA 的内容", en: "You blocked this author. Their posts are hidden."), .init(zh: "返回上一页", en: "Back to previous page"))
         default: return (.init(zh: "这条帖文暂不可用", en: "This post is unavailable right now"), .init(zh: "返回上一页", en: "Back to previous page"))
         }
     }
@@ -401,6 +410,8 @@ struct L02Square: View {
             likeCount = post.likes
             commentCount = post.commentTotal
             commentsFailed = post.commentsFailed
+            commentAuthors = Dictionary(post.comments.compactMap { item in item.authorID.map { (item.id, $0) } },
+                                        uniquingKeysWith: { first, _ in first })
             comments = post.comments.map { item in
                 L02Comment(id: item.id, who: CheinCopy(zh: item.author, en: item.author), when: CheinCopy(zh: item.when, en: item.when),
                            text: item.removed ? CheinCopy(zh: "该评论已删除", en: "This comment has been deleted") : CheinCopy(zh: item.text, en: item.text),
@@ -442,6 +453,7 @@ struct L02Square: View {
     }
 
     /// Live posts: actions without a live write say so instead of pretending to succeed.
+    @discardableResult
     private func notLiveYet() -> Bool {
         guard livePost != nil else { return false }
         buzz(.warning)
@@ -702,7 +714,7 @@ struct L02Square: View {
                     comments = livePost == nil ? L02SQData.seed + comments : comments
                 }
             }
-        } else if comments.isEmpty {
+        } else if visibleComments.isEmpty {
             L02SQStateBox(
                 symbol: "bubble.left",
                 title: CheinCopy(zh: "还没有评论", en: "No comments yet").text(lang),
@@ -710,12 +722,16 @@ struct L02Square: View {
             )
         } else {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(comments) { item in
+                ForEach(visibleComments) { item in
                     commentRow(item)
                         .transition(.asymmetric(insertion: .offset(y: CheinSpace.side).combined(with: .opacity), removal: .opacity))
                 }
             }
         }
+    }
+
+    private var visibleComments: [L02Comment] {
+        comments.filter { !blocked.contains(commentAuthors[$0.id]) }
     }
 
     private func index(of id: String) -> Int? {
@@ -842,6 +858,7 @@ struct L02Square: View {
             } else {
                 lineText(CheinCopy(zh: "举报", en: "Report"), label: CheinCopy(zh: "举报评论", en: "Report comment")) {
                     reason = nil
+                    reportTarget = livePost == nil ? nil : Int(item.id).map { CheinReportTarget.comment(id: $0) }
                     openSheet(.report)
                 }
             }
@@ -1116,8 +1133,29 @@ struct L02Square: View {
             say(CheinCopy(zh: "请选择举报原因", en: "Choose a report reason"))
             return
         }
-        if notLiveYet() { return }
         reportBusy = true
+        if livePost != nil {
+            guard let target = reportTarget, let picked = reason, let safety = CheinSafety.data else {
+                reportBusy = false
+                notLiveYet()
+                return
+            }
+            Task { @MainActor in
+                let result = await safety.report(target, reason: picked.zh, note: "")
+                reportBusy = false
+                guard result == .done else {
+                    let text = CheinSafety.failureText(result)
+                    buzz(.warning)
+                    say(CheinCopy(zh: text.zh, en: text.en))
+                    return
+                }
+                reason = nil
+                closeSheet()
+                say(CheinCopy(zh: "举报已提交，我们会尽快处理", en: "Report submitted. We'll handle it soon"))
+                buzz(.success)
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02SQTime.busy)
             reportBusy = false
@@ -1125,6 +1163,32 @@ struct L02Square: View {
             closeSheet()
             say(CheinCopy(zh: "举报已提交，我们会尽快处理", en: "Report submitted. We'll handle it soon"))
             buzz(.success)
+        }
+    }
+
+    private func blockAuthor() {
+        if livePost?.mine == true || own {
+            buzz(.warning)
+            say(CheinCopy(zh: "不能拉黑自己", en: "You can't block yourself"))
+            return
+        }
+        guard let id = livePost?.authorID, let safety = CheinSafety.data else {
+            if livePost != nil { notLiveYet(); return }
+            buzz(.warning)
+            say(CheinCopy(zh: "已拉黑 \(author.zh)", en: "Blocked \(author.en)"))
+            return
+        }
+        let name = author.zh
+        Task { @MainActor in
+            let result = await safety.block(memberID: id, name: name)
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                buzz(.warning)
+                say(CheinCopy(zh: text.zh, en: text.en))
+                return
+            }
+            buzz(.warning)
+            say(CheinCopy(zh: "已拉黑 \(author.zh)", en: "Blocked \(author.en)"))
         }
     }
 
@@ -1306,6 +1370,19 @@ struct L02Square: View {
                 },
                 onCancel: { closePop() }
             )
+        case .blockAuthor:
+            L02ConfirmCard(
+                title: CheinCopy(zh: "拉黑 \(author.zh)？", en: "Block \(author.en)?").text(lang),
+                message: CheinCopy(zh: "拉黑后不再显示 TA 的帖文和评论，TA 也不能给你发消息。", en: "You won't see their posts or comments, and they can't message you.").text(lang),
+                confirm: CheinCopy(zh: "拉黑", en: "Block").text(lang),
+                cancel: L02Copy.cancel.text(lang),
+                danger: true,
+                onConfirm: {
+                    closePop()
+                    blockAuthor()
+                },
+                onCancel: { closePop() }
+            )
         case .deleteComment(let id):
             L02ConfirmCard(
                 title: CheinCopy(zh: "删除这条评论？", en: "Delete this comment?").text(lang),
@@ -1343,7 +1420,7 @@ struct L02Square: View {
                 })
             ]
         }
-        return [
+        var rows: [(String, Bool, () -> Void)] = [
             (L02Copy.share.text(lang), false, {
                 buzz(.selection)
                 openShare()
@@ -1351,9 +1428,17 @@ struct L02Square: View {
             (CheinCopy(zh: "举报", en: "Report").text(lang), false, {
                 buzz(.selection)
                 reason = nil
+                reportTarget = livePost.flatMap { Int($0.id) }.map { CheinReportTarget.post(id: $0) }
                 openSheet(.report)
             })
         ]
+        if livePost?.mine != true {
+            rows.append((CheinCopy(zh: "拉黑作者", en: "Block author").text(lang), true, {
+                buzz(.warning)
+                openPop(.blockAuthor)
+            }))
+        }
+        return rows
     }
 
     private var personRows: [(String, Bool, () -> Void)] {
@@ -1372,6 +1457,10 @@ struct L02Square: View {
                 withAnimation(CheinMotion.pop) { followed = true }
                 buzz(.selection)
                 say(CheinCopy(zh: "已关注 \(author.zh)", en: "Following \(author.en)"))
+            }),
+            (CheinCopy(zh: "拉黑", en: "Block").text(lang), true, {
+                buzz(.warning)
+                openPop(.blockAuthor)
             })
         ]
     }

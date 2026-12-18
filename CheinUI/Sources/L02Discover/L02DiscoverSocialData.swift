@@ -22,10 +22,13 @@ public struct L02LiveSquarePost: Sendable {
     public let comments: [L02LiveSquareComment]
     /// The post loaded but its comments did not.
     public let commentsFailed: Bool
+    /// Author member id, for report and block (nil when the server left it out).
+    public let authorID: Int?
 
     public init(id: String, author: String, when: String, text: String, imageURLs: [String], likes: Int, liked: Bool,
-                commentTotal: Int, mine: Bool, comments: [L02LiveSquareComment], commentsFailed: Bool) {
+                commentTotal: Int, mine: Bool, comments: [L02LiveSquareComment], commentsFailed: Bool, authorID: Int? = nil) {
         self.id = id
+        self.authorID = authorID
         self.author = author
         self.when = when
         self.text = text
@@ -48,9 +51,12 @@ public struct L02LiveSquareComment: Sendable {
     public let liked: Bool
     public let mine: Bool
     public let removed: Bool
+    public let authorID: Int?
 
-    public init(id: String, author: String, when: String, text: String, likes: Int, liked: Bool, mine: Bool, removed: Bool) {
+    public init(id: String, author: String, when: String, text: String, likes: Int, liked: Bool, mine: Bool, removed: Bool,
+                authorID: Int? = nil) {
         self.id = id
+        self.authorID = authorID
         self.author = author
         self.when = when
         self.text = text
