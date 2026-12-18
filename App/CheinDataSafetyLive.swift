@@ -149,6 +149,7 @@ final class CheinSafetyLive: CheinSafetyData {
     }
 }
 
+@MainActor
 enum CheinSafetyLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register((any CheinSafetyData).self, CheinSafetyLive(session: session))
