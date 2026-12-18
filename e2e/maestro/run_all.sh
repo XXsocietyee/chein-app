@@ -136,26 +136,32 @@ LOG_PID=$!
 REPORT_MD="${RESULTS_DIR}/RESULTS.md"
 cp "${SCRIPT_DIR}/RESULTS_TEMPLATE.md" "${REPORT_MD}"
 
+# Player gate order: consent and guest first, one SMS login, then signed-in
+# journeys that keep the keychain. Logout is the last flow. Merchant payout is
+# off unless E2E_INCLUDE_MERCHANT=1 (that phone is 13900000002, not the player).
 FLOWS=(
   "permissions"
-  "account-export-deletion"
+  "guest-browse"
   "login"
+  "search-filters"
   "discover-activity-signup"
   "play-session"
-  "roam"
   "city-game"
+  "external-game"
+  "roam"
   "club"
   "im-dm-preview"
   "community-post"
   "creator-publish-review-appeal"
-  "external-game"
   "rewards-store"
   "workshop-purchased-install"
   "wallet"
-  "search-filters"
   "offline-banner"
-  "merchant-ops-payout"
+  "account-export-deletion"
 )
+if [[ "${E2E_INCLUDE_MERCHANT:-0}" == "1" ]]; then
+  FLOWS+=("merchant-ops-payout")
+fi
 
 PASS_COUNT=0
 FAIL_COUNT=0

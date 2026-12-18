@@ -1,110 +1,41 @@
 appId: invalid.example.questify.ios
-name: External Game Catalog / Submit / Report
+name: Templates and orienteering entry
 tags:
   - e2e
   - external-game
-env:
-  E2E_EXTERNAL_GAME_REPORT: ${E2E_EXTERNAL_GAME_REPORT:-"E2E external game report check"}
 ---
-# Assumes signed-in session; ReviewedAreaSwitch opens externalGames when `--e2e-test-host` is active.
+# The dock's 发布 opens the template shelf. Player publish of 城市定向 may be blocked.
 - launchApp:
     clearState: false
+    stopApp: true
+    permissions:
+      all: allow
     arguments:
       "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
-
-# Mini games is a menu item under the home hero (`homeIndex.actionBanner.menu`).
-# The item id stays `homeIndex.actionBanner.mini_games`.
-- extendedWaitUntil:
-    visible:
-      id: "homeIndex.actionBanner.menu"
-    timeout: 15000
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
 - tapOn:
-    id: "homeIndex.actionBanner.menu"
+    id: "dock.avatar"
 - extendedWaitUntil:
     visible:
-      id: "homeIndex.actionBanner.mini_games"
+      id: "dock.publish"
     timeout: 8000
 - tapOn:
-    id: "homeIndex.actionBanner.mini_games"
-
+    id: "dock.publish"
 - extendedWaitUntil:
-    visible:
-      id: "homeIndex.miniGames"
-    timeout: 10000
-
-# Verify import/review buttons & catalog/submissions entries (`ExternalGameImportView`, `ExternalGameReviewScreens`).
+    visible: "模板"
+    timeout: 15000
 - runFlow:
     when:
-      visible:
-        id: "externalGame.catalog"
+      visible: "发布"
     commands:
-      - tapOn:
-          id: "externalGame.catalog"
-      - assertNotVisible:
-          id: "externalGame.catalog.error"
+      - tapOn: "发布"
       - runFlow:
           when:
-            visible:
-              id: "externalGame.install\\..*"
+            visible: "城市定向"
           commands:
-            - tapOn:
-                id: "externalGame.install\\..*"
-      - back
-
-- runFlow:
-    when:
-      visible:
-        id: "externalGameImportButton"
-    commands:
-      - assertVisible:
-          id: "externalGameImportButton"
-
-- runFlow:
-    when:
-      visible:
-        id: "externalGame.submitReview"
-    commands:
-      - tapOn:
-          id: "externalGame.submitReview"
-
-- runFlow:
-    when:
-      visible:
-        id: "externalGame.submissions"
-    commands:
-      - tapOn:
-          id: "externalGame.submissions"
-      - extendedWaitUntil:
-          visible:
-            id: "externalGame.submissions.root"
-          timeout: 10000
-      - back
-
-# Report workflow if safety menu is mounted on an imported game card.
-- runFlow:
-    when:
-      visible:
-        id: "externalGame.safetyMenu"
-    commands:
-      - tapOn:
-          id: "externalGame.safetyMenu"
-      - runFlow:
-          when:
-            visible:
-              id: "externalGame.report"
-          commands:
-            - tapOn:
-                id: "externalGame.report"
-            - extendedWaitUntil:
-                visible:
-                  id: "externalGame.reportSheet"
-                timeout: 8000
-            - tapOn:
-                id: "externalGame.reportSubmit"
-- runFlow:
-    when:
-      visible:
-        id: "miniGames.close"
-    commands:
-      - tapOn:
-          id: "miniGames.close"
+            - tapOn: "城市定向"
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: external-game

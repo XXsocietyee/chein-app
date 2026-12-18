@@ -1,0 +1,63 @@
+appId: invalid.example.questify.ios
+name: Guest browse (home, search, topics, clubs, roam)
+tags:
+  - e2e
+  - guest
+---
+# Signed-out player. Does not request an SMS code.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
+- scrollUntilVisible:
+    element:
+      id: "home.signIn"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- assertVisible:
+    id: "home.signIn"
+- assertNotVisible:
+    id: "home.tickets"
+- tapOn:
+    id: "home.search"
+- extendedWaitUntil:
+    visible:
+      id: "search.query"
+    timeout: 10000
+# Search uses the glass chevron labeled 返回. It does not carry nav.back.
+- tapOn:
+    id: "nav.back"
+# The row is already on screen near the top, so do not require it to be centered.
+- scrollUntilVisible:
+    element:
+      id: "home.menu.topic-list"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "home.menu.topic-list"
+- extendedWaitUntil:
+    visible: "推荐主题"
+    timeout: 15000
+- assertNotVisible: "Unknown design fixture"
+- tapOn:
+    id: "nav.back"
+- tapOn:
+    id: "tab.clubs"
+- extendedWaitUntil:
+    visible: "登录后查看我的俱乐部"
+    timeout: 15000
+- tapOn:
+    id: "tab.roam"
+- extendedWaitUntil:
+    visible: "登录后开始漫游，点亮你走过的城市"
+    timeout: 15000
+- takeScreenshot: guest-browse
