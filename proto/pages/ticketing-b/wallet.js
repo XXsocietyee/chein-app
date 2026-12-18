@@ -3,64 +3,99 @@
   const B = P.ticketingB;
   const { ui } = P;
   const I = P.icon;
-  const A = ui.attrs;
   const esc = P.esc;
 
   /* ======================= 积分明细 points-history ======================= */
-  const PH = { filter: 0, more: false };
+  if (typeof document !== 'undefined' && !document.getElementById('xm-ph')) {
+    const st = document.createElement('style');
+    st.id = 'xm-ph';
+    st.textContent = `
+.xm-ph{padding:0 16px 32px}
+.xm-ph .chips{margin:0;padding:4px 0}
+.xm-ph-g{margin-top:24px}
+.xm-ph-m{padding-bottom:8px;font:700 12px var(--sys);color:#C7C7C7}
+.xm-ph-card{background:#1C1C1E;border:1px solid rgba(255,255,255,.08);border-radius:16px;overflow:hidden}
+.xm-ph-row{display:flex;align-items:flex-start;gap:12px;padding:12px 16px}
+.xm-ph-row+.xm-ph-row{border-top:1px solid rgba(255,255,255,.08)}
+.xm-ph-row .main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.xm-ph-row .main b{font:400 14px/1.4 var(--sys);font-weight:400}
+.xm-ph-row .side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.xm-ph-row .side b{font:700 14px/1.4 var(--sys);font-variant-numeric:tabular-nums;color:#F8F8F8}
+.xm-ph-row .main span,.xm-ph-row .side span{font-size:12px;color:#C7C7C7;font-variant-numeric:tabular-nums}
+.xm-ph-more{display:block;width:100%;margin:0;padding:16px 0;border:0;background:none;text-align:center;color:#C7C7C7;font:400 14px var(--sys);cursor:pointer}
+.xm-ph-more.end{cursor:default}
+.xm-ph-sk{display:flex;flex-direction:column;gap:12px;padding-top:12px}`;
+    document.head.appendChild(st);
+  }
   const FILTERS = ['全部', '获得', '使用'];
-  const prow = ([reason, time, delta, after]) => `<div class="ticketing-b-pr" data-delta="${delta}" data-sheet="prow" data-tb="ph-pick" data-reason="${esc(reason)}" data-time="${esc(time)}" data-d="${delta}" data-after="${after}">
-    <div class="l"><b>${esc(reason)}</b><span>${esc(time)}</span></div><div class="r"><b class="${delta > 0 ? 'plus' : ''}">${delta > 0 ? '+' : ''}${delta}</b><span>余额 ${after}</span></div></div>`;
-  const group = (g) => `<div data-pg><div class="ticketing-b-pm">${esc(g.m)}</div><div class="ticketing-b-rows">${g.rows.map(prow).join('')}</div></div>`;
-  const PICK = {};
+  const phRow = ([reason, time, delta, after]) => {
+    const text = delta > 0 ? `+${delta}` : String(delta);
+    const bal = after == null || after === '' ? '' : `<span>余额 ${after}</span>`;
+    return `<div class="xm-ph-row" data-delta="${delta}"><div class="main"><b>${esc(reason)}</b><span>${esc(time)}</span></div><div class="side"><b>${text}</b>${bal}</div></div>`;
+  };
+  const phGroup = (g) => `<section class="xm-ph-g" data-pg><div class="xm-ph-m">${esc(g.m)}</div><div class="xm-ph-card">${g.rows.map(phRow).join('')}</div></section>`;
+  const phChips = (sel) => `<div class="chips" data-ph-tabs>${FILTERS.map((t, i) => `<button type="button" class="${i === sel ? 'sel' : ''}" data-p="${i}">${esc(t)}</button>`).join('')}</div>`;
+  const phEmptyTitle = (f) => (f === 1 ? '还没有获得积分的记录' : '还没有使用积分的记录');
   P.page({
     id: 'points-history', title: '积分明细', area: '积分与提现', route: '/subpackageMember/points-history/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out'],
-    nav: { title: '', right: [{ icon: 'info', label: '积分规则', on: { sheet: 'rules' } }] },
-    sheets: {
-      rules: () => `<h4>积分规则</h4><div class="pad gap12 small muted"><p style="margin:0">· 完成城市路线、每日签到、邀请好友都能获得积分。</p><p style="margin:0">· 报名付款时 100 积分抵 1 元，最多抵扣订单金额的 20%。</p><p style="margin:0">· 订单退款时，抵扣的积分原路返还。</p><button class="btn primary" data-push="growth">去成长中心赚积分</button></div>`,
-      prow: () => `<h4>积分变动详情</h4><div class="ticketing-b-rows"><div class="ticketing-b-row"><span>事由</span><span>${esc(PICK.reason)}</span></div><div class="ticketing-b-row"><span>时间</span><span>${esc(PICK.time)}</span></div><div class="ticketing-b-row"><span>变动</span><span class="${PICK.d > 0 ? 'ticketing-b-tone-ok' : ''}">${PICK.d > 0 ? '+' : ''}${PICK.d}</span></div><div class="ticketing-b-row"><span>变动后余额</span><span>${PICK.after}</span></div></div><div class="pad" style="margin-top:14px">${/订单|退款/.test(PICK.reason) ? `<button class="btn secondary"${A({ push: 'order-detail', params: { id: /反预制/.test(PICK.reason) ? 'o6' : 'o1' } })}>查看相关订单</button>` : /兑换/.test(PICK.reason) ? '<button class="btn secondary" data-push="coupon-wallet">查看兑换的权益</button>' : '<button class="btn secondary" data-close>好的</button>'}</div>`,
-    },
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'income-empty', 'expense-empty', 'more', 'end', 'refresh-fail'],
+    nav: { title: '积分明细' },
     render: ({ state }) => {
-      const head = `<div class="ticketing-b-lt">积分明细</div>`;
-      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看积分明细', detail: '登录后同步你的积分收支' });
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + ui.error({ title: '积分明细加载失败' });
-      if (state === 'empty') return head + ui.empty({ icon: 'tb-coin', title: '还没有积分记录', detail: '完成一条城市路线就能获得第一笔积分', action: { label: '去赚积分', on: { push: 'growth' } } });
-      const groups = B.points.concat(PH.more ? [B.pointsMore] : []);
-      return `${head}${ui.seg(FILTERS, PH.filter)}
-        <div data-plist>${groups.map(group).join('')}</div>
-        <div data-pempty hidden></div>
-        ${PH.more ? '<div class="ticketing-b-endnote" data-pend>已经到底了</div>' : '<button class="ticketing-b-more" data-tb="ph-more">加载更多</button>'}`;
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: ' ' });
+      if (state === 'loading') return `<div class="xm-ph-sk">${'<div class="sk" style="height:64px"></div>'.repeat(3)}</div>`;
+      if (state === 'error') return ui.error({ title: '积分明细加载失败', detail: ' ', label: '重试' });
+      if (state === 'empty') return ui.empty({ title: '还没有积分记录' });
+      if (state === 'income-empty' || state === 'expense-empty') {
+        const f = state === 'income-empty' ? 1 : 2;
+        return `<div class="xm-ph">${phChips(f)}${ui.empty({ title: phEmptyTitle(f) })}</div>`;
+      }
+      const groups = state === 'more' ? B.points : B.points.concat([B.pointsMore]);
+      const foot = state === 'more'
+        ? '<button type="button" class="xm-ph-more" data-tb="ph-more">加载更多</button>'
+        : state === 'end' ? '<div class="xm-ph-more end">已经到底了</div>' : '';
+      return `<div class="xm-ph">${phChips(0)}<div data-plist>${groups.map(phGroup).join('')}</div><div data-pempty hidden></div>${foot}</div>`;
     },
     bind: (root, ctx) => {
-      const seg = root.querySelector('[data-seg]'); if (!seg) return;
+      if (ctx.state === 'refresh-fail') P.toast('刷新失败，稍后再试');
+      const tabs = root.querySelector('[data-ph-tabs]');
+      if (!tabs) return;
       const apply = (f) => {
-        PH.filter = f; let n = 0;
-        root.querySelectorAll('[data-pg]').forEach((g) => {
+        tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', Number(b.dataset.p) === f));
+        const groups = root.querySelectorAll('[data-pg]');
+        if (!groups.length) return;
+        let n = 0;
+        groups.forEach((g) => {
           let k = 0;
-          g.querySelectorAll('[data-delta]').forEach((r) => { const d = Number(r.dataset.delta); const on = f === 0 || (f === 1 && d > 0) || (f === 2 && d < 0); r.hidden = !on; if (on) k++; });
-          g.hidden = k === 0; n += k;
+          g.querySelectorAll('[data-delta]').forEach((r) => {
+            const d = Number(r.dataset.delta);
+            const on = f === 0 || (f === 1 && d > 0) || (f === 2 && d < 0);
+            r.hidden = !on;
+            if (on) k += 1;
+          });
+          g.hidden = k === 0;
+          n += k;
         });
         const em = root.querySelector('[data-pempty]');
-        em.hidden = n > 0;
-        em.innerHTML = n ? '' : ui.empty({ icon: 'tb-coin', title: f === 1 ? '还没有获得积分的记录' : '还没有使用积分的记录' });
+        const foot = root.querySelector('.xm-ph-more');
+        if (em) {
+          em.hidden = n > 0;
+          em.innerHTML = n ? '' : ui.empty({ title: phEmptyTitle(f) });
+        }
+        if (foot) foot.hidden = n === 0;
       };
-      seg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => apply(Number(b.dataset.p))));
-      B.act('ph-pick', (el) => { PICK.reason = el.dataset.reason; PICK.time = el.dataset.time; PICK.d = Number(el.dataset.d); PICK.after = el.dataset.after; });
+      tabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => apply(Number(b.dataset.p))));
       B.act('ph-more', (el) => {
-        el.classList.add('busy'); el.textContent = '加载中…';
-        setTimeout(() => {
-          if (!B.alive(root)) return;
-          PH.more = true;
-          const wrap = document.createElement('div'); wrap.innerHTML = group(B.pointsMore);
-          const g = wrap.firstElementChild; g.classList.add('ticketing-b-ins');
-          root.querySelector('[data-plist]').appendChild(g);
-          el.outerHTML = '<div class="ticketing-b-endnote">已经到底了</div>';
-          apply(PH.filter);
-        }, 800);
+        const box = root.querySelector('[data-plist]');
+        if (!box || box.querySelector('[data-ph-added]')) return;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = phGroup(B.pointsMore);
+        const g = wrap.firstElementChild;
+        g.dataset.phAdded = '1';
+        box.appendChild(g);
+        el.remove();
+        const f = Number((tabs.querySelector('button.sel') || {}).dataset && tabs.querySelector('button.sel').dataset.p) || 0;
+        apply(f);
       });
-      apply(PH.filter);
     },
   });
 
