@@ -20,7 +20,11 @@ release_test_fixture_names = ' '.join(path.name for path in release_test_fixture
 # directory (synthetic generator fixtures) must not change the exclusion string.
 design_fixture_sources = sorted(ROOT.glob('App/DesignFixtures/*.swift'))
 design_fixture_names = ' '.join(path.name for path in design_fixture_sources)
-release_excluded_names = ' '.join(names for names in (release_test_fixture_names, design_fixture_names) if names)
+# The review-demo source was deleted with the old screens. Keep its filename on the
+# Release exclusion list so a restored copy cannot compile into Release by accident.
+release_excluded_names = release_test_fixture_names or 'AppStoreReviewDemoAccountAndFixtureSectionView.swift'
+if design_fixture_names:
+    release_excluded_names += ' '+design_fixture_names
 unit_source_paths = sorted([*ROOT.glob('Tests/AppUnitTests/**/*.swift'), *release_test_fixture_sources])
 # Live Activity widget extension (roam walk / play session). It compiles its own folder plus the one shared,
 # Foundation/ActivityKit-only Core file that declares the ActivityAttributes; that file stays in the app too.
