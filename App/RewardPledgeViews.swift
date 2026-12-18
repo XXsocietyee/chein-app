@@ -1423,15 +1423,13 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
             guard let entry, entry.current()?.preview == true, !model.awardsLoaded else { return }
             await model.loadStoreAwards(entry: entry)
         }
-        .cySheet(isPresented: $scanning) { Group {
+        .cyFullScreenCover(isPresented: $scanning) { Group {
             NativeQRScanner { value in
                 scanning = false
                 guard let entry else { return }
                 Task { await model.resolveCode(value, entry: entry) }
             }
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
         }
     }
 }
