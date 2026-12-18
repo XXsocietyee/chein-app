@@ -244,7 +244,7 @@ struct PlayThemeMusicKey: Equatable {
                 .cyPushedChrome(domain: screenDomain)
         }
     }
-    private func openGuide() { guideShown = true }
+    private func openGuide() { guideShown = AIGCLaunch.enabled }
     /// The stop the play guide talks about: the current task stop of the live snapshot.
     private var guideStop: PlayNode? {
         guard let snapshot = model.snapshot, let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID else { return nil }
@@ -257,8 +257,10 @@ struct PlayThemeMusicKey: Equatable {
     private var presentationLayer: some View {
         navigationLayer
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                AIGuideToolbarButton(surface: .play, journal: guideJournal, open: openGuide)
+            if AIGCLaunch.enabled {
+                ToolbarItem(placement: .topBarTrailing) {
+                    AIGuideToolbarButton(surface: .play, journal: guideJournal, open: openGuide)
+                }
             }
             if castModel?.config != nil {
                 ToolbarItem(placement: .topBarTrailing) {

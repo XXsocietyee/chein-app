@@ -27,6 +27,8 @@ import QuestifyCore
 
     /// The roles the backend lets through: players may draft themes; club hosts get every creator AI.
     static func features(role: String) -> [BusinessRuntimeFeature] {
+        // The safety precheck moderates before publishing; it generates nothing and stays on without AIGC.
+        if !AIGCLaunch.enabled { return role == "club" ? [.publishingAISafety] : [] }
         switch role {
         case "player": return [.publishingAIQuota, .publishingAITheme]
         case "club": return [.publishingAIQuota, .publishingAITheme, .publishingAIClub, .publishingAITemplate, .publishingAISafety]
@@ -61,6 +63,7 @@ import QuestifyCore
     /// The exact field sets are checked again by `PublishingAIRuntimeTransport`. Nil leaves other paths alone.
     static func decision(relative: String, method: String, request: URLRequest) -> Bool? {
         guard allPaths.contains(relative) else { return nil }
+        guard AIGCLaunch.enabled || relative == safetyPath else { return false }
         guard method == "POST", request.url?.query == nil else { return false }
         if relative == quotaPath { return request.httpBody == nil || request.httpBody?.isEmpty == true }
         guard request.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("application/json") == true,

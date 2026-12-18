@@ -387,7 +387,7 @@ import SwiftUI
     var greeting: String? = nil
     var makeScriptedGuide: ((ShopNPCScope) -> ShopNPCScriptedGuideSource?)? = nil
     var body: some View {
-        if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let makeCoordinator {
+        if AIGCLaunch.enabled, let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let makeCoordinator {
             NavigationLink("shopNPC.open") { ShopNPCOwnedDestination(makeCoordinator: makeCoordinator, name: name, greeting: greeting, makeScriptedGuide: makeScriptedGuide) }
                 .accessibilityIdentifier("shopNPC.open")
         }

@@ -262,8 +262,10 @@ import QuestifyCore
                 Button { addressSearchShown = true } label: { Label("roam.live.addressSearch.title", systemImage: "magnifyingglass") }
                     .accessibilityIdentifier("roam.live.addressSearch")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                AIGuideToolbarButton(surface: .roam, journal: guideJournal, open: openGuide)
+            if AIGCLaunch.enabled {
+                ToolbarItem(placement: .topBarTrailing) {
+                    AIGuideToolbarButton(surface: .roam, journal: guideJournal, open: openGuide)
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 InGameChannelToolbarButton(
@@ -1374,7 +1376,7 @@ import QuestifyCore
                 properties: ["shops": .integer(Int64(result?.sessionShops ?? 0)), "pois": .integer(Int64(result?.newPois ?? 0))])
         }
     }
-    private func openGuide() { guideShown = true }
+    private func openGuide() { guideShown = AIGCLaunch.enabled }
     private var guideContext: AIGuideContext {
         AIGuideContext(surface: .roam, place: owner.placeMemory?.placeName ?? fogMap?.area.label, stop: nil, nodeKind: nil, weather: nil)
     }

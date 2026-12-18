@@ -1755,7 +1755,7 @@ enum ReviewedPlayerReadRoute {
             businessConfiguration: businessConfiguration,
             weChatPaymentConfiguration: WeChatPaymentBuildSettings.current,
             // fix/1128c (plan audit J-04a): shop NPC text + voice reach the server; `shopNpcChat` decides there.
-            shopNPCGrants: playerWritesEnabled ? Self.releaseShopNPCGrants() : .init(),
+            shopNPCGrants: playerWritesEnabled && AIGCLaunch.enabled ? Self.releaseShopNPCGrants() : .init(),
             couponCodeApproval: couponCodeApproval,
             // K13: object cards and IM message images. Player and club only.
             socialReaderApproval: socialReader(context),

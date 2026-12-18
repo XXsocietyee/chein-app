@@ -76,7 +76,9 @@ public struct OpsServerFeatureFlags: Equatable {
     private let values: [String: Bool]
     public static let unread = OpsServerFeatureFlags(values: [:])
     init(values: [String: Bool]) { self.values = values }
-    public func allows(_ key: String) -> Bool { values[key] == true }
+    public func allows(_ key: String) -> Bool {
+        values[key] == true && (AIGCLaunch.enabled || !AIGCLaunch.serverFlags.contains(key))
+    }
 
     public static func decode(_ data: Data) -> OpsServerFeatureFlags {
         guard data.count <= 65_536,

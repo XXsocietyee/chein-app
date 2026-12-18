@@ -306,10 +306,10 @@ extension PublicMerchantHomeContext {
     /// Existing `shopNpcChat` is a source feature-flag name, not permission to use ShopNPC APIs.
     mutating func installMerchantNPC(grants: @escaping () -> MerchantNPCGrants, scopeForRow: @escaping (PublicMerchantRowID) -> MerchantNPCScope?, currentScope: @escaping (PublicMerchantRowID) -> MerchantNPCScope?, client: MerchantNPCHTTPClient, register: @escaping (MerchantNPCChatCoordinator) -> Void = { _ in }) {
         let player = gamePlayerDestination
-        shopNpcChat = grants().chatAllowed || player != nil
+        shopNpcChat = AIGCLaunch.enabled && (grants().chatAllowed || player != nil)
         npcDestination = { row, _ in
             var chat: AnyView?
-            if grants().chatAllowed, let scope = scopeForRow(row), scope.merchantRowID == row {
+            if AIGCLaunch.enabled, grants().chatAllowed, let scope = scopeForRow(row), scope.merchantRowID == row {
                 let coordinator = MerchantNPCChatCoordinator(scope: scope, client: client, currentScope: { currentScope(row) }, grants: grants)
                 register(coordinator)
                 chat = AnyView(MerchantNPCChatView(coordinator: coordinator))

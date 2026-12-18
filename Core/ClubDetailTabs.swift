@@ -307,7 +307,7 @@ public enum ClubDetailPageModel {
                 showsChat: member && live("api/club/chat"),
                 showsChannels: member && live("api/club/channels"),
                 showsLeaderboard: member && live("api/club/leaderboard"),
-                showsOwnerAI: signedIn && knownIdentity && owner && policy.canUseManageTab && live("api/ai/club/design"),
+                showsOwnerAI: signedIn && knownIdentity && owner && policy.canUseManageTab && AIGCLaunch.enabled && live("api/ai/club/design"),
                 showsSettlementWithdraw: ReleaseMoneyWriteSwitch.payoutEnabled,
                 posts: hasCommunity ? .ready : .unavailable,
                 events: eventsSection(hasGovernance: hasGovernance, summary: eventsSummary),

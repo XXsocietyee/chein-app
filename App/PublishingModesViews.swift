@@ -40,11 +40,13 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         // (the MP reaches them from 我的项目 and the club pages).
         List {
             // fix/1128c-ai-showcase: AI is the visible first step of creating (owner 11-28); the MP choices follow.
-            Section {
-                NavigationLink { SessionAICreationHubView() } label: {
-                    AICreationRow(title: "aiCreation.title", detail: "aiCreation.entry.detail", symbol: "wand.and.stars")
+            if AIGCLaunch.enabled {
+                Section {
+                    NavigationLink { SessionAICreationHubView() } label: {
+                        AICreationRow(title: "aiCreation.title", detail: "aiCreation.entry.detail", symbol: "wand.and.stars")
+                    }
+                    .accessibilityIdentifier("publishModes.ai")
                 }
-                .accessibilityIdentifier("publishModes.ai")
             }
             Section {
                 if let makeProfessional {

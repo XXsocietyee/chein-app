@@ -15,7 +15,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    "userInvoice", "freeExploreBundle", "merchantDeskProducts"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
-    public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }
+    public init(enabled: Set<String>, aigc: Bool = AIGCLaunch.enabled) {
+        self.enabled = enabled.intersection(Self.knownKeys).subtracting(aigc ? [] : AIGCLaunch.serverFlags)
+    }
     public func isOn(_ key: String) -> Bool { enabled.contains(key) }
 
     public static func decode(_ data: Data) throws -> LaunchFeatureFlags {

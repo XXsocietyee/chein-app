@@ -24,6 +24,10 @@ QUESTIFY_SHARE_BASE_URL =
 // themes (digital content), so iOS may only sell it through in-app purchase (App Review 3.1.1 / 3.1.3(b)). NO hides
 // the pass hub, membership, gift / redeem code, reveal and every pass upsell. YES only once the pass is sold via IAP.
 QUESTIFY_PLATFORM_PASS = NO
+// Generative AI (AI creation, AI guide, NPC chat and synthetic voice), read as Info.plist `QuestifyAIGC`. China needs an
+// algorithm filing number (算法备案) first. NO hides them and reads the server flags shopNpcChat / shopNpcVoice /
+// roamNpcChat / merchantNpcChat as false. YES only once the owner has the filing number.
+QUESTIFY_AIGC = NO
 // fix-1128b #22: extra https origins (comma separated) that uploadOSS results and play kit artwork are served from,
 // e.g. the OSS bucket or CDN host. The API origin is always included. Empty keeps only the API origin. Write each URL
 // as https:/$()/host so the xcconfig does not read it as a comment. Read as Info.plist `CYStampImageOrigins`.
