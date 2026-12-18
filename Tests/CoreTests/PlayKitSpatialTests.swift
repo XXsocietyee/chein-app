@@ -24,9 +24,20 @@ final class PlayKitSpatialTests: XCTestCase {
         XCTAssertEqual(try request.cardHeightMeters(imageWidth:400,imageHeight:800),0.8,accuracy:0.0001)
         XCTAssertThrowsError(try request.cardHeightMeters(imageWidth:0,imageHeight:400))
     }
-    func testMarkerNeedsExplicitCalibrationRatherThanAGuessedMeter() {
+    func testMarkerWithoutAMeasuredWidthLetsARKitEstimateTheScale() throws {
         let approval=PlayKitSpatialApproval(modes:[.marker],artworkHosts:["example.com"])
-        XCTAssertThrowsError(try PlayKitSpatialRequest(segment:segment(mode:"MARKER"),approval:approval)) { XCTAssertEqual($0 as? PlayKitSpatialError,.markerCalibrationRequired) }
+        let request=try PlayKitSpatialRequest(segment:segment(mode:"MARKER"),approval:approval)
+        XCTAssertTrue(request.markerScaleEstimated);XCTAssertEqual(request.markerWidthMeters,PlayKitSpatialRequest.defaultMarkerWidthMeters)
+    }
+    func testCreatorMarkerWidthAndModelSize() throws {
+        let approval=PlayKitSpatialApproval(modes:[.marker],artworkHosts:["example.com"],modelHosts:["example.com"])
+        guard case .object(var fields)=segment(mode:"MARKER",model:"https://example.com/cat.usdz") else { return XCTFail() }
+        fields["markerWidthCm"] = .integer(21); fields["modelSizeCm"] = .number(30)
+        let request=try PlayKitSpatialRequest(segment:.object(fields),approval:approval)
+        XCTAssertFalse(request.markerScaleEstimated)
+        XCTAssertEqual(request.markerWidthMeters ?? 0,0.21,accuracy:0.0001);XCTAssertEqual(request.modelLongestSideMeters,0.3,accuracy:0.0001)
+        fields["markerWidthCm"] = .number(9999)
+        XCTAssertTrue(try PlayKitSpatialRequest(segment:.object(fields),approval:approval).markerScaleEstimated)
     }
     func testMarkerCalibrationIsBoundToExactApprovedAsset() throws {
         let approval=PlayKitSpatialApproval(modes:[.marker],artworkHosts:["example.com"],markerWidthsMeters:["https://example.com/marker.png":0.23])

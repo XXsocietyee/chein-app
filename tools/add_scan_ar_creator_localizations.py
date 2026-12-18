@@ -2,7 +2,7 @@
 """Merge tools/scan_ar_creator_localizations.json (key -> [en, zh-Hans]) into the string catalog.
 
 Inserts new keys right after `"strings" : {` in Xcode's own layout, so the 10 MB catalog is not reformatted.
-Keys that already exist are replaced in place."""
+Keys that already exist are replaced in place, entry by entry."""
 import json
 from pathlib import Path
 
@@ -23,13 +23,14 @@ if __name__ == '__main__':
     raw = path.read_text(encoding='utf-8')
     existing = json.loads(raw)['strings']
     fresh = {k: v for k, v in pairs.items() if k not in existing}
-    if len(fresh) != len(pairs):
-        catalog = json.loads(raw)
-        for key, (en, zh) in pairs.items():
-            catalog['strings'][key] = {'extractionState': 'manual', 'localizations': {
-                lang: {'stringUnit': {'state': 'translated', 'value': text}} for lang, text in [('en', en), ('zh-Hans', zh)]}}
-        raw = json.dumps(catalog, ensure_ascii=False, indent=2, separators=(',', ' : ')) + '\n'
-    elif fresh:
+    for key, (en, zh) in pairs.items():
+        if key in fresh:
+            continue
+        head = '\n    ' + json.dumps(key, ensure_ascii=False) + ' : {\n'
+        start = raw.index(head) + 1
+        end = raw.index('\n    }', start) + len('\n    }')
+        raw = raw[:start] + entry(key, en, zh) + raw[end:]
+    if fresh:
         anchor = next(a for a in ('"strings": {\n', '"strings" : {\n') if a in raw)
         at = raw.index(anchor) + len(anchor)
         raw = raw[:at] + ',\n'.join(entry(k, *v) for k, v in fresh.items()) + ',\n' + raw[at:]

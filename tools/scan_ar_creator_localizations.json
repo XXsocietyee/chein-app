@@ -1,83 +1,354 @@
 {
-  "scanAR.kind.title": ["What to reply with after a scan", "扫码后回什么"],
-  "scanAR.kind.TEXT": ["Text", "文字"],
-  "scanAR.kind.TEXT.sub": ["Show a line after the scan", "扫完弹一段话"],
-  "scanAR.kind.VOICE": ["Voice", "语音"],
-  "scanAR.kind.VOICE.sub": ["Play a recording after the scan", "扫完放一段录音"],
-  "scanAR.kind.IMAGE": ["Image", "图片"],
-  "scanAR.kind.IMAGE.sub": ["Show a picture after the scan", "扫完出一张图"],
-  "scanAR.kind.OVERLAY": ["Reveal", "显形"],
-  "scanAR.kind.OVERLAY.sub": ["After the scan, it appears in the camera", "扫完东西出现在镜头里"],
-  "scanAR.arMode.title": ["How it appears", "东西怎么出来"],
-  "scanAR.arMode.NONE": ["Off", "不开"],
-  "scanAR.arMode.NONE.sub": ["An image laid over the camera", "镜头上叠一张图"],
-  "scanAR.arMode.PLANE": ["On the ground", "放在地上"],
-  "scanAR.arMode.PLANE.sub": ["Finds the floor or a table; tap to put it there", "识别地面或桌面，点一下放在那儿"],
-  "scanAR.arMode.MARKER": ["On a photo", "认一张图"],
-  "scanAR.arMode.MARKER.sub": ["Recognises the real thing in your photo and grows from it", "认出你拍的实物照片，贴着它长出来"],
-  "scanAR.row.title %@": ["%@ reply", "%@回复"],
-  "scanAR.row.configure": ["Set up", "配置"],
-  "scanAR.row.a11y": ["Set up the reply after scanning", "配置扫完回复"],
-  "scanAR.summary.voice": ["Voice reply", "语音回复"],
-  "scanAR.summary.image": ["Image reply", "图片回复"],
-  "scanAR.summary.empty": ["No scan reply yet", "未配置扫码回复"],
-  "scanAR.sheet.title": ["Reply after scanning", "扫完回复"],
-  "scanAR.sheet.done": ["Done", "完成"],
-  "scanAR.exit.title": ["Leave the reply after scanning?", "退出扫完回复？"],
-  "scanAR.exit.discard": ["Discard changes", "放弃修改"],
-  "scanAR.exit.keep": ["Save draft", "保存草稿"],
-  "scanAR.exit.continue": ["Keep editing", "继续编辑"],
-  "scanAR.reply.title": ["Reply", "回复内容"],
-  "scanAR.reply.prompt": ["e.g. Welcome in — today's pour-over is Yirgacheffe.", "例如 欢迎来到这家店，今天的手冲是耶加雪菲。"],
-  "scanAR.voice.title": ["Voice address", "语音地址"],
-  "scanAR.address.prompt": ["An https link or an in-app path", "https 链接或站内路径"],
-  "scanAR.image.title": ["Image", "图片"],
-  "scanAR.overlay.title": ["Reveal image", "显形图"],
-  "scanAR.marker.title": ["Reference photo (the front of the real thing on site)", "识别图（现场那件实物的正面照片）"],
-  "scanAR.scale.title": ["Image width (%)", "图片宽度（%）"],
-  "scanAR.xp.title": ["Reward points", "奖励分"],
-  "scanAR.xp.prompt": ["0 to 200", "0 至 200"],
-  "scanAR.image.choose": ["Choose image", "选择图片"],
-  "scanAR.image.replace": ["Replace", "更换"],
-  "scanAR.image.remove": ["Remove", "删除"],
-  "scanAR.image.set": ["Image added", "已添加图片"],
-  "scanAR.image.invalid": ["This image can't be read. Try another one.", "这张图读不出来，换一张试试"],
-  "scanAR.model.title": ["3D model", "3D 模型"],
-  "scanAR.model.upload": ["Upload a .glb model", "上传 .glb 模型"],
-  "scanAR.model.upload.a11y": ["Upload 3D model", "上传 3D 模型"],
-  "scanAR.model.hint": ["With a model, players see the model; without one, the reveal image stands up as a card.", "有模型放模型，没模型就把显形图做成立牌。"],
-  "scanAR.model.done": ["3D model uploaded", "已上传 3D 模型"],
-  "scanAR.model.remove": ["Delete 3D model", "删除 3D 模型"],
-  "scanAR.model.preview": ["Preview", "预览"],
-  "scanAR.model.hidePreview": ["Hide preview", "收起预览"],
-  "scanAR.model.previewFailed": ["This model can't be shown on a phone. Players will see the reveal image as a card instead.", "这个模型在手机上显示不出来，玩家会看到显形图立牌。"],
-  "scanAR.model.notGLB": ["This isn't a glTF 2.0 .glb file.", "这不是 glTF 2.0 的 .glb 文件"],
-  "scanAR.review.pending": ["Sent for review. Check again once it's approved.", "文件已提交审核，通过后请重试此文件"],
-  "scanAR.review.reviewing": ["In review", "审核中"],
-  "scanAR.review.approved": ["Approved", "审核通过"],
-  "scanAR.review.rejected": ["Media review didn't pass. You can submit it again.", "媒体审核未通过，可重新提交审核"],
-  "scanAR.review.refresh": ["Check review", "刷新审核状态"],
-  "scanAR.review.resubmit": ["Submit again", "重新提交审核"],
-  "scanAR.upload.busy": ["Uploading", "上传中"],
-  "scanAR.upload.failed": ["Upload failed", "上传失败"],
-  "scanAR.upload.signIn": ["Your sign-in has expired. Sign in again and retry.", "登录已过期，请重新登录后再试"],
-  "scanAR.upload.unavailable": ["Sign in to upload.", "登录后才能上传"],
-  "scanAR.consent.title": ["Before you upload", "上传前确认"],
-  "scanAR.consent.body": ["The file is uploaded to Chein and reviewed. Once approved, players who scan this station will see it.", "文件会上传到城瘾并经过审核，通过后扫到这一站的玩家会看到它。"],
-  "scanAR.consent.agree": ["Agree and upload", "同意并上传"],
-  "scanAR.file.type": ["Choose a supported file type: glb", "请选择支持的文件类型：glb"],
-  "scanAR.file.oversize": ["The file is too large. Compress it or choose another file (10MB max per file).", "文件过大，请压缩或更换文件后上传（单个文件最大10MB）"],
-  "scanAR.error.kind": ["A scan reply can only be text, voice, image, reveal or none", "扫码回复只能是文字、语音、图片、显形或不回复"],
-  "scanAR.error.replyLength": ["A scan reply can't be longer than 200 characters", "扫码回复不能超过 200 字"],
-  "scanAR.error.text": ["A text reply needs a line", "扫码回文字就得写一句话"],
-  "scanAR.error.voice": ["A voice reply needs a recording", "扫码回语音就得配一段语音"],
-  "scanAR.error.image": ["An image reply needs an image", "扫码回图片就得配一张图"],
-  "scanAR.error.overlay": ["A reveal needs an overlay image", "扫码要显形就得配一张叠加图"],
-  "scanAR.error.arMode": ["The reveal's AR can only be off, on the ground or on a photo", "显形的 AR 方式只能是不开、平面放置或图像识别"],
-  "scanAR.error.arKind": ["Only a reveal can turn on AR", "只有显形档能开 AR"],
-  "scanAR.error.marker": ["On a photo needs a reference photo", "图像识别要配一张识别图"],
-  "scanAR.error.modelNeedsAR": ["Turn on AR to place a 3D model", "开了 AR 才能放 3D 模型"],
-  "scanAR.error.modelGLB": ["3D models must be .glb", "3D 模型只支持 .glb"],
-  "scanAR.error.scale": ["The reveal image width must be 20 to 100", "扫码显形图占比须为 20 至 100"],
-  "scanAR.error.xp": ["Scan reward points must be 0 to 200", "扫码的奖励分须为 0 至 200"]
+  "scanAR.kind.title": [
+    "What to reply with after a scan",
+    "扫码后回什么"
+  ],
+  "scanAR.kind.TEXT": [
+    "Text",
+    "文字"
+  ],
+  "scanAR.kind.TEXT.sub": [
+    "Show a line after the scan",
+    "扫完弹一段话"
+  ],
+  "scanAR.kind.VOICE": [
+    "Voice",
+    "语音"
+  ],
+  "scanAR.kind.VOICE.sub": [
+    "Play a recording after the scan",
+    "扫完放一段录音"
+  ],
+  "scanAR.kind.IMAGE": [
+    "Image",
+    "图片"
+  ],
+  "scanAR.kind.IMAGE.sub": [
+    "Show a picture after the scan",
+    "扫完出一张图"
+  ],
+  "scanAR.kind.OVERLAY": [
+    "Reveal",
+    "显形"
+  ],
+  "scanAR.kind.OVERLAY.sub": [
+    "After the scan, it appears in the camera",
+    "扫完东西出现在镜头里"
+  ],
+  "scanAR.arMode.title": [
+    "How it appears",
+    "东西怎么出来"
+  ],
+  "scanAR.arMode.NONE": [
+    "Off",
+    "不开"
+  ],
+  "scanAR.arMode.NONE.sub": [
+    "An image laid over the camera",
+    "镜头上叠一张图"
+  ],
+  "scanAR.arMode.PLANE": [
+    "On the ground",
+    "放在地上"
+  ],
+  "scanAR.arMode.PLANE.sub": [
+    "Finds the floor or a table; tap to put it there",
+    "识别地面或桌面，点一下放在那儿"
+  ],
+  "scanAR.arMode.MARKER": [
+    "On a photo",
+    "认一张图"
+  ],
+  "scanAR.arMode.MARKER.sub": [
+    "Recognises the real thing in your photo and grows from it",
+    "认出你拍的实物照片，贴着它长出来"
+  ],
+  "scanAR.row.title %@": [
+    "%@ reply",
+    "%@回复"
+  ],
+  "scanAR.row.configure": [
+    "Set up",
+    "配置"
+  ],
+  "scanAR.row.a11y": [
+    "Set up the reply after scanning",
+    "配置扫完回复"
+  ],
+  "scanAR.summary.voice": [
+    "Voice reply",
+    "语音回复"
+  ],
+  "scanAR.summary.image": [
+    "Image reply",
+    "图片回复"
+  ],
+  "scanAR.summary.empty": [
+    "No scan reply yet",
+    "未配置扫码回复"
+  ],
+  "scanAR.sheet.title": [
+    "Reply after scanning",
+    "扫完回复"
+  ],
+  "scanAR.sheet.done": [
+    "Done",
+    "完成"
+  ],
+  "scanAR.exit.title": [
+    "Leave the reply after scanning?",
+    "退出扫完回复？"
+  ],
+  "scanAR.exit.discard": [
+    "Discard changes",
+    "放弃修改"
+  ],
+  "scanAR.exit.keep": [
+    "Save draft",
+    "保存草稿"
+  ],
+  "scanAR.exit.continue": [
+    "Keep editing",
+    "继续编辑"
+  ],
+  "scanAR.reply.title": [
+    "Reply",
+    "回复内容"
+  ],
+  "scanAR.reply.prompt": [
+    "e.g. Welcome in — today's pour-over is Yirgacheffe.",
+    "例如 欢迎来到这家店，今天的手冲是耶加雪菲。"
+  ],
+  "scanAR.voice.title": [
+    "Voice address",
+    "语音地址"
+  ],
+  "scanAR.address.prompt": [
+    "An https link or an in-app path",
+    "https 链接或站内路径"
+  ],
+  "scanAR.image.title": [
+    "Image",
+    "图片"
+  ],
+  "scanAR.overlay.title": [
+    "Reveal image",
+    "显形图"
+  ],
+  "scanAR.marker.title": [
+    "Reference photo (the front of the real thing on site)",
+    "识别图（现场那件实物的正面照片）"
+  ],
+  "scanAR.scale.title": [
+    "Image width (%)",
+    "图片宽度（%）"
+  ],
+  "scanAR.xp.title": [
+    "Reward points",
+    "奖励分"
+  ],
+  "scanAR.xp.prompt": [
+    "0 to 200",
+    "0 至 200"
+  ],
+  "scanAR.image.choose": [
+    "Choose image",
+    "选择图片"
+  ],
+  "scanAR.image.replace": [
+    "Replace",
+    "更换"
+  ],
+  "scanAR.image.remove": [
+    "Remove",
+    "删除"
+  ],
+  "scanAR.image.set": [
+    "Image added",
+    "已添加图片"
+  ],
+  "scanAR.image.invalid": [
+    "This image can't be read. Try another one.",
+    "这张图读不出来，换一张试试"
+  ],
+  "scanAR.model.title": [
+    "3D model",
+    "3D 模型"
+  ],
+  "scanAR.model.upload": [
+    "Upload a .glb model",
+    "上传 .glb 模型"
+  ],
+  "scanAR.model.upload.a11y": [
+    "Upload 3D model",
+    "上传 3D 模型"
+  ],
+  "scanAR.model.hint": [
+    "With a model, players see the model; without one, the reveal image stands up as a card.",
+    "有模型放模型，没模型就把显形图做成立牌。"
+  ],
+  "scanAR.model.done": [
+    "3D model uploaded",
+    "已上传 3D 模型"
+  ],
+  "scanAR.model.remove": [
+    "Delete 3D model",
+    "删除 3D 模型"
+  ],
+  "scanAR.model.preview": [
+    "Preview",
+    "预览"
+  ],
+  "scanAR.model.hidePreview": [
+    "Hide preview",
+    "收起预览"
+  ],
+  "scanAR.model.previewFailed": [
+    "This model can't be shown on a phone. Players will see the reveal image as a card instead.",
+    "这个模型在手机上显示不出来，玩家会看到显形图立牌。"
+  ],
+  "scanAR.model.notGLB": [
+    "This isn't a glTF 2.0 .glb file.",
+    "这不是 glTF 2.0 的 .glb 文件"
+  ],
+  "scanAR.review.pending": [
+    "Sent for review. Check again once it's approved.",
+    "文件已提交审核，通过后请重试此文件"
+  ],
+  "scanAR.review.reviewing": [
+    "In review",
+    "审核中"
+  ],
+  "scanAR.review.approved": [
+    "Approved",
+    "审核通过"
+  ],
+  "scanAR.review.rejected": [
+    "Media review didn't pass. You can submit it again.",
+    "媒体审核未通过，可重新提交审核"
+  ],
+  "scanAR.review.refresh": [
+    "Check review",
+    "刷新审核状态"
+  ],
+  "scanAR.review.resubmit": [
+    "Submit again",
+    "重新提交审核"
+  ],
+  "scanAR.upload.busy": [
+    "Uploading",
+    "上传中"
+  ],
+  "scanAR.upload.failed": [
+    "Upload failed",
+    "上传失败"
+  ],
+  "scanAR.upload.signIn": [
+    "Your sign-in has expired. Sign in again and retry.",
+    "登录已过期，请重新登录后再试"
+  ],
+  "scanAR.upload.unavailable": [
+    "Sign in to upload.",
+    "登录后才能上传"
+  ],
+  "scanAR.consent.title": [
+    "Before you upload",
+    "上传前确认"
+  ],
+  "scanAR.consent.body": [
+    "The file is uploaded to Chein and reviewed. Once approved, players who scan this station will see it.",
+    "文件会上传到城瘾并经过审核，通过后扫到这一站的玩家会看到它。"
+  ],
+  "scanAR.consent.agree": [
+    "Agree and upload",
+    "同意并上传"
+  ],
+  "scanAR.file.type": [
+    "Choose a supported file type: glb",
+    "请选择支持的文件类型：glb"
+  ],
+  "scanAR.file.oversize": [
+    "The file is too large. Compress it or choose another file (10MB max per file).",
+    "文件过大，请压缩或更换文件后上传（单个文件最大10MB）"
+  ],
+  "scanAR.error.kind": [
+    "A scan reply can only be text, voice, image, reveal or none",
+    "扫码回复只能是文字、语音、图片、显形或不回复"
+  ],
+  "scanAR.error.replyLength": [
+    "A scan reply can't be longer than 200 characters",
+    "扫码回复不能超过 200 字"
+  ],
+  "scanAR.error.text": [
+    "A text reply needs a line",
+    "扫码回文字就得写一句话"
+  ],
+  "scanAR.error.voice": [
+    "A voice reply needs a recording",
+    "扫码回语音就得配一段语音"
+  ],
+  "scanAR.error.image": [
+    "An image reply needs an image",
+    "扫码回图片就得配一张图"
+  ],
+  "scanAR.error.overlay": [
+    "A reveal needs an overlay image",
+    "扫码要显形就得配一张叠加图"
+  ],
+  "scanAR.error.arMode": [
+    "The reveal's AR can only be off, on the ground or on a photo",
+    "显形的 AR 方式只能是不开、平面放置或图像识别"
+  ],
+  "scanAR.error.arKind": [
+    "Only a reveal can turn on AR",
+    "只有显形档能开 AR"
+  ],
+  "scanAR.error.marker": [
+    "On a photo needs a reference photo",
+    "图像识别要配一张识别图"
+  ],
+  "scanAR.error.modelNeedsAR": [
+    "Turn on AR to place a 3D model",
+    "开了 AR 才能放 3D 模型"
+  ],
+  "scanAR.error.modelGLB": [
+    "3D models must be .usdz, .glb or .reality",
+    "3D 模型只支持 .usdz、.glb 或 .reality"
+  ],
+  "scanAR.error.scale": [
+    "The reveal image width must be 20 to 100",
+    "扫码显形图占比须为 20 至 100"
+  ],
+  "scanAR.error.xp": [
+    "Scan reward points must be 0 to 200",
+    "扫码的奖励分须为 0 至 200"
+  ],
+  "playkitSpatial.adjust": [
+    "Pinch to resize, twist to turn, drag to move",
+    "双指缩放、旋转，拖动换位置"
+  ],
+  "playkitSpatial.adjustCard": [
+    "Pinch to resize, drag to move",
+    "双指缩放，拖动换位置"
+  ],
+  "playkitSpatial.limited.features": [
+    "Point at a surface with more detail",
+    "对着有花纹的地方"
+  ],
+  "playkitSpatial.limited.motion": [
+    "Move iPhone more slowly",
+    "手机慢一点移动"
+  ],
+  "playkitSpatial.limited.light": [
+    "More light required",
+    "光线不够，换亮一点的地方"
+  ],
+  "scanAR.error.markerWidth": [
+    "The photo's width must be between 3 and 300 cm",
+    "识别图宽度要在 3 到 300 厘米之间"
+  ],
+  "scanAR.error.modelSize": [
+    "The model size must be between 1 and 800 cm",
+    "模型尺寸要在 1 到 800 厘米之间"
+  ]
 }

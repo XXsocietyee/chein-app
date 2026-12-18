@@ -1,6 +1,125 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "playkitSpatial.adjust" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinch to resize, twist to turn, drag to move"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双指缩放、旋转，拖动换位置"
+          }
+        }
+      }
+    },
+    "playkitSpatial.adjustCard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinch to resize, drag to move"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双指缩放，拖动换位置"
+          }
+        }
+      }
+    },
+    "playkitSpatial.limited.features" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point at a surface with more detail"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对着有花纹的地方"
+          }
+        }
+      }
+    },
+    "playkitSpatial.limited.motion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move iPhone more slowly"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机慢一点移动"
+          }
+        }
+      }
+    },
+    "playkitSpatial.limited.light" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More light required"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "光线不够，换亮一点的地方"
+          }
+        }
+      }
+    },
+    "scanAR.error.markerWidth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo's width must be between 3 and 300 cm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "识别图宽度要在 3 到 300 厘米之间"
+          }
+        }
+      }
+    },
+    "scanAR.error.modelSize" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The model size must be between 1 and 800 cm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型尺寸要在 1 到 800 厘米之间"
+          }
+        }
+      }
+    },
     "scanAR.kind.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1333,13 +1452,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3D models must be .glb"
+            "value" : "3D models must be .usdz, .glb or .reality"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3D 模型只支持 .glb"
+            "value" : "3D 模型只支持 .usdz、.glb 或 .reality"
           }
         }
       }

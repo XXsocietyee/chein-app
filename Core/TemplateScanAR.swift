@@ -12,9 +12,17 @@ public enum TemplateScanAR {
     public static let arModes = ["NONE", "PLANE", "MARKER"]
     /// `upload-client.js` MAX_UPLOAD_FILE_SIZE (server `spring.servlet.multipart.max-file-size=10MB`).
     public static let maximumUploadBytes = 10 * 1024 * 1024
+    /// Models: the server's `FileUploadUtils.DEFAULT_MAX_SIZE` (50 MB), the owner's hard block.
+    public static let maximumModelBytes = 50 * 1024 * 1024
+    /// USDZ is the app's format; GLB is converted to USDZ on device for preview, `.reality` plays as is.
+    public static let modelExtensions = ["usdz", "glb", "reality"]
+    /// 认一张图: the printed photo's real width, so the model grows at the right size (ARKit needs it).
+    public static let markerWidthRangeCm: ClosedRange<Double> = 3...300
+    /// Real size of the model's longest side; absent = fit it to the card.
+    public static let modelSizeRangeCm: ClosedRange<Double> = 1...800
 
     public enum Issue: String, CaseIterable, Sendable {
-        case kind, replyLength, text, voice, image, overlay, arMode, arKind, marker, modelNeedsAR, modelGLB, scale, xp
+        case kind, replyLength, text, voice, image, overlay, arMode, arKind, marker, markerWidth, modelNeedsAR, modelGLB, modelSize, scale, xp
         public var labelKey: String { "scanAR.error." + rawValue }
     }
     public enum FileIssue: String, Sendable {
@@ -28,10 +36,18 @@ public enum TemplateScanAR {
         return path.lowercased().hasSuffix(".glb")
     }
 
-    /// `chooseDocument` keeps only the allowed extension; the shared upload entry rejects a known size over 10 MB.
+    /// The model's format from its address or file name (signed-URL query ignored).
+    public static func modelExtension(_ reference: String) -> String? {
+        let path = reference.split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init) ?? ""
+        guard path.contains("."), let ext = path.split(separator: ".").last.map({ $0.lowercased() }),
+              modelExtensions.contains(ext) else { return nil }
+        return ext
+    }
+
+    /// Only .usdz / .glb / .reality, and never more than the server's 50 MB.
     public static func checkModelFile(name: String, size: Int?) -> FileIssue? {
-        guard name.split(separator: ".").last.map({ $0.lowercased() }) == "glb", name.contains(".") else { return .type }
-        if let size, size > maximumUploadBytes { return .oversize }
+        guard modelExtension(name) != nil else { return .type }
+        if let size, size > maximumModelBytes { return .oversize }
         return nil
     }
 
@@ -41,6 +57,7 @@ public enum TemplateScanAR {
     private static func number(_ value: TemplateAuthoringJSON?) -> Double? {
         guard let value else { return nil }
         if case .null = value { return nil }
+        if let text = value.string { return text.isEmpty ? nil : Double(text) }
         return value.number
     }
 
@@ -63,6 +80,10 @@ public enum TemplateScanAR {
         for key in ["audioUrl", "imageUrl", "overlayUrl", "markerUrl", "modelUrl"] where text(out[key]).isEmpty {
             out.removeValue(forKey: key)
         }
+        if mode != "MARKER" || number(scan["markerWidthCm"]) == nil { out.removeValue(forKey: "markerWidthCm") }
+        else { out["markerWidthCm"] = .number(number(scan["markerWidthCm"]) ?? 0) }
+        if out["modelUrl"] == nil || number(scan["modelSizeCm"]) == nil { out.removeValue(forKey: "modelSizeCm") }
+        else { out["modelSizeCm"] = .number(number(scan["modelSizeCm"]) ?? 0) }
         return out
     }
 
@@ -81,10 +102,12 @@ public enum TemplateScanAR {
         guard arModes.contains(arMode) else { return .arMode }
         if arMode != "NONE" && kind != "OVERLAY" { return .arKind }
         if arMode == "MARKER" && text(scan["markerUrl"]).isEmpty { return .marker }
+        if arMode == "MARKER", let width = number(scan["markerWidthCm"]), !(width.isFinite && markerWidthRangeCm.contains(width)) { return .markerWidth }
         let model = text(scan["modelUrl"])
         if !model.isEmpty {
             if arMode == "NONE" { return .modelNeedsAR }
-            if !isGLB(model) { return .modelGLB }
+            if modelExtension(model) == nil { return .modelGLB }
+            if let size = number(scan["modelSizeCm"]), !(size.isFinite && modelSizeRangeCm.contains(size)) { return .modelSize }
         }
         if let scale = number(scan["overlayScale"]), scale.isFinite, scale < 20 || scale > 100 { return .scale }
         guard let xp = number(scan["xp"]), xp.isFinite, xp.rounded() == xp, (0...200).contains(xp) else { return .xp }
@@ -122,7 +145,8 @@ public struct TemplateScanMediaUploader: Sendable {
 
     public func uploadRequest(_ data: Data, kind: Kind, token: String?, boundary: String = "scan-media-" + UUID().uuidString) throws -> URLRequest {
         guard let auth = token, AuthRequestBuilder.isValidToken(auth) else { throw Failure.notSignedIn }
-        guard data.count <= TemplateScanAR.maximumUploadBytes else { throw Failure.oversize }
+        if case .image = kind, data.count > TemplateScanAR.maximumUploadBytes { throw Failure.oversize }
+        guard data.count <= TemplateScanAR.maximumModelBytes else { throw Failure.oversize }
         var fields: [(String, String)] = []
         let fileName: String, contentType: String
         switch kind {
@@ -130,9 +154,9 @@ public struct TemplateScanMediaUploader: Sendable {
             fields = [("bizType", "image_free")]
             fileName = png ? "overlay.png" : "overlay.jpg"; contentType = png ? "image/png" : "image/jpeg"
         case .model(let name):
-            guard TemplateScanAR.checkModelFile(name: name, size: data.count) == nil else { throw Failure.wrongType }
-            fields = [("fileType", "glb"), ("fileName", name)]
-            fileName = name; contentType = "model/gltf-binary"
+            guard TemplateScanAR.checkModelFile(name: name, size: data.count) == nil, let ext = TemplateScanAR.modelExtension(name) else { throw Failure.wrongType }
+            fields = [("fileType", ext), ("fileName", name)]
+            fileName = name; contentType = Self.contentType(ext)
         }
         var body = Data()
         for (name, value) in fields {
@@ -158,6 +182,15 @@ public struct TemplateScanMediaUploader: Sendable {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue(auth, forHTTPHeaderField: "Authorization")
         return request
+    }
+
+    /// Server `MimeTypeUtils.ALLOWED_CONTENT_TYPES`; usdz / reality need the backend change in the AR report.
+    static func contentType(_ ext: String) -> String {
+        switch ext {
+        case "glb": return "model/gltf-binary"
+        case "usdz": return "model/vnd.usdz+zip"
+        default: return "application/octet-stream"
+        }
     }
 
     static func isAssetID(_ value: String) -> Bool {

@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 import AVFoundation
 import ARKit
-import SceneKit
+import RealityKit
+import Combine
 import simd
 
 @MainActor struct PlayKitSpatialRevealButton: View {
@@ -52,10 +53,11 @@ import simd
                 purpose = false
             }
         )
-        .cySheet(item: $prepared) { item in
+        // Pop-up type E: the camera is a full-screen cover with an explicit ×, never swiped away mid-placement.
+        .fullScreenCover(item: $prepared) { item in
             PlayKitSpatialSurfaceHost(prepared: item, reduceMotion: reduceMotion, close: { prepared = nil }, fallback: {
                 prepared = nil; failedThisVisit = true; issue = .deviceUnavailable
-            }).presentationDetents([.large]).presentationDragIndicator(.visible).privacySensitive()
+            }).privacySensitive()
         }
         .onChange(of: identity) { _, _ in cancel(); failedThisVisit = false; issue = nil }
         .onChange(of: active) { _, value in if !value { cancel() } }
@@ -73,23 +75,14 @@ import simd
         loadTask = Task {
             do {
                 let image = try await PlayKitSpatialAssets.loadImage(configuration.imageURL, approvedHosts: approval.artworkHosts)
-                let model: SCNScene?
-                if let url = configuration.modelURL { model = try await PlayKitGLBPreparation.load(url, approvedHosts: approval.modelHosts) }
+                let model: Entity?
+                if let url = configuration.modelURL { model = try await PlayKitRealityModel.load(url, approvedHosts: approval.modelHosts) }
                 else { model = nil }
                 let marker: UIImage?
                 if let url = configuration.markerURL { marker = try await PlayKitSpatialAssets.loadImage(url, approvedHosts: approval.artworkHosts) }
                 else { marker = nil }
                 guard token == generation, !Task.isCancelled else { return }
-                let allowed: Bool
-                switch AVCaptureDevice.authorizationStatus(for: .video) {
-                case .authorized: allowed = true
-                case .notDetermined:
-                    authorizing = true
-                    if await CYPermissionSystemPrompt.precede(.camera) {
-                        allowed = await AVCaptureDevice.requestAccess(for: .video)
-                    } else { allowed = false }
-                default: allowed = false
-                }
+                let allowed = await PlayKitSpatialCamera.authorize { authorizing = $0 }
                 guard token == generation else { return }; authorizing = false
                 guard allowed else {
                     working = false
@@ -114,187 +107,236 @@ import simd
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
     struct Prepared: Identifiable {
-        let id = UUID(); let request: PlayKitSpatialRequest; let image: UIImage; let marker: UIImage?; let model: SCNScene?
+        let id = UUID(); let request: PlayKitSpatialRequest; let image: UIImage; let marker: UIImage?; let model: Entity?
         var title = ""
     }
 }
 
-@MainActor private struct PlayKitSpatialSurfaceHost: View {
-    let prepared: PlayKitSpatialRevealButton.Prepared; let reduceMotion: Bool
-    let close: () -> Void; let fallback: () -> Void
-    @State private var phase = PlayKitSpatialPlacement.Phase.searching
-    private var pedestalSymbol: String {
-        switch phase {
-        case .searching: return "viewfinder"
-        case .surfaceFound: return "hand.tap"
-        case .placed: return "sparkles"
-        case .fallback: return "cube.transparent"
+/// The camera grant for AR: the app's own pre-prompt, then the system one.
+@MainActor enum PlayKitSpatialCamera {
+    static func authorize(_ asking: (Bool) -> Void) async -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: return true
+        case .notDetermined:
+            asking(true)
+            defer { asking(false) }
+            guard await CYPermissionSystemPrompt.precede(.camera) else { return false }
+            return await AVCaptureDevice.requestAccess(for: .video)
+        default: return false
         }
     }
+}
+
+/// Apple Store "Placing an object" chrome: × top-left, title pill top-centre, 改成叠图 top-right; the system coaching
+/// overlay while ARKit gets its bearings, then one status pill at the bottom.
+@MainActor struct PlayKitSpatialSurfaceHost: View {
+    let prepared: PlayKitSpatialRevealButton.Prepared; let reduceMotion: Bool
+    let close: () -> Void; let fallback: () -> Void
+    /// The creator's 在 AR 里试放 never falls back on its own: there is no overlay to fall back to.
+    var givesUp = true
+    @State private var phase = PlayKitSpatialPlacement.Phase.searching
+    @State private var coaching = true
+    @State private var limited: String?
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottom) {
-                PlayKitARSurface(prepared: prepared, reduceMotion: reduceMotion, onPhase: { phase = $0 }, onFailure: fallback).ignoresSafeArea()
-                LinearGradient(
-                    colors: [.clear, CYDS.Tone.bg.opacity(0.84)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 220)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-                pedestalHUD
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.bottom, CYDS.Space.x4)
-                    .allowsHitTesting(false)
-            }
-            // MP `sc__pill-t`: the scan title (default 扫描这一站的二维码), not a separate AR name.
-            .navigationTitle(prepared.title.isEmpty ? Text("playkit.scan.title") : Text(verbatim: prepared.title))
-            .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("playkit.close", action: close) }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("playkitSpatial.fallback", action: fallback).accessibilityLabel(Text("playkitSpatial.fallback.a11y"))
-                    }
+        ZStack {
+            PlayKitARSurface(prepared: prepared, reduceMotion: reduceMotion, onPhase: { phase = $0 },
+                             onCoaching: { coaching = $0 }, onLimited: { limited = $0 }, onFailure: fallback)
+                .ignoresSafeArea()
+            VStack(spacing: CYDS.Space.x3) {
+                topBar
+                if let limited, !coaching {
+                    Text(LocalizedStringKey(limited)).cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x2)
+                        .cyGlass(in: Capsule())
+                        .transition(.opacity)
+                        .accessibilityIdentifier("playkit.spatial.limited")
                 }
+                Spacer()
+                if !coaching || phase == .placed {
+                    statusCard
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x2)
         }
         .cyPlainPlayer()
         .cyMotion(.smooth, value: phase)
+        .cyMotion(.smooth, value: coaching)
         .cyHaptic(.success, trigger: phase == .placed, where: CYHapticTransition.turnedOn)
         .task {
             // MP `AR_GIVE_UP_MS`: 15 s without a placement falls back to the screen overlay.
+            guard givesUp else { return }
             do { try await Task.sleep(for: .seconds(15)) } catch { return }
             if phase != .placed { fallback() }
         }
     }
 
-    private var pedestalHUD: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-        return VStack(spacing: CYDS.Space.x3) {
-            pedestalReticle
-            if phase != .placed {
-                // MP `sc__pill-mk`: in marker mode the pill shows the picture to look for.
-                if prepared.request.mode == .marker, let marker = prepared.marker {
-                    Image(uiImage: marker).resizable().scaledToFill()
-                        .frame(width: 56, height: 56)
-                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
-                        }
-                        .accessibilityLabel(Text("playkitSpatial.markerImage"))
+    private var topBar: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            CYGlassIconButton.close(action: close).accessibilityIdentifier("playkit.spatial.close")
+            Spacer(minLength: CYDS.Space.x2)
+            // MP `sc__pill-t`: the scan title (default 扫描这一站的二维码), not a separate AR name.
+            (prepared.title.isEmpty ? Text("playkit.scan.title") : Text(verbatim: prepared.title))
+                .cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x2)
+                .cyGlass(in: Capsule())
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: CYDS.Space.x2)
+            if givesUp {
+                Button(action: fallback) {
+                    Text("playkitSpatial.fallback").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x2)
+                        .cyGlass(in: Capsule())
                 }
-                Text(prepared.request.mode == .marker ? "playkitSpatial.findMarker" : phase == .surfaceFound ? "playkitSpatial.tapPlane" : "playkitSpatial.findPlane")
-                    .cyText(.bodyCompact, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .multilineTextAlignment(.center)
-            } else if !prepared.request.reply.isEmpty {
-                Text(verbatim: prepared.request.reply)
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .multilineTextAlignment(.center)
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("playkitSpatial.fallback.a11y"))
+                .accessibilityIdentifier("playkit.spatial.fallback")
+            } else {
+                Color.clear.frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
             }
+        }
+    }
+
+    private var statusCard: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return HStack(spacing: CYDS.Space.x3) {
+            if phase != .placed, prepared.request.mode == .marker, let marker = prepared.marker {
+                // MP `sc__pill-mk`: in marker mode the pill shows the picture to look for.
+                Image(uiImage: marker).resizable().scaledToFill()
+                    .frame(width: 56, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .accessibilityLabel(Text("playkitSpatial.markerImage"))
+            } else {
+                Image(systemName: phase == .placed ? "hand.draw" : prepared.request.mode == .marker ? "viewfinder" : "hand.tap")
+                    .cyText(.bodyMedium, weight: .semibold).foregroundStyle(CYDS.Tone.text).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                if phase != .placed {
+                    Text(prepared.request.mode == .marker ? "playkitSpatial.findMarker" : phase == .surfaceFound ? "playkitSpatial.tapPlane" : "playkitSpatial.findPlane")
+                        .cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                } else {
+                    if !prepared.request.reply.isEmpty {
+                        Text(verbatim: prepared.request.reply).cyText(.body).foregroundStyle(CYDS.Tone.text)
+                    }
+                    Text(prepared.model == nil ? "playkitSpatial.adjustCard" : "playkitSpatial.adjust")
+                        .cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, CYDS.Space.x4)
         .padding(.vertical, CYDS.Space.x3)
-        .frame(maxWidth: .infinity)
         .cyGlass(in: shape)
-        .overlay {
-            shape.strokeBorder(
-                phase == .placed ? CYCollectiblePalette.gold.opacity(0.45) : CYDS.Tone.hairline,
-                lineWidth: CYDS.Size.hairline
-            )
-        }
-    }
-
-    private var pedestalReticle: some View {
-        ZStack {
-            Ellipse()
-                .strokeBorder(
-                    phase == .placed ? CYCollectiblePalette.gold.opacity(0.65) : CYDS.Tone.hairline,
-                    lineWidth: 1
-                )
-                .frame(width: 56, height: 14)
-            Ellipse()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            (phase == .placed ? CYCollectiblePalette.gold : CYDS.Tone.text2).opacity(0.24),
-                            .clear
-                        ],
-                        center: .center,
-                        startRadius: 1,
-                        endRadius: 24
-                    )
-                )
-                .frame(width: 44, height: 10)
-            Image(systemName: pedestalSymbol)
-                .cyText(.caption, weight: .semibold)
-                .foregroundStyle(phase == .placed ? CYCollectiblePalette.gold : CYDS.Tone.text2)
-                .offset(y: -8)
-        }
-        .frame(height: 24)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("playkit.spatial.status")
     }
 }
 
-/// Real horizontal-plane raycasts and actual AR image anchors are required.
-/// Nothing in this renderer calls the advanced-action or completion service.
+/// RealityKit `ARView` on a world-tracking session. Real horizontal-plane raycasts and actual AR image anchors are
+/// required. Nothing in this renderer calls the advanced-action or completion service.
+/// Based on: Apple "Placing objects and handling 3D interaction", ynagatomo/ARBasicApp (occlusion toggles),
+/// sceneview/sceneview iOS samples (tap-to-place, people + LiDAR occlusion), WWDC25 RealityKit (287).
 @MainActor private struct PlayKitARSurface: UIViewRepresentable {
     let prepared: PlayKitSpatialRevealButton.Prepared; let reduceMotion: Bool
-    let onPhase: (PlayKitSpatialPlacement.Phase) -> Void; let onFailure: () -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(prepared: prepared, reduceMotion: reduceMotion, onPhase: onPhase, onFailure: onFailure) }
-    func makeUIView(context: Context) -> ARSCNView {
-        let view = ARSCNView(frame: .zero); view.scene = SCNScene()
-        view.delegate = context.coordinator; view.session.delegate = context.coordinator
+    let onPhase: (PlayKitSpatialPlacement.Phase) -> Void
+    let onCoaching: (Bool) -> Void
+    let onLimited: (String?) -> Void
+    let onFailure: () -> Void
+    func makeCoordinator() -> Coordinator {
+        Coordinator(prepared: prepared, reduceMotion: reduceMotion, onPhase: onPhase, onCoaching: onCoaching, onLimited: onLimited, onFailure: onFailure)
+    }
+    func makeUIView(context: Context) -> ARView {
+        let view = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
+        view.session.delegate = context.coordinator
         view.session.delegateQueue = .main; context.coordinator.view = view
         let configuration = ARWorldTrackingConfiguration(); configuration.planeDetection = [.horizontal]
+        configuration.environmentTexturing = .automatic
+        if ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth) {
+            configuration.frameSemantics.insert(.personSegmentationWithDepth)
+        }
+        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
+            // LiDAR: the room mesh hides the model behind real furniture.
+            configuration.sceneReconstruction = .mesh
+            view.environment.sceneUnderstanding.options.insert(.occlusion)
+        }
         if prepared.request.mode == .marker {
             guard let marker = prepared.marker?.cgImage, let width = prepared.request.markerWidthMeters else {
                 Task { @MainActor in onFailure() }; return view
             }
             let reference = ARReferenceImage(marker, orientation: .up, physicalWidth: CGFloat(width))
             reference.name = "task-marker"; configuration.detectionImages = [reference]; configuration.maximumNumberOfTrackedImages = 1
+            configuration.automaticImageScaleEstimationEnabled = prepared.request.markerScaleEstimated
         }
+        let coaching = ARCoachingOverlayView(frame: view.bounds)
+        coaching.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        coaching.session = view.session
+        coaching.goal = prepared.request.mode == .plane ? .horizontalPlane : .tracking
+        coaching.activatesAutomatically = true
+        coaching.delegate = context.coordinator
+        view.addSubview(coaching)
         let gesture = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap(_:)))
         view.addGestureRecognizer(gesture)
         view.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
         return view
     }
-    func updateUIView(_ uiView: ARSCNView, context: Context) {
+    func updateUIView(_ uiView: ARView, context: Context) {
         context.coordinator.reduceMotion = reduceMotion
         if reduceMotion { context.coordinator.finishDecorativeMotion() }
     }
-    static func dismantleUIView(_ uiView: ARSCNView, coordinator: Coordinator) {
-        coordinator.stopped = true; uiView.session.pause(); uiView.delegate = nil; uiView.session.delegate = nil
-        uiView.scene.rootNode.childNodes.forEach { $0.removeFromParentNode() }; coordinator.view = nil
+    static func dismantleUIView(_ uiView: ARView, coordinator: Coordinator) {
+        coordinator.stopped = true; coordinator.facing?.cancel(); uiView.session.pause(); uiView.session.delegate = nil
+        uiView.scene.anchors.removeAll(); coordinator.view = nil
     }
-    @MainActor final class Coordinator: NSObject, ARSCNViewDelegate, ARSessionDelegate {
-        weak var view: ARSCNView?
+    @MainActor final class Coordinator: NSObject, ARSessionDelegate, ARCoachingOverlayViewDelegate {
+        weak var view: ARView?
         let prepared: PlayKitSpatialRevealButton.Prepared; var reduceMotion: Bool
-        let onPhase: (PlayKitSpatialPlacement.Phase) -> Void; let onFailure: () -> Void
-        var placement = PlayKitSpatialPlacement(); var content: SCNNode?; var stopped = false
-        init(prepared: PlayKitSpatialRevealButton.Prepared, reduceMotion: Bool, onPhase: @escaping (PlayKitSpatialPlacement.Phase) -> Void, onFailure: @escaping () -> Void) {
-            self.prepared = prepared; self.reduceMotion = reduceMotion; self.onPhase = onPhase; self.onFailure = onFailure
+        let onPhase: (PlayKitSpatialPlacement.Phase) -> Void
+        let onCoaching: (Bool) -> Void
+        let onLimited: (String?) -> Void
+        let onFailure: () -> Void
+        var placement = PlayKitSpatialPlacement(); var content: AnchorEntity?; var stopped = false
+        var facing: Cancellable?
+        private var shown: Entity?; private var rest: Transform?
+        init(prepared: PlayKitSpatialRevealButton.Prepared, reduceMotion: Bool, onPhase: @escaping (PlayKitSpatialPlacement.Phase) -> Void,
+             onCoaching: @escaping (Bool) -> Void, onLimited: @escaping (String?) -> Void, onFailure: @escaping () -> Void) {
+            self.prepared = prepared; self.reduceMotion = reduceMotion; self.onPhase = onPhase
+            self.onCoaching = onCoaching; self.onLimited = onLimited; self.onFailure = onFailure
         }
         @objc func tap(_ gesture: UITapGestureRecognizer) {
-            guard !stopped, prepared.request.mode == .plane, let view,
-                  let query = view.raycastQuery(from: gesture.location(in: view), allowing: .existingPlaneGeometry, alignment: .horizontal),
+            guard !stopped, prepared.request.mode == .plane, let view else { return }
+            let point = gesture.location(in: view)
+            // A tap on the placed thing belongs to its gestures, not to a new placement.
+            if let shown, var hit = view.entity(at: point) {
+                while hit !== shown, let parent = hit.parent { hit = parent }
+                if hit === shown { return }
+            }
+            guard let query = view.makeRaycastQuery(from: point, allowing: .existingPlaneGeometry, alignment: .horizontal),
                   let result = view.session.raycast(query).first, placement.placeOnPlane(hasActualRaycast: true) else { return }
             place(transform: result.worldTransform); onPhase(placement.phase)
         }
-        nonisolated func renderer(_ renderer: SCNSceneRenderer, didAdd node: SCNNode, for anchor: ARAnchor) {
-            let transform = anchor.transform
-            let plane = anchor is ARPlaneAnchor, marker = anchor is ARImageAnchor
+        nonisolated func session(_ session: ARSession, didAdd anchors: [ARAnchor]) {
+            let plane = anchors.contains { $0 is ARPlaneAnchor }
+            let marker = anchors.first { anchor in anchor is ARImageAnchor }?.transform
             Task { @MainActor [weak self] in
                 guard let self, !self.stopped else { return }
                 if self.prepared.request.mode == .plane, plane { self.placement.foundPlane(); self.onPhase(self.placement.phase) }
-                if self.prepared.request.mode == .marker, marker, self.placement.lockMarker(hasActualAnchor: true) {
+                if self.prepared.request.mode == .marker, let marker, self.placement.lockMarker(hasActualAnchor: true) {
                     // Copy world position once into an independent root. Losing the
                     // marker does not remove or move the displayed card.
-                    self.place(transform: transform); self.onPhase(self.placement.phase)
+                    self.place(transform: marker); self.onPhase(self.placement.phase)
                 }
             }
+        }
+        nonisolated func session(_ session: ARSession, cameraDidChangeTrackingState camera: ARCamera) {
+            let key: String?
+            switch camera.trackingState {
+            case .limited(.insufficientFeatures): key = "playkitSpatial.limited.features"
+            case .limited(.excessiveMotion): key = "playkitSpatial.limited.motion"
+            case .notAvailable: key = "playkitSpatial.limited.light"
+            default: key = nil
+            }
+            Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.onLimited(key) }
         }
         nonisolated func session(_ session: ARSession, didFailWithError error: Error) {
             Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.placement.fail(); self.onFailure() }
@@ -302,91 +344,88 @@ import simd
         nonisolated func sessionWasInterrupted(_ session: ARSession) {
             Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.placement.fail(); self.onFailure() }
         }
+        nonisolated func coachingOverlayViewWillActivate(_ coachingOverlayView: ARCoachingOverlayView) {
+            Task { @MainActor [weak self] in self?.onCoaching(true) }
+        }
+        nonisolated func coachingOverlayViewDidDeactivate(_ coachingOverlayView: ARCoachingOverlayView) {
+            Task { @MainActor [weak self] in self?.onCoaching(false) }
+        }
         func finishDecorativeMotion() {
-            if prepared.model != nil {
-                content?.childNodes.first?.removeAllActions()
-                content?.childNodes.first?.position.y = 0
-                content?.childNodes.first?.scale = SCNVector3(1, 1, 1)
-                return
-            }
-            guard let face = content?.childNodes.first,
-                  let height = try? prepared.request.cardHeightMeters(imageWidth: Double(prepared.image.size.width), imageHeight: Double(prepared.image.size.height)) else { return }
-            face.removeAllActions(); face.position.y = Float(height / 2); face.scale = SCNVector3(1, 1, 1)
+            guard let shown, let rest else { return }
+            shown.stopAllAnimations(); shown.transform = rest
         }
         private func place(transform: simd_float4x4) {
-            guard let view, let height = try? prepared.request.cardHeightMeters(imageWidth: Double(prepared.image.size.width), imageHeight: Double(prepared.image.size.height)) else { onFailure(); return }
-            content?.removeFromParentNode()
-            let root = SCNNode(); root.simdPosition = SIMD3(transform.columns.3.x, transform.columns.3.y, transform.columns.3.z)
+            guard let view else { onFailure(); return }
+            content?.removeFromParent(); facing?.cancel(); facing = nil
+            let root = AnchorEntity(world: SIMD3(transform.columns.3.x, transform.columns.3.y, transform.columns.3.z))
+            let body = ModelEntity()
+            let footprint: Float
             if let model = prepared.model {
-                let body = SCNNode(), fitted = SCNNode()
-                for child in model.rootNode.childNodes { fitted.addChildNode(child.clone()) }
-                let bounds = fitted.boundingBox
-                guard let fit = try? PlayKitModelFit(min: (Double(bounds.min.x), Double(bounds.min.y), Double(bounds.min.z)),
-                    max: (Double(bounds.max.x), Double(bounds.max.y), Double(bounds.max.z)), targetMeters: prepared.request.modelLongestSideMeters) else { onFailure(); return }
-                fitted.scale = SCNVector3(Float(fit.scale), Float(fit.scale), Float(fit.scale))
-                fitted.position = SCNVector3(Float(fit.x), Float(fit.y), Float(fit.z))
-                // World upright with +Z facing the camera once. No billboard for a
-                // model: the player can walk around it, even after marker loss.
-                if let camera = view.pointOfView {
-                    let delta = camera.simdWorldPosition - root.simdPosition
-                    if hypot(delta.x, delta.z) > 0.0001 { body.eulerAngles.y = atan2(delta.x, delta.z) }
-                }
-                body.addChildNode(fitted); root.addChildNode(body)
-                root.addChildNode(makeTurntablePedestal(radius: CGFloat(max(0.06, prepared.request.modelLongestSideMeters * 0.56))))
-                view.scene.rootNode.addChildNode(root); content = root
-                view.autoenablesDefaultLighting = true
-                animate(body)
-                return
-            }
-            let board = SCNPlane(width: CGFloat(prepared.request.cardWidthMeters), height: CGFloat(height))
-            let material = SCNMaterial(); material.diffuse.contents = prepared.image; material.isDoubleSided = true; material.lightingModel = .constant
-            board.materials = [material]
-            let face = SCNNode(geometry: board); face.position.y = Float(height / 2)
-            let billboard = SCNBillboardConstraint(); billboard.freeAxes = .Y; face.constraints = [billboard]
-            root.addChildNode(face)
-            root.addChildNode(makeTurntablePedestal(radius: CGFloat(max(0.06, prepared.request.cardWidthMeters * 0.58))))
-            view.scene.rootNode.addChildNode(root); content = root
-            animate(face)
-        }
-        private func makeTurntablePedestal(radius: CGFloat) -> SCNNode {
-            let group = SCNNode()
-            let platter = SCNCylinder(radius: radius, height: 0.005)
-            platter.radialSegmentCount = 48
-            let platterMaterial = SCNMaterial()
-            platterMaterial.diffuse.contents = CYBadgeShowroomPalette.stageBackground
-            platterMaterial.lightingModel = .physicallyBased
-            platterMaterial.roughness.contents = NSNumber(value: 0.24)
-            platterMaterial.metalness.contents = NSNumber(value: 0.35)
-            platter.materials = [platterMaterial]
-            let platterNode = SCNNode(geometry: platter)
-            platterNode.position.y = 0.0025
-            group.addChildNode(platterNode)
-
-            let rim = SCNTorus(ringRadius: radius, pipeRadius: 0.0018)
-            rim.ringSegmentCount = 48
-            let rimMaterial = SCNMaterial()
-            rimMaterial.diffuse.contents = CYBadgeShowroomPalette.accent(style: "glow", rarity: 4)
-            rimMaterial.lightingModel = .physicallyBased
-            rimMaterial.roughness.contents = NSNumber(value: 0.18)
-            rimMaterial.metalness.contents = NSNumber(value: 0.85)
-            rim.materials = [rimMaterial]
-            let rimNode = SCNNode(geometry: rim)
-            rimNode.position.y = 0.0045
-            group.addChildNode(rimNode)
-            return group
-        }
-        private func animate(_ face: SCNNode) {
-            guard !reduceMotion else { return }
-            if prepared.request.mode == .plane {
-                face.position.y += 0.3
-                let drop = SCNAction.moveBy(x: 0, y: -0.3, z: 0, duration: 0.42); drop.timingMode = .easeIn
-                let rise = SCNAction.moveBy(x: 0, y: 0.024, z: 0, duration: 0.09); rise.timingMode = .easeOut
-                let settle = SCNAction.moveBy(x: 0, y: -0.024, z: 0, duration: 0.09); settle.timingMode = .easeIn
-                face.runAction(.sequence([drop, rise, settle]))
+                guard let fitted = try? PlayKitRealityModel.fitted(model, longestSide: prepared.request.modelLongestSideMeters) else { onFailure(); return }
+                body.addChild(fitted)
+                // World upright, facing the camera once. No billboard for a model: the player can walk around it,
+                // even after marker loss.
+                let delta = view.cameraTransform.translation - root.position(relativeTo: nil)
+                if hypot(delta.x, delta.z) > 0.0001 { body.orientation = simd_quatf(angle: atan2(delta.x, delta.z), axis: [0, 1, 0]) }
+                footprint = Float(prepared.request.modelLongestSideMeters)
             } else {
-                face.scale = SCNVector3(0.02, 0.02, 0.02)
-                let grow = SCNAction.scale(to: 1, duration: 0.52); grow.timingMode = .easeOut; face.runAction(grow)
+                guard let height = try? prepared.request.cardHeightMeters(imageWidth: Double(prepared.image.size.width), imageHeight: Double(prepared.image.size.height)) else { onFailure(); return }
+                let width = Float(prepared.request.cardWidthMeters)
+                let face = ModelEntity(mesh: .generatePlane(width: width, height: Float(height)), materials: [cardMaterial()])
+                face.position.y = Float(height / 2)
+                body.addChild(face)
+                // A card turns about Y to keep facing the player, like the source billboard.
+                facing = view.scene.subscribe(to: SceneEvents.Update.self) { [weak self, weak body] _ in
+                    guard let self, let body, let view = self.view else { return }
+                    let delta = view.cameraTransform.translation - body.position(relativeTo: nil)
+                    if hypot(delta.x, delta.z) > 0.0001 { body.setOrientation(simd_quatf(angle: atan2(delta.x, delta.z), axis: [0, 1, 0]), relativeTo: nil) }
+                }
+                footprint = width
             }
+            ground(body, footprint: footprint)
+            let bounds = body.visualBounds(relativeTo: body)
+            body.collision = CollisionComponent(shapes: [ShapeResource.generateBox(size: pointwiseMax(bounds.extents, SIMD3<Float>(repeating: 0.02))).offsetBy(translation: bounds.center)])
+            root.addChild(body)
+            view.scene.addAnchor(root); content = root
+            view.installGestures(prepared.model == nil ? [.scale, .translation] : [.rotation, .scale, .translation], for: body)
+            shown = body; rest = body.transform
+            animate(body)
+        }
+        private func cardMaterial() -> UnlitMaterial {
+            var material = UnlitMaterial()
+            if let image = prepared.image.cgImage, let texture = try? TextureResource.generate(from: image, options: .init(semantic: .color)) {
+                material.color = .init(tint: .white, texture: .init(texture))
+            }
+            material.blending = .transparent(opacity: 1)
+            if #available(iOS 18.0, *) { material.faceCulling = .none }
+            return material
+        }
+        /// iOS 18 grounding shadows on every mesh; before that a soft contact disc.
+        private func ground(_ body: Entity, footprint: Float) {
+            if #available(iOS 18.0, *) {
+                func visit(_ entity: Entity) {
+                    if entity.components.has(ModelComponent.self) { entity.components.set(GroundingShadowComponent(castsShadow: true)) }
+                    entity.children.forEach(visit)
+                }
+                visit(body)
+                if prepared.model != nil { return }
+            }
+            let size = max(0.06, footprint * 0.9)
+            var shade = UnlitMaterial(color: .black)
+            shade.blending = .transparent(opacity: 0.22)
+            let disc = ModelEntity(mesh: .generatePlane(width: size, depth: size, cornerRadius: size / 2), materials: [shade])
+            disc.position.y = 0.001
+            body.addChild(disc)
+        }
+        /// Spring scale-in, like a system sheet settling (back-out curve); Reduce Motion shows it in place.
+        private func animate(_ entity: Entity) {
+            guard !reduceMotion else { return }
+            let target = entity.transform
+            var start = target; start.scale = target.scale * 0.02
+            if prepared.request.mode == .plane { start.translation.y += 0.12 }
+            entity.transform = start
+            entity.move(to: target, relativeTo: entity.parent, duration: 0.55,
+                        timingFunction: .cubicBezier(controlPoint1: [0.34, 1.56], controlPoint2: [0.64, 1]))
         }
     }
 }

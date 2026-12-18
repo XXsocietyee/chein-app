@@ -29,6 +29,9 @@ final class TemplateScanARTests: XCTestCase {
     func testModelRules() {
         XCTAssertNil(TemplateScanAR.issue(scan(["arMode": .string("PLANE"), "modelUrl": .string("https://cdn/x/cat.glb?Expires=1&Signature=a")])))
         XCTAssertEqual(TemplateScanAR.issue(scan(["arMode": .string("PLANE"), "modelUrl": .string("https://cdn/x/cat.fbx")])), .modelGLB)
+        XCTAssertNil(TemplateScanAR.issue(scan(["arMode": .string("PLANE"), "modelUrl": .string("https://cdn/x/cat.usdz")])))
+        XCTAssertEqual(TemplateScanAR.issue(scan(["arMode": .string("PLANE"), "modelUrl": .string("https://cdn/x/cat.usdz"), "modelSizeCm": .number(0)])), .modelSize)
+        XCTAssertNil(TemplateScanAR.issue(scan(["arMode": .string("PLANE"), "modelUrl": .string("https://cdn/x/cat.usdz"), "modelSizeCm": .number(35)])))
         let off = scan(["arMode": .string("NONE"), "modelUrl": .string("https://cdn/x/cat.glb")])
         XCTAssertEqual(TemplateScanAR.issue(off), .modelNeedsAR)
         XCTAssertNil(TemplateScanAR.normalize(off)["modelUrl"], "关了 AR 就没有三维空间放它，留着会被服务端拒")
@@ -60,12 +63,23 @@ final class TemplateScanARTests: XCTestCase {
         XCTAssertNil(TemplateScanAR.issue(["enabled": .bool(false), "kind": .string("X")]))
     }
 
+    func testMarkerWidthIsBoundedAndOnlyKeptForMarker() {
+        XCTAssertEqual(TemplateScanAR.issue(scan(["arMode": .string("MARKER"), "markerUrl": .string("/m.jpg"), "markerWidthCm": .number(1)])), .markerWidth)
+        XCTAssertNil(TemplateScanAR.issue(scan(["arMode": .string("MARKER"), "markerUrl": .string("/m.jpg"), "markerWidthCm": .number(21)])))
+        let marker = TemplateScanAR.normalize(scan(["arMode": .string("MARKER"), "markerUrl": .string("/m.jpg"), "markerWidthCm": .string("21")]))
+        XCTAssertEqual(marker["markerWidthCm"], .number(21))
+        XCTAssertNil(TemplateScanAR.normalize(scan(["arMode": .string("PLANE"), "markerWidthCm": .number(21)]))["markerWidthCm"])
+        XCTAssertNil(TemplateScanAR.normalize(scan(["arMode": .string("PLANE"), "modelSizeCm": .number(30)]))["modelSizeCm"], "没模型就没尺寸")
+    }
+
     func testModelFilePreCheck() {
         XCTAssertNil(TemplateScanAR.checkModelFile(name: "Cat.GLB", size: 1024))
+        XCTAssertNil(TemplateScanAR.checkModelFile(name: "cat.usdz", size: 1024))
+        XCTAssertNil(TemplateScanAR.checkModelFile(name: "cat.reality", size: 1024))
         XCTAssertEqual(TemplateScanAR.checkModelFile(name: "cat.gltf", size: 1024), .type)
         XCTAssertEqual(TemplateScanAR.checkModelFile(name: "glb", size: 1024), .type)
-        XCTAssertEqual(TemplateScanAR.checkModelFile(name: "cat.glb", size: 10 * 1024 * 1024 + 1), .oversize)
-        XCTAssertNil(TemplateScanAR.checkModelFile(name: "cat.glb", size: 10 * 1024 * 1024))
+        XCTAssertEqual(TemplateScanAR.checkModelFile(name: "cat.glb", size: 50 * 1024 * 1024 + 1), .oversize)
+        XCTAssertNil(TemplateScanAR.checkModelFile(name: "cat.glb", size: 50 * 1024 * 1024))
         XCTAssertNil(TemplateScanAR.checkModelFile(name: "cat.glb", size: nil), "size 未知时放行，交给服务端")
     }
 
@@ -100,7 +114,10 @@ final class TemplateScanMediaUploaderTests: XCTestCase {
     }
 
     func testOversizeAndWrongTypeNeverLeave() {
-        XCTAssertThrowsError(try uploader.uploadRequest(Data(count: 10 * 1024 * 1024 + 1), kind: .model(fileName: "cat.glb"), token: token)) {
+        XCTAssertThrowsError(try uploader.uploadRequest(Data(count: 10 * 1024 * 1024 + 1), kind: .image(png: true), token: token)) {
+            XCTAssertEqual($0 as? TemplateScanMediaUploader.Failure, .oversize)
+        }
+        XCTAssertThrowsError(try uploader.uploadRequest(Data(count: 50 * 1024 * 1024 + 1), kind: .model(fileName: "cat.glb"), token: token)) {
             XCTAssertEqual($0 as? TemplateScanMediaUploader.Failure, .oversize)
         }
         XCTAssertThrowsError(try uploader.uploadRequest(Data([1]), kind: .model(fileName: "cat.obj"), token: token)) {
@@ -129,5 +146,43 @@ final class TemplateScanMediaUploaderTests: XCTestCase {
         XCTAssertEqual(retry.httpMethod, "POST"); XCTAssertEqual(retry.url?.path, "/api/media/asset/42/retry")
         XCTAssertThrowsError(try uploader.statusRequest(assetID: "../1", token: token))
         XCTAssertThrowsError(try uploader.statusRequest(assetID: "42", token: nil))
+    }
+}
+
+final class TemplateScanModelBudgetTests: XCTestCase {
+    func testWarnAndBlockLines() {
+        typealias B = TemplateScanModelBudget
+        XCTAssertEqual(B.verdict(.init(faces: 100_000, longestTexture: 2048, bytes: 1)), .fine)
+        XCTAssertEqual(B.verdict(.init(faces: 100_001, longestTexture: 4096, bytes: 1)), .heavy([.faces, .texture]))
+        XCTAssertEqual(B.verdict(.init(faces: 300_001, longestTexture: nil, bytes: 1)), .blocked(.faces))
+        XCTAssertEqual(B.verdict(.init(faces: 10, longestTexture: 4097, bytes: 1)), .blocked(.texture))
+        XCTAssertEqual(B.verdict(.init(faces: 10, longestTexture: nil, bytes: 50 * 1024 * 1024 + 1)), .blocked(.bytes))
+    }
+
+    private func zip(_ files: [(String, Data)], method: UInt16 = 0) -> Data {
+        var out = Data()
+        func le(_ v: UInt32, _ n: Int) { for i in 0..<n { out.append(UInt8((v >> (8 * UInt32(i))) & 0xFF)) } }
+        for (name, body) in files {
+            le(0x04034B50, 4); le(20, 2); le(0, 2); le(UInt32(method), 2); le(0, 4); le(0, 4)
+            le(UInt32(body.count), 4); le(UInt32(body.count), 4); le(UInt32(name.utf8.count), 2); le(0, 2)
+            out.append(Data(name.utf8)); out.append(body)
+        }
+        le(0x02014B50, 4)
+        return out
+    }
+
+    func testUSDZEntriesAndTextures() throws {
+        let data = zip([("scene.usdc", Data([1, 2, 3])), ("0/tex.png", Data([9, 9])), ("0/a.jpg", Data([7]))])
+        XCTAssertEqual(try USDZArchive.entries(data).map(\.name), ["scene.usdc", "0/tex.png", "0/a.jpg"])
+        let textures = try USDZArchive.textures(data)
+        XCTAssertEqual(textures.map(\.name), ["0/tex.png", "0/a.jpg"])
+        XCTAssertEqual(data.subdata(in: textures[0].range), Data([9, 9]))
+    }
+
+    func testUSDZFailsClosed() {
+        XCTAssertThrowsError(try USDZArchive.entries(Data("glTF".utf8))) { XCTAssertEqual($0 as? USDZArchive.Failure, .notZip) }
+        XCTAssertThrowsError(try USDZArchive.entries(zip([("scene.usdc", Data([1]))], method: 8))) { XCTAssertEqual($0 as? USDZArchive.Failure, .compressed) }
+        XCTAssertThrowsError(try USDZArchive.entries(zip([("tex.png", Data([1]))]))) { XCTAssertEqual($0 as? USDZArchive.Failure, .noRootLayer) }
+        XCTAssertThrowsError(try USDZArchive.entries(zip([("scene.usdc", Data([1])), ("../x.png", Data([1]))]))) { XCTAssertEqual($0 as? USDZArchive.Failure, .unsafeName) }
     }
 }
