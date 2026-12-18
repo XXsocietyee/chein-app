@@ -198,7 +198,7 @@ extension RetainedNativeImagePicker: OwnedTopicCoverSelecting {}
         }
         .background(RetainedImagePresenterHost(host:model.pickerHost).frame(width:0,height:0))
         .task(id:original.id) { await model.load() }
-        .cySheet(item:model.binding(selection)) { captured in Group { selectionConfirmation(captured) }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
+        .cySheet(item:model.binding(selection)) { captured in Group { selectionConfirmation(captured) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
         .onDisappear { model.close();close() }
         .cyDomainScreen(.topicEditor)
     }
