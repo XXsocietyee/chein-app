@@ -17,102 +17,217 @@
   const shell = (body) => `<div data-host>${body || ''}</div>`;
 
   /* =============================== 主理人申请 =============================== */
+  const ap = (r) => Math.round(r * 402 / 750);
+  if (typeof document !== 'undefined' && !document.getElementById('cap-css')) {
+    const st = document.createElement('style');
+    st.id = 'cap-css';
+    st.textContent = `
+.screen[data-page="club-apply"]{background:#000;color:#F8F8F8}
+.screen[data-page="club-apply"]>.amb{display:none}
+.phone:has(#stack>.screen:last-child[data-page="club-apply"]) .status{color:#F8F8F8}
+.screen[data-page="club-apply"]>.nav{color:#F8F8F8;background:#000}
+.screen[data-page="club-apply"]>.nav.clear{background:transparent}
+.screen[data-page="club-apply"]>.nav .glass-btn{color:#F8F8F8!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-apply"]>.nav::before,.screen[data-page="club-apply"].scrolled>.nav::before{background:#000!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important}
+.screen[data-page="club-apply"].scrolled>.nav::after{display:none!important}
+.screen[data-page="club-apply"] .cap-stepc{font-size:${ap(24)}px;color:#A8A8A8;font-variant-numeric:tabular-nums;padding-right:6px}
+.screen[data-page="club-apply"] .cap-intro{position:relative;min-height:620px;display:flex;flex-direction:column;justify-content:space-between;padding:${ap(48)}px ${ap(32)}px ${ap(48)}px;box-sizing:border-box;overflow:hidden}
+.screen[data-page="club-apply"] .cap-hero{position:absolute;left:0;right:0;top:${ap(204)}px;bottom:${ap(168)}px;background:#000 center/cover no-repeat;z-index:0}
+.screen[data-page="club-apply"] .cap-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#000 0%,rgba(11,11,13,0) 14%,rgba(11,11,13,0) 84%,#000 100%)}
+.screen[data-page="club-apply"] .cap-intro h1{position:relative;z-index:2;margin:${ap(16)}px 0 0;font:800 ${ap(58)}px/1.22 -apple-system,BlinkMacSystemFont,sans-serif;white-space:pre-line}
+.screen[data-page="club-apply"] .cap-cta{position:relative;z-index:2}
+.screen[data-page="club-apply"] .cap-prog{display:flex;align-items:center;height:${ap(44)}px;gap:${ap(8)}px;padding:0 ${ap(32)}px}
+.screen[data-page="club-apply"] .cap-prog i{flex:1;height:${ap(6)}px;border-radius:999px;background:rgba(255,255,255,.08)}
+.screen[data-page="club-apply"] .cap-prog i.on{background:#F8F8F8}
+.screen[data-page="club-apply"] .cap-title{margin:${ap(48)}px ${ap(32)}px ${ap(16)}px;padding:0;font:800 ${ap(58)}px/1.22 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-apply"] .cap-step{padding:${ap(16)}px ${ap(32)}px 0}
+.screen[data-page="club-apply"] .cap-field{padding-top:${ap(48)}px}
+.screen[data-page="club-apply"] .cap-field.mt{padding-top:${ap(64)}px}
+.screen[data-page="club-apply"] .cap-lab{display:block;font-size:${ap(24)}px;color:#A8A8A8}
+.screen[data-page="club-apply"] .cap-lab .req{color:#E5484D;margin-left:${ap(4)}px}
+.screen[data-page="club-apply"] .cap-box{margin-top:${ap(20)}px;min-height:${ap(100)}px;display:flex;align-items:center;padding:0 ${ap(28)}px;box-sizing:border-box;background:#1C1C1E;border-radius:${ap(24)}px}
+.screen[data-page="club-apply"] .cap-box.on{background:#3B3B3D}
+.screen[data-page="club-apply"] .cap-box input{flex:1;width:100%;border:0;background:transparent;color:#F8F8F8;font:${ap(28)}px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;outline:none}
+.screen[data-page="club-apply"] .cap-box input::placeholder{color:#A8A8A8}
+.screen[data-page="club-apply"] .cap-ferr{margin-top:${ap(8)}px;color:#E5484D;font-size:${ap(22)}px}
+.screen[data-page="club-apply"] .cap-opt,.screen[data-page="club-apply"] .cap-row{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;margin-top:${ap(24)}px;padding:0 ${ap(32)}px;background:#1C1C1E;border-radius:${ap(32)}px;cursor:pointer}
+.screen[data-page="club-apply"] .cap-opt:first-child,.screen[data-page="club-apply"] .cap-row:first-child{margin-top:0}
+.screen[data-page="club-apply"] .cap-opt{min-height:${ap(96)}px;border:${Math.max(1, ap(3))}px solid transparent}
+.screen[data-page="club-apply"] .cap-opt.on{border-color:#F8F8F8}
+.screen[data-page="club-apply"] .cap-opt b{font-size:${ap(28)}px;font-weight:400}
+.screen[data-page="club-apply"] .cap-opt.on b{font-weight:600}
+.screen[data-page="club-apply"] .cap-radio{width:${ap(36)}px;height:${ap(36)}px;border-radius:50%;box-sizing:border-box;border:${Math.max(1, ap(3))}px solid rgba(255,255,255,.08)}
+.screen[data-page="club-apply"] .cap-opt.on .cap-radio{background:#F8F8F8;border-color:#F8F8F8}
+.screen[data-page="club-apply"] .cap-row{min-height:${ap(126)}px;border:${Math.max(1, ap(2))}px solid transparent}
+.screen[data-page="club-apply"] .cap-row.on{background:#3B3B3D;border-color:rgba(255,255,255,.08)}
+.screen[data-page="club-apply"] .cap-row b{font-size:${ap(28)}px;font-weight:400}
+.screen[data-page="club-apply"] .cap-tick{width:${ap(48)}px;height:${ap(48)}px;border-radius:${ap(16)}px;box-sizing:border-box;border:${Math.max(1, ap(3))}px solid rgba(255,255,255,.08);position:relative}
+.screen[data-page="club-apply"] .cap-row.on .cap-tick{background:#F8F8F8;border-color:#F8F8F8}
+.screen[data-page="club-apply"] .cap-row.on .cap-tick::after{content:"";position:absolute;left:${ap(15)}px;top:${ap(8)}px;width:${ap(12)}px;height:${ap(22)}px;box-sizing:border-box;border:${Math.max(2, ap(4))}px solid #000;border-top:0;border-left:0;transform:rotate(45deg)}
+.screen[data-page="club-apply"] .cap-sw{position:relative;width:${ap(102)}px;height:${ap(62)}px;border-radius:999px;background:rgba(255,255,255,.08);flex:none}
+.screen[data-page="club-apply"] .cap-row.on .cap-sw{background:#0E9E73}
+.screen[data-page="club-apply"] .cap-sw i{position:absolute;top:${ap(4)}px;left:${ap(4)}px;width:${ap(54)}px;height:${ap(54)}px;border-radius:50%;background:#F8F8F8}
+.screen[data-page="club-apply"] .cap-row.on .cap-sw i{transform:translateX(${ap(40)}px)}
+.screen[data-page="club-apply"] .cap-hint{padding-top:${ap(48)}px;font-size:${ap(24)}px;color:#A8A8A8;line-height:1.6}
+.screen[data-page="club-apply"] .cap-up{display:flex;flex-wrap:wrap;gap:${ap(16)}px;margin-top:${ap(20)}px}
+.screen[data-page="club-apply"] .cap-up .pic{position:relative;width:${ap(160)}px;height:${ap(160)}px;border-radius:${ap(16)}px;background:#141416 center/cover}
+.screen[data-page="club-apply"] .cap-up .add{width:${ap(160)}px;height:${ap(160)}px;box-sizing:border-box;border:${Math.max(1, ap(2))}px dashed rgba(255,255,255,.16);border-radius:${ap(16)}px;background:#141416;color:#A8A8A8;display:flex;align-items:center;justify-content:center}
+.screen[data-page="club-apply"] .cap-up .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.screen[data-page="club-apply"] .cap-alert{display:flex;flex-wrap:wrap;align-items:center;gap:${ap(24)}px;min-height:${ap(88)}px;margin:${ap(32)}px 0;padding:${ap(16)}px ${ap(24)}px;border-radius:${ap(24)}px;background:rgba(76,134,255,.14);color:#F8F8F8}
+.screen[data-page="club-apply"] .cap-alert.net{background:rgba(213,131,0,.18)}
+.screen[data-page="club-apply"] .cap-alert b{display:block;font-size:${ap(28)}px;font-weight:600}
+.screen[data-page="club-apply"] .cap-alert p{margin:${ap(8)}px 0 0;color:#C7C7C7;font-size:${ap(22)}px;line-height:1.6}
+.screen[data-page="club-apply"] .cap-alert button{min-width:${ap(144)}px;height:${ap(88)}px;border:0;border-radius:999px;background:transparent;color:#F8F8F8;font:600 ${ap(24)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-apply"] .cap-bottom{position:sticky;bottom:0;padding:${ap(16)}px ${ap(32)}px ${ap(24)+28}px;background:linear-gradient(180deg,transparent,#000 30%);z-index:15}
+.screen[data-page="club-apply"] .cap-bottom .btn.primary{height:${ap(88)}px;border-radius:999px;font:700 ${ap(28)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-apply"] .cap-bottom .btn.primary[aria-disabled="true"]{opacity:1!important;color:#9E9E9E!important;background:rgba(255,255,255,.04)!important}
+.screen[data-page="club-apply"] .cap-card{margin:0 ${ap(32)}px;padding:${ap(32)}px;border-radius:${ap(32)}px;background:#0A0A0B}
+.screen[data-page="club-apply"] .cap-badge{display:inline-flex;padding:${ap(10)}px ${ap(26)}px;border-radius:${ap(16)}px;background:rgba(34,197,94,.14);color:#22C55E;font:700 ${ap(28)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-apply"] .cap-kv{display:flex;justify-content:space-between;padding:${ap(16)}px 0;border-top:1px solid rgba(255,255,255,.08);font-size:${ap(28)}px}
+.screen[data-page="club-apply"] .cap-kv span{color:#A8A8A8}
+.screen[data-page="club-apply"] .cap-kv b{font-weight:500}
+.screen[data-page="club-apply"] .cap-gate{min-height:calc(100% - 140px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px ${ap(32)}px 40px}
+.screen[data-page="club-apply"] .cap-gate b{font-size:${ap(36)}px;font-weight:600}
+.screen[data-page="club-apply"] .cap-gate p{margin:${ap(16)}px 0 0;color:#C7C7C7;font-size:${ap(28)}px;line-height:1.6}
+.screen[data-page="club-apply"] .cap-gate .btn{margin-top:${ap(24)}px;height:${ap(88)}px;padding:0 ${ap(48)}px;width:auto;border-radius:999px;font:600 ${ap(24)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-apply"] .cap-gate .cap-sec{margin-top:${ap(16)}px;min-width:${ap(176)}px;height:${ap(88)}px;border:0;border-radius:999px;background:transparent;color:#C7C7C7;font:600 ${ap(24)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-apply"] .cap-sk{padding:${ap(32)}px}
+.screen[data-page="club-apply"] .cap-sk i{display:block;height:120px;margin-bottom:12px;border-radius:${ap(32)}px;background:#1C1C1E}
+`;
+    document.head.appendChild(st);
+  }
   const APPLY_TITLES = ['先认识一下你', '你带过多少场？', '你能自己做哪些？', '有资质就传一份'];
   const EXP = ['没有经验', '1-5场', '5-20场', '20场以上'];
-  const CAPS = [['canDesignRoute', '能设计城市路线'], ['canDesignTask', '能设计任务 · 解谜'], ['canNpc', '能带 NPC · 角色'], ['canMerchantCoop', '能与商家联动']];
+  const CAPS = [
+    ['canDesignRoute', '能设计城市路线', '能设计城市路线'],
+    ['canDesignTask', '能设计任务 · 解谜', '能设计任务或解谜'],
+    ['canNpc', '能带 NPC · 角色', '能带NPC或角色'],
+    ['canMerchantCoop', '能与商家联动', '能与商家联动'],
+  ];
   function applyModel(state) {
-    const m = { mode: 'intro', step: 1, leaderName: '', phone: '', identity: '', coFounders: '', experience: '', maxEventSize: '', avgEventSize: '', caps: {}, hasGuideCert: false, certs: [], errors: {}, submitError: '', failOnce: state === 'failed' };
+    const m = { mode: 'intro', step: 1, leaderName: '', phone: '', identity: '', coFounders: '', experience: '', maxEventSize: '', avgEventSize: '', caps: {}, hasGuideCert: false, certs: [], errors: {}, submitError: '', submitKind: 'data', failOnce: state === 'failed' };
     const fill = () => Object.assign(m, { leaderName: '阿柚', phone: '138 0000 0000', identity: '户外领队', experience: '5-20场', caps: { canDesignRoute: true, canMerchantCoop: true }, certs: [{ src: 'assets/fe-night.jpg' }] });
     const s = { step1: 1, step2: 2, step3: 3, step4: 4, failed: 4, submitting: 4 }[state];
     if (s) { m.mode = 'form'; m.step = s; if (s > 1) fill(); }
+    if (state === 'failed') { m.submitError = '网络异常，请检查连接后重试'; m.submitKind = 'network'; }
     if (state === 'success') { m.mode = 'done'; fill(); }
     return m;
   }
-  function applyCanNext(m) { return m.step === 1 ? !!(m.leaderName.trim() && m.phone.trim()) : m.step === 2 ? !!m.experience : true; }
-  function uploadGrid(m) {
-    return `<div class="clubs-a-upload">${m.certs.map((c, i) => `<div style="background-image:url(${c.src})" class="${c.up ? 'up' : ''}" role="img" aria-label="资质图 ${i + 1}">${c.fail ? `<span class="fail" data-ca="cert-retry" data-i="${i}" role="button">上传失败<br>点此重试</span>` : ''}${c.up ? '<span class="btn busy" style="position:absolute;inset:0;background:none;color:#fff;z-index:2"></span>' : ''}<button class="x" data-ca="cert-del" data-i="${i}" aria-label="删除">${I('xmark', 12)}</button></div>`).join('')}${m.certs.length < 9 ? `<button data-ca="cert-add" aria-label="添加资质图">${I('plus', 26)}</button>` : ''}</div>`;
+  function applyCanNext(m) {
+    if (m.step === 1) return !!(m.leaderName.trim() && m.phone.trim());
+    if (m.step === 2) return !!m.experience;
+    if (m.step === 4) return !m.certs.some((c) => c.up || c.fail);
+    return true;
   }
-  function applyView(m, state) {
-    if (m.mode === 'intro') return `<div class="clubs-a-introhero" style="background-image:url(assets/club_apply_hero.jpg)"></div><div class="clubs-a-introbody"><h1>把你带的人，\n变成你的俱乐部</h1><button class="btn primary" data-ca="start">成为主理人</button></div>`;
-    if (m.mode === 'done') return `${A.pageTitle('成为主理人')}<div class="clubs-a-status clubs-a-rise"><div class="row"><span class="chip green">${I('check', 12)}已生效</span></div><div class="kv"><span>主理人</span><b>${esc(m.leaderName || '阿柚')}</b></div><div class="kv"><span>可建俱乐部</span><b>最多 2 个</b></div></div>
-      <div style="height:320px"></div><div class="clubs-a-bottom"><button class="btn primary" ${at({ push: 'club-create', pstate: 'step1' })}>创建我的俱乐部</button></div>`;
+  function applyField(o) {
+    const filled = !!(o.v && String(o.v).trim());
+    return `<div class="cap-field${o.mt ? ' mt' : ''}" data-fbox="${o.f}"><span class="cap-lab">${esc(o.label)}${o.req ? '<i class="req" aria-hidden="true">*</i>' : ''}</span><div class="cap-box${filled ? ' on' : ''}"><input data-f="${o.f}" value="${esc(o.v || '')}" placeholder="${esc(o.ph)}"${o.type ? ` inputmode="${o.type}"` : ''} maxlength="${o.max || 40}" aria-label="${esc(o.aria || o.label)}${o.req ? '，必填' : ''}"${o.req ? ' aria-required="true"' : ''}></div><div class="cap-ferr" data-ferr="${o.f}">${esc(o.err || '')}</div></div>`;
+  }
+  function applyUpload(m) {
+    return `<div class="cap-up">${m.certs.map((c, i) => `<div class="pic" style="background-image:url(${c.src})" role="img" aria-label="资质图 ${i + 1}">${c.up ? '<span class="btn busy" style="position:absolute;inset:0;background:rgba(0,0,0,.5);color:#fff"></span>' : ''}${c.fail ? `<button class="x" data-ca="cert-retry" data-i="${i}" style="position:static;width:auto;height:auto;background:transparent">上传失败 点此重试</button>` : ''}<button class="x" data-ca="cert-del" data-i="${i}" aria-label="删除">${I('xmark', 12)}</button></div>`).join('')}${m.certs.length < 9 ? `<button class="add" data-ca="cert-add" aria-label="添加资质图">${I('plus', 22)}</button>` : ''}</div>`;
+  }
+  function applyView(m) {
+    if (m.mode === 'intro') return `<div class="cap-intro"><div class="cap-hero" style="background-image:url(assets/club_apply_hero.jpg)" aria-hidden="true"></div><h1>把你带的人，\n变成你的俱乐部</h1><div class="cap-cta"><button class="btn primary" data-ca="start">成为主理人</button></div></div>`;
+    if (m.mode === 'done') {
+      return `<h1 class="cap-title">成为主理人</h1><div class="cap-card"><span class="cap-badge">已生效</span>${m.leaderName ? `<div class="cap-kv"><span>主理人</span><b>${esc(m.leaderName)}</b></div>` : ''}<div class="cap-kv"><span>可建俱乐部</span><b>最多 2 个</b></div></div><div class="cap-bottom"><button class="btn primary" ${at({ push: 'club-create', pstate: 'normal' })}>创建我的俱乐部</button></div>`;
+    }
     const e = m.errors;
+    const prog = `<div class="cap-prog" role="status" aria-label="第${m.step}步，共4步，${APPLY_TITLES[m.step - 1]}">${[0, 1, 2, 3].map((i) => `<i class="${i < m.step ? 'on' : ''}"></i>`).join('')}</div>`;
     let body = '';
-    if (m.step === 1) body = fieldBox({ f: 'leaderName', label: '实名/昵称', req: true, ph: '你的称呼', v: m.leaderName, err: e.leaderName })
-      + fieldBox({ f: 'phone', label: '联系方式', req: true, ph: '手机号或微信号', v: m.phone, err: e.phone })
-      + fieldBox({ f: 'identity', label: '身份说明（选填）', ph: '如 高校社团负责人 / 户外领队', v: m.identity })
-      + fieldBox({ f: 'coFounders', label: '联合创始人（选填）', ph: '多人用逗号分隔', v: m.coFounders })
-      + '<div class="group-foot" style="margin-top:0">联系方式不对外展示</div>';
-    else if (m.step === 2) body = EXP.map((x) => `<div class="clubs-a-opt${m.experience === x ? ' on' : ''}" data-ca="exp" data-v="${x}" role="radio" aria-checked="${m.experience === x}"><b>${x}</b><span class="clubs-a-radio"></span></div>`).join('')
-      + `<div style="margin:0 16px">${A.fieldErr(e.experience)}</div><div style="height:12px"></div>`
-      + fieldBox({ f: 'maxEventSize', label: '最大带队人数（选填）', ph: '如 50', v: m.maxEventSize, type: 'numeric', max: 5 })
-      + fieldBox({ f: 'avgEventSize', label: '平均参与人数（选填）', ph: '如 20', v: m.avgEventSize, type: 'numeric', max: 5 });
-    else if (m.step === 3) body = CAPS.map(([k, t]) => `<div class="clubs-a-opt${m.caps[k] ? ' on' : ''}" data-ca="cap" data-k="${k}" role="checkbox" aria-checked="${!!m.caps[k]}"><b>${t}</b><span class="clubs-a-check">${m.caps[k] ? I('check', 14) : ''}</span></div>`).join('')
-      + `<div class="clubs-a-count">已选 ${Object.values(m.caps).filter(Boolean).length} 项</div>`;
-    else body = `<div class="clubs-a-opt${m.hasGuideCert ? ' on' : ''}" data-ca="cert-toggle" role="switch" aria-checked="${m.hasGuideCert}"><b>持导游 / 旅游资质</b><span class="toggle${m.hasGuideCert ? ' on' : ''}" aria-hidden="true"></span></div>
-      <div class="field" style="margin-bottom:8px"><label>资质 / 案例图</label></div>${uploadGrid(m)}<div style="height:16px"></div>
-      ${m.submitError ? A.inlineErr('提交没有完成', m.submitError, '重试', 'data-ca="next"') : ''}`;
+    if (m.step === 1) {
+      body = applyField({ f: 'leaderName', label: '实名/昵称', req: true, ph: '你的称呼', v: m.leaderName, err: e.leaderName, aria: '实名或昵称' })
+        + applyField({ f: 'phone', label: '联系方式', req: true, ph: '手机号或微信号', v: m.phone, err: e.phone })
+        + applyField({ f: 'identity', label: '身份说明（选填）', ph: '如 高校社团负责人 / 户外领队', v: m.identity })
+        + applyField({ f: 'coFounders', label: '联合创始人（选填）', ph: '多人用逗号分隔', v: m.coFounders })
+        + '<div class="cap-hint">联系方式不对外展示</div>';
+    } else if (m.step === 2) {
+      body = EXP.map((x) => `<div class="cap-opt${m.experience === x ? ' on' : ''}" data-ca="exp" data-v="${x}" role="radio" aria-checked="${m.experience === x}" aria-label="${x}"><b>${x}</b><span class="cap-radio" aria-hidden="true"></span></div>`).join('')
+        + `<div class="cap-ferr" data-ferr="experience">${esc(e.experience || '')}</div>`
+        + applyField({ f: 'maxEventSize', label: '最大带队人数（选填）', ph: '如 50', v: m.maxEventSize, type: 'numeric', max: 5, mt: true })
+        + applyField({ f: 'avgEventSize', label: '平均参与人数（选填）', ph: '如 20', v: m.avgEventSize, type: 'numeric', max: 5 });
+    } else if (m.step === 3) {
+      const n = Object.values(m.caps).filter(Boolean).length;
+      body = CAPS.map(([k, t, aria]) => `<div class="cap-row${m.caps[k] ? ' on' : ''}" data-ca="cap" data-k="${k}" role="checkbox" aria-checked="${!!m.caps[k]}" aria-label="${aria}"><b>${t}</b><span class="cap-tick" aria-hidden="true"></span></div>`).join('')
+        + `<div class="cap-hint">已选 ${n} 项</div>`;
+    } else {
+      body = `<div class="cap-row${m.hasGuideCert ? ' on' : ''}" data-ca="cert-toggle" role="switch" aria-checked="${m.hasGuideCert}" aria-label="持导游或旅游资质"><b>持导游 / 旅游资质</b><span class="cap-sw" aria-hidden="true"><i></i></span></div>`
+        + `<div class="cap-field mt"><span class="cap-lab">资质 / 案例图</span>${applyUpload(m)}</div>`
+        + (m.submitError ? `<div class="cap-alert ${m.submitKind === 'network' ? 'net' : ''}">${I(m.submitKind === 'network' ? 'warn' : 'info', 18)}<div><b>提交没有完成</b><p>${esc(m.submitError)}</p></div><button type="button" data-ca="next">重试</button></div>` : '');
+    }
     const can = applyCanNext(m);
     const last = m.step === 4;
-    return `${A.progress(m.step)}${A.pageTitle(APPLY_TITLES[m.step - 1])}<div class="clubs-a-rise" style="min-height:420px">${body}</div>
-      <div class="clubs-a-bottom"><button class="btn primary${m.submitting ? ' busy' : ''}" data-ca="next" aria-disabled="${!can || m.submitting}">${m.submitting ? '提交中…' : last ? '成为俱乐部主理人' : '下一步'}</button></div>`;
+    return `${prog}<h1 class="cap-title">${APPLY_TITLES[m.step - 1]}</h1><div class="cap-step">${body}</div><div class="cap-bottom"><button class="btn primary${m.submitting ? ' busy' : ''}" data-ca="next" aria-disabled="${!can || !!m.submitting}">${last ? (m.submitting ? '提交中…' : '成为俱乐部主理人') : '下一步'}</button></div>`;
   }
   P.page({
     id: 'club-apply', title: '成为主理人', area: '俱乐部', route: '/pages/club/apply/index',
-    states: ['normal', 'step1', 'step2', 'step3', 'step4', 'submitting', 'failed', 'success', 'status-unconfirmed', 'loading', 'error', 'signed-out', 'merchant', 'merchant-inactive'],
-    refs: { step1: 'C38-club-apply-init', success: 'C39-club-apply-done' },
-    nav: ({ state }) => ({ title: '', clear: state === 'normal', left: backBtn, right: [stepCount(/step|failed|submitting/.test(state) ? +(state.replace(/\D/g, '') || 4) : 0)] }),
+    large: false,
+    states: ['normal', 'step1', 'step2', 'step3', 'step4', 'submitting', 'failed', 'success', 'done-loading', 'status-unconfirmed', 'loading', 'error', 'signed-out', 'merchant', 'merchant-inactive'],
+    refs: { normal: 'C38-club-apply-init', success: 'C39-club-apply-done' },
+    nav: ({ state }) => {
+      const form = /^(step\d|submitting|failed)$/.test(state);
+      const n = state === 'submitting' || state === 'failed' ? 4 : ((state.match(/^step(\d)/) || [])[1] || '');
+      return { title: '', clear: state === 'normal', left: backBtn, right: form ? [`<span class="cap-stepc">${n} / 4</span>`] : [] };
+    },
     render: ({ state }) => {
-      if (state === 'loading') return ui.skeleton('cards');
-      if (state === 'error') return ui.error({ title: '主理人资格未确认', detail: '暂时无法确认当前账号的主理人资格，请重试', label: '重新检查' });
-      if (state === 'status-unconfirmed') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>主理人状态未确认</b><button class="btn primary" data-state="success">重新确认</button></div>`;
-      if (state === 'signed-out') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后申请成为主理人</b><button class="btn primary" data-push="login">登录</button></div>`;
-      if (state === 'merchant') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营</p><button class="btn primary" data-push="merchant-intro">切换到商家端</button><button class="btn secondary" data-back>返回</button></div>`;
-      if (state === 'merchant-inactive') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人</p><button class="btn primary" data-push="merchant-intro">查看商家入驻</button><button class="btn secondary" data-back>返回</button></div>`;
+      if (state === 'loading') return '<div class="cap-sk" role="status"><i></i><i></i></div>';
+      if (state === 'error') return '<div class="cap-gate"><b>主理人资格未确认</b><p>暂时无法确认当前账号的主理人资格，请重试</p><button class="btn primary" data-state="normal">重新检查</button></div>';
+      if (state === 'signed-out') return '<div class="cap-gate"><b>登录后申请成为主理人</b><button class="btn primary" data-push="login">登录</button></div>';
+      if (state === 'merchant') return '<div class="cap-gate"><b>这个账号已经是商家</b><p>一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营</p><button class="btn primary" data-push="merchant-intro">切换到商家端</button><button class="cap-sec" data-back>返回</button></div>';
+      if (state === 'merchant-inactive') return '<div class="cap-gate"><b>这个账号已经是商家</b><p>这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人</p><button class="btn primary" data-push="merchant-intro">查看商家入驻</button><button class="cap-sec" data-back>返回</button></div>';
+      if (state === 'done-loading') return '<h1 class="cap-title">成为主理人</h1><div class="cap-sk" role="status"><i></i></div>';
+      if (state === 'status-unconfirmed') return '<h1 class="cap-title">成为主理人</h1><div class="cap-gate"><b>主理人状态未确认</b><button class="btn primary" data-state="success">重新确认</button></div>';
       return shell();
     },
     bind: (root, ctx) => {
       if (!root.querySelector('[data-host]')) { root.addEventListener('click', (e) => { if (e.target.closest('[data-ca="back"]')) P.nav.pop(); }); return; }
       const m = applyModel(ctx.state);
-      const syncNav = () => { const s = root.querySelector('[data-stepcount]'); if (s) s.textContent = m.mode === 'form' ? m.step + ' / 4' : ''; root.querySelector('.nav').classList.toggle('clear', m.mode === 'intro'); };
+      const syncNav = () => {
+        const s = root.querySelector('.cap-stepc');
+        if (s) s.textContent = m.mode === 'form' ? m.step + ' / 4' : '';
+        const nav = root.querySelector('.nav');
+        if (nav) nav.classList.toggle('clear', m.mode === 'intro');
+      };
       let draw;
       const redraw = () => { draw(); syncNav(); root.scrollTop = 0; };
       const go = (step) => { m.step = step; m.errors = {}; redraw(); };
-      draw = A.mount(root, '[data-host]', m, (mm) => applyView(mm, ctx.state), {
-        back: () => { if (m.mode === 'form' && m.step > 1) go(m.step - 1); else if (m.mode === 'form') { m.mode = 'intro'; redraw(); } else P.nav.pop(); },
-        start: () => { m.mode = 'form'; redraw(); },
+      const setFerr = (f, msg) => { const e = root.querySelector(`[data-ferr="${f}"]`); if (e) e.textContent = msg || ''; };
+      draw = A.mount(root, '[data-host]', m, () => applyView(m), {
+        back: () => { if (m.submitting) return; if (m.mode === 'done') P.nav.pop(); else if (m.mode === 'form' && m.step > 1) go(m.step - 1); else if (m.mode === 'form') { m.mode = 'intro'; redraw(); } else P.nav.pop(); },
+        start: () => { m.mode = 'form'; m.step = 1; redraw(); },
         exp: (el) => { m.experience = el.dataset.v; m.errors.experience = ''; draw(); },
         cap: (el) => { m.caps[el.dataset.k] = !m.caps[el.dataset.k]; draw(); },
         'cert-toggle': () => { m.hasGuideCert = !m.hasGuideCert; draw(); },
         'cert-add': () => {
+          if (m.certs.some((c) => c.up)) return;
+          if (m.certs.length >= 9) { P.toast('最多9张'); return; }
           const pool = ['assets/fe-night.jpg', 'assets/city-camera.jpg', 'assets/treasure-hunter.jpg', 'assets/flavor-tour.jpg'];
           const c = { src: pool[m.certs.length % pool.length], up: true }; m.certs.push(c); draw();
           setTimeout(() => { c.up = false; if (m.certs.length === 3) c.fail = true; draw(); }, 900);
         },
-        'cert-retry': (el) => { const c = m.certs[+el.dataset.i]; c.fail = false; c.up = true; draw(); setTimeout(() => { c.up = false; draw(); }, 800); },
+        'cert-retry': (el) => { const c = m.certs[+el.dataset.i]; if (!c) return; c.fail = false; c.up = true; draw(); setTimeout(() => { c.up = false; draw(); }, 800); },
         'cert-del': (el) => { m.certs.splice(+el.dataset.i, 1); draw(); },
         next: () => {
           if (m.submitting) return;
           if (!applyCanNext(m)) {
             if (m.step === 1) { m.errors.leaderName = m.leaderName.trim() ? '' : '请填写称呼'; m.errors.phone = m.phone.trim() ? '' : '请填写联系方式'; }
-            if (m.step === 2) m.errors.experience = '请选择你带过多少场';
+            if (m.step === 2) m.errors.experience = m.experience ? '' : '请选择你带过多少场';
             draw(); return;
           }
           if (m.step < 4) return go(m.step + 1);
-          if (m.certs.some((c) => c.up)) return;
           if (m.leaderName.trim() === '商家') { P.toast('商家账号不能申请主理人'); return; }
           m.submitting = true; m.submitError = ''; draw();
           setTimeout(() => {
             m.submitting = false;
-            if (m.failOnce) { m.failOnce = false; m.submitError = '网络异常，请检查连接后重试'; draw(); return; }
-            m.mode = 'done'; redraw(); P.toast('已成为俱乐部主理人');
+            if (m.failOnce) { m.failOnce = false; m.submitError = '网络异常，请检查连接后重试'; m.submitKind = 'network'; draw(); return; }
+            m.mode = 'done'; redraw();
           }, 1200);
         },
       }, (t) => {
-        m[t.dataset.f] = t.value; m.errors[t.dataset.f] = ''; setErr(root, t.dataset.f, '');
+        m[t.dataset.f] = t.value; m.errors[t.dataset.f] = ''; setFerr(t.dataset.f, '');
+        const box = t.closest('.cap-box'); if (box) box.classList.toggle('on', !!t.value.trim());
         const b = root.querySelector('[data-ca="next"].btn'); if (b) b.setAttribute('aria-disabled', String(!applyCanNext(m)));
       });
-      if (ctx.state === 'submitting') root.querySelector('[data-ca="next"].btn').click();
+      if (ctx.state === 'submitting') { const b = root.querySelector('[data-ca="next"].btn'); if (b) b.click(); }
       syncNav();
     },
   });
