@@ -12,6 +12,9 @@ struct L19PlaySession: View {
             case "loading": loading
             case "missing-param":
                 L19Mask(message: L19Copy.linkExpired.text(lang), primary: L19Copy.backToEvent.text(lang), primaryAction: { model.back() }, back: { model.back() })
+            case "need-pass" where !CheinPlatformPass.enabled:
+                // No pass sale in this version: locked, no buy path.
+                L19Mask(message: L19Copy.themeLocked.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
             case "need-pass":
                 L19Mask(message: L19Copy.needPass.text(lang), primary: L19Copy.getPass.text(lang), primaryAction: {
                     model.go("topic-pricing")

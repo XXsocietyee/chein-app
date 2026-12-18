@@ -74,7 +74,7 @@ import SwiftUI
     @Environment(\.mpParity) private var bindings
 
     var body: some View {
-        if bindings.passMarket != nil, !bindings.isMerchant {
+        if bindings.passMarket != nil, !bindings.isMerchant, PlatformPassLaunch.enabled {
             NavigationLink { MPParityDestination(route: .passes(tab: .shop)) } label: {
                 CYListRow("mp.account.passes", trailing: .none) { CYRowIcon(systemImage: "ticket") }
             }

@@ -30,7 +30,9 @@ import UIKit
                 if packOpen || skipsPack || presentation.stores.isEmpty || snapshot.availability == .registrationRequired {
                     passHead(presentation)
                 }
-                if snapshot.availability == .registrationRequired { Text("playFree.registrationRequired") }
+                if snapshot.availability == .registrationRequired {
+                    Text(PlatformPassLaunch.enabled ? "playFree.registrationRequired" : "playFree.locked")
+                }
                 else if !packOpen && !skipsPack && !presentation.stores.isEmpty {
                     FreeExplorationFoilPack(
                         topicName: snapshot.result.topicName ?? "",

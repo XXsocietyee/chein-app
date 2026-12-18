@@ -272,12 +272,31 @@ enum MPParityRoute: Hashable, Identifiable {
     }
 }
 
+extension MPParityRoute {
+    /// Pass hub, product, gift / redeem code, membership, pass order and reveal. The theme library stays open.
+    var isPlatformPassPage: Bool {
+        switch self {
+        case .passes, .pass, .gift, .platformCode, .membership, .passOrder, .reveal: return true
+        default: return false
+        }
+    }
+}
+
 /// Resolves a route to its screen when the binding exists; otherwise a quiet "not available" state.
 @MainActor struct MPParityDestination: View {
     let route: MPParityRoute
     @Environment(\.mpParity) private var bindings
 
     var body: some View {
+        if route.isPlatformPassPage, !PlatformPassLaunch.enabled {
+            // QUESTIFY_PLATFORM_PASS off: a stale pass link lands on 链接已失效 + 返回, never a "not open yet" placeholder.
+            MemberMissingLinkState(identifier: "mp.pass.closed")
+        } else {
+            page
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         switch route {
         case .videoBounty(let campaignKey, let topicID):
             if let make = bindings.videoBounty { VideoBountyHost(binding: make(), campaignKey: campaignKey, topicID: topicID) } else { unavailable }

@@ -1108,7 +1108,7 @@ struct TopicDetailView: View {
         storyChaptersPreviewSection(value)
         G6TopicCharactersSection(chapters: value.chapters)
             .padding(.horizontal, CYDS.Space.pageX)
-        if value.showStoryPaywall {
+        if value.showStoryPaywall, PlatformPassLaunch.enabled {
             paywallSectionCard(value)
         }
         TopicStoryParticipationLink(topicID: id, chapters: value.chapters)

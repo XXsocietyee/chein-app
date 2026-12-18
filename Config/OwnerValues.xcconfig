@@ -20,6 +20,10 @@ QUESTIFY_ICP_FILING =
 // https origin that 复制链接 builds share links from (messages, passes, games), read as Info.plist `QuestifyShareBaseURL`.
 // Write it as https:/$()/host/path. Empty hides every copy-link action.
 QUESTIFY_SHARE_BASE_URL =
+// Platform pass (城瘾通行证) and every pass purchase path, read as Info.plist `QuestifyPlatformPass`. The pass unlocks
+// themes (digital content), so iOS may only sell it through in-app purchase (App Review 3.1.1 / 3.1.3(b)). NO hides
+// the pass hub, membership, gift / redeem code, reveal and every pass upsell. YES only once the pass is sold via IAP.
+QUESTIFY_PLATFORM_PASS = NO
 // fix-1128b #22: extra https origins (comma separated) that uploadOSS results and play kit artwork are served from,
 // e.g. the OSS bucket or CDN host. The API origin is always included. Empty keeps only the API origin. Write each URL
 // as https:/$()/host so the xcconfig does not read it as a comment. Read as Info.plist `CYStampImageOrigins`.

@@ -636,7 +636,7 @@ struct ClubMinePage: View {
                 pill(CheinCopy(zh: "创建俱乐部", en: "Create club"), "club-create")
                 pill(CheinCopy(zh: "成为主理人", en: "Become a club host"), "club-apply")
                 // The live app does not sell a combo pass. Previews keep the prototype pill.
-                if data == nil {
+                if data == nil, CheinPlatformPass.enabled {
                     pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market")
                 }
             }

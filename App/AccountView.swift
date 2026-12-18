@@ -939,7 +939,7 @@ import SwiftUI
     /// the app-only rows (消息, 常用参与人, 优惠券, 收藏) and the settlement link follow in one card.
     private var assetsPreviewSection: some View {
         let showsBalance = !MemberAssetsBalanceRow.folds(balanceText: aboutSnapshot?.balanceText, ledgerCount: assetsLedgerCount)
-        let showsPasses = mpParity.passMarket != nil && !mpParity.isMerchant
+        let showsPasses = mpParity.passMarket != nil && !mpParity.isMerchant && PlatformPassLaunch.enabled
         return VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             Text("wallet.assets")
                 .cyText(.cardTitle, weight: .bold)

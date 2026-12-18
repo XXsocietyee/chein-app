@@ -122,7 +122,7 @@ class PlayerReleaseGateContracts(unittest.TestCase):
         self.assertIn("if PlayerLaunch.isHidden(page: page) { self = .screen(page: PlayerLaunch.playerHomePage, query: [:]); return }", kit)
         self.assertIn('let merchant = query["scope"] == "MERCHANT" && PlayerLaunch.merchantCenterEnabled', kit)
         screen = read("App/MPReviewedPageScreen.swift")
-        self.assertIn("if PlayerLaunch.isHidden(page: page) { playerHomeFallback } else { screen }", screen)
+        self.assertIn("if PlayerLaunch.isHidden(page: page) || PlatformPassLaunch.isHidden(page: page) { playerHomeFallback } else { screen }", screen)
         self.assertIn("MPTabHandoff { session.dismissNativeEntry(); rootTabSwitch(.home) }",
                       screen.split("private var playerHomeFallback", 1)[1].split("\n    }\n", 1)[0])
         gen = read("tools/build_page_route_table.py")

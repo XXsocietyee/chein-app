@@ -245661,6 +245661,57 @@
         }
       }
     },
+    "play.themeLocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This theme can't be started right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个主题目前无法开始"
+          }
+        }
+      }
+    },
+    "play.themeLocked.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go back to the route details to see its sessions."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以返回路线详情查看场次。"
+          }
+        }
+      }
+    },
+    "playFree.locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These stores can't be viewed right now."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些门店目前无法查看。"
+          }
+        }
+      }
+    },
     "play.passRequired": {
       "extractionState": "manual",
       "localizations": {

@@ -50,7 +50,8 @@ struct PlayEmptyStateCard: View {
         case .signup: Text("playx.empty.signup")
         case .empty: Text("playx.empty.route")
         case .needPass(let message):
-            if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playx.empty.needPass") }
+            if !PlatformPassLaunch.enabled { Text("play.themeLocked") }
+            else if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playx.empty.needPass") }
         }
     }
 
@@ -61,6 +62,10 @@ struct PlayEmptyStateCard: View {
             CYStateActionButton(style: .primary, action: { dismiss() }) { Text("playx.empty.signup.action") }
                 .accessibilityIdentifier("playx.empty.signup")
         case .empty:
+            Button("action.back") { dismiss() }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("playx.empty.back")
+        case .needPass where !PlatformPassLaunch.enabled:
             Button("action.back") { dismiss() }
                 .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playx.empty.back")

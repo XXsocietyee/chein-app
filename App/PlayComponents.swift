@@ -158,12 +158,15 @@ struct PlayLoadIssue {
     /// k60-states F24: signed out / session expired. The issue view offers the root 登录 action for it.
     let isUnauthorized: Bool
     init(_ error: Error) {
-        message = (error as? PlayFailure)?.message
+        let passClosed = (error as? PlayFailure)?.needsPass == true && !PlatformPassLaunch.enabled
+        message = passClosed ? nil : (error as? PlayFailure)?.message
         isUnauthorized = error as? APIError == .unauthorized || (error as? PlayFailure)?.isUnauthorized == true
         if error as? APIError == .notConfigured {
             titleKey = "play.unconfigured"; detailKey = "play.unconfigured.detail"; retryable = false
         } else if error as? APIError == .unauthorized || (error as? PlayFailure)?.isUnauthorized == true {
             titleKey = "play.expired"; detailKey = "play.expired.detail"; retryable = false
+        } else if passClosed {
+            titleKey = "play.themeLocked"; detailKey = "play.themeLocked.detail"; retryable = false
         } else if (error as? PlayFailure)?.needsPass == true {
             titleKey = "play.passRequired"; detailKey = "play.passRequired.detail"; retryable = false
         } else if error as? APIError == .invalidRequest {

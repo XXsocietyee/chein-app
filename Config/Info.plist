@@ -14,6 +14,7 @@
     <key>QuestifyAppLinkDomain</key><string>$(QUESTIFY_APP_LINK_DOMAIN)</string>
     <key>QuestifyICPFiling</key><string>$(QUESTIFY_ICP_FILING)</string>
     <key>QuestifyShareBaseURL</key><string>$(QUESTIFY_SHARE_BASE_URL)</string>
+    <key>QuestifyPlatformPass</key><string>$(QUESTIFY_PLATFORM_PASS)</string>
     <key>QuestifyWithdrawSupportWeChatID</key><string>$(QUESTIFY_WITHDRAW_SUPPORT_WECHAT_ID)</string>
     <key>CYStampImageOrigins</key><string>$(QUESTIFY_IMAGE_ORIGINS)</string>
     <key>CYWeatherKitEnabled</key><string>$(CY_WEATHERKIT_ENABLED)</string>

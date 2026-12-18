@@ -69,7 +69,8 @@ class PlayGameplayModeSeparationContracts(unittest.TestCase):
         # parity/g1-play-story r3: +2 for the fe-story-gate purpose prompt (用一次位置确认你到了这里, 确认位置).
         # parity/g1-play-story r3: +2 for the mode-2 fragment card (故事碎片 · %@, 轻触收下).
         # parity/g8-play story-finish: +1 for the MP 终章结局信 save button (保存足迹卡).
-        self.assertEqual(len(keys),75)
+        # cursor/launch-polish: +1 neutral 这些门店目前无法查看 for the store list while the platform pass is off.
+        self.assertEqual(len(keys),76)
         for key in keys:
             # en-layout r3: English count strings carry plural variations ("1 shop" / "2 shops"); read the `other` form.
             for language in ['en','zh-Hans']:

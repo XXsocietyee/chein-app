@@ -85,6 +85,7 @@ enum L19Copy {
     static let backToEvent = CheinCopy(zh: "返回活动详情", en: "Back to the event")
     static let needPass = CheinCopy(zh: "请先购买自玩通行证后再开始", en: "Buy a solo pass before you start")
     static let getPass = CheinCopy(zh: "获取通行证", en: "Get a pass")
+    static let themeLocked = CheinCopy(zh: "这个主题目前无法开始", en: "This theme can't be started right now")
     static let signedOut = CheinCopy(zh: "登录已过期，请重新登录", en: "Your sign-in expired. Sign in again")
     static let signIn = CheinCopy(zh: "重新登录", en: "Sign in again")
     static let notSignedUp = CheinCopy(zh: "你还没有报名这个场次", en: "You have not signed up for this session")

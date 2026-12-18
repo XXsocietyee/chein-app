@@ -191,7 +191,7 @@ struct PostFeedPage: View {
                 } else {
                     if shown == "refreshing" { refreshDot }
                     // Owner 2026-12-01 / 2026-12-17: v1 sells no pass. The prototype card stays for previews.
-                    if (shown == "normal" || shown == "refreshing"), L01Live.provider == nil { storeCard }
+                    if (shown == "normal" || shown == "refreshing"), L01Live.provider == nil, CheinPlatformPass.enabled { storeCard }
                     L01FeedComposeRow()
                         .padding(.top, CheinRadius.xs)
                     if shown == "loading" {

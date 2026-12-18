@@ -860,7 +860,7 @@ struct TopicXcxActionBar: View {
                             .accessibilityAddTraits(.isButton)
                             .pageTemplateReadingOrder(1)
                             .accessibilityIdentifier("topic.cta.selfPlay")
-                        } else {
+                        } else if PlatformPassLaunch.enabled {
                             Text("topicXcx.cta.selfPlayNotOnSale").frame(maxWidth: .infinity).foregroundStyle(CYDS.Tone.text2)
                                 .accessibilityIdentifier("topic.cta.selfPlayNotOnSale")
                         }

@@ -27,6 +27,17 @@ tags:
 - tapOn:
     id: "rewards.open"
 
+# QUESTIFY_PLATFORM_PASS = NO (first App Store version): the store has no platform-pass row or pass upsell.
+# `market.passRow` is the CheinUI market row, `passMarket.member` / `account.mp.passes` the older screens.
+- assertNotVisible:
+    id: "market.passRow"
+- assertNotVisible:
+    id: "passMarket.member"
+- assertNotVisible:
+    id: "account.mp.passes"
+- assertNotVisible:
+    text: ".*(城瘾30天通行证|开通通行证|续买|获取通行证|30-day Chein pass|Open the pass|Get a pass).*"
+
 # Verify Rewards view renders (`rewards.row.<id>` or empty/unavailable state).
 - runFlow:
     when:

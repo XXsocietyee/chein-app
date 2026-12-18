@@ -51,7 +51,7 @@ import SwiftUI
     var body: some View {
         Group {
             // Lane G: merchant-center, merchant-onboarding and coop pages are hidden in Release; open player home.
-            if PlayerLaunch.isHidden(page: page) { playerHomeFallback } else { screen }
+            if PlayerLaunch.isHidden(page: page) || PlatformPassLaunch.isHidden(page: page) { playerHomeFallback } else { screen }
         }
         .environment(\.rootSignIn, entrySignIn)
         .accessibilityIdentifier("mp.deepLink.screen")

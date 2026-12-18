@@ -193,7 +193,7 @@ struct JourneySettlePage: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub").text(lang)))
                 .padding(.vertical, CheinSpace.side)
                 .l05RptRise(5)
-            if !CheinData.liveFlag {
+            if !CheinData.liveFlag, CheinPlatformPass.enabled {
                 L05HitButton(action: { l05.open(CheinLink.to("market")) }) { passRow }
                     .l05RptRise(6)
             }

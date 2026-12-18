@@ -1496,7 +1496,9 @@ struct L17TopicDetail: View {
                             }
                         }
                     }
-                    CheinButton(L17Copy("已购？去票夹", "Already bought? Open tickets").text(lang), kind: .secondary) { session.go(CheinLink.to("ticket-wallet")) }
+                    if CheinPlatformPass.enabled {
+                        CheinButton(L17Copy("已购？去票夹", "Already bought? Open tickets").text(lang), kind: .secondary) { session.go(CheinLink.to("ticket-wallet")) }
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side + 2)
                 .padding(.vertical, CheinSpace.titleToContent - 2)
@@ -1593,7 +1595,7 @@ struct L17TopicDetail: View {
         .disabled(locked && ctaOff)
         .l17TdFrame(index)
         .opacity(flip?.id == index ? 0 : 1)
-        .accessibilityLabel(Text(L17Copy("\(chapter.title.zh)，\(locked ? "未解锁，点按解锁" : "展开")", "\(chapter.title.en), \(locked ? "locked, tap to unlock" : "open")").text(lang)))
+        .accessibilityLabel(Text(L17Copy("\(chapter.title.zh)，\(locked ? (CheinPlatformPass.enabled ? "未解锁，点按解锁" : "未解锁") : "展开")", "\(chapter.title.en), \(locked ? (CheinPlatformPass.enabled ? "locked, tap to unlock" : "locked") : "open")").text(lang)))
     }
 
     private func cast(_ person: L17Character, caption: CheinCopy, size: CGFloat, width: CGFloat) -> some View {

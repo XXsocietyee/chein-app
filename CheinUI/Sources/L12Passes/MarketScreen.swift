@@ -273,6 +273,7 @@ struct MarketScreen: View {
             }
             .buttonStyle(L12PressStyle())
             .padding(.horizontal, CheinSpace.side)
+            .accessibilityIdentifier("market.passRow")
             }
             ForEach(Array(products.enumerated()), id: \.element.id) { index, product in
                 Button {

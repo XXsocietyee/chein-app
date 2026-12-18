@@ -74,6 +74,15 @@ struct L12Page: View {
 
     @ViewBuilder
     var body: some View {
+        if CheinPlatformPass.closes(pageID) {
+            L12ClosedPassPage()
+        } else {
+            page
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
         switch pageID {
         case "market":
             MarketScreen(state: state, showsBack: showsBack)
@@ -96,6 +105,18 @@ struct L12Page: View {
         default:
             L12HandoffScreen(pageID: pageID, state: state, params: params, showsBack: showsBack)
         }
+    }
+}
+
+/// A pass page opened while the pass is off (a stale link or a deep link): nothing is painted, the page leaves.
+private struct L12ClosedPassPage: View {
+    @EnvironmentObject private var session: L12Session
+
+    var body: some View {
+        CheinColor.ground
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+            .onAppear { session.back() }
     }
 }
 
