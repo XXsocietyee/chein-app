@@ -12,7 +12,7 @@ session's network policy (proxy 403), and MetricKit delivers only on a device.
 
 | # | Item | Evidence | Where |
 |---|---|---|---|
-| 1 | `MXDiagnosticPayload.jsonRepresentation()` → one `payloads[]` JSON object with only the server-kept keys (two timestamps + crash/hang/CPU/disk-write/launch arrays). Payloads the server would 400 (no diagnostics, non-object element, non-array key, >256 KB) are never buffered. | COMPILED (pending run below) | `Core/MetricKitDiagnosticsUpload.swift` `payload(_:)` |
+| 1 | `MXDiagnosticPayload.jsonRepresentation()` → one `payloads[]` JSON object with only the server-kept keys (two timestamps + crash/hang/CPU/disk-write/launch arrays). Payloads the server would 400 (no diagnostics, non-object element, non-array key, >256 KB) are never buffered. | COMPILED | `Core/MetricKitDiagnosticsUpload.swift` `payload(_:)` |
 | 2 | Request `POST api/app/diagnostics`, member token in `Authorization`, JSON, no cookies; body `{platform:"ios", appVersion, osVersion, deviceModel, region, testBuild, payloads}`; each fact checked against the server pattern and omitted if it fails. Batches of ≤5 payloads and ≤512 KB. | COMPILED | `body`, `request`, `nextBatch`, `AppFacts` |
 | 3 | Reply rule per the contract table (code in body, HTTP 200): 200 removes (duplicates too); 503 flag-off, 500 login-required, 500 rate-limit, 401/404/5xx, network → **keep**; 413/400 on a batch → retry one by one; single 413/400 → drop. | COMPILED | `outcome(status:body:)`, `App/MetricKitReporter.swift` |
 | 4 | Bounded buffer: `Caches/MetricKitPending`, one payload per file, max **20 payloads / 2 MB**, oldest dropped. | COMPILED | `MetricKitPendingStore` |
@@ -36,3 +36,11 @@ session's network policy (proxy 403), and MetricKit delivers only on a device.
 - Production: add `/api/app/diagnostics` to the capability catalog once #423 ships.
 
 ## CI
+
+`gh` worked from this session (`gh workflow run` + `gh run view --log-failed`).
+
+- Run 50427006964 at `7d880ff88`: **failure**, `Core/MetricKitDiagnosticsUpload.swift:58: cannot assign to value: 'osVersion' is a 'let' constant`.
+- Fixed in `b50152d7c`. Run https://github.com/XXsocietyee/chein-app/actions/runs/50430975019 at `b50152d7c`: **success**. Items 1–8 are COMPILED there.
+- The PR then conflicted with `native/launch-1217` in `App/QuestifyApp.swift` (both sides added a root modifier). Merged
+  the base in `a4bfd0ec6`, keeping both `NativeSessionLinkIntake` and `PlatformDiagnosticsUploadTrigger`. Compile re-run
+  on the merge: https://github.com/XXsocietyee/chein-app/actions/runs/50439878294 (result in the PR checks).
