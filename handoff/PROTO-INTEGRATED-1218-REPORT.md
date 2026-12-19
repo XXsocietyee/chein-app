@@ -4,8 +4,118 @@ Owner ask (12-18): "Incorporate all the new features and pages into the existing
 can make the necessary updates." Brief: `handoff/cloud-1218/PROTO-INTEGRATE.md` (branch `cloud/1218-briefs`).
 HTML prototype only; only `proto/` and `handoff/` changed.
 
-**12-19 round 4 · R3:** § “owner-1219f-R3” below. **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
+**12-19 round 4 · R2:** § “owner-1219f-R2” below. **12-19 round 4 · R3:** § “owner-1219f-R3” below. **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
+
+## 12-19 · owner-1219f-R2 · full restyle lane R2 (topic-template, ticketing-a, ticketing-b)
+
+Brief: `handoff/PROTO-FULL-PASS-1219.md` lane R2. Binding inputs read first: NATIVE-RULES (§0 S/H/C, §1, §2 pattern map,
+§4 checklist; owner override: player dark, merchant light), DESIGN-STANDARD-1219 (§1–§7), OWNER-DECISIONS-1219,
+DESIGN-DIRECTION-1219 (direction **A 朱印**). Scope: all **61 pages** in the three folders, **580 states**.
+References per page (NRC, Strava, Telegram + the §7 component sources) are in the Source column of each table.
+The §7 sites (affectui, boardui, kobra, uiarc, evilcharts, transitions.dev, beui, bencho, inspora) were not opened from
+the cloud environment. Their patterns were rebuilt from the catalog component names plus NRC / Strava / Telegram; no code
+or assets were copied.
+
+**Open in the prototype:** `#/whats-new-1218?state=owner-1219f` → section “12-19 round 4 · R2” (10 rows with links to
+every key state). Every R2 page in the registry is marked `redesign · pending · 12-19` with a one-line R2 note.
+
+### What changed (all 61 pages)
+- **Direction A, fixed appearance by role.** Shared kit `proto/pages/ticketing-a/00-r2-1219f.js` (`P.r2`). Player
+  pages are dark: paper #15110D, card #231D17, ink #F2EBDF, cinnabar #FF6F61, seal #B8281F. Merchant pages are light:
+  topic-merchant-info, topic-merchant-apply, topic-pricing, topic-pricing-partner and published-coupons in its merchant
+  states (paper #F5F0E6, card #FFFDF8, ink #1F1A15, cinnabar #B3202C). The status bar and sheets follow the scheme of
+  the top page. No appearance switch.
+- **Signature (H pages).** Perforated stamp covers, cinnabar seals for progress, and a serif title for the page's one
+  moment:
+  - topic detail: 年 seal, six stop seals that turn red as you go;
+  - activity / official event: sign up → check in → start → contact host as seals, a 到 seal on the check-in ticket;
+  - checkout success: the event seal lands on the ticket;
+  - ticket wallet: 通 seal on used tickets; coupons: 核 seal when redeemed, dashed when expired;
+  - game import: 游 seal waiting for review; AR model import: 显 seal on approval.
+  Seals land with the stamp spring; Reduce Motion turns it off.
+- **System parts (S pages).** Inset-grouped lists with 64–72 pt rows, LabeledContent key–value rows, segmented controls,
+  status as dot + word, one primary action in the bottom safe-area dock, ContentUnavailableView-style empty / error /
+  signed-out / no-permission screens, and redacted skeletons for loading. Forms are inset-grouped rows with footer
+  validation and no bordered inputs.
+- **Copy.** Labels, not explanations. Grey paragraphs are gone; policy and legal text sits behind an ⓘ row that opens a
+  sheet (refund 24-hour rule, invoice rules, check-in rules). There is no 原型 / 演示 / 模拟 text.
+- **Presentation.** No back / 上一步 / 关闭 buttons in content.
+  - Multi-step publish flows (publish-topic, project-edit, publish-activity) advance in place with no step pills. On
+    step 2+ the top-left back goes to the previous step.
+  - refund and coupon-detail used to be fake overlays with an × in content; they are now pushed pages with the system back.
+  - ticket-detail used to redirect to the wallet and is now a real 入场码 page. R2 removes lane N's
+    `P.aliases['ticket-detail']` from its own folder.
+- **Owner decisions applied.**
+  - #1: activity and official detail and ¥0 sign-up are live, with no unavailable gate.
+  - #4: orders are read-only. A pending order says "pay in the mini-program". 申请退款 is offered only on not-started orders.
+  - #5: 提现 shows the balance and the support WeChat (copy + QR sheet). The bank-card flow is removed, and the timeline
+    ends with "App 内不发生转账".
+  - #12: fixed dark / light by role.
+  - #16: game import and AR model import are first-class flows.
+- **Entities tappable.** Club → club-detail, merchant → poi-detail (no `merchant-detail` page exists), topic →
+  topic-detail, order → order-detail, ticket → ticket-detail.
+- **Fixes.**
+  - topic-preview's bind threw `Cannot read properties of null (reading 'children')`; fixed.
+  - template-editor opened its game picker over a child page on deep links; fixed.
+  - The entries.js 显形 row on template-editor disappeared after each edit; it now stays.
+
+### Before / after tables (Source column per part)
+One table per page: Part | Before | After | Source (§7 site · component) | iOS equivalent, then a States line.
+- `handoff/r2-1219f/topic-a.md`: topic-detail, topic-tickets, topic-pricing, topic-pricing-partner, topic-merchant-info,
+  topic-merchant-apply, template-detail, topic-preview, topic-template-detail, template-shelf, my-templates, my-projects,
+  project-detail, info-guide, info-detail, earnings, income-detail, earnings-analysis (18).
+- `handoff/r2-1219f/topic-b.md`: publish-topic, project-edit, publish-map, publish-template, template-editor,
+  publish-activity, publishkit, game-import, station-reveal, ar-reveal (10).
+- `handoff/r2-1219f/ticketing-a.md`: activity-detail, official-detail, checkout, checkout-success, participant-pick,
+  market, market-pass, market-pass-order, market-membership, market-library, market-gift, pass-reveal, official-inbox,
+  official-mine, official-organizer, participation-list, participation-detail (17).
+- `handoff/r2-1219f/ticketing-b.md`: order-list, order-detail, refund, ticket-wallet, ticket-detail, coupon-wallet,
+  coupon-detail, points-history, withdraw-history, withdraw-apply, published-coupons, invoice-list, invoice-apply,
+  invoice-detail, invoice-titles, invoice-title-edit (16).
+
+Classes: S for lists, orders, invoices, checkout and the publish editors; H for topic / activity / official detail,
+tickets and codes, earnings, checkout success and publish-map; C for ar-reveal (the camera view is kept; only the
+chrome, copy and tokens changed).
+
+### Screenshots
+`handoff/shots/owner-1219f-R2/<page>-before.jpg` was taken at `c8c0a406e` (zh, 55 pages; the retired market pages were
+not shot before). `<page>-after.jpg` (zh) and `<page>-after-en.jpg` (en) cover all 61 pages. All are 402×874, players
+dark and merchants light. Every state in zh was also looked at during the rebuild.
+
+### Checks
+- `node vm.Script` passes on every edited JS file.
+- Playwright, every page × every state at 402×874: **580 states in zh, 580 in en**.
+  - **0 console errors**, no horizontal scroll, no render-error box.
+  - The last element is reachable above the bottom action in every state.
+  - The only flagged item is `publishkit`, which by design redirects to the 发布 tab.
+- Back from every pushed page now lands on a parent, not home (lane N's stack). Parents R2 added to `P.parents` are
+  only used where lane N has none.
+- For lane N to check (`proto.js` P.parents; not R2's to change). They may follow a mini-program entry, but read wrong for the app:
+  - `template-shelf → template-detail` and `topic-template-detail → topic-preview` are inverted. The shelf is the list,
+    so it should be `template-detail / topic-preview → template-shelf`.
+  - `participation-list → checkout` and `coupon-wallet → checkout` should be `me`.
+  - `earnings` and `income-detail → project-detail` should be `me` and `earnings`.
+  - `publish-topic → post-feed` should be the 发布 tab.
+  - `activity-detail → home` should be club-detail.
+
+### Left as is / open
+- template-editor and publish-activity form states keep their original markup, re-toned and restyled as grouped rows.
+  Both pages redraw that markup on every edit and their editor state is private to the source file. Their result,
+  empty, loading and error states are rebuilt.
+- Most publish-topic sub-sheets (details, stop, ticket, date) and the topic-detail buy / session / vote / prep sheets
+  are the original markup, re-toned by the kit, not rebuilt.
+- template-shelf's lower rails and filter chips are the original markup re-toned; the top, segment and featured rail
+  are rebuilt.
+- Some bind-generated dialog and toast text (official-inbox / official-mine dialogs, organizer validation) is still
+  Chinese in `?lang=en`.
+- my-projects keeps an underline tab row. It should become a segmented control in the next pass.
+
+### Owner questions
+1. Checkout shows 积分抵扣, 优惠码 and the 成员价 −¥10 row. Do these belong in the app checkout, given that the
+   mini-program owns payments in v1?
+2. ticket-wallet's 3D drag deck is now a snap-scrolling carousel of stamp cards (flip kept). Keep it?
+3. Merchant links open poi-detail, because no merchant-detail page exists. Is that right?
 
 ## 12-19 · owner-1219f-R4 · full restyle lane R4 (gameplay, roam-journey, scan-collectible)
 
