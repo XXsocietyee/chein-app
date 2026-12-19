@@ -237,7 +237,7 @@ struct EventOpsScreen: View {
         }
         .environment(\.officeEventOps, true)
         .task(id: liveRun) { await loadLive() }
-        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+        .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let office09 { office09.l09SignInView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -247,9 +247,13 @@ struct EventOpsScreen: View {
         }
         .clubPushSettle(leaving)
         .clubSwipeBack(confirms: true) { discard = true }
-        .clubSheet(item: $sheet, covered: phone != nil) { sheetBody($0) }
-        .clubSheet(item: $phone, card: true) { phoneCard($0) }
-        .clubPop(isPresented: $discard) {
+        .clubSheet(item: $sheet) { sheetBody($0) }
+        .officeActions(
+            phone.map { CheinCopy(zh: "联系 \($0.name.zh)", en: "Contact \($0.name.en)") },
+            isPresented: Binding(get: { phone != nil }, set: { if !$0 { phone = nil } }),
+            actions: phone.map(phoneActions) ?? []
+        )
+        .officeAlert(isPresented: $discard) {
             OfficeDialog(
                 title: CheinCopy(zh: "放弃未提交的排期？", en: "Discard unsubmitted schedule?"),
                 message: CheinCopy(zh: "已填写的排期不会保留。", en: "The schedule you've entered won't be kept."),
@@ -259,27 +263,13 @@ struct EventOpsScreen: View {
                 onConfirm: {
                     discard = false
                     office.back()
-                },
-                onCancel: { discard = false }
+                }
             )
         }
-        .sheet(isPresented: $cancelOpen) {
+        .officeSheet(isPresented: $cancelOpen, kind: .tall) {
             cancelSheet
-                .officeFullSheet()
-        }
-        .clubPop(isPresented: $askCancelConfirm) {
-            OfficeDialog(
-                title: CheinCopy(zh: "确认取消本场？", en: "Cancel this session?"),
-                message: CheinCopy(zh: "会下架本场、处理退款并终止候补。已核销的部分不退。", en: "This unpublishes the session, processes refunds and ends the waitlist. Redeemed portions aren't refunded."),
-                confirm: CheinCopy(zh: "取消本场", en: "Cancel this session"),
-                destructive: true,
-                cancelTitle: CheinCopy(zh: "再想想", en: "Not now"),
-                onConfirm: {
-                    askCancelConfirm = false
-                    confirmCancel()
-                },
-                onCancel: { askCancelConfirm = false }
-            )
+                .cheinDirtyGuard(Binding(get: { !cancelReason.isEmpty }, set: { if !$0 { cancelReason = "" } }))
+                .officeAlert(isPresented: $askCancelConfirm) { cancelConfirm }
         }
         .onChange(of: count) { _, new in
             let digits = new.filter(\.isNumber)
@@ -385,27 +375,34 @@ struct EventOpsScreen: View {
         .animation(CheinMotion.glass, value: submitting)
     }
 
-    // MARK: - Phone action card (`B.phoneSheet`)
+    // MARK: - Phone action sheet (`B.phoneSheet`)
 
-    private func phoneCard(_ person: Person) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            OfficeText(copy: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"), style: .title3, weight: .bold, alignment: .center)
-                .frame(maxWidth: .infinity)
-            CheinButton(CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)").text(lang), kind: .secondary) {
+    private func phoneActions(_ person: Person) -> [(CheinCopy, () -> Void)] {
+        [
+            (CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)"), {
                 phone = nil
                 office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
-            }
-            CheinButton(CheinCopy(zh: "复制号码", en: "Copy number").text(lang), kind: .secondary) {
+            }),
+            (CheinCopy(zh: "复制号码", en: "Copy number"), {
                 OfficePasteboard.copy(person.phone.zh)
                 phone = nil
                 office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
+            })
+        ]
+    }
+
+    private var cancelConfirm: OfficeDialog {
+        OfficeDialog(
+            title: CheinCopy(zh: "确认取消本场？", en: "Cancel this session?"),
+            message: CheinCopy(zh: "会下架本场、处理退款并终止候补。已核销的部分不退。", en: "This unpublishes the session, processes refunds and ends the waitlist. Redeemed portions aren't refunded."),
+            confirm: CheinCopy(zh: "取消本场", en: "Cancel this session"),
+            destructive: true,
+            cancelTitle: CheinCopy(zh: "再想想", en: "Not now"),
+            onConfirm: {
+                askCancelConfirm = false
+                confirmCancel()
             }
-            OfficeSheetCancel(filled: true)
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(CheinSpace.side)
-        .environment(\.officeSheetDismiss, { phone = nil })
+        )
     }
 
     // MARK: - Editor
@@ -1536,10 +1533,10 @@ struct EventOpsScreen: View {
         }
     }
 
-    /// The prototype's cancel sheet holds a textarea, so it opens full height (owner 12-12).
+    /// The prototype's cancel sheet holds a textarea, so it is the kit D sheet with its actions in the dock.
     private var cancelSheet: some View {
         let missing = CheinCopy(zh: "取消原因 2–255 字必填", en: "Cancellation reason required, 2–255 characters")
-        return OfficeSheet(title: CheinCopy(zh: "取消本场活动", en: "Cancel this session"), onClose: { cancelOpen = false }) {
+        return OfficeTallSheet(title: CheinCopy(zh: "取消本场活动", en: "Cancel this session")) {
             VStack(alignment: .trailing, spacing: CheinRadius.xs) {
                 TextField(CheinCopy(zh: "取消原因（2–255 字，会随通知发给已报名的人）", en: "Cancellation reason (2–255 characters, sent with the notice to people who signed up)").text(lang), text: $cancelReason, axis: .vertical)
                     .lineLimit(3...8)
@@ -1557,6 +1554,7 @@ struct EventOpsScreen: View {
                 OfficeText(copy: missing, style: .footnote, color: CheinColor.destructive)
                     .transition(L09EventOpsMotion.appear)
             }
+        } dock: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 CheinButton(CheinCopy(zh: "再想想", en: "Not now").text(lang), kind: .secondary) { cancelOpen = false }
                 OfficeDangerButton(title: CheinCopy(zh: "确认取消", en: "Confirm cancellation").text(lang)) {

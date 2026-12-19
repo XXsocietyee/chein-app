@@ -6,8 +6,8 @@ import SwiftUI
 /// (`proto/pages/clubs-b/club-director.js`; the mini-program folded it into topic-detail). Opened from the club's
 /// 管理 tab (活动导演台 on a game project → sheet 选择场次) and from `club-workbench`.
 /// States: not-started (准备总览), live (teams, pills, leaderboard), paused (banner), ended (复盘), no-permission,
-/// offline (pills disabled, 开始离线记录). Pop-ups follow the prototype: centred confirms, half sheets, full sheets
-/// for the three with a textarea, toasts through `office.report`. Sample data only — there is no live provider yet.
+/// offline (pills disabled, 开始离线记录). Pop-ups are the kit's: A alerts for the confirms, C sheets, D sheets
+/// for 角色分配 and the three with a textarea, toasts through `office.report`. Sample data only — there is no live provider yet.
 struct DirectorScreen: View {
     static let states: [String] = ["not-started", "live", "paused", "ended", "no-permission", "offline"]
 
@@ -36,6 +36,16 @@ struct DirectorScreen: View {
 
     private var offline: Bool { state == "offline" }
 
+    /// One native sheet for the half and full pills, so 现场事件 → 暂停本站 swaps the sheet instead of stacking two.
+    private var shown: Binding<L09DirPill?> {
+        Binding(get: { full ?? sheet }, set: { next in
+            if next == nil {
+                sheet = nil
+                full = nil
+            }
+        })
+    }
+
     var body: some View {
         OfficePage(title: CheinCopy(zh: "活动导演台", en: "Event director desk")) {
             if state == "no-permission" {
@@ -58,13 +68,11 @@ struct DirectorScreen: View {
                 .animation(CheinMotion.push, value: state)
             }
         }
-        .clubSheet(item: $sheet) { item in halfSheet(item) }
-        .sheet(item: $full) { item in
-            fullSheet(item)
-                .officeFullSheet()
+        .clubSheet(item: shown, kind: { $0.full || $0 == .roles ? .tall : .medium }) { item in
+            if item.full { fullSheet(item) } else { halfSheet(item) }
         }
-        .clubPop(isPresented: $asking) {
-            if let ask {
+        .officeAlert(isPresented: $asking) {
+            ask.map { ask in
                 OfficeDialog(
                     title: ask.title,
                     message: ask.message,
@@ -74,8 +82,7 @@ struct DirectorScreen: View {
                     onConfirm: {
                         asking = false
                         confirm(ask)
-                    },
-                    onCancel: { asking = false }
+                    }
                 )
             }
         }
@@ -236,7 +243,7 @@ struct DirectorScreen: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
         case .roles:
-            OfficeSheet(title: L09DirPill.roles.title, onClose: { sheet = nil }) {
+            OfficeTallSheet(title: L09DirPill.roles.title) {
                 L09DirGroupTitle(copy: CheinCopy(zh: "选择成员", en: "Choose members"), inset: false)
                 ForEach(Array(L09DirFixture.members.enumerated()), id: \.offset) { index, name in
                     L09DirChoice(title: name, selected: member == index) {
@@ -250,6 +257,7 @@ struct DirectorScreen: View {
                         OfficeFilterChip(item.text(lang), isOn: role == index) { role = index }
                     }
                 }
+            } dock: {
                 CheinButton(CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), haptic: .light) {
                     sheet = nil
                     let name = L09DirFixture.members[member]
@@ -287,7 +295,7 @@ struct DirectorScreen: View {
     @ViewBuilder private func fullSheet(_ item: L09DirPill) -> some View {
         switch item {
         case .unlock:
-            OfficeSheet(title: CheinCopy(zh: "手动放行章节", en: "Manually release chapter"), onClose: { full = nil }) {
+            OfficeTallSheet(title: CheinCopy(zh: "手动放行章节", en: "Manually release chapter")) {
                 ForEach(L09DirFixture.chapters) { row in
                     L09DirChoice(title: row.title, detail: row.detail, selected: chapter == row.id) {
                         withAnimation(CheinMotion.glass) { chapter = row.id }
@@ -296,13 +304,14 @@ struct DirectorScreen: View {
                 OfficeFieldLabel(title: CheinCopy(zh: "现场原因（选填）", en: "On-site reason (optional)"))
                 L09DirTextArea(placeholder: CheinCopy(zh: "写明放行原因", en: "State the reason for approval"), text: $unlockReason, limit: 200)
                 OfficeText(copy: CheinCopy(zh: "玩家进度与发放状态保持不变", en: "Player progress and reward status stay unchanged"), style: .footnote, color: CheinColor.textTertiary)
+            } dock: {
                 CheinButton(CheinCopy(zh: "放行", en: "Allow").text(lang), haptic: .light) {
                     full = nil
                     office.report(CheinCopy(zh: "已放行 · 全部队伍可进入下一章", en: "Released · All teams can move on to the next chapter"), .success)
                 }
             }
         case .broadcast:
-            OfficeSheet(title: L09DirPill.broadcast.title, onClose: { full = nil }) {
+            OfficeTallSheet(title: L09DirPill.broadcast.title) {
                 OfficeText(copy: CheinCopy(zh: "发给 24 人", en: "Sending to 24 people"), style: .footnote, color: CheinColor.textSecondary)
                 Picker(CheinCopy(zh: "范围", en: "Radius").text(lang), selection: $scope) {
                     ForEach(Array(L09DirFixture.scopes.enumerated()), id: \.offset) { index, item in
@@ -317,10 +326,11 @@ struct DirectorScreen: View {
                     limit: 50,
                     counts: true
                 )
+            } dock: {
                 CheinButton(CheinCopy(zh: "发送", en: "Send").text(lang)) { sendBroadcast() }
             }
         case .pauseStation:
-            OfficeSheet(title: L09DirPill.pauseStation.title, onClose: { full = nil }) {
+            OfficeTallSheet(title: L09DirPill.pauseStation.title) {
                 OfficeText(
                     copy: CheinCopy(
                         zh: "这一站没有已批准的备用方案：玩家会看到本站暂停和预计恢复时间，不会被引导到其他节点。",
@@ -337,6 +347,7 @@ struct DirectorScreen: View {
                     text: $pauseReason,
                     limit: 200
                 )
+            } dock: {
                 HStack(alignment: .top, spacing: CheinRadius.s) {
                     CheinButton(CheinCopy(zh: "再想想", en: "Not now").text(lang), kind: .secondary) { full = nil }
                     OfficeDangerButton(title: CheinCopy(zh: "确认暂停", en: "Pause station").text(lang)) { pauseStation() }
