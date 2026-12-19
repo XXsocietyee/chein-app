@@ -263,7 +263,7 @@ extension L17TopicsLive {
             let detail: TopicDetail = try await reader.topicDetail(id: id)
             return .loaded(L17TopicsLiveFormat.topic(detail))
         } catch {
-            if (error as? APIError) == .httpStatus(404) { return .empty }
+            if (error as? APIError) == .httpStatus(404) || (error as? TopicReadFailure) == .unavailable { return .empty }
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
     }
