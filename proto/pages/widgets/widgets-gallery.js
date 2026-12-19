@@ -549,7 +549,7 @@
       return `<div class="wg-root${S.ann ? ' ann' : ''}" data-sky="${S.sky}" data-ap="${S.ap}">${INK}
         <div class="wg-wall" aria-hidden="true"><i></i></div>
         <div class="wg-ctl">
-          <div class="wg-cap"><span>天色</span><span>跟随日出日落自动切换</span></div>
+          <div class="wg-cap"><span>天色</span><span>自动</span></div>
           <div data-wg-sky>${P.ui.seg(['黎明', '白天', '黄昏', '夜晚'], skyIx, null, 'segmented')}</div>
           <div class="wg-cap"><span>外观 · iOS 26</span></div>
           <div data-wg-ap>${P.ui.seg(['默认', '深色', '透明', '着色'], apIx, null, 'segmented')}</div>

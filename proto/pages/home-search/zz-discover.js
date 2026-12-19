@@ -67,8 +67,8 @@
     const nt = P.pages.notifications;
     if (nt && !nt._z) {
       nt._z = true;
-      nt.nav = { title: '通知', right: [{ icon: 'gear', label: '通知设置', on: { push: 'notify-settings' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '全部标为已读', hs: 'notifAll' }, { t: '通知设置', push: 'notify-settings' }] } } }] };
-      const r = nt.render; nt.render = (ctx) => { const html = r(ctx); return (!pushOn && ctx.state === 'normal') ? `<div class="np-card" data-np><span class="ic">${I('bell', 20)}</span><div><b>打开推送，不错过集合时间</b><span>报名成功、活动开始和退款进度会第一时间告诉你</span></div><button class="btn small" style="background:#F8F8F8;color:#000" data-np-on>打开</button></div>` + html : html; };
+      nt.nav = { title: '通知', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '全部标为已读', hs: 'notifAll' }, { t: '通知设置', push: 'notify-settings' }] } } }] };
+      const r = nt.render; nt.render = (ctx) => { const html = r(ctx); return (!pushOn && ctx.state === 'normal') ? `<div class="np-card" data-np><span class="ic">${I('bell', 20)}</span><div><b>打开推送</b><span>集合、开场和退款提醒</span></div><button class="btn small primary" style="width:auto" data-np-on>打开</button></div>` + html : html; };
     }
     const sm = P.pages['search-map'];
     if (sm && !sm._z) {
@@ -93,9 +93,9 @@
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-np-on]'); if (!b) return; e.stopPropagation(); P.openDialog({ title: '“城瘾”想给你发送通知', msg: '通知可能包括提醒、声音和图标标记。可以在“设置”中更改。', cancel: '不允许', ok: '允许', then: { toast: '已打开推送通知' } }); pushOn = true; const c = b.closest('[data-np]'); if (c) c.remove(); }, true);
 
   const css = `
-.np-card{display:flex;gap:12px;align-items:center;margin:4px 16px 12px;padding:14px;border-radius:16px;background:rgba(10,132,255,.14);border:.5px solid rgba(10,132,255,.3)}
-.np-card .ic{width:40px;height:40px;border-radius:12px;background:#0A84FF;display:grid;place-items:center;flex:0 0 auto}
-.np-card b{display:block;font:600 15px var(--sys)}.np-card span{display:block;font-size:12px;color:var(--ink2)}
+.np-card{display:flex;gap:14px;align-items:center;margin:0 20px 20px;padding:14px 16px;border-radius:20px;background:var(--a1-card,var(--elev))}
+.np-card .ic{width:40px;height:40px;border-radius:12px;background:#B8281F;color:#fff;display:grid;place-items:center;flex:0 0 auto}
+.np-card>div{flex:1;min-width:0}.np-card b{display:block;font:600 17px var(--sys)}.np-card span{display:block;font-size:15px;color:var(--ink2)}
 .se-cam{position:relative;height:560px;margin-top:-106px;background:radial-gradient(120% 80% at 50% 40%,#2a2f3a,#0b0c10);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .se-frame{position:relative;width:236px;height:236px}
 .se-frame i{position:absolute;width:40px;height:40px;border:4px solid #fff;border-radius:8px}
