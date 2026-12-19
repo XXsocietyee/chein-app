@@ -49,12 +49,15 @@ final class ReviewedChinaLaunchTests: XCTestCase {
     }
 
     func testCrossMarketURLIsRejected() throws {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let foreign = [
             "https://www.chengyinhub.com/prod-api",
             "https://www.chengyinhub.com/other/",
             "https://us.chengyinhub.com/prod-api/",
             "http://www.chengyinhub.com/prod-api/",
-            "https://47.103.124.64/prod-api/",
+            "https://203.0.113.77/prod-api/",
             "https://example.com/prod-api/"
         ]
         for url in foreign {
@@ -117,6 +120,9 @@ final class ReviewedChinaLaunchTests: XCTestCase {
     }
 
     func testShippedChinaAdmissionAcceptsOnlyTheReviewedHost() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         XCTAssertTrue(ReviewedMarketLaunch.admitsShippedChina(
             market: .china, baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm))
         XCTAssertTrue(ReviewedMarketLaunch.admitsShippedChina(
@@ -124,7 +130,7 @@ final class ReviewedChinaLaunchTests: XCTestCase {
         XCTAssertFalse(ReviewedMarketLaunch.admitsShippedChina(
             market: .unitedStates, baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm))
         XCTAssertNil(ReviewedMarketLaunch.approvedBaseURLs[.unitedStates])
-        for host in ["", "https://www.chengyinhub.com/other/", "http://47.103.124.64/prod-api/", "https://api.example.com/"] {
+        for host in ["", "https://www.chengyinhub.com/other/", "http://203.0.113.77/prod-api/", "https://api.example.com/"] {
             XCTAssertFalse(ReviewedMarketLaunch.admitsShippedChina(
                 market: .china, baseURL: host, bundleIdentifier: bundle, realm: realm), host)
         }

@@ -2,7 +2,7 @@
 
 Base `origin/rc/20261108`. Branch `cursor/cb49`. This note is the audit of dates, numbers, currency, and plurals, and the rules locked by `tools/locale_formats.py`.
 
-`swift`, `swiftc`, and `xcodebuild` were not run. No Swift test pass is claimed. Views were not restyled. `tools/current_ci_manifest.json` was not refreshed. Nothing was deployed, and `47.103.124.64` was not contacted.
+`swift`, `swiftc`, and `xcodebuild` were not run. No Swift test pass is claimed. Views were not restyled. `tools/current_ci_manifest.json` was not refreshed. Nothing was deployed, and the production DB host (digest in `tools/forbidden_hosts.py`) was not contacted.
 
 ## Rules now locked
 
