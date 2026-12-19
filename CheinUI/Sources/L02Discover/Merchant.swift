@@ -210,7 +210,7 @@ private struct L02MerchantPreview: View {
                     .accessibilityAddTraits(.isHeader)
             }
             HStack {
-                CheinBackButton { leave() }
+                L02Back { leave() }
                 Spacer(minLength: 0)
             }
         }

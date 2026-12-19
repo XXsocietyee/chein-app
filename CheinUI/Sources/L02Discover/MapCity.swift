@@ -230,7 +230,7 @@ struct L02SearchMap: View {
 
     private var topBar: some View {
         HStack(spacing: CheinRadius.xs) {
-            CheinBackButton { session.pop() }
+            L02Back { session.pop() }
                 .background(.ultraThinMaterial, in: Circle())
                 .accessibilityLabel(Text(L02Copy.back.l02(lang)))
             HStack(spacing: CheinRadius.xs - 2) {

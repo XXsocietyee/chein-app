@@ -139,7 +139,7 @@ struct L02ScanEntry: View {
     }
 
     private var backButton: some View {
-        CheinBackButton { session.pop() }
+        L02Back { session.pop() }
             .background(.ultraThinMaterial, in: Circle())
             .padding(.horizontal, CheinSpace.side)
             .accessibilityLabel(Text(L02Copy.back.l02(lang)))
@@ -283,7 +283,7 @@ struct L02ScanEntry: View {
     private var noCamera: some View {
         VStack(spacing: 0) {
             HStack {
-                CheinBackButton { session.pop() }
+                L02Back { session.pop() }
                     .background(.ultraThinMaterial, in: Circle())
                     .accessibilityLabel(Text(L02Copy.back.l02(lang)))
                 Spacer(minLength: CheinSpace.side)

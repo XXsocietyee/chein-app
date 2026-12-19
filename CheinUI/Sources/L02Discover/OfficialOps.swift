@@ -26,7 +26,7 @@ private struct L02OpsPage<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                CheinBackButton(action: onBack)
+                L02Back(action: onBack)
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)

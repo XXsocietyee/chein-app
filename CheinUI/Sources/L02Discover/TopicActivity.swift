@@ -878,7 +878,7 @@ fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
     private var navBar: some View {
         let shown = progress >= 0.92
         return HStack(spacing: CheinSpace.cardGap / 2) {
-            CheinBackButton(action: onBack)
+            L02Back(action: onBack)
                 .accessibilityLabel(Text(L02Copy.back.text(lang)))
             Spacer(minLength: CheinSpace.side)
             trailing()
