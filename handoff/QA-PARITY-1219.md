@@ -1,16 +1,16 @@
 # QA-PARITY 12-19 (lane qa-parity): native pages to the HTML prototype + QA-045…052 and R2 leftovers
 
 Branch `qa/parity-1219` from `origin/qa/round2-1219`; merged `origin/qa/p0-1219` at its green merge commit `2517c9129`
-(qa-fixes + round2 + roam-map; clean merge, no conflicts). The later p0 commits (QA-015 `712818ac3`, `cbd73b6a5`,
-handoff `5c06c69ed`) were not green yet when I merged and are **not** in this branch. Source: `QA/TEST-STATUS.md` §4 and
+(qa-fixes + round2 + roam-map; clean merge, no conflicts). Round 2 of this lane merged `origin/qa/p0-1219` again at
+`c61554043` (QA-015, crosslane `CheinLaneStack` nav-bar work; clean) and then `f343e2d65` (QA-051), and
+`origin/qa/native-popups-1219` at `991412948` (A–F pop-up kit) and then `03bead730`; conflicts are listed in §6. Source: `QA/TEST-STATUS.md` §4 and
 the `QA/parity/<page>-proto.png` / `-native.png` pairs; prototype `origin/proto/integrated-1218:proto/pages/…`.
 
 No local xcodebuild, no simulator. Evidence levels:
 - **COMPILED**: `cheinui-compile.yml` green on this branch (run URL at the end).
 - **SOURCE_EXISTS**: the code is in the branch; not run on a device or simulator.
 - None of this was exercised on TEST; every "how to verify" step below is for the next QA round.
-- Contract checks (`Tests/ContractChecks`) were **not run**: `pytest` is not installed on this Mac, and I did not install
-  packages because the owner's Mac is near its memory limit. No contract-check file was touched.
+- Contract checks (`Tests/ContractChecks`) run in CI (`contract-ratchet.yml`, limit 309), results in §6.
 
 Every live value comes from an existing CheinData provider or Core reader. Where the server sends nothing, the page shows
 "—" or the prototype's empty state; no sample values are shown on live pages.
@@ -44,7 +44,7 @@ Every live value comes from an existing CheinData provider or Core reader. Where
 | QA-047 | ⚙ moved from the fixed safe-area row into the hero row beside ⋯, so they never stack when scrolling. | SOURCE_EXISTS → COMPILED with the final run |
 | QA-048 | ⋯ shown to every non-owner, members or not; for non-members it lists 生成俱乐部海报 + 举报 (退出 / 进入频道 only when joined). | same |
 | QA-049 | Likely cause: `/api/club/quit` 200 ended as `outcomeUnknown` in `ClubActionCoordinator` (toast 结果未确认, page unchanged). Now an unknown outcome re-reads the club; if the server says not joined, the page drops to guest / guest-review (加入 shows, ⋯ menu shrinks, composer hides). | same |
-| QA-050 | The L17 sheet scroll view hides iOS 26's scroll-edge blur for ⋯ menus (`l17NoEdgeBlur`, same approach as L13 `l13ClearTopEdge`). | same |
+| QA-050 | First fix: the L17 sheet scroll view hid iOS 26's scroll-edge blur for ⋯ menus (`l17NoEdgeBlur`). After the native-popups merge the hand-built sheet pile is gone and L17 ⋯ menus are the system `CheinActionsHost` (no custom scroll view), so the modifier was dropped with it. | COMPILED on the merge head; re-check on device |
 | QA-052 | `lastMsgAt` arrives as `2026-11-14T00:28:32.000+08:00`; `ISO8601DateFormatter` without `.withFractionalSeconds` failed, so every row fell back to `distantPast` (1月1日). Preview: see im-list above. | same |
 | QA-014 (reopened) | p0 kept the qa-fixes version (nav edge at one row + ground tint over the material); R2 tested the ui-polish version. Not changed further here. | COMPILED (p0 run) |
 | QA-021 (reopened) | p0 merge: `max(CheinSpace.titleToContent, safeTop + 12 − 92)` floor. | COMPILED (p0 run) |
@@ -85,9 +85,43 @@ Client-side follow-ups (the backend already supports them, not wired in this lan
 
 Data, not fields (TEST account / club): avatar, club 【公告】 post (`type == 2`), nearby events.
 
-## 6. Compile
+## 6. Compile, merges, contract checks
 
 - `cheinui-compile.yml` on `5d9c60a94` (pages me … ticket-wallet): green —
   https://github.com/XXsocietyee/chein-app/actions/runs/50479285247
-- Final run on code head c490774c7 (all of the above + p0 merge): green —
-  https://github.com/XXsocietyee/chein-app/actions/runs/50484356470 (later commits are this report only).
+- Run on code head c490774c7 (all of the above + first p0 merge): green —
+  https://github.com/XXsocietyee/chein-app/actions/runs/50484356470
+- `3ac14073d` (p0 `c61554043` + native-popups `991412948`): **failed** —
+  https://github.com/XXsocietyee/chein-app/actions/runs/50490235702. The auto-merge dropped code both sides kept
+  (L14Route layout helpers, L16Settle / L16EdgeBack) and left 3 `.l11SheetHeader()` calls whose drag relay
+  native-popups removed; fixed in `574c0cc36`: green — https://github.com/XXsocietyee/chein-app/actions/runs/50493840475
+- **Final code head `fc8840951`** (+ p0 `f343e2d65` QA-051, + native-popups `2801893c0`): green —
+  https://github.com/XXsocietyee/chein-app/actions/runs/50499674772. Later commits: the native-popups report and this
+  report only (docs).
+
+Merge conflicts with p0 `f343e2d65` (QA-051), both intents kept:
+- L04 `CheinDataL04PassportLive.swift` history: p0's QA-051 version (every server page, `serverOnly` dedupe, read
+  failure handling) replaces this lane's single-page merge.
+- L01 passport: both sides added `L01LivePassport` + `l01Passport()`; kept one (this lane's superset with optional
+  trips + streak / level / EXP for the parity streak card), reading the summary and the growth center; p0's
+  summary-only duplicate dropped. Roam stats keep p0's explicit `km` case.
+- L11 share sheet (native-popups `2801893c0`): p0's `CheinShareTargets` (system share) over the toast-only targets.
+
+Merge conflicts with native-popups `991412948` (both intents kept):
+- L07 `Catalog.swift`, L08 `Chrome.swift`: the kit overlays (invite/setup, `l08Pop`, `cheinSheet` share) sit inside p0's
+  `CheinLaneStack` chrome; `.cheinOwnsNavigation()` stays on the L07 system sheet.
+- L08 `ClubDetail.swift`: native sheet stack with `CheinPresentationKind` (welcome = medium, which covers QA-029's
+  "fits" intent; `fitsContent` removed); QA-047/048/049 unchanged.
+- L17 `Chrome.swift`: kit hosts replace the sheet pile (QA-050 note above); `L17ShareSheet` kept.
+- L01 `L01Roam.swift`: the parity root keeps no city sheet (the prototype has none).
+
+Contract checks (`contract-ratchet.yml`, Linux, limit 309; the workflow and the 3 contract-test refreshes were
+cherry-picked from `crit/test-debt` `f19804bf2` / `430641df5` / `bbb2b60fa` because this branch had no ratchet job):
+- `b664337c7`: first run 310, one new failure `test_settings_native…test_every_localization_fragment_value_is_installed`
+  (QA-004 from p0 renamed zh 隐私政策 → 隐私保护指引 in the catalog only); fixed in the fragment JSON → 309, green —
+  https://github.com/XXsocietyee/chein-app/actions/runs/50489703577 (failing: https://github.com/XXsocietyee/chein-app/actions/runs/50489330345)
+- `3ac14073d` (after native-popups): 308, green — https://github.com/XXsocietyee/chein-app/actions/runs/50490238502
+  (native-popups fixed `test_accessibility_hardening_wave…test_remove_requires_confirmation_and_row_label`).
+- `574c0cc36`: 308, green — https://github.com/XXsocietyee/chein-app/actions/runs/50493843715
+- `fc8840951` (final code head): 308, green, same list — https://github.com/XXsocietyee/chein-app/actions/runs/50499678554
+- The `RATCHET` value was left at 309 for the owner of the workflow to lower.
