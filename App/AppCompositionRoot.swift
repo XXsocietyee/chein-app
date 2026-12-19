@@ -3616,6 +3616,9 @@ extension KeychainTokenStore: AppTokenStorage {}
                   let grant = playerWriteGrant(context),
                   ReviewedProductionFormMutationRoute.acceptsPlayerWrite(request, baseURL: api.baseURL, token: captured.token, context: context, grant: grant) {
             guard captured.isSignedInContentViewer else { throw APIError.notConfigured }
+        } else if TestHostOnlyRouteAdmission.admitsCommunityRead(relative: ReviewedProductionFormMutationRoute.relativePath(url, baseURL: api.baseURL),
+                                                                 method: request.httpMethod, body: request.httpBody) {
+            guard deployment.regional.market == .china else { throw APIError.notConfigured }
         } else {
             guard request.httpMethod == "POST", deployment.reads.contains(.homeAndSearch),
                   captured.isPublicTemplateViewer,

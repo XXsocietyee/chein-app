@@ -40,4 +40,24 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
             XCTAssertNil(ChinaReviewedRouteCapability.forcedOff(path), path)
         }
     }
+
+    /// Owner decision #15: the TEST host admits community reads (feed, post detail, comments); production never does.
+    func testCommunityReadsOpenOnlyOnTheTestHostAndOnlyAsBodylessGets() {
+        let reads = ["api/v1/community/feeds/LATEST", "api/v1/community/feeds/NEARBY", "api/v1/community/posts/42",
+                     "api/v1/community/posts/42/comments", "api/v1/community/capabilities"]
+        TestHostOnlyRouteAdmission.testHostActive = false
+        for path in reads {
+            XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: path, method: "GET", body: nil), path)
+        }
+        TestHostOnlyRouteAdmission.testHostActive = true
+        for path in reads {
+            XCTAssertTrue(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: path, method: "GET", body: nil), path)
+            XCTAssertTrue(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: path, method: "GET", body: Data()), path)
+        }
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/v1/community/posts/42/actions", method: "POST", body: Data("{}".utf8)))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/v1/community/posts", method: "GET", body: Data("{}".utf8)))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/v1/community/../pay/create", method: "GET", body: nil))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/pay/create", method: "GET", body: nil))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/creativesquare/list", method: "GET", body: nil))
+    }
 }
