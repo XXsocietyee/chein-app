@@ -169,6 +169,8 @@ struct L17TopicDetail: View {
     @State private var flip: L17TdFlipRequest?
     @State private var frameBox = L17TdFrameBox()
     @State private var solidNav = false
+    /// Content has scrolled under the bar: its material shows, the inline title still waits for `solidNav`.
+    @State private var navEdge = false
     @State private var showsPoster = false
     @State private var favTaps = 0
     @State private var didJump = false
@@ -324,7 +326,7 @@ struct L17TopicDetail: View {
 
     // MARK: nav
 
-    private func nav(solid: Bool, menu: Bool) -> some View {
+    private func nav(solid: Bool, edge: Bool = false, menu: Bool) -> some View {
         let titled = state == "route" || solid
         return HStack(spacing: 0) {
             L17BackButton()
@@ -354,11 +356,12 @@ struct L17TopicDetail: View {
         .background {
             Rectangle()
                 .fill(.ultraThinMaterial)
-                .opacity(solid ? 1 : 0)
+                .overlay(CheinColor.ground.opacity(0.45))
+                .opacity(solid || edge ? 1 : 0)
                 .ignoresSafeArea(edges: .top)
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: titled)
-        .animation(reduceMotion ? nil : CheinMotion.glass, value: solid)
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: solid || edge)
     }
 
     private func openMore() {
@@ -502,10 +505,12 @@ struct L17TopicDetail: View {
                 .onPreferenceChange(L17TdScrollKey.self) { y in
                     let next = -y > viewport - CheinHit.minimum + CheinSpace.rowHeight * 5
                     if next != solidNav { solidNav = next }
+                    let edge = -y > CheinSpace.rowHeight
+                    if edge != navEdge { navEdge = edge }
                 }
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    nav(solid: solidNav, menu: true)
+                    nav(solid: solidNav, edge: navEdge, menu: true)
                         .padding(.top, inset)
                 }
             }
