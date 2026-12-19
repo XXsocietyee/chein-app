@@ -21,6 +21,7 @@ struct HomePage: View {
     @State private var retries = 0
 
     private var showsFeed: Bool { state != "loading" && state != "error" }
+    private var showsLiveRow: Bool { showsFeed && !loginHost.isPreview }
 
     var body: some View {
         GeometryReader { viewport in
@@ -300,7 +301,7 @@ struct HomePage: View {
             if state == "locate" && showsFeed {
                 locateCard
             }
-            if showsFeed && !loginHost.isPreview {
+            if showsLiveRow {
                 HStack(spacing: CheinRadius.s) {
                     Button { session.open("home-feed") } label: {
                         HStack {
@@ -322,7 +323,6 @@ struct HomePage: View {
                 }
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, L01HomeMetric.heroSide)
-                .padding(.top, L01HomeMetric.feedOverlap)
                 .padding(.bottom, CheinSpace.side)
             } else if showsFeed {
                 L01HomeFeed { target in
@@ -340,7 +340,8 @@ struct HomePage: View {
                     .accessibilityHidden(true)
             }
         }
-        .background(CheinColor.settingsGround)
+        // Live home has no feed yet: the 推荐主题 row sits on the hero art's last 106 pt instead of a black band.
+        .background(showsLiveRow ? Color.clear : CheinColor.settingsGround)
         .background {
             GeometryReader { geo in
                 Color.clear.preference(key: L01FeedKey.self, value: geo.frame(in: .named("l01scroll")).minY)
