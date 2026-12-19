@@ -91,3 +91,35 @@ selfPlay = 0 hidden; routes issue no payment and pass catalog validation; empty 
   `BeGapMerchantSwitchTests`, `ReviewedChinaLaunchCompositionTests`, …) — pure host functions this branch does not
   touch; the branch has no `Core/` or `ReviewedAreaSwitch` change over `qa/p0-1219`, whose
   `ChinaReviewedRouteCapability` differs from the last full appunit baseline (integrate/data-1219).
+
+## Native rules (NATIVE-RULES.md, merged from origin/native/launch-1217)
+
+R1 follow-up (`L19 pushed root`): the pushed L19 page from 票夹 now keeps the **system back** at top-leading (pops to 票夹,
+edge-swipe works) and draws no hand-drawn chevron there: `CheinBackButton` reads the new `cheinSystemBack` environment
+(CheinDesign) and renders nothing while L19Stage sets it (`isPresented && model.stack.isEmpty`). The system back is hidden
+only on an in-lane step (`isPresented && !model.stack.isEmpty`), where the lane's existing back steps the lane — that
+in-lane chrome is pre-existing R1 debt (L19 draws its own top bar everywhere), not new. The L19 live-stop and scanner sheets
+reset the flag. The redeemed-result and L17 changes add no chrome.
+
+`check_native_rules.py` on every touched UI file: all violation / adoption counts unchanged vs `qa/p0-1219` (no new
+violations). Whole tree vs `native-rules-baseline.json` fails on counts this branch does not touch (geometry_reader,
+tap_gesture_not_button, hardcoded_color from the base). `check_no_nested_navigation_stack.py`: ok.
+
+§4 checklist, touched screens (L19 pushed root; L17 topic detail CTA + 选择场次 list; self-play opens the existing
+TopicSelfPlaySheet unchanged):
+
+| # | L19 pushed root | L17 topic detail / 选择场次 |
+|---|---|---|
+| 1 ★ system back, no chevron | Y at root (in-lane steps: pre-existing N) | n.a. (unchanged chrome) |
+| 2 ★ sheet Close/Done | n.a. | self-play = existing TopicSelfPlaySheet (unchanged) |
+| 3 ★ one sheet at a time | Y | Y (system `.sheet`, own presentation) |
+| 7 ★ no custom header/chips/toast | pre-existing L19 top bar | pre-existing L17 chrome; new rows are static text |
+| 8 ★ / 10 ★ glass, colours | Y (no change) | Y (CheinDesign tokens only) |
+| 12 ★ fonts | Y | Y (`.chein` text styles) |
+| 17 ★ tappables are Buttons | Y | Y (CTA unchanged; session rows not tappable) |
+| 23 back returns to entry | Y (to 票夹) | Y |
+| 24 ★ copy | Y | Y (免费开玩 / Play free, 免费 / Free) |
+| 26 zh + en | Y | Y |
+| 31 ★ VoiceOver | Y | Y (session row combined) |
+
+Mini-program issues found: none.

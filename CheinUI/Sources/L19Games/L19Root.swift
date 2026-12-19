@@ -63,9 +63,11 @@ struct L19Stage: View {
                 }
             }
         } else {
-            // Pushed by another lane: the page draws its own back, so the bar's would be a second chevron.
+            // Pushed by another lane: its root keeps the system back (pops to the pushing lane) and drops the lane's
+            // own; an in-lane step keeps the lane's back, which steps the lane, so the bar's would be a second one.
             stage
-                .navigationBarBackButtonHidden(isPresented)
+                .environment(\.cheinSystemBack, isPresented && model.stack.isEmpty)
+                .navigationBarBackButtonHidden(isPresented && !model.stack.isEmpty)
                 .onAppear { adoptLeave() }
                 .onChange(of: isPresented) { _, _ in adoptLeave() }
         }
