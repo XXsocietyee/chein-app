@@ -260,6 +260,50 @@ final class L01FrameLive: L01FrameData {
         return value.isEmpty ? .empty : .loaded(value)
     }
 
+    // MARK: 主页
+
+    /// Same readers as 个人主页 (`socialAccountReader`), 成长中心 (`growthCenterReader`) and 我的订单
+    /// (`ownedOrderReader`, first page). A part that cannot be read stays nil; only a failure of all three fails.
+    func l01Profile() async -> CheinLoad<L01LiveProfile> {
+        guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: "") }
+        var profile: SocialPublicProfile?
+        let accountReader: SocialAccountSessionReader = session.socialAccountReader
+        if accountReader.isConfigured, let read = try? await accountReader.publicProfile(memberID: owner), read.id == owner {
+            profile = read
+        }
+        var center: GrowthCenterRecord?
+        var progress: GrowthPlayProgress?
+        var rank: Int?
+        let growthReader = session.growthCenterReader
+        if growthReader.isAuthenticated, let overview = try? await growthReader.overview() {
+            center = overview.center.value
+            progress = overview.progress.value
+            rank = overview.rank.value?.me.rank
+        }
+        var orders: [L01LiveOrderCard]?
+        if let page = try? await session.ownedOrderReader.profileOrderHistory(pageNum: 1) {
+            orders = page.rows.prefix(6).map { row in
+                L01LiveOrderCard(id: String(row.id), title: L01FrameLive.nonempty(row.title) ?? "", coverURL: L01FrameLive.nonempty(row.coverURL))
+            }
+        }
+        guard session.account?.id == owner else { return .failed(message: "") }
+        guard profile != nil || center != nil || progress != nil || orders != nil else { return .failed(message: "") }
+        return .loaded(L01LiveProfile(
+            level: GrowthCenterFormatting.nonnegative(profile?.level ?? center?.level ?? progress?.level),
+            city: L01FrameLive.nonempty(profile?.city),
+            following: GrowthCenterFormatting.nonnegative(profile?.following),
+            followers: GrowthCenterFormatting.nonnegative(profile?.followers),
+            intro: L01FrameLive.nonempty(profile?.introduction) ?? "",
+            joinDate: L01FrameLive.nonempty(profile?.joinDate),
+            streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
+            experience: GrowthCenterFormatting.nonnegative(center?.experience),
+            points: GrowthCenterFormatting.nonnegative(center?.points),
+            pointsRank: rank,
+            badgeCount: center.map { $0.badges.count },
+            orders: orders
+        ))
+    }
+
     // MARK: helpers
 
     private static func nonempty(_ text: String?) -> String? {

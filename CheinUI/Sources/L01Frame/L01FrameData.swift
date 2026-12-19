@@ -239,6 +239,60 @@ public protocol L01FrameData: AnyObject {
     func l01Roam() async -> CheinLoad<L01LiveRoam>
     /// 本月足迹: this month's recap counts and route records.
     func l01Month() async -> CheinLoad<L01LiveMonth>
+    /// 主页: the signed-in player's public profile, growth numbers and the newest orders.
+    func l01Profile() async -> CheinLoad<L01LiveProfile>
+}
+
+public extension L01FrameData {
+    func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
+}
+
+/// One 我的订单 cover card on 主页.
+public struct L01LiveOrderCard: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let coverURL: String?
+
+    public init(id: String, title: String, coverURL: String?) {
+        self.id = id
+        self.title = title
+        self.coverURL = coverURL
+    }
+}
+
+/// 主页 header, counters, 成就 and 关于. Every number is nil when the server did not send it (never painted as 0).
+public struct L01LiveProfile: Sendable, Equatable {
+    public let level: Int?
+    public let city: String?
+    public let following: Int?
+    public let followers: Int?
+    public let intro: String
+    /// "yyyy-MM-dd…" as sent.
+    public let joinDate: String?
+    public let streakDays: Int?
+    public let experience: Int?
+    public let points: Int?
+    public let pointsRank: Int?
+    public let badgeCount: Int?
+    /// Nil when the order history could not be read.
+    public let orders: [L01LiveOrderCard]?
+
+    public init(level: Int?, city: String?, following: Int?, followers: Int?, intro: String, joinDate: String?,
+                streakDays: Int?, experience: Int?, points: Int?, pointsRank: Int?, badgeCount: Int?,
+                orders: [L01LiveOrderCard]?) {
+        self.level = level
+        self.city = city
+        self.following = following
+        self.followers = followers
+        self.intro = intro
+        self.joinDate = joinDate
+        self.streakDays = streakDays
+        self.experience = experience
+        self.points = points
+        self.pointsRank = pointsRank
+        self.badgeCount = badgeCount
+        self.orders = orders
+    }
 }
 
 /// Page-side helpers shared by the live pages.
