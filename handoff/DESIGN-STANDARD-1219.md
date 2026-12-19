@@ -60,3 +60,31 @@ inspora.design (motion clips), boardui.com (dashboard components — use for 队
 affectui.com, bencho.dev (UI components), evilcharts.com (charts — use for progress and stats), transitions.dev and
 beui.dev (transitions / animated components — use for sheet, card-expand and invite reveal motion). If a site cannot be
 reached from your environment, say so in the report and use NRC/Strava instead; never copy code or assets, only patterns.
+
+## 7. Component catalog — owner 12-19: "refer to the components on these sites; do not design them from scratch"
+Base every page on the mini-program page (its structure, data and words), then adapt it: rebuild each part from the
+named source component below, styled to iOS (SF type, system materials, A–F presentation). Where iOS has a system
+control (toggle, segmented control, picker, sheet, alert, menu), use the system control and borrow only the layout,
+detail and motion. Every redesigned page must list, in the report, which source component each part comes from.
+Never copy code or assets; reproduce the pattern.
+
+| App part | Source components (site · name) |
+|---|---|
+| 队伍状态 team cards | affectui · Running Now, Agent Fleet, Progress Tracker; boardui · Agent progress (progress rows, pill badges); transitions.dev · Card resize (card → full-screen) |
+| Team full-screen (map + members + per-stop) | kobra · Region Map, Marker, Avatar; affectui · Workflow Run Timeline; bencho · Route covered, Avatar group |
+| Avatar stacks | transitions.dev · Avatar group hover; bencho · Avatar group |
+| Invitation received (card/sheet) | affectui · Approval Card, Permission Request, Decision Card; bencho · Access request; transitions.dev · Modal open/close |
+| Sending invites (people, chapter, message) | kobra · Multi Select, Combobox, Filter Chips, Textarea; bencho · Assignees, Selection list, Confirm send, Inline confirm; affectui · Stepper Form (steps in place, no pill row) |
+| Merchant invite card | kobra · Product Cards, Item; affectui · Decision Card |
+| Stats / big numbers | affectui · Stat Card, KPI Chart, Usage Meter; boardui · Playful widgets (activity rings), Radial, Speedometer; bencho · Arc ring, Progress ticks, Score gauge; evilcharts (radial/bar/area, Recharts-style) |
+| Number changes | transitions.dev · Number pop-in, Spinning counter, Number subtle change; bencho · Rolling counter |
+| Progress per stop / appeals / order timeline | affectui · Workflow Run Timeline, Progress Tracker; bencho · Progress tracker, Step player |
+| Tickets, entry / check-in codes | bencho · Ticket; kobra · QR Code (dot ripple), Payment Card |
+| Hold to end a run / destructive confirm | bencho · Hold to delete, Slide to confirm, Inline confirm |
+| Live play status outside the app | bencho · Dynamic island / Flight island; beui · Dynamic Island (→ iOS Live Activity) |
+| Toasts / results | beui · Animated Toast Stack; transitions.dev · Toast open/close, Success check, Error state shake |
+| Loading / empty | transitions.dev · Skeleton loader and reveal; affectui · Empty State, Skeleton |
+| Forms (invoice 抬头, guardian code, appeal reason) | kobra · Form, Input, Phone Input, Input OTP, Textarea; affectui · Form Field, OTP Input |
+| Tabs / filters | iOS segmented control; motion from transitions.dev · Tabs sliding; chips from kobra · Filter Chips |
+| Lists (orders, templates, invoices, appeals) | kobra · Item, Badge (dot + word); affectui · Card (hairline dividers, generous spacing) |
+| Share / reactions | bencho · Share pill, Emoji reactions |
