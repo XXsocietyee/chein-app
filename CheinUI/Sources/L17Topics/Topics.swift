@@ -150,6 +150,12 @@ fileprivate enum L17TdDetailData {
     ]
 }
 
+/// The app's self-play sign-up for one topic, shown in its own sheet.
+struct L17SelfPlayPage: Identifiable {
+    let id: Int
+    let page: AnyView
+}
+
 struct L17TopicDetail: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
@@ -176,6 +182,7 @@ struct L17TopicDetail: View {
     @State private var didJump = false
     @State private var pulse = false
     @State private var railIn = false
+    @State private var selfPlay: L17SelfPlayPage?
 
     @State private var topicID: String
 
@@ -214,7 +221,7 @@ struct L17TopicDetail: View {
         if L17LiveCache.topics[topicID] == nil || L17LiveCache.chapters[topicID] == nil { livePhase = "loading" }
         switch await provider.l17Topic(id: id) {
         case .loaded(let value):
-            L17Live.remember(value)
+            L17Live.remember(value, detail: true)
             L17LiveCache.chaptersKey = topicID
             livePhase = "normal"
         case .empty:
@@ -269,6 +276,7 @@ struct L17TopicDetail: View {
             L17LiveCache.chaptersKey = liveMode ? topicID : nil
         }
         .task { await loadLive() }
+        .sheet(item: $selfPlay, onDismiss: { Task { await loadLive() } }) { $0.page }
         .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
@@ -824,12 +832,27 @@ struct L17TopicDetail: View {
     /// A live server topic is not for sale (v1 takes no payment). Previews keep the prototype price.
     private var sells: Bool { !liveMode || topic.price == 0 }
 
+    private var freeSelfPlay: Bool { liveMode && L17Live.offersFreeSelfPlay(topicID) }
+
+    private func openSelfPlay() {
+        if signedOut {
+            session.go(CheinLink.to("login"))
+            return
+        }
+        guard let id = L17Live.serverID(topicID), let page = L17Live.provider?.l17SelfPlayPage(topicID: id) else {
+            session.report(L17Copy("自助开玩暂未开放，请稍后再试", "Self-play isn't open yet. Try again later"))
+            return
+        }
+        selfPlay = L17SelfPlayPage(id: id, page: page)
+    }
+
     private var ctaTitle: CheinCopy {
         switch state {
         case "applied": return L17Copy("去票夹", "Go to wallet")
         case "sold-out": return L17Copy("已售罄", "Sold out")
         case "ended": return L17Copy("已截止", "Closed")
         default:
+            if freeSelfPlay { return L17Copy("免费开玩", "Play free") }
             if topic.price == 0 { return L17Copy("立即报名", "Sign up now") }
             if liveMode { return L17Copy("查看场次", "See sessions") }
             return L17Copy("¥\(topic.price) 立即购买", "¥\(topic.price) Buy now")
@@ -854,6 +877,7 @@ struct L17TopicDetail: View {
         case "signed-out": session.go(CheinLink.to("login"))
         case "offline": session.report(L17Copy("网络未连接，请稍后再试", "No connection. Please try again later"))
         default:
+            if freeSelfPlay { openSelfPlay(); return }
             // Priced live topics only browse sessions. The session sheet does not check out while live.
             if sells { session.present(topic.price == 0 ? .sessionPick : .buy) }
             else { session.present(.sessionPick) }
@@ -2008,18 +2032,54 @@ struct L17SessionSheet: View {
     private var picked: (String, CheinCopy, CheinCopy, Int, Int)? { tickets.first { $0.0 == ticket && $0.4 > 0 } }
     /// The dates and ticket types above are fixtures; a live topic has no session read or registration write here.
     private var liveTopic: Bool { L17Live.isLive && L17Live.serverID(session.cart.topic.id) != nil }
+    /// Read-only: v1 sells no session in the app.
+    private var liveTickets: [L17LiveTicket] { L17LiveCache.tickets[session.cart.topic.id] ?? [] }
+
+    private func liveTicketRow(_ item: L17LiveTicket) -> some View {
+        HStack(spacing: CheinRadius.s - 2) {
+            VStack(alignment: .leading, spacing: 2) {
+                L17Text(L17Copy(item.name, item.name), style: .subhead, weight: .semibold)
+                if !item.time.isEmpty {
+                    L17Text(L17Copy(item.time, item.time), style: .caption, color: CheinColor.textTertiary)
+                }
+            }
+            Spacer(minLength: L17Metric.tight)
+            VStack(alignment: .trailing, spacing: 2) {
+                L17Text(item.price == 0 ? L17Copy("免费", "Free") : L17Copy("¥\(item.price)", "¥\(item.price)"), style: .subhead, weight: .semibold)
+                if item.soldOut {
+                    L17Text(L17Copy("已售罄", "Sold out"), style: .caption, color: CheinColor.destructive)
+                } else if let remaining = item.remaining {
+                    L17Text(L17Copy("余 \(remaining) 张", "\(remaining) left"), style: .caption, color: CheinColor.textTertiary)
+                }
+            }
+        }
+        .padding(CheinRadius.s + 2)
+        .frame(minHeight: CheinSpace.rowHeight)
+        .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
+        .opacity(item.soldOut ? 0.45 : 1)
+        .accessibilityElement(children: .combine)
+    }
 
     var body: some View {
         if liveTopic {
             VStack(alignment: .leading, spacing: 0) {
                 L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.dismissSheet() })
-                L17EmptyState(
-                    symbol: "calendar",
-                    title: L17Copy("场次暂未开放", "Sessions not available yet"),
-                    detail: L17Copy("这个主题的场次还没有在 App 里开放，开放后会在这里出现。", "This theme's sessions aren't open in the app yet. They'll appear here once they open.")
-                )
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CheinSpace.sectionTop)
+                if liveTickets.isEmpty {
+                    L17EmptyState(
+                        symbol: "calendar",
+                        title: L17Copy("场次暂未开放", "Sessions not available yet"),
+                        detail: L17Copy("这个主题的场次还没有在 App 里开放，开放后会在这里出现。", "This theme's sessions aren't open in the app yet. They'll appear here once they open.")
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CheinSpace.sectionTop)
+                } else {
+                    ScrollView {
+                        VStack(spacing: L17Metric.tight) {
+                            ForEach(liveTickets) { liveTicketRow($0) }
+                        }
+                        .padding(.vertical, L17Metric.tight)
+                    }
+                }
             }
             .padding(.horizontal, L17Metric.inset)
             .padding(.top, L17Metric.inset)
