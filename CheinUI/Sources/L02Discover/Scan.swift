@@ -658,122 +658,17 @@ fileprivate struct L02SCSheetTitle: View {
 fileprivate struct L02SCSheet<Content: View>: View {
     let onClose: () -> Void
     @ViewBuilder let content: (@escaping L02SCClose) -> Content
-    @Environment(\.cheinLang) private var lang
-    @State private var shown = false
-    @State private var large = false
-    @State private var drag: CGFloat = 0
-    @State private var closeTick = 0
-    @State private var growTick = 0
-    @State private var closing = false
 
     var body: some View {
-        GeometryReader { geo in
-            let height = max(geo.size.height, 1)
-            ZStack(alignment: .bottom) {
-                scrim(height)
-                card(height)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        }
-        .onAppear { withAnimation(CheinMotion.sheet) { shown = true } }
-        .cheinHaptic(.light, trigger: closeTick)
-        .cheinHaptic(.selection, trigger: growTick)
-    }
-
-    private func scrim(_ height: CGFloat) -> some View {
-        let travel = max(drag, 0)
-        let level = shown ? max(0, 1 - travel / height) : 0
-        return CheinColor.ground
-            .opacity(0.5 * level)
-            .ignoresSafeArea()
-            .onTapGesture { dismiss(then: {}) }
-            .accessibilityLabel(Text(L02Copy.close.l02(lang)))
-            .accessibilityAddTraits(.isButton)
-    }
-
-    private func card(_ height: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            grabber(height)
-            content { then in dismiss(then: then) }
-        }
-        .frame(maxWidth: .infinity, minHeight: large ? height * 0.92 : 0, alignment: .top)
-        .frame(maxHeight: large ? height * 0.92 : height * 0.62, alignment: .top)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .overlay(
-            CheinRadius.continuous(CheinRadius.sheet)
-                .strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5)
-        )
-        .padding(.horizontal, CheinRadius.xs)
-        .padding(.bottom, CheinRadius.xs)
-        .offset(y: shown ? drag : height)
-        .simultaneousGesture(pull(height))
-        .animation(CheinMotion.sheet, value: large)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { dismiss(then: {}) }
-    }
-
-    private func grabber(_ height: CGFloat) -> some View {
-        Capsule()
-            .fill(CheinColor.textTertiary)
-            .frame(width: CheinSpace.sectionTop + CheinRadius.xs - 2, height: CheinRadius.xs / 2 + 1)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
-            .contentShape(Rectangle())
-            .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").l02(lang)))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction {
-                large.toggle()
-                growTick += 1
-            }
-    }
-
-    private func pull(_ height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs)
-            .onChanged { value in
-                guard !closing else { return }
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    let raw = value.translation.height
-                    drag = raw < 0 ? raw / 3 : raw
+        CheinSheetHost(onClose: onClose) {
+            ScrollView {
+                content { then in
+                    then()
+                    onClose()
                 }
+                .padding(.top, CheinSpace.side)
             }
-            .onEnded { value in
-                guard !closing else { return }
-                let projected = value.predictedEndTranslation.height
-                let sheetHeight = large ? height * 0.92 : height * 0.62
-                if projected > sheetHeight * 0.45 {
-                    closeTick += 1
-                    dismiss(then: {})
-                } else if projected < -(CheinSpace.sectionTop + CheinSpace.cardGap / 2 + 2), !large {
-                    growTick += 1
-                    withAnimation(CheinMotion.sheet) {
-                        large = true
-                        drag = 0
-                    }
-                } else if projected > CheinSpace.sectionTop + CheinSpace.cardGap / 2 + 2, large {
-                    growTick += 1
-                    withAnimation(CheinMotion.sheet) {
-                        large = false
-                        drag = 0
-                    }
-                } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
-                }
-            }
-    }
-
-    private func dismiss(then: @escaping () -> Void) {
-        guard !closing else { return }
-        closing = true
-        withAnimation(CheinMotion.sheet) {
-            shown = false
-            drag = 0
-        }
-        then()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: L02Timing.beat)
-            onClose()
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 }
@@ -786,40 +681,8 @@ fileprivate struct L02SCDialog: View {
     let cancel: String
     let onOK: () -> Void
     let onCancel: () -> Void
-    @State private var shown = false
 
     var body: some View {
-        ZStack {
-            CheinColor.ground
-                .opacity(shown ? 0.5 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { onCancel() }
-            VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
-                Text(title)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                    .padding(.horizontal, CheinRadius.xs / 2)
-                    .padding(.bottom, CheinRadius.s)
-                    .accessibilityAddTraits(.isHeader)
-                CheinButton(ok, haptic: .medium, action: onOK)
-                CheinButton(cancel, kind: .secondary, haptic: .light, action: onCancel)
-            }
-            .padding(.top, CheinSpace.sectionTop)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2 + 2)
-            .padding(.bottom, CheinSpace.side + CheinRadius.xs / 2 + 2)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .overlay(
-                CheinRadius.continuous(CheinRadius.sheet)
-                    .strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5)
-            )
-            .padding(.horizontal, CheinSpace.side + 2)
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isModal)
-            .accessibilityAction(.escape) { onCancel() }
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+        CheinAlertHost(title, actions: [CheinPopupAction(ok, action: onOK)], cancel: cancel, onClose: onCancel)
     }
 }

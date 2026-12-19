@@ -4,46 +4,25 @@ import CheinDesign
 // Sheets for `merchant-intro`: mi-industry, mi-hours, mi-place, mi-claim (proto home-search/merchant.js).
 // Presented as native sheets with medium ↔ large detents and a drag indicator (proto sheet drag + detents).
 
-/// proto `ui.sheetHead`: glass ✕ on the left, centred title, blue ✓ on the right wired to the primary action.
 struct L02MISheetHead: View {
     let title: String
     let onClose: () -> Void
-    var onOK: (() -> Void)?
     @Environment(\.cheinLang) private var lang
-    @State private var okTaps = 0
 
+    /// D header: large title on the left, round × on the right; the sheet's pinned button confirms.
     var body: some View {
-        HStack(spacing: CheinSpace.side) {
-            CheinGlassClose(action: onClose)
-                .accessibilityLabel(Text(L02Copy.close.text(lang)))
-            Spacer(minLength: 0)
+        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
             Text(title)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.title1, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
                 .l02Wrap()
-            Spacer(minLength: 0)
-            if let onOK {
-                Button {
-                    okTaps += 1
-                    onOK()
-                } label: {
-                    Image(systemName: "checkmark")
-                        .font(.chein(.subhead, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.accent, in: Circle())
-                }
-                .buttonStyle(L02MIPress(scale: 0.88))
-                .accessibilityLabel(Text(L02Copy.done.text(lang)))
-                .cheinHaptic(.medium, trigger: okTaps)
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            CheinRoundButton(systemName: "xmark", label: L02Copy.close.text(lang), action: onClose)
         }
-        .padding(.horizontal, CheinRadius.s)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.bottom, CheinRadius.s)
     }
 }
 
@@ -87,7 +66,7 @@ struct L02MIIndustrySheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                L02MISheetHead(title: CheinCopy(zh: "行业类型", en: "Industry").text(lang), onClose: onClose, onOK: onDone)
+                L02MISheetHead(title: CheinCopy(zh: "行业类型", en: "Industry").text(lang), onClose: onClose)
                 Text(CheinCopy(zh: "最多选 5 个，第一个会作为主要类型", en: "Pick up to 5; the first is the main type").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -105,10 +84,12 @@ struct L02MIIndustrySheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
-                CheinButton(L02Copy.confirm.text(lang), action: onDone)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.sectionTop)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            CheinButton(L02Copy.confirm.text(lang), action: onDone)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
         }
         .overlay(alignment: .top) {
             L02MISheetToast(text: note)
@@ -152,7 +133,7 @@ struct L02MIHoursSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L02MISheetHead(title: CheinCopy(zh: "设置经营时间", en: "Set opening hours").text(lang), onClose: onClose, onOK: finish)
+                L02MISheetHead(title: CheinCopy(zh: "设置经营时间", en: "Set opening hours").text(lang), onClose: onClose)
                 caption(CheinCopy(zh: "经营日", en: "Open days"))
                     .padding(.top, CheinRadius.xs / 2)
                 days
@@ -170,11 +151,13 @@ struct L02MIHoursSheet: View {
                     .transition(.opacity)
                     .accessibilityAddTraits(.isStaticText)
                 }
-                CheinButton(L02Copy.done.text(lang), action: finish)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.sectionTop)
             }
             .animation(CheinMotion.glass, value: problem)
+        }
+        .safeAreaInset(edge: .bottom) {
+            CheinButton(L02Copy.done.text(lang), action: finish)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
         }
         .cheinHaptic(.error, trigger: fail)
         .onAppear {

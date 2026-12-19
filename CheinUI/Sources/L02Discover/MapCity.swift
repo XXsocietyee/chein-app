@@ -464,33 +464,47 @@ struct L02SearchMap: View {
 
     // MARK: sheets
 
+    /// Each layer presents the next one from inside itself, so a sheet opened over another stacks natively.
     @ViewBuilder
     private var sheets: some View {
         if showList {
-            L02MCSheet(title: listTitle, detent: .full, sunk: address != nil, onClose: { showList = false }) {
-                listBody
+            L02MCSheet(title: listTitle, detent: .full, onClose: { showList = false }) {
+                listBody.overlay { pinLayer }
             }
-            .zIndex(2)
+        } else {
+            pinLayer
         }
+    }
+
+    @ViewBuilder
+    private var pinLayer: some View {
         if let id = selectedID, let point = mapPoints.first(where: { $0.id == id }) {
-            L02MCSheet(title: point.name.l02(lang), detent: .medium, sunk: address != nil, onClose: { selectedID = nil }) {
-                selectedBody(point)
+            L02MCSheet(title: point.name.l02(lang), detent: .medium, onClose: { selectedID = nil }) {
+                selectedBody(point).overlay { filterLayer }
             }
             .id(id)
-            .zIndex(3)
+        } else {
+            filterLayer
         }
+    }
+
+    @ViewBuilder
+    private var filterLayer: some View {
         if showFilter {
             L02FilterSheet(map: true, onClose: { showFilter = false }) {
                 showFilter = false
                 reloadAfterFilter()
             }
-            .zIndex(4)
         }
+        addressLayer
+    }
+
+    @ViewBuilder
+    private var addressLayer: some View {
         if let address {
             L02MCAddressSheet(name: address.name, address: address.address, onClose: { self.address = nil }) { outcome in
                 session.say(outcome, lang)
             }
-            .zIndex(5)
         }
         if askLocation {
             L02ConfirmCard(
@@ -508,8 +522,6 @@ struct L02SearchMap: View {
                 },
                 onCancel: { askLocation = false }
             )
-            .transition(.opacity)
-            .zIndex(6)
         }
     }
 
