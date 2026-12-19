@@ -88,7 +88,6 @@ final class L13Session: ObservableObject {
         orders = resolved == nil ? L13Fixtures.orders : []
     }
     @Published var sheetStack: [L13Presented] = []
-    @Published var sheetDrag: CGFloat = 0
     @Published var holdMenu: [L13HoldAction]?
     @Published var dialog: L13Dialog?
     @Published var settleTick = 0
@@ -103,7 +102,6 @@ final class L13Session: ObservableObject {
                 pulse(.light)
             } else if !sheetStack.isEmpty {
                 sheetStack.removeLast()
-                sheetDrag = 0
             }
         }
     }
