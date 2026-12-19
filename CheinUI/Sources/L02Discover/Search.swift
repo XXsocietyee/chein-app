@@ -574,6 +574,7 @@ struct L02SearchResults: View {
                 .submitLabel(.search)
                 .onSubmit { submit() }
                 .accessibilityLabel(Text(L02Copy.search.l02(lang)))
+                .accessibilityIdentifier("search.query")
             Button {
                 queryField.wrappedValue = ""
                 focused = true
@@ -632,6 +633,8 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.cardGap / 4)
+            // Leaves at once so the result or empty state never fades in over the skeletons.
+            .transition(.identity)
         } else if live == "error" {
             L02SRStateBox(
                 symbol: "exclamationmark.triangle",
