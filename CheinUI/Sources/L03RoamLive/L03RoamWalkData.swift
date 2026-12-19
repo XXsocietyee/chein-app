@@ -194,6 +194,28 @@ public protocol L03RoamWalkData: AnyObject {
     func setPresence(visible: Bool) async -> Bool?
 }
 
+/// What the walk map draws behind the HUD. Coordinates are the walk's own (the server datum, GCJ-02), unchanged.
+public struct L03WalkMapScene: Equatable, Sendable {
+    public var track: [L03WalkPoint]
+    public var fix: L03WalkPoint?
+    public var places: [L03WalkPlace]
+
+    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace]) {
+        self.track = track
+        self.fix = fix
+        self.places = places
+    }
+}
+
+/// The app's real map for `roam-session` (the 漫游 tab's dark flat MapKit map: route line, this walk's fog,
+/// place pins, the user's location). CheinUI never imports MapKit; without a registered surface (previews,
+/// CheinHost, tests) the walk keeps the `L03Map` art canvas.
+@MainActor
+public protocol L03RoamMapSurface: AnyObject {
+    /// `onPlace` gets the tapped place's `L03WalkPlace.id`.
+    func walkMap(_ scene: L03WalkMapScene, onPlace: @escaping @MainActor (String) -> Void) -> AnyView
+}
+
 /// Rollback switch for the walk port: `true` sends `roam-session` back to the app's old walk recorder screen
 /// even when `L03RoamWalkData` is registered. Kept until the native walk is accepted on device.
 public enum L03WalkSwitch {
@@ -202,6 +224,7 @@ public enum L03WalkSwitch {
 
 enum L03WalkWire {
     @MainActor static var data: L03RoamWalkData? { CheinData.resolve(L03RoamWalkData.self) }
+    @MainActor static var map: L03RoamMapSurface? { CheinData.resolve(L03RoamMapSurface.self) }
     /// The native walk renders when a live walk is registered and the rollback switch is off.
     @MainActor static var native: Bool { data != nil && !L03WalkSwitch.useAppRecorder }
 }
