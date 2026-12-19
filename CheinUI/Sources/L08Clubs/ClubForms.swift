@@ -375,43 +375,6 @@ private struct L08TitledSheet<Content: View>: View {
     }
 }
 
-struct L08PopMenu<Content: View>: View {
-    var presented: Bool
-    var onDismiss: () -> Void
-    @ViewBuilder var content: () -> Content
-    @State private var shown = false
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.settingsGround.opacity(shown ? 0.45 : 0)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { dismiss() }
-            content()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(CheinSpace.side)
-                .scaleEffect(shown ? 1 : 0.6, anchor: .bottom)
-                .opacity(shown ? 1 : 0)
-                .offset(y: shown ? 0 : CheinSpace.rowHeight * 4)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(shown || presented)
-        .animation(CheinMotion.pop, value: shown)
-        .onAppear { if presented { withAnimation(CheinMotion.pop) { shown = true } } }
-        .onChange(of: presented) { _, show in
-            withAnimation(CheinMotion.pop) { shown = show }
-        }
-    }
-
-    private func dismiss() {
-        withAnimation(CheinMotion.pop) { shown = false }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(360))
-            onDismiss()
-        }
-    }
-}
 
 /// Every L08 page is already wrapped in `L08SwipeBack` (Chrome.swift), which owns the interactive edge swipe.
 /// A second edge gesture here recognised alongside it, so one swipe popped two pages. Kept as a no-op so existing

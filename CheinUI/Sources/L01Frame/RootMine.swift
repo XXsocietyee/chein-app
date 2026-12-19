@@ -147,179 +147,69 @@ struct L01PressHold<Content: View>: View {
 
 struct L01DeckHost: View {
     @ObservedObject var deck: L01Deck
-    @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.cheinLang) private var lang
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-
-    private var open: Bool { deck.menu != nil || deck.ask != nil || !deck.cards.isEmpty }
 
     var body: some View {
-        GeometryReader { geo in
-            let travel = geo.size.height
-            ZStack {
-                if open {
-                    CheinColor.ground
-                        .opacity(0.72 * max(0, 1 - Double(drag) / Double(max(travel * 0.5, 1))))
-                        .ignoresSafeArea()
-                        .onTapGesture { close() }
-                        .animation(reduce ? nil : CheinMotion.sheet, value: drag)
-                }
-                ForEach(Array(deck.cards.enumerated()), id: \.element.id) { index, card in
-                    let top = index == deck.cards.count - 1
-                    sheet(card, top: top, travel: travel)
-                        .scaleEffect(!top && !card.pop ? 0.92 : 1)
-                        .offset(y: !top && !card.pop ? -CheinSpace.side : 0)
-                        .zIndex(Double(index))
-                }
-                if let menu = deck.menu {
-                    menuCard(menu)
-                        .transition(.scale(scale: 0.6))
-                        .zIndex(40)
-                }
-                if let ask = deck.ask {
-                    askCard(ask)
-                        .transition(.scale(scale: 0.6))
-                        .zIndex(50)
-                }
+        ZStack {
+            L01DeckLevel(deck: deck, depth: 0)
+            if let menu = deck.menu {
+                CheinActionsHost(
+                    menu.title?.text(lang),
+                    message: menu.message?.text(lang),
+                    actions: menu.items.map { item in
+                        CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
+                            deck.menu = nil
+                            item.action()
+                        }
+                    },
+                    cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                    onClose: { deck.menu = nil }
+                )
+                .id(menu.id)
             }
-            .animation(reduce ? nil : CheinMotion.sheet, value: deck.cards.map(\.id))
-            .animation(reduce ? nil : CheinMotion.pop, value: deck.menu?.id)
-            .animation(reduce ? nil : CheinMotion.pop, value: deck.ask?.id)
-            .animation(reduce ? nil : CheinMotion.glass, value: open)
+            if let ask = deck.ask {
+                CheinAlertHost(
+                    ask.title.text(lang),
+                    message: ask.message.text(lang),
+                    actions: [CheinPopupAction(ask.confirm.text(lang), role: ask.destructive ? .destructive : .standard) {
+                        deck.ask = nil
+                        ask.action()
+                    }],
+                    cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                    onClose: { deck.ask = nil }
+                )
+                .id(ask.id)
+            }
         }
         .environment(\.l01Dismiss, { deck.closeTop() })
-        .allowsHitTesting(open)
     }
+}
 
-    private func sheet(_ card: L01Deck.Card, top: Bool, travel: CGFloat) -> some View {
-        Group {
-            if card.pop {
-                ViewThatFits(in: .vertical) {
-                    card.body.fixedSize(horizontal: false, vertical: true)
-                        .padding(CheinSpace.side)
-                        .overlay(alignment: .topTrailing) {
-                            CheinGlassClose { close() }.padding(CheinRadius.s)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+/// One deck card as a native sheet (C for a pop card, D otherwise), presenting the next card from inside it.
+private struct L01DeckLevel: View {
+    @ObservedObject var deck: L01Deck
+    let depth: Int
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        if depth < deck.cards.count {
+            let card = deck.cards[depth]
+            CheinSheetHost(kind: card.pop ? .medium : .tall, onClose: { if depth == deck.cards.count - 1 { deck.cards.removeLast() } }) {
+                ScrollView {
+                    card.body
                         .padding(.horizontal, CheinSpace.side)
-                        // The centered popup fits within 82% of the viewport (proto.css).
-                        .padding(.vertical, travel * 0.09)
-                    panel(card, top: top, travel: travel)
+                        .padding(.top, CheinHit.minimum + CheinSpace.side)
+                        .padding(.bottom, CheinSpace.side)
                 }
-            } else {
-                panel(card, top: top, travel: travel)
+                .overlay(alignment: .topTrailing) {
+                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { deck.closeTop() }
+                        .padding(CheinSpace.side)
+                }
+                .background(CheinColor.ground)
+                .environment(\.l01Dismiss, { deck.closeTop() })
+                .overlay { L01DeckLevel(deck: deck, depth: depth + 1) }
             }
+            .id(card.id)
         }
-        .accessibilityHidden(!top)
-        .accessibilityAction(.escape) { close() }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: card.pop ? .center : .bottom)
-        .offset(y: top ? max(0, drag) : 0)
-        .animation(dragging || reduce ? nil : CheinMotion.sheet, value: drag)
-        .transition(card.pop ? .scale(scale: 0.6) : .move(edge: .bottom))
-    }
-
-    private func panel(_ card: L01Deck.Card, top: Bool, travel: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: 40, height: 5)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .gesture(dragGesture(travel, enabled: top))
-                .accessibilityHidden(true)
-                .overlay(alignment: .leading) {
-                    if card.pop {
-                        CheinGlassClose { close() }.padding(.leading, CheinRadius.s)
-                    }
-                }
-            ScrollView {
-                card.body
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.side)
-            }
-            .overlay(alignment: .topLeading) {
-                if !card.pop {
-                    CheinGlassClose { close() }
-                        .padding(.leading, CheinRadius.s)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: travel, alignment: .top)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(card.pop ? 0 : CheinRadius.xs)
-    }
-
-    private func dragGesture(_ travel: CGFloat, enabled: Bool) -> some Gesture {
-        DragGesture()
-            .onChanged { value in
-                guard enabled else { return }
-                dragging = true
-                drag = max(0, value.translation.height)
-            }
-            .onEnded { value in
-                guard enabled else { return }
-                dragging = false
-                if value.translation.height > travel * 0.5 {
-                    withAnimation(reduce ? nil : CheinMotion.sheet) { drag = travel }
-                    deck.closeTop()
-                    drag = 0
-                } else {
-                    withAnimation(reduce ? nil : CheinMotion.sheet) { drag = 0 }
-                }
-            }
-    }
-
-    private func close() {
-        drag = 0
-        withAnimation(reduce ? nil : CheinMotion.sheet) { deck.closeTop() }
-    }
-
-    private func menuCard(_ menu: L01Menu) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Capsule().fill(CheinColor.textTertiary).frame(width: CheinSpace.cta, height: CheinRadius.xs).frame(maxWidth: .infinity)
-            if let title = menu.title {
-                L01Text(title).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-            }
-            if let message = menu.message {
-                L01Text(message).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(menu.items) { item in
-                Button {
-                    deck.menu = nil
-                    item.action()
-                } label: {
-                    L01Text(item.title)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.secondaryFill, in: Capsule())
-                }
-                .buttonStyle(L01RootMinePressStyle())
-            }
-            L01Button(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary, haptic: .light) { close() }
-        }
-        .padding(CheinSpace.side)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-    }
-
-    private func askCard(_ ask: L01Ask) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L01Text(ask.title).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
-            L01Text(ask.message).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-            L01Button(title: ask.confirm, haptic: ask.destructive ? .warning : .success) {
-                deck.ask = nil
-                ask.action()
-            }
-            L01Button(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary, haptic: .light) { close() }
-        }
-        .padding(CheinSpace.side)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 }
