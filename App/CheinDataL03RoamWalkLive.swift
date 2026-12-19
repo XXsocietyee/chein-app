@@ -1,6 +1,9 @@
 import Foundation
 import CoreLocation
+import SwiftUI
+import MapKit
 import CheinRoute
+import CheinDesign
 import L03RoamLive
 #if canImport(QuestifyCore)
 import QuestifyCore
@@ -293,5 +296,85 @@ import QuestifyCore
             let upload: @MainActor (RoamSettledSessionArchive) async -> Void = RoamFinishedRecordsUpload.install(on: session)
             Task { await upload(bundle) }
         }
+    }
+}
+
+// MARK: roam-session map
+
+/// The walk's real map, as the 漫游 tab draws it (`CityMapLayer`): MapKit standard, flat, muted, no POIs, dark.
+/// Track, places and fog cells are GCJ-02 and are drawn unchanged, like CityKit and the old walk screen do.
+extension L03RoamWalkLive: L03RoamMapSurface {
+    func walkMap(_ scene: L03WalkMapScene, onPlace: @escaping @MainActor (String) -> Void) -> AnyView {
+        let record: RoamLiveRecord? = controller?.record
+        let fog: FogPresentation? = RoamLiveFogProjection.make(record: record, owner: record?.clientSessionKey).map { FogPresentation($0) }
+        return AnyView(L03WalkRealMap(scene: scene, fog: fog, onPlace: onPlace))
+    }
+}
+
+private struct L03WalkRealMap: View {
+    let scene: L03WalkMapScene
+    let fog: FogPresentation?
+    let onPlace: @MainActor (String) -> Void
+    @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
+    @State private var selection: String?
+    @State private var cameraRevision = 0
+
+    var body: some View {
+        GeometryReader { geometry in
+            MapReader { proxy in
+                Map(position: $position, selection: $selection) {
+                    UserAnnotation()
+                    if scene.track.count > 1 {
+                        MapPolyline(coordinates: scene.track.map(Self.coordinate))
+                            .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    }
+                    ForEach(scene.places.filter { $0.point != nil }) { place in
+                        if let point = place.point {
+                            Annotation(place.name, coordinate: Self.coordinate(point), anchor: .center) {
+                                L03WalkRealPin(place: place)
+                            }
+                            .annotationTitles(.hidden)
+                            .tag(place.id)
+                        }
+                    }
+                }
+                .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+                .mapControls { MapCompass() }
+                .onMapCameraChange(frequency: .continuous) { _ in cameraRevision &+= 1 }
+                .overlay {
+                    if let fog {
+                        FogMapOverlay(fog: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .onChange(of: selection) { _, id in
+                    guard let id else { return }
+                    selection = nil
+                    onPlace(id)
+                }
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .accessibilityIdentifier("roam.session.map")
+    }
+
+    private static func coordinate(_ point: L03WalkPoint) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+    }
+}
+
+/// Same tints as the `L03Map` sample's place dots: checked in, shop, place.
+private struct L03WalkRealPin: View {
+    let place: L03WalkPlace
+
+    var body: some View {
+        let tint: Color = place.confirmed ? CheinColor.success : (place.isShop ? CheinColor.warning : CheinColor.primaryFill)
+        Circle()
+            .fill(tint)
+            .frame(width: 14, height: 14)
+            .overlay(Circle().stroke(CheinColor.surface, lineWidth: 2))
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .contentShape(Rectangle())
     }
 }

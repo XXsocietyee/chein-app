@@ -277,6 +277,9 @@ import QuestifyCore
     static func register(_ session: AppSession) {
         CheinData.register(L03RoamLiveData.self, L03RoamLiveLive(session: session))
         // roam-session: the native walk on the session's RoamLiveSessionController (CheinDataL03RoamWalkLive.swift).
-        CheinData.register(L03RoamWalkData.self, L03RoamWalkLive(session: session))
+        let walk = L03RoamWalkLive(session: session)
+        CheinData.register(L03RoamWalkData.self, walk)
+        // roam-session map: the 漫游 tab's MapKit map, fed by the same recorder (fog = this walk's tiles).
+        CheinData.register(L03RoamMapSurface.self, walk)
     }
 }
