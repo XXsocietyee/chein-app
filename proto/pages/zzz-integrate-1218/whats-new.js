@@ -33,10 +33,16 @@
     'ar-reveal': ['Player AR reveal: on the ground / on a picture, falls back to an overlay; replaces the playkit scan overlay', '/pages/playkit cy-scan-ar (ar-gate)', 'Scan → 显形 AR'],
     'club-live-board': ['Director / leader view of every team and member: status (not started / on the way / at a stop / finished), current stop, positions on the dark route map, answers per stop and per member; locations only while the session runs, with consent', 'club-director team progress (mini-program topic-detail director teamView; no member answer list there)', 'club-director live tools 队伍与答题; team progress sheet'],
     'popup-rules': ['Spec page for the six pop-up types (HIG) and tall-sheet state variants; prototype reference only', 'prototype only (spec page)', 'review list'],
+    'design-direction': ['Initiative A: three visual directions (A Cinnabar passport, B Lit city, C City board), each on the same six screens in light and dark inside one iOS 26 system frame; recommends A with B\'s lit fog as the map layer', 'prototype only (direction review page)', 'review list · 12-18 index'],
   };
 
   // Open owner questions, copied from each lane report (handoff/*-REPORT.md, "Open questions for the owner")
   const Q = {
+    dd: [
+      'Pick a direction: A 朱印 (recommended), B 灯火 or C 棋盘. The native build starts tokens and the four moments from the one you pick.',
+      'Display face for A: bundle Noto Serif SC / Source Han Serif Black (OFL, about 45 glyphs used for moments in the prototype; a full GB2312 subset is about 4 MB), or only use it in pre-rendered art (seals, share images)?',
+      'Primary button: white in dark is confirmed; in light the prototype uses label black. Confirm, or should light use the direction accent?',
+    ],
     passport: [
       'US city content: the sets and recaps use Shanghai data in both regions, and only the platform rules switch. Should ?region=us show a US city set (for example a New York winter set)?',
       'Footprint sharing default: the prototype defaults it to on so the diary has content. Given PIPL and the consent rule, the lane recommends opt-in (off until the member turns it on). Please confirm.',

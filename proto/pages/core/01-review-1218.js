@@ -179,4 +179,10 @@
     r.status = 'pending'; r.date = '12-19';
     r.note = (r.note ? r.note + '。' : '') + R7[id];
   });
+  // 12-19 initiative A · design direction (handoff/INITIATIVES-1219.md § A, spec handoff/DESIGN-DIRECTION-1219.md)
+  P.reviewBets.dd = { zh: '设计方向 · 三选一', en: 'Design direction · pick one', lane: 'proto/integrated-1218', report: 'handoff/DESIGN-DIRECTION-1219.md' };
+  if (P.reviewBetOrder.indexOf('dd') < 0) P.reviewBetOrder.push('dd');
+  R['design-direction'] = Object.assign(R['design-direction'] || {}, { bet: 'dd', kind: 'new', status: 'pending', date: '12-19',
+    note: '12-19 设计方向：A 朱印 / B 灯火 / C 棋盘，各 6 屏（首页、主题详情、游玩 HUD、护照、队伍状态、设置）浅色 + 深色；推荐 A，HUD 和漫游地图借 B 的点亮迷雾',
+    why: '负责人 12-19 计划 A：一句话主张、标志元素、字体 / 颜色 / 动效体系；三个方向在同一套 iOS 26 系统框架里只换内容', ext: '仅原型（方向评审页）', entry: '审核列表 · 12-18 新增索引' });
 })(window.Proto);
