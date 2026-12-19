@@ -42,6 +42,10 @@ L17Topics/Catalog.swift navigation was not touched. Compile ran only through `ch
 | L18Publish/PublishActivityScreen.swift:1707-1720 | Sample category, game and collaborator lists before the read; live games used sample game covers | Empty when live; neutral cover |
 | L18Publish/TopicMerchantScreen.swift:56, TopicMerchantApplyScreen.swift:94 | Sample topic, chapter and node for a frame before the merchant gate | Start in `loading` when live |
 | L20Play/Poi.swift:238,349,450 | Before the place loads: sample 步高里 photo task and quiz (continuable to a medal), sample medal caption | Skeleton when live; caption non-live only (crit-play file, minimal) |
+| L17Topics/Topics.swift:385,965 (QA-020) | 游玩记录 · 2 次 / 第 12 名 row and its history link, still shown under a provider when the page state was not normal/route | Hidden whenever a provider is registered (`L17Live.isLive`) |
+| L08Clubs/ClubDetail.swift:2939-3040 (QA-037) | Club share poster: 26 成员 / 4 活动 / 3 路线, CY-BUND code, 新人首单立减 10 元 promo, fake 保存到相册 | Wired: `club.members`, live event count. Hidden: routes stat, QR/code/promo block, fake save |
+| L15Account/SettingsScreen.swift:46 (QA-038) | 设置 → AI 对话记录 opened three sample conversations (AI is off in v1) | Entry hidden when live |
+| L15Account/DeregisterScreen.swift:567 (QA) | Deletion form ticked 余额已结清 / 无进行中订单 / 无商家俱乐部身份 for everyone | Live: one line, 暂未发现阻止注销的事项 (backed by `.form`); the real blockers already come from `.blocked` |
 
 Lanes with no change needed: L03RoamLive, L04Passport, L07Discord (hosted: `unavailableTitle`), L09ClubOffice, L10Teams, L11Checkout (hosted: `L11UnavailableCheckout`), CheinDesign (only previews and generic UI copy).
 
@@ -58,6 +62,9 @@ These are owned by another lane or need a contract field.
   - These are open item 11 in RELEASE_SAMPLE_AUDIT.md.
 - **Share sheet and result screens (crit-result):**
   - L17's fake share toasts and the L11Checkout/Chrome.swift share targets.
+- **L10Teams team share poster (crit-sample: team create):**
+  - `Support.swift` ~1745 still shows the TEAM-7K3Q-9M code and the 新人首单立减 10 元 line.
+  - It is the same poster pattern as QA-037, but this file was left to its owner.
 - **Report/block (crit-safety):**
   - L16 report detail still builds `L16Library.report(id:)` for a frame before its read. Only the list fallback was touched here.
 - **L18Publish:**
