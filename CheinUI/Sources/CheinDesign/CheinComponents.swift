@@ -102,12 +102,16 @@ public struct CheinBackButton: View {
             action()
         }) {
             Image(systemName: "chevron.left")
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .font(.chein(.body, weight: .semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
         .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
         .accessibilityIdentifier("nav.back")
         .cheinHaptic(.selection, trigger: taps)

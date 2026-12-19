@@ -72,9 +72,11 @@ struct UsageConsentGateView: View {
             NavigationStack {
                 SettingsLegalDocumentView(type: sheet.type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("action.close") { document = nil }
-                                .accessibilityIdentifier("usageConsent.legal.close")
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { document = nil } label: {
+                                Image(systemName: "xmark").accessibilityLabel(Text("action.close"))
+                            }
+                            .accessibilityIdentifier("usageConsent.legal.close")
                         }
                     }
             }
@@ -229,7 +231,7 @@ private struct UsageConsentLaunchGate: ViewModifier {
                 })
                 }
                 .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .presentationDragIndicator(.hidden)
             }
     }
 }
@@ -263,7 +265,7 @@ struct UsageConsentSignInRequirement: View {
             }, onDecline: { policy.decline(); granted = false; presented = false })
             }
             .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .presentationDragIndicator(.hidden)
         }
     }
 }

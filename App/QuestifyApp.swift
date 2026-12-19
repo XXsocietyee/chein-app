@@ -413,6 +413,9 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
                          AnyView(NativeSessionDestination(session: session, path: path).id(path == "scan-entry" ? nil : session.sessionRevision))
                      },
                      login: { AnyView(NativeLoginHost(session: session)) })
+            .environment(\.cheinSetLang) { lang in
+                UserDefaults.standard.set((lang == .en ? AppLanguage.english : AppLanguage.simplifiedChinese).rawValue, forKey: AppLanguage.storageKey)
+            }
             .modifier(NativeSessionServices(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             .task { await session.bootstrap() }

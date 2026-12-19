@@ -169,6 +169,8 @@ struct L17TopicDetail: View {
     @State private var flip: L17TdFlipRequest?
     @State private var frameBox = L17TdFrameBox()
     @State private var solidNav = false
+    /// Any scroll at all: the bar gets its material so pills and titles never slide bare under the back button.
+    @State private var edgeNav = false
     @State private var showsPoster = false
     @State private var favTaps = 0
     @State private var didJump = false
@@ -326,7 +328,7 @@ struct L17TopicDetail: View {
 
     // MARK: nav
 
-    private func nav(solid: Bool, menu: Bool) -> some View {
+    private func nav(solid: Bool, menu: Bool, edge: Bool = false) -> some View {
         let titled = state == "route" || solid
         return HStack(spacing: 0) {
             L17BackButton()
@@ -356,11 +358,11 @@ struct L17TopicDetail: View {
         .background {
             Rectangle()
                 .fill(.ultraThinMaterial)
-                .opacity(solid ? 1 : 0)
+                .opacity(solid || edge ? 1 : 0)
                 .ignoresSafeArea(edges: .top)
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: titled)
-        .animation(reduceMotion ? nil : CheinMotion.glass, value: solid)
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: solid || edge)
     }
 
     private func openMore() {
@@ -512,10 +514,12 @@ struct L17TopicDetail: View {
                 .onPreferenceChange(L17TdScrollKey.self) { y in
                     let next = -y > viewport - CheinHit.minimum + CheinSpace.rowHeight * 5
                     if next != solidNav { solidNav = next }
+                    let edge = -y > CheinHit.minimum
+                    if edge != edgeNav { edgeNav = edge }
                 }
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    nav(solid: solidNav, menu: true)
+                    nav(solid: solidNav, menu: true, edge: edgeNav)
                         .padding(.top, inset)
                 }
             }
@@ -2924,7 +2928,7 @@ struct L17TopicTickets: View {
         return VStack(alignment: .leading, spacing: 0) {
             Button(action: { open = index }) {
                 VStack(alignment: .leading, spacing: 0) {
-                    if on {
+                    if on && provider == nil {
                         Text(String(format: "No.%03d", index + 1))
                             .font(.chein(.caption, weight: .semibold))
                             .fontDesign(.monospaced)
@@ -2953,7 +2957,7 @@ struct L17TopicTickets: View {
                 .frame(height: on && !largeText ? headerOpen : nil)
                 .frame(maxWidth: .infinity, minHeight: closedHeight, alignment: .bottomLeading)
                 .background {
-                    L17TdArt(symbol: topic.symbol, picture: topic.cover)
+                    L17TdArt(symbol: topic.symbol, picture: topic.cover, showsSymbol: on)
                     LinearGradient(colors: [CheinColor.ground.opacity(0.15), CheinColor.ground.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                 }
                 .clipped()
@@ -3020,7 +3024,9 @@ struct L17TopicTickets: View {
             let stub = largeText ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
             stub {
                 VStack(alignment: .leading, spacing: 2) {
-                    L17Text(L17Copy("● \(topic.sold) 人已报名", "● \(topic.sold) signed up"), style: .caption, weight: .semibold, color: CheinColor.success)
+                    if topic.sold > 0 {
+                        L17Text(L17Copy("● \(topic.sold) 人已报名", "● \(topic.sold) signed up"), style: .caption, weight: .semibold, color: CheinColor.success)
+                    }
                     L17Text(L17Copy("一条步行路线 · \(topic.city.zh)", "A walking route · \(topic.city.en)"), style: .caption, color: CheinColor.textTertiary)
                 }
                 if !largeText { Spacer(minLength: L17Metric.tight) }

@@ -1,9 +1,9 @@
 import SwiftUI
 
+/// Only shown inside the native entry sheet, whose toolbar × is the one close control.
 @MainActor struct NativeRouteErrorView: View {
     let failure: NativeRouteFailure
     let goHome: () -> Void
-    @Environment(\.dismiss) private var dismiss
     var body: some View {
         ContentUnavailableView {
             Label("nativeNav.error.title", systemImage: "questionmark.folder")
@@ -18,9 +18,6 @@ import SwiftUI
             Button("homeFeed.title", action: goHome)
                 .buttonStyle(.cy(.primary, fullWidth: false)).controlSize(.large)
                 .accessibilityIdentifier("nativeNav.error.home")
-            Button("nativeNav.close") { dismiss() }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("nativeNav.error.close")
         }.navigationTitle("nativeNav.error.title").navigationBarTitleDisplayMode(.inline)
             .accessibilityElement(children: .contain).accessibilityIdentifier("nativeNav.error")
     }

@@ -9,6 +9,7 @@ import AppKit
 
 struct SettingsScreen: View {
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinSetLang) private var setLang
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var deck = LaneDeck()
     let state: String
@@ -251,10 +252,12 @@ struct SettingsScreen: View {
         deck.menu(C("选择语言", "Choose language"), [
             LaneItem(title: C("简体中文", "简体中文")) {
                 withAnimation(CheinMotion.glass) { hub.lang = .zh }
+                setLang?(.zh)
                 hub.say(C("已切换为简体中文", "已切换为简体中文"))
             },
             LaneItem(title: C("English", "English")) {
                 withAnimation(CheinMotion.glass) { hub.lang = .en }
+                setLang?(.en)
                 hub.say(C("Language set to English", "Language set to English"))
             }
         ])

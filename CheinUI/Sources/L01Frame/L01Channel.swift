@@ -405,7 +405,7 @@ struct ChannelRoot: View {
                         }
                         HStack(spacing: 6) {
                             Circle().fill(CheinColor.success).frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                            L01Text(CheinCopy(zh: "\(server.online) 在线 · \(server.members) 位成员", en: "\(server.online) online · \(server.members) members"))
+                            L01Text(CheinCopy(zh: "\(server.online) 在线 · \(server.members) 位成员", en: "\(server.online) online · \(server.members) \(server.members == 1 ? "member" : "members")"))
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textSecondary)
                         }

@@ -8,7 +8,6 @@ enum L08DetailSheet: Identifiable {
     case welcomeNote
     case applyJoin
     case welcome
-    case quit
     case postMenu(String)
     case history
     case editPost(String)
@@ -37,7 +36,6 @@ enum L08DetailSheet: Identifiable {
         case .welcomeNote: return "welcomeNote"
         case .applyJoin: return "applyJoin"
         case .welcome: return "welcome"
-        case .quit: return "quit"
         case .postMenu(let id): return "post-\(id)"
         case .history: return "history"
         case .editPost(let id): return "edit-\(id)"
@@ -59,6 +57,12 @@ enum L08DetailSheet: Identifiable {
         case .photoMore: return "photoMore"
         case .directorPick: return "directorPick"
         }
+    }
+
+    /// Short info sheets (rule C) size to their content instead of the 92 % tall frame.
+    var fitsContent: Bool {
+        if case .welcome = self { return true }
+        return false
     }
 
     var isMenu: Bool {
@@ -319,6 +323,7 @@ struct ClubDetailPage: View {
                 L08MotionCover(
                     items: sheetPile,
                     menu: { $0.isMenu },
+                    fits: { $0.fitsContent },
                     requestClose: sheetClose,
                     requestPop: sheetPop,
                     pop: { closeAll in
@@ -643,7 +648,7 @@ struct ClubDetailPage: View {
                 L08Text(
                     copy: CheinCopy(
                         zh: "\(club.type.zh) · \(memberCount) 名成员",
-                        en: "\(club.type.en) · \(memberCount) members"
+                        en: "\(club.type.en) · \(memberCount) \(memberCount == 1 ? "member" : "members")"
                     ),
                     style: .footnote,
                     color: CheinColor.textSecondary
@@ -1471,7 +1476,14 @@ struct ClubDetailPage: View {
                                 Circle()
                                     .fill(CheinColor.secondaryFill)
                                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                Text("+\(max(club.members - 4, 0))")
+                                    .overlay {
+                                        if club.members <= 4 {
+                                            Image(systemName: "chevron.right")
+                                                .font(.chein(.body, weight: .semibold))
+                                                .foregroundStyle(CheinColor.textSecondary)
+                                        }
+                                    }
+                                Text(club.members > 4 ? "+\(club.members - 4)" : CheinCopy(zh: "全部", en: "All").text(lang))
                                     .font(.chein(.caption))
                                     .monospacedDigit()
                             }
@@ -1515,7 +1527,12 @@ struct ClubDetailPage: View {
                     .accessibilityLabel(Text(CheinCopy(zh: "切换榜单排序", en: "Change leaderboard sorting").text(lang)))
                 }
             }
-            if role.joined {
+            if role.joined && sortedBoard.isEmpty {
+                L08Text(copy: CheinCopy(zh: "本周还没有贡献记录", en: "No contributions this week yet"), style: .subhead, color: CheinColor.textTertiary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                    .padding(.vertical, CheinRadius.s)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            } else if role.joined {
                 VStack(spacing: 0) {
                     ForEach(sortedBoard) { row in
                         if row.gap {
@@ -1683,6 +1700,7 @@ struct ClubDetailPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.xs)
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
@@ -2311,7 +2329,6 @@ struct ClubDetailPage: View {
                 case .welcomeNote: welcomeNoteSheet
                 case .applyJoin: applySheet
                 case .welcome: welcomeSheet
-                case .quit: quitSheet
                 case .postMenu(let id):
                     if id == "club-more" { clubMoreSheet } else { postMenuSheet(id) }
                 case .history: historySheet
@@ -2328,8 +2345,8 @@ struct ClubDetailPage: View {
                 case .eventMenu(let id): eventMenuSheet(id)
                 case .createTheme: createThemeSheet
                 case .repost(let id): repostSheet(id)
-                case .holdPost(let id): L08DtMenuList(title: nil, items: postHoldItems(id), close: { sheet = nil })
-                case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil })
+                case .holdPost(let id): L08DtMenuList(title: nil, items: postHoldItems(id), close: { sheet = nil }, cancels: false)
+                case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil }, cancels: false)
                 case .posterShare: posterShareMenu
                 case .photoMore: photoMoreMenu
                 case .directorPick:
@@ -2345,6 +2362,10 @@ struct ClubDetailPage: View {
             menu
                 .fixedSize(horizontal: false, vertical: true)
                 .background(sheetFill(item), in: CheinRadius.continuous(CheinRadius.sheet))
+        } else if item.fitsContent {
+            menu
+                .fixedSize(horizontal: false, vertical: true)
+                .background(sheetFill(item))
         } else {
             ScrollView { menu }
                 .background(sheetFill(item))
@@ -2610,47 +2631,6 @@ struct ClubDetailPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private var quitSheet: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L08Text(copy: CheinCopy(zh: "退出「\(club.name.zh)」？", en: "Leave “\(club.name.en)”?"), style: .title3, weight: .bold)
-            L08Text(
-                copy: club.joinPolicy == 1
-                    ? CheinCopy(zh: "重新进来时，需要重新申请并等待主理人审核。", en: "When you come back in, you'll need to apply again and wait for the host to review.")
-                    : CheinCopy(zh: "重新进来时，点一下「加入」就能回来。", en: "When you come back in, tap Join and you're back."),
-                style: .subhead,
-                color: CheinColor.textSecondary
-            )
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                consequence(CheinCopy(zh: "你会被移出团群，看不到成员专属内容", en: "You'll be removed from the group and won't see member-only content"), symbol: "rectangle.portrait.and.arrow.right")
-                consequence(CheinCopy(zh: "会员专属活动的报名资格立即失效，已付款项不随退出自动退回", en: "Sign-up eligibility for member-only events ends immediately; amounts already paid aren't refunded automatically when you leave"), symbol: "ticket")
-                consequence(CheinCopy(zh: "此操作不可撤销，当前的成员身份与加入时间不会保留", en: "This can't be undone. Your current membership and join date won't be kept"), symbol: "exclamationmark.triangle")
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            L08DtBusyPill(title: CheinCopy(zh: "退出俱乐部", en: "Leave club").text(lang), destructive: true, busy: busyKey == "quit", haptic: .light) {
-                if let liveData, let live {
-                    guard busyKey == nil else { return }
-                    busyKey = "quit"
-                    Task { @MainActor in
-                        let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .leave, message: "")
-                        busyKey = nil
-                        if result == .done { leaveClub() } else { sayWrite(result) }
-                    }
-                } else {
-                    busy("quit", ms: 800) { leaveClub() }
-                }
-            }
-            CheinButton(CheinCopy(zh: "只关掉群聊提醒", en: "Mute group chat alerts only").text(lang), kind: .secondary) {
-                sheet = nil
-                session.say(CheinCopy(zh: "已关闭群聊提醒", en: "Group chat reminders turned off"))
-            }
-            L08Text(copy: CheinCopy(zh: "留在俱乐部，但不再收到群消息推送", en: "Stay in the club but stop receiving group message notifications"), style: .caption, color: CheinColor.textTertiary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
     private func leaveClub() {
         sheet = nil
         let review = club.joinPolicy == 1
@@ -2659,16 +2639,9 @@ struct ClubDetailPage: View {
             roleState = next
             tab = L08Role(state: next).defaultTab
         }
-        session.ask(L08Dialog(
-            title: CheinCopy(zh: "已退出俱乐部", en: "Left the club"),
-            message: review
-                ? CheinCopy(zh: "想回来的话，重新提交申请即可。", en: "To come back, submit a new request.")
-                : CheinCopy(zh: "想回来的话，在俱乐部页点「加入」。", en: "To come back, tap Join on the club page."),
-            confirmTitle: CheinCopy(zh: "知道了", en: "Got it"),
-            cancelTitle: nil,
-            destructive: false,
-            onConfirm: {}
-        ))
+        session.say(review
+            ? CheinCopy(zh: "已退出俱乐部，重新申请即可回来", en: "Left the club. Apply again to come back")
+            : CheinCopy(zh: "已退出俱乐部，点「加入」即可回来", en: "Left the club. Tap Join to come back"))
     }
 
     /// zz-club3 ⋯ next to share: 进入频道 / 生成俱乐部海报 / 举报 / 退出俱乐部 (destructive).
@@ -2676,6 +2649,7 @@ struct ClubDetailPage: View {
         L08DtMenuList(
             title: club.name,
             items: [
+                L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askQuit() },
                 L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { go("channel", params: ["from": "club", "sel": L08DtLane.channel(for: club.id)]) },
                 L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
                     posterStyle = 0
@@ -2687,11 +2661,42 @@ struct ClubDetailPage: View {
                     } else {
                         go("report", params: ["kind": "club", "id": club.id])
                     }
-                },
-                L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true, closes: false) { sheet = .quit }
+                }
             ],
             close: { sheet = nil }
         )
+    }
+
+    /// Owner pop-up rule A: leaving is an irreversible destructive confirm, so it is a centred alert, not a sheet on the ⋯ sheet.
+    private func askQuit() {
+        let rejoin = club.joinPolicy == 1
+            ? CheinCopy(zh: "重新进来时需要重新申请并等待审核。", en: "To come back you'll need to apply again and wait for review.")
+            : CheinCopy(zh: "重新进来时，点一下「加入」就能回来。", en: "When you come back in, tap Join and you're back.")
+        session.ask(L08Dialog(
+            title: CheinCopy(zh: "退出「\(club.name.zh)」？", en: "Leave “\(club.name.en)”?"),
+            message: CheinCopy(
+                zh: "会员专属活动的报名资格立即失效，已付款项不随退出自动退回。\(rejoin.zh)",
+                en: "Sign-up eligibility for member-only events ends immediately; amounts already paid aren't refunded automatically. \(rejoin.en)"
+            ),
+            confirmTitle: CheinCopy(zh: "退出俱乐部", en: "Leave club"),
+            cancelTitle: L08Strings.cancel,
+            destructive: true,
+            onConfirm: { quit() }
+        ))
+    }
+
+    private func quit() {
+        if let liveData, let live {
+            guard busyKey == nil else { return }
+            busyKey = "quit"
+            Task { @MainActor in
+                let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .leave, message: "")
+                busyKey = nil
+                if result == .done { leaveClub() } else { sayWrite(result) }
+            }
+        } else {
+            busy("quit", ms: 800) { leaveClub() }
+        }
     }
 
     /// zz-fix: a club post's ⋯ holds its moderation actions (编辑 / 置顶 / 历史 / 删除 / 举报).
@@ -2970,7 +2975,7 @@ struct ClubDetailPage: View {
                 }
                 L08Text(copy: club.name, style: .title2, weight: .bold, color: ink)
                 L08Text(
-                    copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员", en: "\(club.type.en) · \(club.members) members"),
+                    copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员", en: "\(club.type.en) · \(club.members) \(club.members == 1 ? "member" : "members")"),
                     style: .subhead,
                     color: ink
                 )
@@ -3362,16 +3367,6 @@ struct ClubDetailPage: View {
         .l08DtStagger(index, step: 0.06)
     }
 
-    private func consequence(_ copy: CheinCopy, symbol: String) -> some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
-            Image(systemName: symbol)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.titleToContent)
-            L08Text(copy: copy, style: .subhead)
-        }
-    }
-
     private func saveWelcome() {
         busy("welcome", ms: 700) {
             welcomeOverride = String(welcomeDraft.prefix(120))
@@ -3581,6 +3576,8 @@ fileprivate struct L08DtMenuList: View {
     let title: CheinCopy?
     let items: [L08DtMenuItem]
     let close: () -> Void
+    /// Rule B action sheets end in a grey 取消 row; long-press lift menus do not.
+    var cancels = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -3591,6 +3588,16 @@ fileprivate struct L08DtMenuList: View {
             }
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 L08DtMenuButton(item: item, index: index, close: close)
+            }
+            if cancels {
+                Divider().padding(.horizontal, CheinSpace.side)
+                Button(action: close) {
+                    L08Text(copy: L08Strings.cancel, style: .body, weight: .semibold, color: CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L08PressStyle())
+                .accessibilityIdentifier("club.menu.cancel")
             }
         }
     }

@@ -713,7 +713,7 @@ struct ClubMinePage: View {
                 L08Thumb(path: club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo, width: 64, height: 64, radius: CheinRadius.m)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {
                     L08Text(copy: club.name, style: .body, weight: .semibold)
-                    L08Text(copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员 · \(club.policy.zh)", en: "\(club.type.en) · \(club.members) members · \(club.policy.en)"), style: .footnote, color: CheinColor.textTertiary)
+                    L08Text(copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员 · \(club.policy.zh)", en: "\(club.type.en) · \(club.members) \(club.members == 1 ? "member" : "members") · \(club.policy.en)"), style: .footnote, color: CheinColor.textTertiary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if club.owner {

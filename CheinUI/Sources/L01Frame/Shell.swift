@@ -23,6 +23,7 @@ struct L01ShellBody: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l01Account) private var account
     @State private var dragY: CGFloat = 0
     @State private var sheetShown = false
     @State private var sheetHeight: CGFloat = 1
@@ -56,8 +57,14 @@ struct L01ShellBody: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
                     .padding(.bottom, session.hidesDock ? CheinSpace.side : CheinSpace.rowHeight * 2)
+                    .allowsHitTesting(false)
                     .accessibilityAddTraits(.isStaticText)
             }
+        }
+        .task(id: session.outcome?.zh) {
+            guard session.outcome != nil,
+                  (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
+            session.outcome = nil
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !session.hidesDock { dock }
@@ -398,6 +405,7 @@ struct L01ShellBody: View {
         } label: {
             Image(systemName: icon(for: session.rootID))
                 .font(.chein(.title3))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .background(.ultraThinMaterial, in: Circle())
@@ -427,14 +435,20 @@ struct L01ShellBody: View {
                     .font(.chein(.caption, weight: .semibold))
                 Text(title.text(lang))
                     .font(.chein(.caption, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(selected ? CheinColor.accent : CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 2)
             .background(CheinColor.ground.opacity(selected ? 0.55 : 0), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(L01PressStyle())
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
+        .accessibilityLabel(Text(title.text(lang)))
         .accessibilityIdentifier(id == "channel" ? "dock.channel" : "dock.publish")
     }
 
@@ -451,12 +465,14 @@ struct L01ShellBody: View {
                         .frame(width: CheinSpace.cta + 10, height: CheinSpace.cta + 10)  // `.capsule` height 62
                         .background(.ultraThinMaterial, in: Circle())
                         .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-                    Circle()
-                        .fill(presenceColor)
-                        .frame(width: CheinRadius.s, height: CheinRadius.s)
-                        .overlay(Circle().stroke(CheinColor.ground, lineWidth: 1.5))
-                        // Sits on the avatar's lower-right edge, inside the glass circle.
-                        .offset(x: -CheinRadius.s, y: -CheinRadius.s)
+                    if account != .signedOut {
+                        Circle()
+                            .fill(presenceColor)
+                            .frame(width: CheinRadius.s, height: CheinRadius.s)
+                            .overlay(Circle().stroke(CheinColor.ground, lineWidth: 1.5))
+                            // Sits on the avatar's lower-right edge, inside the glass circle.
+                            .offset(x: -CheinRadius.s, y: -CheinRadius.s)
+                    }
                 }
             }
             .buttonStyle(L01PressStyle(scale: 0.9))
@@ -1012,7 +1028,7 @@ struct ServerInfoSheet: View {
                 L01Text(server.blurb).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary)
                 HStack(spacing: CheinSpace.side) {
                     L01Text(server.id == "c1" ? CheinCopy(zh: "4 在线", en: "4 online") : CheinCopy(zh: "\(server.online) 在线", en: "\(server.online) online")).font(.chein(.footnote)).foregroundStyle(CheinColor.success)
-                    L01Text(server.id == "c1" ? CheinCopy(zh: "6 位成员", en: "6 members") : CheinCopy(zh: "\(server.members) 位成员", en: "\(server.members) members")).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+                    L01Text(server.id == "c1" ? CheinCopy(zh: "6 位成员", en: "6 members") : CheinCopy(zh: "\(server.members) 位成员", en: "\(server.members) \(server.members == 1 ? "member" : "members")")).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
                 }
                 if server.hasClub {
                     L01Button(title: CheinCopy(zh: "查看俱乐部主页", en: "View club page")) { session.open("club-detail") }

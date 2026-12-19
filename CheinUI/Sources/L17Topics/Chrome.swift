@@ -491,8 +491,14 @@ struct L17Host<Content: View>: View {
                 if session.dialog == nil, let notice = session.notice {
                     L17Toast(copy: notice)
                         .padding(L17Metric.inset)
+                        .allowsHitTesting(false)
                         .transition(.opacity)
                 }
+            }
+            .task(id: session.noticeTick) {
+                guard session.notice != nil,
+                      (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
+                withAnimation(reduceMotion ? nil : CheinMotion.glass) { session.notice = nil }
             }
             .onAppear { containerHeight = geo.size.height }
             .onChange(of: geo.size.height) { _, height in containerHeight = height }

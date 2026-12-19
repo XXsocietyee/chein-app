@@ -582,17 +582,25 @@ struct L13OrderDetailView: View {
             bar {
                 L13Pill(title: L13Copy.viewTickets.text(lang), symbol: "ticket") { session.go("ticket-wallet") }
             }
-        } else if status == .refunding || status == .refunded || status == .cancelled {
+        } else if offersSignUpAgain {
             bar { CheinButton(L13Copy.signUpAgain.text(lang), kind: .secondary) { session.go("activity-detail", params: ["id": "a1"]) } }
         }
+    }
+
+    /// Prototype only: a live order carries neither its activity id nor whether the session is still open,
+    /// so 再次报名 could only reopen the sample activity or a session that already ended.
+    private var offersSignUpAgain: Bool {
+        session.data == nil && (status == .refunding || status == .refunded || status == .cancelled)
     }
 
     private var hasFooter: Bool {
         switch status {
         case .pendingPayment:
             session.data == nil
-        case .completed, .notStarted, .inProgress, .refunding, .refunded, .cancelled:
+        case .completed, .notStarted, .inProgress:
             true
+        case .refunding, .refunded, .cancelled:
+            offersSignUpAgain
         default:
             false
         }

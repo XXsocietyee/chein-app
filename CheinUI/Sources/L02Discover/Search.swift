@@ -149,28 +149,11 @@ struct L02Search: View {
     }
 
     private var filterButton: some View {
-        Button {
+        L02SearchFilterButton {
             focused = false
             invalidateSearch()
             showFilter = true
-        } label: {
-            HStack(spacing: CheinSpace.cardGap / 4) {
-                Image(systemName: "line.3.horizontal.decrease")
-                    .font(.chein(.body, weight: .semibold))
-                Text(L02Copy.filter.l02(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .l02Wrap()
-            }
-            .foregroundStyle(CheinColor.textPrimary)
-            .padding(.horizontal, CheinRadius.s)
-            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay { Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5) }
         }
-        .buttonStyle(L02SearchPressStyle())
-        .l02Glass()
-        .accessibilityLabel(Text(L02Copy.filter.l02(lang)))
-        .accessibilityIdentifier("search.filter")
     }
 
     // MARK: history / keywords
@@ -459,6 +442,7 @@ struct L02SearchResults: View {
     @State private var done = 0
     @State private var flashed = ""
     @State private var shareOpen = false
+    @State private var showFilter = false
     @State private var searchToken = 0
     @State private var menuTaps = 0
 
@@ -538,6 +522,7 @@ struct L02SearchResults: View {
                 }
                 .zIndex(2)
             }
+            if showFilter { filterSheet }
         }
         .l02Screen()
         .cheinHaptic(.success, trigger: done)
@@ -551,7 +536,11 @@ struct L02SearchResults: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            searchBar
+            HStack(spacing: CheinSpace.cardGap / 2) {
+                searchBar
+                filterButton
+            }
+            .padding(.horizontal, CheinSpace.side)
             if showFilterChip {
                 L02SRFilterChip(text: L02SRMemo.label(session.filter, lang))
                     .padding(.horizontal, CheinSpace.side)
@@ -574,6 +563,7 @@ struct L02SearchResults: View {
                 .submitLabel(.search)
                 .onSubmit { submit() }
                 .accessibilityLabel(Text(L02Copy.search.l02(lang)))
+                .accessibilityIdentifier("search.query")
             Button {
                 queryField.wrappedValue = ""
                 focused = true
@@ -594,7 +584,28 @@ struct L02SearchResults: View {
         .padding(.leading, CheinRadius.s)
         .frame(minHeight: CheinHit.minimum + 4)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var filterButton: some View {
+        L02SearchFilterButton {
+            focused = false
+            showFilter = true
+        }
+    }
+
+    private var filterSheet: some View {
+        L02FilterSheet(map: false, onClose: { showFilter = false }) {
+            let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            showFilter = false
+            if isLive, word.isEmpty, session.liveCategoryID == nil {
+                session.say(L02Copy.needKeyword, lang)
+                return
+            }
+            if !word.isEmpty { session.keyword = word }
+            L02SRMemo.filterApplied = true
+            runSearch()
+        }
+        .zIndex(3)
     }
 
     /// `.home-search-rtabs`: sticky, blurred chip strip. Loading / error / empty show only 全部.
@@ -632,6 +643,7 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.cardGap / 4)
+            .transition(.identity)
         } else if live == "error" {
             L02SRStateBox(
                 symbol: "exclamationmark.triangle",
@@ -1675,6 +1687,33 @@ extension CheinCopy {
             return mapped
         }
         return text(lang)
+    }
+}
+
+/// The 筛选 glass pill beside the search field, on the search landing and on the results page.
+struct L02SearchFilterButton: View {
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: CheinSpace.cardGap / 4) {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.chein(.body, weight: .semibold))
+                Text(L02Copy.filter.l02(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .l02Wrap()
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.horizontal, CheinRadius.s)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay { Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5) }
+        }
+        .buttonStyle(L02SearchPressStyle())
+        .l02Glass()
+        .accessibilityLabel(Text(L02Copy.filter.l02(lang)))
+        .accessibilityIdentifier("search.filter")
     }
 }
 

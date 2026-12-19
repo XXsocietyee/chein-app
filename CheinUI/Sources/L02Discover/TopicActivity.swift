@@ -23,9 +23,10 @@ struct L02TopicList: View {
     private var current: String { liveState ?? state }
     private var source: [L02Topic] { liveTopics ?? L02Topics.all }
 
-    /// Live rows carry server categories: the chips are 全部 plus the first categories on screen.
+    /// Live rows carry server categories: the chips are 全部 plus the first categories on screen
+    /// (only 全部 until the first page lands, never the sample categories).
     private var chipList: [CheinCopy] {
-        guard let liveTopics else { return chips }
+        guard let liveTopics else { return L02Live.data == nil ? chips : [chips[0]] }
         var seen: [String] = []
         for topic in liveTopics where !topic.tag.zh.isEmpty && !seen.contains(topic.tag.zh) {
             seen.append(topic.tag.zh)
@@ -268,14 +269,16 @@ struct L02TopicList: View {
         ZStack(alignment: .topLeading) {
             CheinColor.secondaryFill
             L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
-            Text(topic.tag.text(lang))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
-                .padding(.horizontal, L02TALayout.chipX)
-                .padding(.vertical, L02TALayout.chipY)
-                .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
-                .padding(CheinRadius.s)
+            if !topic.tag.text(lang).trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(topic.tag.text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .padding(.horizontal, L02TALayout.chipX)
+                    .padding(.vertical, L02TALayout.chipY)
+                    .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+                    .padding(CheinRadius.s)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: L02TALayout.topicMedia, maxHeight: L02TALayout.topicMedia)
         .clipped()
@@ -318,15 +321,18 @@ struct L02TopicList: View {
         .padding(.bottom, L02TALayout.bodyX)
     }
 
+    @ViewBuilder
     private func topicMark(_ title: String) -> some View {
-        Text(title)
-            .font(.chein(.caption))
-            .foregroundStyle(L02TATone.ink2)
-            .lineLimit(1)
-            .frame(minHeight: 17)
-            .padding(.horizontal, CheinRadius.xs)
-            .padding(.vertical, L02TALayout.subTop)
-            .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
+        if !title.trimmingCharacters(in: .whitespaces).isEmpty {
+            Text(title)
+                .font(.chein(.caption))
+                .foregroundStyle(L02TATone.ink2)
+                .lineLimit(1)
+                .frame(minHeight: 17)
+                .padding(.horizontal, CheinRadius.xs)
+                .padding(.vertical, L02TALayout.subTop)
+                .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
+        }
     }
 }
 
@@ -985,6 +991,7 @@ fileprivate struct L02TAGlassButton: View {
         } label: {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background {
@@ -997,6 +1004,9 @@ fileprivate struct L02TAGlassButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
     }
