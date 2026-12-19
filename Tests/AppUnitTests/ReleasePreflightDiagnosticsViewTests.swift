@@ -88,12 +88,15 @@ import QuestifyCore
     }
 
     func testLegacyMiniProgramHostRejectionAndCrossMarketRealmMismatchDetection() {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let invalidCoordinates = ReleasePreflightAndUIReadinessContract.BuildCoordinates(
             codeSigningAllowed: true,
             bundleIdentifier: "com.chengyin.questify.cn",
             developmentTeam: "A1B2C3D4E5",
             rawMarket: "CN",
-            rawAPIBaseURL: "https://47.103.124.64/api",
+            rawAPIBaseURL: "https://203.0.113.77/api",
             rawSessionRealm: "us-prod-v1"
         )
         let unapprovedGates = ReleasePreflightAndUIReadinessContract.EndpointAllowlistGates(
@@ -118,7 +121,7 @@ import QuestifyCore
         XCTAssertTrue(
             ReleasePreflightDiagnosticsView.describeViolation(
                 .apiBaseURLViolation(.legacyMiniProgramHostRejected)
-            ).contains("47.103.124.64")
+            ).contains(ForbiddenProductionHost.redactedLabel)
         )
         XCTAssertTrue(
             ReleasePreflightDiagnosticsView.describeViolation(

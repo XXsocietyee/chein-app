@@ -417,6 +417,9 @@ final class UGGameplayTests: XCTestCase {
     }
 
     func testReaderRefusesProductionWritesAndAnAbsentGrant() async throws {
+        // Planted TEST-NET host stands in for the production DB host via the same digest path.
+        setenv(ForbiddenProductionHost.extraHostsEnvironmentKey, "203.0.113.77", 1)
+        defer { unsetenv(ForbiddenProductionHost.extraHostsEnvironmentKey) }
         let wire = Wire()
         let awaited = try await makeReader(wire, granted: []).help(runID: "9", nodeID: "3", token: "session-token", scope: try scope(), currentScope: { try? self.scope() }).phase
         XCTAssertEqual(awaited, nil)
@@ -448,7 +451,7 @@ final class UGGameplayTests: XCTestCase {
         }
         XCTAssertEqual(wire.requests.count, 3)
         XCTAssertThrowsError(try UGSessionScope(accountID: 0, epoch: 1, namespace: "cn"))
-        for host in ["https://api.chengyinhub.cn", "https://www.chengyinhub.com", "https://47.103.124.64"] {
+        for host in ["https://api.chengyinhub.cn", "https://www.chengyinhub.com", "https://203.0.113.77"] {
             XCTAssertThrowsError(try makeReader(wire, granted: [.hintLadder], url: host))
         }
         XCTAssertThrowsError(try makeReader(wire, granted: [.hintLadder], endpoint: .production)) {
