@@ -16,14 +16,19 @@ enum L15AccountContract {
         "legal",
         "deregister"
     ]
+
+    /// v4 owner review pages, listed only while the Debug review gate is on.
+    static var reviewIDs: [String] {
+        L15Account.v4ReviewPages.count == 3 && L15Account.pages.count > ids.count ? ["age-gate", "minor-mode", "guardian-auth"] : []
+    }
 }
 
 @Test func listsEveryAssignedPageInOrder() {
-    #expect(L15Account.pages.map(\.id) == L15AccountContract.ids)
+    #expect(L15Account.pages.map(\.id) == L15AccountContract.ids + L15AccountContract.reviewIDs)
 }
 
 @Test func everyPageDeclaresStates() {
-    #expect(L15Account.pages.count == L15AccountContract.ids.count)
+    #expect(L15Account.pages.count == L15AccountContract.ids.count + L15AccountContract.reviewIDs.count)
     for page in L15Account.pages {
         #expect(page.states.isEmpty == false)
         #expect(page.title.isEmpty == false)

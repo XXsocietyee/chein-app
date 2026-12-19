@@ -184,6 +184,8 @@ enum L13Copy {
     static let invoice = CheinCopy(zh: "发票", en: "Invoice")
     static let invoiceStatus = CheinCopy(zh: "开票状态", en: "Invoice status")
     static let notRequested = CheinCopy(zh: "未申请", en: "Not requested")
+    static let invoiceIssuing = CheinCopy(zh: "开具中", en: "Being issued")
+    static let invoiceBlocked = CheinCopy(zh: "暂不可申请", en: "Not available yet")
     static let verifying = CheinCopy(zh: "退款核对中", en: "Refund being verified")
     static let issued = CheinCopy(zh: "已开具", en: "Issued")
     static let invoiceNo = CheinCopy(zh: "发票号", en: "Invoice number")

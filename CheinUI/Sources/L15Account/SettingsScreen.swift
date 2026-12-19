@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -37,9 +38,9 @@ struct SettingsScreen: View {
                     firstRow
                     identity
                     AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "location.north", action: howto)
-                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart", action: { hub.go(CheinLink.to("my-likes")) })
-                    AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift", action: { hub.go(CheinLink.to("invite")) })
-                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2", action: { hub.go(CheinLink.to("address-list")) })
+                    AccountRow(title: C("我的收藏", "Saved"), value: guestValue, systemImage: "heart", action: guestGated { hub.go(CheinLink.to("my-likes")) })
+                    AccountRow(title: C("邀请与收益", "Invites & rewards"), value: guestValue, systemImage: "gift", action: guestGated { hub.go(CheinLink.to("invite")) })
+                    AccountRow(title: C("参与人信息", "Participants"), value: guestValue, systemImage: "person.2", action: guestGated { hub.go(CheinLink.to("address-list")) })
                 }
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup(rise: 1) {
@@ -51,8 +52,8 @@ struct SettingsScreen: View {
                             deck.sheet { AIHistorySheet() }
                         })
                     }
-                    AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket", action: { hub.go(CheinLink.to("marketing")) })
-                    AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield", action: {
+                    AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), value: guestValue, systemImage: "ticket", action: guestGated { hub.go(CheinLink.to("marketing")) })
+                    AccountRow(title: C("帖文处置与申诉", "Post moderation"), value: guestValue, systemImage: "shield", action: guestGated {
                         hub.pulse(.light)
                         deck.sheet { GovernanceSheet(mode: phase) }
                     })
@@ -82,13 +83,17 @@ struct SettingsScreen: View {
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
                 AccountGroup(rise: 5) {
                     AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone", action: { hub.go(CheinLink.to("complaint")) })
-                    AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield", action: { hub.go(CheinLink.to("appeal")) })
-                    AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle", action: { hub.go(CheinLink.to("report-list")) })
-                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text", action: { hub.go(CheinLink.to("invoice-list")) })
+                    AccountRow(title: C("我的申诉", "My appeals"), value: guestValue, systemImage: "shield", action: guestGated { hub.go(CheinLink.to("appeal")) })
+                    // v4 review 12-19 (proto settings g3): 未成年模式 after 我的申诉; the invoice row reads 我的发票.
+                    if CheinFeature.v4Review1219 {
+                        AccountRow(title: C("未成年模式", "Minor mode"), subtitle: C("出生日期、监护授权", "Date of birth, guardian authorisation"), value: guestValue, systemImage: "figure.and.child.holdinghands", action: guestGated { hub.go(CheinLink.to("minor-mode")) })
+                    }
+                    AccountRow(title: C("我的举报", "My reports"), value: guestValue, systemImage: "exclamationmark.triangle", action: guestGated { hub.go(CheinLink.to("report-list")) })
+                    AccountRow(title: CheinFeature.v4Review1219 ? C("我的发票", "My invoices") : C("发票", "Invoices"), value: guestValue, systemImage: "doc.text", action: guestGated { hub.go(CheinLink.to("invoice-list")) })
                 }
                 AccountGroup(rise: 6) {
                     AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
-                    AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", action: { hub.go(CheinLink.to("deregister")) })
+                    AccountRow(title: C("账号注销", "Delete account"), value: guestValue, systemImage: "person.crop.circle.badge.xmark", action: guestGated { hub.go(CheinLink.to("deregister")) })
                     AccountRow(title: C("关于", "About"), systemImage: "info.circle", action: { hub.go(CheinLink.to("about")) })
                 }
                 // proto: a 22 pt spacer before the 协议 / 注销 / 关于 group.
@@ -137,6 +142,17 @@ struct SettingsScreen: View {
         .environmentObject(deck)
         .onAppear(perform: presentAuditIfNeeded)
         .animation(CheinMotion.push, value: phase)
+    }
+
+    /// v4 review 12-19: a guest sees 登录后查看 on account rows, and a tap opens 登录 (mini-program shezhi
+    /// settingsAuthRequired). Off (Release): rows keep their current behaviour.
+    private var guestGate: Bool { CheinFeature.v4Review1219 && phase == "signed-out" }
+
+    private var guestValue: CheinCopy? { guestGate ? C("登录后查看", "Sign in to view") : nil }
+
+    private func guestGated(_ action: @escaping () -> Void) -> () -> Void {
+        guard guestGate else { return action }
+        return { hub.go(CheinLink.to("login")) }
     }
 
     @ViewBuilder private var firstRow: some View {

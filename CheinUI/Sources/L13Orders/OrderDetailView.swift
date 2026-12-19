@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct L13TimelineStep: Identifiable {
     let id: String
@@ -368,8 +369,70 @@ struct L13OrderDetailView: View {
         }
     }
 
+    /// v4 review 12-19: the five mini-program states. Live reads the order's own invoice fields (an absent or
+    /// unknown status hides the block, as the mini-program does); samples follow the prototype states
+    /// `invoice-ing` / `invoice-blocked`.
+    private var v4InvoiceState: L13OrderInvoiceState? {
+        if status == .refunded || status == .cancelled || status == .pendingPayment || order.free { return nil }
+        if session.data != nil { return order.facts?.invoice?.state }
+        if live == "invoice-ing" { return .issuing }
+        if live == "invoice-blocked" { return .blocked }
+        if status == .refunding { return .paused }
+        if status == .completed { return .issued }
+        return .notApplied
+    }
+
     @ViewBuilder
     private var invoiceBlock: some View {
+        if CheinFeature.v4Review1219 {
+            v4InvoiceBlock
+        } else {
+            legacyInvoiceBlock
+        }
+    }
+
+    @ViewBuilder
+    private var v4InvoiceBlock: some View {
+        if let mode = v4InvoiceState {
+            let invoice = order.facts?.invoice
+            section(L13Copy.invoice) {
+                let label: CheinCopy = {
+                    switch mode {
+                    case .notApplied: return L13Copy.notRequested
+                    case .issuing: return L13Copy.invoiceIssuing
+                    case .issued: return L13Copy.issued
+                    case .paused: return L13Copy.verifying
+                    case .blocked: return L13Copy.invoiceBlocked
+                    }
+                }()
+                kv(L13Copy.invoiceStatus, label.text(lang))
+                if mode == .issued {
+                    let number: String? = session.data == nil ? Optional(L13Copy.invoiceSample.zh) : invoice?.number
+                    if let number, !number.isEmpty {
+                        kv(L13Copy.invoiceNo, number) {
+                            session.copyOutcome(number, L13Copy.invoiceCopied)
+                        }
+                    }
+                }
+                if mode == .notApplied {
+                    kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
+                        session.orderID = order.id
+                        session.go("invoice-apply", params: ["order": order.id])
+                    }
+                } else if mode == .issuing || mode == .issued {
+                    let application: String? = session.data == nil ? Optional(mode == .issued ? "i2" : "i1") : invoice?.applicationID
+                    if let application {
+                        kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                            session.go("invoice-detail", params: ["id": application])
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var legacyInvoiceBlock: some View {
         let mode: String? = {
             if status == .refunded || status == .cancelled || status == .pendingPayment || order.free { return nil }
             if status == .refunding { return "paused" }

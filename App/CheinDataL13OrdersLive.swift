@@ -310,6 +310,19 @@ enum L13LiveMap {
         }
     }
 
+    /// MP scene-member-order-detail invoiceRow from the order read (FIN-17-3); free orders and unknown statuses hide it.
+    static func invoice(_ row: ProfileOrder) -> L13OrderInvoice? {
+        guard !row.isSourceFreeOrder, let state = row.invoiceState else { return nil }
+        let mapped: L13OrderInvoiceState
+        switch state {
+        case .notApplied: mapped = .notApplied
+        case .issuing: mapped = .issuing
+        case .issued: mapped = .issued
+        case .paused: mapped = .paused
+        }
+        return L13OrderInvoice(state: mapped, number: row.invoiceNo, applicationID: row.invoiceApplicationID.map { String($0) })
+    }
+
     static func order(_ row: ProfileOrder, now: Date) -> L13Order {
         let state = status(row.historyState(now: now))
         let mode: CheinCopy
@@ -335,7 +348,8 @@ enum L13LiveMap {
             phone: row.phone,
             signupDate: row.createTime,
             redeemedAt: row.verificationTime,
-            validUntil: row.expiresAt ?? row.endDate)
+            validUntil: row.expiresAt ?? row.endDate,
+            invoice: invoice(row))
         let reason: CheinCopy? = row.detailFacts.refundReason.map { CheinCopy(zh: $0, en: $0) }
         return L13Order(
             id: String(row.id),

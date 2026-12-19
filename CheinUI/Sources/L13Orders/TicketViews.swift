@@ -4,6 +4,7 @@ import UIKit.UIGestureRecognizerSubclass
 #endif
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 /// Sizes taken from the ticket and coupon present screens. CheinDesign has no token for them.
 enum L13PresentMetrics {
@@ -1480,6 +1481,9 @@ private struct L13TicketFace: View {
 }
 
 struct L13TicketDetailView: View {
+    /// Sample code cycle: 30 s; the v4 review build follows the brief (入场码 refreshes every 60 s, as 核销码每 60 秒刷新).
+    /// Live codes always count down the server's own lifetime.
+    nonisolated static var sampleCycle: Int { CheinFeature.v4Review1219 ? 60 : 30 }
     let state: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
@@ -1488,7 +1492,7 @@ struct L13TicketDetailView: View {
     @State private var bright = true
     @State private var land: Bool
     @State private var seed = 0
-    @State private var left = 30
+    @State private var left = L13TicketDetailView.sampleCycle
     @State private var retrying = false
     @State private var brightTold: Date?
     @State private var brightnessHint: CheinCopy?
@@ -1951,7 +1955,7 @@ struct L13TicketDetailView: View {
             return
         }
         seed += 1
-        left = 30
+        left = Self.sampleCycle
         session.toast(L13Copy.codeRefreshed, haptic: .light)
     }
 
@@ -1996,7 +2000,7 @@ struct L13TicketDetailView: View {
             try? await Task.sleep(nanoseconds: 700_000_000)
             retrying = false
             seed += 1
-            left = 30
+            left = Self.sampleCycle
             live = "normal"
         }
     }
@@ -2021,11 +2025,11 @@ struct L13TicketDetailView: View {
                 if left <= 0 {
                     if session.data != nil {
                         // Live: the code lapsed; issue a fresh one (the old one is dead server-side).
-                        left = 30
+                        left = Self.sampleCycle
                         await issueLive()
                         continue
                     }
-                    left = 30
+                    left = Self.sampleCycle
                     seed += 1
                 }
             } else {
