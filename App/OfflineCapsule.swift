@@ -101,9 +101,9 @@ struct OfflineCapsule: View {
 }
 
 extension View {
-    /// Shown on the root shells under the navigation bar.
+    /// Shown on the root shells as a top safe-area inset, so headers and their controls move below it instead of under it.
     func offlineCapsule(_ reachability: NetworkReachability) -> some View {
-        overlay(alignment: .top) {
+        safeAreaInset(edge: .top, spacing: 0) {
             if reachability.isOffline {
                 OfflineCapsule(
                     cachedAt: reachability.lastConnectedAt,
@@ -111,7 +111,7 @@ extension View {
                     onRetry: { _ = reachability.recheck() }
                 )
                 .padding(.horizontal, CYSpacing.md)
-                .padding(.top, CYSpacing.xs)
+                .padding(.vertical, CYSpacing.xs)
                 .transition(.opacity)
                 .accessibilitySortPriority(100)
             }
