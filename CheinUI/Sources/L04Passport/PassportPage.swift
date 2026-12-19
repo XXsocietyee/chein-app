@@ -549,7 +549,7 @@ struct PassportPage: View {
             guard gen == openGen else { return }
             opening = nil
             zoomed = false
-            if guest {
+            if guest && tile.key != "seasons" {
                 session.open(CheinLink.to("login"))
             } else {
                 session.open(tile.page)
@@ -588,9 +588,15 @@ struct PassportTile: Identifiable {
     static func deck(guest: Bool, trips: Int? = nil) -> [PassportTile] {
         let blank = CheinCopy(zh: "", en: "")
         let journeys: CheinCopy = trips.map { L04Copy.journeysDone($0) } ?? L04Copy.journeys4
-        return [
+        // Live: the device-stamp count is not a server number, so the tile shows no count (no sample "7").
+        let stamps: CheinCopy = (guest || trips != nil) ? blank : L04Copy.deviceStamps(7)
+        // Owner 12-19 review: 季节印章 is the first tile of the passport row (proto entries.js).
+        let seasons: [PassportTile] = CheinFeature.v4Review1219
+            ? [PassportTile(key: "seasons", title: L04SeasonCopy.title, value: blank, icon: L04PinArt.set("winter-old", started: !guest), page: "passport-sets")]
+            : []
+        return seasons + [
             PassportTile(key: "history", title: L04Copy.historyTrips, value: guest ? blank : journeys, icon: "roam-journey/passport/history.png", page: CheinLink.to("roam-history")),
-            PassportTile(key: "stamp", title: L04Copy.stampAlbum, value: guest ? blank : L04Copy.deviceStamps(7), icon: "roam-journey/passport/stamp.png", page: CheinLink.to("p3-stamp-album")),
+            PassportTile(key: "stamp", title: L04Copy.stampAlbum, value: stamps, icon: "roam-journey/passport/stamp.png", page: CheinLink.to("p3-stamp-album")),
             PassportTile(key: "goals", title: L04Copy.goals, value: guest ? blank : L04Copy.setSmallGoal, icon: "roam-journey/passport/goals.png", page: CheinLink.to("tools-goals"))
         ]
     }

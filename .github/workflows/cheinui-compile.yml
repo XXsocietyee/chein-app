@@ -4,7 +4,7 @@ name: CheinUI compile check
 # One job only: the app build compiles the CheinUI package too (macOS runners are scarce).
 on:
   pull_request:
-    branches: [swift/cheinui-only, 'native/launch-*']
+    branches: [swift/cheinui-only, 'native/launch-*', 'native/v4-*']
     paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py']
   push:
     branches: ['crit/**', 'native/launch-*']

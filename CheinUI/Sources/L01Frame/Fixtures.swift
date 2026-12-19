@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import Foundation
 
 enum L01Fixtures {
@@ -265,7 +266,12 @@ enum L01Fixtures {
         PassStat(id: "km", value: "12.6", label: CheinCopy(zh: "公里", en: "km"))
     ]
 
-    static let passportTiles: [PassTile] = [
+    /// 季节印章 (proto `zzz-integrate-1218/entries.js`: first tile of the 漫游护照 row), under owner review.
+    static let seasonsTile = PassTile(id: "seasons", title: CheinCopy(zh: "季节印章", en: "Seasonal stamps"), detail: CheinCopy(zh: "冬季·老城", en: "Winter · Old Town"), page: "passport-sets")
+
+    static var passportTiles: [PassTile] { (CheinFeature.v4Review1219 ? [seasonsTile] : []) + basePassportTiles }
+
+    static let basePassportTiles: [PassTile] = [
         PassTile(id: "history", title: CheinCopy(zh: "漫游记录", en: "Roam history"), detail: CheinCopy(zh: "4 次已完成旅程", en: "4 journeys completed"), page: "roam-history"),
         PassTile(id: "stamp", title: CheinCopy(zh: "集邮册", en: "Stamp album"), detail: CheinCopy(zh: "7 张本机邮票", en: "7 stamps on this device"), page: "p3-stamp-album"),
         PassTile(id: "goals", title: CheinCopy(zh: "探索目标", en: "Exploration goal"), detail: CheinCopy(zh: "给自己定个小目标", en: "Set yourself a small goal"), page: "tools-goals")
