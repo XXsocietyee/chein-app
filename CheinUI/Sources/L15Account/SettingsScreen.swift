@@ -43,10 +43,13 @@ struct SettingsScreen: View {
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup(rise: 1) {
                     AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock", action: { openPrivacySheet(failed: phase == "privacy-error") })
-                    AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: {
-                        hub.pulse(.light)
-                        deck.sheet { AIHistorySheet() }
-                    })
+                    // AI chat is off in v1 and has no live read; the sample history stays preview-only.
+                    if L15SettingsSource.data == nil {
+                        AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: {
+                            hub.pulse(.light)
+                            deck.sheet { AIHistorySheet() }
+                        })
+                    }
                     AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket", action: { hub.go(CheinLink.to("marketing")) })
                     AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield", action: {
                         hub.pulse(.light)
