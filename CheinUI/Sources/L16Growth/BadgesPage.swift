@@ -118,7 +118,7 @@ struct BadgesPage: View {
     }
 
     private var title: CheinCopy { CheinCopy(zh: "收集册", en: "Collection") }
-    private var groups: [L16BadgeGroup] { liveGroups ?? L16Library.badges }
+    private var groups: [L16BadgeGroup] { liveGroups ?? (L16Live.data != nil ? [] : L16Library.badges) }
     private var all: [L16Badge] { groups.flatMap(\.items) }
 
     private func loadLive() async {
@@ -414,7 +414,7 @@ struct Badge3DPage: View {
     init(state: String, name: String?) {
         self.state = state
         self.name = name
-        _phase = State(initialValue: state)
+        _phase = State(initialValue: L16Live.data != nil && state == "normal" ? "loading" : state)
     }
 
     private var badge: L16Badge { liveBadge ?? L16Library.badge(named: name) }

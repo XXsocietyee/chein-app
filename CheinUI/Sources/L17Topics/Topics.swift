@@ -202,6 +202,8 @@ struct L17TopicDetail: View {
             guard livePhase == "normal" else { return livePhase }
             return L17LiveCache.topicStates[topicID] ?? session.pageState
         }
+        // With a live provider, a sample id (or the t1 fallback) must not render the sample topic as real content.
+        if L17Live.isLive && ["normal", "route"].contains(session.pageState) { return "missing-param" }
         return topic.id == topicID ? session.pageState : "missing-param"
     }
 
@@ -362,21 +364,25 @@ struct L17TopicDetail: View {
     }
 
     private func openMore() {
-        session.present(.menu(L17Menu(id: "tdt-more", title: nil, items: [
+        var items = [
             L17MenuItem(id: "tdt-share", title: L17Copy("分享", "Share")),
-            L17MenuItem(id: "tdt-poster", title: L17Copy("生成海报", "Make a poster")),
-            L17MenuItem(id: "tdt-history", title: L17Copy("游玩记录", "Run history")),
+            L17MenuItem(id: "tdt-poster", title: L17Copy("生成海报", "Make a poster"))
+        ]
+        // Run history is sample-only; the live contract carries no runs.
+        if !liveMode { items.append(L17MenuItem(id: "tdt-history", title: L17Copy("游玩记录", "Run history"))) }
+        items += [
             L17MenuItem(id: "tdt-text", title: L17Copy("文字大小", "Text size")),
             L17MenuItem(id: "tdt-map", title: L17Copy("查看路线地图", "View the route map")),
             L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true)
-        ])))
+        ]
+        session.present(.menu(L17Menu(id: "tdt-more", title: nil, items: items)))
     }
 
     private func handleMenu(_ pick: String?) {
         switch pick {
         case "tdt-share": session.present(.share(shareText))
         case "tdt-poster": openPoster()
-        case "tdt-history": session.presentFace(.history)
+        case "tdt-history": if !L17Live.isLive { session.presentFace(.history) }
         case "tdt-text": session.presentFace(.textSize)
         case "tdt-map": session.go(CheinLink.to("roam-map"))
         case "tdt-report": session.present(.menu(reportMenu(page: false)))
@@ -435,8 +441,12 @@ struct L17TopicDetail: View {
 
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"
-        let poster = L17Copy("上海 · 城市定向 · 3 章", "Shanghai · City orienteering · 3 chapters")
-        return "\(brand) · \(topic.title.text(lang))\n\(poster.text(lang))"
+        return "\(brand) · \(topic.title.text(lang))\n\(posterLine.text(lang))"
+    }
+
+    private var posterLine: CheinCopy {
+        guard liveMode else { return L17Copy("上海 · 城市定向 · 3 章", "Shanghai · City orienteering · 3 chapters") }
+        return L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters")
     }
 
     private var posterCode: String { "CY-\(topic.title.zh.count * 7919 % 100_000)" }
@@ -551,10 +561,11 @@ struct L17TopicDetail: View {
             if showsPoster {
                 L17TdPoster(
                     title: topic.title,
-                    sub: L17Copy("上海 · 城市定向 · 3 章", "Shanghai · City orienteering · 3 chapters"),
+                    sub: posterLine,
                     symbol: topic.symbol,
                     picture: topic.cover,
                     code: posterCode,
+                    live: liveMode,
                     onClose: { showsPoster = false },
                     onShareTo: {
                         session.present(.menu(L17Menu(id: "tdp-share", title: L17Copy("分享到", "Share to"), items: [
@@ -574,10 +585,11 @@ struct L17TopicDetail: View {
     // MARK: cover (welcome)
 
     private func cover(viewport: CGFloat, inset: CGFloat, proxy: ScrollViewProxy) -> some View {
-        let chapter = L17Data.chapters[min(deck, L17Data.chapters.count - 1)]
-        let key = L17TdSplit.title(chapter.title).0
+        let chapters = L17Data.chapters
+        let chapter: L17Chapter? = chapters.isEmpty ? nil : chapters[min(deck, chapters.count - 1)]
+        let key = chapter.map { L17TdSplit.title($0.title).0 } ?? topic.title
         return ZStack(alignment: .bottomLeading) {
-            L17TdArt(symbol: chapter.nodes.first?.symbol ?? topic.symbol, picture: chapter.cover)
+            L17TdArt(symbol: chapter?.nodes.first?.symbol ?? topic.symbol, picture: chapter?.cover ?? topic.cover)
                 .modifier(L17KenBurns())
             LinearGradient(
                 stops: [
@@ -663,7 +675,8 @@ struct L17TopicDetail: View {
     // MARK: gallery hero
 
     private var gallery: some View {
-        let symbols = L17TdDetailData.gallery
+        // The sample gallery shows other themes' photos; a live topic shows only its own cover.
+        let symbols: [String?] = liveMode ? [topic.cover] : L17TdDetailData.gallery.map { Optional($0) }
         let page = galleryPage ?? 0
         return ZStack(alignment: .bottomLeading) {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -716,7 +729,7 @@ struct L17TopicDetail: View {
 
     private var heroInfo: some View {
         VStack(alignment: .leading, spacing: L17Metric.tight) {
-            Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": "城瘾官方"]) }) {
+            Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": liveMode ? topic.author.zh : "城瘾官方"]) }) {
                 HStack(spacing: 6) {
                     L17Mark(symbol: "person.fill", picture: L17Pic.avatar)
                         .frame(width: CheinSpace.titleToContent - 2, height: CheinSpace.titleToContent - 2)
@@ -739,7 +752,11 @@ struct L17TopicDetail: View {
                 .tracking(lang == .en ? 0.3 : 2)
                 .foregroundStyle(CheinColor.textTertiary)
             L17Text(topic.title, style: .largeTitle, weight: .semibold)
-            L17Text(L17Copy("沿着城市年轮，找到建筑细节与街区故事。六座老建筑、三章线索，一个下午走完一段上海。", "Follow the city's rings to building details and block stories. Six old buildings, three chapters of clues, one afternoon of Shanghai."), style: .footnote, color: CheinColor.textSecondary)
+            if liveMode {
+                L17Text(topic.subtitle, style: .footnote, color: CheinColor.textSecondary)
+            } else {
+                L17Text(L17Copy("沿着城市年轮，找到建筑细节与街区故事。六座老建筑、三章线索，一个下午走完一段上海。", "Follow the city's rings to building details and block stories. Six old buildings, three chapters of clues, one afternoon of Shanghai."), style: .footnote, color: CheinColor.textSecondary)
+            }
             HStack(spacing: L17Metric.stack - 2) {
                 Button(action: ctaAction) {
                     L17Text(ctaTitle, style: .subhead, weight: .semibold, color: ctaOff ? CheinColor.textSecondary : CheinColor.primaryText, alignment: .center)
@@ -880,7 +897,9 @@ struct L17TopicDetail: View {
                 .accessibilityLabel(Text(L17Copy("通关勋章", "Finish badge").text(lang)))
                 stat(L17Copy("评价", "Rating"), String(format: "%.1f", topic.rating), stars: topic.rating)
                 stat(L17Copy("预计游玩", "Time"), "\(topic.hours)+", sub: L17Copy("小时", "hr"))
-                stat(L17Copy("总里程", "Distance"), "3.2", sub: L17Copy("公里", "km"))
+                if !liveMode {
+                    stat(L17Copy("总里程", "Distance"), "3.2", sub: L17Copy("公里", "km"))
+                }
                 stat(L17Copy("游玩关卡", "Stops"), "\(topic.nodes)", sub: L17Copy("站", "stops"))
                 stat(L17Copy("已参加", "Joined"), "\(topic.sold)", sub: L17Copy("人", "people"))
             }
@@ -938,20 +957,21 @@ struct L17TopicDetail: View {
                 "ticket",
                 CheinColor.warning,
                 L17Copy("我的门票", "My ticket"),
-                applied
-                    ? L17Copy("1 张可用 · 90 天内有效", "1 ready · valid for 90 days")
-                    : L17Copy("还没有门票 · 看看票种和场次", "No ticket yet · see types and sessions"),
-                L17Copy(applied ? "我的门票，1 张可用" : "我的门票，还没有门票", applied ? "My ticket, 1 ready" : "My ticket, none yet")
-            ) { session.go(CheinLink.to("topic-tickets")) }
+                ticketDetail,
+                ticketLabel
+            ) { session.go(CheinLink.to(liveMode && applied ? "ticket-wallet" : "topic-tickets")) }
             hairline.padding(.leading, CheinSpace.rowHeight)
-            journeyRow(
-                "point.topleft.down.to.point.bottomright.curvepath",
-                CheinColor.accent,
-                L17Copy("游玩记录 · 2 次", "Run history · 2 runs"),
-                L17Copy("最近 12月6日 19:40 · 通关 · 第 12 名", "Latest Dec 6, 19:40 · cleared · 12th"),
-                L17Copy("游玩记录，2 次", "Run history, 2 runs")
-            ) { session.presentFace(.history) }
-            hairline.padding(.leading, CheinSpace.rowHeight)
+            // Run counts, dates and ranks are sample-only; the live contract carries no runs.
+            if !L17Live.isLive {
+                journeyRow(
+                    "point.topleft.down.to.point.bottomright.curvepath",
+                    CheinColor.accent,
+                    L17Copy("游玩记录 · 2 次", "Run history · 2 runs"),
+                    L17Copy("最近 12月6日 19:40 · 通关 · 第 12 名", "Latest Dec 6, 19:40 · cleared · 12th"),
+                    L17Copy("游玩记录，2 次", "Run history, 2 runs")
+                ) { session.presentFace(.history) }
+                hairline.padding(.leading, CheinSpace.rowHeight)
+            }
             journeyRow(
                 "square.and.arrow.up",
                 CheinColor.success,
@@ -967,6 +987,19 @@ struct L17TopicDetail: View {
         .padding(.bottom, CheinSpace.side + 2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(L17Copy("我的旅程", "My journey").text(lang)))
+    }
+
+    /// A live signup carries no ticket count or validity window, so it only points at the wallet.
+    private var ticketDetail: CheinCopy {
+        if !applied { return L17Copy("还没有门票 · 看看票种和场次", "No ticket yet · see types and sessions") }
+        if liveMode { return L17Copy("已报名 · 去票夹查看", "Signed up · see it in your wallet") }
+        return L17Copy("1 张可用 · 90 天内有效", "1 ready · valid for 90 days")
+    }
+
+    private var ticketLabel: CheinCopy {
+        if !applied { return L17Copy("我的门票，还没有门票", "My ticket, none yet") }
+        if liveMode { return L17Copy("我的门票，已报名", "My ticket, signed up") }
+        return L17Copy("我的门票，1 张可用", "My ticket, 1 ready")
     }
 
     private func journeyRow(_ symbol: String, _ tint: Color, _ title: CheinCopy, _ detail: CheinCopy, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -1010,19 +1043,23 @@ struct L17TopicDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             heading(topic.title, top: CheinSpace.side + 4)
             L17Text(topic.subtitle, style: .body, color: CheinColor.textSecondary)
-            heading(L17Copy("参与商家 · \(L17TdDetailData.merchants.count) 家", "Participating shops · \(L17TdDetailData.merchants.count)"))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinRadius.s) {
-                    ForEach(L17TdDetailData.merchants) { merchant in
-                        merchantCard(merchant)
+            // Merchants, event copy, sessions, brands, teams and reviews are prototype samples; the live topic contract
+            // carries none of them, so a live topic hides those blocks.
+            if !liveMode {
+                heading(L17Copy("参与商家 · \(L17TdDetailData.merchants.count) 家", "Participating shops · \(L17TdDetailData.merchants.count)"))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CheinRadius.s) {
+                        ForEach(L17TdDetailData.merchants) { merchant in
+                            merchantCard(merchant)
+                        }
                     }
+                    .scrollTargetLayout()
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.bottom, 4)
                 }
-                .scrollTargetLayout()
-                .padding(.horizontal, L17Metric.inset)
-                .padding(.bottom, 4)
+                .scrollTargetBehavior(.viewAligned)
+                .padding(.horizontal, -L17Metric.inset)
             }
-            .scrollTargetBehavior(.viewAligned)
-            .padding(.horizontal, -L17Metric.inset)
             if applied {
                 rowButton("clock", L17Copy("开局前准备 · 还有 \(prep.openCount) 项未勾选", "Before you start · \(prep.openCount) still unchecked")) { session.present(.prep) }
             }
@@ -1032,51 +1069,53 @@ struct L17TopicDetail: View {
                     chapterRow(chapter)
                 }
             }
-            hairline.padding(.top, CheinSpace.side + 4)
-            heading(L17Copy("活动内容", "Event content"))
-            L17Text(L17Copy("1937 年的一个清晨，城里的钟楼一夜之间停摆。七十年后，有人在老建筑的门牌、窗棂和奠基石上留下了一串年份。\n\n你会收到第一张线索卡：从思南路出发，读懂每一栋房子开口说的那一年。", "One morning in 1937 the bell tower stopped. Seventy years later someone left a string of years on doorplates, window frames, and foundation stones.\n\nYou get the first clue card: start on Sinan Road and read the year each house is willing to say."), style: .body, color: CheinColor.textSecondary)
-                .lineSpacing(4)
-            VStack(alignment: .leading, spacing: 0) {
-                L17Text(L17Copy("出发前", "Before you go"), style: .footnote, weight: .semibold)
-                    .padding(.bottom, L17Metric.tight)
-                ForEach(L17TdDetailData.departNotes(for: topic), id: \.zh) { note in
-                    HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
-                        Circle().fill(CheinColor.textTertiary).frame(width: 5, height: 5)
-                            .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
-                        L17Text(note, style: .footnote, color: CheinColor.textSecondary)
+            if !liveMode {
+                hairline.padding(.top, CheinSpace.side + 4)
+                heading(L17Copy("活动内容", "Event content"))
+                L17Text(L17Copy("1937 年的一个清晨，城里的钟楼一夜之间停摆。七十年后，有人在老建筑的门牌、窗棂和奠基石上留下了一串年份。\n\n你会收到第一张线索卡：从思南路出发，读懂每一栋房子开口说的那一年。", "One morning in 1937 the bell tower stopped. Seventy years later someone left a string of years on doorplates, window frames, and foundation stones.\n\nYou get the first clue card: start on Sinan Road and read the year each house is willing to say."), style: .body, color: CheinColor.textSecondary)
+                    .lineSpacing(4)
+                VStack(alignment: .leading, spacing: 0) {
+                    L17Text(L17Copy("出发前", "Before you go"), style: .footnote, weight: .semibold)
+                        .padding(.bottom, L17Metric.tight)
+                    ForEach(L17TdDetailData.departNotes(for: topic), id: \.zh) { note in
+                        HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
+                            Circle().fill(CheinColor.textTertiary).frame(width: 5, height: 5)
+                                .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
+                            L17Text(note, style: .footnote, color: CheinColor.textSecondary)
+                        }
+                        .padding(.vertical, 5)
                     }
-                    .padding(.vertical, 5)
                 }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s + 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .padding(.top, CheinSpace.side)
-            heading(L17Copy("场次", "Sessions"), top: CheinSpace.sectionTop - 2)
-            L17Text(L17Copy("本期可售 \(blocked ? 0 : 40) 张", "\(blocked ? 0 : 40) tickets on sale this period"), style: .caption, color: CheinColor.textTertiary)
-                .padding(.top, -6)
-                .padding(.bottom, CheinRadius.s - 2)
-            VStack(spacing: CheinRadius.s - 2) {
-                sessionRow(L17Copy("周六下午场", "Saturday afternoon"), L17Copy("12月13日 14:00–18:00", "Dec 13, 14:00–18:00"), L17Copy("思南公馆南门", "South gate, Sinan Mansions"), 39, blocked ? 0 : 8)
-                sessionRow(L17Copy("周日夜行场", "Sunday night"), L17Copy("12月14日 19:00–22:30", "Dec 14, 19:00–22:30"), L17Copy("大世界正门", "Great World main gate"), 49, blocked ? 0 : 3)
-            }
-            L17Text(L17Copy("场次内自由顺序，不带队", "Any order inside a session. Nobody leads the group"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 4)
-            hairline.padding(.top, CheinSpace.side + 4)
-            heading(L17Copy("参与品牌", "Participating brands"))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinRadius.s + 2) {
-                    brand("person.3", L17Copy("外滩夜行俱乐部", "Bund Night Club"), L17Copy("俱乐部", "Club"), picture: L17Pic.clubHero) { session.go(CheinLink.to("club-detail")) }
-                    brand("book.closed", L17Copy("思南书局", "Sinan Books"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m1")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
-                    brand("cup.and.saucer", L17Copy("老码头咖啡", "Old Dock Coffee"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m2")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s + 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .padding(.top, CheinSpace.side)
+                heading(L17Copy("场次", "Sessions"), top: CheinSpace.sectionTop - 2)
+                L17Text(L17Copy("本期可售 \(blocked ? 0 : 40) 张", "\(blocked ? 0 : 40) tickets on sale this period"), style: .caption, color: CheinColor.textTertiary)
+                    .padding(.top, -6)
+                    .padding(.bottom, CheinRadius.s - 2)
+                VStack(spacing: CheinRadius.s - 2) {
+                    sessionRow(L17Copy("周六下午场", "Saturday afternoon"), L17Copy("12月13日 14:00–18:00", "Dec 13, 14:00–18:00"), L17Copy("思南公馆南门", "South gate, Sinan Mansions"), 39, blocked ? 0 : 8)
+                    sessionRow(L17Copy("周日夜行场", "Sunday night"), L17Copy("12月14日 19:00–22:30", "Dec 14, 19:00–22:30"), L17Copy("大世界正门", "Great World main gate"), 49, blocked ? 0 : 3)
                 }
+                L17Text(L17Copy("场次内自由顺序，不带队", "Any order inside a session. Nobody leads the group"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
+                hairline.padding(.top, CheinSpace.side + 4)
+                heading(L17Copy("参与品牌", "Participating brands"))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinRadius.s + 2) {
+                        brand("person.3", L17Copy("外滩夜行俱乐部", "Bund Night Club"), L17Copy("俱乐部", "Club"), picture: L17Pic.clubHero) { session.go(CheinLink.to("club-detail")) }
+                        brand("book.closed", L17Copy("思南书局", "Sinan Books"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m1")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
+                        brand("cup.and.saucer", L17Copy("老码头咖啡", "Old Dock Coffee"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m2")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
+                    }
+                }
+                heading(L17Copy("组队", "Team up"))
+                teams
+                heading(L17Copy("评价", "Reviews"))
+                reviews
             }
-            heading(L17Copy("组队", "Team up"))
-            teams
-            heading(L17Copy("评价", "Reviews"))
-            reviews
             Button(action: { session.present(.menu(reportMenu(page: true))) }) {
                 Text(L17Copy("举报", "Report").text(lang))
                     .font(.chein(.footnote))
@@ -1477,18 +1516,23 @@ struct L17TopicDetail: View {
                 .padding(.bottom, 6)
             VStack(spacing: 4) {
                 L17Text(topic.title, style: .title3, weight: .bold, alignment: .center)
-                L17Text(L17Copy("\(L17Data.chapters.count) 章 · 约 \(topic.hours) 小时 · 3.2 公里", "\(L17Data.chapters.count) chapters · about \(topic.hours) hours · 3.2 km"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                L17Text(liveMode
+                    ? L17Copy("\(L17Data.chapters.count) 章 · 约 \(topic.hours) 小时", "\(L17Data.chapters.count) chapters · about \(topic.hours) hours")
+                    : L17Copy("\(L17Data.chapters.count) 章 · 约 \(topic.hours) 小时 · 3.2 公里", "\(L17Data.chapters.count) chapters · about \(topic.hours) hours · 3.2 km"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
             }
             .frame(maxWidth: .infinity)
             L17Text(topic.subtitle, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CheinRadius.s)
                 .padding(.top, CheinRadius.s - 2)
-            heading(L17Copy("人物", "People"))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    ForEach(L17Cast.all) { person in
-                        cast(person, caption: person.identity, size: CheinSpace.cta + 2, width: CheinSpace.rowHeight + CheinRadius.s + 2)
+            // The cast is the sample story's; live topics carry no characters.
+            if !liveMode {
+                heading(L17Copy("人物", "People"))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        ForEach(L17Cast.all) { person in
+                            cast(person, caption: person.identity, size: CheinSpace.cta + 2, width: CheinSpace.rowHeight + CheinRadius.s + 2)
+                        }
                     }
                 }
             }
@@ -1498,12 +1542,14 @@ struct L17TopicDetail: View {
                     storyCard(index, chapter)
                 }
             }
-            heading(L17Copy("主要角色", "Main characters"))
-            HStack(alignment: .top) {
-                ForEach(L17Cast.all) { person in
-                    Spacer(minLength: 0)
-                    cast(person, caption: L17Data.chapters[0].nodes[0].name, size: CheinSpace.rowHeight + CheinRadius.xs + 1, width: CheinSpace.rowHeight + CheinSpace.titleToContent + 10)
-                    Spacer(minLength: 0)
+            if !liveMode {
+                heading(L17Copy("主要角色", "Main characters"))
+                HStack(alignment: .top) {
+                    ForEach(L17Cast.all) { person in
+                        Spacer(minLength: 0)
+                        cast(person, caption: L17Data.chapters[0].nodes[0].name, size: CheinSpace.rowHeight + CheinRadius.xs + 1, width: CheinSpace.rowHeight + CheinSpace.titleToContent + 10)
+                        Spacer(minLength: 0)
+                    }
                 }
             }
             if !applied {
@@ -1577,17 +1623,18 @@ struct L17TopicDetail: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { openFlip(index: fan, key: L17TdSpace.fanKey) }
         .accessibilityAction(named: Text(L17Copy("下一张", "Next card").text(lang))) {
+            guard count > 0 else { return }
             withAnimation(reduceMotion ? nil : CheinMotion.pop) { fan = (fan + 1) % count }
         }
     }
 
     private func openFlip(index: Int, key: Int) {
-        guard flip == nil else { return }
+        guard flip == nil, L17Data.chapters.indices.contains(index) else { return }
         flip = L17TdFlipRequest(id: key, index: index, rect: frameBox.frames[key] ?? .zero)
     }
 
     private func storyCard(_ index: Int, _ chapter: L17Chapter) -> some View {
-        let locked = !applied && index == 2
+        let locked = !liveMode && !applied && index == 2
         let parts = L17TdSplit.title(chapter.title)
         return Button(action: {
             if locked {
@@ -1647,7 +1694,8 @@ struct L17TopicDetail: View {
 
     private var route: some View {
         let nodes = L17Data.chapters.flatMap(\.nodes)
-        let done = applied ? 2 : 0
+        // Live progress isn't in the topic contract; never light sample stops on a real topic.
+        let done = applied && !liveMode ? 2 : 0
         let total = nodes.count
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -1699,7 +1747,9 @@ struct L17TopicDetail: View {
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.xs))
-                L17Text(L17Copy("按章节顺序解锁，全程约 3.2 公里，站间显示直线距离", "Unlocks in chapter order. About 3.2 km. Stops show the straight-line distance"), style: .footnote, color: CheinColor.textSecondary)
+                L17Text(liveMode
+                    ? L17Copy("按章节顺序解锁", "Unlocks in chapter order")
+                    : L17Copy("按章节顺序解锁，全程约 3.2 公里，站间显示直线距离", "Unlocks in chapter order. About 3.2 km. Stops show the straight-line distance"), style: .footnote, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinRadius.s + 2)
             .padding(.vertical, CheinRadius.s)
@@ -1938,87 +1988,94 @@ struct L17SessionSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.dismissSheet() })
-                    label(L17Copy("日期", "Date"))
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: L17Metric.tight) {
-                            ForEach(days.indices, id: \.self) { index in
-                                let item = days[index]
-                                let on = day == index
-                                Button(action: { withAnimation(reduceMotion ? nil : CheinMotion.push) { day = index } }) {
-                                    VStack(spacing: 2) {
-                                        L17Text(item.0, style: .caption, color: on ? CheinColor.primaryText.opacity(0.7) : CheinColor.textTertiary)
-                                        L17Text(L17Copy(item.1, item.1), style: .subhead, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
-                                        L17Text(item.2, style: .caption, color: on ? CheinColor.primaryText.opacity(0.7) : CheinColor.textTertiary)
+                    if live {
+                        // The live topic contract has no sessions or ticket types; the dates and seats below are samples.
+                        L17Text(L17Copy("暂无可选场次，请以主办方公布的安排为准", "No sessions to choose yet. Follow the organizer's schedule"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, CheinSpace.sectionTop)
+                    } else {
+                        label(L17Copy("日期", "Date"))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: L17Metric.tight) {
+                                ForEach(days.indices, id: \.self) { index in
+                                    let item = days[index]
+                                    let on = day == index
+                                    Button(action: { withAnimation(reduceMotion ? nil : CheinMotion.push) { day = index } }) {
+                                        VStack(spacing: 2) {
+                                            L17Text(item.0, style: .caption, color: on ? CheinColor.primaryText.opacity(0.7) : CheinColor.textTertiary)
+                                            L17Text(L17Copy(item.1, item.1), style: .subhead, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+                                            L17Text(item.2, style: .caption, color: on ? CheinColor.primaryText.opacity(0.7) : CheinColor.textTertiary)
+                                        }
+                                        .padding(.vertical, CheinRadius.s - 2)
+                                        .frame(minWidth: CheinSpace.rowHeight + CheinRadius.s - 2, minHeight: CheinHit.minimum)
+                                        .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.s))
+                                        .overlay(CheinRadius.continuous(CheinRadius.s).stroke(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.12), lineWidth: 1))
                                     }
-                                    .padding(.vertical, CheinRadius.s - 2)
-                                    .frame(minWidth: CheinSpace.rowHeight + CheinRadius.s - 2, minHeight: CheinHit.minimum)
-                                    .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.s))
-                                    .overlay(CheinRadius.continuous(CheinRadius.s).stroke(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.12), lineWidth: 1))
+                                    .buttonStyle(L17PressStyle())
+                                    .accessibilityLabel(Text(L17Copy("选择 \(item.1)", "Choose \(item.1)").text(lang)))
+                                    .accessibilityAddTraits(on ? .isSelected : [])
+                                }
+                            }
+                        }
+                        label(L17Copy("票种", "Ticket types"))
+                        VStack(spacing: L17Metric.tight) {
+                            ForEach(tickets, id: \.0) { item in
+                                let off = item.4 == 0
+                                let on = picked?.0 == item.0
+                                Button(action: {
+                                    if off { session.report(L17Copy("该票种已售罄", "This ticket type is sold out")) }
+                                    else { withAnimation(reduceMotion ? nil : CheinMotion.push) { ticket = item.0 } }
+                                }) {
+                                    HStack(spacing: CheinRadius.s - 2) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            L17Text(item.1, style: .subhead, weight: .semibold)
+                                            L17Text(item.2, style: .caption, color: CheinColor.textTertiary)
+                                        }
+                                        Spacer(minLength: L17Metric.tight)
+                                        VStack(alignment: .trailing, spacing: 2) {
+                                            L17Text(L17Copy("¥\(item.3)", "¥\(item.3)"), style: .subhead, weight: .semibold)
+                                            L17Text(off ? L17Copy("已售罄", "Sold out") : L17Copy("余 \(item.4) 张", "\(item.4) left"), style: .caption, color: off ? CheinColor.destructive : CheinColor.textTertiary)
+                                        }
+                                    }
+                                    .padding(CheinRadius.s + 2)
+                                    .frame(minHeight: CheinSpace.rowHeight)
+                                    .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
+                                    .overlay(CheinRadius.continuous(CheinRadius.m).stroke(on ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0), lineWidth: 1.5))
+                                    .opacity(off ? 0.45 : 1)
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(L17PressStyle())
-                                .accessibilityLabel(Text(L17Copy("选择 \(item.1)", "Choose \(item.1)").text(lang)))
                                 .accessibilityAddTraits(on ? .isSelected : [])
+                                .accessibilityHint(off ? Text(L17Copy("已售罄", "Sold out").text(lang)) : Text(""))
                             }
                         }
-                    }
-                    label(L17Copy("票种", "Ticket types"))
-                    VStack(spacing: L17Metric.tight) {
-                        ForEach(tickets, id: \.0) { item in
-                            let off = item.4 == 0
-                            let on = picked?.0 == item.0
-                            Button(action: {
-                                if off { session.report(L17Copy("该票种已售罄", "This ticket type is sold out")) }
-                                else { withAnimation(reduceMotion ? nil : CheinMotion.push) { ticket = item.0 } }
-                            }) {
-                                HStack(spacing: CheinRadius.s - 2) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        L17Text(item.1, style: .subhead, weight: .semibold)
-                                        L17Text(item.2, style: .caption, color: CheinColor.textTertiary)
-                                    }
-                                    Spacer(minLength: L17Metric.tight)
-                                    VStack(alignment: .trailing, spacing: 2) {
-                                        L17Text(L17Copy("¥\(item.3)", "¥\(item.3)"), style: .subhead, weight: .semibold)
-                                        L17Text(off ? L17Copy("已售罄", "Sold out") : L17Copy("余 \(item.4) 张", "\(item.4) left"), style: .caption, color: off ? CheinColor.destructive : CheinColor.textTertiary)
-                                    }
-                                }
-                                .padding(CheinRadius.s + 2)
-                                .frame(minHeight: CheinSpace.rowHeight)
-                                .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
-                                .overlay(CheinRadius.continuous(CheinRadius.m).stroke(on ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0), lineWidth: 1.5))
-                                .opacity(off ? 0.45 : 1)
-                                .contentShape(Rectangle())
+                        VStack(spacing: 0) {
+                            Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
+                            HStack {
+                                L17Text(L17Copy("参与人数", "People"), style: .body)
+                                Spacer()
+                                L17TdStepper(value: $qty, range: 1...6, label: L17Copy("参与人数", "People"))
                             }
-                            .buttonStyle(L17PressStyle())
-                            .accessibilityAddTraits(on ? .isSelected : [])
-                            .accessibilityHint(off ? Text(L17Copy("已售罄", "Sold out").text(lang)) : Text(""))
+                            .padding(.vertical, L17Metric.tight)
                         }
+                        .padding(.top, L17Metric.tight)
                     }
-                    VStack(spacing: 0) {
-                        Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
-                        HStack {
-                            L17Text(L17Copy("参与人数", "People"), style: .body)
-                            Spacer()
-                            L17TdStepper(value: $qty, range: 1...6, label: L17Copy("参与人数", "People"))
-                        }
-                        .padding(.vertical, L17Metric.tight)
-                    }
-                    .padding(.top, L17Metric.tight)
                 }
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.top, L17Metric.inset)
             }
-            VStack(spacing: CheinRadius.s - 2) {
-                HStack {
-                    L17Text(L17Copy("共 \(qty) 张", qty == 1 ? "1 ticket" : "\(qty) tickets"), style: .footnote, color: CheinColor.textSecondary)
-                    Spacer()
-                    Text(picked == nil ? "—" : "¥\((picked?.3 ?? 0) * qty)")
-                        .font(.chein(.title3, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .contentTransition(.numericText())
-                        .animation(reduceMotion ? nil : CheinMotion.push, value: (picked?.3 ?? 0) * qty)
-                }
-                if !L17Live.isLive || session.cart.topic.price == 0 {
+            if !live {
+                VStack(spacing: CheinRadius.s - 2) {
+                    HStack {
+                        L17Text(L17Copy("共 \(qty) 张", qty == 1 ? "1 ticket" : "\(qty) tickets"), style: .footnote, color: CheinColor.textSecondary)
+                        Spacer()
+                        Text(picked == nil ? "—" : "¥\((picked?.3 ?? 0) * qty)")
+                            .font(.chein(.title3, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .contentTransition(.numericText())
+                            .animation(reduceMotion ? nil : CheinMotion.push, value: (picked?.3 ?? 0) * qty)
+                    }
                     L17Commit(title: L17Copy("下一步 · 去结算", "Next · Go to checkout"), isComplete: picked != nil, missing: L17Copy("请选择还有余量的票种", "Choose a ticket type that is still available")) {
                         guard picked != nil else {
                             session.report(L17Copy("请选择还有余量的票种", "Choose a ticket type that is still available"))
@@ -2034,13 +2091,15 @@ struct L17SessionSheet: View {
                         ])
                     }
                 }
+                .padding(.horizontal, L17Metric.inset)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, L17Metric.inset)
+                .background(.ultraThinMaterial)
             }
-            .padding(.horizontal, L17Metric.inset)
-            .padding(.top, CheinRadius.s)
-            .padding(.bottom, L17Metric.inset)
-            .background(.ultraThinMaterial)
         }
     }
+
+    private var live: Bool { L17Live.isLive }
 
     private func label(_ title: CheinCopy) -> some View {
         L17Text(title, style: .footnote, color: CheinColor.textTertiary)
@@ -2883,7 +2942,8 @@ struct L17TopicTickets: View {
                             .minimumScaleFactor(largeText ? 1 : 0.65)
                             .padding(.bottom, on ? 5 : 0)
                         if !largeText { Spacer(minLength: 0) }
-                        L17Text(L17Copy("\(topic.city.zh) · \(look.zh)", "\(topic.city.en) · \(look.en)"), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                        let tag = provider != nil ? topic.type : look
+                        L17Text(L17Copy("\(topic.city.zh) · \(tag.zh)", "\(topic.city.en) · \(tag.en)"), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
                             .fixedSize(horizontal: !largeText, vertical: true)
                             .padding(.bottom, 3)
                     }
@@ -2931,9 +2991,14 @@ struct L17TopicTickets: View {
             let metrics = largeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: L17Metric.tight)) : AnyLayout(HStackLayout(spacing: CheinSpace.sectionTop))
             metrics {
                 metric("\(topic.hours * 60)", L17Copy("分钟", "min"))
-                metric(String(format: "%.1f", 2 + Double(index) * 0.4), L17Copy("公里", "km"))
-                metric("\(3 + (index % 3))", L17Copy("章", "chapters"))
-                metric(look.text(lang), L17Copy("外观", "Appearance"))
+                // Distance, chapter count and look are index-made samples; live rows show their real stop count.
+                if provider != nil {
+                    metric("\(topic.nodes)", L17Copy("站", "stops"))
+                } else {
+                    metric(String(format: "%.1f", 2 + Double(index) * 0.4), L17Copy("公里", "km"))
+                    metric("\(3 + (index % 3))", L17Copy("章", "chapters"))
+                    metric(look.text(lang), L17Copy("外观", "Appearance"))
+                }
             }
             .padding(.top, CheinRadius.s + 2)
             .padding(.horizontal, 6)

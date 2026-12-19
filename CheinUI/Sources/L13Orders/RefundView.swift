@@ -295,7 +295,10 @@ struct L13RefundView: View {
                 L13SectionTitle(copy: L13Copy.refundAmount)
                 L13Group {
                     L13KVRow(label: L13Copy.ticketRefund.text(lang), value: L13Money.exact(calc.gross))
-                    L13KVRow(label: L13Copy.fee.text(lang), value: L13Copy.noFee.text(lang), valueColor: CheinColor.success)
+                    // Live: the service decides the fee; the no-fee line is the sample rule.
+                    if session.data == nil {
+                        L13KVRow(label: L13Copy.fee.text(lang), value: L13Copy.noFee.text(lang), valueColor: CheinColor.success)
+                    }
                     if order.points > 0 {
                         L13KVRow(label: L13Copy.pointsBack.text(lang), value: L13Copy.pointsValue(calc.points).text(lang))
                     }

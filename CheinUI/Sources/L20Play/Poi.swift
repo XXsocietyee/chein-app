@@ -235,6 +235,8 @@ struct PoiChallengePage: View {
         if let node = live.node, data != nil {
             L20PoiLiveQuiz(live: live, node: node) { index in submit(optionIndex: index) }
                 .padding(.horizontal, CheinSpace.side)
+        } else if data != nil {
+            FidADetailSkeleton()
         } else {
             QuizKit(
                 lead: "官方地点挑战",
@@ -344,6 +346,8 @@ struct PoiChallengePage: View {
                 upload(jpeg, width: width, height: height)
             }, onSubmit: { photoSubmit() })
             .padding(.horizontal, CheinSpace.side)
+        } else if data != nil {
+            FidADetailSkeleton()
         } else {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
                 Txt("建国西路 170 弄", style: .footnote, weight: .semibold, role: .tertiary)
@@ -443,7 +447,7 @@ struct PoiChallengePage: View {
                 let caption: String = live.medalName.isEmpty || live.medalName == liveNode.name ? liveNode.name : "\(liveNode.name) · \(live.medalName)"
                 Txt(caption, en: caption, style: .caption, weight: .semibold, role: .tertiary, align: .center)
                     .frame(maxWidth: .infinity)
-            } else {
+            } else if data == nil {
                 Txt("步高里 · 1930", style: .caption, weight: .semibold, role: .tertiary, align: .center)
                     .frame(maxWidth: .infinity)
             }

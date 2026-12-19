@@ -6,6 +6,15 @@ struct L17SheetRouter: View {
     @Binding var session: L17Session
 
     var body: some View {
+        if item.sampleOnly && L17Live.isLive {
+            L17SampleOnlySheet(session: $session)
+        } else {
+            sheet
+        }
+    }
+
+    @ViewBuilder
+    private var sheet: some View {
         switch item {
         case .menu(let menu):
             L17StageMenu(menu: menu, session: $session)
@@ -55,6 +64,29 @@ struct L17SheetRouter: View {
     }
 }
 
+extension L17Presented {
+    /// Sheets with no live read or write behind them (sample clubs, merchants, customers, payee, QR, reviews, fake appeal).
+    var sampleOnly: Bool {
+        switch self {
+        case .appeal, .clubs, .merchants, .customers, .broadcast, .qr, .receiver, .reviews: return true
+        default: return false
+        }
+    }
+}
+
+/// What a sample-only sheet shows while a live provider is registered.
+struct L17SampleOnlySheet: View {
+    @Binding var session: L17Session
+
+    var body: some View {
+        VStack(spacing: 0) {
+            L17SheetHeader(title: L17Copy("", ""), onClose: { session.dismissSheet() })
+            CheinUnavailable()
+        }
+        .padding(L17Metric.inset)
+    }
+}
+
 struct L17AuditSheet: View {
     let projectID: String
     @Binding var session: L17Session
@@ -72,6 +104,9 @@ struct L17AuditSheet: View {
     }
 
     private var rows: [(Color, CheinCopy, CheinCopy)] {
+        if L17Live.isLive {
+            return L17ProjOps.liveAuditRows(status: status, reason: project.reason ?? L17ProjOps.liveRejectReason).map { ($0.tone, $0.title, $0.detail) }
+        }
         if status == "未通过" {
             return [
                 (CheinColor.success, L17Copy("提交审核", "Submitted"), L17Copy("12月5日 18:20", "Dec 5, 18:20")),
@@ -119,7 +154,7 @@ struct L17AuditSheet: View {
             if appealed {
                 L17Text(L17Copy("申诉已提交，等待平台复核", "Appeal submitted, waiting for another look"), style: .footnote, color: CheinColor.warning)
             }
-            if status == "未通过" && !appealed {
+            if status == "未通过" && !appealed && !L17Live.isLive {
                 CheinButton(L17Copy("申诉", "Appeal").text(lang)) { session.present(.appeal(projectID)) }
             }
             if appealed {

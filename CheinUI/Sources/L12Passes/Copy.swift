@@ -286,6 +286,8 @@ enum L12Copy {
     static let supportNumber = CheinCopy(zh: "400-820-1314 · 9:00–21:00", en: "400-820-1314 · 9:00–21:00")
     static let phoneCopied = CheinCopy(zh: "已复制电话号码", en: "Phone number copied")
     static let cancelSignupTitle = CheinCopy(zh: "取消报名？", en: "Cancel sign-up?")
+    static let liveCancelVia = CheinCopy(zh: "在订单里办理", en: "Handled in your order")
+    static let liveCancelBody = CheinCopy(zh: "取消和退款在订单里办理，退款金额以订单页为准。取消后名额会释放给候补的人。", en: "Cancel and refund from your order; the order page shows the refund amount. The spot is released to people on the waitlist.")
     static let cancelSignupBody = CheinCopy(zh: "开场前 24 小时以上取消可全额退款 ¥39。取消后名额会释放给候补的人。", en: "Cancel more than 24 hours before start for a full ¥39 refund. The spot is released to people on the waitlist.")
     static let signupCanceled = CheinCopy(zh: "已取消报名", en: "Sign-up canceled")
     static let refundSoon = CheinCopy(zh: "退款 ¥39 将在 1–3 个工作日原路退回，可在订单里查看进度。", en: "The ¥39 refund goes back to your original payment in 1–3 business days. Track it in your order.")

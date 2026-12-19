@@ -20,7 +20,8 @@ struct MarketScreen: View {
     init(state: String, showsBack: Bool) {
         self.state = state
         self.showsBack = showsBack
-        _live = State(initialValue: state)
+        // Live: loading until the first read lands, so no sample product or gift renders first.
+        _live = State(initialValue: L12Live.data != nil && state == "normal" ? "loading" : state)
     }
 
     var body: some View {

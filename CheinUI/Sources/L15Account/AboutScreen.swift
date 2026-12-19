@@ -214,7 +214,10 @@ struct AboutScreen: View {
     }
 
     private var versionLine: CheinCopy {
-        guard let live else { return C("版本 1.0.0 (1209)", "Version 1.0.0 (1209)") }
+        guard let live else {
+            if L15SettingsSource.data != nil { return C("版本 —", "Version —") }
+            return C("版本 1.0.0 (1209)", "Version 1.0.0 (1209)")
+        }
         // Missing bundle facts stay an em dash, as on the old About page.
         let version = live.version ?? "—"
         let text = live.version == nil ? version : "\(version) (\(live.build ?? "—"))"

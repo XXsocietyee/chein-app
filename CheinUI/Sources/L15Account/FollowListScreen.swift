@@ -212,7 +212,7 @@ struct FollowListScreen: View {
     }
 
     private var people: [AccountPerson] {
-        guard let liveRows else { return AccountSample.people }
+        guard let liveRows else { return L15ALive.data != nil ? [] : AccountSample.people }
         return liveRows.map { row in
             AccountPerson(
                 id: row.id,

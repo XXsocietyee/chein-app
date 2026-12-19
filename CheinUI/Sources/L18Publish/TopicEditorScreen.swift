@@ -93,6 +93,10 @@ struct TopicEditorScreen: View {
         } else {
             let name = initialName.trimmingCharacters(in: .whitespacesAndNewlines)
             var draft = Draft()
+            if CheinData.resolve(L18PublishData.self) != nil {
+                draft.idents = []
+                draft.cast = []
+            }
             if mode == .publish, state == "normal", !name.isEmpty {
                 draft.name = String(name.prefix(16))
                 draft.color = initialColor

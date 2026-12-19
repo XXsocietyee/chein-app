@@ -13,6 +13,9 @@ struct JourneyPromoPage: View {
         L05Screen(title: CheinCopy(zh: "邀请与收益", en: "Invites & earnings")) {
             if state == "normal", let summary {
                 ScrollView { liveBody(summary) }
+            } else if state == "normal" && L05JourneyLive.data != nil {
+                // Live, before the summary arrives: never the sample earnings and invite links.
+                ScrollView { L05InvSkeleton(kind: .list) }
             } else if state == "normal" {
                 ScrollView { live }
             } else {

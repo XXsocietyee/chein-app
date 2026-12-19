@@ -28,6 +28,7 @@ struct InvitePage: View {
     private var syncing: Bool { phase == "pending-sync" }
     private var months: [L16InviteMonth] {
         if let liveInvitees { return L16LiveMap.inviteMonths(liveInvitees) }
+        if L16Live.data != nil { return [] }
         return L16Library.invites + (more ? [L16Library.moreInvites] : [])
     }
 
@@ -126,7 +127,7 @@ struct InvitePage: View {
                 }
             case "normal", "pending-sync":
                 L16Arrive(index: 0) { summary }
-                if !syncing, liveInvitees == nil || newestEarned != nil {
+                if !syncing, L16Live.data == nil || newestEarned != nil {
                     L16Arrive(index: 1) { earn }
                 }
                 ForEach(Array(months.enumerated()), id: \.element.id) { offset, month in

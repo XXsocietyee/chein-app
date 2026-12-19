@@ -271,7 +271,7 @@ struct ProfileEditScreen: View {
             }
             profileGroup(2) {
                 ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
-                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat ? [AccountSample.wechatPicture] : [], trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
+                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat && L15ALive.data == nil ? [AccountSample.wechatPicture] : [], trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
             // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
@@ -442,6 +442,7 @@ struct ProfileEditScreen: View {
 
     private var wechatTrailing: CheinCopy? {
         if shown.stagedQR { return C("新二维码，保存后生效", "New QR · applies on Save") }
+        if shown.wechat, L15ALive.data != nil { return C("已上传", "Uploaded") }
         return shown.wechat ? nil : C("未填写", "Not set")
     }
 

@@ -27,6 +27,7 @@ struct ObjectCardsPage: View {
     }
     private var objects: [L05Object] {
         if let liveObjects { return liveObjects }
+        if L05JourneyLive.data != nil { return [] }
         if state == "filtered" { return L05Objects.all.filter { $0.key == "food" } }
         return L05Objects.all
     }

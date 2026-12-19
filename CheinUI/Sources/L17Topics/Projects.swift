@@ -531,6 +531,23 @@ enum L17ProjOps {
         default: return nil
         }
     }
+
+    /// `api/project/my` carries no review reason.
+    static let liveRejectReason = L17Copy("请查看平台通知，修改后重新提交", "Check the platform notice, then edit and resubmit")
+
+    /// A live project's review history: its current review step only (the read has no review timestamps).
+    static func liveAuditRows(status: String, reason: CheinCopy) -> [L17ProjTimelineItem] {
+        switch status {
+        case "草稿":
+            return []
+        case "未通过":
+            return [L17ProjTimelineItem(tone: CheinColor.destructive, title: L17Copy("审核未通过", "Not approved"), detail: reason)]
+        case "审核中":
+            return [L17ProjTimelineItem(tone: CheinColor.warning, title: L17Copy("等待平台审核", "Awaiting platform review"), detail: L17Copy("通常 1 个工作日内完成", "Usually done within 1 business day"))]
+        default:
+            return [L17ProjTimelineItem(tone: CheinColor.success, title: L17Copy("平台审核通过", "Platform review passed"), detail: L17StatusCopy(status))]
+        }
+    }
 }
 
 // MARK: - project card
@@ -1175,7 +1192,8 @@ struct L17ProjectDetail: View {
     }
 
     private var rejectReason: CheinCopy {
-        L17Data.project("pj4").reason ?? L17Copy("封面图包含第三方商标，请替换后重新提交", "The cover image contains a third-party trademark. Please replace it and resubmit")
+        if liveMode { return project.reason ?? L17ProjOps.liveRejectReason }
+        return L17Data.project("pj4").reason ?? L17Copy("封面图包含第三方商标，请替换后重新提交", "The cover image contains a third-party trademark. Please replace it and resubmit")
     }
 
     private var statusText: CheinCopy {
@@ -1394,7 +1412,9 @@ struct L17ProjectDetail: View {
                     L17Mark(symbol: project.symbol, picture: project.cover).frame(width: CheinSpace.rowHeight + L17Metric.tight, height: CheinSpace.rowHeight + L17Metric.tight)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         L17Text(project.title, style: .body, weight: .semibold)
-                        L17Text(L17Copy("城市定向 · 6 站", "City Orienteering · 6 stops"), style: .caption, color: CheinColor.textTertiary)
+                        if !liveMode {
+                            L17Text(L17Copy("城市定向 · 6 站", "City Orienteering · 6 stops"), style: .caption, color: CheinColor.textTertiary)
+                        }
                         HStack(spacing: CheinRadius.xs / 4) {
                             L17Text(L17Copy("查看玩家视角", "View player view"), style: .footnote, weight: .semibold)
                             L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textSecondary)
