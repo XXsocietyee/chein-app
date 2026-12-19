@@ -2986,7 +2986,8 @@ struct L17TopicTickets: View {
                 .frame(height: on && !largeText ? headerOpen : nil)
                 .frame(maxWidth: .infinity, minHeight: closedHeight, alignment: .bottomLeading)
                 .background {
-                    L17TdArt(symbol: topic.symbol, picture: topic.cover, showsSymbol: on)
+                    // The title and address sit on this art, open or folded: no placeholder glyph under them.
+                    L17TdArt(symbol: topic.symbol, picture: topic.cover, showsSymbol: false)
                     LinearGradient(colors: [CheinColor.ground.opacity(0.15), CheinColor.ground.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                 }
                 .clipped()
