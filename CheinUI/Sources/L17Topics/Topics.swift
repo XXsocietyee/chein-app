@@ -1944,8 +1944,29 @@ struct L17SessionSheet: View {
         ]
     }
     private var picked: (String, CheinCopy, CheinCopy, Int, Int)? { tickets.first { $0.0 == ticket && $0.4 > 0 } }
+    /// The dates and ticket types above are fixtures; a live topic has no session read or registration write here.
+    private var liveTopic: Bool { L17Live.isLive && L17Live.serverID(session.cart.topic.id) != nil }
 
     var body: some View {
+        if liveTopic {
+            VStack(alignment: .leading, spacing: 0) {
+                L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.dismissSheet() })
+                L17EmptyState(
+                    symbol: "calendar",
+                    title: L17Copy("场次暂未开放", "Sessions not available yet"),
+                    detail: L17Copy("这个主题的场次还没有在 App 里开放，开放后会在这里出现。", "This theme's sessions aren't open in the app yet. They'll appear here once they open.")
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CheinSpace.sectionTop)
+            }
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, L17Metric.inset)
+        } else {
+            sampleBody
+        }
+    }
+
+    private var sampleBody: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
