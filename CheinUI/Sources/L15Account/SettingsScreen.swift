@@ -73,6 +73,12 @@ struct SettingsScreen: View {
                 AccountGroup(rise: 4) {
                     AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
                     AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north", action: { hub.go(CheinLink.to("onb-hero")) })
+                    #if DEBUG
+                    if V4Review1219.isEnabled {
+                        AccountRow(title: V4MomentsCopy.settingsRow, systemImage: "sparkles", action: { hub.go(CheinLink.to("v4-moments")) })
+                            .accessibilityIdentifier("settings.v4Moments")
+                    }
+                    #endif
                 }
                 .padding(.top, CheinSpace.cardGap)
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
