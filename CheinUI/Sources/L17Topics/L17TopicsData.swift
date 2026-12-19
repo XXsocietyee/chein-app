@@ -124,8 +124,10 @@ public struct L17LiveGame: Sendable, Identifiable {
     public let players: String
     public let difficulty: String
     public let uses: Int
+    /// Server rating text (`api/template/info`); nil when the read omitted it.
+    public let rating: String?
 
-    public init(id: Int, title: String, summary: String, minutes: Int, players: String, difficulty: String, uses: Int) {
+    public init(id: Int, title: String, summary: String, minutes: Int, players: String, difficulty: String, uses: Int, rating: String? = nil) {
         self.id = id
         self.title = title
         self.summary = summary
@@ -133,6 +135,7 @@ public struct L17LiveGame: Sendable, Identifiable {
         self.players = players
         self.difficulty = difficulty
         self.uses = uses
+        self.rating = rating
     }
 }
 
@@ -557,7 +560,7 @@ enum L17LiveCache {
     /// v1 opens only free self-play; a paid one stays behind the app's money switch.
     static func offersFreeSelfPlay(_ laneID: String) -> Bool { L17LiveCache.selfPlayPrices[laneID] == 0 }
 
-    static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
+    nonisolated static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
     static func income(_ row: L17LiveIncomeRow) -> L17Income {
         L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount)
@@ -573,8 +576,33 @@ enum L17LiveCache {
         )
     }
 
+    /// Which play-template the detail page opens. The push `id` wins, then the in-lane handoff.
+    /// Live pages with neither id do not fall back to the sample `g1` card.
+    nonisolated static func gameID(params: [String: String], handoff: String?, samplesAllowed: Bool) -> String? {
+        if let id = params["id"]?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty { return id }
+        if let handoff, !handoff.isEmpty { return handoff }
+        return samplesAllowed ? "g1" : nil
+    }
+
+    /// Live detail stats follow MP `buildDetailStats`: real use count, rating and duration, omit what the server did not send.
+    nonisolated static func stats(uses: Int, minutes: Int, rating: String?, live: Bool) -> [(value: String, labelZH: String, labelEN: String)] {
+        var rows: [(String, String, String)] = []
+        if live {
+            rows.append(("\(uses)", "采用次数", "Times adopted"))
+            if let rating, !rating.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                rows.append((rating, "评分", "Rating"))
+            }
+            rows.append(("\(minutes) 分钟", "预计时长", "Estimated duration"))
+            return rows
+        }
+        rows.append(("\(uses)", "采用次数", "Times adopted"))
+        if let rating, !rating.isEmpty { rows.append((rating, "评分", "Rating")) }
+        rows.append(("\(minutes) 分钟", "预计时长", "Estimated duration"))
+        return rows
+    }
+
     /// A guide card for a live game. A curated sample with the same title keeps its group and symbol.
-    static func game(_ live: L17LiveGame, samples: [L17Game], id laneID: String? = nil) -> L17Game {
+    nonisolated static func game(_ live: L17LiveGame, samples: [L17Game], id laneID: String? = nil) -> L17Game {
         let curated: L17Game? = samples.first(where: { $0.title.zh == live.title })
         var short: CheinCopy = copy(live.summary)
         if let curated, live.summary.isEmpty || curated.short.zh == live.summary {
@@ -585,13 +613,14 @@ enum L17LiveCache {
             title: curated?.title ?? copy(live.title),
             short: short,
             group: curated?.group ?? "city",
-            minutes: live.minutes > 0 ? live.minutes : (curated?.minutes ?? 0),
+            minutes: live.minutes,
             people: live.players.isEmpty ? (curated?.people ?? copy("")) : copy(live.players),
             difficulty: live.difficulty.isEmpty ? (curated?.difficulty ?? copy("")) : copy(live.difficulty),
             uses: live.uses,
             symbol: curated?.symbol ?? "sparkles",
             lead: curated?.lead,
-            rest: curated?.rest
+            rest: curated?.rest,
+            rating: live.rating
         )
     }
 

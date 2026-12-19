@@ -127,4 +127,18 @@ import XCTest
         }
     }
 
+    func testCreateChapterWithAFreshLeaseAddsTheChapterAfterTheDrawnLeaseGoesStale() async throws {
+        let (model, controller, _, _, service) = try await setup(.freeExplore)
+        let drawn = try XCTUnwrap(model.captureStarterLease())
+        model.invalidateStarterLease()
+        XCTAssertFalse(model.isCurrentStarterLease(drawn))
+        controller.createChapter(lease: drawn, name: "Stale")
+        XCTAssertTrue(model.draft.chapters.isEmpty)
+        controller.createChapter(lease: model.captureStarterLease(), name: "Chapter 1")
+        XCTAssertEqual(model.draft.chapters.count, 1)
+        XCTAssertEqual(model.draft.chapters[0].name, "Chapter 1")
+        XCTAssertNotNil(controller.destination)
+        XCTAssertTrue(service.submissions.isEmpty)
+    }
+
 }

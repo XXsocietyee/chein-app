@@ -664,7 +664,7 @@ struct TopicEditorScreen: View {
                 .accessibilityHidden(true)
             L18Label(copy: c("还没有章节", "No chapters yet"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
             L18TopicEdPill(title: c("创建章节", "Create chapter"), icon: "plus", kind: .primary, small: true) {
-                beginChapter(opening: false)
+                lockOr { beginChapter(opening: false) }
             }
         }
         .frame(maxWidth: .infinity)

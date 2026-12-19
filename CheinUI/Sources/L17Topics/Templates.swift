@@ -12,18 +12,25 @@ struct L17TemplateDetail: View {
     @State private var rulesOpen = false
     @State private var capsOpen = false
     @State private var heartTick = 0
-    @State private var gameID = L17TplHandoff.gameID ?? "g1"
+    @State private var gameID: String
     /// Live read (`L17TopicsData.l17Game`, `api/template/info` like the old template detail): loading / normal / error.
     @State private var livePhase = "loading"
+
+    init(session: Binding<L17Session>) {
+        _session = session
+        let resolved = L17Live.gameID(params: session.wrappedValue.params, handoff: L17TplHandoff.gameID, samplesAllowed: L17Data.showsSamples)
+        _gameID = State(initialValue: resolved ?? "")
+    }
 
     /// Server id of the game on screen: a live id (`live-12`, `live-template-12`) or a curated shelf game the server listed.
     private var serverID: Int? { L17Live.serverID(gameID) ?? L17LiveCache.gameServerIDs[gameID] }
 
     private var liveMode: Bool {
-        L17Live.isLive && serverID != nil && ["normal", "mine"].contains(session.pageState)
+        L17Live.isLive && serverID != nil && ["normal", "mine", "signed-out"].contains(session.pageState)
     }
 
     private var phase: String {
+        if L17Live.isLive && gameID.isEmpty { return "missing-param" }
         guard liveMode else { return session.pageState }
         return livePhase == "normal" ? session.pageState : livePhase
     }
@@ -66,6 +73,11 @@ struct L17TemplateDetail: View {
     private var effectiveSize: DynamicTypeSize { max(typeSize, reading.size) }
     private var game: L17Game { L17Data.game(gameID) }
     private var detail: L17GameDetail { L17Data.detail(of: game) }
+    /// Live intro is the server summary. The sample generator invents player count and a stock paragraph.
+    private var introText: CheinCopy { L17Live.isLive ? game.short : detail.description }
+    private var detailStats: [(value: String, labelZH: String, labelEN: String)] {
+        L17Live.stats(uses: game.uses, minutes: game.minutes, rating: L17Live.isLive ? game.rating : detail.rating, live: L17Live.isLive)
+    }
     private var mine: Bool { ["mine", "off-shelf", "rejected"].contains(session.pageState) }
     /// The prototype's signed-out state, or a live read while the provider reports no account
     /// (the page stays readable; apply / save / report ask to log in, like template.js `signed-out`).
@@ -325,7 +337,7 @@ struct L17TemplateDetail: View {
                 }
             }
         } else if mine {
-            ownStrip(L17TplStatusPill(title: L17Copy("已上架", "Listed"), tone: CheinColor.success), L17Copy("\(game.uses) 次采用 · 96 次浏览", "\(game.uses) adoptions · 96 views")) {
+            ownStrip(L17TplStatusPill(title: L17Copy("已上架", "Listed"), tone: CheinColor.success), L17Copy("\(game.uses) 次采用", "\(game.uses) adoptions")) {
                 smallPill(L17Copy("我的模板", "My templates"), primary: false) { session.go("my-projects", params: ["tab": "template"], state: "templates") }
             }
         }
@@ -365,7 +377,7 @@ struct L17TemplateDetail: View {
         VStack(alignment: .leading, spacing: L17Metric.block) {
             VStack(alignment: .leading, spacing: L17Metric.stack) {
                 section("book.closed", L17Copy("简介", "Intro"))
-                L17Text(detail.description, style: .subhead, color: CheinColor.textPrimary.opacity(0.8))
+                L17Text(introText, style: .subhead, color: CheinColor.textPrimary.opacity(0.8))
                     .lineSpacing(7)
                     .lineLimit(descOpen ? nil : 4)
                 if descLong {
@@ -380,12 +392,9 @@ struct L17TemplateDetail: View {
                 ? AnyLayout(VStackLayout(spacing: L17Metric.tight))
                 : AnyLayout(HStackLayout(spacing: L17Metric.tight))
             statsLayout {
-                stat(L17Copy("\(game.uses)", "\(game.uses)"), L17Copy("采用次数", "Times adopted"))
-                // The rating, review count, creator note and version chips are derived samples; no live read has them.
-                if !liveMode {
-                    stat(L17Copy(detail.rating, detail.rating), L17Copy("评分", "Rating"))
+                ForEach(Array(detailStats.enumerated()), id: \.offset) { _, row in
+                    stat(L17Copy(row.value, row.value.replacingOccurrences(of: " 分钟", with: " min")), L17Copy(row.labelZH, row.labelEN))
                 }
-                stat(L17Copy("\(game.minutes) 分钟", "\(game.minutes) min"), L17Copy("预计时长", "Estimated duration"))
             }
             .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: L17Metric.stack) {
@@ -493,7 +502,7 @@ struct L17TemplateDetail: View {
                 .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("查看大图", "View image").text(lang)))
             }
-            if !liveMode {
+            if !L17Live.isLive {
                 VStack(alignment: .leading, spacing: L17Metric.stack) {
                     section("lightbulb", L17Copy("创作者说", "Creator's note"))
                     HStack(alignment: .center, spacing: L17Metric.stack) {
@@ -564,7 +573,7 @@ struct L17TemplateDetail: View {
             capRow(L17Copy("来源", "Source")) {
                 metaChip(publisher)
             }
-            if !liveMode {
+            if !L17Live.isLive {
                 HStack(alignment: .top, spacing: L17Metric.stack + 2) {
                     L17Text(L17Copy("版本", "Version"), style: .footnote, color: CheinColor.textTertiary)
                         .frame(width: CheinHit.minimum, alignment: .leading)
@@ -607,7 +616,7 @@ struct L17TemplateDetail: View {
     // MARK: pieces
 
     private var descLong: Bool {
-        detail.description.zh.count > 70 || detail.description.en.count > 70
+        introText.zh.count > 70 || introText.en.count > 70
     }
 
     private func moreButton(open: Bool, closed: CheinCopy, action: @escaping () -> Void) -> some View {

@@ -163,4 +163,35 @@ final class EditorKitModelTests: XCTestCase {
         XCTAssertEqual(EditorSaveState.allCases.filter(\.usesErrorColour), [.failed])
         XCTAssertEqual(EditorSaveState.saved.key, "editorKit.save.saved")
     }
+
+    func testSaveChipIsSavedAfterAcknowledgedSubmitEvenWhenTheDraftStampIsDirty() {
+        XCTAssertEqual(
+            ProjectEditSaveChipPolicy.overview(
+                acknowledged: true, savedCloudDraft: false, dirty: true, canSaveLocal: true,
+                locallySavedMessage: false, chapterRemovalUnconfirmed: false, blocked: false
+            ),
+            .saved
+        )
+        XCTAssertEqual(
+            ProjectEditSaveChipPolicy.overview(
+                acknowledged: false, savedCloudDraft: true, dirty: true, canSaveLocal: true,
+                locallySavedMessage: false, chapterRemovalUnconfirmed: false, blocked: false
+            ),
+            .saved
+        )
+        XCTAssertEqual(
+            ProjectEditSaveChipPolicy.overview(
+                acknowledged: false, savedCloudDraft: false, dirty: true, canSaveLocal: true,
+                locallySavedMessage: false, chapterRemovalUnconfirmed: false, blocked: false
+            ),
+            .unsaved
+        )
+        XCTAssertEqual(
+            ProjectEditSaveChipPolicy.overview(
+                acknowledged: true, savedCloudDraft: false, dirty: true, canSaveLocal: true,
+                locallySavedMessage: false, chapterRemovalUnconfirmed: true, blocked: false
+            ),
+            .unsaved
+        )
+    }
 }

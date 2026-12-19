@@ -6,6 +6,9 @@ import XCTest
 /// hides (`PlayerLaunch.merchantCenterEnabled == false`), and that a hidden link falls back to the player home page.
 /// The test target builds under DEBUG, where the flag is on, so each check passes `enabled: false` explicitly.
 final class PlayerReleaseGateTests: XCTestCase {
+    func testV1ShipsWithoutAICreation() {
+        XCTAssertFalse(PlayerLaunch.aiCreationEnabled)
+    }
     /// Every page in the generated route table (`Core/MiniProgramPages.swift`) that Release hides. A new merchant or
     /// coop page in the table fails `testHiddenSetMatchesTheRouteTableExactly` until it is added here.
     static let hiddenPages: Set<String> = [
