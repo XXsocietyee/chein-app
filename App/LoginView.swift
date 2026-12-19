@@ -340,6 +340,7 @@ private struct LoginConsentPrompt: ViewModifier {
     private var sheet: some View {
         UsageConsentGateView(market: market, onAgree: agree, onDecline: decline)
             .cySheet(detents: [.medium, .large])
+            .presentationDragIndicator(.hidden)
     }
 
     private func agree() {

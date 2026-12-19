@@ -2,6 +2,9 @@ import CheinRoute
 import SwiftUI
 import CheinDesign
 import CheinAssets
+#if canImport(UIKit)
+import UIKit
+#endif
 
 enum L08DetailSheet: Identifiable {
     case settings
@@ -25,7 +28,6 @@ enum L08DetailSheet: Identifiable {
     case repost(String)
     case holdPost(String)
     case holdEvent(String)
-    case posterShare
     case photoMore
     /// N2: sheet 选择场次 before `club-director`.
     case directorPick
@@ -53,25 +55,24 @@ enum L08DetailSheet: Identifiable {
         case .repost(let id): return "repost-\(id)"
         case .holdPost(let id): return "hold-post-\(id)"
         case .holdEvent(let id): return "hold-event-\(id)"
-        case .posterShare: return "posterShare"
         case .photoMore: return "photoMore"
         case .directorPick: return "directorPick"
         }
     }
 
-    /// Short info sheets (rule C) size to their content instead of the 92 % tall frame.
-    var fitsContent: Bool {
-        if case .welcome = self { return true }
-        return false
-    }
-
     var isMenu: Bool {
         switch self {
-        case .postMenu, .eventMenu, .repost, .projectTools, .sessionTools, .holdPost, .holdEvent, .posterShare, .photoMore:
+        case .postMenu, .eventMenu, .repost, .projectTools, .sessionTools, .holdPost, .holdEvent, .photoMore:
             return true
         default:
             return false
         }
+    }
+
+    /// Short grabber sheets that size to their content instead of the full sheet height.
+    var fitsContent: Bool {
+        if case .welcome = self { return true }
+        return false
     }
 }
 
@@ -204,12 +205,17 @@ struct ClubDetailPage: View {
     @State private var themeColor = 0
     @State private var posterStyle = 0
     @State private var sealTaps = 0
+    #if canImport(UIKit)
+    @State private var posterImage: UIImage?
+    #endif
     @State private var joinPhase = 0
     @State private var reposted: Set<String> = []
     @State private var highlight: String?
     @State private var flashing: String?
     @State private var burst: String?
     @State private var joinSuccess = 0
+    /// Live joins / leaves on this page; `club` is the read from when the page opened.
+    @State private var memberShift = 0
     @State private var tabTaps = 0
     @State private var boardToken = 0
     @State private var scrollTarget: String?
@@ -883,10 +889,13 @@ struct ClubDetailPage: View {
             go("post-compose", params: clubParams)
         } label: {
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                L08Face(path: "avatar.jpg", side: 40)
+                // Live: this lane has no current-account read, so no sample name or memoji stands in for the viewer.
+                L08Face(path: live == nil ? "avatar.jpg" : "member/avatar-default.webp", side: 40)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    L08Text(copy: CheinCopy(zh: "探索者", en: "Explorer"), style: .subhead, weight: .semibold)
+                    if live == nil {
+                        L08Text(copy: CheinCopy(zh: "探索者", en: "Explorer"), style: .subhead, weight: .semibold)
+                    }
                     L08Text(copy: CheinCopy(zh: "有什么新鲜事？", en: "What's new?"), style: .footnote, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinSpace.side)
@@ -1425,7 +1434,7 @@ struct ClubDetailPage: View {
                 .buttonStyle(L08PressStyle())
             }
             HStack {
-                L08Text(copy: CheinCopy(zh: "成员 · \(club.members)", en: "Members · \(club.members)"), style: .subhead, color: CheinColor.textSecondary)
+                L08Text(copy: CheinCopy(zh: "成员 · \(memberCount)", en: "Members · \(memberCount)"), style: .subhead, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinSpace.side)
                 if role.manage {
                     Button { session.showShare() } label: {
@@ -1477,13 +1486,13 @@ struct ClubDetailPage: View {
                                     .fill(CheinColor.secondaryFill)
                                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                                     .overlay {
-                                        if club.members <= 4 {
+                                        if memberCount <= 4 {
                                             Image(systemName: "chevron.right")
-                                                .font(.chein(.body, weight: .semibold))
+                                                .font(.chein(.subhead, weight: .semibold))
                                                 .foregroundStyle(CheinColor.textSecondary)
                                         }
                                     }
-                                Text(club.members > 4 ? "+\(club.members - 4)" : CheinCopy(zh: "全部", en: "All").text(lang))
+                                Text(memberCount > 4 ? "+\(memberCount - 4)" : CheinCopy(zh: "全部", en: "All").text(lang))
                                     .font(.chein(.caption))
                                     .monospacedDigit()
                             }
@@ -1510,7 +1519,7 @@ struct ClubDetailPage: View {
             HStack {
                 L08Text(copy: CheinCopy(zh: "本团贡献榜 · 本周", en: "Group leaderboard · This week"), style: .subhead, color: CheinColor.textSecondary)
                 Spacer()
-                if role.joined {
+                if role.joined && !sortedBoard.isEmpty {
                     Button { sheet = .sort } label: {
                         HStack(spacing: CheinRadius.xs / 2) {
                             Text(L08Data.sortKeys[sortIndex].text(lang))
@@ -1528,9 +1537,8 @@ struct ClubDetailPage: View {
                 }
             }
             if role.joined && sortedBoard.isEmpty {
-                L08Text(copy: CheinCopy(zh: "本周还没有贡献记录", en: "No contributions this week yet"), style: .subhead, color: CheinColor.textTertiary)
+                L08Text(copy: CheinCopy(zh: "贡献榜暂未开放", en: "Leaderboard not available yet"), style: .footnote, color: CheinColor.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-                    .padding(.vertical, CheinRadius.s)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             } else if role.joined {
                 VStack(spacing: 0) {
@@ -1676,7 +1684,7 @@ struct ClubDetailPage: View {
             .buttonStyle(L08PressStyle())
             .foregroundStyle(CheinColor.textPrimary)
             Spacer(minLength: CheinSpace.side)
-            if person.name.zh != "探索者" {
+            if !isViewer(person) {
                 Button {
                     session.ask(L08Dialog(
                         title: CheinCopy(zh: "举报 \(person.name.zh)？", en: "Report \(person.name.en)?"),
@@ -1684,7 +1692,7 @@ struct ClubDetailPage: View {
                         confirmTitle: CheinCopy(zh: "举报", en: "Report"),
                         cancelTitle: L08Strings.cancel,
                         destructive: false,
-                        onConfirm: { session.say(L08Strings.reported) }
+                        onConfirm: { reportMember(person) }
                     ))
                 } label: {
                     Text(CheinCopy(zh: "举报", en: "Report").text(lang))
@@ -1704,6 +1712,19 @@ struct ClubDetailPage: View {
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
+    /// Live member rows carry no viewer id: the only provable self row is the owner row of the viewer's own club.
+    private func isViewer(_ person: L08Person) -> Bool {
+        live == nil ? person.name.zh == "探索者" : role.owner && person.role == "owner"
+    }
+
+    private func reportMember(_ person: L08Person) {
+        guard let liveData, let live else { return session.say(L08Strings.reported) }
+        Task { @MainActor in
+            let result: L08WriteResult = await liveData.reportMember(clubID: live.clubID, memberID: person.id)
+            if result == .done { session.say(L08Strings.reported) } else { sayWrite(result) }
+        }
+    }
+
     private func locked(_ copy: CheinCopy) -> some View {
         VStack(spacing: CheinSpace.side) {
             Image(systemName: "lock")
@@ -1718,7 +1739,7 @@ struct ClubDetailPage: View {
     }
 
     /// A brand-new club (`manage-empty`) has only its owner.
-    private var memberCount: Int { state == "manage-empty" ? 1 : club.members }
+    private var memberCount: Int { state == "manage-empty" ? 1 : max(0, club.members + memberShift) }
 
     /// `admin-removed`: a former admin opens the club as a member; one forward action dismisses the notice.
     private var adminRemovedNotice: some View {
@@ -2294,6 +2315,7 @@ struct ClubDetailPage: View {
                     }
                     withAnimation(CheinMotion.pop) { joinPhase = 2 }
                     joinSuccess += 1
+                    memberShift += 1
                     try? await Task.sleep(for: .milliseconds(900))
                     withAnimation(CheinMotion.push) {
                         roleState = "normal"
@@ -2347,7 +2369,6 @@ struct ClubDetailPage: View {
                 case .repost(let id): repostSheet(id)
                 case .holdPost(let id): L08DtMenuList(title: nil, items: postHoldItems(id), close: { sheet = nil }, cancels: false)
                 case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil }, cancels: false)
-                case .posterShare: posterShareMenu
                 case .photoMore: photoMoreMenu
                 case .directorPick:
                     L08DirectorPick { activityID, next in
@@ -2364,6 +2385,7 @@ struct ClubDetailPage: View {
                 .background(sheetFill(item), in: CheinRadius.continuous(CheinRadius.sheet))
         } else if item.fitsContent {
             menu
+                .padding(.bottom, CheinSpace.sectionTop)
                 .fixedSize(horizontal: false, vertical: true)
                 .background(sheetFill(item))
         } else {
@@ -2618,7 +2640,7 @@ struct ClubDetailPage: View {
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
             }
             bullet(CheinCopy(zh: "发帖文和大家聊", en: "Post to chat with everyone"), symbol: "bubble.left", index: 0)
-            bullet(CheinCopy(zh: "报名俱乐部的局", en: "Club events I signed up for"), CheinCopy(zh: "成员优先报名、成员价 ¥58.00", en: "Member priority sign-up, member price ¥58.00"), symbol: "calendar", index: 1)
+            bullet(CheinCopy(zh: "报名俱乐部的局", en: "Club events I signed up for"), live == nil ? CheinCopy(zh: "成员优先报名、成员价 ¥58.00", en: "Member priority sign-up, member price ¥58.00") : nil, symbol: "calendar", index: 1)
             bullet(CheinCopy(zh: "认识成员、攒贡献", en: "Meet members, earn contribution"), symbol: "person.2", index: 2)
             HStack(spacing: CheinRadius.s) {
                 CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { sheet = nil }
@@ -2629,6 +2651,38 @@ struct ClubDetailPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// Owner pop-up standard: leaving is a critical confirm, so it is an alert, not a sheet over the ⋯ menu.
+    private func askLeave() {
+        let rejoin = club.joinPolicy == 1
+            ? CheinCopy(zh: "重新进来时，需要重新申请并等待主理人审核。", en: "When you come back in, you'll need to apply again and wait for the host to review.")
+            : CheinCopy(zh: "重新进来时，点一下「加入」就能回来。", en: "When you come back in, tap Join and you're back.")
+        session.ask(L08Dialog(
+            title: CheinCopy(zh: "退出「\(club.name.zh)」？", en: "Leave “\(club.name.en)”?"),
+            message: CheinCopy(
+                zh: "会员专属活动的报名资格立即失效，已付款项不随退出自动退回。\(rejoin.zh)",
+                en: "Sign-up eligibility for member-only events ends immediately; amounts already paid aren't refunded automatically. \(rejoin.en)"
+            ),
+            confirmTitle: CheinCopy(zh: "退出俱乐部", en: "Leave club"),
+            cancelTitle: L08Strings.cancel,
+            destructive: true,
+            onConfirm: { confirmLeave() }
+        ))
+    }
+
+    private func confirmLeave() {
+        guard let liveData, let live else {
+            leaveClub()
+            return
+        }
+        guard busyKey == nil else { return }
+        busyKey = "quit"
+        Task { @MainActor in
+            let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .leave, message: "")
+            busyKey = nil
+            if result == .done { memberShift -= 1; leaveClub() } else { sayWrite(result) }
+        }
     }
 
     private func leaveClub() {
@@ -2649,7 +2703,7 @@ struct ClubDetailPage: View {
         L08DtMenuList(
             title: club.name,
             items: [
-                L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askQuit() },
+                L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() },
                 L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { go("channel", params: ["from": "club", "sel": L08DtLane.channel(for: club.id)]) },
                 L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
                     posterStyle = 0
@@ -2665,38 +2719,6 @@ struct ClubDetailPage: View {
             ],
             close: { sheet = nil }
         )
-    }
-
-    /// Owner pop-up rule A: leaving is an irreversible destructive confirm, so it is a centred alert, not a sheet on the ⋯ sheet.
-    private func askQuit() {
-        let rejoin = club.joinPolicy == 1
-            ? CheinCopy(zh: "重新进来时需要重新申请并等待审核。", en: "To come back you'll need to apply again and wait for review.")
-            : CheinCopy(zh: "重新进来时，点一下「加入」就能回来。", en: "When you come back in, tap Join and you're back.")
-        session.ask(L08Dialog(
-            title: CheinCopy(zh: "退出「\(club.name.zh)」？", en: "Leave “\(club.name.en)”?"),
-            message: CheinCopy(
-                zh: "会员专属活动的报名资格立即失效，已付款项不随退出自动退回。\(rejoin.zh)",
-                en: "Sign-up eligibility for member-only events ends immediately; amounts already paid aren't refunded automatically. \(rejoin.en)"
-            ),
-            confirmTitle: CheinCopy(zh: "退出俱乐部", en: "Leave club"),
-            cancelTitle: L08Strings.cancel,
-            destructive: true,
-            onConfirm: { quit() }
-        ))
-    }
-
-    private func quit() {
-        if let liveData, let live {
-            guard busyKey == nil else { return }
-            busyKey = "quit"
-            Task { @MainActor in
-                let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .leave, message: "")
-                busyKey = nil
-                if result == .done { leaveClub() } else { sayWrite(result) }
-            }
-        } else {
-            busy("quit", ms: 800) { leaveClub() }
-        }
     }
 
     /// zz-fix: a club post's ⋯ holds its moderation actions (编辑 / 置顶 / 历史 / 删除 / 举报).
@@ -2941,86 +2963,11 @@ struct ClubDetailPage: View {
             CheinCopy(zh: "夜色", en: "Dusk"),
             CheinCopy(zh: "印章", en: "Stamps")
         ]
-        let stats = live == nil ? [
-            ("26", CheinCopy(zh: "成员", en: "Members")),
-            ("4", CheinCopy(zh: "近期活动", en: "Recent events")),
-            ("3", CheinCopy(zh: "条路线", en: "routes"))
-        ] : [
-            ("\(club.members)", CheinCopy(zh: "成员", en: "Members")),
-            ("\(eventRows.count)", CheinCopy(zh: "近期活动", en: "Recent events"))
-        ]
-        let night = posterStyle == 1
-        let ink = night ? CheinColor.textPrimary : CheinColor.primaryText
-        let ground = night ? CheinColor.ground : CheinColor.primaryFill
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "分享海报", en: "Share poster"), style: .title3, weight: .bold)
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L08Photo(path: coverPath)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
-                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
-                    .opacity(posterStyle == 1 ? 0.8 : 1)
-                HStack {
-                    Text(CheinCopy(zh: "俱乐部", en: "Club").text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(ground)
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.vertical, CheinSpace.cardGap)
-                        .background(ink, in: Capsule())
-                    Spacer()
-                    Text(CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL").text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                L08Text(copy: club.name, style: .title2, weight: .bold, color: ink)
-                L08Text(
-                    copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员", en: "\(club.type.en) · \(club.members) \(club.members == 1 ? "member" : "members")"),
-                    style: .subhead,
-                    color: ink
-                )
-                HStack(spacing: CheinSpace.side) {
-                    ForEach(Array(stats.enumerated()), id: \.offset) { _, stat in
-                        VStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                            Text(stat.0)
-                                .font(.chein(.title3, weight: .bold))
-                                .foregroundStyle(ink)
-                            L08Text(copy: stat.1, style: .caption, color: ink)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .center)
-                    }
-                }
-                // Live clubs have no poster code or invite offer in the contract.
-                if live == nil {
-                    HStack(alignment: .center, spacing: CheinSpace.side) {
-                        Image(systemName: "qrcode")
-                            .font(.chein(.largeTitle))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
-                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                            Text("CY-BUND")
-                                .font(.chein(.body, weight: .bold))
-                                .foregroundStyle(ink)
-                            L08Text(copy: CheinCopy(zh: "扫码加入俱乐部", en: "Scan to join the club"), style: .caption, color: ink)
-                            L08Text(copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer invites you · ¥10 off a new user's first order"), style: .caption, color: ink)
-                        }
-                        Text("印")
-                            .font(.chein(.title2, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryFill)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(CheinColor.sealInk, in: Circle())
-                            .cheinHaptic(.heavy, trigger: sealTaps)
-                    }
-                }
-            }
-            .foregroundStyle(ink)
-            .padding(CheinSpace.side)
-            .background(ground, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(posterStyle == 2 ? CheinRadius.xs : CheinSpace.side)
-            .background(posterStyle == 2 ? CheinColor.sealInk : ground, in: CheinRadius.continuous(CheinRadius.card))
-            .id("poster-\(posterStyle)")
-            .l08DtStagger(0, step: 0)
+            posterCard
+                .id("poster-\(posterStyle)")
+                .l08DtStagger(0, step: 0)
             HStack(spacing: CheinSpace.side) {
                 ForEach(Array(styles.enumerated()), id: \.offset) { index, style in
                     CheinChip(style.text(lang), isOn: posterStyle == index) {
@@ -3030,20 +2977,28 @@ struct ClubDetailPage: View {
                 }
             }
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                if live == nil {
-                    posterAction("arrow.down.to.line", CheinCopy(zh: "保存到相册", en: "Save to Photos"), busy: posterSaving) {
-                        guard !posterSaving else { return }
-                        posterSaving = true
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(700))
-                            posterSaving = false
-                            session.say(L08Strings.savedPhotos)
-                        }
+                posterAction("arrow.down.to.line", CheinCopy(zh: "保存到相册", en: "Save to Photos"), busy: posterSaving) {
+                    guard !posterSaving else { return }
+                    posterSaving = true
+                    Task { @MainActor in
+                        #if canImport(UIKit)
+                        let saved = await L08PhotoSave.save(renderPoster()?.jpegData(compressionQuality: 0.92))
+                        #else
+                        let saved = false
+                        #endif
+                        posterSaving = false
+                        session.say(saved ? L08Strings.savedPhotos : L08Strings.notSavedPhotos)
                     }
                 }
-                posterAction("square.and.arrow.up", CheinCopy(zh: "分享到…", en: "Share to…"), busy: false) {
-                    sheet = .posterShare
+                #if canImport(UIKit)
+                if let posterImage {
+                    let shown = Image(uiImage: posterImage)
+                    ShareLink(item: shown, preview: SharePreview(club.name.text(lang), image: shown)) {
+                        posterActionLabel("square.and.arrow.up", CheinCopy(zh: "分享到…", en: "Share to…"), busy: false)
+                    }
+                    .buttonStyle(L08PressStyle())
                 }
+                #endif
                 posterAction("pencil", CheinCopy(zh: "发到帖文", en: "Post to Posts"), busy: false) {
                     sheet = nil
                     go("post-compose", params: ["poster": club.name.zh])
@@ -3051,47 +3006,130 @@ struct ClubDetailPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        #if canImport(UIKit)
+        .task(id: "\(posterStyle)|\(lang)|\(memberCount)") { posterImage = renderPoster() }
+        #endif
     }
+
+    private var posterStats: [(String, CheinCopy)] {
+        guard live != nil else {
+            return [
+                ("26", CheinCopy(zh: "成员", en: "Members")),
+                ("4", CheinCopy(zh: "近期活动", en: "Recent events")),
+                ("3", CheinCopy(zh: "条路线", en: "routes"))
+            ]
+        }
+        return [("\(memberCount)", CheinCopy(zh: "成员", en: "Members")), ("\(eventRows.count)", CheinCopy(zh: "近期活动", en: "Recent events"))]
+    }
+
+    private var posterCard: some View {
+        let stats = posterStats
+        let night = posterStyle == 1
+        let ink = night ? CheinColor.textPrimary : CheinColor.primaryText
+        let ground = night ? CheinColor.ground : CheinColor.primaryFill
+        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L08Photo(path: coverPath)
+                .frame(maxWidth: .infinity)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                .opacity(posterStyle == 1 ? 0.8 : 1)
+            HStack {
+                Text(CheinCopy(zh: "俱乐部", en: "Club").text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(ground)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinSpace.cardGap)
+                    .background(ink, in: Capsule())
+                Spacer()
+                Text(CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL").text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            L08Text(copy: club.name, style: .title2, weight: .bold, color: ink)
+            L08Text(
+                copy: CheinCopy(zh: "\(club.type.zh) · \(memberCount) 名成员", en: "\(club.type.en) · \(memberCount) members"),
+                style: .subhead,
+                color: ink
+            )
+            HStack(spacing: CheinSpace.side) {
+                ForEach(Array(stats.enumerated()), id: \.offset) { _, stat in
+                    VStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                        Text(stat.0)
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(ink)
+                        L08Text(copy: stat.1, style: .caption, color: ink)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .center)
+                }
+            }
+            // Live has no club code, QR or invite offer: name the club to search instead.
+            if live == nil {
+                HStack(alignment: .center, spacing: CheinSpace.side) {
+                    Image(systemName: "qrcode")
+                        .font(.chein(.largeTitle))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+                        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Text("CY-BUND")
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(ink)
+                        L08Text(copy: CheinCopy(zh: "扫码加入俱乐部", en: "Scan to join the club"), style: .caption, color: ink)
+                        L08Text(copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer invites you · ¥10 off a new user's first order"), style: .caption, color: ink)
+                    }
+                }
+            } else {
+                L08Text(copy: CheinCopy(zh: "在城瘾搜索「\(club.name.zh)」加入俱乐部", en: "Search “\(club.name.en)” in Chein to join the club"), style: .caption, color: ink)
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(CheinSpace.side)
+        .background(ground, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(posterStyle == 2 ? CheinRadius.xs : CheinSpace.side)
+        .background(posterStyle == 2 ? CheinColor.sealInk : ground, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    #if canImport(UIKit)
+    private func renderPoster() -> UIImage? {
+        let renderer = ImageRenderer(content: posterCard.frame(width: 360).environment(\.cheinLang, lang))
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+    #endif
 
     private func posterAction(_ symbol: String, _ title: CheinCopy, busy: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: CheinRadius.xs) {
-                ZStack {
-                    if busy {
-                        ProgressView()
-                            .tint(CheinColor.textPrimary)
-                    } else {
-                        Image(systemName: symbol)
-                            .font(.chein(.title3, weight: .semibold))
-                    }
-                }
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                .background(CheinColor.secondaryFill, in: Circle())
-                Text(title.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
+            posterActionLabel(symbol, title, busy: busy)
         }
         .buttonStyle(L08PressStyle())
         .disabled(busy)
-        .accessibilityLabel(Text(title.text(lang)))
     }
 
-    private var posterShareMenu: some View {
-        L08DtMenuList(
-            title: CheinCopy(zh: "分享到", en: "Share to"),
-            items: [
-                L08DtMenuItem(title: CheinCopy(zh: "微信好友", en: "WeChat friends")) { session.say(CheinCopy(zh: "已打开微信好友", en: "Opened WeChat friends")) },
-                L08DtMenuItem(title: CheinCopy(zh: "朋友圈", en: "Moments")) { session.say(CheinCopy(zh: "已打开朋友圈", en: "Opened Moments")) },
-                L08DtMenuItem(title: CheinCopy(zh: "小红书", en: "Xiaohongshu")) { session.say(CheinCopy(zh: "已打开小红书", en: "Opened Xiaohongshu")) },
-                L08DtMenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { session.say(L08Strings.copied) }
-            ],
-            close: { popSheet() }
-        )
+    private func posterActionLabel(_ symbol: String, _ title: CheinCopy, busy: Bool) -> some View {
+        VStack(spacing: CheinRadius.xs) {
+            ZStack {
+                if busy {
+                    ProgressView()
+                        .tint(CheinColor.textPrimary)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.chein(.title3, weight: .semibold))
+                }
+            }
+            .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+            .background(CheinColor.secondaryFill, in: Circle())
+            Text(title.text(lang))
+                .font(.chein(.caption, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(CheinColor.textPrimary)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title.text(lang)))
+        .accessibilityAddTraits(.isButton)
     }
 
     private var photoMoreMenu: some View {
@@ -3101,7 +3139,7 @@ struct ClubDetailPage: View {
                 .padding(.bottom, CheinSpace.side)
             Button {
                 popSheet()
-                session.say(L08Strings.savedPhotos)
+                saveViewerPhoto()
             } label: {
                 L08Text(copy: CheinCopy(zh: "保存图片", en: "Save image"), style: .body, weight: .semibold)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
@@ -3129,6 +3167,18 @@ struct ClubDetailPage: View {
         }
     }
 
+    /// Previews keep the prototype toast; a live (remote) photo is downloaded and written to Photos.
+    private func saveViewerPhoto() {
+        guard live != nil, let url = URL(string: viewerPath), url.scheme == "https" || url.scheme == "http" else {
+            return session.say(L08Strings.savedPhotos)
+        }
+        Task { @MainActor in
+            let data = try? await URLSession.shared.data(from: url).0
+            let saved = await L08PhotoSave.save(data)
+            session.say(saved ? L08Strings.savedPhotos : L08Strings.notSavedPhotos)
+        }
+    }
+
     private func photoSheet(save: Bool) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             if save {
@@ -3152,7 +3202,7 @@ struct ClubDetailPage: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
             if save {
                 CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary) {
-                    session.say(L08Strings.savedPhotos)
+                    saveViewerPhoto()
                 }
                 CheinButton(CheinCopy(zh: "转发", en: "Repost").text(lang), kind: .secondary) {
                     session.showShare()

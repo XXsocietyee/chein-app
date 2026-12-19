@@ -332,8 +332,7 @@ struct L02TopicList: View {
         .padding(.bottom, L02TALayout.bodyX)
     }
 
-    @ViewBuilder
-    private func topicMark(_ title: String) -> some View {
+    @ViewBuilder private func topicMark(_ title: String) -> some View {
         if !title.trimmingCharacters(in: .whitespaces).isEmpty {
             Text(title)
                 .font(.chein(.caption))

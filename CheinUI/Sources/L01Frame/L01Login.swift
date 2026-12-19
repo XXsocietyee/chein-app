@@ -76,6 +76,7 @@ public struct L01SignInForm: View {
             ageDeclinedView
         } else {
             form
+                .allowsHitTesting(adultConfirmed)
                 .task {
                     guard !adultConfirmed, (try? await Task.sleep(for: .seconds(L01Time.pushSettle))) != nil else { return }
                     askAge = !adultConfirmed

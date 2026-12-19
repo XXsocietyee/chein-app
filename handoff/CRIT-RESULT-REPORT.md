@@ -49,7 +49,7 @@ Evidence levels:
    - Flow: `App/NativeSessionLinkIntake.swift` receives `onOpenURL` / `onContinueUserActivity` → `AppSession` → a `CheinOpenRequest` passed through `CheinAppRoot(open:)` → `L01OpenIntake` closes any sheets and calls `session.open(page, params:)`.
    - These links open native pages: topic, activity, club, ticket, roam and club-join.
    - Referral, gift, seat, template and POI links use the existing `NativeEntryLandingView` sheet. The template-detail and poi-detail lanes drop the `id` param, so a native route would land on the wrong content.
-   - The `-QuestifyDebugOpenURL` launch argument now goes through the same path, which makes it usable for the device check.
+   - The `--debug-open-url <url>` launch argument (optional `--debug-open-url-delay <seconds>`, default 0.8) now goes through the same path, which makes it usable for the device check.
 3. **Funnel events (link opened → detail visible → run started). Status: NOT DONE.** Core `AnalyticsEventClient.track` exists but is not wired to these steps.
 4. **App Clip / NFC.** Deferred, as the work package says.
 

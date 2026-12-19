@@ -351,23 +351,28 @@ struct HomePage: View {
     }
 
     /// `.home-top`: the scroll edge (progressive blur + tint) that appears once the hero scrolls.
+    /// Covers the status bar plus one row under it, so scrolled content never runs under the clock.
     private var topEdge: some View {
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .overlay(CheinColor.ground.opacity(0.45))
-            .mask(
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.ground, location: 0),
-                        .init(color: CheinColor.ground, location: 0.4),
-                        .init(color: CheinColor.ground.opacity(0), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
+        Color.clear
+            .frame(maxWidth: .infinity)
             .frame(height: CheinSpace.rowHeight)
-            .ignoresSafeArea(edges: .top)
+            .background {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(CheinColor.ground.opacity(0.45))
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: CheinColor.ground, location: 0),
+                                .init(color: CheinColor.ground, location: 0.6),
+                                .init(color: CheinColor.ground.opacity(0), location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .ignoresSafeArea(edges: .top)
+            }
             .opacity(session.contentScrolled ? 1 : 0)
             .animation(CheinMotion.glass, value: session.contentScrolled)
             .allowsHitTesting(false)

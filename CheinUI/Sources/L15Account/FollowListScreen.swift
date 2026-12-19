@@ -108,8 +108,9 @@ struct FollowListScreen: View {
             liveRows = []
             liveHasMore = false
             phase = "empty"
-        case .failed:
-            phase = "error"
+        case .failed(let message):
+            // The host has no list route for this account: retrying cannot help, so it is not a network error.
+            phase = message == "unavailable" ? "unavailable" : "error"
         }
     }
 
@@ -190,6 +191,12 @@ struct FollowListScreen: View {
             ) {
                 if L15ALive.data != nil { reloadTick += 1 } else { phase = "normal" }
             }
+        } else if phase == "unavailable" {
+            AccountStatus(
+                systemImage: "person.2.slash",
+                title: C("名单暂不可用", "List not available yet"),
+                detail: C("当前账号的关注与粉丝名单暂时无法查看，请稍后再来", "Following and followers for this account can't be viewed yet. Check back later.")
+            )
         } else if phase == "empty" {
             AccountStatus(
                 systemImage: "person.2",

@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// Retained by the history route. Binding is synchronous during rendering and
 /// does not publish, launch work or alter SwiftUI state. Old callback closures
@@ -85,6 +86,8 @@ struct MessagingHistoryView: View {
     @State private var sessionPage: IMChatSessionPage?
     @State private var pageBlockedByMe: Bool?
     @State private var safety: IMSafetyPresentation?
+    /// Set by CheinUI hosts that draw no navigation bar (消息 stack): the chat then shows back + ⋯ in its own top row.
+    @Environment(\.cheinLocalBack) private var hostBack
     /// design-r2-social P13: a card answer tapped in the transcript opens its page from here.
     @State private var cardRoute: MessagingCardRoute?
     /// pq-social (MP im/chat `reviewResult`, index.wxml:217): the system card whose 生成时记录 sheet is open in place.
@@ -198,6 +201,20 @@ struct MessagingHistoryView: View {
         if isLoading { return IMRecipientPreviewInput(phase: .loading, leases: [], now: Date()) }
         if issue != nil { return IMRecipientPreviewInput(phase: .error, leases: [], now: Date()) }
         return IMRecipientPreviewInput(phase: .ready, leases: previewLeases(Int64(serverConversationID)), now: Date())
+    }
+
+    @ViewBuilder private var moreControls: some View {
+        // MP im/chat/index.wxml:10-12: 更多 only when this is not the system notice.
+        // Image / location / route stay on the composer +, which opens the same controls page.
+        let createPoll: (() -> Void)? = canCreatePoll && !showsComposer ? { showingPollComposer = true } : nil
+        if currentHistoryReady, !replyPolicy.isSystemNotice,
+           let owner = expanded?.safetyCoordinator?(conversationID), owner.isCurrent {
+            IMChatMoreMenu(owner: owner, conversation: conversation, blockedByMe: pageBlockedByMe,
+                           messages: history.messages, accountID: loadedIdentity?.accountID ?? 0, createPoll: createPoll) { safety = .init(owner: owner) }
+        } else if let createPoll {
+            Button("poll.create", systemImage: "chart.bar.xaxis", action: createPoll)
+                .accessibilityIdentifier("poll.createEntry")
+        }
     }
 
     var body: some View {
@@ -341,18 +358,17 @@ struct MessagingHistoryView: View {
         .cyTransparentEdgeNav()
         .cyHideTabBar()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                // MP im/chat/index.wxml:10-12: 更多 only when this is not the system notice.
-                // Image / location / route stay on the composer +, which opens the same controls page.
-                let createPoll: (() -> Void)? = canCreatePoll && !showsComposer ? { showingPollComposer = true } : nil
-                if currentHistoryReady, !replyPolicy.isSystemNotice,
-                   let owner = expanded?.safetyCoordinator?(conversationID), owner.isCurrent {
-                    IMChatMoreMenu(owner: owner, conversation: conversation, blockedByMe: pageBlockedByMe,
-                                   messages: history.messages, accountID: loadedIdentity?.accountID ?? 0, createPoll: createPoll) { safety = .init(owner: owner) }
-                } else if let createPoll {
-                    Button("poll.create", systemImage: "chart.bar.xaxis", action: createPoll)
-                        .accessibilityIdentifier("poll.createEntry")
+            ToolbarItem(placement: .topBarTrailing) { moreControls }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let hostBack {
+                HStack(spacing: CYDS.Space.x2) {
+                    CheinBackButton { hostBack() }
+                    Spacer(minLength: 0)
+                    moreControls
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                 }
+                .padding(.horizontal, CYDS.Space.x2)
             }
         }
         .cySheet(item: $safety) { presentation in

@@ -103,7 +103,6 @@ public struct CheinBackButton: View {
         }) {
             Image(systemName: "chevron.left")
                 .font(.chein(.body, weight: .semibold))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }

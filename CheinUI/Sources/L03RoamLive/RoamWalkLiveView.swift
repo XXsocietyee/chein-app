@@ -165,9 +165,14 @@ struct L03WalkLivePage: View {
     private var walkMap: some View {
         let projection = L03WalkProjection(points: projectionPoints)
         return ZStack(alignment: .top) {
-            L03Map(showFog: false, showLabels: false, dot: snap.fix.map { projection.unit($0) }, mist: true)
-                .ignoresSafeArea()
-            trackLayer(projection).ignoresSafeArea().allowsHitTesting(false)
+            if let surface = L03WalkWire.map {
+                surface.walkMap(L03WalkMapScene(track: snap.track, fix: snap.fix, places: snap.places)) { _ in placesShown = true }
+                    .ignoresSafeArea()
+            } else {
+                L03Map(showFog: false, showLabels: false, dot: snap.fix.map { projection.unit($0) }, mist: true)
+                    .ignoresSafeArea()
+                trackLayer(projection).ignoresSafeArea().allowsHitTesting(false)
+            }
             L03MistRing(pct: Double(snap.explorationPercent))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, CheinSpace.side)

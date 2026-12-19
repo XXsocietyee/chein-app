@@ -101,7 +101,8 @@ struct OfflineCapsule: View {
 }
 
 extension View {
-    /// Shown on the root shells as a top safe-area inset, so headers and their controls move below it instead of under it.
+    /// Shown on the root shells under the navigation bar.
+    /// Inset, not overlay: pages lay out below the banner, so it never covers a header, back button or tabs.
     func offlineCapsule(_ reachability: NetworkReachability) -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
             if reachability.isOffline {

@@ -592,7 +592,7 @@ struct L13OrderDetailView: View {
 
     private var hasFooter: Bool {
         switch status {
-        case .pendingPayment:
+        case .pendingPayment, .refunding, .refunded, .cancelled:
             session.data == nil
         case .completed, .notStarted, .inProgress:
             true

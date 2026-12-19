@@ -587,6 +587,8 @@ struct DeregisterScreen: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             .accountRise(0)
+            // Live has no read for these conditions (the server checks them on submit): unticked rows to verify.
+            let mark = L15SettingsSource.data == nil ? "checkmark" : "circle"
             AccountGroup(rise: 1) {
                 if L15SettingsSource.data != nil {
                     // The live status returns only "no blockers", not which conditions were checked.

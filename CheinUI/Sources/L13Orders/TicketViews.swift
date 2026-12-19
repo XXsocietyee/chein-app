@@ -443,8 +443,8 @@ struct L13TicketWalletView: View {
         // deck 200 (309 × 464), count 676, start pill 52 high at bottom 60 — measured from the screen top.
         GeometryReader { geo in
             let screenH = geo.size.height
-            // The prototype's 92 pt title top assumes a short bar; never let the title ride up under the back chevron.
-            let drop = max(0, geo.safeAreaInsets.top + CheinRadius.s - 92)
+            // The native back row ends lower than the web nav: at least one title gap under it, more under a tall bar.
+            let drop = max(CheinSpace.titleToContent, geo.safeAreaInsets.top + CheinRadius.s - 92)
             let deckTop: CGFloat = 200 + drop
             let startBottom: CGFloat = 60
             // On short phones only, reserve space for the counter and the start button.

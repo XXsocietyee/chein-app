@@ -169,8 +169,8 @@ struct L17TopicDetail: View {
     @State private var flip: L17TdFlipRequest?
     @State private var frameBox = L17TdFrameBox()
     @State private var solidNav = false
-    /// Any scroll at all: the bar gets its material so pills and titles never slide bare under the back button.
-    @State private var edgeNav = false
+    /// Content has scrolled under the bar: its material shows, the inline title still waits for `solidNav`.
+    @State private var navEdge = false
     @State private var showsPoster = false
     @State private var favTaps = 0
     @State private var didJump = false
@@ -328,7 +328,7 @@ struct L17TopicDetail: View {
 
     // MARK: nav
 
-    private func nav(solid: Bool, menu: Bool, edge: Bool = false) -> some View {
+    private func nav(solid: Bool, edge: Bool = false, menu: Bool) -> some View {
         let titled = state == "route" || solid
         return HStack(spacing: 0) {
             L17BackButton()
@@ -358,6 +358,7 @@ struct L17TopicDetail: View {
         .background {
             Rectangle()
                 .fill(.ultraThinMaterial)
+                .overlay(CheinColor.ground.opacity(0.45))
                 .opacity(solid || edge ? 1 : 0)
                 .ignoresSafeArea(edges: .top)
         }
@@ -514,12 +515,12 @@ struct L17TopicDetail: View {
                 .onPreferenceChange(L17TdScrollKey.self) { y in
                     let next = -y > viewport - CheinHit.minimum + CheinSpace.rowHeight * 5
                     if next != solidNav { solidNav = next }
-                    let edge = -y > CheinHit.minimum
-                    if edge != edgeNav { edgeNav = edge }
+                    let edge = -y > CheinSpace.rowHeight
+                    if edge != navEdge { navEdge = edge }
                 }
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    nav(solid: solidNav, menu: true, edge: edgeNav)
+                    nav(solid: solidNav, edge: navEdge, menu: true)
                         .padding(.top, inset)
                 }
             }
@@ -589,8 +590,8 @@ struct L17TopicDetail: View {
     // MARK: cover (welcome)
 
     private func cover(viewport: CGFloat, inset: CGFloat, proxy: ScrollViewProxy) -> some View {
-        let chapters = L17Data.chapters
-        let chapter: L17Chapter? = chapters.isEmpty ? nil : chapters[min(deck, chapters.count - 1)]
+        let chapterless = L17Data.liveChapterless
+        let chapter: L17Chapter? = chapterless ? nil : L17Data.chapters[min(deck, L17Data.chapters.count - 1)]
         let key = chapter.map { L17TdSplit.title($0.title).0 } ?? topic.title
         return ZStack(alignment: .bottomLeading) {
             L17TdArt(symbol: chapter?.nodes.first?.symbol ?? topic.symbol, picture: chapter?.cover ?? topic.cover)
@@ -621,7 +622,9 @@ struct L17TopicDetail: View {
                     .padding(.top, inset + CheinHit.minimum + 4)
                 }
                 VStack(spacing: 4) {
-                    Text(L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters").text(lang))
+                    Text((chapterless
+                          ? L17Copy("\(topic.city.zh) · \(topic.type.zh)", "\(topic.city.en) · \(topic.type.en)")
+                          : L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters")).text(lang))
                         .font(.chein(.caption, weight: .semibold))
                         .tracking(1.5)
                         .foregroundStyle(CheinColor.textSecondary)
@@ -633,8 +636,10 @@ struct L17TopicDetail: View {
                 }
                 .multilineTextAlignment(.center)
                 .padding(.top, state == "offline" ? L17Metric.stack : max(CheinTopic.welcomeTop, inset + CheinHit.minimum))
-                L17TdWelcomeDeck(chapters: L17Data.chapters, index: $deck)
-                    .padding(.top, state == "offline" ? L17Metric.tight : CheinSpace.sectionTop * 2)
+                if !chapterless {
+                    L17TdWelcomeDeck(chapters: L17Data.chapters, index: $deck)
+                        .padding(.top, state == "offline" ? L17Metric.tight : CheinSpace.sectionTop * 2)
+                }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -756,10 +761,10 @@ struct L17TopicDetail: View {
                 .tracking(lang == .en ? 0.3 : 2)
                 .foregroundStyle(CheinColor.textTertiary)
             L17Text(topic.title, style: .largeTitle, weight: .semibold)
-            if liveMode {
-                L17Text(topic.subtitle, style: .footnote, color: CheinColor.textSecondary)
-            } else {
+            if !liveMode {
                 L17Text(L17Copy("沿着城市年轮，找到建筑细节与街区故事。六座老建筑、三章线索，一个下午走完一段上海。", "Follow the city's rings to building details and block stories. Six old buildings, three chapters of clues, one afternoon of Shanghai."), style: .footnote, color: CheinColor.textSecondary)
+            } else if !topic.subtitle.zh.isEmpty {
+                L17Text(topic.subtitle, style: .footnote, color: CheinColor.textSecondary)
             }
             HStack(spacing: L17Metric.stack - 2) {
                 Button(action: ctaAction) {
@@ -1047,8 +1052,7 @@ struct L17TopicDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             heading(topic.title, top: CheinSpace.side + 4)
             L17Text(topic.subtitle, style: .body, color: CheinColor.textSecondary)
-            // Merchants, event copy, sessions, brands, teams and reviews are prototype samples; the live topic contract
-            // carries none of them, so a live topic hides those blocks.
+            // Shops, chapters, story, sessions, brands and reviews below are fixtures: live shows only what the server sent.
             if !liveMode {
                 heading(L17Copy("参与商家 · \(L17TdDetailData.merchants.count) 家", "Participating shops · \(L17TdDetailData.merchants.count)"))
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -1068,13 +1072,17 @@ struct L17TopicDetail: View {
                 rowButton("clock", L17Copy("开局前准备 · 还有 \(prep.openCount) 项未勾选", "Before you start · \(prep.openCount) still unchecked")) { session.present(.prep) }
             }
             heading(L17Copy("节点介绍", "Stop intro"))
-            VStack(spacing: CheinRadius.s - 2) {
-                ForEach(L17Data.chapters) { chapter in
-                    chapterRow(chapter)
+            if L17Data.liveChapterless {
+                L17Text(L17Copy("这个主题还没有公开的章节和节点", "This theme has no published chapters or stops yet"), style: .footnote, color: CheinColor.textTertiary)
+            } else {
+                VStack(spacing: CheinRadius.s - 2) {
+                    ForEach(L17Data.chapters) { chapter in
+                        chapterRow(chapter)
+                    }
                 }
             }
+            hairline.padding(.top, CheinSpace.side + 4)
             if !liveMode {
-                hairline.padding(.top, CheinSpace.side + 4)
                 heading(L17Copy("活动内容", "Event content"))
                 L17Text(L17Copy("1937 年的一个清晨，城里的钟楼一夜之间停摆。七十年后，有人在老建筑的门牌、窗棂和奠基石上留下了一串年份。\n\n你会收到第一张线索卡：从思南路出发，读懂每一栋房子开口说的那一年。", "One morning in 1937 the bell tower stopped. Seventy years later someone left a string of years on doorplates, window frames, and foundation stones.\n\nYou get the first clue card: start on Sinan Road and read the year each house is willing to say."), style: .body, color: CheinColor.textSecondary)
                     .lineSpacing(4)
@@ -1986,8 +1994,29 @@ struct L17SessionSheet: View {
         ]
     }
     private var picked: (String, CheinCopy, CheinCopy, Int, Int)? { tickets.first { $0.0 == ticket && $0.4 > 0 } }
+    /// The dates and ticket types above are fixtures; a live topic has no session read or registration write here.
+    private var liveTopic: Bool { L17Live.isLive && L17Live.serverID(session.cart.topic.id) != nil }
 
     var body: some View {
+        if liveTopic {
+            VStack(alignment: .leading, spacing: 0) {
+                L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.dismissSheet() })
+                L17EmptyState(
+                    symbol: "calendar",
+                    title: L17Copy("场次暂未开放", "Sessions not available yet"),
+                    detail: L17Copy("这个主题的场次还没有在 App 里开放，开放后会在这里出现。", "This theme's sessions aren't open in the app yet. They'll appear here once they open.")
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CheinSpace.sectionTop)
+            }
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, L17Metric.inset)
+        } else {
+            sampleBody
+        }
+    }
+
+    private var sampleBody: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

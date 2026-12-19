@@ -512,6 +512,7 @@ enum L08Strings {
     static let share = CheinCopy(zh: "分享", en: "Share")
     static let settings = CheinCopy(zh: "设置", en: "Settings")
     static let savedPhotos = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
+    static let notSavedPhotos = CheinCopy(zh: "没有保存：请在设置里允许城瘾添加照片", en: "Not saved. Allow Chein to add photos in Settings")
     static let copied = CheinCopy(zh: "已复制链接", en: "Link copied")
     static let deleted = CheinCopy(zh: "已删除", en: "Deleted")
     static let removed = CheinCopy(zh: "已移除", en: "Removed")

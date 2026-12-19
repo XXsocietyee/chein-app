@@ -1,6 +1,9 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+#if canImport(Photos)
+import Photos
+#endif
 
 /// Prototype picture helpers for the clubs lane (`proto/pages/clubs-a`).
 /// Paths are the prototype's own, relative to `assets/`.
@@ -109,5 +112,27 @@ struct L08Thumb: View {
             .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .accessibilityHidden(true)
+    }
+}
+
+/// Add-only Photos access, asked when the player taps save. False when denied or nothing to write.
+@MainActor
+enum L08PhotoSave {
+    static func save(_ data: Data?) async -> Bool {
+        #if canImport(Photos) && canImport(UIKit)
+        guard let data, !data.isEmpty else { return false }
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else { return false }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+            }
+            return true
+        } catch {
+            return false
+        }
+        #else
+        return false
+        #endif
     }
 }
