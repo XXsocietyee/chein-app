@@ -1038,20 +1038,23 @@ struct L02Square: View {
     private var overlays: some View {
         if let sheet {
             sheetLayer(sheet)
-                .zIndex(1)
+        } else {
+            topLayers
         }
+    }
+
+    /// Share and the pop-ups, hosted by the open sheet when there is one.
+    @ViewBuilder
+    private var topLayers: some View {
         if share {
             L02SharePanel(onClose: { share = false }) { outcome in
                 share = false
                 say(outcome)
                 buzz(.success)
             }
-            .zIndex(2)
         }
         if let pop {
             popLayer(pop)
-                .transition(.opacity)
-                .zIndex(3)
         }
     }
 
@@ -1059,20 +1062,20 @@ struct L02Square: View {
     private func sheetLayer(_ kind: L02SQSheetKind) -> some View {
         switch kind {
         case .report:
-            L02SQSheet(title: CheinCopy(zh: "选择举报原因", en: "Choose a report reason").text(lang), fit: .scroll, behind: share, closeToken: sheetClose, onClose: { sheet = nil }) {
-                reportBody
+            L02SQSheet(title: CheinCopy(zh: "选择举报原因", en: "Choose a report reason").text(lang), fit: .scroll, closeToken: sheetClose, onClose: { sheet = nil }) {
+                reportBody.overlay { topLayers }
             }
         case .reply:
-            L02SQSheet(title: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), fit: .hug, behind: share, closeToken: sheetClose, onClose: { sheet = nil; replying = false }) {
-                replyBody
+            L02SQSheet(title: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), fit: .hug, closeToken: sheetClose, onClose: { sheet = nil; replying = false }) {
+                replyBody.overlay { topLayers }
             }
         case .viewer:
-            L02SQSheet(title: nil, fit: .full, behind: share, closeToken: sheetClose, onClose: { sheet = nil }) {
-                viewerBody
+            L02SQSheet(title: nil, fit: .full, closeToken: sheetClose, onClose: { sheet = nil }) {
+                viewerBody.overlay { topLayers }
             }
         case .edit:
-            L02SQSheet(title: CheinCopy(zh: "编辑帖文", en: "Edit post").text(lang), fit: .full, behind: share, closeToken: sheetClose, onClose: { sheet = nil }) {
-                editBody
+            L02SQSheet(title: CheinCopy(zh: "编辑帖文", en: "Edit post").text(lang), fit: .full, closeToken: sheetClose, onClose: { sheet = nil }) {
+                editBody.overlay { topLayers }
             }
         }
     }
@@ -1504,177 +1507,56 @@ private struct L02SQFraction: Layout {
 }
 
 /// Proposes at most `limit` height to its single child and takes the child's size.
-private struct L02SQCap: Layout {
-    let limit: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let first = subviews.first else { return .zero }
-        let height = min(proposal.height ?? limit, limit)
-        return first.sizeThatFits(ProposedViewSize(width: proposal.width, height: height))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard let first = subviews.first else { return }
-        first.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
-    }
-}
-
+/// C (`.scroll`, `.hug`) or D (`.full` with a title) sheet; the untitled full viewer is an E cover.
 private struct L02SQSheet<Content: View>: View {
     let title: String?
     var fit: L02SQFit = .scroll
-    var behind = false
     var closeToken = 0
     let onClose: () -> Void
     @ViewBuilder var content: () -> Content
-    @Environment(\.cheinLang) private var lang
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @State private var large = false
-    @State private var closing = false
-    @State private var dropTick = 0
-    @State private var growTick = 0
+    @State private var covered = false
 
     var body: some View {
-        GeometryReader { geo in
-            let height = max(geo.size.height, 1)
-            ZStack(alignment: .bottom) {
-                CheinColor.ground
-                    .opacity(scrim(height))
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { dismiss() }
-                    .accessibilityLabel(Text(L02Copy.close.text(lang)))
-                    .accessibilityAddTraits(.isButton)
-                panel(height)
-                    .offset(y: shown ? drag : height + CheinSpace.sectionTop)
-            }
-        }
-        .cheinHaptic(.light, trigger: dropTick)
-        .cheinHaptic(.selection, trigger: growTick)
-        .onAppear { withAnimation(CheinMotion.sheet) { shown = true } }
-        .onChange(of: closeToken) { _, _ in dismiss() }
-        .accessibilityAction(.escape) { dismiss() }
-    }
-
-    private func scrim(_ height: CGFloat) -> Double {
-        guard shown else { return 0 }
-        return 0.45 * Double(max(0, 1 - max(drag, 0) / height))
-    }
-
-    private func limit(_ height: CGFloat) -> CGFloat {
-        switch fit {
-        case .full: return height - L02SQMetric.fullTop
-        case .hug, .scroll: return height * (large ? 0.92 : 0.62)
-        }
-    }
-
-    private var shape: AnyShape {
-        if fit == .full {
-            return AnyShape(UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet, style: .continuous))
-        }
-        return AnyShape(CheinRadius.continuous(CheinRadius.sheet))
-    }
-
-    private func panel(_ height: CGFloat) -> some View {
-        let cap = limit(height)
-        return VStack(spacing: 0) {
-            grip(cap)
-            bodyContent(cap)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: fit == .full ? cap : nil)
-        .background(.ultraThinMaterial, in: shape)
-        .background(CheinColor.surface.opacity(0.66), in: shape)
-        .overlay(CheinColor.ground.opacity(behind ? 0.38 : 0).allowsHitTesting(false))
-        .clipShape(shape)
-        .padding(.horizontal, fit == .full ? 0 : CheinRadius.xs)
-        .padding(.bottom, fit == .full ? 0 : CheinRadius.xs)
-        .ignoresSafeArea(edges: fit == .full ? .bottom : [])
-        .scaleEffect(behind ? 0.95 : 1, anchor: .top)
-        .offset(y: behind ? -CheinRadius.s : 0)
-        .animation(CheinMotion.sheet, value: behind)
-        .animation(CheinMotion.sheet, value: large)
-        .allowsHitTesting(!behind)
-    }
-
-    private func grip(_ cap: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(L02SQTone.ink3)
-                .frame(width: CheinSpace.sectionTop + CheinRadius.xs * 3 / 4, height: CheinRadius.xs * 5 / 8)
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, title == nil ? CheinRadius.xs : CheinRadius.xs / 2)
-                .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
-            if let title {
-                Text(title)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .l02Wrap()
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, CheinRadius.s * 3 / 2)
-                    .accessibilityAddTraits(.isHeader)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-        .gesture(pull(cap))
-    }
-
-    @ViewBuilder
-    private func bodyContent(_ cap: CGFloat) -> some View {
-        switch fit {
-        case .hug:
-            content()
-        case .scroll:
-            L02SQCap(limit: max(cap - CheinHit.minimum * 2, CheinHit.minimum)) {
-                ViewThatFits(in: .vertical) {
-                    content()
-                    ScrollView { content() }
+        Group {
+            if fit == .full && title == nil {
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .onAppear { covered = true }
+                    .cheinCover(isPresented: Binding(get: { covered }, set: { value in
+                        covered = value
+                        if !value { onClose() }
+                    })) {
+                        ScrollView { content() }
+                    }
+            } else {
+                CheinSheetHost(kind: fit == .full ? .tall : .medium, onClose: onClose) {
+                    VStack(spacing: 0) {
+                        if let title {
+                            Text(title)
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .l02Wrap()
+                                .padding(.horizontal, CheinSpace.side)
+                                .padding(.top, CheinSpace.side + CheinRadius.xs)
+                                .padding(.bottom, CheinRadius.s * 3 / 2)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        if fit == .hug {
+                            content()
+                            Spacer(minLength: 0)
+                        } else {
+                            ScrollView { content() }
+                                .scrollDismissesKeyboard(.interactively)
+                        }
+                    }
                 }
             }
-        case .full:
-            ScrollView { content() }
-                .scrollDismissesKeyboard(.interactively)
-                .frame(maxHeight: .infinity)
         }
-    }
-
-    private func pull(_ cap: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs * 3 / 4)
-            .onChanged { value in
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    let raw = value.translation.height
-                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
-                }
-            }
-            .onEnded { value in
-                let raw = value.predictedEndTranslation.height
-                let projected = raw < 0 ? -pow(-raw, 0.7) : raw
-                if projected > cap * 0.45 {
-                    dropTick += 1
-                    dismiss()
-                    return
-                }
-                if projected < -CheinSpace.titleToContent * 5 / 3, fit != .full, !large {
-                    large = true
-                    growTick += 1
-                }
-                withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
-            }
-    }
-
-    private func dismiss() {
-        guard !closing else { return }
-        closing = true
-        withAnimation(CheinMotion.sheet) { shown = false }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: L02Timing.beat * 3 / 5)
-            onClose()
-        }
+        .onChange(of: closeToken) { _, _ in onClose() }
     }
 }
 
