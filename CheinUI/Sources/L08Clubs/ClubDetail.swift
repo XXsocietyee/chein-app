@@ -206,6 +206,8 @@ struct ClubDetailPage: View {
     @State private var flashing: String?
     @State private var burst: String?
     @State private var joinSuccess = 0
+    /// Live joins / leaves on this page; `club` is the read from when the page opened.
+    @State private var memberShift = 0
     @State private var tabTaps = 0
     @State private var boardToken = 0
     @State private var scrollTarget: String?
@@ -878,10 +880,13 @@ struct ClubDetailPage: View {
             go("post-compose", params: clubParams)
         } label: {
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                L08Face(path: "avatar.jpg", side: 40)
+                // Live: this lane has no current-account read, so no sample name or memoji stands in for the viewer.
+                L08Face(path: live == nil ? "avatar.jpg" : "member/avatar-default.webp", side: 40)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    L08Text(copy: CheinCopy(zh: "探索者", en: "Explorer"), style: .subhead, weight: .semibold)
+                    if live == nil {
+                        L08Text(copy: CheinCopy(zh: "探索者", en: "Explorer"), style: .subhead, weight: .semibold)
+                    }
                     L08Text(copy: CheinCopy(zh: "有什么新鲜事？", en: "What's new?"), style: .footnote, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinSpace.side)
@@ -1700,7 +1705,7 @@ struct ClubDetailPage: View {
     }
 
     /// A brand-new club (`manage-empty`) has only its owner.
-    private var memberCount: Int { state == "manage-empty" ? 1 : club.members }
+    private var memberCount: Int { state == "manage-empty" ? 1 : max(0, club.members + memberShift) }
 
     /// `admin-removed`: a former admin opens the club as a member; one forward action dismisses the notice.
     private var adminRemovedNotice: some View {
@@ -2276,6 +2281,7 @@ struct ClubDetailPage: View {
                     }
                     withAnimation(CheinMotion.pop) { joinPhase = 2 }
                     joinSuccess += 1
+                    memberShift += 1
                     try? await Task.sleep(for: .milliseconds(900))
                     withAnimation(CheinMotion.push) {
                         roleState = "normal"
@@ -2597,7 +2603,7 @@ struct ClubDetailPage: View {
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
             }
             bullet(CheinCopy(zh: "发帖文和大家聊", en: "Post to chat with everyone"), symbol: "bubble.left", index: 0)
-            bullet(CheinCopy(zh: "报名俱乐部的局", en: "Club events I signed up for"), CheinCopy(zh: "成员优先报名、成员价 ¥58.00", en: "Member priority sign-up, member price ¥58.00"), symbol: "calendar", index: 1)
+            bullet(CheinCopy(zh: "报名俱乐部的局", en: "Club events I signed up for"), live == nil ? CheinCopy(zh: "成员优先报名、成员价 ¥58.00", en: "Member priority sign-up, member price ¥58.00") : nil, symbol: "calendar", index: 1)
             bullet(CheinCopy(zh: "认识成员、攒贡献", en: "Meet members, earn contribution"), symbol: "person.2", index: 2)
             HStack(spacing: CheinRadius.s) {
                 CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { sheet = nil }
@@ -2634,7 +2640,7 @@ struct ClubDetailPage: View {
                     Task { @MainActor in
                         let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .leave, message: "")
                         busyKey = nil
-                        if result == .done { leaveClub() } else { sayWrite(result) }
+                        if result == .done { memberShift -= 1; leaveClub() } else { sayWrite(result) }
                     }
                 } else {
                     busy("quit", ms: 800) { leaveClub() }
