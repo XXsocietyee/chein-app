@@ -7,6 +7,150 @@ HTML prototype only; only `proto/` and `handoff/` changed.
 **12-19 round 4 · R3:** § “owner-1219f-R3” below. **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
 
+## 12-19 · owner-1219f-R5 · full restyle lane R5 (member, bets-passport, impact)
+
+Brief: `handoff/PROTO-FULL-PASS-1219.md` lane R5. Binding inputs read first: NATIVE-RULES (§0 S/H/C, §1, §2, §4; player
+always dark), DESIGN-STANDARD-1219 (§1–§7), OWNER-DECISIONS-1219 (#7 keep monthly recap + impact month, #8 hide video
+bounty, #11 minors / unknown age ≠ adult, #12 fixed dark, no appearance switch), DESIGN-DIRECTION-1219 (direction **A 朱印**,
+dark column). Scope: every page and state in `proto/pages/{member,bets-passport,impact}` — **41 pages**, incl. settings,
+appeals, reports, complaints, age gate and guardian flow, passport and stamps, recaps, impact. Orders and invoices live in
+`ticketing-*` (lane R2) and were not touched here; their 设置 / 我的 entry rows are restyled.
+
+**Review:** `#/whats-new-1218?state=owner-1219f` → section R5 (rows from `proto/pages/member/zzz-wn-r5.js`). Before /
+after shots (402×874, zh; `-after-en` for key pages): `handoff/shots/owner-1219f-r5/<id>-before.jpg` / `-after.jpg`.
+The before shots are from `c8c0a406e` (the brief commit), served side by side.
+
+**Sites:** the §7 component sites could not be opened from the cloud environment (same as owner-1219e); every part
+reproduces the named pattern, adapted to iOS, with NRC / Strava / Telegram as the bar. No code or assets copied.
+
+### R5-1. Shared layer — direction A 朱印 on every R5 page
+
+| File | What it does |
+|---|---|
+| `proto/pages/bets-passport/00-r5a-kit.js` | Dark A tokens (paper #15110D, card #231D17, ink #F2EBDF, ink2 #B3A797, cinnabar #FF6F61, seal #B8281F, jade #5FC2A4, gold #D9B54A; DESIGN-DIRECTION §3) and the iOS-equivalent skin for shared parts: `.group/.cell` → inset-grouped Form (26 pt corners, 56 pt rows, 20 pt margins); every `.seg` → Picker(.segmented); `.chips` → kobra Filter Chips; `.state-box` → ContentUnavailableView (no border); skeleton warm `.redacted`; white primary button. Helpers `P.r5.*`: `seal`, `seals` (progress as a seal row), `hero` (serif moment title), `stats` (NRC grid), `item/list` (kobra Item, 68 pt), `kv` (LabeledContent), `quote`, `tl` (Workflow Run Timeline with seal nodes), `sec`, `cta`, `empty`, `badge` (dot + word). |
+| `proto/pages/member/zzz-r5a-apply.js` | Tags every R5 screen with `.r5a` as it enters the stack (so later re-registrations keep the skin), converts tab rows to segmented, and gives sheets presented over an R5 page the A surface. |
+
+Player side is always dark (OWNER-DECISIONS #12), so only A's dark column is used; no appearance switch.
+
+### R5-2. Passport (`bets-passport/passport.js`) — class H (system frame, badge art content)
+
+| Page | Before | After | Source per part |
+|---|---|---|---|
+| `passport-sets` | Black page; red bar progress; chips; grey policy paragraph at the end; long guest sentence | Warm paper; serif 冬季·老城 moment title; big 9 / 12; the 12 stops as a cinnabar seal row (A signature) instead of a bar; 最近盖到 with 全部 ›; segmented 全部 / 限时 / 常驻 / 已结束; policy behind one 公平规则 row | Hero: affectui · Stat Card + DESIGN-DIRECTION A passport; seals: bencho · Progress ticks → `Gauge`-like seal row; filter: iOS `Picker(.segmented)` (transitions.dev · Tabs sliding); rule row: kobra · Item → `NavigationLink` row |
+| `stamp-set` | Bar + sentence; chips; legend paragraph | Seal row with the next stop outlined in cinnabar; segmented 全部 / 已盖 / 未盖; 隐藏款 as section header; legend as a one-word caption with the gold dot | Same as above; pins grid unchanged (owner enamel art) |
+| stamp sheet (D) | Three explanatory sentences | Short labels (`到店核销解锁`, `白卡 → 金卡 · 免费`); policy moved to 公平规则 | affectui · Decision Card rows → `LabeledContent` |
+| `stamp-earn` (E) | Long heads (`正在确认你在不在站点`…); “free” line on success | Short heads (`你到站了` / `扫站牌码盖章`); on 盖好了 the 12-seal row stamps the new seal in with the stamp spring (drop from 1.6×), haptic `.success` | DESIGN-DIRECTION §6 “Stamp earned”; bencho · Step player; × leading (R3) |
+| `set-reward` | Custom radio pill; stock bar + text; long terms; drawn 7×7 fake QR pass | Segmented 徽章 / 明信片; stock as 限量 / 已领 / 还剩 stat grid; one terms caption; pickup pass rebuilt as bencho Ticket + kobra QR stub (shop name tappable → poi-detail), status dot + word | affectui · Stat Card; bencho · Ticket; kobra · QR Code → CoreImage QR in a sheet |
+
+Checks: 4 pages × 32 states × zh/en = 64 runs, 0 page errors, 0 horizontal scroll, last element reachable in every run, 0 Chinese strings left in English (new strings added to `window.__EN` from the page file).
+
+### R5-3. Member · account, settings, trust, collection book (commit 2a46ed9cc)
+
+Files: `proto/pages/member/{account,settings,trust,zz-opt}.js`. Shared A tokens come from the R5 kit (`.r5a`); page-only
+parts are in the `r5-m1-css` block at the top of `settings.js`. English for new strings via `window.__EN` in
+`settings.js` / `trust.js`. Shots: `handoff/shots/owner-1219f-r5/<id>-before.jpg` / `-after.jpg` (zh), `-after-en.jpg`
+for settings, report-detail, invite, appeal, collection-book, user-profile.
+
+| Page | Class | Before | After | Source (§7 component → iOS equivalent) | States checked |
+|---|---|---|---|---|---|
+| settings | S | grey round icons, no account header, 外观 row, sign-out as a grey pill, grey paragraph in 隐私 sheet | Telegram settings: account header row (avatar, 护照 · 9 枚印章 · Lv.4 → profile-edit), coloured rounded-square icons, trailing values, 外观 row removed (owner #12), shorter subs, 退出登录 as a centred destructive row; howto sheet copy cut to labels | Telegram Settings → `Form`/`Section`/`LabeledContent`/`Label` + kit SettingsIcon; kobra Item; destructive `Button(role:.destructive)` | 12 × zh/en |
+| about | S | plain rows | tinted icon rows | Telegram Settings → `Form` | 2 × zh/en |
+| marketing | S | 28 pt title + explanatory subtitle | title 营销消息, subtitle removed, per-merchant toggle sections | `Form` + `Toggle` | 6 × zh/en |
+| privacy | S | grey sentence under title and under groups | one ≤18-char line; tinted toggle rows | `Form` + `Toggle`, footer text | 12 × zh/en |
+| legal | S | doc | A paper, 20 pt margins, 44 pt section headers | `ScrollView` text + `DisclosureGroup` | 4 × zh/en |
+| deregister | S | paragraph card | warning header (icon + 注销后无法恢复 + 注销须知 ›), 注销条件 group with jade check icons | `ContentUnavailableView`-style header; `Form` rows; kobra Item | 15 × zh/en |
+| report | S | instruction sentence; step 2 had bottom 换个原因 (back-like) | 选择原因 list with checkmarks; step 2 shows 举报原因 as a value row (tap to change), one CTA 提交举报; results as ContentUnavailableView, success lands as a 讫 seal | kobra Item / affectui Empty State → `List` with checkmark, `LabeledContent`, `ContentUnavailableView` | 8 × zh/en |
+| report-list | S | chip tags, two grey lines | inset list, status dot + word, one subtitle (date · due) | kobra Item + Badge → `List` + `Label(circle.fill)` | 5 × zh/en |
+| report-detail | S | cards with grey lines, dot timeline | status card (title + dot badge), privacy footnote, 处理结论 card, 你的说明 as quote bubble, progress as seal timeline (受/理/查/结), 我的全部举报 row | affectui Workflow Run Timeline → `List` rows with leading state symbol; Finch quote bubble | 10 × zh/en |
+| complaint | S | two separate groups with long placeholders | one group 活动 / 类型 (trailing values), short placeholder, 处理进展 list with dot badges and 刷新 link | kobra Form/Textarea → `Form`/`TextField`; kobra Item + Badge | 9 × zh/en |
+| appeal | S | c7 list, 已经到底了 | 账号信誉 row with tinted icon + dot word; A list rows with dot badges | kobra Item + Badge → `List` | 6 × zh/en |
+| invite | H | gradient card, pills | NRC hero +360 (rolling counter), avatar group, 3-up stats (已邀请 / 已到账 / 积分余额 → points-history), month sections, rows tap → user-profile, reward as trailing value | affectui Stat Card + bencho Rolling counter / Avatar group → `Grid` of `Text(...).monospacedDigit()`; kobra Item | 7 × zh/en |
+| collection-book | H | white paper tiles with red squares | 4-up deck stats, per-deck section headers with n/total, seals as A cinnabar seals on card tiles (tap → stamp-set), locked = dashed seal | A seal (DESIGN-DIRECTION §1) + affectui Stat Card → `LazyVGrid` | 5 × zh/en |
+| user-profile | H | bordered stat row | NRC stats grid (关注/粉丝 → follow-list), 成就 tab = passport card with seal row (→ stamp-set) + seal/badge rows, 关于 = quote + LabeledContent rows (club → club-detail) | affectui Stat Card; Finch bubble; kobra Item → `Grid`, `LabeledContent` | 7 × zh/en |
+| follow-list | S | 16 pt margins | 20 pt margins, 70 pt rows, segmented | Telegram rows → `List(.plain)`, `Picker(.segmented)` | 5 × zh/en |
+| address-list | S | name + phone on one line, bordered 编辑 pill | seal-initial avatar, name / masked phone two-line rows, 编辑 text button, short footer | kobra Item → `List` + `.swipeActions` (edit/delete) | 7 × zh/en |
+| address-edit / profile-edit / crop | S | — | A tokens, 20 pt margins via kit (structure unchanged; already system rows) | `Form` / `PhotosPicker` crop | 11 / 15 / 7 × zh/en |
+
+Checks (headless Chromium, 402×874): 19 pages, 154 states × zh + en = 308 runs; page errors 0 after fix (one pre-existing
+`cpDone` crash when no topic was picked, guarded); horizontal scroll 0; last element reachable 308/308; every screen has
+`.r5a`. Stray Chinese in en: only content glyphs (seal characters, merchant initials, person initials) and the legal
+document body (pre-existing, not translated).
+
+Not done / open: crop and profile-edit kept their structure (already system rows); legal document text is not translated;
+back-to-parent for deep links depends on lane N's P.parents (pages here only push real parents).
+
+### R5-4. Member · growth and minors (`member/growth.js`, `member/zz-1219c-minor.js`)
+
+Commit `e8b0672b1`. Shots: `handoff/shots/owner-1219f-r5/<id>-before.jpg / -after.jpg` (+ `-after-en.jpg` for orient-score, badges, age-gate, guardian-auth).
+
+| Page | Class | Before | After | Source (§7 component → iOS equivalent) | States checked (zh + en) |
+|---|---|---|---|---|---|
+| character 我的角色卡 | H | Five stacked grey cards: one per attribute plus a stars row and a paragraph per trait; "属性以当前已保存的记录为准" explanation | Topic kicker (opens topic-detail) + status dot+word; three-column stat grid (体力 72/100 · 勇气 3/5 · 线索 7/20, each opens the attr sheet); one inset list of meters (bar or ticks + "每局重置" dot); 本局 meters as ticks; traits as seal rows; help sheet = two label rows, not a paragraph | affectui Stat Card → `Grid` of value + label; affectui Usage Meter / bencho Progress ticks → `ProgressView` / `Gauge`; kobra Item → `List` rows; seal = A signature | 11 states |
+| orient-score 本局计分 | H | Step dots + grey rule paragraph, bordered key-value table, buttons stacked in cards, five separate cards | NRC hero: 88 pt "60 分" (rolling counter), status dot, 4-col breakdown (+20 / +30 / +15 / −5); 成绩流程 as a seal timeline (算 · 示 · 议 · 终) with notice deadline as meta; 结算 as LabeledContent rows; 本场榜单 rows 68 pt → user-profile; 计分明细 rows with signed delta + 申诉 trailing; 申诉与争议 as two rows with dot+word; 结算本局 / 同步任务 as the bottom primary pair; pending = an inset list of the three sync actions | affectui Workflow Run Timeline → `List` rows with state symbols; affectui Stat Card + transitions.dev Number pop-in → `Text().contentTransition(.numericText())`; kobra Item → `NavigationLink` rows; primary → `.glassProminent` in `.safeAreaInset(.bottom)` | 14 states |
+| badges 收集册 | H | Gradient tiles with coloured circles, gold ring, "城市邮票 · 6 枚" card with button inside | Segmented 勋章/邮票/藏品; one arc ring + "4 / 7 已点亮"; 3-col seal grid per group (earned = cinnabar seal, rare+ = gold seal, locked = dashed outline with the condition), seals drop in with the stamp spring 60 ms apart; badge sheet = 112 pt seal, serif name, rarity dot+word, two key-value rows, 查看 3D / 分享; stamps/items panes = one tappable row each | bencho Arc ring → `Gauge(.accessoryCircularCapacity)`; DESIGN-DIRECTION §6 stamp moment (transitions.dev Number pop-in pattern) → `.spring(0.32, 0.62)` + `.sensoryFeedback(.impact)`; kobra Item rows; `Picker(.segmented)` | 6 states + badge sheet |
+| badge-3d 徽章 | C | Coin + grey caption + two buttons | Coin kept (RealityKit in native); serif name, rarity dot+word, one caption, 翻面 / 分享 pair | RealityKit view in system chrome; buttons `.bordered` / `.borderedProminent` | 4 states |
+| growth 成长中心 | H | Avatar + "0 积分" line, flat rank bar, grey empty box | Person row (→ user-profile), 88 pt score, 4-col stats (badges → badges), 总积分榜 row → leaderboard, 我的徽章 section with 收集册 link and a ContentUnavailableView (dashed seal + 去探索); skeleton for loading, "—" + retry for error | affectui Stat Card → `Grid`; kobra Item → `NavigationLink`; affectui Empty State → `ContentUnavailableView` | 6 states |
+| leaderboard 排行榜 | H | Small pill seg + chips in one row, podium with star, plain rank rows | `Picker(.segmented)` 周榜/总榜 + filter chips 积分/成长; podium with numbered seals (gold for 1st), rows 68 pt (rank · avatar · name · value · chevron → user-profile), my row pinned with an accent rim (→ growth); English names for the sample players | iOS segmented control; kobra Filter Chips → `Toggle(.button)`; kobra Item → `List` rows | 8 states |
+| video-bounty 视频悬赏 | H (hidden v1, OWNER-DECISIONS #8) | Grey card with paragraph rules sheet | Light restyle only: campaign card with dot+word status and a 2-col stat (¥8 / ¥400); submission status dot+word; rules sheet = four label rows; segmented tabs | kobra Item / Badge; `Picker(.segmented)` | 10 states + appeal sheet |
+| age-gate 你的生日 | S | Wheel loose on the page, two grey paragraphs; result states as grey cards with paragraphs | Title + ≤18-char subtitle; inset Form: wheel row + 年龄 LabeledContent (amber when under 18) + one footer line; results as a seal moment (成 jade / 少 cinnabar / ? dashed) + Form rows with dot+word (可以 / 需授权); 怎么授权 as a 3-step timeline; rules behind a 规则 row → sheet; primary in the bottom inset; unknown ≠ adult | `DatePicker(.wheel)` in `Form`; `LabeledContent`; `Label` + status dot; rules sheet `.sheet` with Close leading | 6 states + rules sheet |
+| minor-mode 未成年模式 | S | Cards with paragraphs; before-shot showed a broken "function sub()" in the guardian rows | Inset-grouped Form: 我 (status row with dot+word + action row), 监护人 (我是监护人 / 我授权的孩子 1), 规则 row → sheet | Settings `Form` / `Section` / `NavigationLink` + `Label` icon squares | 5 states + rules sheet |
+| guardian-auth 监护授权 | S | Bordered input, loose wheel, chip radio, paragraphs | Name as a Form text row; child DOB wheel in a Form with age row; relationship as segmented control; 授权内容 as rows (姓名 / 手机号 / 不包括); code = kobra OTP cells (large) + key-value rows + share / regenerate / confirmed rows; child-confirm reads like an invitation (guardian avatar + "王** 想为你授权"); record = seal + Form rows; revoke = A alert; steps advance in place (no step pills, no bottom back) | kobra Input OTP / affectui OTP Input → `TextField` + `.textContentType(.oneTimeCode)`; affectui Approval Card / Permission Request → C sheet / Form; `Picker(.segmented)`; `.alert` destructive | 10 states + rules sheet |
+
+Checks (headless Chromium, 402×874, every state of the 10 pages in zh and en = 160 renders): 0 page errors, 0 horizontal scroll, last element reachable above the dock in all 160. Stray Chinese in en: only seal glyphs (场 算 护 …), which are content in direction A (DESIGN-DIRECTION §4) and are marked `translate="no" data-no-tr`. I looked at the screenshots and compared them with NRC (one big number, quiet rest), Strava (stats grid) and Telegram (settings rows). vm.Script parses both files.
+
+Not done / notes:
+- Back to parent comes from lane N's `P.parents`. These pages don't override back.
+- badge-3d coin art is unchanged (class C). The gold coin doesn't use A tokens yet.
+- video-bounty only got a light restyle because it's hidden in v1.
+- Sample leaderboard players get English names inline. The board data in `00-base.js` was not edited because that file is out of scope.
+
+### R5-5. Recaps, impact, safety (`bets-passport/recaps.js`, `impact/impact.js`, `impact/safety.js`; commit 467e34315)
+
+| Page | Class | Before | After | Source per part (§7 component → iOS equivalent) | States checked |
+|---|---|---|---|---|---|
+| game-recap | H (E cover) | Coloured story slabs, ✕ trailing, numbered red squares on the route, chips for stats, grey persona paragraph | A paper story; ✕ **leading**, share trailing; route stops drawn as cinnabar seals with stop glyphs (渡 礼 厦 邮 仓 乍); stats grid with count-up; stations as a seal timeline; stamp slide links to the set (9/12 seal row → stamp-set); final slide = signature "Run finished": 6 stop seals + gold date seal stamp in 60 ms apart, persona in serif, 完成 / 再看一遍 / 分享 | Story bars: beui · Animated Toast Stack timing → `TabView(.page)`-style story in `.fullScreenCover` (Close `.cancellationAction`); stats: affectui · Stat Card + transitions.dev · Number pop-in → `Grid` + `.contentTransition(.numericText())`; stations: affectui · Workflow Run Timeline → `List` rows with leading seal; seals: DESIGN-DIRECTION A stamp moment → `Canvas` seal + stamp spring + `.sensoryFeedback(.impact(.heavy))`; share: bencho · Share pill → `ShareLink` | normal, stations, stamps, photos, numbers, persona |
+| crew-diary | H | Chip pair for group, bordered rows, grey paragraph for 未分享 | Segmented 俱乐部/小队; cover collage card with tappable member stack (→ club-detail / my-teams) + 4-column stat grid; week strip with seal markers on active days; entries as 68 pt kobra Item rows (avatar → user-profile / 我 → me tab, photo trailing); 未分享 as one row → consent sheet; empty as seal ContentUnavailableView; 足迹分享 row with value, one-line footer | Group switch: iOS segmented → `Picker(.segmented)`; avatars: bencho · Avatar group → `HStack(spacing:-8)`; stats: affectui · Stat Card → `Grid`; rows: kobra · Item → `List` `NavigationLink`; empty: affectui · Empty State → `ContentUnavailableView` | normal, friends, empty, not-sharing, loading, signed-out |
+| impact-month | H | Night photo bg, 104 pt number, white sparkline, bordered metric tiles, grey lede + note paragraphs, chips for walks, custom pill buttons | A paper; kicker 2026 年 12 月 · 上海 in cinnabar; one focal 112 pt number (count-up) + serif line "光顾了 4 家独立小店"; evilcharts-style daily bar card (cinnabar bars, grid, today ring); 3-col tappable stats (→ impact-memory / club-detail / roam-history); shops as Item rows (→ poi-detail / play-merchant) with one-line foot; heritage card with seal dots + seal timeline; club walks as rows; 本月路线 / 完整月度数据 rows; one primary 分享足迹卡 in the bottom inset. Share sheet: A card + one 分享 button (drawn WeChat/朋友圈/小红书 grid removed per R13) | Hero: affectui · Stat Card / NRC → `Text(.largeTitle)` scaled + `.numericText()`; chart: evilcharts bar → Swift Charts `BarMark`; stats: affectui · KPI → `Grid`; shops/club: kobra · Item → `List`; CTA → `.safeAreaInset` + `.glassProminent`; share → `ShareLink` | normal, first-month, empty, loading, error, signed-out (+ sheet impact-card) |
+| impact-memory | H | Grey lede, yellow glow dots, 4 explanatory policy paragraphs, chip status | Map with your finds as small cinnabar seals, others as gold dots, pending as outlined seals; solid callout card; legend; segmented era filter; 3-col stats; decade bar chart card; contributions as Item rows (dot + word 已上图 / 待确认, year trailing); policy moved behind ⓘ (nav) / "贡献怎么被使用" row → sheet of 5 LabeledContent rows; 署名方式 row; destructive 撤回 row with alert | Map: kobra · Region Map / Marker → `Map` + `Annotation`; filter → `Picker(.segmented)`; chart: evilcharts bar → `BarMark`; list: kobra · Item + Badge → `List` + `Label(circle.fill)`; rules: kobra · Item → `LabeledContent` in a sheet; withdraw → `.alert` destructive | normal, mine-empty, loading, error (+ sheet imp-how) |
+| safety-share | S | Centred badge + explainer, grey privacy paragraph, red SOS card with paragraph, glass message bubble | Compact header (jade shield + 分享实时路线); contact picker (selected ring + check); segmented duration with one-line note; 对方能看到 inset group with toggles (route locked); preview as quote bubble "X 会收到"; primary 开始共享 + one caption; 紧急情况 as a destructive 拨打 110 row (alert). Sharing: card with avatar, 58 分钟 big number, dot+word chips; 我已安全到达 / 延长 / 停止共享 (alert) | Picker: bencho · Assignees → horizontal `ScrollView` of `Button`s; duration → `Picker(.segmented)`; toggles → `Form` `Toggle`; preview: Finch bubble → `Text` in bubble; SOS → `Button(role:.destructive)` + `.alert`; manage: affectui · Stat Card → `Text(timerInterval:)` | normal, sharing, no-contacts (+ global sheet safety-share) |
+| privacy-nearby | S | Long grey explanations under every option, custom radio circles, two paragraph cards for block/report | Fuzz comparison maps (你看到的 / 别人看到的) + one-line foot; who-can-see as inset list with trailing checkmark; 夜间 toggles with short values (21:00 – 06:00 / 任何时间); 举报与拉黑 as rows (黑名单, 我的举报, 拉黑与举报规则 → sheet of LabeledContent rows) | Who: iOS inline `Picker(.inline)` checkmark list; toggles → `Toggle`; rules → `LabeledContent` sheet; maps: kobra · Region Map → `Map` + `MapCircle` | normal, visible, signed-out (+ sheet sfy-rules) |
+
+Checks: vm.Script parse OK on the 3 files; Playwright every page×state zh + en (56 runs): 0 page errors, 0 horizontal scroll, last element within 874 after scroll, 0 stray Chinese in en (English added via `window.__EN` at the top of each file). Shots: handoff/shots/owner-1219f-r5/{game-recap,crew-diary,impact-month,impact-memory,safety-share,privacy-nearby}-before/after.jpg, plus game-recap / impact-month -after-en.jpg.
+
+Not done / notes: back-to-parent depends on lane N's P.parents (landed 2961415ae); game-recap ✕ uses data-back. The route has 6 stops in the data, so the finish moment stamps 6 stop seals + 1 date seal (not 8). The shared share sheet (`bp-share`, `_shared.js`) was then rebuilt in R5-2 as poster + one system Share button (R13). The pages' policy text now sits behind ⓘ sheets; owner may want final wording.
+
+### R5-6. Checks (whole lane, after all R5 commits; headless Chromium 402×874, `?phone`, zh + `&lang=en`)
+
+| Check | Result |
+|---|---|
+| `vm.Script` parse | every edited file in `member/`, `bets-passport/`, `impact/` parses |
+| Page errors | 0 in 588 renders (every registered state of the 39 page ids, zh and en) plus the forks' own runs of sheets |
+| Horizontal scroll | 0 |
+| Last element reachable | yes everywhere. The only flags were growth and age-gate. On those pages the bottommost boxes are the hidden digit strips of the rolling counter and the date-wheel rows. Both sit clipped inside their own overflow containers, not in page content. |
+| Back from a deep-linked page | 39 / 39 land on the real parent from lane N's `P.parents` (e.g. stamp-earn → stamp-set → passport-sets → roam; report-detail → report-list → settings; guardian-auth → minor-mode; impact-memory → impact-month), none on home unless the parent is a tab root |
+| Chinese left in English | none in R5 content. Three things remain: seal glyphs (content in A, marked `translate="no"`), the 用户服务协议 legal body (never translated) and text from ticketing parent screens that lane N's real stacks leave under character / orient-score. |
+| Looked at | every default state after the change (`handoff/shots/owner-1219f-r5/*-after.jpg`), judged against Telegram (settings, lists), NRC (one big number: orient-score 60, impact 23.4 km, invite +360, passport 9 / 12) and Strava (stats grid under the number) |
+
+### R5-7. Judged against the references
+- **Telegram**: settings, privacy, deregister, reports, appeals, address and follow lists are now plain inset-grouped
+  forms with coloured icon squares, trailing values and dot + word status. Nothing hand-drawn remains where a system
+  control exists.
+- **NRC**: every H page has one focal element: the enamel pin + 9 / 12, the 60-point score, 23.4 km, +360, the
+  podium. Everything else is quieter.
+- **Strava**: stats sit as value + label grids under the hero (passport reward stock, orient-score breakdown, impact,
+  crew diary, profile). There are no bordered tables.
+- **Direction A**: progress is a row of seals everywhere it counts (passport, stamp-earn, recap finish, report timeline,
+  appeals flow, badges). Red appears only on seals and progress.
+
+### R5-8. Not done / open questions
+1. `crop`, `profile-edit`, `address-edit` and `legal` kept their structure; they were already system rows and only take the A skin.
+2. `badge-3d` coin art (class C) is unchanged and does not use the A tokens yet.
+3. `video-bounty` is only lightly restyled because it is hidden in v1 (decision #8).
+4. The recap route data has 6 stops, so the finish moment stamps 6 seals plus a date seal, not the 8 in DESIGN-DIRECTION.
+5. The legal document body has no English.
+6. Policy wording now sits behind ⓘ / 规则 rows (passport fair rules, impact memory, nearby privacy, minors). The owner may want to confirm the final text.
+7. Orders and invoices belong to lane R2 (`ticketing-*`) and were not edited here.
+
 ## 12-19 · owner-1219f-R3 · full restyle lane R3 (clubs-a, clubs-b, zz-bets-clubs, channel)
 
 Brief: `handoff/PROTO-FULL-PASS-1219.md` lane R3 (scheduled task `cloud-1219 proto-full R3`). Branch `proto/integrated-1218`;
