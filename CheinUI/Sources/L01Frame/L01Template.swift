@@ -262,8 +262,8 @@ struct TemplateRoot: View {
     }
 
     private func carouselCard(_ topic: L01Fixtures.Topic, index: Int) -> some View {
-        L01Hold(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
-            Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
+        L01Hold(make: { session.cardHoldMenu(page: L01TemplateCard.detailPage(theme: true), params: ["id": topic.id]) }) {
+            Button { session.consumeTap { session.open(L01TemplateCard.detailPage(theme: true), params: ["id": topic.id], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
                     L01TplCover(tint: L01TplTint.of(index), picture: topic.picture, coverURL: topic.coverURL)
                     L01APictureBlur(picture: topic.picture)
@@ -384,11 +384,11 @@ struct TemplateRoot: View {
                 L01TplSectionHead(title: CheinCopy(zh: "全部主题", en: "All themes"), linkTitle: CheinCopy(zh: "更多", en: "More")) {
                     session.open("topic-list")
                 }
-                ForEach(Array(all.enumerated()), id: \.element.id) { i, topic in row(topic, rank: i) }
+                ForEach(Array(all.enumerated()), id: \.element.id) { i, topic in row(topic, rank: i, theme: true) }
             }
             if !quick.isEmpty {
                 L01TplSectionHead(title: CheinCopy(zh: "两小时内玩完", en: "Done playing within two hours"))
-                ForEach(Array(quick.enumerated()), id: \.element.id) { i, topic in row(topic, rank: all.count + i) }
+                ForEach(Array(quick.enumerated()), id: \.element.id) { i, topic in row(topic, rank: all.count + i, theme: true) }
             }
         }
         .padding(.bottom, CheinSpace.rowHeight * 2)
@@ -401,7 +401,7 @@ struct TemplateRoot: View {
                 filterEmpty
             } else {
                 L01TplSectionHead(title: CheinCopy(zh: "全部玩法", en: "All games"))
-                ForEach(Array(games.enumerated()), id: \.element.id) { i, topic in row(topic, rank: i) }
+                ForEach(Array(games.enumerated()), id: \.element.id) { i, topic in row(topic, rank: i, theme: false) }
             }
         }
         .padding(.bottom, CheinSpace.rowHeight * 2)
@@ -416,9 +416,10 @@ struct TemplateRoot: View {
         .transition(.opacity)
     }
 
-    private func row(_ topic: L01Fixtures.Topic, rank: Int) -> some View {
-        L01Hold(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
-            Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
+    private func row(_ topic: L01Fixtures.Topic, rank: Int, theme: Bool) -> some View {
+        let page = L01TemplateCard.detailPage(theme: theme)
+        return L01Hold(make: { session.cardHoldMenu(page: page, params: ["id": topic.id]) }) {
+            Button { session.consumeTap { session.open(page, params: ["id": topic.id], fromCard: true) } } label: {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, coverURL: topic.coverURL)
                         .frame(width: CheinSpace.rowHeight * 1.8, height: CheinSpace.rowHeight + CheinRadius.xs)
@@ -455,6 +456,15 @@ struct TemplateRoot: View {
         }
         .l01TplRise(rank)
         .transition(.opacity)
+    }
+}
+
+/// 主题 cards open the topic template; 玩法 cards open the play template. MP shelf does the same
+/// (`topic-preview` vs `templatedetail`). Passing the live id into `template-detail` for a 主题
+/// card loads `/api/template/info` with a topic id and fails.
+enum L01TemplateCard {
+    static func detailPage(theme: Bool) -> String {
+        theme ? "topic-template-detail" : "template-detail"
     }
 }
 

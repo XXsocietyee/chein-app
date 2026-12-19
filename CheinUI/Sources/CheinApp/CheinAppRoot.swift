@@ -94,7 +94,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
             AnyView(L17TopicsScreen(
                 pageID: id,
                 state: state,
-                params: id == "topic-detail" ? params.filter { $0.key == "id" || $0.key == "topic" } : [:]
+                params: params
             ))
         case .publish:
             AnyView(L18PublishScreen(

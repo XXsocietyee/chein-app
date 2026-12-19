@@ -13,6 +13,9 @@ public enum PlayerLaunch {
     public static let merchantCenterEnabled = false
     #endif
 
+    /// v1 ships no AI creation (AIGC filing). Every 用 AI 创作 entry reads this flag.
+    public static let aiCreationEnabled = false
+
     /// The player home page. A hidden link lands here instead of failing.
     public static let playerHomePage = "pages/index/index"
 

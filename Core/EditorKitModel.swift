@@ -205,6 +205,20 @@ public struct EditorCounter: Equatable, Sendable {
     }
 }
 
+/// Save chip after a local edit, a cloud save, or a successful `api/topic/edit-requests/submit`.
+public enum ProjectEditSaveChipPolicy {
+    /// Acknowledged submit and a saved cloud draft are saved, even when the local mutation stamp is still set.
+    /// Dirty local edits stay 未保存 until autosave lands.
+    public static func overview(acknowledged: Bool, savedCloudDraft: Bool, dirty: Bool, canSaveLocal: Bool,
+                                locallySavedMessage: Bool, chapterRemovalUnconfirmed: Bool, blocked: Bool) -> EditorSaveState {
+        if blocked { return .failed }
+        if chapterRemovalUnconfirmed { return .unsaved }
+        if acknowledged || savedCloudDraft { return .saved }
+        if dirty && canSaveLocal && !locallySavedMessage { return .unsaved }
+        return .saved
+    }
+}
+
 /// CF-22: four save states, icon plus two characters; colour only on failure.
 public enum EditorSaveState: String, CaseIterable, Sendable {
     case saved, syncing, unsaved, failed

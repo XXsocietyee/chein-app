@@ -28,16 +28,18 @@ class K40PublishCreateTests(unittest.TestCase):
 
     def test_square_use_template_falls_back_to_the_editor(self):
         card = text("App/SquareDetailView.swift")
-        self.assertIn("copiedDraft = CopiedTopicDraft(id: topicID)", card)
+        self.assertIn("copiedDraft = CopiedTopicDraft(id: request.topicId)", card)
         self.assertIn("editorDestination(draft.id, nil)", card)
 
-    def test_create_menu_keeps_the_ai_row_first(self):
+    def test_create_menu_keeps_the_ai_row_first_behind_the_v1_flag(self):
         menu = text("App/PublishingModesViews.swift")
+        self.assertIn("if PlayerLaunch.aiCreationEnabled", menu)
         ai = menu.find('.accessibilityIdentifier("publishModes.ai")')
         free = menu.find('.accessibilityIdentifier("publishModes.pro.freeExplore")')
         self.assertGreater(ai, 0)
         self.assertGreater(free, ai)
         self.assertIn("SessionAICreationHubView()", menu[:ai])
+        self.assertIn("public static let aiCreationEnabled = false", text("Core/PlayerLaunch.swift"))
 
     def test_merchant_scope_stays_gated_on_the_editor_query(self):
         query = text("App/PublishTabRootView.swift")

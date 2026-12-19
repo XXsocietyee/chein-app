@@ -28,6 +28,11 @@ enum L01FrameContract {
     #expect(L01Frame.pages.map(\.id) == L01FrameContract.ids)
 }
 
+@Test func themeCardsOpenTheTopicTemplateAndGameCardsOpenThePlayTemplate() {
+    #expect(L01TemplateCard.detailPage(theme: true) == "topic-template-detail")
+    #expect(L01TemplateCard.detailPage(theme: false) == "template-detail")
+}
+
 @Test func everyPageDeclaresStates() {
     #expect(L01Frame.pages.count == L01FrameContract.ids.count)
     for page in L01Frame.pages {
