@@ -247,12 +247,93 @@ struct L16Page<Content: View>: View {
             }
         }
         .overlay(alignment: .leading) {
-            CheinBackButton { bus.pop() }
+            L16BackButton { bus.pop() }
                 .padding(.leading, CheinSpace.side)
         }
         .overlay(alignment: .trailing) {
             HStack(spacing: 0) { trail() }
                 .padding(.trailing, CheinSpace.side)
+        }
+    }
+}
+
+struct L16BackButton: View {
+    @Environment(\.cheinLang) private var lang
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L16Press())
+        .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L16Chip: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L16Press())
+        .accessibilityAddTraits(isOn ? .isSelected : AccessibilityTraits())
+    }
+}
+
+struct L16FormConfirm: View {
+    @Environment(\.cheinLang) private var lang
+    let isComplete: Bool
+    let missing: String
+    let action: () -> Void
+    @State private var note: String?
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(spacing: CheinRadius.xs) {
+            Button {
+                taps += 1
+                if isComplete {
+                    note = nil
+                    action()
+                } else {
+                    note = missing
+                }
+            } label: {
+                Image(systemName: "checkmark")
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Circle())
+            }
+            .buttonStyle(L16Press())
+            .opacity(isComplete ? 1 : 0.35)
+            .accessibilityLabel(Text(CheinCopy(zh: "确认", en: "Confirm").text(lang)))
+            .cheinHaptic(isComplete ? .success : .warning, trigger: taps)
+            if let note {
+                Text(note)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
@@ -860,7 +941,7 @@ struct L16Segments: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CheinSpace.cardGap) {
                 ForEach(titles.indices, id: \.self) { i in
-                    CheinChip(titles[i].text(lang), isOn: index == i) {
+                    L16Chip(title: titles[i].text(lang), isOn: index == i) {
                         index = i
                         taps += 1
                     }
@@ -1041,7 +1122,6 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     private func dismissSheet() {
         guard open || counted else { return }
         withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
-            drag = 0
             open = false
         }
         if counted {
@@ -1103,7 +1183,7 @@ struct L16Sheet<Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
                     if let ready, let missing, let onConfirm {
-                        CheinFormConfirm(isComplete: ready, missing: missing, action: onConfirm)
+                        L16FormConfirm(isComplete: ready, missing: missing, action: onConfirm)
                     } else {
                         Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }

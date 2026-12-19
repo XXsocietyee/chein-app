@@ -110,7 +110,7 @@ struct VideoBountyPage: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CheinSpace.cardGap) {
                     ForEach(platforms) { item in
-                        CheinChip(item.name, isOn: platform == item.id) {
+                        L16Chip(title: item.name, isOn: platform == item.id) {
                             platform = item.id
                         }
                     }

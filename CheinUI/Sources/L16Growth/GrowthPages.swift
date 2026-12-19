@@ -435,8 +435,8 @@ struct LeaderboardPage: View {
 
     private var metrics: some View {
         HStack(spacing: CheinRadius.xs) {
-            CheinChip(CheinCopy(zh: "积分榜", en: "Points").text(lang), isOn: !growth) { growth = false }
-            CheinChip(CheinCopy(zh: "成长榜", en: "Growth").text(lang), isOn: growth) { growth = true }
+            L16Chip(title: CheinCopy(zh: "积分榜", en: "Points").text(lang), isOn: !growth) { growth = false }
+            L16Chip(title: CheinCopy(zh: "成长榜", en: "Growth").text(lang), isOn: growth) { growth = true }
         }
     }
 
