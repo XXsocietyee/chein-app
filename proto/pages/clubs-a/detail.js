@@ -166,12 +166,28 @@
   function memberRow(m, c, managed) {
     const isMe = m.name === '探索者';
     const canRole = c.perms ? c.perms.roles : c.owner;
-    const acts = managed ? `<div class="acts">${canRole ? `<button class="clubs-a-mini" ${at({ push: 'club-roles', params: { member: m.name } })}>权限</button>` : ''}${m.role === 'owner' ? '' : `<button class="clubs-a-mini warn" data-ca="ban" data-name="${esc(m.name)}">临时封禁</button><button class="clubs-a-mini red" data-ca="remove" data-name="${esc(m.name)}">移除</button>`}</div>`
-      : (isMe ? '' : `<button class="clubs-a-mini" data-ca="report-member" data-name="${esc(m.name)}">举报</button>`);
+    const acts = managed ? `<div class="acts">${canRole ? `<button class="clubs-a-mini" ${at({ push: 'club-roles', params: { member: m.name } })}>权限</button>` : ''}${m.role === 'owner' ? '' : `<button class="glass-btn plain" style="min-width:44px;height:44px;background:none;border:0;color:var(--ink3)" aria-label="更多" data-mrow-more="${esc(m.name)}">${I('ellipsis', 18)}</button><span hidden><button data-ca="ban" data-name="${esc(m.name)}">临时封禁</button><button data-ca="remove" data-name="${esc(m.name)}">移除</button></span>`}</div>`
+      : (isMe ? '' : `<button class="glass-btn plain" style="min-width:44px;height:44px;background:none;border:0;color:var(--ink3)" aria-label="更多" ${at({ asheet: { title: m.name, items: [{ t: '查看主页', push: 'friend-profile', params: { name: m.name } }, { t: '发消息', push: 'im-chat', params: { name: m.name } }, { t: '举报', destructive: true, dialog: { title: '举报 ' + m.name + '？', ok: '举报', danger: true, then: { toast: '已举报' } } }] } })}>${I('ellipsis', 18)}</button>`);
     return `<div class="clubs-a-member" data-member="${esc(m.name)}"><img class="avatar" src="${m.avatar}" width="40" height="40" alt="" ${at({ push: 'friend-profile', params: { name: m.name } })} style="cursor:pointer">
-      <div class="tx" ${at({ push: 'friend-profile', params: { name: m.name } })}><b>${esc(m.name)}${m.role === 'owner' ? '<span class="role">主理人</span>' : m.role === 'admin' ? '<span class="role admin">管理员</span>' : ''}</b><span>${m.lv ? 'Lv.' + m.lv + ' · ' : ''}公开资料 · ${esc(m.join)}</span></div>${acts}</div>`;
+      <div class="tx" ${at({ push: 'friend-profile', params: { name: m.name } })}><b>${esc(m.name)}${m.role === 'owner' ? '<span class="role">主理人</span>' : m.role === 'admin' ? '<span class="role admin">管理员</span>' : ''}</b><span>${m.lv ? 'Lv.' + m.lv + ' · ' : ''}${esc(m.join)}</span></div>${acts}</div>`;
   }
   A.memberRow = memberRow;
+  // manage rows: 临时封禁 / 移除 live in the row's ⋯ action sheet (one trailing control per row, Telegram list)
+  document.addEventListener('click', (e) => {
+    const more = e.target.closest('[data-mrow-more]'); if (!more) return;
+    e.preventDefault(); e.stopPropagation();
+    const n = more.dataset.mrowMore;
+    P.openActionSheet({ title: n, items: [{ t: '查看主页', push: 'friend-profile', params: { name: n } }, { t: '临时封禁 7 天', destructive: true, mrowact: n + '|0' }, { t: '移出俱乐部', destructive: true, mrowact: n + '|1' }] });
+  }, true);
+  document.addEventListener('click', (e) => {
+    const it = e.target.closest('[data-mrowact]'); if (!it) return;
+    const [n, i] = it.dataset.mrowact.split('|');
+    P.closeOverlays();
+    const scr = document.querySelector('#stack > .screen:last-child');
+    const row = scr && [...scr.querySelectorAll('[data-mrow-more]')].find((x) => x.dataset.mrowMore === n);
+    const btn = row && row.parentNode.querySelectorAll('span[hidden] button')[+i];
+    if (btn) setTimeout(() => btn.click(), 260);
+  });
 
   /* ---------------- manage ---------------- */
   function managePane(state, c) {
@@ -184,18 +200,18 @@
       return `<div class="clubs-a-quick">
           <button data-sheet="share" aria-label="分享俱乐部"><span>${I('share', 22)}</span>分享</button>
           <button data-ca="settings" aria-label="打开俱乐部设置"><span>${I('ellipsis', 22)}</span>设置</button></div>
-        <div class="clubs-a-now"><div class="k"><i></i>现在要做</div><div class="t">发布第一个主题</div><div class="h">有了主题，成员才能报名；游玩和完成数据会出现在这里</div></div>
-        <div class="group-title">项目</div>${ui.empty({ icon: 'calendar', title: '还没有项目', detail: '发布第一个主题后，成员就能报名', action: { label: '发布主题', on: { sheet: 'publish' } } })}
-        <div class="group-title">成员</div>${ui.empty({ icon: 'people', title: '还没有其他成员', detail: '把俱乐部分享给朋友，邀请他们加入', action: { label: '邀请成员', on: { sheet: 'share' } } })}`;
+        <div class="clubs-a-now"><div class="k"><i></i>现在要做</div><div class="t">发布第一个主题</div></div>
+        <div class="group-title">项目</div>${ui.empty({ icon: 'calendar', title: '还没有项目', detail: '', action: { label: '发布主题', on: { sheet: 'publish' } } })}
+        <div class="group-title">成员</div>${ui.empty({ icon: 'people', title: '还没有其他成员', detail: '', action: { label: '邀请成员', on: { sheet: 'share' } } })}`;
     }
-    const offBanner = off ? `<div class="banner err" role="status">${I('wifioff', 16)}网络未连接，显示的是上次缓存的数据；扫码核销和开一场需要联网</div>` : '';
+    const offBanner = off ? `<div class="banner err" role="status">${I('wifioff', 16)}网络未连接 · 显示缓存</div>` : '';
     const dis = off ? ' disabled aria-disabled="true" style="opacity:.4"' : '';
     const p = c.perms;
     const fold = (key, title, body) => `<div class="clubs-a-fold" data-fold="${key}"><button data-ca="fold" aria-expanded="false">${esc(title)}${I('chev', 14)}</button><div class="panel" hidden>${body}</div></div>`;
     const tools = { asheet: { title: '场次工具', items: [{ t: '现场名册与核销', push: 'club-event-ops', params: { clubId: cl.id } }, { t: '分配领队与核销员', push: 'club-roles', params: { clubId: cl.id }, pstate: 'event-scope' }, { t: '通知本场成员', push: 'club-notify', params: { clubId: cl.id, activityId: 'a1' } }] } };
     const st = OWNER_STAGE[c.stage] || OWNER_STAGE.admin;
     const leadIdx = { publish: 0, invite: 1, pending: 2, accepted: 3 }[c.stage];
-    const lead = leadIdx == null || c.stage === 'publish' ? '' : `<div class="tiny" style="margin-top:8px">${['发布主题', '邀请商家', '等待商家回应', '商家已接受'].map((n, i) => `<span style="color:${i <= leadIdx ? 'var(--ink)' : 'var(--ink3)'}">${i ? ' → ' : ''}${n}</span>`).join('')}</div>`;
+    const lead = leadIdx == null || c.stage === 'publish' ? '' : `<div class="row" style="gap:10px;margin:10px 0 14px">${P.r3 ? P.r3.seals(leadIdx + 1, 4, { glyphs: ['题', '邀', '候', '成'], label: (leadIdx + 1) + '/4 · ' + ['发布主题', '邀请商家', '等待商家回应', '商家已接受'][leadIdx], cur: false }) : ''}<span class="small muted"><span>${['发布主题', '邀请商家', '等待商家回应', '商家已接受'][leadIdx]}</span> · ${leadIdx + 1}/4</span></div>`;
     const primaryDis = (off || c.stage === 'loading') ? ' disabled aria-disabled="true"' : '';
     const nowActs = c.owner && st.primary ? `<div class="row" style="gap:10px"><button class="btn primary" style="height:44px" data-ca="owner-primary"${primaryDis}>${esc(st.label)}</button>${st.session ? `<button class="btn secondary" style="height:44px;width:auto;padding:0 18px;white-space:nowrap;flex:0 0 auto" data-ca="open-session"${dis}>开一场</button>` : ''}</div>`
       : (!c.owner && (p.events || p.activities) ? `<button class="btn secondary" style="height:44px" ${at({ push: 'club-event-ops', params: { clubId: cl.id } })}>现场名册与核销</button>` : '');
@@ -295,8 +311,8 @@
           <div class="clubs-a-meta"><div>${I('people', 16)}<span>${esc(cl.type)} · ${cl.members} 名成员</span></div>
             <div>${I(cl.joinPolicy === 1 ? 'lock' : 'check', 16)}<span class="grow">${policyText}加入</span>${c.joined && !c.owner ? '<button class="clubs-a-quit" data-ca="quit" aria-label="退出俱乐部">退出</button>' : ''}</div></div>
           ${state === 'rejected' ? '<span class="clubs-a-reason">申请未通过：本月名额已满，下月初再来吧</span>' : ''}
-          ${state === 'admin-removed' ? `<div class="banner" role="status" data-removed style="margin:12px 0 0">${I('info', 16)}<span style="flex:1">你已不是这个俱乐部的管理员，管理入口已收起。成员功能照常可用。</span><button class="btn secondary small" style="width:auto;padding:0 14px" data-ca="ack-removed">知道了</button></div>` : ''}</div>
-        <div class="clubs-a-tabs">${ui.seg(tabs, defTab, 'cdt').replace('style=""', '')}</div>
+          ${state === 'admin-removed' ? `<div class="banner" role="status" data-removed style="margin:12px 0 0">${I('info', 16)}<span style="flex:1">你已不是管理员</span><button class="btn secondary small" style="width:auto;padding:0 14px" data-ca="ack-removed">知道了</button></div>` : ''}</div>
+        <div class="clubs-a-tabs">${ui.seg(tabs, defTab, 'cdt', 'segmented')}</div>
         <div class="clubs-a-feed">
           ${ui.pane('cdt', 0, postsPane(state, c), defTab)}
           ${ui.pane('cdt', 1, eventsPane(state, c), defTab)}
@@ -479,23 +495,23 @@
       if (state === 'loading') return ui.skeleton('list');
       if (state === 'error') return ui.error({ title: '成员列表加载失败', label: '重新加载' });
       if (state === 'no-permission') return ui.noPermission({ title: '加入俱乐部后可查看成员', detail: cl.joinPolicy === 1 ? '通过审核后可看成员名单' : '加入后可看成员名单', action: { label: '去加入', on: { back: '' } } });
-      if (state === 'empty') return ui.empty({ icon: 'people', title: '暂无成员', detail: '把俱乐部分享给朋友，邀请他们加入', action: { label: '邀请成员', on: { sheet: 'share' } } });
-      return `${state === 'offline' ? ui.offline() : ''}<div class="searchf" style="margin-bottom:10px">${I('search', 15)}<input placeholder="搜索成员昵称" aria-label="搜索成员" data-msearch></div>
-        ${ui.chips(['全部 ' + cl.members, '管理员', '本月新加入'])}
+      if (state === 'empty') return ui.empty({ icon: 'people', title: '暂无成员', detail: '', action: { label: '邀请成员', on: { sheet: 'share' } } });
+      return `${state === 'offline' ? ui.offline() : ''}<div class="searchf" style="margin:0 20px 12px">${I('search', 15)}<input placeholder="搜索成员昵称" aria-label="搜索成员" data-msearch></div>
+        <div style="margin:4px 0 6px">${ui.seg(['全部 ' + cl.members, '管理员', '本月新加入'], 0, null, 'segmented')}</div>
         <div class="group" style="margin-top:10px" data-mlist>${A.members.map((m) => A.memberRow(m, c, state === 'manage')).join('')}</div>
         <div class="faint small" data-mnone hidden style="text-align:center;padding:24px">没有找到这位成员</div>
-        <div class="group-foot">${state === 'manage' ? '「权限」分配角色；临时封禁 7 天内不能发帖与报名。' : '只展示成员公开资料。'}</div>`;
+        <div class="group-foot">${state === 'manage' ? '封禁 7 天内不能发帖与报名' : ''}</div>`;
     },
     bind: (root, ctx) => {
       const filter = () => {
         const q = (root.querySelector('[data-msearch]') || {}).value || '';
-        const chip = root.querySelector('.chips .sel'); const k = chip ? [...chip.parentNode.children].indexOf(chip) : 0;
+        const chip = root.querySelector('[data-seg] button.sel'); const k = chip ? +chip.dataset.p : 0;
         let n = 0;
         root.querySelectorAll('[data-member]').forEach((r, i) => { const m = A.members[i]; const hit = (!q || r.dataset.member.includes(q)) && (k === 0 || (k === 1 && m && (m.role === 'admin' || m.role === 'owner')) || (k === 2 && m && /2026-1[12]/.test(m.join))); r.hidden = !hit; if (hit) n++; });
         const none = root.querySelector('[data-mnone]'); if (none) none.hidden = n > 0;
       };
       const s = root.querySelector('[data-msearch]'); if (s) s.addEventListener('input', filter);
-      const ch = root.querySelector('.chips'); if (ch) ch.addEventListener('click', () => setTimeout(filter));
+      const ch = root.querySelector('[data-seg]'); if (ch) ch.addEventListener('click', () => setTimeout(filter));
       A.mount(root, null, {}, () => '', {
         'report-member': (el) => A.confirm({ title: '举报 ' + el.dataset.name + '？', msg: '向平台举报该成员，平台将尽快处理。', ok: '举报' }, () => P.toast('已举报')),
         ban: (el) => A.confirm({ title: '临时封禁 ' + el.dataset.name + '？', msg: '封禁 7 天：期间不能发帖、评论和报名本俱乐部活动。', ok: '封禁', danger: true }, () => { el.textContent = '已封禁'; el.disabled = true; P.toast('已封禁 7 天'); }),

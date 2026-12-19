@@ -109,6 +109,14 @@ ${PL} .asheet button{color:var(--link)}${PL} .asheet button.destructive{color:va
 ${PL} .scrim.on{background:rgba(31,26,21,.22)}
 ${PL} .sheet .group,${PL} .sheet .card,${PL} .sheet .c7-list{background:#FFFDF8}
 ${PL} .sheet .glass-btn{color:var(--ink)}
+/* framework layers that paint dark with high specificity: ambient gradient, forced .group fill, fields */
+#phone ${SA} .amb>i{background:var(--bg)!important}
+#phone ${SA} .amb>i.img::after{background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--bg) 55%,transparent) 38%,var(--bg) 78%)}
+#phone ${SL} .amb>i>b{opacity:0}
+#phone ${SA} .group{background:var(--r3-card)!important}
+#phone ${SA} .field input,#phone ${SA} .field textarea,#phone ${SA} .field select{background:var(--r3-card)!important;color:var(--ink)}
+#phone ${SA} .field input::placeholder,#phone ${SA} .field textarea::placeholder{color:var(--ph)}
+#phone ${SL} .cell .val{color:var(--ink2)}
 /* tall / full sheets: proto.css paints them #1C1C1E !important — follow the scheme of the presenting R3 page */
 ${PL} :is(.sheet.tall,.sheet.full){background:#F7F2E9!important;border-top-color:rgba(31,26,21,.08)!important;color:var(--ink)}
 ${PL} .sheet.tall.collapsed>.tall-hd{background:rgba(247,242,233,.92);box-shadow:0 .5px 0 rgba(31,26,21,.1)}

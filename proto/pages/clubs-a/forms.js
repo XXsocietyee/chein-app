@@ -67,8 +67,8 @@
       if (state === 'error') return ui.error({ title: '主理人资格未确认', detail: '暂时无法确认当前账号的主理人资格，请重试', label: '重新检查' });
       if (state === 'status-unconfirmed') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>主理人状态未确认</b><button class="btn primary" data-state="success">重新确认</button></div>`;
       if (state === 'signed-out') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后申请成为主理人</b><button class="btn primary" data-push="login">登录</button></div>`;
-      if (state === 'merchant') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营</p><button class="btn primary" data-push="merchant-intro">切换到商家端</button></div>`;
-      if (state === 'merchant-inactive') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人</p><button class="btn primary" data-push="merchant-intro">查看商家入驻</button></div>`;
+      if (state === 'merchant') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>商家与主理人不能共用一个账号</p><button class="btn primary" data-push="merchant-intro">切换到商家端</button></div>`;
+      if (state === 'merchant-inactive') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>商家与主理人不能共用一个账号</p><button class="btn primary" data-push="merchant-intro">查看商家入驻</button></div>`;
       return shell();
     },
     bind: (root, ctx) => {
@@ -160,10 +160,10 @@
     nav: ({ state }) => ({ title: '', left: backBtn, right: [stepCount(/^step/.test(state) ? +state.slice(4) : state === 'name-taken' ? 4 : 0)] }),
     render: ({ state }) => {
       if (state === 'loading') return `<div class="state-box"><span class="btn busy" style="background:none;color:var(--ink)"></span><b>正在确认创建资格</b></div>`;
-      if (state === 'error') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>创建资格未确认</b><p>暂时无法确认主理人资格，请重新检查</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重新检查</button></div>`;
+      if (state === 'error') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>创建资格未确认</b><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重新检查</button></div>`;
       if (state === 'redirecting') return `<div class="state-box" role="status"><span class="btn busy" style="background:none;color:var(--ink)"></span><b>正在前往主理人申请</b><p>即将打开申请页</p></div>`;
       if (state === 'signed-out') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后创建俱乐部</b><button class="btn primary" data-push="login">登录</button></div>`;
-      if (state === 'no-permission') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>请先成为俱乐部主理人</b><p>申请通过后即可创建与管理俱乐部</p><button class="btn primary" data-push="club-apply">前往申请</button></div>`;
+      if (state === 'no-permission') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>请先成为俱乐部主理人</b><button class="btn primary" data-push="club-apply">前往申请</button></div>`;
       if (state === 'limit') return `<div class="state-box"><span class="ico">${I('tray', 26)}</span><b>已达创建上限</b><p>每位主理人最多创建 2 个俱乐部</p><button class="btn primary" ${at({ push: 'club-detail', pstate: 'owner' })}>管理我的俱乐部</button></div>`;
       return shell();
     },
@@ -239,20 +239,20 @@
       if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'gate-login') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后查看</b><p>请登录后查看俱乐部信息</p><button class="btn primary" data-push="login">登录</button></div>`;
       if (state === 'gate-deny') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>暂时不能查看</b><p>当前身份不能进入该俱乐部</p></div>`;
-      if (state === 'no-permission') return A.pageTitle('编辑资料') + ui.noPermission({ title: '暂无编辑权限', detail: '只有该俱乐部主理人或管理员可以编辑资料，请返回俱乐部页', action: { label: '返回俱乐部', on: { back: '' } } });
+      if (state === 'no-permission') return A.pageTitle('编辑资料') + ui.noPermission({ title: '暂无编辑权限', detail: '', action: { label: '返回俱乐部', on: { back: '' } } });
       if (state === 'error') return A.pageTitle('编辑资料') + ui.error({ title: '编辑资料没能打开', detail: '资料加载失败，请重试', label: '重新加载' });
       if (state === 'offline') return A.pageTitle('编辑资料') + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络异常，请重试', label: '重新加载' });
       const g = (t) => `<div class="group-title">${t}</div>`;
-      const row = (f, label, v, ph, req) => `<div class="cell" style="cursor:text"><div class="tx" style="flex:0 0 72px"><b>${label}${req ? '<span class="clubs-a-req">*</span>' : ''}</b></div><input data-f="${f}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${label}" style="flex:1;background:none;border:0;color:var(--ink);font:15px var(--sys);outline:none;text-align:right;min-width:0"></div>`;
+      const row = (f, label, v, ph, req) => `<div class="cell" style="cursor:text"><div class="tx" style="flex:0 0 auto;min-width:72px"><b style="white-space:nowrap">${label}${req ? '<span class="clubs-a-req">*</span>' : ''}</b></div><input data-f="${f}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${label}" style="flex:1;background:none;border:0;color:var(--ink);font:15px var(--sys);outline:none;text-align:right;min-width:0"></div>`;
       return `${A.pageTitle('编辑资料')}
-        ${state === 'draft' ? `<div class="banner info" data-draft>${I('info', 16)}<span style="flex:1">本机有一份未保存的草稿（12月10日 22:41）</span></div><div class="row pad" data-draft style="gap:8px;margin:-4px 0 10px"><button class="btn secondary small" data-ca="draft-restore">恢复草稿</button><button class="btn secondary small" data-ca="draft-drop">放弃本机草稿，读取当前资料</button></div>` : ''}
+        ${state === 'draft' ? `<div class="group" data-draft style="margin-bottom:8px"><div class="cell" style="cursor:default"><span class="ic">${I('pencil', 16)}</span><div class="tx"><b>未保存的草稿</b><span>12月10日 22:41</span></div></div></div><div class="row pad" data-draft style="gap:10px;margin:0 0 10px"><button class="btn primary small" style="flex:1;height:44px" data-ca="draft-restore">恢复草稿</button><button class="btn secondary small" style="flex:1;height:44px" data-ca="draft-drop">放弃草稿</button></div>` : ''}
         ${g('俱乐部形象')}<div class="clubs-a-imgs" style="margin-top:0"><button class="lg has" data-ca="pick" data-k="logo" style="background-image:url(${cl.logo || A.img('d_logo.png')})" aria-label="更换俱乐部头像"></button><button class="cv has" data-ca="pick" data-k="cover" style="background-image:url(${cl.cover || A.img('club_cover_default.jpg')})" aria-label="更换俱乐部封面"></button></div>
-        <div class="row" style="margin:-8px 16px 0;gap:10px;color:var(--ink3);font-size:12px"><span style="width:${A.px(260)}px;text-align:center">头像</span><span style="flex:1;text-align:center">封面</span></div>
+        <div class="row" style="margin:-8px 20px 0;gap:10px;color:var(--ink3);font-size:12px"><span style="width:${A.px(260)}px;text-align:center">头像</span><span style="flex:1;text-align:center">封面</span></div>
         ${g('基础信息')}<div class="group">${row('name', '名称', cl.name, '俱乐部名称', true)}${row('city', '城市', cl.city, '所在城市', true)}${row('keywords', '关键词', '城市探索、解谜', '如：城市探索、解谜（选填）')}${row('style', '风格', '轻松', '如：轻松、沉浸、硬核（选填）')}</div>
         <div data-ferr="name" style="margin:0 20px"></div>
         <div class="field" style="margin-top:12px"><label>俱乐部介绍</label><textarea data-f="intro" maxlength="200" placeholder="简单介绍你的俱乐部，以及你希望创造怎样的活动体验。" aria-label="俱乐部介绍，最多 200 字">${esc(cl.intro)}</textarea><div class="hint"><span></span><span data-cnt="intro">${cl.intro.length}/200</span></div></div>
         ${g('定位')}<div class="group"><div class="cell" data-ca="type"><div class="tx"><b>俱乐部类型</b></div><span class="val" data-v="type">${esc(cl.type)}</span>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div><div class="cell" data-ca="prefs"><div class="tx"><b>活动倾向</b></div><span class="val" data-v="prefs">城市定向、解谜路线</span>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div></div>
-        ${g('会员经营配置')}<div class="group"><div class="cell" style="cursor:default"><div class="tx"><b>当前：公开加入 · 成员保留 4 个名额</b><span>仅主理人可设置</span></div></div>${ui.cell({ title: '成员优先报名', toggle: true })}${ui.cell({ title: '入会需要审批', toggle: cl.joinPolicy === 1 })}
+        ${g('会员经营配置')}<div class="group"><div class="cell" style="cursor:default"><div class="tx"><b>公开加入 · 保留 4 个名额</b></div></div>${ui.cell({ title: '成员优先报名', toggle: true })}${ui.cell({ title: '入会需要审批', toggle: cl.joinPolicy === 1 })}
           <div class="cell" style="cursor:default"><div class="tx"><b>成员保留名额</b></div><span class="val" data-quota>4 个</span><div class="stepper" style="margin-left:8px"><button data-ca="quota" data-d="-1" aria-label="减少">−</button><button data-ca="quota" data-d="1" aria-label="增加">+</button></div></div></div>
         <div class="group-foot">只有主理人能改经营配置</div>
         ${g('危险操作')}<div class="group"><div class="cell destructive" data-ca="dissolve"><div class="tx"><b>解散俱乐部</b><span>成员将失去俱乐部与群聊入口，已报名不会自动退款。</span></div></div></div>
@@ -266,7 +266,7 @@
       const cl = A.club(ctx.params);
       const mark = () => { st.dirty = true; const b = root.querySelector('[data-ca="save"].btn'); if (b) b.setAttribute('aria-disabled', 'false'); };
       root.querySelectorAll('.toggle').forEach((t) => t.addEventListener('click', mark));
-      const dissolveSheet = () => A.openSheet(`<h4>解散前待处理</h4><div class="small muted" style="margin:-6px 20px 12px;text-align:center">这些资金事实即使原合作或主题已隐藏也会保留。逐笔处理、系统确认终态后才能解散。</div>
+      const dissolveSheet = () => A.openSheet(`<h4>解散前待处理</h4><div class="small muted" style="margin:-6px 20px 14px;text-align:center">逐笔处理后才能解散</div>
         <div class="group">${DISSOLVE_ITEMS.map(([t, s, a], i) => `<div class="cell" data-row="${i}"><div class="tx"><b>${t}</b><span data-s>${s}</span></div><button class="clubs-a-mini pri" data-cas="handle" data-i="${i}" aria-label="${a}：${t}">${a}</button></div>`).join('')}</div>
         <div class="pad gap8" style="margin-top:14px"><button class="btn danger" data-cas="dissolve" aria-disabled="true" style="opacity:.4">解散俱乐部</button><button class="btn secondary" data-cas="transfer">改为转让主理人</button></div>`, {
         handle: (b) => A.busy(b, 800, () => { b.outerHTML = `<span class="chip green">${I('check', 11)}已处理</span>`; const left = document.querySelectorAll('#sheet [data-cas="handle"]').length; const d = document.querySelector('#sheet [data-cas="dissolve"]'); if (!left && d) { d.style.opacity = 1; d.setAttribute('aria-disabled', 'false'); } }),

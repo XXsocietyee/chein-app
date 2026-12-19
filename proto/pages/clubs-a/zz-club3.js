@@ -21,13 +21,13 @@
       if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'error') return ui.error({ title: '入会申请加载失败', detail: '入会申请暂时不可用', label: '重新加载' });
       if (state === 'offline') return ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
-      if (state === 'no-permission') return ui.noPermission({ title: '只有主理人和管理员可以审核', detail: '你的管理员身份可能已被调整，回到俱乐部看看', action: { label: '返回俱乐部', on: { back: '' } } });
-      const top = state === 'action-failed' ? `<div class="banner err" role="alert">${I('warn', 16)}没能通过「小满」的申请，网络不稳定，请再试一次</div>` : '';
+      if (state === 'no-permission') return ui.noPermission({ title: '仅主理人和管理员可审核', detail: '', action: { label: '返回俱乐部', on: { back: '' } } });
+      const top = state === 'action-failed' ? `<div class="banner err" role="alert">${I('warn', 16)}未能通过「小满」，请重试</div>` : '';
       const list = ['normal', 'action-failed'].includes(state) ? REQS : [];
-      if (!list.length) return ui.empty({ icon: 'people', title: state === 'all-done' ? '都处理完了' : '暂无待审申请', detail: state === 'all-done' ? '新的入会申请会出现在这里，也会在频道 #公告 提醒管理员' : '' });
+      if (!list.length) return ui.empty({ icon: 'people', title: state === 'all-done' ? '都处理完了' : '暂无待审申请', detail: '' });
       return `${top}<div class="between" style="margin:0 16px 8px"><span class="small muted" data-jr-n>${list.length} 条待处理</span><button class="link small" data-jr-all>全部通过</button></div>
-        <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" data-name="${esc(r.n)}" data-when="${esc(r.when)}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)} 的入会申请">拒绝</button><button class="btn small" style="background:#0A84FF;color:#fff" data-jr-ok aria-label="通过 ${esc(r.n)} 的入会申请">通过</button></div></div>`).join('')}</div>
-        <div class="group-foot">通过后自动加入俱乐部频道</div>`;
+        <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" data-name="${esc(r.n)}" data-when="${esc(r.when)}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)} 的入会申请">拒绝</button><button class="btn primary small" style="width:auto" data-jr-ok aria-label="通过 ${esc(r.n)} 的入会申请">通过</button></div></div>`).join('')}</div>
+        `;
     },
     bind: (root) => {
       const left = () => root.querySelectorAll('.jr-row:not(.gone)').length;
@@ -73,14 +73,13 @@
     render: ({ state }) => {
       if (state === 'loading') return `<div role="status" aria-label="正在加载可转让的成员">${ui.skeleton('list')}</div>`;
       if (state === 'error') return ui.error({ title: '成员名单没能加载', label: '重新加载' });
-      if (state === 'no-permission') return ui.noPermission({ title: '只有主理人可以转让', detail: '管理员不能转让俱乐部，有需要请联系主理人', action: { label: '返回俱乐部', on: { back: '' } } });
-      if (state === 'empty') return ui.empty({ icon: 'people', title: '暂时没有可转让的成员', detail: '只能转让给已加入 30 天以上、完成实名认证的成员', action: { label: '邀请成员', on: { sheet: 'share' } } });
-      if (state === 'pending') return `<div class="state-box"><span class="ico">${I('clock', 26)}</span><b>转让等待阿柚确认</b><p>对方确认后生效，48 小时内未确认会自动取消。期间你仍是主理人。</p><button class="btn secondary" data-dialog='${J({ title: '撤回这次转让？', msg: '撤回后阿柚会收到通知，你可以稍后重新发起。', ok: '撤回转让', danger: true, then: { state: 'normal' } })}'>撤回转让</button></div>`;
-      if (state === 'done') return `<div class="state-box">${I('check', 26)}<b>已发起转让</b><p>阿柚确认后生效，48 小时内未确认会自动取消。</p><button class="btn primary" data-back>完成</button></div>`;
+      if (state === 'no-permission') return ui.noPermission({ title: '仅主理人可转让', detail: '', action: { label: '返回俱乐部', on: { back: '' } } });
+      if (state === 'empty') return ui.empty({ icon: 'people', title: '暂时没有可转让的成员', detail: '需加入满 30 天并实名', action: { label: '邀请成员', on: { sheet: 'share' } } });
+      if (state === 'pending') return `<div class="state-box"><span class="ico">${I('clock', 26)}</span><b>等待阿柚确认</b><p>48 小时内有效</p><button class="btn secondary" data-dialog='${J({ title: '撤回这次转让？', msg: '撤回后阿柚会收到通知，你可以稍后重新发起。', ok: '撤回转让', danger: true, then: { state: 'normal' } })}'>撤回转让</button></div>`;
+      if (state === 'done') return `<div class="state-box">${I('check', 26)}<b>已发起转让</b><p>阿柚确认后生效</p><button class="btn primary" data-back>完成</button></div>`;
       const cands = [['阿柚', '管理员 · 带队 34 次', 'assets/member/memoji-2.webp'], ['林野', '领队 · 带队 12 次', 'assets/member/memoji-1.webp'], ['老周', '成员 · 加入 1 年', 'assets/member/memoji-3.webp']];
-      return `${state === 'failed' ? `<div class="banner err" role="alert">${I('warn', 16)}<span>转让没有发起：阿柚还没完成实名认证，换一位成员或稍后再试</span></div>` : ''}<div class="banner" role="note">${I('warn', 16)}<span>转让后你会变成管理员，俱乐部收入和结算账户也会交给新主理人。</span></div>
-        <div class="group-title">选择新主理人</div><div class="group">${cands.map(([n, d, a], i) => `<label class="cell"><img class="avatar" src="${a}" width="36" height="36" alt=""><div class="tx"><b>${n}</b><span>${d}</span></div><input type="radio" name="ct"${i === 0 ? ' checked' : ''} aria-label="选择 ${n}"></label>`).join('')}</div>
-        <div class="group-foot">只能转让给已加入 30 天以上的成员。对方需要完成实名认证。</div>
+      return `${state === 'failed' ? `<div class="banner err" role="alert">${I('warn', 16)}<span>阿柚未实名，换一位成员</span></div>` : ''}<div class="group-title">选择新主理人</div><div class="group">${cands.map(([n, d, a], i) => `<label class="cell"><img class="avatar" src="${a}" width="36" height="36" alt=""><div class="tx"><b>${n}</b><span>${d}</span></div><input type="radio" name="ct"${i === 0 ? ' checked' : ''} aria-label="选择 ${n}"></label>`).join('')}</div>
+        <div class="group-foot">收入与结算账户一并转交</div><div class="cell" style="display:none"></div>
         <div class="cta"><button class="btn danger" data-dialog='${J({ title: '把俱乐部转让给阿柚？', msg: '对方确认后立即生效，不能撤回。', ok: '确认转让', danger: true, then: { state: 'done' } })}'>转让</button></div>`;
     },
   });
@@ -94,7 +93,7 @@
       const r0 = cd.render; const b0 = cd.bind;
       cd.render = (ctx) => {
         if (ctx.state === 'dissolved') return `<div class="clubs-a-cover" style="background-image:url(assets/club_apply_hero.jpg);filter:grayscale(1) brightness(.6)" role="img" aria-label="俱乐部封面（已解散）"></div>
-          <div class="state-box" style="margin-top:-40px;position:relative">${I('info', 26)}<b data-hero-title>外滩夜行俱乐部 已解散</b><p>主理人在 12 月 8 日解散了这个俱乐部。历史帖文和活动记录仍可查看，频道已变为只读。</p>
+          <div class="state-box" style="margin-top:-40px;position:relative">${I('info', 26)}<b data-hero-title>外滩夜行俱乐部 已解散</b><p>12 月 8 日解散 · 频道只读</p>
           <button class="btn secondary" data-push="channel-chat" data-params='${J({ id: 'c1' })}'>查看只读频道</button><button class="btn secondary" data-tab="clubs" style="margin-top:10px">发现其他俱乐部</button></div>`;
         return r0(ctx);
       };
