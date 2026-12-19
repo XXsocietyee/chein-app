@@ -78,4 +78,9 @@ and every route answers `404` without a reason code. Pages and the prototype: `o
 ## CI
 
 See the evidence table in the draft PR body for this branch (`cheinui-compile.yml` and `ios-tests-hosted.yml`
-suites `core,cheinui` on the merged branch). CI_PLACEHOLDER
+suites `core,cheinui` on the merged branch).
+
+- Compile: **success** at `72bf1d585`, https://github.com/XXsocietyee/chein-app/actions/runs/50444350382 (the pre-cloud run 50429158649 had 16 errors from the `L08Face` clash)
+- CheinUI package tests: **success** at `72bf1d585` (run 50444352268, job `cheinui`), including `ClubLoopContract` and `PickupContract`
+- CoreTests: builds; 9 failures, all the base's B04 triage set (TopicPricing x6, ProjectEdit x3), fixed on crit/test-debt (#498, CoreTests green there); no `ClubLoop*` test fails
+- Contract checks (Linux): 313 failing, the base's exact set
