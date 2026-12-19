@@ -180,6 +180,12 @@ struct ClubDetailPage: View {
         go("friend-profile", params: ["name": name.zh])
     }
 
+    private func profile(of person: L08Person) {
+        guard live != nil, Int(person.id).map({ $0 > 0 }) == true else { return profile(person.name) }
+        pushToken += 1
+        pushed = L08DtPush(page: "member-profile", state: "normal", params: ["id": person.id], token: pushToken)
+    }
+
     private func holdingPost(_ id: String) -> Bool {
         sheetPile.contains { item in
             if case .holdPost(let held) = item { return held == id }
@@ -1447,7 +1453,7 @@ struct ClubDetailPage: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinSpace.side) {
                         ForEach(peopleRows.prefix(4)) { person in
-                            Button { profile(person.name) } label: {
+                            Button { profile(of: person) } label: {
                                 VStack(spacing: 4) {
                                     L08Face(path: person.avatar, side: CheinSpace.cta)
                                     L08Text(copy: person.name, style: .caption)
@@ -1649,7 +1655,7 @@ struct ClubDetailPage: View {
 
     private func overviewMember(_ person: L08Person) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
-            Button { profile(person.name) } label: {
+            Button { profile(of: person) } label: {
                 HStack(spacing: CheinSpace.side) {
                     L08Face(path: person.avatar, side: 40)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)

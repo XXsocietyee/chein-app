@@ -66,6 +66,8 @@ struct L08DtPushedPage: View {
     @ViewBuilder private var page: some View {
         if push.page == "club-chat", let sessionPage, let id = push.params["id"] {
             sessionPage(CheinSessionPage.clubChat(id: id))
+        } else if push.page == "member-profile", let sessionPage, let id = push.params["id"] {
+            sessionPage(CheinSessionPage.memberProfile(id: id))
         } else {
             CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
                 fallback

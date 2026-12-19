@@ -130,7 +130,9 @@ struct ClubMembersPage: View {
     /// `data-push="friend-profile" data-params={name}`.
     private func openProfile(_ person: L08Person) {
         pushes += 1
-        pushed = L08DtPush(page: "friend-profile", state: "normal", params: ["name": person.name.zh], token: pushes)
+        pushed = data == nil
+            ? L08DtPush(page: "friend-profile", state: "normal", params: ["name": person.name.zh], token: pushes)
+            : L08DtPush(page: "member-profile", state: "normal", params: ["id": person.id], token: pushes)
     }
 
     @ViewBuilder private var content: some View {

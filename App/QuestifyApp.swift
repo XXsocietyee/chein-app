@@ -536,6 +536,12 @@ extension MPParityRoute {
             } else {
                 MPParityDestination(route: .nativeEntry(path))
             }
+        case let member where member.hasPrefix("member-profile/"):
+            if let id = Int(member.dropFirst("member-profile/".count)), id > 0 {
+                MPParityDestination(route: .screen(page: "pages/userinfo/userinfo", query: ["userId": String(id)]))
+            } else {
+                MPParityDestination(route: .nativeEntry(path))
+            }
         default:
             MPParityDestination(route: .nativeEntry(path))
         }
