@@ -112,7 +112,7 @@
     title: '12-18 新增 · 待审',
     area: '新增 · 12-18 索引',
     route: null,
-    states: ['normal', 'passport', 'recaps', 'collectible', 'clubs', 'ar', 'popups', 'questions'],
+    states: ['normal', 'owner-1219', 'passport', 'recaps', 'collectible', 'clubs', 'ar', 'popups', 'questions'],
     nav: () => ({ title: T('12-18 新增', 'New on 12-18') }),
     render: ({ state }) => {
       const B = P.reviewBets || {};
@@ -130,7 +130,16 @@
         if (state === 'questions') return head + qHtml(k, true);
         return head + rows.map(rowHtml).join('') + qHtml(k, state !== 'normal');
       }).join('');
-      return `${intro}${chips}${body}<div style="height:60px"></div>`;
+      // 12-19 owner feedback: what changed (handoff/PROTO-INTEGRATED-1218-REPORT.md § 12-19)
+      const FB = [
+        [T('删掉「创作者 · 迷你模板」', 'Removed "Creators · mini templates"'), T('迷你模板、边走边录、玩法模板（用这个模板）、创作者主页四页和它们的入口都删了。发布、我的、主题详情回到 12-18 以前的样子（已和 popups-tall 逐字比对）。我的城市收藏的入口移到了收集册顶部。', 'mini-template, walk-record, template-fork and creator-page are gone with their entry rows. Publish, Profile and Topic detail are back to their pre-12-18 layout (text compared with popups-tall). The city-collection entry moved to the top of 收集册.'), null],
+        [T('删掉 2026 城市年报', 'Removed the 2026 year review'), T('year-review 和月度回顾里的入口都删了。', 'year-review and its row on the monthly recap are gone.'), null],
+        [T('季节印章改版', 'Seasonal stamps redesigned'), T('深色、以徽章为主：印章用小程序勋章墙的珐琅徽章画法（enamel-pin.js 渲染）。已盖点亮、未盖暗色剪影、隐藏款「?」、商家彩色版是金色版本、奖励就是那枚编号徽章。印章详情是 D 高弹层。', 'Dark and badge-led: the stamps are the mini-program badge wall\'s enamel pins (rendered with enamel-pin.js). Earned pins lit, not-yet ones dim silhouettes, hidden ones "?", the merchant colour version a gold pin, the reward the numbered pin itself. Stamp detail is a type-D tall sheet.'), [['passport-sets', 'normal'], ['stamp-set', 'normal'], ['stamp-set', 'sheet-merchant'], ['stamp-set', 'sheet-hidden'], ['stamp-earn', 'earned'], ['set-reward', 'normal']]],
+        [T('弹层统一', 'Pop-ups standardized'), T('全原型逐个打开每个弹层核对：活动导演台的更多 / 出示团码 / 商家等改用统一的 C / D 弹层（大标题、圆形 ×、父页后退、底部固定按钮），结束主题等危险确认用 A 居中提醒；页面自带的弹层标题栏统一由框架接管；图片查看和发布预览是 E 全屏。清单见 handoff/POPUP-INVENTORY.md。', 'Every pop-up was opened and checked: the director page\'s 更多 / 出示团码 / 商家 and the rest use the shared C / D sheets (large title, round ×, parent recedes, pinned dock); destructive confirms such as 结束主题 are type-A alerts; page-drawn sheet headers are taken over by the kit; photo viewers and the publish preview are E covers. List: handoff/POPUP-INVENTORY.md.'), [['club-director', 'running'], ['popup-rules', 'normal']]],
+      ];
+      const fb = `<div class="wn-sec"><b translate="no">${T('12-19 负责人反馈 · 已改', '12-19 owner feedback · done')}</b><small translate="no">handoff/PROTO-INTEGRATED-1218-REPORT.md</small></div>${FB.map(([h, d, links]) => `<div class="wn-row"><div class="wn-h"><b translate="no">${esc(h)}</b></div><p class="wn-fb" translate="no">${esc(d)}</p>${links ? `<div class="wn-sts">${links.map(([id, st]) => `<button class="wn-st"${at({ push: id, pstate: st })} translate="no">#/${esc(id)}?state=${esc(st)}</button>`).join('')}</div>` : ''}</div>`).join('')}`;
+      if (state === 'owner-1219') return `${fb}<div style="height:60px"></div>`;
+      return `${intro}${fb}${chips}${body}<div style="height:60px"></div>`;
     },
   });
   // first in the list
@@ -152,6 +161,7 @@
 .wn-sts{display:flex;flex-wrap:wrap;gap:5px}
 .wn-st{border:.5px solid #3A3A3C;background:#2C2C2E;color:var(--ink2);border-radius:10px;padding:3px 8px;font:12px var(--mono,monospace);cursor:pointer}
 .wn-st.first{color:#64D2FF;border-color:rgba(100,210,255,.35)}
+.wn-fb{margin:0;font-size:13px;line-height:1.5;color:var(--ink2)}
 .wn-q{margin:2px 16px 8px;padding:10px 14px;border-radius:16px;background:rgba(255,159,10,.08);border:.5px solid rgba(255,159,10,.3)}
 .wn-q summary{cursor:pointer;font:600 14px var(--sys);color:#FFB340}
 .wn-q ol{margin:8px 0 2px;padding-left:20px;font-size:13px;line-height:1.5;color:var(--ink2)}.wn-q li{margin-bottom:6px}

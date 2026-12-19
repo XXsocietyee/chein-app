@@ -54,4 +54,9 @@
     if (r.why && typeof r.why === 'object') r.whyDetail = r.why; // the clubs lane's {bet, rel, text} box (pp-why) reads whyDetail
     Object.assign(r, META[id]);
   });
+  // 12-19 owner review: pages whose pop-up container changed to the shared A–F kit (handoff/POPUP-INVENTORY.md § 12-19)
+  ['team-detail', 'club-topic-detail', 'club-checkin', 'club-payout', 'template-editor', 'publish-topic', 'project-edit', 'publish-activity',
+    'game-import', 'merchant-intro', 'search', 'search-map', 'participation-list', 'p3-badge-wall', 'square', 'template-detail',
+    'topic-template-detail', 'journey-report', 'poi-detail', 'im-chat', 'channel-chat', 'post-detail', 'dc-events', 'dc-event', 'dc-calendar', 'club-enroll']
+    .forEach((id) => { if (!R[id]) R[id] = { kind: 'redesign', status: 'pending', date: '12-19', note: '弹层统一：只换容器（A / C / D / E），内容不变' }; });
 })(window.Proto);

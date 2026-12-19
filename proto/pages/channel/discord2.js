@@ -28,11 +28,6 @@
 
   /* ---------------- CSS ---------------- */
   const css = `
-/* pop-ups as transparent glass for this lane's sheets; resizable medium ↔ large via the grabber button */
-.sheet:has(.dcx-gs),.sheet:has(.dcx-sh),.sheet:has([data-dcx-inviteSheet]){background:rgba(36,36,40,.42);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);transition:transform .5s var(--spring),top .45s var(--spring),left .45s var(--spring),right .45s var(--spring),bottom .45s var(--spring),border-radius .45s}
-.dcx-size{display:block;width:60px;height:18px;margin:-12px auto 2px;border:0;background:none;cursor:ns-resize;position:relative}
-.dcx-size::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:rgba(255,255,255,.45)}
-.sheet:has(.dcx-size)>.grab{display:none}
 .dcx-gs{margin:0 14px;padding:14px;border-radius:22px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1)}
 .dcx-gs .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .dcx-gs .hd b{display:block;font:700 17px var(--sysd)}
@@ -262,7 +257,7 @@
     const c = CH.convs[DC.sel] || CH.convs.c1; const L = DC.look(c);
     const members = (c.members || []).length; const on = (c.members || []).filter((k) => DC.online[k]).length;
     const act = (o) => ui.attrs(o);
-    return { html: `<button class="dcx-size" ${CH.act('dcxSheetSize', '')} data-keep aria-label="调整弹层大小"></button><div class="dcx-sh">
+    return { html: `<div class="dcx-sh">
       <div class="hero" style="background-image:url(${L.banner})"></div>
       <div class="logo" style="${L.icon ? `background-image:url(${L.icon})` : `background:${c.color}`}">${L.icon ? '' : esc(c.letter)}</div>
       <h3>${esc(c.name)}</h3>
@@ -288,7 +283,7 @@
   P.sheets['dc-invite'] = () => {
     const c = CH.convs[DC.sel] || CH.convs.c1;
     const friends = ['lin', 'you', 'bei', 'mo'].map((k) => CH.person(k));
-    return `<button class="dcx-size" ${CH.act('dcxSheetSize', '')} data-keep aria-label="调整弹层大小" data-dcx-inviteSheet></button><h4>邀请好友加入 ${esc(c.name)}</h4>
+    return `<h4>邀请好友加入 ${esc(c.name)}</h4>
       <div class="pad gap12"><div class="searchf" style="margin:0">${I('search', 15)}<input placeholder="搜索好友" aria-label="搜索好友"></div>
       ${friends.map((p) => `<div class="row" style="gap:12px">${p.avatar ? `<img class="avatar" src="${p.avatar}" width="38" height="38" alt="">` : `<span class="avatar" style="width:38px;height:38px;display:grid;place-items:center;background:${p.color};font-weight:700">${esc(p.letter)}</span>`}<b style="flex:1">${esc(p.name)}</b><button class="btn secondary small" data-busy data-busy-then='{"toast":"已发送邀请"}' data-keep>邀请</button></div>`).join('')}
       <div class="dcx-list" style="margin:4px 0 0"><div class="r" data-toast="链接已复制" data-keep>${I('link', 18)}<span>chein.cn/i/${esc(c.id)}x7Kz</span><span class="v">复制</span></div></div>
@@ -307,7 +302,7 @@
       ${done.length ? `<div class="cg${S.open === false ? ' shut' : ''}"><button class="cgh" ${CH.act('dcxSetupFold', '')} data-keep>已完成 (${done.length}) ${I('down', 11)}</button><button class="rs" ${CH.act('dcxSetupReset', '')} data-keep>重置</button></div><div class="cl${S.open === false ? ' shut' : ''}">${done.map(([k, t]) => `<div class="row1 done"><span class="cb">${I('check', 11)}</span><b>${t}</b></div>`).join('')}</div>` : ''}
     </div>`;
   };
-  P.sheets['dc-setup'] = () => `<button class="dcx-size" ${CH.act('dcxSheetSize', '')} data-keep aria-label="调整弹层大小"></button>${DC.setupHtml()}<div class="pad" style="margin-top:6px"><button class="btn secondary" data-close>稍后再说</button></div>`;
+  P.sheets['dc-setup'] = () => `${DC.setupHtml()}<div class="pad" style="margin-top:6px"><button class="btn secondary" data-close>稍后再说</button></div>`;
   const redrawSetup = () => { const box = document.querySelector('#sheet [data-dcx-gs]'); if (box) box.outerHTML = DC.setupHtml(); };
   CH.acts.dcxSetup = (k, el) => {
     const row = el.closest('.row1'); row.classList.add('busy'); el.textContent = k === 'invite' ? '发送中…' : k === 'icon' ? '上传中…' : '处理中…'; el.disabled = true;
@@ -315,7 +310,7 @@
   };
   CH.acts.dcxSetupFold = () => { const S = DC.setup; S.open = S.open === false; const sh = document.querySelector('#sheet'); sh.querySelectorAll('.cg,.cl').forEach((x) => x.classList.toggle('shut', S.open === false)); };
   CH.acts.dcxSetupReset = () => { DC.setup = { done: {}, open: true }; redrawSetup(); };
-  CH.acts.dcxSheetSize = () => { const sh = document.getElementById('sheet'); sh.classList.toggle('full'); };
+  // 12-19 pop-up audit: the lane's own glass + grabber button were removed; these sheets use the kit container (C / D)
 
   /* invite card (活动邀请 / RSVP): collapsed pill → card with mini map, avatar pins with ETA pills, tags, 接受邀请 → confetti → ✓ */
   DC.inviteHtml = (sid, e, open) => `<div class="dcx-inv${open ? ' open' : ''}${e.accepted ? ' acc' : ''}" data-inv="${esc(sid + '|' + e.id)}">

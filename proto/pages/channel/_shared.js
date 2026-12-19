@@ -152,6 +152,7 @@
 .channel-ctx .menu button+button{border-top:.5px solid var(--line)}
 .channel-ctx .menu button:active{background:rgba(255,255,255,.08)}
 .channel-ctx .menu button.destructive{color:var(--red)}
+.sheet.cover .channel-viewer.in-cover{z-index:0}
 .channel-viewer{position:absolute;inset:0;z-index:80;background:#000;display:flex;flex-direction:column;opacity:0;transition:opacity .25s}
 .channel-viewer.on{opacity:1}
 .channel-viewer .top{height:106px;padding:54px 16px 0;display:flex;align-items:center;justify-content:space-between}
@@ -478,25 +479,26 @@
   CH.acts.close = () => P.closeOverlays();
 
   /* ---------------- image viewer ---------------- */
+  // 12-19 pop-up audit: the photo viewer is the kit's E full-screen cover (P.openSheet cover, round × top left);
+  // it was a custom overlay appended to the phone. Content and gestures unchanged.
+  let VW = { srcs: [], start: 0 };
+  P.sheets = P.sheets || {};
+  P.sheets['ch-viewer'] = () => { const srcs = VW.srcs, start = VW.start; return { cover: true, html: `<div class="channel-viewer in-cover" role="dialog" aria-label="查看大图"><div class="top"><span style="width:44px"></span><span class="small muted" data-n>${(start || 0) + 1} / ${srcs.length}</span><button class="glass-btn" data-more aria-label="更多">${I('ellipsis', 20)}</button></div><div class="stage">${srcs.map((s) => `<div><img src="${s}" alt=""></div>`).join('')}</div><div class="foot"><button class="btn secondary small" data-save>${I('down', 16)}保存图片</button><button class="btn secondary small" data-fwd>${I('share', 16)}转发</button></div></div>` }; };
   CH.viewer = (srcs, start) => {
-    const v = document.createElement('div');
-    v.className = 'channel-viewer';
-    v.setAttribute('role', 'dialog');
-    v.setAttribute('aria-label', '查看大图');
-    v.innerHTML = `<div class="top"><button class="glass-btn" data-x aria-label="关闭">${I('xmark', 20)}</button><span class="small muted" data-n>${(start || 0) + 1} / ${srcs.length}</span><button class="glass-btn" data-more aria-label="更多">${I('ellipsis', 20)}</button></div><div class="stage">${srcs.map((s) => `<div><img src="${s}" alt=""></div>`).join('')}</div><div class="foot"><button class="btn secondary small" data-save>${I('down', 16)}保存图片</button><button class="btn secondary small" data-fwd>${I('share', 16)}转发</button></div>`;
-    phone.appendChild(v);
+    VW = { srcs, start: start || 0 };
+    P.openSheet('ch-viewer');
+    const v = document.querySelector('#sheet .channel-viewer'); if (!v) return;
     const stage = v.querySelector('.stage');
     requestAnimationFrame(() => { stage.scrollLeft = (start || 0) * stage.clientWidth; v.classList.add('on'); });
     stage.addEventListener('scroll', () => { v.querySelector('[data-n]').textContent = `${Math.round(stage.scrollLeft / stage.clientWidth) + 1} / ${srcs.length}`; });
-    const close = () => { v.classList.remove('on'); setTimeout(() => v.remove(), 260); };
-    v.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (e.target.closest('[data-save]')) return P.toast('已保存到相册');
-      if (e.target.closest('[data-fwd]')) { close(); return setTimeout(() => P.openSheet('share'), 280); }
-      if (e.target.closest('[data-more]')) return P.openActionSheet({ items: [{ t: '保存图片', toast: '已保存到相册' }, { t: '识别图中二维码', toast: '未识别到二维码' }, { t: '举报', chanact: 'reportOpen' }] });
-      if (e.target.closest('[data-x]') || e.target.tagName === 'IMG' || e.target.closest('.stage')) close();
-    });
   };
+  document.addEventListener('click', (e) => {
+    const v = e.target.closest('#sheet .channel-viewer'); if (!v) return;
+    if (e.target.closest('[data-save]')) { e.stopPropagation(); return P.toast('已保存到相册'); }
+    if (e.target.closest('[data-fwd]')) { e.stopPropagation(); P.closeOverlays(); return setTimeout(() => P.openSheet('share'), 280); }
+    if (e.target.closest('[data-more]')) { e.stopPropagation(); return P.openActionSheet({ items: [{ t: '保存图片', toast: '已保存到相册' }, { t: '识别图中二维码', toast: '未识别到二维码' }, { t: '举报', chanact: 'reportOpen' }] }); }
+    if (e.target.tagName === 'IMG' || e.target.closest('.stage')) P.closeOverlays();
+  });
 
   /* ---------------- chat engine (im-chat + channel-chat) ---------------- */
   const REACTS = ['❤️', '👍', '😂', '😮', '😢', '🔥'];

@@ -7,6 +7,106 @@ HTML prototype only; only `proto/` and `handoff/` changed.
 **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
 
+## 12-19 · owner review feedback (what changed)
+
+Brief: scheduled task `cloud-1219 proto-review-fixes`. Branch `proto/integrated-1218` (first fast-forwarded to
+`origin/proto/integrated-1218-i18n`, `c2476a5ce`). Only `proto/` and `handoff/` changed; pushed after every commit.
+Index of the changes: `proto/index.html#/whats-new-1218?state=owner-1219`.
+
+### 1. Creators feature removed
+
+Owner: *“we already have our own gameplay templates, stick to the previous page layout; we already have My Page”.*
+- Deleted `mini-template`, `walk-record`, `template-fork`, `creator-page` (`pages/zz-bets-clubs/{mini-template,walk-record,creator}.js`),
+  their registry entries (`00-review-status.js`, `01-review-1218.js`, feature `creators` in `P.reviewBets`), the whats-new rows
+  and the open questions; `REFERENCES.md` rows and the lane header comments updated. `manifest.js` regenerated (133 modules).
+- Entry rows removed: 发布 tab 迷你模板 / 边走边录, 我的 创作者主页, 主题详情 用这个模板.
+- **发布 (`template`), 我的 (`me`), 主题详情 (`topic-detail`) are back to their pre-12-18 layout.** Checked by rendering each
+  (zh + en; `template` normal / loading, `me` normal, `topic-detail` normal / loading) on this branch and on
+  `origin/proto/popups-tall`: the screen text is identical. Two integration rows stay **outside** those default layouts:
+  - 发布 **merchant view only** (`template?state=merchant…`) keeps the 招牌收藏品 row → `sc-merchant-home` (the collectible lane's only merchant entry);
+  - 我的城市收藏 (`sc-collection`) moved from 我的 to a row on top of **收集册** (`collection-book`) — that is the other option of the open question “5th deck of 收藏册 vs row on 我的”.
+- The clubs lane's `topic-detail` 新增 block (`via=session`, states `club-session` / `club-ended`) is the club-meetups feature, not creators, and stays.
+
+### 2. 2026 城市年报 removed
+
+`year-review` (page, CSS, registry, whats-new row, its 更多回顾 row on `tools-monthly-recap`) is gone. 本周城市日记 and 最近一局回顾 stay.
+
+### 3. Seasonal stamps redesigned with the mini-program badge art
+
+- **Art:** the stamps are now the owner's enamel pins from the mini-program badge wall — `chengyinhub-xcx/subpackageP3/pages/badge-wall/index/enamel-pin.js`
+  + `glyphs.js` (copied unchanged to `proto/assets/badges/src/`, commit `c058481b`), the same renderer behind 开始在场 / 完成一程
+  (`assets/xcx/badge-arrival.png`). `proto/assets/badges/build-badges.js` renders 46 WebP (360 px, ~1 MB total) with Playwright:
+  12 stamps × {base = silver, not yet = the renderer's own line-art “locked” mode, merchant colour version = gold in the merchant's two
+  colours}, hidden 夜雪·九曲桥 (幻彩 when found, “?” line art before), one cover pin per stamp book (started / not started), and the
+  numbered reward pin (white card / gold card). Stamps have no glyph in `glyphs.js`, so each gets its place's first character in a ring
+  (the badge wall's fallback is also a name-initial badge); characters use a 19-glyph subset of Noto Serif SC (OFL). Sources: `assets/badges/SOURCES.md`.
+  Checked and not used: `pages/club/badges` (server `iconUrl`s, none public), `components/cy/badge` (a status pill),
+  `album-intro/{stamp,medal}.png` (Fluent Emoji, not owner artwork), `member-medal-icon-contract` (medal icons come from `medalImg`
+  on the server, fallback `subpackageMember/images/album/medal-3d.png` = Fluent Emoji). No OSS/CDN URL was needed.
+- **`passport-sets`** (Garmin badges / WHOOP / Mindvalley / Tripadvisor patterns, no branding copied): dark radial background; season
+  header = the set's pin large with a glow, 本季限定 · 上海, 冬季·老城, a 还剩 72 天 chip, thin progress 9 / 12, “再盖 3 枚…”; 最近盖到
+  row of large pins (scrolls sideways); filter chips 全部 / 限时 / 常驻 / 已结束; each book as one big pin with its progress on the
+  pin (9/12, 已集齐 in gold) — no cards, no borders. Ended books dim, a book not started is a line-art silhouette, signed-out shows
+  every book as a silhouette and a 登录 button.
+- **`stamp-set`**: big count 9 / 12 + time left + thin bar; the reward row shows the numbered pin; chips 全部 / 已盖 / 未盖
+  (Garmin Earned / Available); the 12 pins on a staggered honeycomb (middle column offset), earned pins lit with a shadow, not-yet
+  pins dim line art, a gold corner dot = merchant colour version available; 隐藏款 “?” silhouette with the clue. Tap → **stamp detail
+  is a type-D tall sheet** (large title, round ×, share as the round secondary button, pinned dock): big pin (base + merchant side by
+  side when there is a merchant version), earned date + how, merchant version row, **同一册的其他印章** row (Garmin related badges).
+- **`stamp-earn`** / **`set-reward`**: same pins (press-in animation, base → merchant flip, numbered pin with #378 / 500).
+  The p3-stamp-album card and the roam 季节印章 tile use the set pin too.
+- All states kept: limited / always / ended, hidden (unknown / found), merchant colour version (locked / unlocked), numbered reward,
+  sold-out, expired, signed-out, loading, empty, error. English added to `i18n.js` (55 strings).
+
+### 4. Pop-ups: every one on the A–F kit
+
+Full list (id · page · before → after) and per-sheet checks: **`handoff/POPUP-INVENTORY.md`**.
+- **活动导演台 (`club-director`)**: all 11 sheets lose their own header / thin ✕ / geometry (`.sheet:has(.cdirect-sheet)` …) and use the
+  kit: 成员 / 更多 / 退出与暂停规则 / 定向广播 / 角色分配 are D (large title, round ×, page behind scales back), 商家 / 出示团码 /
+  章节控制 / 队伍进度 / 现场事件 are C; the primary pill (+ grey note) sits in the pinned dock; 定向广播 from 成员 is the kit's second
+  card; **结束主题 / 结束活动 / 取消本场 are type-A alerts** (`P.openDialog`, red OK).
+- **Kit (`proto.js`)**: page-drawn sheet headers are adopted (D: large title + round × + ‹ secondary + ✓/完成 → docked pill; C: the
+  round × / centred title / ✓ header); a sheet returning `{ alert }` opens as A; alerts take an optional 3rd button; sheets never
+  scroll sideways.
+- **Other conversions**: clubs `B.dangerSheet` (退出 / 解散 / 移出 / 拒绝队伍, 结束活动 / 结束主题, 取消报名, 解除收款) C → A; publish
+  flow sheets (template-editor, publish-topic, project-edit, publish-activity, game-import) own headers → kit; merchant-intro /
+  search filters → kit D header; participation detail C → D; badge-wall badge → kit D; photo viewers (square, template, topic,
+  journey, poi, channel image viewer) → E covers; publish preview D → E; character card (custom overlay) → D; discord lane glass +
+  grabber → kit; 搜索报名人 title no longer scrolls above the sheet.
+- Pages whose container changed are marked `{kind:'redesign', status:'pending', date:'12-19'}` (review panel 改版 · 待审).
+
+### 5. Checks (12-19)
+
+- `node vm.Script` on every edited JS: `proto.js`, `i18n.js`, `manifest.js`, `pages/core/00-review-status.js`, `01-review-1218.js`,
+  `pages/bets-passport/{_shared,passport,recaps}.js`, `pages/zz-bets-clubs/00-shared.js`, `pages/zzz-integrate-1218/{entries,whats-new}.js`,
+  `pages/clubs-b/{club-director,00-shared}.js`, `pages/clubs-a/{00-shared,ops}.js`, `pages/channel/{_shared,discord2}.js`,
+  `pages/topic-template/{native,game-import,publish-template,publish-topic,template,topic,zz-opt}.js`,
+  `pages/roam-journey/{p3,journey,roam}.js`, `pages/home-search/social.js`, `pages/ticketing-a/participation.js`,
+  `assets/badges/build-badges.js` — all pass.
+- **Pages** (headless Chromium, 402×874, `index.html?phone`, zh + en): every remaining 12-18 page in every state plus `whats-new-1218`,
+  `club-director`, `template`, `me`, `topic-detail`, `collection-book`, `p3-stamp-album`, `p3-badge-wall`, `roam`, `team-detail`,
+  `participation-list`, `tools-monthly-recap`, `play-recap` — **644 page-states: 0 page errors, 0 wrong-page loads, 0 horizontal
+  scroll, last element reachable after scrolling** (only console output: Chromium's “Blocked call to navigator.vibrate” on 6
+  states, a haptic without a user gesture in headless — harmless).
+- **Pop-ups**: 361 sheets opened in zh and en (see the inventory): **0 clipped at the bottom (last element visible after scrolling),
+  0 sideways scroll, every D has the kit header and scales the parent back, every C / D has the round ×, 0 errors.**
+  Flows clicked: 成员 → 定向广播 (second card), 更多 → 结束主题 → A alert → OK (toast 主题已结束), 解散队伍 A alert with 3 buttons,
+  channel image viewer as E.
+
+### Not verified / open
+
+- Real-device feel (spring, swipe-dismiss on the adopted headers) was only checked headless; screenshots were looked at, not compared
+  pixel by pixel.
+- `roam-session` sheets were not opened (the page freezes headless Chromium, also on 12-18).
+- Pre-existing English gaps on pages this task did not touch remain (e.g. parts of `roam`, `me` error copy, `participation-list`
+  route text, three `crew-diary` “Stamped 仓” lines — the single seal glyph is intentional).
+- The badge art was rendered from the owner's renderer, but the stamp glyph (place initial in a ring) and the plate colours / shapes
+  per stamp are this task's choice — please confirm or name the glyphs you want.
+- `games/world/index.html` asks for a cdnjs script that this sandbox blocks (it is not one of the pages above).
+- `proto/dist/` was not rebuilt (it was not rebuilt on 12-18 either; `python3 build_bundle.py` when needed).
+
+## 12-18 integration (original report)
+
 ## 1. Merges
 
 Branch `proto/integrated-1218` was cut from `origin/proto/popups-tall` (`24de39fd3`, pop-up rules A–F). Merged in order,
@@ -32,7 +132,7 @@ pushed after each merge:
 
 - **Registry:** `proto/pages/core/01-review-1218.js` adds fields to the 25 new pages, all still
   `{kind:'new', status:'pending', date:'12-18'}`:
-  - `bet`: one of `passport`, `recaps`, `collectible`, `clubs`, `creators`, `ar`, `popups`;
+  - `bet`: one of `passport`, `recaps`, `collectible`, `clubs`, `ar`, `popups` (`creators` removed 12-19);
   - `why`: one line;
   - `ext`: the page it replaces or extends;
   - `entry`: where its entry point is.
@@ -56,23 +156,21 @@ Added in `proto/pages/zzz-integrate-1218/entries.js`. These are render wrappers;
 | Existing page | New entry → page |
 |---|---|
 | `roam` · 漫游护照 tab | first tile **季节印章** → `passport-sets` |
-| `me` | row **创作者主页** under 我的项目 → `creator-page`; row **我的城市收藏** under 收集册 → `sc-collection` (open question: 5th deck of 收藏册 vs row on 我的) |
+| `collection-book` (收集册) | row **我的城市收藏** on top → `sc-collection` (12-19: moved off 我的; open question: 5th deck of 收藏册 vs row) |
 | `club-detail` | rows above the tabs: **下一场聚会** → `topic-detail` (`via=session`, `club-session` member view with the lane's 新增 block → `meetup-checkin`, `pickup-teams`, `club-calendar`); **俱乐部日历** → `club-calendar`; **分享出去的邀请页** → `club-event` |
-| `template` (发布 tab) | rows above 主题/玩法: **迷你模板** → `mini-template`, **边走边录** → `walk-record`; merchant view (`?state=merchant`) adds **招牌收藏品** → `sc-merchant-home` → `sc-make` |
-| `topic-detail` | row **用这个模板** → `template-fork` |
+| `template` (发布 tab) | merchant view only (`?state=merchant`): **招牌收藏品** → `sc-merchant-home` → `sc-make`; the default 发布 tab is unchanged |
 | `template-editor` | section **扫码 · 显形** under 参与方式 → `station-reveal` (note: on open this page auto-shows the 选择玩法 sheet, so close it to see the row) |
 | `scan-entry` (扫一扫) | 4th button **显形 AR** → `ar-reveal` |
 
 **Already wired by the lanes (now also dashed):**
 - 集邮册 (`p3-stamp-album`) card → `passport-sets`;
-- 月度回顾 (`tools-monthly-recap`) rows → `year-review`, `crew-diary`, `game-recap`;
+- 月度回顾 (`tools-monthly-recap`) rows → `crew-diary`, `game-recap`;
 - `play-recap` button → `game-recap`;
 - `poi-detail` 常客 row → `station-legend`.
 
 **In-page chains:**
 - `passport-sets` → `stamp-set` → `stamp-earn` / `set-reward`;
-- `sc-collection` → `sc-item` → `sc-find` → `sc-clip`;
-- `creator-page` → `mini-template` / `walk-record` / `template-fork`.
+- `sc-collection` → `sc-item` → `sc-find` → `sc-clip`.
 
 ## 4. Checks
 
@@ -92,7 +190,7 @@ Added in `proto/pages/zzz-integrate-1218/entries.js`. These are render wrappers;
 
 Serve with `cd proto && python3 -m http.server 8842`. Review mode (panel, banner, dashed entries): `index.html#/<id>?state=<s>`. Clean phone shot: `index.html?phone#/<id>?state=<s>`; add `&review=1` to keep the marks. English: add `?lang=en`.
 
-- Index: `http://127.0.0.1:8842/index.html#/whats-new-1218` (states: `normal`, `passport`, `recaps`, `collectible`, `clubs`, `creators`, `ar`, `popups`, `questions`)
+- Index: `http://127.0.0.1:8842/index.html#/whats-new-1218` (states: `normal`, `owner-1219`, `passport`, `recaps`, `collectible`, `clubs`, `ar`, `popups`, `questions`)
 
 ### 护照 2.0 · 季节印章 · Passport 2.0 · seasonal stamps (4)
 
@@ -109,7 +207,6 @@ Serve with `cd proto && python3 -m http.server 8842`. Review mode (panel, banner
 |---|---|---|---|---|
 | `game-recap` 本局回顾 | 本局故事式回顾，可导出 9:16 / 3:4；扩展本局结算页，App 新增 | play-recap | play-recap「看故事回顾」；月度回顾 | [`normal`](http://127.0.0.1:8842/index.html#/game-recap?state=normal) · [`stations`](http://127.0.0.1:8842/index.html#/game-recap?state=stations) · [`stamps`](http://127.0.0.1:8842/index.html#/game-recap?state=stamps) · [`photos`](http://127.0.0.1:8842/index.html#/game-recap?state=photos) · [`numbers`](http://127.0.0.1:8842/index.html#/game-recap?state=numbers) · [`persona`](http://127.0.0.1:8842/index.html#/game-recap?state=persona) |
 | `crew-diary` 本周城市日记 | 俱乐部 / 好友小队的本周城市日记（足迹单独同意）；仅 App | 仅 App | tools-monthly-recap「更多回顾」 | [`normal`](http://127.0.0.1:8842/index.html#/crew-diary?state=normal) · [`friends`](http://127.0.0.1:8842/index.html#/crew-diary?state=friends) · [`empty`](http://127.0.0.1:8842/index.html#/crew-diary?state=empty) · [`not-sharing`](http://127.0.0.1:8842/index.html#/crew-diary?state=not-sharing) · [`loading`](http://127.0.0.1:8842/index.html#/crew-diary?state=loading) · [`signed-out`](http://127.0.0.1:8842/index.html#/crew-diary?state=signed-out) |
-| `year-review` 2026 城市年报 | 2026 城市年报故事；扩展月度回顾（/subpackageTools/monthly-recap） | tools-monthly-recap | tools-monthly-recap「更多回顾」 | [`normal`](http://127.0.0.1:8842/index.html#/year-review?state=normal) · [`distance`](http://127.0.0.1:8842/index.html#/year-review?state=distance) · [`fog`](http://127.0.0.1:8842/index.html#/year-review?state=fog) · [`stations`](http://127.0.0.1:8842/index.html#/year-review?state=stations) · [`stamps`](http://127.0.0.1:8842/index.html#/year-review?state=stamps) · [`clubs`](http://127.0.0.1:8842/index.html#/year-review?state=clubs) · [`firsts`](http://127.0.0.1:8842/index.html#/year-review?state=firsts) · [`persona`](http://127.0.0.1:8842/index.html#/year-review?state=persona) · [`summary`](http://127.0.0.1:8842/index.html#/year-review?state=summary) · [`few`](http://127.0.0.1:8842/index.html#/year-review?state=few) · [`not-ready`](http://127.0.0.1:8842/index.html#/year-review?state=not-ready) |
 
 ### 扫码收藏品 · Scan-to-collectible (6)
 
@@ -131,15 +228,6 @@ Serve with `cd proto && python3 -m http.server 8842`. Review mode (panel, banner
 | `meetup-checkin` 到场签到 | 集合点 200 米内签到 →「亲临现场」章和奖牌；扩展小程序俱乐部签到 | 小程序 club/checkin-detail | topic-detail 新增块（club-session） | [`normal`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=normal) · [`near`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=near) · [`checked`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=checked) · [`early`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=early) · [`no-location`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=no-location) · [`no-app`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=no-app) · [`leader`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=leader) |
 | `station-legend` 常客 | 常客（近 90 天到访最多）榜单和可选商家福利；扩展站点详情（新增一行） | poi-detail | poi-detail 常客一行 | [`normal`](http://127.0.0.1:8842/index.html#/station-legend?state=normal) · [`legend`](http://127.0.0.1:8842/index.html#/station-legend?state=legend) · [`merchant`](http://127.0.0.1:8842/index.html#/station-legend?state=merchant) · [`place`](http://127.0.0.1:8842/index.html#/station-legend?state=place) · [`new`](http://127.0.0.1:8842/index.html#/station-legend?state=new) · [`none`](http://127.0.0.1:8842/index.html#/station-legend?state=none) · [`opted-out`](http://127.0.0.1:8842/index.html#/station-legend?state=opted-out) |
 | `pickup-teams` 找队友 | 本场公开队伍 2–4 人（后端上限 4），实名后加入陌生人队伍；组队本身仍用原页面 | team-detail / team-join（不替换） | topic-detail 新增块（club-session） | [`normal`](http://127.0.0.1:8842/index.html#/pickup-teams?state=normal) · [`unverified`](http://127.0.0.1:8842/index.html#/pickup-teams?state=unverified) · [`joined`](http://127.0.0.1:8842/index.html#/pickup-teams?state=joined) · [`leader`](http://127.0.0.1:8842/index.html#/pickup-teams?state=leader) · [`all-full`](http://127.0.0.1:8842/index.html#/pickup-teams?state=all-full) · [`ended`](http://127.0.0.1:8842/index.html#/pickup-teams?state=ended) · [`no-ticket`](http://127.0.0.1:8842/index.html#/pickup-teams?state=no-ticket) |
-
-### 创作者 · 迷你模板 · Creators · mini templates (4)
-
-| Page | Why | Replaces / extends | Entry | Review links |
-|---|---|---|---|---|
-| `mini-template` 迷你模板 | 迷你模板：3–5 站、约 10 分钟发布；完整编辑器的简化路径，App 新增 | publish-topic / template-editor（完整编辑器保留） | 发布 → 迷你模板；创作者主页 | [`normal`](http://127.0.0.1:8842/index.html#/mini-template?state=normal) · [`stops`](http://127.0.0.1:8842/index.html#/mini-template?state=stops) · [`tasks`](http://127.0.0.1:8842/index.html#/mini-template?state=tasks) · [`info`](http://127.0.0.1:8842/index.html#/mini-template?state=info) · [`preview`](http://127.0.0.1:8842/index.html#/mini-template?state=preview) · [`submitted`](http://127.0.0.1:8842/index.html#/mini-template?state=submitted) · [`rejected`](http://127.0.0.1:8842/index.html#/mini-template?state=rejected) · [`from-walk`](http://127.0.0.1:8842/index.html#/mini-template?state=from-walk) · [`from-fork`](http://127.0.0.1:8842/index.html#/mini-template?state=from-fork) |
-| `walk-record` 边走边录 | 边走边录：录一段路、路上放站，生成迷你模板；仅 App | 仅 App | 发布 → 边走边录；创作者主页 | [`normal`](http://127.0.0.1:8842/index.html#/walk-record?state=normal) · [`recording`](http://127.0.0.1:8842/index.html#/walk-record?state=recording) · [`paused`](http://127.0.0.1:8842/index.html#/walk-record?state=paused) · [`finished`](http://127.0.0.1:8842/index.html#/walk-record?state=finished) · [`no-consent`](http://127.0.0.1:8842/index.html#/walk-record?state=no-consent) |
-| `template-fork` 玩法模板 | 用这个模板做我城市的版本，保留署名链；扩展主题详情 | topic-detail | topic-detail →「用这个模板」 | [`normal`](http://127.0.0.1:8842/index.html#/template-fork?state=normal) · [`forked`](http://127.0.0.1:8842/index.html#/template-fork?state=forked) · [`no-fork`](http://127.0.0.1:8842/index.html#/template-fork?state=no-fork) · [`own`](http://127.0.0.1:8842/index.html#/template-fork?state=own) · [`copy`](http://127.0.0.1:8842/index.html#/template-fork?state=copy) |
-| `creator-page` 创作者主页 | 创作者主页：数据、三种创作入口、我的模板 / 被复刻；扩展我的项目 | me · my-projects | 我的 → 创作者主页 | [`normal`](http://127.0.0.1:8842/index.html#/creator-page?state=normal) · [`new`](http://127.0.0.1:8842/index.html#/creator-page?state=new) · [`loading`](http://127.0.0.1:8842/index.html#/creator-page?state=loading) |
 
 ### 显形 AR + 3D 导入 · AR reveal + 3D import (2)
 
