@@ -1,0 +1,99 @@
+appId: invalid.example.questify.ios
+name: Server-authoritative play loop (start, arrive, answer, complete)
+tags:
+  - e2e
+  - play
+env:
+  # Free-text answer for stations without options; a station with options taps the first one.
+  E2E_PLAY_ANSWER: ${E2E_PLAY_ANSWER}
+---
+# Needs login.yaml first and a TEST player with a usable topic registration (票夹 → 开始游戏).
+# Every station turns done only after the server's receipt and readback; nothing is scored on device.
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
+- tapOn:
+    id: "dock.avatar"
+- scrollUntilVisible:
+    element: "我的票夹"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn: "我的票夹"
+- extendedWaitUntil:
+    visible: "开始游戏"
+    timeout: 20000
+- tapOn: "开始游戏"
+# Start: the live run reads /api/play/snapshot through PlayExperienceCoordinator.
+- extendedWaitUntil:
+    visible:
+      id: "play.live.progress"
+    timeout: 30000
+- assertNotVisible: "本地试玩"
+- takeScreenshot: play-server-loop-start
+- repeat:
+    times: 20
+    while:
+      visible:
+        id: "play.live.station"
+    commands:
+      - tapOn:
+          id: "play.live.station"
+      # Arrive: /api/play/arrive with accuracy, timestamp, isSimulatedBySoftware and coordSystem.
+      - runFlow:
+          when:
+            visible:
+              id: "play.live.arrive"
+          commands:
+            - tapOn:
+                id: "play.live.arrive"
+            - extendedWaitUntil:
+                notVisible:
+                  id: "play.live.arrive"
+                timeout: 20000
+      # Answer: options first, else the free-text field.
+      - runFlow:
+          when:
+            visible:
+              id: "play.live.option"
+          commands:
+            - tapOn:
+                id: "play.live.option"
+                index: 0
+      - runFlow:
+          when:
+            visible:
+              id: "play.live.answerField"
+          commands:
+            - tapOn:
+                id: "play.live.answerField"
+            - inputText: ${E2E_PLAY_ANSWER}
+            - tapOn:
+                id: "play.live.submit"
+      - extendedWaitUntil:
+          visible: ".*已确认.*|.*已通关.*|.*等服务器确认.*|.*没有通过.*"
+          timeout: 30000
+      - assertNotVisible:
+          id: "play.live.pending"
+      - takeScreenshot: play-server-loop-stop
+      - runFlow:
+          when:
+            visible:
+              id: "play.live.stopDone"
+          commands:
+            - swipe:
+                direction: DOWN
+# Complete: the server read says completed; the run shows the cleared summary.
+- extendedWaitUntil:
+    visible: ".*已通关.*"
+    timeout: 30000
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: play-server-loop-complete

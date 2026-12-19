@@ -17,7 +17,7 @@ class PlayKitGLBSecurityChecks(unittest.TestCase):
         self.assertNotIn('write(to:',source)
     def test_network_is_separate_ephemeral_bounded_and_redirect_free(self):
         s=self.read('App/PlayKitGLBAssets.swift')
-        for token in ['URLSessionConfiguration.ephemeral','configuration.urlCredentialStorage = nil','configuration.httpCookieStorage = nil','configuration.urlCache = nil','timeoutIntervalForResource','session.bytes(for: request)','data.count < PlayKitGLBPolicy.maximumBytes','completionHandler(nil)','session.invalidateAndCancel()']:
+        for token in ['URLSessionConfiguration.ephemeral','configuration.urlCredentialStorage = nil','configuration.httpCookieStorage = nil','configuration.urlCache = nil','timeoutIntervalForResource','session.bytes(for: request)','data.count < limit','PlayKitGLBPolicy.maximumBytes : TemplateScanAR.maximumModelBytes','completionHandler(nil)','session.invalidateAndCancel()']:
             self.assertIn(token,s)
     def test_manifest_covers_external_includes_extensions_and_budgets(self):
         s=self.read('Core/PlayKitGLBPolicy.swift')
@@ -27,7 +27,8 @@ class PlayKitGLBSecurityChecks(unittest.TestCase):
         c=self.read('Core/PlayKitSpatialContracts.swift');u=self.read('App/PlayKitSpatialRevealView.swift')
         self.assertIn('modelHosts: Set<String> = []',c)
         self.assertIn('mode == .plane ? 0.4 : 0.8 * (markerWidthMeters ?? 0)',c)
-        self.assertIn('child.clone()',u);self.assertIn('PlayKitModelFit',u)
+        m=self.read('App/PlayKitRealityModel.swift')
+        self.assertIn('clone(recursive: true)',m);self.assertIn('PlayKitModelFit',m);self.assertIn('PlayKitGLBPolicy.validate(data)',m)
         self.assertIn('atan2(delta.x, delta.z)',u)
         for p in ['App/PlayKitScreen.swift','App/PlayAdvancedView.swift']:self.assertIn('var spatialApproval = PlayKitSpatialApproval()',self.read(p))
     def test_real_decoder_test_is_not_skipped_or_conditional(self):

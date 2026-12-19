@@ -657,9 +657,11 @@ struct L19ShareBoard: View {
                     dismiss()
                     model.shareMoments()
                 }
-                target(L19Copy.copyLink.text(lang), system: "square.and.arrow.up") {
-                    dismiss()
-                    model.copyShareLink()
+                if CheinShareLink.isAvailable {
+                    target(L19Copy.copyLink.text(lang), system: "square.and.arrow.up") {
+                        dismiss()
+                        model.copyShareLink()
+                    }
                 }
                 target(L19Proto.text(L19Copy.makePoster, lang), system: "camera") {
                     dismiss()

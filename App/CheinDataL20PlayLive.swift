@@ -1,6 +1,8 @@
 import Foundation
 import CheinRoute
+import L19Games
 import L20Play
+import SwiftUI
 #if canImport(QuestifyCore)
 import QuestifyCore
 #endif
@@ -144,6 +146,37 @@ import QuestifyCore
         }
     }
 
+    // MARK: In-play scan (L05)
+
+    func l20Scanner(onCode: @escaping (String) -> Void) -> AnyView? {
+        AnyView(NativeQRScanner(onScan: onCode))
+    }
+
+    /// The station code goes through the L19 live run's journaled checkin, so a retry settles the
+    /// original receipt instead of sending a second command.
+    func l20PlayScan(activityID: Int?, topicID: Int?, nodeID: Int, code: String) async -> L20PlayScanResult {
+        let scope: L19PlayScope
+        if let activityID, activityID > 0 {
+            scope = .activity(activityID)
+        } else if let topicID, topicID > 0 {
+            scope = .topic(topicID)
+        } else {
+            return .unavailable
+        }
+        guard let games = CheinData.resolve(L19GamesData.self) else { return .unavailable }
+        switch await games.l19Scan(scope: scope, stationID: nodeID, code: code) {
+        case .confirmed:
+            return .confirmed
+        case .rejected(let refusal, _):
+            if case .server(let message) = refusal { return .refused(message: message) }
+            return .refused(message: "")
+        case .pending:
+            return .pending
+        case .unavailable:
+            return .unavailable
+        }
+    }
+
     /// Same one-shot foreground fix as the old host view, projected to GCJ-02 for the server.
     private func currentGCJ02Coordinate(_ session: AppSession) async -> (latitude: Double, longitude: Double)? {
         let provider: PlayEmergencyLocationConformer = CloudB3SessionBridge.emergency(for: session)
@@ -160,6 +193,7 @@ import QuestifyCore
 
 @MainActor enum L20PlayLiveRegistration {
     static func register(_ session: AppSession) {
+        CloudB3SessionBridge.installChallengePOIWriter(for: session)
         CheinData.register(L20PlayData.self, L20PlayLive(session: session))
         // Wave 2: the L19 play lane registers with L20 so `CheinDataLiveRegistry` needs no new line.
         L19GamesLiveRegistration.register(session)

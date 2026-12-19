@@ -352,7 +352,8 @@ final class L08ClubsLive: L08ClubsData {
                 .map { (post: ClubCommunityPost) -> L08LivePost in
                     L08LivePost(id: String(post.id), author: post.nickname, when: post.createTime, text: post.content,
                                 imageURL: post.images.first ?? "", likes: post.likeCount, liked: post.liked,
-                                pinned: post.pinned, edited: post.edited, notice: post.type == 2)
+                                pinned: post.pinned, edited: post.edited, notice: post.type == 2,
+                                authorID: (post.authorMemberID ?? post.followMemberID).flatMap { $0 > 0 ? $0 : nil })
                 }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {

@@ -131,7 +131,9 @@ struct L13OrderDetailView: View {
                         }
                     }
                     if !order.free {
-                        kv(paid ? L13Copy.wechatPaid : L13Copy.wechatDue, L13Money.exact(order.wechat))
+                        // Live orders are not always WeChat (Alipay / Apple Pay); only samples name the channel.
+                        let cashLabel = session.data == nil ? (paid ? L13Copy.wechatPaid : L13Copy.wechatDue) : (paid ? L13Copy.cashPaid : L13Copy.cashDue)
+                        kv(cashLabel, L13Money.exact(order.wechat))
                     }
                     kv(L13Copy.total, L13Money.exact(order.wechat), emphasize: true)
                     if status == .refunded {
@@ -148,10 +150,14 @@ struct L13OrderDetailView: View {
                     section(order.free ? L13Copy.signupInfo : L13Copy.paymentInfo) {
                         kv(order.free ? L13Copy.signupTime : L13Copy.payTime, fact(order.facts?.paidAt, L13Copy.payStamp))
                         if !order.free {
-                            kv(L13Copy.payMethod, (order.pointYuan > 0 ? L13Copy.wechatPoints : L13Copy.wechat).text(lang))
+                            if session.data == nil {
+                                kv(L13Copy.payMethod, (order.pointYuan > 0 ? L13Copy.wechatPoints : L13Copy.wechat).text(lang))
+                            } else if let method = order.paymentLabel {
+                                kv(L13Copy.payMethod, method)
+                            }
                             let sampleTxn: String? = L13Fixtures.transaction(for: order.id)
                             if let txn = session.data == nil ? sampleTxn : order.transactionID {
-                                kv(L13Copy.txn, txn) { session.copyOutcome(txn, L13Copy.txnCopied) }
+                                kv(session.data == nil ? L13Copy.txn : L13Copy.txnNeutral, txn) { session.copyOutcome(txn, L13Copy.txnCopied) }
                             }
                         }
                     }

@@ -357,10 +357,11 @@ enum L13LiveMap {
             reason: reason,
             transactionID: row.detailFacts.transactionID,
             canRefund: row.refundable,
-            facts: facts)
+            facts: facts,
+            paymentLabel: row.paymentTypeLabel.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 })
     }
 
-    static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
+    @MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
         let activity = row.ownerType == 2
         let explore = row.productType == 2
         let mode = activity ? "活动" : (explore ? "自由探索" : "城市定向")
@@ -391,7 +392,13 @@ enum L13LiveMap {
             orderID: String(row.id),
             locked: row.isRefunding || row.isUpcoming,
             completed: row.clearedFlag == true,
-            noGame: activity)
+            noGame: activity,
+            play: playParams(row))
+    }
+
+    /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.
+    @MainActor private static func playParams(_ row: TicketWalletTicket) -> [String: String] {
+        TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]
     }
 
     static func coupon(_ row: AccountCollectionCoupon, now: Date) -> L13Coupon {

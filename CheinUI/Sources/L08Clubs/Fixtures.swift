@@ -213,6 +213,8 @@ struct L08Post: Identifiable {
     let showsImage: Bool
     var avatar: String = "avatar.jpg"
     var picture: String = ""
+    /// Live author member id (nil for sample posts).
+    var authorID: Int? = nil
 
     func body(_ lang: CheinLang) -> String { bodyOverride ?? text.text(lang) }
 

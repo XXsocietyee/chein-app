@@ -1014,6 +1014,24 @@
       "purpose": "Caches 'MetricKitPending': MetricKit diagnostic payloads (crash, hang, CPU, disk-write and launch diagnostics plus the two timestamps; no account, device id or location) waiting for POST api/app/diagnostics, which runs only for a signed-in member when /api/config/features appDiagnostics is true (docs/questify-2026/METRICKIT.md)",
       "retention": "Newest 20 payloads and at most 2 MB; removed after code 200 (accepted or duplicate), or a 400/413 refusal of that single payload; kept on 503, login-required, rate limit and network errors; system may purge Caches",
       "deletion": "Not tied to account; not cleared on logout (no account data). Deleting the app removes it"
+    },
+    {
+      "file": "App/CheinDataSafetyLive.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "UserDefaults 'questify.chein.blocked.names.<realm>.<viewer>': display names of members this viewer blocked on this device, so the blocked list can show names (no server list route exists); no credentials or tokens",
+      "retention": "Until the app is deleted (name kept after unblock; only shown for IDs still in the blocked store)",
+      "deletion": "Scoped per realm and viewer; not cleared on logout; deleting the app removes it"
+    },
+    {
+      "file": "App/PlayKitRealityModel.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Caches 'ar-models': staged USDZ/.reality station models (already downloaded from an approved host or imported by the creator) so RealityKit can load them from a file; complete file protection; no account data",
+      "retention": "Transient cache; system may purge Caches",
+      "deletion": "Not tied to account; deleting the app removes it"
     }
   ]
 }

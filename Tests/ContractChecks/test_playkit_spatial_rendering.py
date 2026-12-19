@@ -9,11 +9,11 @@ class PlayKitSpatialRenderingChecks(unittest.TestCase):
             self.assertIn(token,core)
     def test_glb_is_not_silently_accepted(self):
         core=self.read('Core/PlayKitSpatialContracts.swift')
-        self.assertIn('PlayKitGLBPolicy.approvedURL(model, hosts: approval.modelHosts)',core)
+        self.assertIn('PlayKitGLBPolicy.approvedModelURL(model, hosts: approval.modelHosts)',core)
         self.assertIn('throw PlayKitSpatialError.unsupportedModel',core)
     def test_plane_uses_real_raycast_and_marker_actual_anchor(self):
         ui=self.read('App/PlayKitSpatialRevealView.swift')
-        for token in ['.existingPlaneGeometry','alignment: .horizontal','view.session.raycast(query).first','anchor is ARImageAnchor','lockMarker(hasActualAnchor: true)','root.simdPosition']:
+        for token in ['.existingPlaneGeometry','alignment: .horizontal','view.session.raycast(query).first','anchor is ARImageAnchor','lockMarker(hasActualAnchor: true)','AnchorEntity(world:','ARCoachingOverlayView','environmentTexturing = .automatic','personSegmentationWithDepth','sceneUnderstanding.options.insert(.occlusion)']:
             self.assertIn(token,ui)
         for token in ['SUBMIT_SCAN','START_CHALLENGE','readyForBase','awardedXp']:
             self.assertNotIn(token,ui)

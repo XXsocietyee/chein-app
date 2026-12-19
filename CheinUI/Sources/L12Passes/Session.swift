@@ -54,7 +54,8 @@ final class L12Session: ObservableObject {
 
     func share(_ action: L12ShareAction, lang: CheinLang) {
         if action.copiesLink {
-            clipboard = L12Data.shareURL
+            guard let link = L12Data.shareURL else { return }
+            clipboard = link
         }
         report(action.outcome, lang: lang, haptic: .success)
     }

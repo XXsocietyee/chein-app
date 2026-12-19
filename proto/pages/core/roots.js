@@ -322,9 +322,18 @@
 
   P.page({
     id: 'login', title: '登录', area: '核心', route: '/pages/login/index',
-    states: ['normal', 'submitting', 'error'],
+    // K02 (v1 adults only): the first sign-in on a device asks once, in a centred alert (type A), before any channel.
+    states: ['normal', 'age-gate', 'age-declined', 'submitting', 'error'],
     nav: { title: '' },
-    render: ({ state }) => `<div class="lt">登录城瘾</div><div class="subtitle">同步你的票夹、俱乐部和城市印记</div>
+    bind: (root, ctx) => {
+      if (ctx.state !== 'age-gate') return;
+      P.openDialog({ title: '你已年满 18 周岁吗？', msg: '城瘾目前只面向 18 周岁及以上的用户。', ok: '已满 18 周岁', cancel: '未满 18 周岁', then: { state: 'normal' } });
+      const no = document.querySelector('#dialog [data-close]');
+      if (no) no.addEventListener('click', () => setTimeout(() => P.nav.setState('age-declined'), 0), { once: true });
+    },
+    render: ({ state }) => state === 'age-declined'
+      ? ui.empty({ icon: 'lock', title: '暂时无法注册', detail: '城瘾目前只面向 18 周岁及以上的用户。', action: { label: '返回', on: { back: '' } } })
+      : `<div class="lt">登录城瘾</div><div class="subtitle">同步你的票夹、俱乐部和城市印记</div>
       <div class="field${state === 'error' ? ' err' : ''}"><label>手机号</label><input inputmode="tel" value="${state === 'normal' ? '' : '138 0000 0000'}" placeholder="请输入手机号"><div class="hint">${state === 'error' ? '验证码错误，请重新获取' : '我们会发送 6 位验证码'}</div></div>
       <div class="field"><label>验证码</label><div class="row"><input inputmode="numeric" placeholder="6 位验证码" style="flex:1"><button class="btn secondary small" data-busy data-busy-then='{"toast":"验证码已发送"}'>获取验证码</button></div></div>
       <div class="pad gap12" style="margin-top:20px"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-busy data-busy-then='{"tab":"me"}'>${state === 'submitting' ? '' : '登录'}</button><button class="btn secondary" data-busy data-busy-then='{"tab":"me"}'> 通过 Apple 登录</button><div class="tiny faint" style="text-align:center">登录即表示同意 <button class="link tiny" data-push="legal">用户协议</button> ${P.lang() === 'en' ? 'and' : '和'} <button class="link tiny" data-push="legal">隐私政策</button></div></div>`,
