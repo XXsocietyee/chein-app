@@ -65,4 +65,7 @@ Field meaning cross-checked against chein-app `origin/proto/integrated-1218:prot
 
 ## CI
 
-Compile check (`gh workflow run cheinui-compile.yml --ref data/passport-recaps`): RESULT_PLACEHOLDER
+Compile check (`gh workflow run cheinui-compile.yml --ref data/passport-recaps`): after merging `origin/native/launch-1217` and the cloud fixes:
+- compile **success** at `9dad15b6a`: https://github.com/XXsocietyee/chein-app/actions/runs/50444163719 (first run 50429351231 had 1 error, `cheinCopy` is now `nonisolated`)
+- CoreTests (`ios-tests-hosted.yml` core) at `9dad15b6a`: https://github.com/XXsocietyee/chein-app/actions/runs/50444165645 — builds; 9 failures, all the base's B04 triage set (TopicPricing x6, ProjectEdit x3; fixed on crit/test-debt); no `PassportRecap*` failure
+- Contract checks (Linux): 313 failing, the base's exact set (the 3 new ones fixed in `f7f5aba04`)
