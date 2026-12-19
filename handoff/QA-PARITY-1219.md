@@ -65,7 +65,27 @@ Every live value comes from an existing CheinData provider or Core reader. Where
 - New protocol requirements have `public extension` defaults (`L01FrameData.l01Profile/l01Passport`), so other
   conformers compile unchanged; new struct fields have init defaults.
 
-## 5. Compile
+## 5. Backend wishlist (fields the prototype draws that no endpoint sends)
+
+Field names below are proposals for the backend; the pages already show "—" / the prototype empty state until they exist.
+
+| Field | Endpoint | Page |
+|---|---|---|
+| `nextLevelExp` (EXP needed for the next Lv) | `api/growth/center` (overview) | roam-passport streak card progress bar, me `Lv.N` |
+| `totalDurationSeconds` (all roams) | `api/roam/passport/summary` | roam-history 用时, roam-passport stats |
+| per-record route geometry (encoded polyline or point list) | `api/roam/passport/history` | roam-history month map card |
+| `totalTime` (topic duration, seconds) on list rows | `api/topic/list` | topic-list "4 小时", search-results "· 5 小时" |
+| `lastMsgText` + a recall / moderation status (`lastMsgRecalled` or `lastMsgStatus`) so the preview can be shown safely | `api/im/conversations` | im-list last-message preview |
+| city filter (`cityCode`) with `recommend=1` | `api/topic/list` | roam 本城推荐 band |
+| per-type result counts (玩法模板 / 帖文) | no search lane exists; new search endpoint or count fields | search-results type counters |
+
+Client-side follow-ups (the backend already supports them, not wired in this lane):
+- topic-list chip filter: `TopicQuery.categoryID` (`api/topic/list`) exists but `l02FeedPage` does not pass it, so chips filter the loaded page only.
+- me 帖文 tab inline list: L01 has no per-member post reader (link to the public profile instead).
+
+Data, not fields (TEST account / club): avatar, club 【公告】 post (`type == 2`), nearby events.
+
+## 6. Compile
 
 - `cheinui-compile.yml` on `5d9c60a94` (pages me … ticket-wallet): green —
   https://github.com/XXsocietyee/chein-app/actions/runs/50479285247
