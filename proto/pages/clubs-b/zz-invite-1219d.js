@@ -477,24 +477,18 @@
       'team-detail': '12-19f 邀请：工具栏 + 发出邀请、⋯ 里分享 / 二维码与加入码 / 已发出的邀请；内容里的邀请按钮、空位邀请、邀请码卡都去掉',
     };
     Object.keys(NOTE).forEach((id) => { if (!P.review || !P.pages[id]) return; const r = P.review[id] = P.review[id] || {}; r.note = (r.note ? r.note + '。' : '') + NOTE[id]; });
-    /* whats-new rows for owner-1219f — a shared collector; the section renders here unless whats-new already has the state */
-    P.wn1219f = P.wn1219f || [];
-    P.wn1219f.push(
-      [L('I · 收到的组队邀请 = 弹层，落在它来的地方', 'I · Received invitation = a sheet over where it arrives'), L('不再有邀请页面。推送横幅、通知、聊天里的邀请卡、漫游地图上的头像图钉、我的队伍「收到的邀请」都在原页面上打开同一个弹层（中等高度 → 可拉高，× 在左上，⋯ 在右上）。邀请人大头像 + 留言气泡；队伍是一张带齿孔的邮票（左上角印着场次）；场次 / 章节 / 队员 n/4 / 俱乐部（可点）；婉拒 + 白色加入，按钮钉在底部。加入后「夜」字朱印盖在邮票上，我的头像落进空位。', 'No invitation page. A push banner, the notifications row, an invite card in chat, an avatar pin on the roam map and 我的队伍 › Invitations all open the same sheet over that page (medium → large, Close leading, ⋯ trailing). Inviter avatar + message bubble; the team as a perforated stamp (session printed on it); session / chapter / members n/4 / club (tappable); Decline + white Join pinned at the bottom. Joining stamps the cinnabar 夜 seal on the stamp and drops my avatar into the empty seat.'),
-        [['home', 'invite-banner'], ['notifications', 'invite'], ['im-chat', 'invite'], ['roam-map', 'team-invite'], ['my-teams', 'invites'], ['my-teams', 'invite-joined'], ['my-teams', 'invite-expired'], ['my-teams', 'invite-full'], ['my-teams', 'invite-ticket'], ['my-teams', 'join-code']]],
-      [L('I · 发出邀请从队伍工具栏开始', 'I · Sending starts from the team toolbar'), L('队伍详情右上 + 打开邀请弹层；⋯ 里是分享队伍、二维码与加入码、已发出的邀请。页面内容里的「邀请队友」「二维码」、空位上的「邀请」和邀请码卡都去掉了。弹层自带导航：选人（搜索、空位条、推荐、俱乐部成员、已发出 + 撤回）→ 点头像看对方主页（场数、公里、一起玩过、最近盖的印、俱乐部）→ 场次、章节、留言 50 字、对方看到的预览 → 发送（按钮原地变成「已发出」再关闭）。', 'Team detail: + opens the invite sheet; ⋯ has share, QR and code, sent invites. 邀请队友 / 二维码 pills, the “invite” empty seats and the invite-code card are gone from content. The sheet has its own stack: people (search, seat strip, suggested, club members, sent + withdraw) → invitee profile (plays, km, together, recent seals, clubs) → session, chapter, 50-char note, live preview → send (the pill confirms in place, then closes).'),
-        [['team-detail', 'normal'], ['team-detail', 'invite-send'], ['team-detail', 'invite-profile'], ['team-detail', 'invite-send-2'], ['team-detail', 'invite-sent']]],
-    );
-    const wn = P.pages['whats-new'];
-    if (wn && wn.states && !wn.states.includes('owner-1219f')) {
-      wn.states.splice(1, 0, 'owner-1219f');
-      P.stateNames['owner-1219f'] = P.stateNames['owner-1219f'] || '12-19 第四轮 · 全面重做';
-      const r0 = wn.render;
-      wn.render = (ctx) => {
-        if (ctx.state !== 'owner-1219f') return r0(ctx);
-        const at = (o) => (P.ui && P.ui.attrs ? P.ui.attrs(o) : '');
-        return `<div class="wn-sec"><b translate="no">${esc(L('12-19 第四轮 · 每一页重做 + 真实导航', '12-19 round 4 · every page restyled + real navigation'))}</b><small translate="no">handoff/PROTO-INTEGRATED-1218-REPORT.md § owner-1219f</small></div>${P.wn1219f.map(([h, d, links]) => `<div class="wn-row"><div class="wn-h"><b translate="no">${esc(h)}</b></div><p class="wn-fb" translate="no">${esc(d)}</p>${links ? `<div class="wn-sts">${links.map(([id, s]) => `<button class="wn-st"${at({ push: id, pstate: s })} translate="no">#/${esc(id)}?state=${esc(s)}</button>`).join('')}</div>` : ''}</div>`).join('')}<div style="height:60px"></div>`;
-      };
+    /* whats-new rows for owner-1219f — lane N's cooperative collector (pages/core/zz-wn-1219f.js) */
+    if (P.wn1219f && P.wn1219f.add) {
+      P.wn1219f.add('I', [
+        ['收到的组队邀请 = 弹层，落在它来的地方', 'Received invitation = a sheet over where it arrives',
+          '不再有邀请页面。推送横幅、通知、聊天里的邀请卡、漫游地图上的头像图钉、我的队伍「收到的邀请」都在原页面上打开同一个弹层（中等高度 → 可拉高，× 在左上，⋯ 在右上）。邀请人大头像 + 留言气泡；队伍是一张带齿孔的邮票（左上角印着场次）；场次 / 章节 / 队员 n/4 / 俱乐部（可点）；婉拒 + 白色加入钉在底部。加入后「夜」字朱印盖在邮票上，我的头像落进空位。',
+          'No invitation page. A push banner, the notifications row, an invite card in chat, an avatar pin on the roam map and My teams › Invitations all open the same sheet over that page (medium → large, Close leading, ⋯ trailing). Inviter avatar + message bubble; the team as a perforated stamp (session printed on it); session / chapter / members n/4 / club (tappable); Decline + white Join pinned at the bottom. Joining stamps the cinnabar 夜 seal on the stamp and drops my avatar into the empty seat.',
+          [['home', 'invite-banner'], ['notifications', 'invite'], ['im-chat', 'invite'], ['roam-map', 'team-invite'], ['my-teams', 'invites'], ['my-teams', 'invite-joined'], ['my-teams', 'invite-expired'], ['my-teams', 'invite-full'], ['my-teams', 'invite-ticket'], ['my-teams', 'join-code']]],
+        ['发出邀请从队伍工具栏开始', 'Sending starts from the team toolbar',
+          '队伍详情右上 + 打开邀请弹层；⋯ 里是分享队伍、二维码与加入码、已发出的邀请。内容里的「邀请队友」「二维码」、空位上的「邀请」和邀请码卡都去掉了。弹层自带导航：选人（搜索、空位条、推荐、俱乐部成员、已发出 + 撤回）→ 点头像看对方主页（场数、公里、一起玩过、最近盖的印、俱乐部）→ 场次、章节、留言 50 字、对方看到的预览 → 发送（按钮原地变成「已发出」再关闭）。',
+          'Team detail: + opens the invite sheet; ⋯ has share, QR and code, sent invites. 邀请队友 / 二维码 pills, the “invite” empty seats and the invite-code card are gone from content. The sheet has its own stack: people (search, seat strip, suggested, club members, sent + withdraw) → invitee profile (plays, km, together, recent seals, clubs) → session, chapter, 50-char note, live preview → send (the pill confirms in place, then closes).',
+          [['team-detail', 'normal'], ['team-detail', 'invite-send'], ['team-detail', 'invite-profile'], ['team-detail', 'invite-send-2'], ['team-detail', 'invite-sent']]],
+      ], 'handoff/PROTO-INTEGRATED-1218-REPORT.md § owner-1219f-I');
     }
   }
   // old deep links land on the context that now presents the sheet
