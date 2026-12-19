@@ -836,7 +836,7 @@ struct L11ShareSheet: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinRadius.s)
-                    CheinGlassClose { store.sheet = nil }
+                    CheinRoundButton(systemName: "xmark", label: t("关闭", "Close")) { store.sheet = nil }
                 }
                 L11ShareTargets(store: store)
             }

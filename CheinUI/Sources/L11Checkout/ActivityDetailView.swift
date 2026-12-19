@@ -790,7 +790,7 @@ struct L11ReviewSheet: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinRadius.s)
-                    CheinGlassClose { store.sheet = nil }
+                    CheinRoundButton(systemName: "xmark", label: t("关闭", "Close")) { store.sheet = nil }
                 }
                 Text(t("未参与本次活动的评价不计首评积分", "Reviews for events you didn't attend don't earn first-review points"))
                     .font(.chein(.footnote))

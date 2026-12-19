@@ -175,6 +175,11 @@ prototype id column names the lane.
 6. A close-then-open swap between two different presenters is delayed only for the L19 poster → share hand-off. Other swaps rely on the hosts waiting for the closing sheet; this covers A and B only, not sheets, so a sheet opened in the same tick as a sibling closes may need the same delay (seen in the L19 audit 背包 button). Root-level share sheets opened while a sheet is already up still conflict in L08 (share after a menu).
 7. L16 report and appeal stacks and the L18 topic-editor `sheetBehind` stack render as nested native sheets. A sheet behind a share is not kept mounted. This matches the old visual, but the lower sheet re-presents when the share opens.
 
+8. L19: the seal result is a full-screen cover on the stage. If a seal fires while an L19 sheet or the poster sheet is up, the stage can't present over it until that sheet closes.
+9. L17: `L17TdPoster` (C/D sheet) opens its 分享到 menu through the lane host. That works because B is presented from the topmost view controller, but a non-menu lane sheet opened from the poster would conflict.
+
 ## Evidence
 
-Compile: `cheinui-compile.yml` on this branch (see worker_done for the green run URL). No simulator screenshots, per the lane rules.
+- Compile green: [cheinui-compile run 50490954907](https://github.com/XXsocietyee/chein-app/actions/runs/50490954907) at `26864e2e5`, which has all lane commits and the compile fixes. The previous failing run had errors in L11, L14 and L16, from shared helpers removed with the old drag engines; they are restored.
+- Contract checks: not run locally, because `pytest` is not installed and the lane keeps local tooling light. No tolerated failures were added.
+- No simulator screenshots, per the lane rules.
