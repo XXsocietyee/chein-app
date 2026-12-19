@@ -71,7 +71,7 @@ struct WelcomeView: View {
                     onDecline: declineMineConsent
                 )
                 .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .presentationDragIndicator(.hidden)
             }
         }
         .themeDomain(.player)
