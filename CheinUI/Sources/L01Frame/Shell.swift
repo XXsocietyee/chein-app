@@ -23,6 +23,7 @@ struct L01ShellBody: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l01Account) private var account
     @State private var dragY: CGFloat = 0
     @State private var sheetShown = false
     @State private var sheetHeight: CGFloat = 1
@@ -457,12 +458,14 @@ struct L01ShellBody: View {
                         .frame(width: CheinSpace.cta + 10, height: CheinSpace.cta + 10)  // `.capsule` height 62
                         .background(.ultraThinMaterial, in: Circle())
                         .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-                    Circle()
-                        .fill(presenceColor)
-                        .frame(width: CheinRadius.s, height: CheinRadius.s)
-                        .overlay(Circle().stroke(CheinColor.ground, lineWidth: 1.5))
-                        // Sits on the avatar's lower-right edge, inside the glass circle.
-                        .offset(x: -CheinRadius.s, y: -CheinRadius.s)
+                    if account != .signedOut {
+                        Circle()
+                            .fill(presenceColor)
+                            .frame(width: CheinRadius.s, height: CheinRadius.s)
+                            .overlay(Circle().stroke(CheinColor.ground, lineWidth: 1.5))
+                            // Sits on the avatar's lower-right edge, inside the glass circle.
+                            .offset(x: -CheinRadius.s, y: -CheinRadius.s)
+                    }
                 }
             }
             .buttonStyle(L01PressStyle(scale: 0.9))
