@@ -12,7 +12,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    "shopNpcChat", "shopNpcVoice", "shopNpcVoiceAvailable", "merchantNpcChat", "communityPostRead", "communityPostWrite",
                                    "externalGames",
                                    // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
-                                   "userInvoice", "freeExploreBundle", "merchantDeskProducts"]
+                                   "userInvoice", "freeExploreBundle", "merchantDeskProducts",
+                                   // Club loop (ClubLoopFeature): RSVP, calendar feed, meetup check-in, Local Legend, pick-up teams.
+                                   "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "localLegend", "pickupTeams"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }
