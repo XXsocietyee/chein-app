@@ -26,7 +26,8 @@ struct MarketPassScreen: View {
         self.state = state
         self.showsBack = showsBack
         self.productID = productID
-        _live = State(initialValue: state)
+        // Live: loading until the first read lands, so no sample row renders first.
+        _live = State(initialValue: L12Live.data != nil && state == "normal" ? "loading" : state)
         _giftOn = State(initialValue: state == "gift")
     }
 

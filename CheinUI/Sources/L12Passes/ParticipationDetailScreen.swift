@@ -27,7 +27,8 @@ struct ParticipationDetailScreen: View {
         self.state = state
         self.showsBack = showsBack
         self.recordID = recordID
-        _live = State(initialValue: state)
+        // Live: loading until the first read lands, so no sample row renders first.
+        _live = State(initialValue: L12Live.data != nil && state == "normal" ? "loading" : state)
     }
 
     private var record: L12Record {
@@ -154,6 +155,7 @@ struct ParticipationDetailScreen: View {
         .overlay {
             if confirmCancel {
                 L12CancelSignupDialog(
+                    message: feed != nil ? L12Copy.liveCancelBody : L12Copy.cancelSignupBody,
                     onConfirm: {
                         confirmCancel = false
                         if feed != nil {
@@ -316,11 +318,13 @@ struct ParticipationDetailScreen: View {
                         .padding(.top, CheinSpace.side)
                 }
                 L12Group {
-                    L12Cell(title: L12Copy.clues.text(lang), subtitle: (done ? L12Copy.cluesAll : L12Copy.cluesSome).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", chevron: true) {
-                        session.open(CheinLink.to("roam-session"))
+                    if feed == nil {
+                        L12Cell(title: L12Copy.clues.text(lang), subtitle: (done ? L12Copy.cluesAll : L12Copy.cluesSome).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", chevron: true) {
+                            session.open(CheinLink.to("roam-session"))
+                        }
+                        .frame(minHeight: 72)
                     }
-                    .frame(minHeight: 72)
-                    L12Cell(title: L12Copy.receipt.text(lang), subtitle: L12Copy.standardTicket.text(lang), symbol: "ticket", chevron: true) {
+                    L12Cell(title: L12Copy.receipt.text(lang), subtitle: feed != nil ? record.verify?.text(lang) : L12Copy.standardTicket.text(lang), symbol: "ticket", chevron: true) {
                         session.open(CheinLink.to("ticket-detail"), params: ["id": ticketID])
                     }
                     .frame(minHeight: 72)
@@ -328,14 +332,14 @@ struct ParticipationDetailScreen: View {
                         session.open(CheinLink.to("order-detail"), params: ["id": orderID])
                     }
                     .frame(minHeight: 72)
-                    if done {
+                    if done && feed == nil {
                         L12Cell(title: L12Copy.badges.text(lang), subtitle: L12Copy.nightWalker.text(lang), symbol: "medal", chevron: true) {
                             session.open(CheinLink.to("badges"))
                         }
                         .frame(minHeight: 72)
                     }
                 }
-                if done { score.padding(.top, CheinSpace.side) }
+                if done && feed == nil { score.padding(.top, CheinSpace.side) }
                 Text(L12Copy.onSite.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -369,24 +373,35 @@ struct ParticipationDetailScreen: View {
     private var progressLabel: some View {
         VStack(alignment: .leading, spacing: L12Metric.none) {
                 HStack(spacing: L12Metric.tight) {
-                    L12TintChip(title: L12Copy.classic.text(lang), tint: CheinColor.accent, fill: CheinColor.accent.opacity(0.2))
-                    Text(done ? L12Copy.completed.text(lang) : L12Copy.inProgress.text(lang))
+                    L12TintChip(title: (feed.map { L12Live.recordKind($0.kind) } ?? L12Copy.classic).text(lang), tint: CheinColor.accent, fill: CheinColor.accent.opacity(0.2))
+                    Text(feed != nil ? record.status.text(lang) : done ? L12Copy.completed.text(lang) : L12Copy.inProgress.text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(L12Copy.alongRiver.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, L12Metric.tight + L12Metric.hair / 2)
-                    .padding(.bottom, L12PassMetric.gap)
-                L12Progress(fraction: grown ? (done ? 1 : 0.4) : 0, fill: done ? CheinColor.success : CheinColor.primaryFill)
-                Text(done ? L12Copy.nodesDone.text(lang) : L12Copy.nodesOpen.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, L12Metric.tight - L12Metric.hair / 2)
+                // Live: the record carries an address, but no description, stop progress or play time.
+                if let feed {
+                    if !feed.address.isEmpty {
+                        Text(feed.address)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, L12Metric.tight + L12Metric.hair / 2)
+                    }
+                } else {
+                    Text(L12Copy.alongRiver.text(lang))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, L12Metric.tight + L12Metric.hair / 2)
+                        .padding(.bottom, L12PassMetric.gap)
+                    L12Progress(fraction: grown ? (done ? 1 : 0.4) : 0, fill: done ? CheinColor.success : CheinColor.primaryFill)
+                    Text(done ? L12Copy.nodesDone.text(lang) : L12Copy.nodesOpen.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, L12Metric.tight - L12Metric.hair / 2)
+                }
                 if live == "soon" {
                     Text(L12Copy.finalNode.text(lang))
                         .font(.chein(.caption))
@@ -458,16 +473,26 @@ struct ParticipationDetailScreen: View {
             columns: [GridItem(.flexible(), spacing: L12PassMetric.gap), GridItem(.flexible(), spacing: L12PassMetric.gap)],
             spacing: L12PassMetric.gap
         ) {
-            tile(symbol: "qrcode", title: L12Copy.showCode, subtitle: L12Copy.staffScan, label: L12Copy.showCode) { sheet = .redeemQR }
-            tile(symbol: "camera", title: L12Copy.scanVenue, subtitle: L12Copy.gpsOff, label: L12Copy.scanCheckIn) { sheet = .scanVenue }
-            if done {
-                tile(symbol: "star", title: L12Copy.roleScore, subtitle: L12Copy.thisRound) { session.open(CheinLink.to("character")) }
-            } else {
-                tile(symbol: "pencil", title: L12Copy.editSignup, subtitle: L12Copy.editFields) { sheet = .editSignup }
+            // Live: the real code lives on the ticket; the sample code, venue scan, signup edit, role score and
+            // support sheets have no live read.
+            tile(symbol: "qrcode", title: L12Copy.showCode, subtitle: L12Copy.staffScan, label: L12Copy.showCode) {
+                if feed != nil {
+                    session.open(CheinLink.to("ticket-detail"), params: ["id": ticketID])
+                } else {
+                    sheet = .redeemQR
+                }
             }
-            tile(symbol: "bubble.left", title: L12Copy.support, subtitle: L12Copy.hours) { sheet = .support }
+            if feed == nil {
+                tile(symbol: "camera", title: L12Copy.scanVenue, subtitle: L12Copy.gpsOff, label: L12Copy.scanCheckIn) { sheet = .scanVenue }
+                if done {
+                    tile(symbol: "star", title: L12Copy.roleScore, subtitle: L12Copy.thisRound) { session.open(CheinLink.to("character")) }
+                } else {
+                    tile(symbol: "pencil", title: L12Copy.editSignup, subtitle: L12Copy.editFields) { sheet = .editSignup }
+                }
+                tile(symbol: "bubble.left", title: L12Copy.support, subtitle: L12Copy.hours) { sheet = .support }
+            }
             if !done && cancelAllowed {
-                tile(symbol: "trash", title: L12Copy.cancelSignup, subtitle: L12Copy.fullRefund, danger: true) {
+                tile(symbol: "trash", title: L12Copy.cancelSignup, subtitle: feed != nil ? L12Copy.liveCancelVia : L12Copy.fullRefund, danger: true) {
                     dangerTaps += 1
                     confirmCancel = true
                 }
@@ -574,7 +599,9 @@ struct ParticipationDetailScreen: View {
                 CheinButton(L12Copy.writeReview.text(lang), kind: .secondary) {
                     openSource()
                 }
-                CheinButton(L12Copy.shareScore.text(lang)) { sheet = .share }
+                if feed == nil {
+                    CheinButton(L12Copy.shareScore.text(lang)) { sheet = .share }
+                }
             } else if live == "modify" {
                 CheinButton(L12Copy.goEdit.text(lang)) {
                     session.open(CheinLink.to("address-edit"))
@@ -759,6 +786,7 @@ struct ParticipationDetailScreen: View {
 private struct L12CancelSignupDialog: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let message: CheinCopy
     let onConfirm: () -> Void
     let onCancel: () -> Void
     @State private var shown = false
@@ -811,7 +839,7 @@ private struct L12CancelSignupDialog: View {
                 .frame(minHeight: 25)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 10)
-            Text(L12Copy.cancelSignupBody.text(lang))
+            Text(message.text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(Color(white: 199 / 255))
                 .lineSpacing(4)
