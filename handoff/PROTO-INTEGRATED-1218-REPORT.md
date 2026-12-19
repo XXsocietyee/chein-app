@@ -4,8 +4,133 @@ Owner ask (12-18): "Incorporate all the new features and pages into the existing
 can make the necessary updates." Brief: `handoff/cloud-1218/PROTO-INTEGRATE.md` (branch `cloud/1218-briefs`).
 HTML prototype only; only `proto/` and `handoff/` changed.
 
-**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and § “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
+**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
+
+## 12-19 · owner-1219e · §7 component catalog (parts rebuilt from the owner's component sites)
+
+Brief: scheduled task `cloud-1219 proto-component-pass`. Waited for round 3 (`owner-1219d`, pushed 15:51 UTC) and built on it
+(`c6abfcd0`). Branch `proto/integrated-1218`; only `proto/` and `handoff/` changed; pushed after every commit. Mini-program
+`XXsocietyee/chengyin` master (`8026a0c9`), `chengyinhub-xcx`, read-only: every page keeps the structure, data and words it already
+took from its mini-program page (cited per row below); only the parts were rebuilt. Index: **`proto/index.html#/whats-new-1218?state=owner-1219d`**
+— six new rows on top of that section, titled 「§7 组件 · …」. Registry: every page below is `redesign` · `pending` · `12-19`
+with a 「12-19 §7：…」 note (block `R7` at the end of `pages/core/01-review-1218.js`).
+
+**The sites could not be opened.** affectui.com, boardui.com, kobra.systems, uiarc.dev, evilcharts.com, transitions.dev,
+beui.dev, bencho.dev and inspora.design are all refused by this environment's network policy (HTTP 403 at the proxy for
+curl; DNS refused for the fetch tool). I could not see any source component's layout, detail or motion. Each part below
+follows the component **name** in the §7 table and my knowledge of that pattern; no code or assets were copied. Someone
+with the sites open should compare each part with its source. If the environment allowlists these hosts, a short pass
+can tune the details.
+
+**NATIVE-RULES (owner, `4dd66ad3`, arrived mid-run) wins where it conflicts with §7.** Two parts were adapted to it. (1) Toasts
+are one glass banner above the tab bar, shown for 4 s (rule: ≥ 4 s), not a dark HUD. (2) Form fields are inset-grouped rows,
+like a Form section: the label is the header and the helper or error is the footer, with no borders or focus rings. Progress
+ticks, the arc ring and the run timeline are used only on H-class screens (team status, event check-in) or as plain status.
+On S-class screens (orders, invoices, appeals, guardian) the rows map to `List` + `LabeledContent`; see the Native column.
+
+### E-1. Shared kit — `proto/pages/core/c7-kit-1219e.js` (`P.c7.*`)
+
+| Part | Source (site · component) | What it does in the prototype | Native build (NATIVE-RULES §2) |
+|---|---|---|---|
+| Stat tiles | affectui · Stat Card, KPI; transitions.dev · Number pop-in; bencho · Rolling counter | Value + unit + label grid, optional dot, delta and meter; digits roll into place per column (staggered) | `Grid` of `Text` + `.contentTransition(.numericText())` |
+| Arc ring | bencho · Arc ring; boardui · Playful widgets (activity ring) | 270° ring that draws in, value in the middle | `Gauge(.accessoryCircularCapacity)` |
+| Progress ticks | bencho · Progress ticks; boardui · Agent progress | One segment per stop; done segments pop in left→right; the current one breathes | H-class: custom segments with `accessibilityValue` |
+| Status badge | kobra · Badge (dot + word); boardui · pill badges | Dot + word, or a tinted pill; live pill pulses | `Label` with a coloured dot; row value |
+| Avatar group | bencho · Avatar group; transitions.dev · Avatar group hover | Overlap −30 %, rim in card colour, +n, dashed empty seats; spreads apart on press | `HStack(spacing:-8)` of `AsyncImage` |
+| Run timeline | affectui · Workflow Run Timeline; bencho · Progress tracker | Rail with ✓ / spinner / hollow / ✗ nodes, meta time right, body folds under its step | `List` rows / `DisclosureGroup` |
+| Step tracker | bencho · Progress tracker, Step player | Horizontal; done ✓, current ring (colour per state), rail fills to current | Status only, not navigation: custom row or `ProgressView(value:total:)` |
+| Ticket | bencho · Ticket | Facts on top, side notches + dashed tear line, code stub | Wallet-like card in a sheet (H-class) |
+| QR | kobra · QR Code (dot ripple) | Round modules ripple in from the centre on draw / refresh | Core Image QR + `.transition` |
+| List row | kobra · Item; affectui · Card | 44–56 pt media, title, badge · one line, trailing value / chevron, inset hairlines, 72 pt | `List` row / `LabeledContent` |
+| Form field | kobra · Form, Input, Textarea; affectui · Form Field | Header label, grouped field, footer helper / counter / error (shake on invalid) | `Form` › `Section(header:footer:)` › `TextField` / `TextEditor` |
+| OTP | kobra · Input OTP; affectui · OTP Input | 6 cells over one input, caret on the active cell, red + shake on invalid | One `TextField(.oneTimeCode)` with a monospaced cell overlay; **candidate named exception** (NATIVE-RULES §0) |
+| Hold to confirm | bencho · Hold to delete | Fill grows while held, press scale, check on complete | `.onLongPressGesture` extra path; `.confirmationDialog` stays the default |
+| Card → full screen | transitions.dev · Card resize | A ghost of the card grows to the screen, then the E cover appears | `.navigationTransition(.zoom)` / matched geometry |
+| Modal open | transitions.dev · Modal open/close | Scale .94 + blur → sharp | System sheet animation |
+| Success | transitions.dev · Success check | Circle pops, tick draws | `.symbolEffect(.bounce)` on `checkmark.circle.fill` + `.sensoryFeedback(.success)` |
+| Toast | beui · Animated Toast Stack; transitions.dev · Toast open/close, Error state shake | Glass banner above the tab bar; newest in front, older ones tucked behind (max 3), 4 s; success tick draws; error dot + shake | One shared kit banner (§2 Toasts) |
+| Empty state | affectui · Empty State | Icon tile on two faint rings; title / one line / action rise in turn | `ContentUnavailableView` |
+| Skeleton | transitions.dev · Skeleton loader and reveal; affectui · Skeleton | Flat blocks with a sweeping shimmer | `.redacted(reason: .placeholder)` |
+
+All toasts (`P.toast` and every `data-toast`), every `ui.empty` / `ui.error` / `ui.noPermission` state and every `.sk` skeleton in the
+prototype now use the kit, so the change reaches every page.
+
+### E-2. Before / after with the source of each part
+
+Screenshots (402 × 874 @2x, JPEG): `handoff/shots/owner-1219e/<part>-before.jpg` (at `c6abfcd0`), `-after.jpg`, `-after-en.jpg`.
+
+| Page · part | Mini-program base | Before (`c6abfcd0`) | After | Source (site · component) | Shot |
+|---|---|---|---|---|---|
+| 队伍状态 · stat row | `pages/play/index.wxml` leadbar (到场 n/m 人) | Three numbers counting up from 0 | Stat Cards: coloured dot by 在路上 / 已完成, meter under 到场 16/18, digits roll per column | affectui · Stat Card, KPI; bencho · Rolling counter | `team-status` |
+| 队伍状态 · team cards | `pages/club/topic-detail/director.js` teamView (未出发 / 进行中 / 已完成, n/m 节点) | Name + time, dot + word, one bar, avatar stack | Name + status pill top-right (live pills pulse), 📍 stop + elapsed time **ticking every second**, 8 progress ticks (current one breathes), bencho avatar group | affectui · Running Now, Agent Fleet, Progress Tracker; boardui · Agent progress; bencho · Avatar group | `team-status` |
+| 队伍状态 · card → cover | — | Sheet slides up | The card grows to full screen, then the E cover appears | transitions.dev · Card resize | — (motion) |
+| 队伍状态 · cover stats | same | 3/8 · 1:12 · 8 as text | Arc ring 3/8 (blue running, green done) + two stat cards | bencho · Arc ring; affectui · Stat Card | `team-status-detail` |
+| 队伍状态 · stops | done-stop cards (answers) | Numbered circles in a grouped list | Run timeline: ✓ done (green rail), spinner on the current stop, hollow numbered todo; time right; answers fold under the stop | affectui · Workflow Run Timeline; bencho · Progress tracker | `team-status-detail` |
+| 组队邀请 · card | `pages/team/join` (接受邀请并加入, 邀请到期) | Big avatar, bubble, facts, stacked 加入 / 婉拒 | Kicker 「组队邀请 · 10 分钟前」; 婉拒 / 加入 side by side (primary trailing); members as avatar group with dashed empty seat; card pops in; **加入 → tick draws in the card** → 已加入 state | affectui · Decision Card, Approval Card; bencho · Access request; transitions.dev · Modal open/close, Success check | `invite-card` |
+| 组队邀请 · list | — (new page) | Custom rows | Item rows, badge dot + word | kobra · Item, Badge | `invites-list` |
+| 邀请商家 · merchants | 招商 drawer (pages/coop) | Horizontal rows, radio right, photo → merchant | Two-column product cards: photo 4:3 with ★ chip, name, distance · category; white ring + check when picked; ⓘ → merchant page; partner / invited as badge | kobra · Product Cards, Item; affectui · Decision Card (terms, unchanged) | `merchant-invite` |
+| 队伍详情 · counts | `pages/team/detail` | Three small numbers | Stat cards with rolling digits, meter under 还可加入 | affectui · Stat Card; bencho · Rolling counter | `team-detail` |
+| 我的模板 · rows | — (app only) | Custom rows | Item rows 72 pt, 56 pt media, badge · one line, hairline inset past the media | kobra · Item, Badge; affectui · Card | `my-templates` |
+| 我的签到码 (C sheet → tall) | `pages/activity/components/event-attendance` (我的签到码, 号码布, 更换签到码) | Square QR, bib, grey paragraph, two links | Ticket: 到场签到 / 号码布 A-128 / date · place / 签到时间 + 集合; notches + tear line; dot QR that ripples in on every 30 s refresh; draining countdown bar; one caption; two equal buttons. Tall so the code is on screen when it opens | bencho · Ticket; kobra · QR Code (dot ripple); bencho · Progress ticks (countdown) | `checkin-code` |
+| 票夹入场码 / 券码 | `subpackageMember/signup` | Square-module QR | Same dot-ripple QR (`B.qr` → `P.c7.qr`) | kobra · QR Code | — |
+| 活动流程 报名 › 签到 › 开局 › 联系主办 | event-attendance | Pill row | Horizontal tracker | bencho · Progress tracker | `event-steps` |
+| 订单进度 | `subpackageMember/components/cy/scene-member-order-detail` | Small dots + two-line text | Run timeline, ✓ / spinner / hollow, time right | affectui · Workflow Run Timeline | `order-progress` |
+| 我的申诉 · rows | `subpackageMember/appeal-mine` | Rows with grey / orange tag chips | Item rows: badge (处理中 orange, 已采纳 green, 未采纳 grey) · one line | kobra · Item, Badge | `appeals` |
+| 输入邀请码 (guardian) | — (new in v4) | One field with a floating label | 6-cell OTP, red + shake on an invalid code; guardian's generated code shown as the same 6 cells; subtitle shortened to 「监护人发给你的 6 位码」 | kobra · Input OTP; affectui · OTP Input | `guardian-code` |
+| 发票抬头 | `subpackageMember/invoice-title-edit` (抬头名称, 税号) | Label-left table rows | Header label, grouped field, footer helper + counter (0/100, 0/20); an invalid save marks the field and shakes it | kobra · Form, Input; affectui · Form Field | `invoice-title` |
+| 我的发票 · rows | `subpackageMember/invoice` | Large cards: tag, masked tax no., two meta lines, two buttons | Item rows: doc tile, 抬头 name, badge · 单位/个人 · date, amount right; 撤回申请 stays on the detail page; filters unchanged | kobra · Item, Badge | `invoices` |
+| 成绩流程 | orient-score (结算 / 公示 / 争议) | Four bars | Horizontal tracker; steps still tappable (state / 我的申诉) | bencho · Progress tracker | `result-steps` |
+| 到达申诉 · progress + 说明 | `play/index.js` appealArrivalFromSheet, `guard-appeal.js` | Four bars; plain textarea; bottom 「取消」 | Tracker with the current step coloured by state (red blocked / orange review / green re-check); Form Field textarea with 0/500 counter, footer error; bottom 取消 removed (× is in the toolbar) | bencho · Progress tracker; kobra · Textarea | `arrival-appeal` |
+| 结束这一局 (hold) | `play/index` pause | Fill bar | Press scale + red gradient fill (behaviour unchanged) | bencho · Hold to delete | — |
+| Empty / error / no permission (all pages) | — | Bordered box, round icon | Borderless; icon tile on two faint rings; title / line / button rise in turn | affectui · Empty State | `empty-state` |
+| Skeleton (all pages) | — | Gradient shimmer | Flat blocks, light sweep | transitions.dev · Skeleton loader and reveal | — |
+| Toasts (all pages) | — | One dark pill, 1.6 s | Glass banner stack above the tab bar, 4 s, tick / error dot + shake | beui · Animated Toast Stack; transitions.dev · Toast open/close, Success check, Error state shake | — |
+
+Also fixed: in English, sheets with a hand-made × (`aria-label="Close"`) lost the glass button style. The CSS only matched
+`关闭`, so the button showed as a grey square on 邀请商家 and similar sheets (`proto.css`). The toast classifier uses word
+boundaries in English, so "successfully" no longer reads as "full" and is not treated as an error.
+
+### E-3. Judged against NRC / Strava (from the screenshots)
+- Team status reads like Strava's group activity: one focal number row, cards with one live value (the ticking time) and one
+  progress line. The cover reads like NRC's run detail: a ring plus two big numbers, then the splits list (stops).
+- Check-in code: matches a Wallet pass and the NRC event ticket. The code is on screen when the sheet opens, with only one caption under it.
+- Lists (templates, appeals, invoices): 72 pt rows, one subtitle line, status as dot + word, no chips. This is the Strava activity-list rhythm.
+- Still short of the bar: the invoice-title page leaves a black band under its content (pre-existing page background). The
+  team-detail page still has two different card styles above and below the counts.
+
+### E-4. Checks
+- `node vm.Script` on every edited JS — pass; `build_manifest.py` → 138 modules.
+- Sweep (headless Chromium, 402 × 874, `index.html?phone`, **zh + en**). It covered every state of the changed pages plus
+  `whats-new-1218` (`normal`, `owner-1219d`, `owner-1219b`), `notifications`, `roam?state=team-invite`, `coupon-wallet` and `team-join`.
+  Result: **124 checks (62 states × 2), 0 page errors, 0 horizontal overflow, last element reachable everywhere**. Earlier batch sweeps: 44 / 0 and 66 / 0.
+- Flows by script, **24 / 24 pass (12 × zh + en), 0 page errors**:
+  - team card → card resize → cover (ring + timeline)
+  - the live timer ticks
+  - a stop folds open
+  - invite 加入 → success tick → 已加入 card
+  - 婉拒 → success toast
+  - pick a merchant product card
+  - type `ab12cd` into the OTP → `AB12CD`, full state
+  - invoice save with empty fields → field error
+  - check-in ticket: QR dots drawn, countdown bar drains
+  - appeal submit without text → footer error
+  - three toasts stack (one error)
+  - invoice filter hides rows
+- Only console noise: `cdnjs.cloudflare.com` blocked (embedded `games/world`, pre-existing).
+
+### E-5. Open questions
+1. **Sites unreachable.** Please allowlist the nine hosts for this environment, or attach screenshots of the named
+   components. Every part above follows the component name only.
+2. **OTP cells on an S-class screen** (guardian code). NATIVE-RULES §0 lists age-gate / guardian forms as system-native. Keep
+   the 6-cell OTP from §7 as a named exception (built as one `.oneTimeCode` `TextField`), or use a plain field?
+3. **Error toasts.** NATIVE-RULES R10 forbids HUD toasts for errors. The kit marks them red and shakes them, but at least 34 call
+   sites still raise errors as toasts (失败 / 不能 / 请先 …). Should a follow-up move them to inline footers / `.alert`?
+4. **Progress ticks vs `ProgressView`.** Team cards use segmented ticks (one per stop; H-class). Keep them, or use a plain
+   `ProgressView` as in NATIVE-RULES §2?
+5. **Invoice list.** 撤回申请 moved off the row to the detail page (one action per row). OK?
+6. New words not in the mini-program: 「组队邀请 · 10 分钟前」 kicker, 「监护人发给你的 6 位码」, 「签到仅记录到场 · 截图无效」, the
+   invoice helpers 「与营业执照一致」 / 「15–20 位」 / 「统一社会信用代码」.
 
 ## 12-19 · owner-1219d · design standard round 3 (NRC / Strava bar)
 

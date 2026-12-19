@@ -232,7 +232,7 @@
   }
   const ckSheets = {
     // §7 · bencho Ticket — event facts on top, perforation, code stub; the countdown is a draining meter
-    'od-code': () => ({ medium: true, html: `<h4>${L('我的签到码', 'My check-in code')}</h4><div class="pad od-tk" style="padding-bottom:22px">
+    'od-code': () => ({ tall: true, html: `<h4>${L('我的签到码', 'My check-in code')}</h4><div class="pad od-tk" style="padding-bottom:22px">
         ${P.c7.ticket({ kicker: L('到场签到', 'Check-in'), title: L('号码布 A-128', 'Bib A-128'), sub: L('12月20日 周六 · 老码头广场', 'Sat, Dec 20 · Old Dock Square'),
           rows: [[L('签到时间', 'Window'), '18:30–19:30'], [L('集合', 'Meet'), '19:00']],
           stub: `<div class="c7-tk-code"><div data-od-qr>${qrSvg(CK.seed)}</div><span class="od-cd"><i style="--t:${CK.left}"></i></span><span data-od-left aria-live="polite">${L(`每 30 秒自动刷新 · ${CK.left} 秒`, `Refreshes every 30 s · ${CK.left} s`)}</span></div>` })}
