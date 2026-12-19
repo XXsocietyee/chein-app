@@ -220,7 +220,7 @@
     refs: { normal: 'A42-userinfo-other', empty: 'A42-userinfo-other' },
     nav: ({ state }) => ({ title: '', right: state === 'missing-param' || state === 'self' ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'share' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '举报', push: 'report', params: { target: '用户' } }, { t: '拉黑', destructive: true, dialog: { title: '拉黑阿柚？', msg: '拉黑后对方不能关注你、给你发消息，也看不到你的帖文', danger: true, ok: '拉黑', then: { state: 'blocked' } } }] } } }] }),
     render: ({ state, params }) => {
-      if (state === 'missing-param') return `<div class="lt">个人主页</div>${ui.empty({ icon: 'person', title: '链接已失效', detail: '这个主页链接缺少用户信息', action: { label: '返回', on: { back: '' } } })}`;
+      if (state === 'missing-param') return `<div class="lt">个人主页</div>${ui.empty({ icon: 'person', title: '链接已失效', action: { label: '返回', on: { back: '' } } })}`;
       if (state === 'loading') return ui.skeleton('profile');
       if (state === 'error') return ui.error({ title: '资料加载失败' });
       const self = state === 'self' || params.self;
@@ -228,14 +228,14 @@
       const fid = u.id || 'u2';
       const on = !!S.following[fid];
       if (state === 'blocked') return `<div class="member-ptop"><img src="${u.a}" alt="" style="filter:grayscale(1)"><b style="font:700 20px var(--sysd)" data-hero-title>${esc(u.name)}</b></div>${ui.empty({ icon: 'lock', title: '你已拉黑对方', detail: '对方不能关注你或给你发消息', action: { label: '解除拉黑', on: { dialog: { title: '解除拉黑？', ok: '解除', then: { state: 'normal' } } } } })}`;
-      const posts = state === 'empty' ? ui.empty({ icon: 'bubble', title: '还没有帖文' }) : P.data.posts.map((p) => `<div class="card" style="margin:0 16px 12px" data-push="post-detail" data-params='{"id":"${p.id}"}'><div class="tiny faint">${p.where} · ${p.when}</div><p style="margin:6px 0 10px">${p.text}</p><div class="pcard" style="height:150px;background-image:url(${p.img})"></div></div>`).join('');
+      const posts = state === 'empty' ? ui.empty({ icon: 'bubble', title: '还没有帖文' }) : P.data.posts.map((p) => `<div class="card r5-post" style="margin:0 20px 14px" data-push="post-detail" data-params='{"id":"${p.id}"}'><div class="tiny faint">${p.where} · ${p.when}</div><p style="margin:6px 0 10px">${p.text}</p><div class="pcard" style="height:150px;background-image:url(${p.img})"></div></div>`).join('');
       return `<div class="member-ptop"><img src="${u.a}" alt="头像"><b style="font:700 20px var(--sysd)" data-hero-title>${esc(u.name)}</b><span class="small muted">${esc(u.sub)}</span><span class="tiny faint">${I('pin', 12)} 上海</span></div>
-        <div class="stat" style="margin:0 16px 16px"><div data-push="follow-list"${A({ params: { who: u.name } })} style="cursor:pointer"><b>${self ? M.profileStats.following : 86}</b><span>关注</span></div><div data-push="follow-list"${A({ params: { who: u.name, tab: 1 } })} style="cursor:pointer"><b>${self ? M.profileStats.fans : 212 + (on ? 1 : 0)}</b><span>粉丝</span></div><div style="cursor:default"><b>1,024</b><span>获赞</span></div></div>
-        <div class="pad row" style="margin-bottom:18px">${self ? `<button class="btn primary" data-push="profile-edit">编辑资料</button>` : `<button class="btn ${on ? 'secondary' : 'primary'}" data-mact="followBig" data-id="${fid}">${on ? I('check', 16) + '已关注' : '关注'}</button><button class="btn secondary" data-push="im-chat"${A({ params: { name: u.name } })}>${I('bubble', 16)}发消息</button>`}</div>
+        ${P.r5.stats([{ v: String(self ? M.profileStats.following : 86), l: '关注', on: { push: 'follow-list', params: { who: u.name } } }, { v: String(self ? M.profileStats.fans : 212 + (on ? 1 : 0)), l: '粉丝', on: { push: 'follow-list', params: { who: u.name, tab: 1 } } }, { v: '1,024', l: '获赞', raw: true }])}<div style="height:18px"></div>
+        <div class="pad row" style="margin-bottom:24px">${self ? `<button class="btn primary" data-push="profile-edit">编辑资料</button>` : `<button class="btn ${on ? 'secondary' : 'primary'}" data-mact="followBig" data-id="${fid}">${on ? I('check', 16) + '已关注' : '关注'}</button><button class="btn secondary" data-push="im-chat"${A({ params: { name: u.name } })}>${I('bubble', 16)}发消息</button>`}</div>
         ${ui.seg(['帖文', '成就', '关于'], 0, 'ups')}<div style="height:14px"></div>
         ${ui.pane('ups', 0, posts)}
-        ${ui.pane('ups', 1, `<div class="group">${ui.cell({ icon: 'medal', title: '徽章 6 枚', sub: '夜行者 · 初探 · 开始在场', on: { push: 'badges' } })}${ui.cell({ icon: 'm-trophy', title: '总积分榜 · 第 4 名', sub: '本周 +320 EXP', on: { push: 'leaderboard' } })}</div>`)}
-        ${ui.pane('ups', 2, `<div class="group">${ui.cell({ title: '个人介绍', sub: self ? (S.profile.intro || '未填写') : '喜欢胶片和老街的人。', on: self ? { push: 'profile-edit' } : { asheet: { items: [{ t: '复制简介', toast: '已复制简介' }] } } })}${ui.cell({ title: '路线偏好', value: (self ? S.profile.prefs : ['摄影', '夜游']).join(' · '), on: { push: 'topic-list' } })}${ui.cell({ title: '加入俱乐部', value: '苏州河摄影社', on: { push: 'club-detail', params: { id: 'c2' } } })}</div>`)}`;
+        ${ui.pane('ups', 1, `<button type="button" class="r5-card r5-pp" data-push="stamp-set"><span class="r5-kick">冬季·老城</span><b>9 / 12</b>${P.r5.seals(['园', '庙', '门', '文', '渡', '铺', '浜', '阁', '南', '书', '寺', '桥'], 9, { z: 22 })}</button><div style="height:14px"></div>${P.r5.list([{ seal: '夜', title: '徽章 6 枚', sub: '夜行者 · 初探 · 开始在场', on: { push: 'badges' } }, { icon: 'm-trophy', tint: '#7A5E0E', title: '总积分榜 · 第 4 名', sub: '本周 +320 EXP', on: { push: 'leaderboard' } }])}`)}
+        ${ui.pane('ups', 2, `<div style="margin:0 20px 18px">${P.r5.quote(self ? (S.profile.intro || '未填写') : '喜欢胶片和老街的人。')}</div>${P.r5.kv([['路线偏好', esc((self ? S.profile.prefs : ['摄影', '夜游']).join(' · ')), { push: 'topic-list' }], ['俱乐部', '苏州河摄影社', { push: 'club-detail', params: { id: 'c2' } }], ['城市', '上海']])}<div style="height:30px"></div>`)}`;
     },
   });
   M.act.followBig = (el) => { const id = el.dataset.id; M.busy(el, 600, () => { S.following[id] = !S.following[id]; M.rerender(); P.toast(S.following[id] ? '已关注' : '已取消关注'); }); };
@@ -251,7 +251,7 @@
       const list = (fans) => {
         if (state === 'loading') return ui.skeleton('list');
         if (state === 'error') return ui.error({ title: '列表加载失败' });
-        if (state === 'empty') return ui.empty({ icon: 'people', title: fans ? '还没有粉丝' : '还没有关注任何人', detail: fans ? '多发帖文、参加活动，让更多人认识你' : '去俱乐部和广场找找有趣的人', action: { label: '去发现', on: { tab: 'clubs' } } });
+        if (state === 'empty') return ui.empty({ icon: 'people', title: fans ? '还没有粉丝' : '还没有关注任何人', action: { label: '去发现', on: { tab: 'clubs' } } });
         return M.people.map((u) => {
           const on = fans ? !!S.following[u.id] || u.mutual : S.following[u.id] !== false;
           return `<div class="member-urow" data-mact="openUser" data-id="${u.id}" data-name="${esc(u.name)}"><img src="${u.a}" alt=""><div class="tx"><div><b>${esc(u.name)}</b><span>${esc(u.sub)}</span></div><button class="member-fbtn${on ? ' on' : ''}" data-mact="followRow" data-id="${u.id}" data-fans="${fans ? 1 : 0}">${on ? (fans ? '互相关注' : '已关注') : (fans ? '回关' : '关注')}</button></div></div>`;
@@ -282,8 +282,8 @@
       if (state === 'loading') return head + ui.skeleton('list');
       if (state === 'error') return head + ui.error({ title: '参与人信息加载失败' });
       const list = state === 'empty' ? [] : S.addresses;
-      const body = list.length ? `<div class="group">${list.map((a) => `<div class="member-row" data-mact="pickAddr" data-id="${a.id}"><div class="main"><b>${esc(a.name)}<span style="display:inline;margin-left:10px;color:var(--ink2);font-size:15px">${esc(a.phone)}</span></b></div><button class="btn secondary small" data-push="address-edit"${A({ params: { id: a.id } })}>编辑</button><button class="member-x" aria-label="删除${esc(a.name)}" data-mact="askDelAddr" data-id="${a.id}"${state === 'delete-failed' ? ' data-fail="网络错误，请重试"' : ''}>${I('xmark', 14)}</button></div>`).join('')}</div><div class="group-foot">报名活动时可直接选择，手机号仅用于活动联系</div>`
-        : ui.empty({ icon: 'person', title: '还没有参与人信息', detail: '添加后，报名时一键填入' });
+      const body = list.length ? `<div class="group">${list.map((a) => `<div class="member-row r5-addr" data-mact="pickAddr" data-id="${a.id}"><span class="r5-ini" aria-hidden="true">${esc(a.name.slice(0, 1))}</span><div class="main"><b>${esc(a.name)}</b><span>${esc(a.phone.replace(/^(\d{3})\d{4}(\d{4})$/, '$1 **** $2'))}</span></div><button class="r5-ed" data-push="address-edit"${A({ params: { id: a.id } })}>编辑</button><button class="member-x" aria-label="删除${esc(a.name)}" data-mact="askDelAddr" data-id="${a.id}"${state === 'delete-failed' ? ' data-fail="网络错误，请重试"' : ''}>${I('xmark', 14)}</button></div>`).join('')}</div><div class="group-foot">报名时一键选用</div>`
+        : ui.empty({ icon: 'person', title: '还没有参与人' });
       return `${head}${state === 'refreshing' ? '<div class="banner info">正在更新参与人信息…</div>' : ''}${body}<div style="height:100px"></div><div class="cta"><button class="btn primary" data-push="address-edit">新增参与人信息</button></div>`;
     },
     bind: (root, { state }) => { if (state === 'refreshing') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1200); },
