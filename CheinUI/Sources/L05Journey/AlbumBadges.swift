@@ -110,7 +110,7 @@ struct BadgeWallPage: View {
             }
         default:
             ScrollView {
-                L05AlbBadgeWall(badges: live ?? L05Badges.all) { badge = BadgePick(id: $0) }
+                L05AlbBadgeWall(badges: live ?? (L05JourneyLive.data != nil ? [] : L05Badges.all)) { badge = BadgePick(id: $0) }
             }
         }
     }

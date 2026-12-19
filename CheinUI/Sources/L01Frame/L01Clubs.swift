@@ -8,7 +8,7 @@ private func clubLine(_ club: L01Fixtures.Club) -> CheinCopy {
     let groups = club.groups == 1 ? "upcoming group" : "upcoming groups"
     return CheinCopy(
         zh: "\(club.members) 位成员 · \(club.groups) 个近期团",
-        en: "\(club.members) members · \(club.groups) \(groups)"
+        en: "\(club.members) \(club.members == 1 ? "member" : "members") · \(club.groups) \(groups)"
     )
 }
 
@@ -399,7 +399,10 @@ private struct L01ClubsCard: View {
     private var cover: some View {
         ZStack {
             L01LivePicture(local: club.picture, url: club.coverURL)
-            L01APictureBlur(picture: club.picture)
+            // The progressive blur redraws the bundled picture, so it only belongs over that picture.
+            if L01LivePicture.remoteURL(club.coverURL) == nil {
+                L01APictureBlur(picture: club.picture)
+            }
             LinearGradient(
                 stops: [
                     .init(color: Color.clear, location: 0.45),

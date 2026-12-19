@@ -147,7 +147,7 @@ struct StampAlbumPage: View {
         default:
             ScrollView {
                 L05AlbCollage(
-                    stamps: liveStamps ?? (state == "normal" ? L05Stamps.all : Array(L05Stamps.all.prefix(6))),
+                    stamps: liveStamps ?? (L05JourneyLive.data != nil ? [] : state == "normal" ? L05Stamps.all : Array(L05Stamps.all.prefix(6))),
                     state: state,
                     hidden: openStamp?.id,
                     retry: retryPage,

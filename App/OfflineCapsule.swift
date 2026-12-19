@@ -112,7 +112,7 @@ extension View {
                     onRetry: { _ = reachability.recheck() }
                 )
                 .padding(.horizontal, CYSpacing.md)
-                .padding(.top, CYSpacing.xs)
+                .padding(.vertical, CYSpacing.xs)
                 .transition(.opacity)
                 .accessibilitySortPriority(100)
             }

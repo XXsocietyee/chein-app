@@ -113,7 +113,8 @@ struct L17Topic: Identifiable {
 enum L17Data {
     /// The live chapters of the page on screen (topic or theme detail), else the samples.
     static var chapters: [L17Chapter] {
-        if let key = L17LiveCache.chaptersKey, let live = L17LiveCache.chapters[key], !live.isEmpty { return live }
+        // The key is set only for a live topic / theme; one without chapters must not show the sample chapters.
+        if let key = L17LiveCache.chaptersKey { return L17LiveCache.chapters[key] ?? [] }
         return sampleChapters
     }
 

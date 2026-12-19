@@ -78,9 +78,8 @@ public struct L01SignInForm: View {
             form
                 .allowsHitTesting(adultConfirmed)
                 .task {
-                    guard !adultConfirmed else { return }
-                    try? await Task.sleep(nanoseconds: UInt64(L01Time.pushSettle * 1_000_000_000))
-                    if !Task.isCancelled && !adultConfirmed { askAge = true }
+                    guard !adultConfirmed, (try? await Task.sleep(for: .seconds(L01Time.pushSettle))) != nil else { return }
+                    askAge = !adultConfirmed
                 }
                 .alert(CheinCopy(zh: "你已年满 18 周岁吗？", en: "Are you 18 or older?").text(lang), isPresented: $askAge) {
                     Button(CheinCopy(zh: "已满 18 周岁", en: "I'm 18 or older").text(lang)) { adultConfirmed = true }

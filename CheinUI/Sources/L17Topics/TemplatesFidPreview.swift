@@ -123,7 +123,9 @@ struct L17TopicPreview: View {
             L17TplBareNav()
                 .padding(.top, geo.safeAreaInsets.top)
             VStack(spacing: L17Metric.tight / 2) {
-                L17Text(L17Copy("上海 · 主题模板 · \(deck.count) 章", "Shanghai · Theme templates · \(deck.count) chapters"), style: .caption, weight: .semibold, color: CheinColor.textPrimary.opacity(0.8), alignment: .center)
+                L17Text(liveMode
+                    ? L17Copy("主题模板 · \(deck.count) 章", "Theme templates · \(deck.count) chapters")
+                    : L17Copy("上海 · 主题模板 · \(deck.count) 章", "Shanghai · Theme templates · \(deck.count) chapters"), style: .caption, weight: .semibold, color: CheinColor.textPrimary.opacity(0.8), alignment: .center)
                     .tracking(lang == .en ? 0.4 : 1.5)
                 L17Text(currentKey, style: .title3, weight: .semibold, alignment: .center)
                     .id(index)

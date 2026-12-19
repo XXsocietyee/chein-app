@@ -278,23 +278,28 @@ struct PostFeedPage: View {
     private var storeCard: some View {
         Button { session.open("market") } label: {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                // The city, theme count and theme names are the sample pass; a live card names no pass contents.
                 HStack {
-                    L01Text(CheinCopy(zh: "上海通票", en: "Shanghai pass"))
+                    L01Text(source == .preview ? CheinCopy(zh: "上海通票", en: "Shanghai pass") : CheinCopy(zh: "城市通票", en: "City passes"))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Spacer(minLength: CheinSpace.side)
-                    L01Text(CheinCopy(zh: "5 个主题", en: "5 themes"))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                    if source == .preview {
+                        L01Text(CheinCopy(zh: "5 个主题", en: "5 themes"))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
                 }
-                HStack(spacing: CheinRadius.xs) {
-                    ForEach(["外滩夜行档案", "城市相机", "高温末日逃生"], id: \.self) { name in
-                        Text(chip(name))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .padding(.horizontal, CheinRadius.s)
-                            .padding(.vertical, CheinRadius.xs / 2)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                if source == .preview {
+                    HStack(spacing: CheinRadius.xs) {
+                        ForEach(["外滩夜行档案", "城市相机", "高温末日逃生"], id: \.self) { name in
+                            Text(chip(name))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .padding(.horizontal, CheinRadius.s)
+                                .padding(.vertical, CheinRadius.xs / 2)
+                                .background(CheinColor.secondaryFill, in: Capsule())
+                        }
                     }
                 }
                 HStack {

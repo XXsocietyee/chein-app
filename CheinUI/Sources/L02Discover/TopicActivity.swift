@@ -23,7 +23,8 @@ struct L02TopicList: View {
     private var current: String { liveState ?? state }
     private var source: [L02Topic] { liveTopics ?? L02Topics.all }
 
-    /// Live rows carry server categories: the chips are 全部 plus the first categories on screen.
+    /// Live rows carry server categories: the chips are 全部 plus the first categories on screen
+    /// (only 全部 until the first page lands, never the sample categories).
     private var chipList: [CheinCopy] {
         guard let liveTopics else { return L02Live.data == nil ? chips : [chips[0]] }
         var seen: [String] = []
@@ -268,7 +269,7 @@ struct L02TopicList: View {
         ZStack(alignment: .topLeading) {
             CheinColor.secondaryFill
             L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
-            if !topic.tag.text(lang).isEmpty {
+            if !topic.tag.text(lang).trimmingCharacters(in: .whitespaces).isEmpty {
                 Text(topic.tag.text(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -571,7 +572,13 @@ struct L02ActivityList: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// The publisher list, invites and host console have no live read, so a live list links to neither.
+    @ViewBuilder
     private func manageLinks(both: Bool) -> some View {
+        if L02Live.data == nil { sampleManageLinks(both: both) }
+    }
+
+    private func sampleManageLinks(both: Bool) -> some View {
         HStack(spacing: CheinRadius.s) {
             Button(CheinCopy(zh: "我发布的", en: "Mine").text(lang)) { session.open("official-mine") }
                 .font(.chein(.footnote, weight: .semibold))
@@ -983,6 +990,7 @@ fileprivate struct L02TAGlassButton: View {
         } label: {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background {
@@ -995,6 +1003,9 @@ fileprivate struct L02TAGlassButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
     }

@@ -381,7 +381,10 @@ struct L17TemplateDetail: View {
                 : AnyLayout(HStackLayout(spacing: L17Metric.tight))
             statsLayout {
                 stat(L17Copy("\(game.uses)", "\(game.uses)"), L17Copy("采用次数", "Times adopted"))
-                stat(L17Copy(detail.rating, detail.rating), L17Copy("评分", "Rating"))
+                // The rating, review count, creator note and version chips are derived samples; no live read has them.
+                if !liveMode {
+                    stat(L17Copy(detail.rating, detail.rating), L17Copy("评分", "Rating"))
+                }
                 stat(L17Copy("\(game.minutes) 分钟", "\(game.minutes) min"), L17Copy("预计时长", "Estimated duration"))
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -490,38 +493,40 @@ struct L17TemplateDetail: View {
                 .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("查看大图", "View image").text(lang)))
             }
-            VStack(alignment: .leading, spacing: L17Metric.stack) {
-                section("lightbulb", L17Copy("创作者说", "Creator's note"))
-                HStack(alignment: .center, spacing: L17Metric.stack) {
-                    L17Mark(symbol: game.symbol, picture: game.cover)
-                        .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
-                    VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
-                        L17Text(publisher, style: .footnote, weight: .semibold)
-                        L17Text(detail.story, style: .footnote, color: CheinColor.textSecondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(L17Metric.stack + 2)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-            }
-            VStack(alignment: .leading, spacing: L17Metric.stack) {
-                section("star", L17Copy("评价", "Reviews"))
-                Button(action: { session.present(.reviews(game.id)) }) {
-                    HStack(spacing: L17Metric.stack + 2) {
-                        L17Text(L17Copy(detail.rating, detail.rating), style: .title1, weight: .bold)
+            if !liveMode {
+                VStack(alignment: .leading, spacing: L17Metric.stack) {
+                    section("lightbulb", L17Copy("创作者说", "Creator's note"))
+                    HStack(alignment: .center, spacing: L17Metric.stack) {
+                        L17Mark(symbol: game.symbol, picture: game.cover)
+                            .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
                         VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
-                            L17Stars(rating: Double(detail.rating) ?? 0, size: .footnote)
-                            L17Text(L17Copy("\(detail.comments) 条来自真实玩家", "\(detail.comments) from players who went"), style: .caption, color: CheinColor.textTertiary)
+                            L17Text(publisher, style: .footnote, weight: .semibold)
+                            L17Text(detail.story, style: .footnote, color: CheinColor.textSecondary)
                         }
-                        Spacer()
-                        L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
+                        Spacer(minLength: 0)
                     }
                     .padding(L17Metric.stack + 2)
-                    .frame(minHeight: CheinSpace.rowHeight)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                 }
-                .buttonStyle(L17PressStyle())
-                .accessibilityLabel(Text(L17Copy("评价 \(detail.rating) 分，\(detail.comments) 条", "Rated \(detail.rating), \(detail.comments) reviews").text(lang)))
+                VStack(alignment: .leading, spacing: L17Metric.stack) {
+                    section("star", L17Copy("评价", "Reviews"))
+                    Button(action: { session.present(.reviews(game.id)) }) {
+                        HStack(spacing: L17Metric.stack + 2) {
+                            L17Text(L17Copy(detail.rating, detail.rating), style: .title1, weight: .bold)
+                            VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
+                                L17Stars(rating: Double(detail.rating) ?? 0, size: .footnote)
+                                L17Text(L17Copy("\(detail.comments) 条来自真实玩家", "\(detail.comments) from players who went"), style: .caption, color: CheinColor.textTertiary)
+                            }
+                            Spacer()
+                            L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
+                        }
+                        .padding(L17Metric.stack + 2)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                    }
+                    .buttonStyle(L17PressStyle())
+                    .accessibilityLabel(Text(L17Copy("评价 \(detail.rating) 分，\(detail.comments) 条", "Rated \(detail.rating), \(detail.comments) reviews").text(lang)))
+                }
             }
         }
         .padding(.horizontal, L17Metric.inset)
@@ -559,27 +564,29 @@ struct L17TemplateDetail: View {
             capRow(L17Copy("来源", "Source")) {
                 metaChip(publisher)
             }
-            HStack(alignment: .top, spacing: L17Metric.stack + 2) {
-                L17Text(L17Copy("版本", "Version"), style: .footnote, color: CheinColor.textTertiary)
-                    .frame(width: CheinHit.minimum, alignment: .leading)
-                    .frame(minHeight: CheinHit.minimum)
-                L17Flow(spacing: L17Metric.tight) {
-                    ForEach(Array(versionChips.enumerated()), id: \.offset) { _, chip in
-                        metaChip(chip)
+            if !liveMode {
+                HStack(alignment: .top, spacing: L17Metric.stack + 2) {
+                    L17Text(L17Copy("版本", "Version"), style: .footnote, color: CheinColor.textTertiary)
+                        .frame(width: CheinHit.minimum, alignment: .leading)
+                        .frame(minHeight: CheinHit.minimum)
+                    L17Flow(spacing: L17Metric.tight) {
+                        ForEach(Array(versionChips.enumerated()), id: \.offset) { _, chip in
+                            metaChip(chip)
+                        }
                     }
+                    .frame(maxHeight: capsOpen ? nil : CheinHit.minimum, alignment: .top)
+                    .clipped()
+                    Button(action: { capsOpen.toggle() }) {
+                        L17Text(capsOpen ? L17Copy("收起", "Collapse") : L17Copy("展开", "Expand"), style: .footnote, weight: .semibold)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L17PressStyle())
                 }
-                .frame(maxHeight: capsOpen ? nil : CheinHit.minimum, alignment: .top)
-                .clipped()
-                Button(action: { capsOpen.toggle() }) {
-                    L17Text(capsOpen ? L17Copy("收起", "Collapse") : L17Copy("展开", "Expand"), style: .footnote, weight: .semibold)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L17PressStyle())
+                .padding(.vertical, L17Metric.tight / 2)
+                .overlay(alignment: .bottom) { CheinColor.secondaryFill.frame(height: 0.5) }
+                .animation(reduceMotion ? nil : CheinMotion.push, value: capsOpen)
             }
-            .padding(.vertical, L17Metric.tight / 2)
-            .overlay(alignment: .bottom) { CheinColor.secondaryFill.frame(height: 0.5) }
-            .animation(reduceMotion ? nil : CheinMotion.push, value: capsOpen)
         }
         .padding(.horizontal, L17Metric.inset)
         .padding(.top, L17Metric.tight / 2)
@@ -1260,7 +1267,13 @@ struct L17TopicTemplateDetail: View {
     }
 
     private var opening: CheinCopy {
-        L17Copy(
+        if liveMode {
+            return L17Copy(
+                "\(theme.subtitle.zh)。这是一份可以整包复制的主题模板：\(chapters.count) 章剧情、\(stops.count) 个节点，每个节点挂一个现成的小玩法。复制后你可以换掉任何一站的地点和玩法，剧情会跟着你的路线重新串起来。",
+                "A theme template you can copy whole: \(chapters.count) chapters of story and \(stops.count) stops, each with a ready-made mini game. After copying, swap any stop's place or game, and the story re-threads itself along your route."
+            )
+        }
+        return L17Copy(
             "\(theme.subtitle.zh)。这是一份可以整包复制的主题模板：\(chapters.count) 章剧情、\(stops.count) 个节点，每个节点挂一个现成的小玩法。复制后你可以换掉任何一站的地点和玩法，剧情会跟着你的路线重新串起来。\n第一章从一扇老门开始——门牌上刻着建成的年份，那是整条线索的第一个数字。",
             "A theme template you can copy whole: \(chapters.count) chapters of story and \(stops.count) stops, each with a ready-made mini game. After copying, swap any stop's place or game, and the story re-threads itself along your route.\nChapter one starts at an old door — the year carved on its plaque is the first number of the whole trail."
         )
@@ -1328,7 +1341,7 @@ struct L17TopicTemplateDetail: View {
                                         .padding(.bottom, L17Metric.tight / 2)
                                     L17Text(stop.name, style: .footnote, weight: .semibold)
                                         .lineLimit(1)
-                                    L17Text(teaser(index), style: .caption, color: CheinColor.textTertiary)
+                                    L17Text(liveMode ? stop.game : teaser(index), style: .caption, color: CheinColor.textTertiary)
                                         .lineLimit(1)
                                 }
                                 .frame(width: L17Metric.cover + CheinSpace.sectionTop + 8, alignment: .leading)
@@ -1341,31 +1354,34 @@ struct L17TopicTemplateDetail: View {
                 }
                 .padding(.horizontal, -L17Metric.inset)
             }
-            VStack(alignment: .leading, spacing: L17Metric.stack) {
-                HStack(spacing: L17Metric.tight) {
-                    L17Icon(name: "star.fill", color: CheinColor.warning)
-                        .frame(width: L17Metric.block - 3)
-                    L17Text(L17Copy("通关勋章", "Finish badge"), style: .body, weight: .bold)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                Button(action: { session.go("badges") }) {
-                    HStack(alignment: .center, spacing: L17Metric.stack) {
-                        L17PicIcon(symbol: "star.fill", picture: L17Pic.icon("3d/star"), style: .title2, color: CheinColor.warning)
-                            .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
-                            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                        VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
-                            L17Text(L17Copy("年轮收藏家", "Tree Ring Collector"), style: .footnote, weight: .semibold)
-                            L17Text(L17Copy("走完全部节点时点亮", "Lights up when you finish every stop"), style: .footnote, color: CheinColor.textSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
+            // The badge name is the sample theme's; live themes carry no badge.
+            if !liveMode {
+                VStack(alignment: .leading, spacing: L17Metric.stack) {
+                    HStack(spacing: L17Metric.tight) {
+                        L17Icon(name: "star.fill", color: CheinColor.warning)
+                            .frame(width: L17Metric.block - 3)
+                        L17Text(L17Copy("通关勋章", "Finish badge"), style: .body, weight: .bold)
                     }
-                    .padding(L17Metric.stack + 2)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    Button(action: { session.go("badges") }) {
+                        HStack(alignment: .center, spacing: L17Metric.stack) {
+                            L17PicIcon(symbol: "star.fill", picture: L17Pic.icon("3d/star"), style: .title2, color: CheinColor.warning)
+                                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
+                                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                            VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
+                                L17Text(L17Copy("年轮收藏家", "Tree Ring Collector"), style: .footnote, weight: .semibold)
+                                L17Text(L17Copy("走完全部节点时点亮", "Lights up when you finish every stop"), style: .footnote, color: CheinColor.textSecondary)
+                            }
+                            Spacer(minLength: 0)
+                            L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
+                        }
+                        .padding(L17Metric.stack + 2)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                    }
+                    .buttonStyle(L17PressStyle())
                 }
-                .buttonStyle(L17PressStyle())
             }
         }
         .padding(.horizontal, L17Metric.inset)
@@ -1400,15 +1416,19 @@ struct L17TopicTemplateDetail: View {
                 L17Text(L17Copy("采用条件", "Adoption criteria"), style: .body, weight: .bold)
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
+                    // Hosting time and edition are samples; the live theme detail carries neither.
                     let rows: [(CheinCopy, CheinCopy)] = [
-                        (L17Copy("地点", "Place"), L17Copy("需要到现场 · \(stops.count) 个地点", "On site · \(stops.count) places")),
-                        (L17Copy("运营资料", "Running it"), L17Copy("需预约 · 主持约 20 分钟", "Booking required · about 20 minutes to host")),
+                        (L17Copy("地点", "Place"), L17Copy("需要到现场 · \(stops.count) 个地点", "On site · \(stops.count) places"))
+                    ] + (liveMode ? [] : [
+                        (L17Copy("运营资料", "Running it"), L17Copy("需预约 · 主持约 20 分钟", "Booking required · about 20 minutes to host"))
+                    ]) + [
                         (L17Copy("验证", "Check"), L17Copy("待补充", "Still to add")),
                         (L17Copy("端侧", "Device"), L17Copy("待核实", "Still to confirm")),
                         (L17Copy("语言", "Language"), L17Copy("简体中文", "Simplified Chinese")),
-                        (L17Copy("许可", "License"), L17Copy("许可信息未提供", "License not provided")),
+                        (L17Copy("许可", "License"), L17Copy("许可信息未提供", "License not provided"))
+                    ] + (liveMode ? [] : [
                         (L17Copy("版本", "Version"), L17Copy("第 3 版", "Edition 3"))
-                    ]
+                    ])
                     ForEach(Array(rows.enumerated()), id: \.offset) { offset, row in
                         if offset > 0 { CheinColor.secondaryFill.frame(height: 0.5) }
                         kv(row.0, row.1)

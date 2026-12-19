@@ -36,6 +36,10 @@ private enum CheinLocalBackKey: EnvironmentKey {
     static let defaultValue: (@MainActor @Sendable () -> Void)? = nil
 }
 
+private enum CheinSetLangKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable (CheinLang) -> Void)? = nil
+}
+
 private enum CheinRootTabKey: EnvironmentKey {
     static let defaultValue: (@MainActor @Sendable (String, String?, CheinCopy?) -> Void)? = nil
 }
@@ -56,6 +60,12 @@ extension EnvironmentValues {
     public var cheinLang: CheinLang {
         get { self[CheinLangKey.self] }
         set { self[CheinLangKey.self] = newValue }
+    }
+
+    /// Persists an in-app language choice at the host root, so every lane (not just the page that asked) re-renders in it.
+    public var cheinSetLang: (@MainActor @Sendable (CheinLang) -> Void)? {
+        get { self[CheinSetLangKey.self] }
+        set { self[CheinSetLangKey.self] = newValue }
     }
 }
 

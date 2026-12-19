@@ -1704,24 +1704,20 @@ struct PublishActivityScreen: View {
     private var liveData: L18PublishData? { CheinData.resolve(L18PublishData.self) }
 
     private var catList: [CheinCopy] {
-        guard let liveCats else { return L18PAData.cats }
+        guard let liveCats else { return liveData != nil ? [] : L18PAData.cats }
         return liveCats.map { CheinCopy(zh: $0.name, en: $0.name) }
     }
 
     private var gameList: [L18PAData.Game] {
-        guard let liveGames else { return L18PAData.games }
-        let covers: [String] = L18PAData.games.map(\.cover)
-        var rows: [L18PAData.Game] = []
-        for (index, option) in liveGames.enumerated() {
-            let cover: String = covers.isEmpty ? L18PAData.fallbackCover : covers[index % covers.count]
-            rows.append(L18PAData.Game(id: String(option.id), title: CheinCopy(zh: option.name, en: option.name),
-                                       peopleZH: option.detail, peopleEN: option.detail, mins: 0, review: false, cover: cover))
+        guard let liveGames else { return liveData != nil ? [] : L18PAData.games }
+        return liveGames.map { option in
+            L18PAData.Game(id: String(option.id), title: CheinCopy(zh: option.name, en: option.name),
+                           peopleZH: option.detail, peopleEN: option.detail, mins: 0, review: false, cover: L18PAData.fallbackCover)
         }
-        return rows
     }
 
     private var peopleList: [L18PAData.Person] {
-        guard let livePeople else { return L18PAData.people }
+        guard let livePeople else { return liveData != nil ? [] : L18PAData.people }
         return livePeople.map { option in
             L18PAData.Person(id: String(option.id), name: CheinCopy(zh: option.name, en: option.name),
                              follow: CheinCopy(zh: option.detail, en: option.detail))

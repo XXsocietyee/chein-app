@@ -24,7 +24,8 @@ struct MarketMembershipScreen: View {
     init(state: String, showsBack: Bool) {
         self.state = state
         self.showsBack = showsBack
-        _live = State(initialValue: state)
+        // Live: loading until the first read lands, so no sample row renders first.
+        _live = State(initialValue: L12Live.data != nil && state == "normal" ? "loading" : state)
     }
 
     private var active: Bool { live == "active" }

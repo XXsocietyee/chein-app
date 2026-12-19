@@ -51,7 +51,7 @@ struct ComplaintPage: View {
     /// Refusal or pending text from a live submit, shown in the failed banner.
     @State private var liveFailure: CheinCopy?
     private var topics: [CheinCopy] {
-        guard let liveTopics else { return sampleTopics }
+        guard let liveTopics else { return L16Live.data != nil ? [] : sampleTopics }
         return liveTopics.map { item in L16LiveMap.same(item.name) }
     }
     private static let kindKeys: [String] = ["service", "fees", "safety", "advertising", "other"]

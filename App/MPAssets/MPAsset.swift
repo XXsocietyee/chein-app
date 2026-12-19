@@ -1062,7 +1062,7 @@ enum MPAsset {
 
     enum AvatarDefault {
         /// `images/d_profile.png`
-        static var dProfile: Image { Image("images_d_profile") }
+        static var dProfile: Image { Image(decorative: "images_d_profile") }
         /// `subpackageP3/images/memoji-1.png`
         static var memoji1: Image { Image("subpackagep3_images_memoji_1") }
         /// `subpackageP3/images/memoji-2.png`

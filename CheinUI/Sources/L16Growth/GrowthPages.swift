@@ -54,7 +54,7 @@ struct GrowthCenterPage: View {
 
     init(state: String) {
         self.state = state
-        _phase = State(initialValue: state)
+        _phase = State(initialValue: L16Live.data != nil && state == "normal" ? "loading" : state)
     }
 
     private var title: CheinCopy { CheinCopy(zh: "成长中心", en: "Growth") }
@@ -62,6 +62,7 @@ struct GrowthCenterPage: View {
     private var empty: Bool { phase == "empty" }
     private var featured: [L16Badge] {
         if let live { return live.badges.enumerated().map { L16LiveMap.badge($0.element, index: $0.offset) }.filter { !$0.locked } }
+        if L16Live.data != nil { return [] }
         return L16Library.badges[0].items.filter { !$0.locked }
     }
     private var levelName: CheinCopy { CheinCopy(zh: "Lv.\(level) 城市探索者", en: "Lv.\(level) City Explorer") }
@@ -609,10 +610,12 @@ struct LeaderboardPage: View {
     private var total: Bool { phase == "total" }
     private var rows: [L16BoardRow] {
         if let liveBoard { return L16LiveMap.boardRows(liveBoard) }
+        if L16Live.data != nil { return [] }
         return total ? L16Library.totalBoard : L16Library.weekBoard
     }
     private var me: (rank: Int, points: Int) {
         if let liveBoard { return (rank: liveBoard.myRank ?? 0, points: liveBoard.myPoints ?? 0) }
+        if L16Live.data != nil { return (rank: 0, points: 0) }
         return total ? L16Library.totalMe : L16Library.weekMe
     }
     private var unit: String {

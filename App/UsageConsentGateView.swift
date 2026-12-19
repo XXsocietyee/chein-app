@@ -72,12 +72,10 @@ struct UsageConsentGateView: View {
             NavigationStack {
                 SettingsLegalDocumentView(type: sheet.type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
+                        ToolbarItem(placement: .topBarTrailing) {
                             Button { document = nil } label: {
-                                Image(systemName: "xmark").font(.footnote.weight(.bold))
-                                    .frame(width: CYDS.Size.touch, height: CYDS.Size.touch).contentShape(Circle())
+                                Image(systemName: "xmark").accessibilityLabel(Text("action.close"))
                             }
-                            .accessibilityLabel(Text("action.close"))
                             .accessibilityIdentifier("usageConsent.legal.close")
                         }
                     }
@@ -170,7 +168,7 @@ struct UsageConsentGateView: View {
 
     private var privacyLink: some View {
         Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: {
-            Text(verbatim: locale.pick("《隐私政策》", "Privacy Policy"))
+            Text(verbatim: locale.pick("《隐私保护指引》", "Privacy Policy"))
                 .cyText(.caption)
         }
         .buttonStyle(.plain)

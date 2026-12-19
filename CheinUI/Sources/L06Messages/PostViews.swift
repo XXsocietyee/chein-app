@@ -1022,6 +1022,11 @@ struct PostDetailView: View {
             Task { @MainActor in await loadLive(id) }
             return
         }
+        // Live: a catalog id (or no id) names a sample post, never a real one.
+        if L06Live.data != nil, !postID.hasPrefix("np") {
+            phase = "gone"
+            return
+        }
         if posts?.removed.contains(postID) == true ||
             (postID.hasPrefix("np") && (phase == "signed-out" || posts?.post(id: postID) == nil)) {
             phase = "gone"
@@ -1687,7 +1692,8 @@ struct PostComposeView: View {
             L06Label(title, style: .subhead, weight: .semibold, alignment: .center)
                 .frame(maxWidth: .infinity)
             HStack(spacing: 0) {
-                if !editing {
+                // Live publishes body and audience only: no sample drafts, schedule, place, event or club.
+                if !editing && !live {
                     L06IconButton(systemName: "doc.text", label: CheinCopy(zh: "草稿箱", en: "Drafts")) { openSheet(.drafts) }
                     L06IconButton(systemName: "ellipsis.circle", label: CheinCopy(zh: "更多", en: "More")) { moreMenu() }
                 }
@@ -1866,7 +1872,9 @@ struct PostComposeView: View {
             tool("face.smiling", CheinCopy(zh: "贴纸", en: "Stickers")) { addPic() }
             tool("square.grid.2x2", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
             tool("music.note", CheinCopy(zh: "音乐", en: "Music")) { session.toast("添加音乐", "Add music", haptic: .selection) }
-            tool("ellipsis.circle", CheinCopy(zh: "更多", en: "More")) { placeMenu() }
+            if !live {
+                tool("ellipsis.circle", CheinCopy(zh: "更多", en: "More")) { placeMenu() }
+            }
             Spacer(minLength: 0)
         }
         .padding(.leading, -CheinRadius.xs)

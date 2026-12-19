@@ -578,7 +578,8 @@ struct L17IncomeDetail: View {
                 .l17EarnShimmer()
                 .padding(.top, L17Metric.stack)
         } else if filter == 3 {
-            if state == "empty" {
+            // Host revenue share has no live read; `profit` is a sample.
+            if state == "empty" || provider != nil {
                 L17EmptyState(symbol: "tray", title: L17Copy("还没有合作结算", "No partner settlements yet"))
             } else {
                 profit
@@ -714,7 +715,8 @@ struct L17IncomeDetail: View {
 
     @ViewBuilder
     private var commission: some View {
-        if state == "empty" {
+        // Commissions have no live read; the cards below are samples.
+        if state == "empty" || provider != nil {
             L17EmptyState(symbol: "tray", title: L17Copy("还没有分佣", "No commissions yet"))
         } else {
             VStack(spacing: L17Metric.stack) {

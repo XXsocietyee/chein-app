@@ -96,10 +96,9 @@ import SwiftUI
                                 showsDiscardModal = true
                             }
                         } label: {
-                            Image(systemName: "xmark").font(.footnote.weight(.bold))
-                                .frame(width: CYDS.Size.touch, height: CYDS.Size.touch).contentShape(Circle())
+                            Image(systemName: "xmark").accessibilityLabel(Text("door.close"))
                         }
-                        .accessibilityLabel(Text("door.close"))
+                        .accessibilityIdentifier("nativeEntry.close")
                         // The page below may set a light domain tint (merchant, topic editor); the label then drew white on
                         // the light glass pill and vanished (combined-r5 verify: 核销记录, 发布活动 links).
                         .tint(.primary)

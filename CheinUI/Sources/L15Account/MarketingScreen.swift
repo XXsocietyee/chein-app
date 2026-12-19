@@ -24,6 +24,7 @@ struct MarketingScreen: View {
                 return (id: row.id, name: C(row.name, row.name), mark: mark)
             }
         }
+        if L15SettingsSource.data != nil { return [] }
         return [
             ("m0", C("外滩老码头咖啡", "Bund Old Dock Coffee"), "咖"),
             ("m1", C("寻味弄堂小馆", "Taste Seeker Alley Diner"), "寻"),

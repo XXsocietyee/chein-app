@@ -142,8 +142,11 @@ struct L13OrderDetailView: View {
                 }
                 refundBlock
                 teamBlock
-                section(L13Copy.orderProgress) {
-                    L13Timeline(steps: timeline)
+                // The timeline's step times are samples; the order read has no event log.
+                if session.data == nil {
+                    section(L13Copy.orderProgress) {
+                        L13Timeline(steps: timeline)
+                    }
                 }
                 consentBlock
                 if paid {
@@ -272,10 +275,17 @@ struct L13OrderDetailView: View {
                 : status == .manualRefund ? (L13Copy.supportChecking, .mute) : (L13Copy.platformReview, .warn)
             section(status == .manualRefund ? L13Copy.afterSales : L13Copy.refundProgress) {
                 kv(L13Copy.progress, stage.0.text(lang), valueColor: L13ToneColor.ink(stage.1))
-                kv(L13Copy.appliedAt, (status == .manualRefund ? L13Copy.nov29 : L13Copy.dec11_0920).text(lang))
-                kv(L13Copy.reason, (order.reason ?? L13Copy.sessionCancel).text(lang))
+                // Live: the order read has no refund request time or return channel.
+                if session.data == nil {
+                    kv(L13Copy.appliedAt, (status == .manualRefund ? L13Copy.nov29 : L13Copy.dec11_0920).text(lang))
+                    kv(L13Copy.reason, (order.reason ?? L13Copy.sessionCancel).text(lang))
+                } else if let reason = order.reason {
+                    kv(L13Copy.reason, reason.text(lang))
+                }
                 kv(L13Copy.amount, L13Copy.cashAndPoints(L13Money.exact(order.wechat), order.points).text(lang))
-                kv(L13Copy.returnMethod, L13Copy.backToWeChat.text(lang))
+                if session.data == nil {
+                    kv(L13Copy.returnMethod, L13Copy.backToWeChat.text(lang))
+                }
             }
         }
     }
@@ -502,7 +512,9 @@ struct L13OrderDetailView: View {
                     }
                 }
                 .padding(CheinSpace.side)
-                kv(L13Copy.nextSession, L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) { session.go("activity-detail", params: ["id": "a1"]) }
+                if session.data == nil {
+                    kv(L13Copy.nextSession, L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) { session.go("activity-detail", params: ["id": "a1"]) }
+                }
             }
         }
     }
@@ -521,7 +533,7 @@ struct L13OrderDetailView: View {
     private var policyCopy: CheinCopy {
         if status == .nonRefundable { return L13Copy.pastDeadline }
         if order.free { return L13Copy.freeSupport }
-        return L13Copy.refundPolicy
+        return session.data == nil ? L13Copy.refundPolicy : L13Copy.refundPolicyLive
     }
 
     @ViewBuilder
@@ -570,10 +582,15 @@ struct L13OrderDetailView: View {
             bar {
                 L13Pill(title: L13Copy.viewTickets.text(lang), symbol: "ticket") { session.go("ticket-wallet") }
             }
-        } else if session.data == nil, status == .refunding || status == .refunded || status == .cancelled {
-            // A live order names no activity or session end, so 再次报名 could only open a sample (or an ended) session.
+        } else if offersSignUpAgain {
             bar { CheinButton(L13Copy.signUpAgain.text(lang), kind: .secondary) { session.go("activity-detail", params: ["id": "a1"]) } }
         }
+    }
+
+    /// Prototype only: a live order carries neither its activity id nor whether the session is still open,
+    /// so 再次报名 could only reopen the sample activity or a session that already ended.
+    private var offersSignUpAgain: Bool {
+        session.data == nil && (status == .refunding || status == .refunded || status == .cancelled)
     }
 
     private var hasFooter: Bool {
@@ -582,6 +599,8 @@ struct L13OrderDetailView: View {
             session.data == nil
         case .completed, .notStarted, .inProgress:
             true
+        case .refunding, .refunded, .cancelled:
+            offersSignUpAgain
         default:
             false
         }

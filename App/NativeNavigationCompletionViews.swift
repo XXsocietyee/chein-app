@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Only shown inside the native entry sheet, whose toolbar × is the one close control.
 @MainActor struct NativeRouteErrorView: View {
     let failure: NativeRouteFailure
     let goHome: () -> Void

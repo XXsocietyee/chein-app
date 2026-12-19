@@ -329,6 +329,7 @@ struct ClubDetailPage: View {
                 L08MotionCover(
                     items: sheetPile,
                     menu: { $0.isMenu },
+                    fits: { $0.fitsContent },
                     requestClose: sheetClose,
                     requestPop: sheetPop,
                     pop: { closeAll in
@@ -653,7 +654,7 @@ struct ClubDetailPage: View {
                 L08Text(
                     copy: CheinCopy(
                         zh: "\(club.type.zh) · \(memberCount) 名成员",
-                        en: "\(club.type.en) · \(memberCount) members"
+                        en: "\(club.type.en) · \(memberCount) \(memberCount == 1 ? "member" : "members")"
                     ),
                     style: .footnote,
                     color: CheinColor.textSecondary
@@ -2366,8 +2367,8 @@ struct ClubDetailPage: View {
                 case .eventMenu(let id): eventMenuSheet(id)
                 case .createTheme: createThemeSheet
                 case .repost(let id): repostSheet(id)
-                case .holdPost(let id): L08DtMenuList(title: nil, items: postHoldItems(id), close: { sheet = nil })
-                case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil })
+                case .holdPost(let id): L08DtMenuList(title: nil, items: postHoldItems(id), close: { sheet = nil }, cancels: false)
+                case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil }, cancels: false)
                 case .photoMore: photoMoreMenu
                 case .directorPick:
                     L08DirectorPick { activityID, next in
@@ -2692,7 +2693,9 @@ struct ClubDetailPage: View {
             roleState = next
             tab = L08Role(state: next).defaultTab
         }
-        session.say(CheinCopy(zh: "已退出俱乐部", en: "Left the club"))
+        session.say(review
+            ? CheinCopy(zh: "已退出俱乐部，重新申请即可回来", en: "Left the club. Apply again to come back")
+            : CheinCopy(zh: "已退出俱乐部，点「加入」即可回来", en: "Left the club. Tap Join to come back"))
     }
 
     /// zz-club3 ⋯ next to share: 进入频道 / 生成俱乐部海报 / 举报 / 退出俱乐部 (destructive).
@@ -2700,6 +2703,7 @@ struct ClubDetailPage: View {
         L08DtMenuList(
             title: club.name,
             items: [
+                L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() },
                 L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { go("channel", params: ["from": "club", "sel": L08DtLane.channel(for: club.id)]) },
                 L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
                     posterStyle = 0
@@ -2711,9 +2715,7 @@ struct ClubDetailPage: View {
                     } else {
                         go("report", params: ["kind": "club", "id": club.id])
                     }
-                },
-                L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() },
-                L08DtMenuItem(title: L08Strings.cancel) {}
+                }
             ],
             close: { sheet = nil }
         )
@@ -3076,12 +3078,6 @@ struct ClubDetailPage: View {
                         L08Text(copy: CheinCopy(zh: "扫码加入俱乐部", en: "Scan to join the club"), style: .caption, color: ink)
                         L08Text(copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer invites you · ¥10 off a new user's first order"), style: .caption, color: ink)
                     }
-                    Text("印")
-                        .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.sealInk, in: Circle())
-                        .cheinHaptic(.heavy, trigger: sealTaps)
                 }
             } else {
                 L08Text(copy: CheinCopy(zh: "在城瘾搜索「\(club.name.zh)」加入俱乐部", en: "Search “\(club.name.en)” in Chein to join the club"), style: .caption, color: ink)
@@ -3630,6 +3626,8 @@ fileprivate struct L08DtMenuList: View {
     let title: CheinCopy?
     let items: [L08DtMenuItem]
     let close: () -> Void
+    /// Rule B action sheets end in a grey 取消 row; long-press lift menus do not.
+    var cancels = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -3640,6 +3638,16 @@ fileprivate struct L08DtMenuList: View {
             }
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 L08DtMenuButton(item: item, index: index, close: close)
+            }
+            if cancels {
+                Divider().padding(.horizontal, CheinSpace.side)
+                Button(action: close) {
+                    L08Text(copy: L08Strings.cancel, style: .body, weight: .semibold, color: CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L08PressStyle())
+                .accessibilityIdentifier("club.menu.cancel")
             }
         }
     }

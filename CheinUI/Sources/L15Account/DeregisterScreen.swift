@@ -336,7 +336,7 @@ struct DeregisterScreen: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: AccountMetrics.tight)
-                Text(liveExecuteAfter ?? (ended ? "2026-12-11 00:00" : "2026-12-18 03:00"))
+                Text(liveExecuteAfter ?? (L15SettingsSource.data != nil ? "—" : ended ? "2026-12-11 00:00" : "2026-12-18 03:00"))
                     .font(.chein(.subhead, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
@@ -478,7 +478,7 @@ struct DeregisterScreen: View {
                             rechecking = true
                         })
                     }
-                } else {
+                } else if L15SettingsSource.data == nil {
                 blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
                 blockedRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: openTickets)
                 blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
@@ -567,9 +567,20 @@ struct DeregisterScreen: View {
             // Live has no read for these conditions (the server checks them on submit): unticked rows to verify.
             let mark = L15SettingsSource.data == nil ? "checkmark" : "circle"
             AccountGroup(rise: 1) {
-                AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: mark, action: { hub.go(CheinLink.to("withdraw-history")) })
-                AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: mark, action: { hub.go(CheinLink.to("order-list")) })
-                AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: mark, action: { hub.go(CheinLink.to("my-teams")) })
+                if L15SettingsSource.data != nil {
+                    // The live status returns only "no blockers", not which conditions were checked.
+                    AccountRow(
+                        title: C("暂未发现阻止注销的事项", "Nothing is blocking deletion right now"),
+                        subtitle: C("提交前会再次核验", "Checked again before you submit"),
+                        systemImage: "checkmark",
+                        showsChevron: false,
+                        action: {}
+                    )
+                } else {
+                    AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go(CheinLink.to("withdraw-history")) })
+                    AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go(CheinLink.to("order-list")) })
+                    AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go(CheinLink.to("my-teams")) })
+                }
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
             Button {

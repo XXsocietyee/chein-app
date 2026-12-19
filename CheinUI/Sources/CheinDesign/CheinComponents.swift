@@ -108,6 +108,9 @@ public struct CheinBackButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
         .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
         .accessibilityIdentifier("nav.back")
         .cheinHaptic(.selection, trigger: taps)
