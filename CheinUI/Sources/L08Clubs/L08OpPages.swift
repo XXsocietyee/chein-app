@@ -1909,7 +1909,7 @@ struct ClubAIPlanPage: View {
         _count = State(initialValue: live == nil ? "15" : "")
     }
 
-    private var shownPlans: [L08OpPlan] { livePlans ?? plans }
+    private var shownPlans: [L08OpPlan] { livePlans ?? (live == nil ? plans : []) }
 
     private var ideaReady: Bool { !idea.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
