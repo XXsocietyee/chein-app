@@ -10,14 +10,7 @@
   const top = (label) => `<div class="bps-top"><span>${BP.seal('城', 'base', 24)}</span><span class="sp">${esc(label)}</span><button class="glass-btn" data-back aria-label="关闭">${I('xmark', 16)}</button></div>`;
   const shareBtn = (title, sub, art) => `<button class="btn secondary"${at({ 'bp-share-cfg': { title, sub, art: art || '' } })}>${I('share', 18)}分享这一页</button>`;
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-bp-share-cfg]'); if (!b) return; e.stopPropagation(); BP.openShare(JSON.parse(b.dataset.bpShareCfg)); }, true);
-  const ratioSeg = (cur) => `<div class="bp-sh-seg" role="radiogroup" aria-label="图片比例">${[['916', '9:16'], ['34', '3:4']].map(([k, t]) => `<button role="radio" aria-checked="${cur === k}" class="${cur === k ? 'on' : ''}" data-bpr-ratio="${k}">${t}</button>`).join('')}</div>`;
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-bpr-ratio]'); if (!b) return;
-    const box = b.closest('.bps-slide'); if (!box) return;
-    box.querySelectorAll('[data-bpr-ratio]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
-    const c = box.querySelector('.bpr-final'); if (c) { c.classList.remove('r34', 'r916'); c.classList.add('r' + b.dataset.bprRatio); }
-    BP.share.ratio = b.dataset.bprRatio;
-  });
+  // 12-19 owner review round 2: the 9:16 / 3:4 story export on the last page was removed (no recap video / story export).
 
   /* ======================= game-recap (E · story cover) ======================= */
   const GR = ['normal', 'stations', 'stamps', 'photos', 'numbers', 'persona'];
@@ -34,8 +27,7 @@
         `<div class="bps-slide" style="background:#14161C"><div class="in" style="--d:0"><div class="bps-k">照片</div><div class="bps-h">你拍下的 4 个瞬间</div></div><div class="bpr-col">${BP.photos.slice(0, 4).map((src, i) => `<img class="in" style="--d:${i + 1}" src="${src}" alt="">`).join('')}</div></div>`,
         `<div class="bps-slide" style="background:#101A33"><div class="in" style="--d:0"><div class="bps-k">数据</div></div><div class="in" style="--d:1"><div class="bps-big">3.2<small>公里</small></div><div class="bps-sub">用了 1 小时 14 分，比同路线平均快 9 分钟</div></div><div class="in bpr-fog" style="--d:2"><b>+0.8%</b><span>上海的迷雾又散开了一点 · 现在 12.4%</span></div></div>`,
         `<div class="bps-slide" style="background:linear-gradient(160deg,#3A1418,#0A0A0B 70%)"><div class="in" style="--d:0"><div class="bps-k">你的城市人格</div><div class="bps-h">弄堂考古家</div><div class="bps-sub">6 站里有 4 站你绕了小路，总在门牌和老招牌前停下。</div></div>
-          <div class="in bpr-cardwrap" style="--d:1"><div class="bpr-final r916"><img src="assets/gameplay/map-9914601-light.jpg" alt=""><div class="bpr-final-tx"><small>城瘾 · 本局回顾</small><b>外滩夜行计划</b><span>弄堂考古家 · 3.2 公里 · 3 枚印章</span>${BP.shenTu()}</div></div></div>
-          <div class="bps-acts in" style="--d:2">${ratioSeg('916')}<div class="row2"><button class="btn secondary"${at({ toast: '已保存到相册' })}>保存图片</button><button class="btn primary"${at({ 'bp-share-cfg': { title: '外滩夜行计划', sub: '城瘾 · 本局回顾' } })}>分享</button></div><button class="btn line" data-bpr-again>再看一遍</button></div></div>`,
+          <div class="bps-acts in" style="--d:1"><button class="btn primary" data-back>回到本局结果</button><button class="btn line" data-bpr-again>再看一遍</button></div></div>`,
       ];
       return `<div class="bps" tabindex="0" aria-label="本局回顾，点右侧下一页，点左侧上一页，按住暂停">${BP.storyBars(slides.length)}${top('本局回顾')}${slides.join('')}</div>`;
     },

@@ -156,21 +156,7 @@
   }
 
   P.sheets = P.sheets || {};
-  // iOS share sheet; targets follow the region. Same sheet for the 9:16 clip and the 3:4 card.
-  const APPS = {
-    cn: [['微信', '#07C160', '微'], ['小红书', '#FF2442', '红'], ['抖音', '#111', '抖'], ['MSG', '#34C759', I('bubble', 26)], ['邮件', '#0A84FF', '@']],
-    us: [['MSG', '#34C759', I('bubble', 26)], ['Instagram', 'linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)', 'IG'], ['TikTok', '#111', 'TT'], ['WhatsApp', '#25D366', 'W'], ['邮件', '#0A84FF', '@']],
-  };
-  P.sheets['sc-share'] = () => {
-    const card = P._scShareKind === 'card';
-    const apps = APPS[region()];
-    const it = item(P._scShareItem || 'c1');
-    return `<h4>分享</h4><div class="sc-sh">
-      <div class="sc-sh-hd"><span class="th${card ? ' c34' : ''}" style="background:#1d1a17">${sticker(it.art, 34)}</span><div><b>${esc(it.name)} · ${esc(it.shop)}</b><span>${card ? '图片 · 3:4' : '视频 · 9:16 · 8 秒'}</span></div></div>
-      <div class="sc-apps">${apps.map(([n0, bg, g]) => { const n = n0 === 'MSG' ? L('信息', 'Messages') : n0; return `<button${at({ toast: n0 === 'MSG' ? L('已打开信息', 'Opened Messages') : '已打开' + n })}><span class="ai" style="background:${bg}" translate="no">${g}</span><span translate="${n0 === 'MSG' ? 'no' : 'yes'}">${esc(n)}</span></button>`; }).join('')}</div>
-      <div class="sc-acts"><button${at({ toast: card ? '已存储图像' : '已存储视频'  })}>${card ? '存储图像' : '存储视频'}${I('down', 18)}</button><button${at({ toast: '已存到「文件」'  })}>存储到「文件」${I('tray', 18)}</button><button${at({ toast: '已拷贝'  })}>拷贝</button></div>
-    </div>`;
-  };
+  /* 12-19 owner review: the 9:16 reveal clip (sc-clip) and its share sheet (sc-share) were removed. */
   // C · location history consent, before the first collect (its own consent, can be deleted)
   P.sheets['sc-consent'] = () => {
     const cn = region() === 'cn';

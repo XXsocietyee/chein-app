@@ -14,7 +14,6 @@ are not in the repo. Inside the app, everything that already exists in the mini-
 | `club-calendar` (subscribe to club calendar, upcoming list) | **Luma calendars** (lu.ma calendar pages) + **Apple Invites** | Club calendar header with a single **Subscribe** pill; upcoming events as date-tile rows (month/day tile left, title + time + place, RSVP state right). Subscribe sheet offers "Add to Apple Calendar (subscribe)" and "Follow in app" — Luma's two ways to subscribe. |
 | `meetup-checkin` (check-in at the meetup + leader medal) | **Pokémon GO Campfire check-in** (gonintendo.com/contents/42035) | Check in at a community meetup → you get an event-only reward and an **in-game medal you level up by attending more meetups**. Copied: check-in is location-based at the meetup, the reward is a stamp ("attended in person"), medal with levels (bronze → silver → gold → platinum by meetups attended / hosted). |
 | | **Strava / Apple Fitness award sheet** pattern (already used by the prototype's medal sheets) | Result as a full-screen cover with the stamp, then "Done". |
-| `station-legend` + Local Legend row on `poi-detail` | **Strava Local Legend** (support.strava.com 15401751) | Rule copied exactly: **most visits in a rolling 90 days, regardless of speed**; visits older than 90 days drop out; only public check-ins count; **opt-out** ("Leave Local Legends") in … and in privacy settings; a station created recently shows "fewer than 90 days of data". Segment page → a "Local Legend" section naming the leader; tap → your efforts vs the legend ("you: 4 · legend: 9"), with a 90-day bar chart. Laurel badge next to the name. |
 | `pickup-teams` (find teammates on a game) | **Pokémon GO Party Play** (pokemongohub.net party-play guide) | Host creates → gets a **code / QR to share with nearby players**; others **Join → scan QR or enter code**; host starts; party has a size cap (we use ≤ 4, the backend default) and **ends on its own** (Party Play ~1 h; ours dissolves when the game ends). Activity summary at the end. |
 | | Existing `team-detail` / `team-join` (mini-program `pages/team/*`) | Seat circles with dashed open seats, 队长 badge, 公开招募 / 仅邀请, join / leave copy, "退队不会同步退票". |
 
@@ -26,12 +25,11 @@ are not in the repo. Inside the app, everything that already exists in the mini-
 | Add to calendar | ≤ 6 choices about an action just started | B action sheet |
 | Invite friends | iOS share sheet with 3:4 and 9:16 exports | D tall (share card + targets) |
 | Subscribe calendar | two options + one-line explanation | C medium |
-| Location permission for check-in / legend | system permission | A alert (system) |
+| Location permission for check-in | system permission | A alert (system) |
 | Check-in result + stamp | immersive result | E cover |
 | Leave team / pay for a paid meetup | destructive confirm | A alert |
 | Create pick-up team | short form (size stepper + one toggle) | C medium |
 | Join by code | one-line input | C medium |
-| Local Legend explainer + opt-out | short info | C medium; opt-out confirm A |
 
 ## Regions (`?region=cn|us`)
 

@@ -25,7 +25,7 @@
     'stamp-earn': { bet: 'passport', why: '定位 + 扫站牌码盖章（免费），到店解锁彩色版；扩展城市印章盖章流程', ext: 'city-stamp（/subpackageRoam/citystamp）', entry: 'stamp-set' },
     'set-reward': { bet: 'passport', why: '集齐奖励：编号徽章 / 明信片、取件码；仅 App', ext: '仅 App', entry: 'stamp-set' },
     // bet 4 · recaps
-    'game-recap': { bet: 'recaps', why: '本局故事式回顾，可导出 9:16 / 3:4；扩展本局结算页，App 新增', ext: 'play-recap', entry: 'play-recap「看故事回顾」；月度回顾' },
+    'game-recap': { bet: 'recaps', why: '本局故事式回顾（12-19 去掉 9:16 / 3:4 导出）；扩展本局结算页，App 新增', ext: 'play-recap', entry: 'play-recap「看故事回顾」；月度回顾' },
     'crew-diary': { bet: 'recaps', why: '俱乐部 / 好友小队的本周城市日记（足迹单独同意）；仅 App', ext: '仅 App', entry: 'tools-monthly-recap「更多回顾」' },
     // bet 2 · scan-to-collectible
     'sc-merchant-home': { bet: 'collectible', why: '商家首页新增「招牌收藏品」一行（邀请 / 审核 / 上线 / 暂停）；扩展小程序商家首页', ext: '/pages/merchant/index（原型无此页）', entry: '发布 · 商家身份（template?state=merchant）' },
@@ -33,12 +33,10 @@
     'sc-find': { bet: 'collectible', why: '到店在 AR 里找到并收下收藏品；仅 App', ext: '仅 App', entry: 'sc-collection / sc-item' },
     'sc-collection': { bet: 'collectible', why: '我的城市收藏：贴纸格子、未找到剪影、按区筛选；仅 App（放 收藏册 还是 我的 待定）', ext: '仅 App（相邻 collection-book）', entry: '收集册（collection-book）顶部一行' },
     'sc-item': { bet: 'collectible', why: '收藏品详情：店铺、地址、第几位收藏者、可删除找到记录；仅 App', ext: '仅 App', entry: 'sc-collection' },
-    'sc-clip': { bet: 'collectible', why: '收下后的 9:16 回顾片和 3:4 卡片，系统分享；仅 App', ext: '仅 App', entry: 'sc-find 收下后' },
     // bet 3 · club loop
     'club-event': { bet: 'clubs', why: '分享链接打开的一屏活动邀请页（对方可能不是成员）：我去 / 打开俱乐部；仅 App，成员看活动仍用主题详情', ext: '不替换（成员用 topic-detail 新增块）', entry: 'club-detail → 分享出去的邀请页' },
     'club-calendar': { bet: 'clubs', why: '订阅俱乐部日历（webcal），即将开始 / 往期，点一场进主题详情成员视图；仅 App', ext: '仅 App', entry: 'club-detail → 俱乐部日历；topic-detail 新增块' },
     'meetup-checkin': { bet: 'clubs', why: '集合点 200 米内签到 →「亲临现场」章和奖牌；扩展小程序俱乐部签到', ext: '小程序 club/checkin-detail', entry: 'topic-detail 新增块（club-session）' },
-    'station-legend': { bet: 'clubs', why: '常客（近 90 天到访最多）榜单和可选商家福利；扩展站点详情（新增一行）', ext: 'poi-detail', entry: 'poi-detail 常客一行' },
     'pickup-teams': { bet: 'clubs', why: '本场公开队伍 2–4 人（后端上限 4），实名后加入陌生人队伍；组队本身仍用原页面', ext: 'team-detail / team-join（不替换）', entry: 'topic-detail 新增块（club-session）' },
     // AR + 3D import
     'station-reveal': { bet: 'ar', why: '显形站 AR 设置 + 导入 3D 模型（GLB / USDZ）；扩展小程序 publish/temp 扫码 · 显形', ext: 'template-editor（/pages/publish/temp）', entry: 'template-editor → 参与方式下方' },

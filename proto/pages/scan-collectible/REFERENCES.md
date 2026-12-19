@@ -45,7 +45,7 @@ not committed). Mini-program sources are read-only (`~/chengyin-promo/chengyinhu
 | `sc-collection` | CapWords day grid (stickers + black blob for the unknown one) | A free-flowing sticker grid with a name under each one. Items not yet found are **solid black silhouettes** of the same shape, labelled ？？？. District filter chips sit on top (iOS chips), with a count in the header. |
 | `sc-item` | IKEA product page ("View in 3D" / "View in room" pills under the object) + CapWords sticker | Sticker / model on top with two pills (在 AR 里看看 · 转一转). Below it: name, one story line, a rarity chip, then grouped rows for 在哪找到的 (the real shop, its address and district), 商家, and 哪天找到的. |
 
-### Reveal clip
+### Reveal clip (removed 12-19 — owner review round 2: no recap video, no 9:16 export)
 
 | Page / state | Follows | What is copied |
 | --- | --- | --- |

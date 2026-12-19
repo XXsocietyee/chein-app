@@ -1,6 +1,6 @@
 /* Bets 1 + 4 (owner 12-18): fair stamp passport with seasonal sets, and recaps (per game, weekly crew diary,
    year in review). References per page: pages/bets-passport/REFERENCES.md. Shared here: data, the ink seal
-   (onb-stamp look), region switch (?region=cn|us), the share sheet (9:16 / 3:4 export, system share targets per
+   (onb-stamp look), region switch (?region=cn|us), the share sheet (one plain 3:4 image — the 9:16 story export was removed 12-19 — system share targets per
    region), the location-history consent sheet, and the story engine (Spotify Wrapped stories). */
 (function (P) {
   'use strict';
@@ -105,18 +105,11 @@
     const s = BP.share; const apps = APPS[BP.region()];
     return { medium: true, html: `<h4>分享图片</h4>
       <div class="bp-sh-prev" data-bp-prev>${BP.card(s.ratio, s.title, s.sub, s.art)}</div>
-      <div class="bp-sh-seg" role="radiogroup" aria-label="图片比例">${[['916', '9:16 · 快拍'], ['34', '3:4 · 帖子']].map(([k, t]) => `<button role="radio" aria-checked="${s.ratio === k}" class="${s.ratio === k ? 'on' : ''}" data-bp-ratio="${k}">${t}</button>`).join('')}</div>
       <div class="bp-sh-apps">${apps.map(([zh, en, c, ic]) => { const n = P.lang() === 'en' ? en : zh; return `<button aria-label="${esc(n)}"${at({ toast: zh === '更多' ? '已打开系统分享' : (P.lang() === 'en' ? 'Opened ' : '已打开') + n })}><span style="background:${c}">${P.icon(ic, 22)}</span><small translate="no">${esc(n)}</small></button>`; }).join('')}</div>
       <div class="group bp-sh-acts"><div role="button" class="cell"${at({ toast: '已保存到相册' })}><div class="tx"><b>存储图像</b></div>${P.icon('down', 18)}</div><div role="button" class="cell"${at({ toast: '已复制链接' })}><div class="tx"><b>拷贝链接</b></div>${P.icon('share', 18)}</div></div>
       <p class="bp-sh-note">图片不显示起点和终点附近 150 米。</p>` };
   };
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-bp-ratio]'); if (!b) return;
-    BP.share.ratio = b.dataset.bpRatio;
-    const sh = b.closest('.sheet'); if (!sh) return;
-    sh.querySelectorAll('[data-bp-ratio]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); });
-    const card = sh.querySelector('[data-bp-prev] .bp-card'); if (card) { card.classList.remove('r34', 'r916'); card.classList.add('r' + BP.share.ratio); }
-  });
+  // 12-19 owner review round 2: no 9:16 / story export — the share sheet carries one plain 3:4 image.
 
   /* ---------------- location history consent (C) ---------------- */
   BP.consentOn = true;

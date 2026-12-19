@@ -140,7 +140,7 @@
           <div class="bp-det-sec"><div class="bp-det-row">${I('sparkle', 18)}<div><b>线索</b><span>${esc(h.hint)}</span></div></div>
           <div class="bp-det-row">${I('gift', 18)}<div><b>找到它会怎样</b><span>集齐 12 枚后，奖励从白卡升级为金卡。隐藏款也是免费的。</span></div></div></div>`}
         ${related(-1)}
-        </div>${found ? `<div class="dock-legal"><button class="btn primary"${at({ sheet: 'bp-share' })}>分享 3:4 卡片</button></div>` : `<div class="dock-legal"><button class="btn primary" data-close>知道了</button></div>`}` };
+        </div>${found ? `<div class="dock-legal"><button class="btn primary"${at({ sheet: 'bp-share' })}>分享图片</button></div>` : `<div class="dock-legal"><button class="btn primary" data-close>知道了</button></div>`}` };
     }
     const s = S.stamps[pick] || S.stamps[0];
     const got = !!s.got || complete;
@@ -159,7 +159,7 @@
       ${art}${when}
       <div class="bp-det-sec"><div class="bp-sh">商家彩色版</div>${merchant}<p class="bp-p dim">彩色版只是纪念，不计入集齐。基础印章永远免费。</p></div>
       ${related(pick)}
-    </div>${got ? `<div class="dock-legal"><button class="btn primary"${at({ sheet: 'bp-share' })}>分享 3:4 卡片</button><button class="btn line"${at({ toast: '已在地图上标出' + s.at })}>在地图上看</button></div>`
+    </div>${got ? `<div class="dock-legal"><button class="btn primary"${at({ sheet: 'bp-share' })}>分享图片</button><button class="btn line"${at({ toast: '已在地图上标出' + s.at })}>在地图上看</button></div>`
       : `<div class="dock-legal"><button class="btn primary"${at({ push: 'stamp-earn', pstate: 'locating' })}>去${esc(s.at)}</button></div>`}` };
   }
 

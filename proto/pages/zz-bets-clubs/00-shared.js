@@ -1,5 +1,5 @@
 /* Bet 3 (owner 12-18): club loop (bet 5 creator pages removed 12-19). Shared helpers for this lane: region switch
-   (?region=cn|us, also a box in the review panel), the iOS share sheet with 3:4 / 9:16 exports, add-to-calendar,
+   (?region=cn|us, also a box in the review panel), the iOS share sheet with a 3:4 image (9:16 removed 12-19), add-to-calendar,
    a drawn map, faces. References per page: pages/zz-bets-clubs/REFERENCES.md. */
 (function (P) {
   'use strict';
@@ -61,7 +61,7 @@
   X.PEOPLE = ['阿柚', '老周', '小满', 'Kiki', '夜猫子', '林夏', 'Momo', '周一一', '小鹿', '阿哲', 'Leo', '豆豆'];
   X.faces = (n, more, size) => `<span class="bc-faces" style="--s:${size || 30}px">${X.AV.slice(0, Math.min(n, 6)).map((a) => `<img src="${a}" alt="">`).join('')}${more ? `<span class="more">+${more}</span>` : ''}</span>`;
 
-  /* ---------- share (iOS share sheet, 3:4 and 9:16 exports, no reward for sharing) ---------- */
+  /* ---------- share (iOS share sheet, one 3:4 image — the 9:16 export was removed 12-19 — no reward for sharing) ---------- */
   let shareCtx = { title: '外滩夜行 · 周五夜游', sub: '外滩夜行俱乐部 · 12月20日 19:30', img: 'assets/fe-night.jpg' };
   X.share = (o) => at({ bcshare: o });
   document.addEventListener('click', (e) => {
@@ -76,12 +76,11 @@
   P.sheets = P.sheets || {};
   P.sheets['bc-share'] = () => {
     const c = shareCtx;
-    const card = (r) => `<div class="bc-sc r${r}"><div class="im" style="background-image:url(${c.img})"></div><div class="tx"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span><small>城瘾 · ${r === 34 ? '3:4' : '9:16'}</small></div><span class="qr">${I('qr', 30)}</span></div>`;
+    const card = (r) => `<div class="bc-sc r${r}"><div class="im" style="background-image:url(${c.img})"></div><div class="tx"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span><small>城瘾</small></div><span class="qr">${I('qr', 30)}</span></div>`;
     return {
       tall: true, title: '分享', sub: c.title,
       html: `<div class="bc-pad">
-        <div class="bc-sc-row" data-bcfmt>${card(34)}${card(916)}</div>
-        <div class="bc-fmt">${P.ui.seg(['3:4 图片', '9:16 竖版'], 0)}</div>
+        <div class="bc-sc-row" data-bcfmt>${card(34)}</div>
         <div class="bc-targets">${TARGETS[X.region()].map(([ic, t]) => `<button${at({ toast: t === '存图' ? '已保存到相册' : (X.cn() ? '正在打开' : 'Opening ') + t })}><span>${I(ic, 24)}</span>${esc(t)}</button>`).join('')}</div>
         <div class="group">${P.ui.cell({ icon: 'share', title: '复制链接', sub: '没装城瘾也能打开，直接在网页里回复', on: { toast: '已复制链接' } })}</div>
         <p class="bc-foot">分享不会获得任何奖励。图片里的二维码打开的是这一页。</p></div>`,
@@ -144,7 +143,6 @@
 .bc-sc .tx{padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
 .bc-sc .tx b{font-size:12px;line-height:1.25}.bc-sc .tx span,.bc-sc .tx small{font-size:9.5px;color:#8E8E93}
 .bc-sc .qr{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:7px;background:#fff;color:#000;display:grid;place-items:center}
-.bc-sc-row[data-f="1"] .r34,.bc-sc-row:not([data-f="1"]) .r916{opacity:.45;transform:scale(.94)}
 .bc-fmt{margin:0 0 16px}
 .bc-targets{display:flex;justify-content:space-between;margin:0 2px 16px}
 .bc-targets button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--ink2);font-size:12px;cursor:pointer;width:62px}
@@ -163,9 +161,4 @@
 @media (prefers-reduced-motion: reduce){.bc-sc{transition:none}}
 `;
   document.head.appendChild(st);
-  // 3:4 / 9:16 preview follows the segmented control inside the share sheet
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('.sheet .bc-fmt [data-seg] button'); if (!b) return;
-    const row = b.closest('.sheet').querySelector('[data-bcfmt]'); if (row) row.dataset.f = b.dataset.p;
-  });
 })(window.Proto);

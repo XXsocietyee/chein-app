@@ -43,7 +43,7 @@
 .scc-chips button.sel{background:#fff;color:#000}
 /* item */
 .sci .sc-hero{margin:0;height:320px}
-.sci-body{padding:18px 18px 150px}
+.sci-body{padding:18px 18px 48px}
 .sci-body h1{font:700 30px var(--sysd,inherit);margin:0;letter-spacing:-.4px}
 .sci-tags{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
 .sci-story{color:#E5E5EA;font-size:16px;line-height:1.55;margin:14px 2px 0}
@@ -81,7 +81,7 @@
         <span class="ln">${I('check', 14)}<span>已收进我的城市收藏</span><span>·</span><span>收藏编号 #${gold ? 4 : it.n}</span></span></div>
         <div class="scp-seal" aria-hidden="true"><b>收</b><span>12.18 · 上海</span></div>
         <div class="sc-top"><button class="sc-rb" aria-label="关闭"${at({ back: '' })}>${I('xmark', 18)}</button><span></span><span></span></div>
-        <div class="sc-bot"><button class="btn primary"${at({ push: 'sc-clip', params: { id: it.id }, pstate: 'making' })}>做一段回顾片</button><button class="btn line"${at({ push: 'sc-collection' })}>看看我的收藏</button></div></div>`;
+        <div class="sc-bot"><button class="btn primary"${at({ push: 'sc-collection' })}>看看我的收藏</button></div></div>`;
     }
     if (state === 'not-here') return `<div class="sc-cam shop dim">${top('ar')}
       ${errCard('还差一步', '要到店里才能收下', `<span>它只在店里出现。你现在离那儿 1.2 公里，可以先看看它。</span><br><b style="color:#000">${esc(it.shop)}</b>`, `<button class="btn line"${at({ push: 'sc-item', params: { id: it.id } })}>先看看它</button><button class="btn primary"${at({ asheet: SC.mapsSheet(it.shop) })}>导航过去</button>`)}</div>`;
@@ -90,7 +90,7 @@
     const already = state === 'already';
     return `<div class="sc-cam shop">${top('ar')}${placedObj(it)}
       <div class="sc-bot">${already
-        ? `<p class="fine">你在 12月18日 已经收下了它</p><div style="display:flex;gap:10px"><button class="btn line" style="flex:1"${at({ push: 'sc-collection' })}>看看收藏</button><button class="btn primary" style="flex:1.3"${at({ push: 'sc-clip', params: { id: it.id }, pstate: 'making' })}>做一段回顾片</button></div>`
+        ? `<p class="fine">你在 12月18日 已经收下了它</p><button class="btn primary"${at({ push: 'sc-collection' })}>看看收藏</button>`
         : `<p class="fine">你在店里，可以收下它</p><button class="btn primary"${at({ sc: 'collect' })}><span translate="no">${SC.L('收下', 'Collect')}</span></button>`}</div></div>`;
   }
   P.page({
@@ -191,7 +191,7 @@
       return `<div class="sci"><div class="sc-hero"><span class="sc-glow${gold ? ' gold' : ''}">${sticker(it.art, 190, { sil: locked, cls: locked ? '' : 'sc-sway' })}</span>${pills}</div>
         <div class="sci-body"><h1>${locked ? '？？？' : esc(it.name)}</h1><div class="sci-tags">${tags}</div>${story}${where}${when}
         <p class="sc-foot" style="margin-top:20px">收藏品不能买卖或转让</p></div></div>
-        ${locked ? '' : `<div class="sc-dock"><button class="btn primary"${at({ push: 'sc-clip', params: { id: it.id }, pstate: 'making' })}>做一段回顾片</button></div>`}`;
+        `;
     },
   });
 })(window.Proto);
