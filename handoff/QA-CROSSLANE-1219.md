@@ -11,7 +11,7 @@ The rule used everywhere: the local sample may run only for a theme's 本地试�
 | 1 | `0dbaf848a` | L19/L20: live builds never run the local sample game | COMPILED (CI) |
 | 2 | `b7679db84` | L20 Arrive: no fake recognition outside previews | COMPILED (CI) |
 | 3 | `d08c17cf7` | System share sheet instead of fake share toasts (L17, L11Checkout) | COMPILED (CI) |
-| 4 | `0aaf30fc8` | L16 report detail reads the report before drawing a frame | COMPILED (CI) |
+| 4 | `0aaf30fc8` + fix `78fde54c3` | L16 report detail reads the report before drawing a frame | COMPILED (CI) |
 | 5 | `5581712d0` | L18 publish-activity: live place search and signed-in self row | COMPILED (CI) |
 
 ### 1. L19Games / L20Play local games (`0dbaf848a`)
@@ -120,3 +120,6 @@ Verify on the simulator:
 - Owner (from crit-play): please confirm that the play hub goes to 票夹 and the hosted games are unavailable. The WebView game remains only for a theme's 本地试玩.
 
 ## CI
+
+- The first run on `5581712d0` failed with one error: item 4's retry edit had also hit the report list page. `78fde54c3` puts that line back.
+- The compile check is green on `78fde54c3`, which has all the code in this branch: https://github.com/XXsocietyee/chein-app/actions/runs/50472508655. Only this report changed after it.
