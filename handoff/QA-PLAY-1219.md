@@ -197,7 +197,16 @@ The rework below keeps that path; the SwiftPM tests `backAtAPushedRootLeavesThro
 - The MP home banner 揭开城市迷雾 opens 漫游 (`/pages/roam/index`), the same as the app's 开始探索.
 - The MP 玩法 / 全部主题 shelf is on the 发布 (creator) tab (`pages/templatedetail/shelf`, `/api/template/list`). It lists
   game templates, not a player games hub. There is no player entry to Monopoly / Mist / orienteering anywhere in the MP.
-- Asked the coordinator whether to add an app-only entry.
+- The coordinator answered (msg_336d6ac4a3d9). City Monopoly is on hold while the owner decides whether v1 gets an app-only
+  entry; no theme-picker row was added.
+- Verified by code and TEST reads (no simulator):
+  - 城市迷雾 = 首页 开始探索 → `session.open("roam")` (the 漫游 fog). QA r4-206 already shows the fog map.
+  - 城市定向 = 票夹 → 开始游戏. TEST topic 992001 is `product_type` 1 (城市定向), has 6 `cms_topic_node` rows, and player
+    9004 holds registration 992240 for it. The ticket's `topicId` reaches play-session (`L19RootParams`, QA-060), which
+    reads `api/play/nodes`.
+  - Both parts close as matches-MP.
+- QA-053 / QA-055 / QA-056 were already fixed on `origin/qa/p0-1219` (`2bf2c3594`), so they were not redone. A dry-run merge
+  of that branch with this one (`git merge-tree`) has no conflicts, including `CheinLaneStack`, which L19 now uses.
 
 CI at `832385e52` (includes `96e3c8f8e`; that commit's own compile run was cancelled when this one superseded it):
 - compile [50524823025](https://github.com/XXsocietyee/chein-app/actions/runs/50524823025): success.
