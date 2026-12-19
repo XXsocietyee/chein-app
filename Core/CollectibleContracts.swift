@@ -52,14 +52,21 @@ public struct CollectibleHiddenRule: Codable, Equatable, Sendable {
     }
 }
 
+public enum CollectibleCoordSystem: String, Codable, Sendable, CaseIterable { case wgs84 = "WGS84", gcj02 = "GCJ02", bd09 = "BD09" }
+
 public struct CollectibleLocation: Codable, Equatable, Sendable {
     public var lat: Double
     public var lng: Double
-    public var coordSystem: CreatorCoordSystem?
+    public var coordSystem: CollectibleCoordSystem?
     public var radiusM: Int?
     public var accuracyM: Double?
-    public init(lat: Double, lng: Double, coordSystem: CreatorCoordSystem? = .wgs84, radiusM: Int? = nil, accuracyM: Double? = nil) {
+    public init(lat: Double, lng: Double, coordSystem: CollectibleCoordSystem? = .wgs84, radiusM: Int? = nil, accuracyM: Double? = nil) {
         self.lat = lat; self.lng = lng; self.coordSystem = coordSystem; self.radiusM = radiusM; self.accuracyM = accuracyM
+    }
+
+    /// Finite, in range and not the 0/0 "no fix" value (server `GeoCoordinates.parse`).
+    public var isUsable: Bool {
+        lng.isFinite && lat.isFinite && (-180...180).contains(lng) && (-90...90).contains(lat) && !(lng == 0 && lat == 0)
     }
 }
 
@@ -156,7 +163,7 @@ public struct MerchantCollectibleDraft: Codable, Equatable, Sendable {
         if trimmed.isEmpty || trimmed.count > Self.nameLimit || story.count > Self.storyLimit { return .badRequest }
         if (hiddenHint?.count ?? 0) > Self.hintLimit || (cityName?.count ?? 0) > Self.placeLimit || (districtName?.count ?? 0) > Self.placeLimit { return .badRequest }
         if let radius = location.radiusM, !Self.radiusRange.contains(radius) { return .badRequest }
-        if !WalkTrackPoint(lng: location.lng, lat: location.lat).isUsable { return .badRequest }
+        if !location.isUsable { return .badRequest }
         switch rarity {
         case .common: break
         case .limited: if window == nil { return .badRequest }
@@ -184,7 +191,7 @@ public struct CollectiblePlace: Codable, Equatable, Sendable {
     public var districtName: String?
     public var lat: Double?
     public var lng: Double?
-    public var coordSystem: CreatorCoordSystem?
+    public var coordSystem: CollectibleCoordSystem?
     public var timeZone: String?
 }
 
@@ -239,7 +246,7 @@ public struct CollectibleCollectBody: Codable, Equatable, Sendable {
         let code = shopCode?.trimmingCharacters(in: .whitespacesAndNewlines)
         let usableFix = location.flatMap { fix -> CollectibleLocation? in
             guard let accuracy = fix.accuracyM, accuracy.isFinite, accuracy >= 0, accuracy <= Self.maximumAccuracyMeters,
-                  WalkTrackPoint(lng: fix.lng, lat: fix.lat).isUsable else { return nil }
+                  fix.isUsable else { return nil }
             return fix
         }
         guard (code?.isEmpty == false) || usableFix != nil else { return nil }

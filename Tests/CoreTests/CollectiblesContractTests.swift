@@ -1,164 +1,8 @@
 import XCTest
 @testable import QuestifyCore
 
-/// Wire shapes from chengyin `docs/api/mini-template.md` (#421 / #427), `docs/api/collectibles.md` (#425) and
+/// Wire shapes from chengyin `docs/api/collectibles.md` (#425) and
 /// `docs/api/station-reveal.md` (#435), decoded and encoded through the client types.
-final class MiniTemplateContractTests: XCTestCase {
-    private let validateExample = #"""
-    {"topicId":null,"title":"外滩老建筑 20 分钟","description":"三栋楼三个问题","coverUrl":"https://oss.example/cover.jpg",
-     "difficulty":"EASY","cityCode":"310100","allowForks":true,"coordSystem":"WGS84","trackDraftId":null,"stops":[
-      {"name":"和平饭店","lng":121.4905,"lat":31.2400,"address":"南京东路20号","task":{"type":"QUESTION","prompt":"门口铜牌上写的年份?","answer":"1929"}},
-      {"name":"海关大楼","lng":121.4912,"lat":31.2385,"task":{"type":"QUESTION","prompt":"钟楼几面钟?","options":["2","4","6"],"correctOption":"B"}},
-      {"name":"外滩源","lng":121.4890,"lat":31.2425,"task":{"type":"PHOTO","prompt":"拍下拱门和天空"}},
-      {"name":"情人墙","lng":121.4930,"lat":31.2360,"task":{"type":"SCAN","prompt":"找到站牌二维码扫一扫"}}]}
-    """#
-
-    func testRequestExampleRoundTripsAndPassesTheDeviceRules() throws {
-        let request = try JSONDecoder().decode(MiniTemplateRequest.self, from: Data(validateExample.utf8))
-        XCTAssertEqual(request.stops.count, 4)
-        XCTAssertEqual(request.stops[1].task?.correctOption, "B")
-        XCTAssertEqual(request.difficulty, .easy)
-        XCTAssertEqual(MiniTemplateRules.issues(request), [])
-        let body = MiniTemplateSubmitBody(request: request, requestId: "mt-7f3c2a9e-01", mode: .submit)
-        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: FeatureAPIClient.encoder.encode(body)) as? [String: Any])
-        XCTAssertEqual(sent["requestId"] as? String, "mt-7f3c2a9e-01")
-        XCTAssertEqual(sent["mode"] as? String, "SUBMIT")
-        XCTAssertEqual(sent["title"] as? String, "外滩老建筑 20 分钟")
-        XCTAssertNil(sent["topicId"], "nil fields stay off the wire")
-        XCTAssertEqual((sent["stops"] as? [[String: Any]])?.count, 4)
-    }
-
-    func testDeviceRulesUseTheServerIssueCodes() throws {
-        var request = try JSONDecoder().decode(MiniTemplateRequest.self, from: Data(validateExample.utf8))
-        request.stops[1].task?.correctOption = "D"
-        request.stops[2].lng = request.stops[0].lng + 0.0001
-        request.stops[2].lat = request.stops[0].lat
-        request.coverUrl = " "
-        let codes = MiniTemplateRules.issues(request).map(\.code)
-        XCTAssertEqual(Set(codes), ["TASK_OPTIONS", "STOP_TOO_CLOSE", "COVER"])
-        request.stops = Array(request.stops.prefix(2))
-        XCTAssertTrue(MiniTemplateRules.issues(request).map(\.code).contains("STOPS_COUNT"))
-    }
-
-    func testValidateAndSubmitReplies() throws {
-        let invalid = Data(#"{"code":200,"data":{"valid":false,"issues":[{"field":"stops[1].task.correctOption","code":"TASK_OPTIONS","message":"正确选项超出范围"}]}}"#.utf8)
-        let validation = try FeatureAPIClient.decode(invalid, status: 200, as: MiniTemplateValidation.self)
-        XCTAssertFalse(validation.valid)
-        XCTAssertEqual(validation.issues.first?.code, "TASK_OPTIONS")
-
-        let submitted = Data(#"""
-        {"code":200,"msg":"操作成功","data":{"topicId":7002,"mode":"SUBMIT","message":"已提交审核","reviewState":"PENDING","published":false,
-         "stops":[{"index":0,"templateId":88101},{"index":1,"templateId":88102},{"index":2,"templateId":88103},{"index":3,"templateId":88104}],
-         "lineage":{"origin":"BUILDER","allowForks":true,"forkedFromTopicId":null,"forkedFromRevisionId":null,"rootTopicId":7002,"depth":0}}}
-        """#.utf8)
-        let result = try FeatureAPIClient.decode(submitted, status: 200, as: MiniTemplateSubmitResult.self)
-        XCTAssertEqual(result.topicId, 7002)
-        XCTAssertEqual(result.reviewState, "PENDING")
-        XCTAssertEqual(result.stops?.map(\.templateId), [88101, 88102, 88103, 88104])
-        XCTAssertEqual(result.lineage?.origin, .builder)
-        XCTAssertEqual(result.lineage?.depth, 0)
-    }
-
-    func testErrorEnvelopesMapToStableFailures() {
-        func failure(_ json: String) -> FeatureAPIError? {
-            do { _ = try FeatureAPIClient.decode(Data(json.utf8), status: 200, as: FeatureAPIEmpty.self); return nil }
-            catch { return error as? FeatureAPIError }
-        }
-        let off = failure(#"{"code":404,"msg":"功能未开放","data":{"feature":"miniTemplate"}}"#)
-        XCTAssertEqual(off?.kind, .featureOff)
-        XCTAssertEqual(off.map(MiniTemplateFailure.init), .featureOff)
-        XCTAssertEqual(failure(#"{"code":404,"msg":"模板不存在"}"#).map(MiniTemplateFailure.init), .notFound)
-        XCTAssertEqual(failure(#"{"code":401,"msg":"请先登录"}"#).map(MiniTemplateFailure.init), .signedOut)
-        XCTAssertEqual(failure(#"{"code":403,"msg":"请先同意记录行走轨迹"}"#).map(MiniTemplateFailure.init), .consentRequired)
-        XCTAssertEqual(failure(#"{"code":403,"msg":"作者关闭了复刻"}"#).map(MiniTemplateFailure.init), .forkClosed)
-        XCTAssertEqual(failure(#"{"code":403,"msg":"无权操作"}"#).map(MiniTemplateFailure.init), .notOwner)
-        XCTAssertEqual(failure(#"{"code":400,"msg":"不能复刻自己的模板"}"#).map(MiniTemplateFailure.init), .forkOwn)
-        XCTAssertEqual(failure(#"{"code":400,"msg":"来源尚无可采用的真实发布修订"}"#).map(MiniTemplateFailure.init), .noPublishedRevision)
-        XCTAssertEqual(failure(#"{"code":409,"msg":"原请求结果待确认"}"#).map(MiniTemplateFailure.init), .outcomePending)
-        XCTAssertEqual(failure(#"{"code":409,"msg":"原请求号对应的内容不一致"}"#).map(MiniTemplateFailure.init), .requestReused)
-        let stage = failure(#"{"code":400,"msg":"内容含敏感词","data":{"stage":"TEMPLATE","stopIndex":2}}"#)
-        XCTAssertEqual(stage?.detail["stage"], "TEMPLATE")
-        XCTAssertEqual(stage?.detail["stopIndex"], "2")
-        XCTAssertEqual(failure(#"{"code":500,"msg":"系统繁忙"}"#).map(MiniTemplateFailure.init), .server)
-        for reason in MiniTemplateFailure.allCases { XCTAssertTrue(reason.labelKey.hasPrefix("miniTemplate.error.")) }
-    }
-
-    func testWalkForkAndStatsReplies() throws {
-        let saved = try FeatureAPIClient.decode(Data(#"{"code":200,"data":{"trackDraftId":501,"pointCount":2380,"storedPointCount":214,"distanceM":1834,"durationS":1260,"stops":1}}"#.utf8), status: 200, as: WalkSaveResult.self)
-        XCTAssertEqual(saved.trackDraftId, 501); XCTAssertEqual(saved.storedPointCount, 214)
-        let consent = try FeatureAPIClient.decode(Data(#"{"code":200,"data":{"agreed":true,"docVersion":"2026-11-01","occurredAt":"2026-12-19T03:04:05Z","purgedDrafts":0}}"#.utf8), status: 200, as: WalkConsentState.self)
-        XCTAssertTrue(consent.agreed)
-        let list = try FeatureAPIClient.decode(Data(#"{"code":200,"data":[{"trackDraftId":501,"name":"周六外滩","distanceM":1834,"durationS":1260,"stops":1,"status":"DRAFT","createdAt":"2026-12-19T03:04:05Z"}]}"#.utf8), status: 200, as: [WalkDraftRow].self)
-        XCTAssertEqual(list.first?.status, .draft)
-        let prefill = try FeatureAPIClient.decode(Data(#"{"code":200,"data":{"trackDraftId":501,"coordSystem":"WGS84","title":"周六外滩","stops":[{"name":"和平饭店","lng":121.4905,"lat":31.24,"task":null}],"routeGeometry":[[121.4905,31.24],[121.4906,31.2401]]}}"#.utf8), status: 200, as: MiniTemplatePrefill.self)
-        XCTAssertNil(prefill.stops.first?.task)
-        XCTAssertEqual(prefill.routeGeometry?.count, 2)
-        let fork = try FeatureAPIClient.decode(Data(#"{"code":200,"data":{"topicId":7105,"forkedFromTopicId":7002,"forkedFromRevisionId":3301,"rootTopicId":7002,"depth":1,"cityCode":"110100","bindingIntent":"NEW_CITY","pendingRebindSlotKeys":["n1","n2","n3","n4"]}}"#.utf8), status: 200, as: ForkResult.self)
-        XCTAssertEqual(fork.bindingIntent, "NEW_CITY"); XCTAssertEqual(fork.pendingRebindSlotKeys?.count, 4)
-        let credits = try FeatureAPIClient.decode(Data(#"""
-        {"code":200,"data":{"topicId":7105,"allowForks":true,"chain":[
-          {"topicId":7002,"revisionId":3301,"authorMemberId":12,"authorNickname":"小鹿","authorAvatar":"https://a","cityCode":"310100"},
-          {"topicId":7105,"revisionId":null,"authorMemberId":34,"authorNickname":"阿森","authorAvatar":"https://b","cityCode":"110100"}],
-         "runningCities":{"count":6,"cities":[{"cityCode":"310100","topicId":7002,"authorNickname":"小鹿"}]},"forkCount":9}}
-        """#.utf8), status: 200, as: ForkCredits.self)
-        XCTAssertEqual(credits.chain.map(\.authorNickname), ["小鹿", "阿森"])
-        XCTAssertEqual(credits.runningCities.count, 6)
-        let stats = try FeatureAPIClient.decode(Data(#"{"code":200,"data":{"memberId":12,"templates":4,"plays":312,"completions":201,"cities":6,"forks":9,"isNewCreator":false}}"#.utf8), status: 200, as: CreatorStats.self)
-        XCTAssertEqual(stats.plays, 312)
-        let rows = try FeatureAPIClient.decode(Data(#"{"code":200,"data":[{"topicId":7002,"title":"外滩","cityCode":"310100","coverUrl":"https://c","origin":"WALK","allowForks":true,"reviewState":"PUBLISHED","published":true,"forkedFromTopicId":null,"createdAt":"2026-12-19T03:04:05Z"}]}"#.utf8), status: 200, as: [CreatorTemplateRow].self)
-        XCTAssertEqual(rows.first?.origin, .walk)
-    }
-}
-
-final class WalkTrackSimplifierTests: XCTestCase {
-    func testStraightLineCollapsesToItsEnds() {
-        let line = (0...1000).map { WalkTrackPoint(lng: 121.49 + Double($0) * 0.00001, lat: 31.24) }
-        let simplified = WalkTrackSimplifier.simplify(line)
-        XCTAssertEqual(simplified, [line.first!, line.last!])
-    }
-
-    func testCornersStayAndNoiseUnderEightMetresGoes() {
-        // An L-shaped walk with ±2 m jitter: the corner survives, the jitter does not.
-        var points: [WalkTrackPoint] = []
-        for i in 0...200 { points.append(.init(lng: 121.49 + Double(i) * 0.00001, lat: 31.24 + (i % 2 == 0 ? 0.00002 : -0.00002))) }
-        for i in 1...200 { points.append(.init(lng: 121.492, lat: 31.24 + Double(i) * 0.00001)) }
-        let simplified = WalkTrackSimplifier.simplify(points)
-        XCTAssertLessThanOrEqual(simplified.count, 5)
-        XCTAssertTrue(simplified.contains { abs($0.lng - 121.492) < 0.00002 && abs($0.lat - 31.24) < 0.00003 }, "corner kept")
-        XCTAssertEqual(simplified.first, points.first); XCTAssertEqual(simplified.last, points.last)
-    }
-
-    func testCapAndBadFixes() {
-        let zigzag = (0..<5000).map { WalkTrackPoint(lng: 121.4 + Double($0) * 0.0002, lat: 31.2 + ($0 % 2 == 0 ? 0.001 : 0)) }
-        XCTAssertLessThanOrEqual(WalkTrackSimplifier.simplify(zigzag).count, WalkTrackSimplifier.maximumPoints)
-        let bad = [WalkTrackPoint(lng: 0, lat: 0), .init(lng: .nan, lat: 31), .init(lng: 200, lat: 31), .init(lng: 121.49, lat: 31.24)]
-        XCTAssertEqual(WalkTrackSimplifier.simplify(bad), [.init(lng: 121.49, lat: 31.24)])
-    }
-
-    func testRecorderDropsInaccurateAndStationaryFixes() {
-        var recorder = WalkTrackRecorder()
-        let start = Date(timeIntervalSince1970: 0)
-        XCTAssertTrue(recorder.append(.init(lng: 121.49, lat: 31.24), accuracy: 10, at: start))
-        XCTAssertFalse(recorder.append(.init(lng: 121.49001, lat: 31.24), accuracy: 10, at: start + 1), "~1 m step")
-        XCTAssertFalse(recorder.append(.init(lng: 121.4910, lat: 31.24), accuracy: 80, at: start + 2), "worse than 50 m")
-        XCTAssertTrue(recorder.append(.init(lng: 121.4910, lat: 31.24), accuracy: 5, at: start + 60))
-        XCTAssertEqual(recorder.durationSeconds, 60)
-        XCTAssertEqual(recorder.uploadPoints()?.count, 2)
-        recorder.clear()
-        XCTAssertNil(recorder.uploadPoints())
-    }
-
-    func testSaveBodySendsOnlyTheSimplifiedLine() throws {
-        let raw = (0...3000).map { WalkTrackPoint(lng: 121.49 + Double($0) * 0.000005, lat: 31.24) }
-        let body = try XCTUnwrap(WalkSaveBody.simplified(name: "周六外滩", track: raw, durationS: 1260,
-                                                         stops: (0..<7).map { WalkStop(lng: 121.49, lat: 31.24 + Double($0) * 0.001) }))
-        XCTAssertEqual(body.points.count, 2)
-        XCTAssertEqual(body.points.first, [121.49, 31.24])
-        XCTAssertEqual(body.stops.count, 5, "server takes 0–5 stops")
-        XCTAssertNil(WalkSaveBody.simplified(name: "x", track: [raw[0]], durationS: 0, stops: []))
-    }
-}
-
 final class CollectibleContractTests: XCTestCase {
     func testMerchantItemAndList() throws {
         let json = #"""
@@ -265,7 +109,7 @@ final class FeatureAPIClientTests: XCTestCase {
         let box = Recorder.Box()
         let off = FeatureAPIClient(baseURL: URL(string: "https://test.example.com/")!, transport: Recorder(reply: Data(), sent: box),
                                    token: { "Bearer a.b.c" }, featureOn: { false })
-        do { _ = try await MiniTemplateClient(api: off).walks(); XCTFail() } catch { XCTAssertEqual((error as? FeatureAPIError)?.kind, .featureOff) }
+        do { _ = try await CollectibleClient(api: off).cities(); XCTFail() } catch { XCTAssertEqual((error as? FeatureAPIError)?.kind, .featureOff) }
         let signedOut = FeatureAPIClient(baseURL: URL(string: "https://test.example.com/")!, transport: Recorder(reply: Data(), sent: box),
                                          token: { nil }, featureOn: { true })
         do { _ = try await CollectibleClient(api: signedOut).cities(); XCTFail() } catch { XCTAssertEqual((error as? FeatureAPIError)?.kind, .signedOut) }
@@ -279,12 +123,12 @@ final class FeatureAPIClientTests: XCTestCase {
                                    token: { "Bearer a.b.c" }, featureOn: { true })
         _ = try await CollectibleClient(api: api).cities()
         _ = try? await CollectibleClient(api: api).collection(city: "上海", district: nil)
-        _ = try? await MiniTemplateClient(api: api).forkCredits(topicId: 7105)
+        _ = try? await CollectibleClient(api: api).deleteFind(900)
         XCTAssertEqual(box.requests.map(\.httpMethod), ["GET", "GET", "POST"])
         XCTAssertEqual(box.requests[0].url?.path, "/api/collectible/cities")
         XCTAssertEqual(URLComponents(url: box.requests[1].url!, resolvingAgainstBaseURL: false)?.queryItems, [URLQueryItem(name: "city", value: "上海")])
-        XCTAssertEqual(box.requests[2].url?.path, "/api/creator/fork/credits")
-        XCTAssertEqual(String(decoding: box.requests[2].httpBody ?? Data(), as: UTF8.self), #"{"topicId":7105}"#)
+        XCTAssertEqual(box.requests[2].url?.path, "/api/collectible/find/delete")
+        XCTAssertEqual(String(decoding: box.requests[2].httpBody ?? Data(), as: UTF8.self), #"{"findId":900}"#)
         XCTAssertEqual(box.requests[0].value(forHTTPHeaderField: "Authorization"), "Bearer a.b.c")
     }
 
@@ -298,7 +142,8 @@ final class FeatureAPIClientTests: XCTestCase {
         let none = LaunchFeatureFlags.allOff
         XCTAssertEqual(TemplateScanAR.serverModelExtensions(flags: none), ["glb"])
         let flags = try LaunchFeatureFlags.decode(Data(#"{"code":200,"data":{"miniTemplate":true,"collectibles":true,"arRevealFields":false}}"#.utf8))
-        XCTAssertTrue(flags.isOn(LaunchFeatureFlags.miniTemplateKey)); XCTAssertTrue(flags.isOn(LaunchFeatureFlags.collectiblesKey))
+        XCTAssertFalse(flags.isOn("miniTemplate"), "creator mini templates were dropped (owner 12-19)")
+        XCTAssertTrue(flags.isOn(LaunchFeatureFlags.collectiblesKey))
         XCTAssertEqual(TemplateScanAR.serverModelExtensions(flags: flags), ["glb", "usdz"])
         let reveal = LaunchFeatureFlags(enabled: [LaunchFeatureFlags.arRevealFieldsKey])
         XCTAssertEqual(TemplateScanAR.serverModelExtensions(flags: reveal), ["glb", "usdz", "reality"])

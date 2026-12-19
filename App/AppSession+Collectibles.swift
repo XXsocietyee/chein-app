@@ -1,7 +1,7 @@
 import Foundation
 import CheinRoute
 
-/// Session plumbing for the creator studio and collectible providers (chengyin #421 / #427 / #425 / #435).
+/// Session plumbing for the collectible providers and the AR creator's server model formats (chengyin #425 / #435).
 /// Everything is behind `POST /api/config/features`; a failed, refused or late read keeps the features off.
 extension AppSession {
     /// The server flags, read at most once a minute per account (the read itself is the G6 reader:
@@ -41,30 +41,9 @@ extension AppSession {
 }
 
 /// zh / en text for the stable failure codes (`tools/creators_collectibles_localizations.json`).
-enum CreatorsCollectiblesCopy {
+enum CollectiblesCopy {
     static func text(_ key: String) -> String {
         String(localized: LocalizedStringResource(String.LocalizationValue(key), locale: .current))
-    }
-
-    static func issue(_ issue: FeatureAPIIssue) -> CheinFieldIssue {
-        let fallback = text("miniTemplate.issue." + issue.code)
-        return CheinFieldIssue(field: issue.field, code: issue.code, message: issue.message.isEmpty ? fallback : issue.message)
-    }
-
-    static func creator<Value: Sendable>(_ error: Error) -> CheinFeatureResult<Value> {
-        guard let failure = error as? FeatureAPIError else {
-            return .failed(reason: MiniTemplateFailure.server.rawValue, message: text(MiniTemplateFailure.server.labelKey))
-        }
-        let reason = MiniTemplateFailure(failure)
-        switch reason {
-        case .featureOff: return .off
-        case .signedOut: return .signedOut
-        case .invalid:
-            if !failure.issues.isEmpty { return .invalid(failure.issues.map(issue)) }
-            return .failed(reason: reason.rawValue, message: failure.serverMessage ?? text(reason.labelKey))
-        default:
-            return .failed(reason: reason.rawValue, message: text(reason.labelKey))
-        }
     }
 
     static func collectible<Value: Sendable>(_ error: Error) -> CheinFeatureResult<Value> {
@@ -86,12 +65,12 @@ enum CreatorsCollectiblesCopy {
         }
     }
 
-    static func load<Value: Sendable>(_ error: Error, collectible: Bool) -> CheinLoad<Value> {
-        let result: CheinFeatureResult<Value> = collectible ? self.collectible(error) : creator(error)
+    static func load<Value: Sendable>(_ error: Error) -> CheinLoad<Value> {
+        let result: CheinFeatureResult<Value> = collectible(error)
         switch result {
         case .failed(_, let message): return .failed(message: message)
-        case .off: return .failed(message: text(collectible ? CollectibleFailure.disabled.labelKey : MiniTemplateFailure.featureOff.labelKey))
-        case .signedOut: return .failed(message: text(MiniTemplateFailure.signedOut.labelKey))
+        case .off: return .failed(message: text(CollectibleFailure.disabled.labelKey))
+        case .signedOut: return .failed(message: text(CollectibleFailure.signedOut.labelKey))
         case .invalid(let issues): return .failed(message: issues.first?.message ?? "")
         case .done: return .failed(message: "")
         }

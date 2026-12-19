@@ -38,7 +38,7 @@ public struct FeatureAPIError: Error, Equatable, Sendable {
     }
 }
 
-/// Builds and reads the JSON calls of the creator and collectible contracts.
+/// Builds and reads the JSON calls of the flag-gated collectible contract.
 public struct FeatureAPIClient: @unchecked Sendable {
     public let baseURL: URL
     public let transport: any HTTPTransport
@@ -153,7 +153,7 @@ public struct FeatureAPIClient: @unchecked Sendable {
         return nil
     }
 
-    /// `[A-Za-z0-9._:-]{8,64}` for creator calls, `[A-Za-z0-9_-]{8,64}` for collectibles: one id fits both.
+    /// `[A-Za-z0-9_-]{8,64}` (collectibles).
     public static func newRequestID(_ prefix: String) -> String {
         let stem = prefix.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }.prefix(16)
         return String((stem + "-" + UUID().uuidString.lowercased()).prefix(64))
@@ -166,8 +166,6 @@ public struct FeatureAPIEmpty: Decodable, Equatable, Sendable { public init() {}
 struct FeatureAPIBox<Value: Decodable>: Decodable { let v: Value }
 
 extension LaunchFeatureFlags {
-    /// Creator mini-templates, walk-to-record, fork and creator stats (chengyin #421 / #427).
-    public static let miniTemplateKey = "miniTemplate"
     /// Scan-to-collectible (chengyin #425); needs USDZ uploads (#412) on the same deployment.
     public static let collectiblesKey = "collectibles"
     /// `.reality` uploads, `markerWidthCm` / `modelSizeCm` to players (chengyin #435, feature/ar-reveal-fields).

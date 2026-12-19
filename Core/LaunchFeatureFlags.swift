@@ -17,8 +17,8 @@ public struct LaunchFeatureFlags: Equatable {
                                    "passportSets", "recapStories",
                                    // Club loop (ClubLoopFeature): RSVP, calendar feed, meetup check-in, pick-up teams.
                                    "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "pickupTeams",
-                                   // Draft backend lanes (chengyin #421/#427, #425, #435); all default off.
-                                   "miniTemplate", "collectibles", "arRevealFields"]
+                                   // Draft backend lanes (chengyin #425, #435); all default off.
+                                   "collectibles", "arRevealFields"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }

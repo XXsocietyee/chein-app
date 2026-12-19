@@ -28,7 +28,7 @@ final class L04CollectiblesLive: L04CollectiblesData {
             let shop = try await client.shop(merchantId: merchantID)
             return shop.items.isEmpty ? .empty : .loaded(L04CollectibleShop(merchantID: shop.merchantId, merchantName: shop.merchantName ?? "",
                                                                             items: shop.items.map(Self.item)))
-        } catch { return CreatorsCollectiblesCopy.load(error, collectible: true) }
+        } catch { return CollectiblesCopy.load(error) }
     }
 
     func l04Collect(_ attempt: L04CollectAttempt) async -> CheinFeatureResult<L04Collected> {
@@ -38,19 +38,19 @@ final class L04CollectiblesLive: L04CollectiblesData {
                                                 location: fix, recordLocation: attempt.recordLocation) else {
             // Neither a code nor a usable fix: ask for the shop code, as the server's LOCATION_UNKNOWN would.
             return .failed(reason: CollectibleFailure.locationUnknown.rawValue,
-                           message: CreatorsCollectiblesCopy.text(CollectibleFailure.locationUnknown.labelKey))
+                           message: CollectiblesCopy.text(CollectibleFailure.locationUnknown.labelKey))
         }
         guard let client else { return .off }
         collectRequestIDs[attempt.itemID] = requestID
         do {
             let result = try await client.collect(body)
             collectRequestIDs[attempt.itemID] = nil
-            let find = L04CollectibleFind(findID: result.findId, collectorNo: result.collectorNo, foundAt: CreatorsCollectiblesCopy.date(result.foundAt),
+            let find = L04CollectibleFind(findID: result.findId, collectorNo: result.collectorNo, foundAt: CollectiblesCopy.date(result.foundAt),
                                           proof: result.proof ?? "", locationRecorded: result.locationRecorded ?? false)
             return .done(L04Collected(already: result.already, find: find, item: result.item.map(Self.item)))
         } catch {
             if (error as? FeatureAPIError)?.kind != .network { collectRequestIDs[attempt.itemID] = nil }
-            return CreatorsCollectiblesCopy.collectible(error)
+            return CollectiblesCopy.collectible(error)
         }
     }
 
@@ -63,7 +63,7 @@ final class L04CollectiblesLive: L04CollectiblesData {
                 city: collection.cityName ?? "", district: collection.districtName ?? "",
                 districts: collection.districts.map { .init(name: $0.districtName, total: $0.total, found: $0.found) },
                 total: collection.total, found: collection.found, items: collection.items.map(Self.item)))
-        } catch { return CreatorsCollectiblesCopy.load(error, collectible: true) }
+        } catch { return CollectiblesCopy.load(error) }
     }
 
     func l04CollectibleCities() async -> CheinLoad<[L04CollectibleCity]> {
@@ -71,25 +71,25 @@ final class L04CollectiblesLive: L04CollectiblesData {
         do {
             let cities = try await client.cities().cities.map { L04CollectibleCity(name: $0.cityName, live: $0.liveCount, found: $0.foundCount) }
             return cities.isEmpty ? .empty : .loaded(cities)
-        } catch { return CreatorsCollectiblesCopy.load(error, collectible: true) }
+        } catch { return CollectiblesCopy.load(error) }
     }
 
     func l04CollectibleItem(_ itemID: Int) async -> CheinLoad<L04CollectibleItem> {
         guard let client else { return .empty }
         do { return .loaded(Self.item(try await client.item(itemID))) }
-        catch { return CreatorsCollectiblesCopy.load(error, collectible: true) }
+        catch { return CollectiblesCopy.load(error) }
     }
 
     func l04DeleteFind(_ findID: Int) async -> CheinFeatureResult<Bool> {
         guard let client else { return .off }
         do { return .done(try await client.deleteFind(findID).deleted) }
-        catch { return CreatorsCollectiblesCopy.collectible(error) }
+        catch { return CollectiblesCopy.collectible(error) }
     }
 
     func l04ClearFindLocations() async -> CheinFeatureResult<Int> {
         guard let client else { return .off }
         do { return .done(try await client.clearLocationHistory().cleared) }
-        catch { return CreatorsCollectiblesCopy.collectible(error) }
+        catch { return CollectiblesCopy.collectible(error) }
     }
 
     static func item(_ item: PlayerCollectible) -> L04CollectibleItem {
@@ -98,10 +98,10 @@ final class L04CollectiblesLive: L04CollectiblesData {
             id: item.itemId, rarity: item.rarity.rawValue, availability: item.availability?.rawValue ?? "", locked: item.locked,
             silhouette: item.silhouette, name: item.name ?? "", story: item.story ?? "", hint: item.hint ?? "",
             thumbnailURL: item.thumbnailUrl ?? "", modelURL: item.model?.url ?? "", modelFormat: item.model?.format ?? "",
-            windowStart: CreatorsCollectiblesCopy.date(item.window?.startsAt), windowEnd: CreatorsCollectiblesCopy.date(item.window?.endsAt),
+            windowStart: CollectiblesCopy.date(item.window?.startsAt), windowEnd: CollectiblesCopy.date(item.window?.endsAt),
             merchantID: place?.merchantId ?? 0, merchantName: place?.merchantName ?? "", address: place?.address ?? "",
             city: place?.cityName ?? "", district: place?.districtName ?? "",
-            found: item.found.map { L04CollectibleFind(findID: $0.findId, collectorNo: $0.collectorNo, foundAt: CreatorsCollectiblesCopy.date($0.foundAt),
+            found: item.found.map { L04CollectibleFind(findID: $0.findId, collectorNo: $0.collectorNo, foundAt: CollectiblesCopy.date($0.foundAt),
                                                        proof: $0.proof ?? "", locationRecorded: $0.locationRecorded ?? false) })
     }
 }
@@ -126,7 +126,7 @@ final class L18MerchantCollectiblesLive: L18MerchantCollectiblesData {
         do {
             let list = try await client.merchantList()
             return list.items.isEmpty ? .empty : .loaded(L18MerchantCollectibleList(items: list.items.map(Self.item), activeLimit: list.activeLimit))
-        } catch { return CreatorsCollectiblesCopy.load(error, collectible: true) }
+        } catch { return CollectiblesCopy.load(error) }
     }
 
     func l18MerchantCollectibleStats(itemID: Int) async -> CheinLoad<L18MerchantCollectibleStats> {
@@ -134,13 +134,13 @@ final class L18MerchantCollectiblesLive: L18MerchantCollectiblesData {
         do {
             let stats = try await client.merchantStats(itemId: itemID)
             return .loaded(L18MerchantCollectibleStats(itemID: stats.itemId, weekFinds: stats.weekFinds, collectors: stats.collectors))
-        } catch { return CreatorsCollectiblesCopy.load(error, collectible: true) }
+        } catch { return CollectiblesCopy.load(error) }
     }
 
     func l18SaveMerchantCollectible(_ draft: L18MerchantCollectibleDraft) async -> CheinFeatureResult<L18MerchantCollectible> {
         let wire = Self.draft(draft)
         if let issue = wire.issue {
-            return .failed(reason: issue.rawValue, message: CreatorsCollectiblesCopy.text(issue.labelKey))
+            return .failed(reason: issue.rawValue, message: CollectiblesCopy.text(issue.labelKey))
         }
         guard let client else { return .off }
         do {
@@ -157,7 +157,7 @@ final class L18MerchantCollectiblesLive: L18MerchantCollectiblesData {
             if let failure = error as? FeatureAPIError, failure.kind != .network, CollectibleFailure(failure) != .inFlight {
                 createRequestIDs[draft.localID] = nil
             }
-            return CreatorsCollectiblesCopy.collectible(error)
+            return CollectiblesCopy.collectible(error)
         }
     }
 
@@ -172,13 +172,13 @@ final class L18MerchantCollectiblesLive: L18MerchantCollectiblesData {
         case .regenerateShopCode: transition = .regenerateShopCode
         }
         do { return .done(Self.item(try await client.transition(transition, itemId: itemID, version: version))) }
-        catch { return CreatorsCollectiblesCopy.collectible(error) }
+        catch { return CollectiblesCopy.collectible(error) }
     }
 
     func l18SetHiddenSwitch(itemID: Int, version: Int, on: Bool) async -> CheinFeatureResult<L18MerchantCollectible> {
         guard let client else { return .off }
         do { return .done(Self.item(try await client.setHiddenSwitch(itemId: itemID, version: version, on: on))) }
-        catch { return CreatorsCollectiblesCopy.collectible(error) }
+        catch { return CollectiblesCopy.collectible(error) }
     }
 
     func l18UploadCollectibleModel(_ data: Data, fileName: String) async -> CheinFeatureResult<L18UploadedAsset> {
@@ -186,7 +186,7 @@ final class L18MerchantCollectiblesLive: L18MerchantCollectiblesData {
         // Collectibles take `.usdz` (primary) and `.glb`; `.reality` is for 显形 stations only.
         let formats = TemplateScanAR.serverModelExtensions(flags: await session.creatorFeatureFlags()).intersection(["usdz", "glb"])
         guard let ext = TemplateScanAR.modelExtension(fileName), formats.contains(ext) else {
-            return .failed(reason: CollectibleFailure.mediaInvalid.rawValue, message: CreatorsCollectiblesCopy.text("collectible.upload.type"))
+            return .failed(reason: CollectibleFailure.mediaInvalid.rawValue, message: CollectiblesCopy.text("collectible.upload.type"))
         }
         return await upload(data, kind: .model(fileName: fileName), session: session)
     }
@@ -207,25 +207,25 @@ final class L18MerchantCollectiblesLive: L18MerchantCollectiblesData {
             case .approved(let url): return .done(L18UploadedAsset(assetID: assetID, reviewState: "APPROVED", url: url))
             case .reviewing: return .done(L18UploadedAsset(assetID: assetID, reviewState: "HOLD", url: ""))
             case .rejected(_, let reason):
-                return .failed(reason: CollectibleFailure.mediaInvalid.rawValue, message: reason ?? CreatorsCollectiblesCopy.text(CollectibleFailure.mediaInvalid.labelKey))
+                return .failed(reason: CollectibleFailure.mediaInvalid.rawValue, message: reason ?? CollectiblesCopy.text(CollectibleFailure.mediaInvalid.labelKey))
             }
         } catch let failure as TemplateScanMediaUploader.Failure {
             switch failure {
-            case .oversize: return .failed(reason: "oversize", message: CreatorsCollectiblesCopy.text("scanAR.upload.oversize"))
-            case .wrongType: return .failed(reason: CollectibleFailure.mediaInvalid.rawValue, message: CreatorsCollectiblesCopy.text("collectible.upload.type"))
+            case .oversize: return .failed(reason: "oversize", message: CollectiblesCopy.text("scanAR.upload.oversize"))
+            case .wrongType: return .failed(reason: CollectibleFailure.mediaInvalid.rawValue, message: CollectiblesCopy.text("collectible.upload.type"))
             case .notSignedIn: return .signedOut
-            case .rejected(let words): return .failed(reason: CollectibleFailure.mediaInvalid.rawValue, message: words ?? CreatorsCollectiblesCopy.text("scanAR.upload.failed"))
-            case .unknown: return .failed(reason: CollectibleFailure.server.rawValue, message: CreatorsCollectiblesCopy.text("scanAR.upload.failed"))
+            case .rejected(let words): return .failed(reason: CollectibleFailure.mediaInvalid.rawValue, message: words ?? CollectiblesCopy.text("scanAR.upload.failed"))
+            case .unknown: return .failed(reason: CollectibleFailure.server.rawValue, message: CollectiblesCopy.text("scanAR.upload.failed"))
             }
         } catch {
-            return .failed(reason: CollectibleFailure.network.rawValue, message: CreatorsCollectiblesCopy.text(CollectibleFailure.network.labelKey))
+            return .failed(reason: CollectibleFailure.network.rawValue, message: CollectiblesCopy.text(CollectibleFailure.network.labelKey))
         }
     }
 
     static func draft(_ draft: L18MerchantCollectibleDraft) -> MerchantCollectibleDraft {
         let rarity = CollectibleRarity(rawValue: draft.rarity) ?? .common
         let window: CollectibleWindow? = rarity == .limited ? both(draft.windowStart, draft.windowEnd).map {
-            CollectibleWindow(startsAt: CreatorsCollectiblesCopy.iso($0.0, timeZone: draft.timeZone), endsAt: CreatorsCollectiblesCopy.iso($0.1, timeZone: draft.timeZone))
+            CollectibleWindow(startsAt: CollectiblesCopy.iso($0.0, timeZone: draft.timeZone), endsAt: CollectiblesCopy.iso($0.1, timeZone: draft.timeZone))
         } : nil
         let rule: CollectibleHiddenRule? = rarity == .hidden ? draft.hiddenRule.flatMap { rule in
             CollectibleHiddenRule.Kind(rawValue: rule.kind).map {
@@ -237,7 +237,7 @@ final class L18MerchantCollectiblesLive: L18MerchantCollectiblesData {
             variantOfItemId: rarity == .hidden ? draft.variantOfItemID : nil, hiddenRule: rule,
             hiddenHint: rarity == .hidden && !draft.hiddenHint.isEmpty ? draft.hiddenHint : nil, window: window,
             timeZone: draft.timeZone, cityName: draft.city.isEmpty ? nil : draft.city, districtName: draft.district.isEmpty ? nil : draft.district,
-            location: CollectibleLocation(lat: draft.lat, lng: draft.lng, coordSystem: CreatorCoordSystem(rawValue: draft.coordSystem) ?? .wgs84,
+            location: CollectibleLocation(lat: draft.lat, lng: draft.lng, coordSystem: CollectibleCoordSystem(rawValue: draft.coordSystem) ?? .wgs84,
                                           radiusM: draft.radiusMeters),
             modelAssetId: draft.modelAssetID, thumbnailAssetId: draft.thumbnailAssetID)
     }
