@@ -399,7 +399,10 @@ private struct L01ClubsCard: View {
     private var cover: some View {
         ZStack {
             L01LivePicture(local: club.picture, url: club.coverURL)
-            L01APictureBlur(picture: club.picture)
+            // The progressive blur redraws the bundled picture, so it only belongs over that picture.
+            if L01LivePicture.remoteURL(club.coverURL) == nil {
+                L01APictureBlur(picture: club.picture)
+            }
             LinearGradient(
                 stops: [
                     .init(color: Color.clear, location: 0.45),

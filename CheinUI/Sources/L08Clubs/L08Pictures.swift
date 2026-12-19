@@ -79,10 +79,21 @@ struct L08Face: View {
     var side: CGFloat = 40
 
     var body: some View {
-        L08Photo(path: path)
-            .frame(width: side, height: side)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
+        Group {
+            if path.isEmpty {
+                Image(systemName: "person.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .padding(side / 4)
+                    .background(CheinColor.secondaryFill)
+            } else {
+                L08Photo(path: path)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
 }
 

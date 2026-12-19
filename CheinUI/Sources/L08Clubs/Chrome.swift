@@ -858,6 +858,7 @@ private struct L08ShareCover: View {
 struct L08MotionCover<Item: Identifiable, Content: View>: View {
     let items: [Item]
     let menu: (Item) -> Bool
+    var fits: (Item) -> Bool = { _ in false }
     let requestClose: Int
     var requestPop: Int = 0
     let pop: (Bool) -> Void
@@ -868,6 +869,7 @@ struct L08MotionCover<Item: Identifiable, Content: View>: View {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 L08MotionLayer(
                     menu: menu(item),
+                    fits: fits(item),
                     top: index == items.count - 1,
                     covered: index < items.count - 1,
                     requestClose: requestClose,
@@ -898,6 +900,7 @@ private struct L08MenuDrag<G: Gesture>: ViewModifier {
 
 struct L08MotionLayer<Content: View>: View {
     let menu: Bool
+    var fits = false
     let top: Bool
     let covered: Bool
     let requestClose: Int
@@ -981,7 +984,7 @@ struct L08MotionLayer<Content: View>: View {
                     }
                 }
         }
-        .frame(maxWidth: .infinity, maxHeight: menu ? nil : height * 0.92, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: menu || fits ? nil : height * 0.92, alignment: .top)
         .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
         .padding(.horizontal, menu ? CheinSpace.side : 0)
         .padding(.bottom, menu ? CheinSpace.sectionTop : 0)
