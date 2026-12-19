@@ -125,3 +125,62 @@ cherry-picked from `crit/test-debt` `f19804bf2` / `430641df5` / `bbb2b60fa` beca
 - `574c0cc36`: 308, green — https://github.com/XXsocietyee/chein-app/actions/runs/50493843715
 - `fc8840951` (final code head): 308, green, same list — https://github.com/XXsocietyee/chein-app/actions/runs/50499678554
 - The `RATCHET` value was left at 309 for the owner of the workflow to lower.
+
+## Round 3 (task_4d3e0e71b67b) — QA-044…058, unassigned issues, rows 6/22
+
+Merged first: `origin/qa/crosslane-1219` (L10 poster) at `57a4c98c7`, `origin/native/launch-1217` (NATIVE-RULES + checker)
+at `4d2b25302`. `native-popups` (`03bead730`) and `p0` (`f343e2d65`) were already in. Round 3 ran on p0 `c61554043`,
+which predates the native-popups merge, so some round-3 findings were already fixed here (noted per item).
+
+| Item | Commit | What changed |
+|---|---|---|
+| QA-044 | `f3188444f` | 路线 tab with no chapters: `ContentUnavailableView` 路线还在准备中 (no 0/0, no sample route, no 固定路线). |
+| QA-014 | `c9de23812` | Topic detail bar is a `safeAreaBar` + `.scrollEdgeEffectStyle(.soft)` on iOS 26 (inset below 26); the hand-painted material behind it is gone. |
+| QA-048 | `9b3036d0c` | ⋯ item reads 举报俱乐部 (destructive). ⋯ for non-members was already on this branch. |
+| QA-057 | `98a558651` | 进入频道 opens the club group chat: session page `club-chat/<id>` → `SessionClubChatView` → `POST api/club/chat`. Guests get 加入后可进入频道 and no request. |
+| QA-052 | — | Time: already fixed here (`withFractionalSeconds`; round 3 ran p0 without it). Preview: **not changed**, see below. |
+| QA-054 | `7a94087c2` | Already a system action sheet here (native-popups). Its 苹果地图 / 高德地图 rows now open Apple Maps / `iosamap://` (toast 未安装高德地图 if missing) instead of a toast. |
+| QA-058 | `618069124` | Block / unblock / report confirm: each consequence once (keys were added twice), message = content line only. Chat ⋯ is icon-only, so 更多 no longer overlaps the first timestamp. |
+| QA-025 | `f863807af` | 关注 / 粉丝 are counts only in live mode, as in MP `cy-profile` `pc-stats`. `/api/user/follow-list` has no controller (`.missing`), so the list could never load. |
+| QA-027 | `2b56db1c3` | Member 举报 asks for the facts (required; MP governance `promptAndSubmitCase`) in a system alert with a text field and sends them as the report reason. The self row is matched by member id (`viewerMemberID`) and has no 举报. |
+| QA-028 | `7636a3bf8` | Live post composer shows the account nickname and a neutral avatar (no 探索者 / memoji) and drops the toast-only 添加到帖文. ¥58.00 and the club composer row were already live-gated here. |
+| QA-030 | — | Already fixed (`57465e6b0`, in the round-3 build): the 通行证 row shows only while purchases are on or a pass is held. |
+| QA-036 | `2294d9249` | Live club share sheet = one system `ShareLink` with 在城瘾搜索「…」加入俱乐部 (links stay hidden). Live post / event long-press keeps only 分享 + 举报 / 预览 (收藏, 复制链接, 不感兴趣 were toast-only). Poster save / share were already real. |
+| QA-041 | — | Already fixed (`ee4415ed9`, in the round-3 build): 成为商家 hidden in the player app. |
+| QA-040 | — | p0 is merged; round 3 verified bubbles / push. Still open from round 2: small back chevron at AX-XXXL, expanded dock exposes icon names. |
+| Row 22 | `405dba924` | Live club member rows (overview, members page) open the member's live profile: session page `member-profile/<id>` → MP `pages/userinfo/userinfo?userId=` → `SocialPublicProfileView` (follow, 举报, 拉黑). |
+| Row 6 | — | **Not fixed.** See below. |
+
+QA-052 preview: Core drops `lastMsgText` on purpose (four contract tests pin it to nil). The backend builds it from
+the latest message the reader can see, but the summary query only excludes `status = 2` (blocked); a recalled
+message (`STATUS_RECALLED = 1`) would still be the preview. Nothing in the backend writes status 1 today, so the
+risk is latent. Backend wish: exclude `status = 1` in `selectMyConversationSummaries` (or send `lastMsgStatus`); then
+flip `MessagingConversation` to keep the preview and update the four tests.
+
+Row 6 (community feed): I traced `GET api/v1/community/feeds/LATEST?limit=30` through `CompositionHTTPTransport`.
+On a reviewed China deployment with player writes (TEST), it clears the early query gate (`admitsPlayerWriteQuery`)
+and the community GET branch of `acceptsPlayerWrite`, and `ClubCommunityReadRoute` (POST club paths only) does not
+claim it. The same code was in `c61554043`. I could not find the refusing branch without a run. Next step: one TEST
+run with the Debug `[E2E] composition refused …` line for that request.
+
+Mini-program issues found (not edited):
+- `subpackageB/pages/im/list` shows `lastMsgText` as the preview; with the backend query above, a recalled message
+  would show its text there.
+
+Native rules: `python3 Tests/ContractChecks/check_native_rules.py CheinUI/Sources App --baseline
+Tests/ContractChecks/native-rules-baseline.json` → **PASS** (no regressions, no improvements; baseline unchanged).
+Close / Cancel stays leading per NATIVE-RULES, which supersedes DESIGN-STANDARD's × top-right.
+
+§4 checklist for the touched screens (topic 路线 / top bar, club detail + members, club chat entry, order map
+chooser, DM safety sheets + ⋯, post composer, Me stats, club share sheet). Y / N / n.a.:
+1 Y · 2 Y (system alert / action sheet / existing sheets) · 3 Y · 4 n.a. · 5 n.a. · 6 Y · 7 Y (share panel → `ShareLink`)
+· 8 Y (material behind the L17 bar removed on 26) · 9 Y · 10 Y · 11 n.a. · 12 Y · 13 not verified (no simulators) ·
+14 Y · 15 Y · 16 Y · 17 Y (stats are no longer buttons, so no false affordance) · 18 Y (member rows → profile) · 19 n.a.
+· 20 Y (`ContentUnavailableView` on 路线) · 21 Y · 22 Y · 23 Y (pushes via `navigationDestination`) · 24 Y · 25 Y ·
+26 Y (zh + en strings for every new label) · 27 n.a. · 28 Y · 29 n.a. · 30 n.a. · 31 Y (⋯ keeps its label, live
+avatar hidden next to the name) · 32 n.a. · 33 n.a.
+Screenshot / recording evidence is not attached: local simulators are off-limits on this lane.
+
+CI on code head `f863807af`:
+- compile green — https://github.com/XXsocietyee/chein-app/actions/runs/50513338882
+- contract ratchet green at 308 (same failing list as before) — https://github.com/XXsocietyee/chein-app/actions/runs/50512939302
