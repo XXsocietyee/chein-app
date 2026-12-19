@@ -112,6 +112,38 @@ struct L08DetailLive {
     let clubID: String
     var people: [L08Person]
     var events: [L08Event]
+    /// Club-loop facts for this club (RSVP per event, calendar subscription), read only while their server switches
+    /// are on. Nothing on the page renders them yet: the 新增 · Bet 3 blocks wait for the owner's HTML review.
+    var loop: L08ClubLoopFacts = .off
+}
+
+/// What the club-loop switches let `club-detail` know about this club. `.off` when no provider is registered or
+/// every switch is off; each field is empty / nil when its own switch is off or its read failed.
+struct L08ClubLoopFacts: Equatable {
+    /// Event id → RSVP summary (`clubRsvp`).
+    var rsvp: [String: L08EventRsvp]
+    /// The club calendar subscription (`clubCalendarFeed`).
+    var calendar: L08CalendarSubscription?
+
+    static let off = L08ClubLoopFacts(rsvp: [:], calendar: nil)
+
+    /// Reads at most `limit` events (the page's own list), sequentially: the server rate-limits summary reads.
+    @MainActor
+    static func load(clubID: String, events: [L08Event], data: L08ClubLoopData?, limit: Int = 6) async -> L08ClubLoopFacts {
+        guard let data else { return .off }
+        var facts = L08ClubLoopFacts.off
+        if await data.isOn(.rsvp) {
+            for event in events.prefix(limit) {
+                guard let activityID = Int(event.id), activityID > 0 else { continue }
+                if case .loaded(let summary) = await data.rsvp(activityID: activityID) { facts.rsvp[event.id] = summary }
+            }
+        }
+        if await data.isOn(.calendarFeed), let club = Int(clubID), club > 0,
+           case .loaded(let subscription) = await data.calendarSubscription(clubID: club) {
+            facts.calendar = subscription
+        }
+        return facts
+    }
 }
 
 /// club-detail with live data: reads the club, then its members (when visible), posts and public topics,
@@ -190,8 +222,10 @@ struct L08LiveClubDetail: View {
             if case .loaded(let rows) = eventLoad {
                 events = rows.map { (row: L08LiveEvent) -> L08Event in L08LiveMap.event(row) }
             }
+            let loop = await L08ClubLoopFacts.load(clubID: value.id, events: events,
+                                                   data: CheinData.resolve(L08ClubLoopData.self))
             club = value
-            live = L08DetailLive(clubID: value.id, people: people, events: events)
+            live = L08DetailLive(clubID: value.id, people: people, events: events, loop: loop)
             revision += 1
             phase = "ready"
         case .failed(let message):
