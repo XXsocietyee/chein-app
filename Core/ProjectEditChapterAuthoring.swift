@@ -7,6 +7,8 @@ public enum ProjectEditUnknownFields {
     public static let chapterLocalOnly: Set<String> = ["routeRules", "completionMode", "minNodes"]
     private static let chapterStructural: Set<String> = ["name", "description", "nodes", "cmsTopicNodeList", "blocks", "blocksJson", "schemaVersion", "required", "opening", "ending", "id"]
     private static let nodeWritten: Set<String> = ["name", "sortID", "nodeTime", "description", "address", "longitude", "latitude", "imgUrl", "templateId", "clientNodeKey"]
+    /// The joined template read (`templateInfo`, with its `advancedConfigJson`) belongs to the template, not the topic save.
+    private static let nodeReadOnly: Set<String> = ["templateInfo"]
 
     public static func isChapterLocalOnly(_ key: String) -> Bool {
         key.hasPrefix("_") || chapterLocalOnly.contains(key)
@@ -28,7 +30,7 @@ public enum ProjectEditUnknownFields {
 
     public static func applyNode(_ row: inout [String: ProjectEditJSON], from node: ProjectEditNode, editing: Bool) {
         for (key, value) in node.localMetadata {
-            if row[key] != nil || nodeWritten.contains(key) || key.hasPrefix("_") { continue }
+            if row[key] != nil || nodeWritten.contains(key) || nodeReadOnly.contains(key) || key.hasPrefix("_") { continue }
             if key == "id" && !editing { continue }
             row[key] = value
         }
