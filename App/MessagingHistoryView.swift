@@ -1045,6 +1045,7 @@ private struct MessagingBubble: View {
                 }
             } label: {
                 Label("im.chat.more", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
             }
             .accessibilityLabel(Text("im.chat.more"))
             .accessibilityIdentifier("im.chat.more")
@@ -1327,12 +1328,7 @@ private struct ChatHistoryStatus: View {
 
     private func reviewing(_ action: IMSafetyAction) -> some View {
         let copy = IMSafetyCopy(action)
-        let extraKeys: [String] = switch action {
-        case .unblock: ["im.safety.unblock.c1", "im.safety.unblock.c2"]
-        case .report, .reportWithReason: ["im.safety.report.c1"]
-        default: []
-        }
-        let allKeys = copy.consequenceKeys + extraKeys
+        let allKeys = copy.consequenceKeys
         let consequences = Array(allKeys.enumerated()).map { index, key in
             CYConfirmConsequence(
                 systemImage: (confirmsDestructively(action) && index == allKeys.count - 1) ? "exclamationmark.triangle" : "info.circle",
@@ -1433,15 +1429,7 @@ private struct ChatHistoryStatus: View {
     }
 
     private func confirmationMessage(_ copy: IMSafetyCopy) -> String {
-        var lines: [String] = []
-        if let key = copy.contentKey {
-            lines.append(appLocalized(String.LocalizationValue(key), locale: locale))
-        }
-        for key in copy.consequenceKeys {
-            lines.append(appLocalized(String.LocalizationValue(key), locale: locale))
-        }
-        let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? ChatDisplay.unknown : text
+        copy.contentKey.map { appLocalized(String.LocalizationValue($0), locale: locale) } ?? ""
     }
 
     /// Hide and block stay destructive. Report and unblock keep one primary confirm.
