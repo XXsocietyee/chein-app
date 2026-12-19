@@ -35,6 +35,15 @@ public enum RoamPassportHistoryContract {
     public static func localRecord(for fact: RoamPassportHistoryFact, in local: [RoamHistoryRecord]) -> RoamHistoryRecord? {
         local.first { $0.ts > 0 && $0.serverSessionID.map(String.init) == fact.sessionID }
     }
+    /// Device walks the server does not list yet and that finished after every walk it does list: their finish is
+    /// still syncing. They show without stats until the server row replaces them.
+    public static func pendingSync(_ local: [RoamHistoryRecord], facts: [RoamPassportHistoryFact]) -> [RoamHistoryRecord] {
+        let listed: Set<String> = Set(facts.map(\.sessionID))
+        let newest: Int64 = facts.map(\.timestamp).max() ?? 0
+        return local.filter { record in
+            record.ts > newest && !(record.serverSessionID.map { listed.contains(String($0)) } ?? false)
+        }
+    }
     public static func record(_ data: Data, sessionID: String) throws -> RoamPassportHistoryFact {
         guard isSessionID(sessionID) else { throw APIError.invalidRequest }
         do {

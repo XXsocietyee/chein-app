@@ -179,7 +179,7 @@ struct HistoryPage: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 // `.§big`: 900 italic 64px — the largest Dynamic Type large title (60pt).
-                Text(live.map { L04HistoryLive.totalKilometers($0) } ?? "13.6")
+                Text(settled.map { L04HistoryLive.totalKilometers($0) } ?? "13.6")
                     .font(L04Font(.largeTitle, weight: .black, italic: true))
                     .dynamicTypeSize(.accessibility5)
                     .monospacedDigit()
@@ -189,10 +189,10 @@ struct HistoryPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
-                if let live {
-                    mini("\(live.count)", L04Copy.roamCount)
-                    mini("\(live.reduce(0) { $0 + ($1.shops ?? 0) })", L04Copy.shopCount)
-                    mini(L04HistoryLive.totalTime(live), L04Copy.timeTaken)
+                if let settled {
+                    mini("\(settled.count)", L04Copy.roamCount)
+                    mini("\(settled.reduce(0) { $0 + ($1.shops ?? 0) })", L04Copy.shopCount)
+                    mini(L04HistoryLive.totalTime(settled), L04Copy.timeTaken)
                 } else {
                     mini("4", L04Copy.roamCount)
                     mini("10", L04Copy.shopCount)
@@ -202,6 +202,9 @@ struct HistoryPage: View {
         }
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
     }
+
+    /// Live walks the server has confirmed; a syncing walk has no stats to add.
+    private var settled: [L04LiveRun]? { live?.filter { !$0.syncing } }
 
     private func mini(_ value: String, _ label: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -301,12 +304,18 @@ struct HistoryPage: View {
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textTertiary)
                     }
-                    HStack(alignment: .firstTextBaseline, spacing: CheinSpace.titleToContent) {
-                        pair(run.km, L04Copy.kmUnit)
-                        pair(L04Copy.shopsCount(run.shops).text(lang), L04Copy.shops)
-                        pair(run.time, L04Copy.timeTaken)
+                    if run.syncing {
+                        Label(L04Copy.syncing.text(lang), systemImage: "arrow.triangle.2.circlepath")
+                            .font(.chein(.subhead, weight: .medium))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.titleToContent) {
+                            pair(run.km, L04Copy.kmUnit)
+                            pair(L04Copy.shopsCount(run.shops).text(lang), L04Copy.shops)
+                            pair(run.time, L04Copy.timeTaken)
+                        }
                     }
-                    if run.medals.isEmpty == false || run.stamps > 0 {
+                    if !run.syncing, run.medals.isEmpty == false || run.stamps > 0 {
                         HStack(spacing: CheinRadius.xs) {
                             ForEach(run.medals, id: \.zh) { _ in
                                 L04Mark(symbol: "star", gold: true, compact: true)
@@ -330,8 +339,8 @@ struct HistoryPage: View {
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
         }
-        .accessibilityLabel(Text("\(run.dateCard.text(lang)) \(run.title.text(lang)) \(run.km) km"))
-        .accessibilityValue(Text(runSummary(run)))
+        .accessibilityLabel(Text(run.syncing ? "\(run.dateCard.text(lang)) \(run.title.text(lang))" : "\(run.dateCard.text(lang)) \(run.title.text(lang)) \(run.km) km"))
+        .accessibilityValue(Text(run.syncing ? L04Copy.syncing.text(lang) : runSummary(run)))
     }
 
     private func runSummary(_ run: L04Run) -> String {
@@ -443,7 +452,8 @@ enum L04HistoryLive {
                 medals: item.medals.map { CheinCopy(zh: $0, en: $0) },
                 stamps: item.stamps,
                 month: header,
-                route: routeKeys[index % routeKeys.count]
+                route: routeKeys[index % routeKeys.count],
+                syncing: item.syncing
             )
             result.append(run)
         }

@@ -26,4 +26,17 @@ final class RoamPassportHistoryMergeTests: XCTestCase {
         XCTAssertEqual(RoamPassportHistoryContract.localRecord(for: server[0], in: local)?.ts, 1_766_074_560_000)
         XCTAssertNil(RoamPassportHistoryContract.localRecord(for: server[1], in: local))
     }
+
+    /// The server rows end at finishedAt 1766074560000; a walk finished here after that and not listed is syncing.
+    func testAJustFinishedWalkTheServerDoesNotListIsSyncing() throws {
+        let server = try facts(["42"])
+        let local = [try record(ts: 1_766_080_000_000, session: 43), try record(ts: 1_766_090_000_000, session: nil)]
+        XCTAssertEqual(RoamPassportHistoryContract.pendingSync(local, facts: server).map(\.ts), [1_766_080_000_000, 1_766_090_000_000])
+    }
+
+    func testListedOrOlderDeviceWalksAreNotSyncing() throws {
+        let server = try facts(["42"])
+        let local = [try record(ts: 1_766_080_000_000, session: 42), try record(ts: 1_766_000_000_000, session: nil)]
+        XCTAssertTrue(RoamPassportHistoryContract.pendingSync(local, facts: server).isEmpty)
+    }
 }
