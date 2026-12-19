@@ -7,6 +7,107 @@ HTML prototype only; only `proto/` and `handoff/` changed.
 **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
 
+## 12-19 · owner-1219f-I · team invitation (lane I)
+
+Brief: `handoff/PROTO-FULL-PASS-1219.md` § Team invitation (I); owner round 4 item 1: "The team invitation should appear as a
+pop-up; there shouldn't be an invite button on the page itself." Source: `proto/pages/clubs-b/zz-invite-1219d.js` (rewritten),
+`proto/pages/clubs-b/team.js` (three content controls removed), `proto/pages/zzz-integrate-1218/whats-new.js` (old links
+remapped). Shots: `handoff/shots/owner-1219f-i/` (402×874, player dark, zh + `-en`). Whats-new: `#/whats-new-1218?state=owner-1219f` § I.
+
+### I-1. Received — one sheet, presented over the context it arrives in
+
+There is no invitation page any more. `team-invites` and `team-join` are unregistered at boot; their old deep links
+(`#/team-invites?state=…`, `#/team-join?state=…`) redirect to the context state below. Every entry opens the same sheet
+(`teamInviteCard`): C at the medium detent (inviter, message, the team stamp and both answers visible, the page behind still
+visible), drags or taps to the large detent (session, chapter, members, club). Close in the cancellation position, ⋯ trailing
+(view profile · mute her invites · report). Answers are pinned at the bottom.
+
+| Arrives from | What the user sees first | Review link | Shot |
+|---|---|---|---|
+| Push notification | Glass banner drops over whatever is on screen (here: home); swipe up dismisses, auto-hides 6 s; tap → sheet over that page | `#/home?state=invite-banner` | `banner.jpg`, `banner-open.jpg` |
+| 通知 | 林夏 邀请你加入 row → sheet over the list | `#/notifications?state=invite` | `notifications.jpg` |
+| Chat | 林夏's message is an invite card (cover strip + 夜 seal, team, topic · session, seats 2/4, 查看) → sheet over the conversation; the card updates to 已加入 / 已婉拒 after answering | `#/im-chat?state=invite` · `invite-open` | `chat.jpg`, `chat-open.jpg` |
+| Roam map | Avatar pin at the meeting point (外白渡桥北 · 19:30) with a glass label; the sheet opens at medium so the pin stays visible above it (HIG maps › keep the location visible) | `#/roam-map?state=team-invite` · `team-invite-open` | `map-pin.jpg`, `map-open.jpg` |
+| 我的队伍 | 收到的邀请 group on top of 我的 (dot + word status) → sheet | `#/my-teams?state=invites` · `invite-open` | `my-teams.jpg`, `large.jpg` |
+| Shared link / join code | 加入码 in the my-teams toolbar opens a one-field C sheet; a matching code (`CY-3SUHE`, 粘贴 fills it) replaces it with the invitation sheet (one sheet at a time) | `#/my-teams?state=join-code` · `join-code-error` | `join-code.jpg` |
+
+Variants (all on my-teams): `invite-joined` (seal on the stamp, 查看队伍), `invite-expired` (stamp greyed with an 已过期
+postmark, disabled 邀请已失效), `invite-full` (4/4, 队伍已满), `invite-ticket` (去买这一场的票 + 婉拒).
+
+Signature moment (direction A "team joined"): 加入 → the sheet goes to large → the cinnabar 夜 seal stamps onto the team
+stamp (stamp spring from 1.7×, 0.5 s ink bleed), my avatar drops into the empty seat (3/4), heavy haptic then success;
+actions cross-fade to 查看队伍. No close-and-reopen.
+
+### I-2. Sending — from the team's toolbar, one sheet with its own stack
+
+Team detail (`#/team-detail`) toolbar: **+** opens 邀请队友; **⋯** has 分享队伍 · 队伍二维码与加入码 · 已发出的邀请 · n 待回复.
+Removed from page content: the 邀请队友 / 二维码 pill row, the "空位 · 邀请" seat buttons (seats are now plain dashed
+circles), the 队伍邀请码 card (the code is in the QR sheet), and the team-create success "邀请队友" pill (only 进入队伍
+remains). Outside recruiting (running, ended, full…) the toolbar share shares the team instead of opening an invite flow.
+
+The send sheet (D, large) navigates inside itself — Close on the root only, system back on pushed views, never both:
+1. **邀请队友** — search · seat strip (探索者的队伍, the picked people drop into the empty seats, "还剩 n 个空位") · 推荐
+   (一起玩过 n 次 · club) · 俱乐部成员 · 已发出 (待回复 / 已加入 / 已婉拒 / 已过期 as dot + word, 撤回 on pending → A alert) ·
+   分享邀请链接. Pinned: 下一步 · n 人. `#/team-detail?state=invite-send` · `invite-sent` — `send.jpg`, `sent.jpg`
+2. **Invitee profile** (tap any avatar, pushed inside the sheet) — avatar, city, 场 / 公里 / 一起玩过 as three big numbers,
+   最近盖的印 (their passport seals), clubs (tappable), 查看完整主页. Pinned: 选为队友 / 取消选择. `invite-profile` — `send-profile.jpg`
+3. **邀请设置** — 发给 (avatars, tappable), 场次 (checkmark list), 章节 (segmented, sliding thumb), 留言 (≤ 50, counter),
+   对方看到的 (live preview of the received sheet, updates as you type). Pinned: 发送邀请 · n 人 → turns into ✓ 已发出 in
+   place, then the sheet closes with a toast. `invite-send-2` — `send-details.jpg`, `send-preview.jpg`
+
+### I-3. Before / after with the source of each part
+
+| Part | Before (owner-1219e) | After (owner-1219f-I) | Source (§7 / reference) | Native |
+|---|---|---|---|---|
+| Received container | Centred glass card over a standalone `team-invites` page (`received-before.jpg`) | Sheet over the real context, medium → large, Close leading, ⋯ trailing | ChatGPT "Alex invited you" sheet; transitions.dev Modal open/close; affectui Permission Request | `.sheet` + `.presentationDetents([.medium, .large])`, `.cancellationAction` Close |
+| Inviter + message | 80 pt avatar, bubble | 76 pt avatar with cinnabar ring (tappable → profile), balanced two-line bubble, "邀请你加入「队名」" | Finch goal-buddy invite (FROM + bubble); Runbuds "Let's run" | `AsyncImage` circle, `Text` in a bubble shape |
+| Team | Photo strip with gradient | Perforated postage stamp, session printed as the stamp's value, tilted −1.2° | Direction A (covers framed as stamps); Discord server-invite card (cover + name) | `Image` in a custom `Shape` mask (content layer, class H) |
+| Facts | Rows on the card | Inset group: 场次, 章节, 队员 avatars n/4, club row (tappable) | affectui Approval Card; bencho Avatar group | `Section` + `LabeledContent`, `NavigationLink` for the club |
+| Answers | 婉拒 / 加入 inside the scroll | Pinned bottom: 婉拒 (tinted) + 加入 (white, trailing), expiry · time caption | affectui Decision Card; bencho Access request | `.safeAreaInset(edge: .bottom)`, `.buttonStyle(.glassProminent)` for 加入 |
+| Joined | Green check overlay, close + reopen | 夜 seal stamps on the stamp, avatar drops into the seat, in place | Direction A "team joined" moment; transitions.dev Success check (replaced by the seal) | `.spring(response: 0.32, dampingFraction: 0.62)`, `.sensoryFeedback(.impact(weight: .heavy))` then `.success` |
+| Entry · map | Glass card in the roam root content (`roam-before.jpg`) | Avatar pin with label on the roam map | kobra Region Map / Marker | `Annotation` in `Map`, sheet with `.presentationBackgroundInteraction(.enabled(upThrough: .medium))` |
+| Entry · chat | none (`chat-before.jpg`) | Invite card message in the conversation | Discord invite embed | message cell → `.sheet(item:)` |
+| Entry · push | none | Banner over any page | iOS notification banner | `UNNotificationContent` → open the sheet in the current scene (R14) |
+| Entry · my teams | Separate 组队邀请 page with 收到 / 发出 tabs (`my-teams-before.jpg`) | 收到的邀请 group on 我的; sent list inside the send sheet | kobra Item + Badge | `Section` rows |
+| Send trigger | 邀请队友 / 二维码 pills and "邀请" seats in team-detail content (`team-detail-before.jpg`) | Toolbar + and ⋯ only | NATIVE-RULES R1/§2 toolbar | `ToolbarItem(.topBarTrailing)` + `Menu` |
+| Send · people | Rows + chosen chips; profile as a second sheet on top of the first | Seat strip, multi-select rows (cinnabar check), profile pushed inside the sheet | kobra Multi Select / Combobox; bencho Assignees / Selection list; Strava find friends | `NavigationStack` in the sheet, `List` with selection, `.searchable` |
+| Send · details | Radio circles, custom segmented (`send-details-before.jpg`) | Checkmark list, segmented with sliding thumb, message + counter footer, live preview | kobra Textarea; affectui Stepper Form (in place); bencho Confirm send | `Picker(.segmented)`, `TextField(axis: .vertical)` + footer, preview view reused from the received sheet |
+| Sent list | Tab on the 组队邀请 page | Section in the send sheet + ⋯ › 已发出的邀请 (scrolls to it) | kobra Item + Badge (dot + word); bencho Inline confirm | rows with `.swipeActions` / trailing 撤回 → `.alert` |
+
+### I-4. Judged against the named invitation patterns (from the screenshots)
+- **Runbuds "Let's run"** — the invite leads with the person and one clear yes. Matched: the inviter is the largest element,
+  Join is the only white control. Runbuds shows the run's time big; ours prints it on the stamp and in the first fact row.
+- **Finch goal-buddy** — FROM + the friend's words in a bubble before any details. Matched (bubble right under the name,
+  balanced lines). Finch is softer and more illustrated; ours keeps photo + seal per direction A.
+- **Discord server invite** — cover, name, member count, one Join. Matched in chat (the embed) and in the sheet (stamp +
+  2/4 seats). Discord shows online counts; we show seats left, which is what a team invite needs.
+- **ChatGPT "Alex invited you"** — a system sheet over the current screen, not a page, two answers at the bottom. Matched
+  (medium detent, answers pinned). Weak spot: our sheet has more facts than ChatGPT's; they sit below the fold at medium.
+- **Weak spots I see:** the serif face in the prototype is a 45-glyph subset — the seal can only use glyphs in it (夜 for
+  this topic); the stamp tilt and perforation are custom content (class H) and need a Reduce Motion / Increase Contrast
+  check on device; the map pin's position is fixed in the prototype (`Annotation` coordinates on iOS).
+
+### I-5. Checks
+- `node vm.Script` on `zz-invite-1219d.js`, `team.js`, `whats-new.js`: OK.
+- Playwright, 402×874, every state of home, notifications, im-chat, roam-map, my-teams, team-detail and whats-new-1218 in
+  zh, plus every invitation state in en (126 page × state loads): **0 errors from lane I**, no horizontal page scroll, last
+  element reachable in page and sheet, no invite control in page content (only in `.nav`), top page = the context page,
+  `team-invites` / `team-join` no longer registered. Flags left, not lane I: every `roam-map` state logs a 404 for
+  `assets/r4-1219f/r4-serif.woff2` (lane R4 asset not committed); medium sheets without a dock (`join-code`, im-chat
+  `review*`) have the kit's 8 px grab-blur overflow (`overflow-x: hidden`, not user-scrollable).
+- Click paths run: banner tap → sheet; 加入 → seal → 查看队伍 → team-detail (member); 婉拒 → toast, list rows update; send:
+  pick 2 → 下一步 → message updates the preview → 发送 → ✓ → toast; avatar → profile push → 选为队友 → back; 撤回 → alert → 已撤回.
+- Rebased over R1, R2, R3, R5 and N commits; re-verified after each pull. Lane N's flow map already links these states.
+
+### I-6. Open questions
+1. R3 restyled `team-join` in the same hour; it is now unregistered (a share link or code lands on the invitation sheet over
+   我的队伍). If the owner wants a full-page landing for links opened outside the app (universal link with no context),
+   it should be the same sheet over home, not that page — confirm.
+2. Withdraw uses an A alert over the send sheet (destructive confirm). OK, or a swipe action on the row only?
+3. Mute ("不再接收她的邀请") is in ⋯ — is that a v1 feature on the backend?
+4. Push-banner copy: title = inviter name, body = "邀请你加入「队名」" + their message. Owner to confirm the notification
+   content policy (no sensitive text on the lock screen).
+
 ## 12-19 · owner-1219f-R1 · full restyle lane R1 (home-search, onboarding, core roots, widgets)
 
 Brief: `handoff/PROTO-FULL-PASS-1219.md` lane R1, scheduled task `cloud-1219 proto-full R1`. Inputs read before editing:
