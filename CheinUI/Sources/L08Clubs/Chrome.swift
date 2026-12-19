@@ -69,6 +69,8 @@ final class L08Session: ObservableObject {
     @Published var sharePresented = false
     @Published var undo: L08UndoOffer?
     @Published var undoToken = 0
+    /// Back from the lane root when it is shown inside another lane's page (that page pops); nil uses `exitRoute`.
+    var rootBack: (() -> Void)?
 
     func open(_ pageID: String, state: String = "normal", clubID: String? = nil, params: [String: String] = [:]) {
         path.append(L08Route(pageID: pageID, state: state, clubID: clubID, params: params))
@@ -78,7 +80,10 @@ final class L08Session: ObservableObject {
         if fromForm {
             toast = nil
         }
-        guard !path.isEmpty else { CheinRoute.exitRoute(); return }
+        guard !path.isEmpty else {
+            if let rootBack { rootBack() } else { CheinRoute.exitRoute() }
+            return
+        }
         path.removeLast()
     }
 
@@ -507,6 +512,7 @@ public struct L08Screen: View {
             L08SwipeBack {
                 L08PageBody(pageID: pageID, state: state, clubID: clubID)
             }
+            .modifier(L08RootBack())
             .environment(\.l08Root, true)
         } destination: { route in
             L08SwipeBack {
@@ -727,9 +733,20 @@ extension View {
     }
 }
 
+private struct L08RootBack: ViewModifier {
+    @EnvironmentObject private var session: L08Session
+    @Environment(\.cheinLocalBack) private var localBack
+
+    func body(content: Content) -> some View {
+        content.onAppear { session.rootBack = localBack.map { back in { MainActor.assumeIsolated { back() } } } }
+    }
+}
+
 struct L08SwipeBack<Content: View>: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.l08Root) private var isRoot
+    /// Pushed onto a real stack: the system edge swipe pops this page, so the drag below must not pop it again.
+    @Environment(\.isPresented) private var systemPops
     @ViewBuilder var content: () -> Content
     @State private var drag: CGFloat = 0
     @State private var width: CGFloat = 1
@@ -751,7 +768,7 @@ struct L08SwipeBack<Content: View>: View {
                 }
             }
             .onPreferenceChange(CheinInnerNavigation.self) { childHandlesBack = $0 }
-            .simultaneousGesture(edge, including: childHandlesBack ? .subviews : .all)
+            .simultaneousGesture(edge, including: childHandlesBack || systemPops ? .subviews : .all)
             .l08PushIn()
     }
 
