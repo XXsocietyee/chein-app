@@ -1039,6 +1039,7 @@
   P.t = (str) => (lang === 'en' ? tr(str) : str);
   let translating = false;
   function translateTree(root) {
+    if (!root) return;
     if (lang !== 'en' || !root) return;
     translating = true;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

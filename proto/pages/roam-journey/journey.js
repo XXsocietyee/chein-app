@@ -207,7 +207,7 @@
           <div class="row" style="margin-top:6px"><button class="§pill" data-sheet="book" style="height:44px;flex-direction:column;gap:0;padding:4px 14px"><b>2 / ${c.trees.length}</b><span class="tiny">图鉴</span></button><span class="tiny muted">点地图上的路线，或下面的一条</span></div>`;
       else {
         const r = c.routes[sel];
-        const facts = [['故事约 ' + RJ.hm(r.story) + '，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走'], r.rest ? [r.rest + ' 处可以歇脚、上洗手间、暖和一下'] : null, [(P.lang() === 'en' ? 'Tip: ' : '建议：') + (P.xmasBest ? P.xmasBest(c.best) : c.best)], r.paid.length ? ['收费：' + r.paid.join('；'), 1] : null].filter(Boolean);
+        const facts = [['故事约 ' + RJ.hm(r.story) + ' · 可中途暂停'], r.rest ? [r.rest + ' 处可歇脚'] : null, [(P.lang() === 'en' ? 'Tip: ' : '建议：') + (P.xmasBest ? P.xmasBest(c.best) : c.best)], r.paid.length ? ['收费：' + r.paid.join('；'), 1] : null].filter(Boolean);
         pane = `<div style="--rc:${r.col}"><div class="row" style="margin-bottom:8px"><span class="§xr" style="padding:0;margin:0;background:none;border:0"><span class="l">${letter(sel)}</span></span><div><b style="font:700 17px var(--sysd)">${esc(r.n)}</b><div class="tiny muted">走路 ${r.km} 公里 · 约 ${RJ.hm(r.mins)} · ${r.stops.length} 棵树</div></div></div>
           <div class="small" style="margin-bottom:8px">从 ${esc(r.from)} 出发</div>${facts.map(([t, paid]) => `<div class="§fact${paid ? ' paid' : ''}">${esc(t)}</div>`).join('')}
           <div style="margin-top:12px">${r.stops.map((ti, k) => { const t = c.trees[ti]; return `<div class="§xstop"><span class="n">${k + 1}</span><div><b class="small">${esc(t[0])}</b><div class="tiny muted">${esc(String(t[1]).slice(0, 20))}${t[2] ? ' · 需购票' : ''}</div></div></div>`; }).join('')}</div>

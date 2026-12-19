@@ -246,7 +246,7 @@
   M.act.sendSms = (el) => {
     if (el.disabled) return;
     M.busy(el, 700, () => {
-      const h = document.getElementById('m-dr-h'); if (h) { h.className = 'member-hint ok'; h.textContent = '验证码已发送至尾号 8001 的手机号（演示：123456）'; }
+      const h = document.getElementById('m-dr-h'); if (h) { h.className = 'member-hint ok'; h.textContent = '验证码已发送至尾号 8001'; }
       let n = 60; el.disabled = true; el.textContent = n + 's';
       const t = setInterval(() => { n--; if (!el.isConnected || n <= 0) { clearInterval(t); el.disabled = false; el.textContent = '重新获取'; return; } el.textContent = n + 's'; }, 1000);
     });

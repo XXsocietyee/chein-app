@@ -4,8 +4,102 @@ Owner ask (12-18): "Incorporate all the new features and pages into the existing
 can make the necessary updates." Brief: `handoff/cloud-1218/PROTO-INTEGRATE.md` (branch `cloud/1218-briefs`).
 HTML prototype only; only `proto/` and `handoff/` changed.
 
-**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
+**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and § “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
+
+## 12-19 · owner-1219d · design standard round 3 (NRC / Strava bar)
+
+Brief: scheduled task `cloud-1219 proto-design-round3`; binding standard `handoff/DESIGN-STANDARD-1219.md` (§§1–7, §7 arrived
+mid-run in `e4e92c5f`). Branch `proto/integrated-1218`; only `proto/` and `handoff/` changed; pushed after every commit.
+Mini-program read on `XXsocietyee/chengyin` master (`8026a0c9`), `chengyinhub-xcx`, read-only. Index:
+**`proto/index.html#/whats-new-1218?state=owner-1219d`** (section 「12-19 第三轮 · 设计标准（NRC / Strava）· 已改」, 10 rows,
+each with state links). Registry: new review group **第三轮 · 设计标准** (`P.reviewBets.r3`); `team-invites` is `new`, every
+other touched page is `redesign`, all `pending`, date `12-19` (end of `pages/core/01-review-1218.js`).
+
+**Reference sites (§6 / §7):** inspora.design, boardui.com, kobra.systems, uiarc.dev, affectui.com, bencho.dev,
+evilcharts.com, transitions.dev and beui.dev could **not** be reached from this environment (the network policy rejects
+every one of them, HTTP 403 at the proxy). The patterns below follow the component names in the §7 table, NRC and Strava
+as I know them; nothing was copied. Please check them against the live sites.
+
+### D-1. §4 redesigns — references used and source components per part
+
+| Page | References (§5.1) | Part → source component (§7) |
+|---|---|---|
+| 队伍状态 `club-live-board` | NRC activity detail, Strava group activity, Uber Eats tracking | stat row → affectui Stat Card + transitions.dev Number pop-in (count-up); team cards → affectui Running Now / Progress Tracker, boardui Agent progress (one bar, dot + word); avatar stack → bencho Avatar group; card → E cover → transitions.dev Card resize (E fullScreenCover); map + member markers → kobra Region Map / Marker / Avatar; per-stop list → affectui Workflow Run Timeline (answers fold under each stop) |
+| 收到的组队邀请 (card) | Runbuds "Let's run", Finch goal-buddy invite, Discord invite card, ChatGPT "invited you" sheet | inviter + quote → affectui Approval Card / Decision Card; facts rows → bencho Access request; open / close → transitions.dev Modal |
+| 发出邀请 (D sheet) | Strava find friends, Discord invite people | people → kobra Multi Select + Combobox (search), bencho Assignees / Selection list; chosen row → kobra Filter Chips; steps in place → affectui Stepper Form (no pill row); message → kobra Textarea (counter); preview → bencho Confirm send |
+| 对方主页 (layered C/D) | Strava athlete card | avatar + 3 big numbers → affectui Stat Card; clubs → kobra Item |
+| 组队邀请 page | Strava notifications / requests | rows → kobra Item + Badge (dot + word); 撤回 → bencho Inline confirm (A alert) |
+| 邀请商家 | Dianping / Airbnb shop cards, NRC settings rows | merchant cards → kobra Product Cards / Item; terms → affectui Card key-value rows; send → affectui Decision Card |
+| 我的模板 | NRC / Strava lists | kobra Item, Badge (dot + word); affectui Card spacing |
+| 队伍详情 seats | Strava club members | bencho Avatar group; counts → affectui Stat Card |
+
+### D-2. What changed — before / after
+
+Screenshots (402 × 874, @2x): `handoff/shots/owner-1219d/` — `<page>-before.png` / `<page>-after.png`, plus `-en` for the
+English after shots.
+
+| Page / area | Before | After | Review link |
+|---|---|---|---|
+| 队伍状态 `club-live-board` | Title 队伍与答题 + grey subtitle; three tabs 队伍 / 地图 / 答题; filter chips (wrapping to two rows); each team card had status pill, sentence, 7 dot-segments, a fold-out matrix, two pill buttons; member D sheet with matrix + grey privacy paragraphs | Title 队伍状态; live dot + topic (→ 活动详情); 3 big numbers (在路上 / 已完成 / 到场 16/18, count up); one list of team cards: name + elapsed time, status dot + word · 第 n 站 · 站名, one progress bar n/8, avatar stack + n 人 · 1 分钟前; tap → **E cover**: live map with every member's avatar, panel rising over it (name, status, 3 stats), 成员 rows 68 pt (→ profile, 队长 caption, 「1 分钟前 · 邮政大楼附近」, 未共享位置 in orange), 站点 rows with answers folded per stop (✓ / ✗ per member, 答案 caption), 路线 → 剧情与玩法; one caption 「仅本场导演和队长可见」 | `#/club-live-board`, `?state=team`, `?state=ended` |
+| 收到的组队邀请 | `team-join` page (mini-program layout) only; no card, no message, no club link | Card from 通知 (new row), 组队邀请 list and the roam map pill: inviter avatar 80 + name + 邀请你加入, message bubble, team cover, 场次 / 章节 / 队员 3/4 rows, club row → club detail, white 加入 + 婉拒, expiry caption; states joined (查看队伍) / 邀请已失效 / 队伍已满 / 去买这一场的票. Opens as D when taller than the centred card allows (framework rule) | `#/team-invites?state=card` (`card-joined`, `card-expired`, `card-full`, `card-ticket`), `#/notifications`, `#/roam?state=team-invite` |
+| 发出邀请 | `teamInvite` sheet = share card + copy link only | D sheet, two steps in place: search, 还剩 n 个空位, chosen avatars, 推荐 / 俱乐部成员 rows with checkboxes (limited to open seats), tap avatar → 对方主页 (layered; 37 场 / 102 公里 / 1 一起玩过, clubs → club, 查看完整主页, 选为队友), 分享邀请链接 row; step 2 (back top-left): 发给…, 场次 radio rows, 章节 segmented control, 留言 ≤ 50 with counter, live 「对方看到的」 preview; 发送邀请 · n 人 | `#/team-invites?state=send`, `profile`, `send-2` |
+| 组队邀请 (new page) | — | 收到 / 发出 segmented; rows 72 pt; sent statuses 待回复 / 已加入 / 已婉拒 / 已过期 / 已撤回 as dot + word; 撤回 → A alert; + → send flow. Linked from 队伍详情 「已发出的邀请 · 2 待回复」 | `#/team-invites?state=sent` |
+| 邀请商家 (`club-director`) | Step pills 选商家 / 选站点 / 发出邀约, in-content 「‹ 上一步」, letter avatars, three steps, terms as a paragraph | Two steps in place; header × right, back chevron left on step 2; merchant cards (photo, name, ★ rating · distance · category; photo → merchant page; partner / invited shown as dot + word); step 2 merchant row (→ merchant), 站点 radio rows (taken / invited dimmed with dot), 条款 3 key-value rows (合作方式 / 玩家权益 / 有效期至), 留言 ≤ 50, 发出邀约 | `#/club-director?state=merchant-invite`, `merchant-confirm` |
+| 我的模板 | 16 pt margins, 62 pt rows, coloured chip, two-line grey reasons | 20 pt margins, 72 pt rows, status dot + word · one-line note (reasons shortened) | `#/my-templates` |
+| 队伍详情 | Badge 「队长」 overlapping the avatar; four chips wrapping onto two rows | Seats: avatar + name + 队长 / 队员 caption (tappable → profile), empty seats 「空位 · 邀请」; counts as a 3-column number grid; expiry caption; 「已发出的邀请」 row; prototype demo button removed | `#/team-detail` |
+| Every sheet (×) | × top-**left** on medium sheets and on every sheet with its own header (212 sheets in the audit), and on full-screen covers with no input | × top-right everywhere; back / ✓ top-left (grid columns pinned in `clubs-a/00-shared.js`; `.sh-x` right in `proto.css`; cover-x right) | `#/settings` → 隐私与定位, any sheet |
+| In-content back / close buttons | 「关闭」 / 「返回」 / 「返回上一页」 / 「上一步」 buttons at the bottom of 17 files' pages and sheets | Removed; dead-end states got a way forward: 去首页, 去俱乐部, 看看其他俱乐部, 回到俱乐部, 申请成为主理人, 重试, 取消 | e.g. `#/club-roles?state=no-permission`, `#/club-workbench?state=gone` |
+| 发布活动 `publish-activity` | Step-pill row 活动内容 / 票务与合作 / …; bottom 「上一步」; success = text only (dead end) | Caption 「2 / 3 · 票务与合作」; nav back steps back; success → 查看项目 / 完成 | `#/publish-activity?state=step2`, `success` |
+| Copy | 「原型 / 演示 / 模拟」 in labels and toasts (23 files); grey explanation paragraphs | Neutral action words; short labels: play hub cards (跟着故事，一站一站解锁 …), 6 家小店 · 30 天内任意顺序, 带成员走城市主题、办线下活动, 2 位玩家拍到同一年份才上图, 让信任的人知道你在哪, 默认不出现在「附近的局」, 金点：合作商家彩色版，核销后解锁, 每周日 21:00 更新, … | `#/play-hub`, `#/fe-play`, `#/stamp-set` |
+| Entities | Club / merchant names as plain text on ~30 pages | `core/zz-entity-1219d.js`: plain-text club / merchant names become links (club → `club-detail`, merchant → `play-merchant`); pages that are the entity itself are skipped | `#/dc-events`, `#/user-profile`, `#/journey-report` |
+| Bugs | `play-sensor` default state printed a raw JS error; `friend-profile` scrolled sideways; en pass crashed on a detached node (crew-diary / club-badges / club-enroll in en) | Fixed (default → list; hero scaled vertically only; null guards in `zz-en.js` and `proto.js translateTree`) | `#/play-sensor`, `#/friend-profile` |
+
+### D-3. Audit numbers (headless Chromium, every page's default state + every page sheet, zh)
+
+| Check | Before (`85b1a32e`) | After |
+|---|---|---|
+| Sheets with × left of centre | 212 | 1 (`participation-list` detail: a back chevron top-left by design) |
+| Step-pill rows (sheets / flows) | 2 (`club-director` 邀请商家, `publish-activity`) | 0 (remaining `.stepper` = quantity steppers; onboarding progress dots kept) |
+| In-content 返回 / 关闭 / 上一步 buttons (source grep) | 34 | 0 |
+| 原型 / 演示 / 模拟 in visible strings (source grep) | 28 | 0 |
+| Pages with horizontal scroll | 1 (`friend-profile`) | 0 |
+| Terminal states with no action | 1 (`publish-activity?success`) | 0 |
+| Page errors (default states + page sheets) | 0 | 0 |
+| Long grey lines (≥ 40 chars at ≤ 14 px, default states + sheets) | 41 | 35 (the rest are legal / rules sheets, user posts, the review index) |
+| Text under 11.5 px (count) | 40 | 25 |
+
+### D-4. Checks
+- `node vm.Script` on every edited / new JS — all pass; `build_manifest.py` → 137 modules.
+- Final sweep (headless Chromium, 402 × 874, `index.html?phone`, **zh + en**): every state of every page marked 第三轮 plus
+  `whats-new-1218` (incl. `owner-1219d`) — **1 300 checks (650 states × zh + en): 0 page errors, 0 user-scrollable horizontal
+  overflow, right page everywhere** (`publishkit` is the 发布 tab alias and lands on the root, as before). Reachability flagged
+  4 states (`stamp-set` sheets ×2, `publish-activity` `tpl-error` / `collab-error` sheets); each was checked by screenshot after
+  scrolling — all content is on screen (the flags came from a horizontal stamp row and a sheet still springing in). Pages
+  changed after the sweep (`publish-activity`, `journey-xmas-city`, `play-sensor`, `settings`, `crew-diary`, `club-badges`,
+  `club-enroll`) were swept again: 140 checks, 0 failures.
+- Bugs the sweep found and fixed: the en pass crashed on a text node detached by the entity linker (`zz-en.js` flush and
+  `proto.js translateTree` now skip null); `publish-activity` drew black labels on the dark backdrop (its light skin never
+  applied) — it now uses the app's dark field style; the 圣诞寻树 route panel facts were explanatory sentences (shortened).
+- Flows clicked by script (zh + en, **20 / 20 pass each, 0 page errors**): team card → E cover → stop folds → member → profile; notification → invite card → 加入 → 查看队伍;
+  婉拒; roam pill → card; 邀请队友 → pick 2 (third blocked by seats) → avatar → profile → 选为队友 → 下一步 → 场次 / 章节 / 留言
+  (preview updates live) → 发送 → 组队邀请 发出 → 撤回 alert → 已撤回; 邀请商家 → card → 下一步 → back → stop → 发出邀约.
+- Screenshots of each redesigned page were looked at against NRC / Strava before committing (spacing, one focal element,
+  dot + word status, × position, no grey paragraphs).
+
+### D-5. Open questions
+1. **Team-status scope:** positions and answers are shown to the director and leaders only; is the 到场 16/18 number the
+   check-in count (mini-program 到场 n/m 人) or players in teams?
+2. **Invitations:** personal message, chapter choice and invitee profile are new (mini-program: invite code / link only) —
+   backend needs `team_invite` with `message`, `sessionId`, `chapterId`, `status` (pending / joined / declined / expired /
+   withdrawn) and an expiry. Is the 24 h expiry right? May a player invite into a team whose session needs a ticket
+   (card shows 去买这一场的票)?
+3. **Merchant invitation message:** the mini-program 邀约承接 layer has no message field (coop invites have 邀请语 ≤ 100);
+   here ≤ 50 to match the team invite. OK?
+4. **team-join page** stays for deep links / codes (mini-program route); notifications and the map now open the card. Keep both?
+5. **Entity links** cover the known clubs and merchants in mock data; people names are linked only where the page draws
+   them as rows (team status, invites, team detail).
+6. The §6 / §7 sites were unreachable here; a pass with them open may change details of the team cards and invite card.
 
 ## 12-19 · owner-1219c · aligned with the owner's v4 prototypes (what changed)
 

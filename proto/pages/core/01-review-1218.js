@@ -109,4 +109,50 @@
     r.status = 'pending'; r.date = '12-19';
     r.note = (r.note ? r.note + '。' : '') + V4[id];
   });
+
+  // 12-19 owner review round 3 (cloud-1219 proto-design-round3): handoff/DESIGN-STANDARD-1219.md (NRC / Strava bar)
+  P.reviewBets.r3 = { zh: '第三轮 · 设计标准', en: 'Round 3 · design standard', lane: 'proto/integrated-1218', report: 'handoff/PROTO-INTEGRATED-1218-REPORT.md § owner-1219d' };
+  if (P.reviewBetOrder.indexOf('r3') < 0) P.reviewBetOrder.push('r3');
+  P.stateNames = P.stateNames || {};
+  P.stateNames['owner-1219d'] = P.stateNames['owner-1219d'] || '12-19 第三轮';
+  R['team-invites'] = Object.assign(R['team-invites'] || {}, { bet: 'r3', kind: 'new', status: 'pending', date: '12-19',
+    note: '12-19 第三轮：组队邀请 收到 / 发出；收到的邀请是卡片（加入 / 婉拒），发出邀请是原地两步的 D 弹层（选人、场次、章节、留言、预览），发出的可撤回',
+    why: '负责人 12-19 设计标准 §4：收到的组队邀请不能是页面；发出邀请要能选人、选章节场次、写留言、看对方主页', ext: '新增 · 小程序只有邀请码 / 分享链接', entry: '通知 · 漫游地图 · 队伍详情「已发出的邀请」· 邀请队友' });
+  const R3 = {
+    'club-live-board': '12-19 第三轮：改名「队伍状态」；一列队伍卡（队名、用时、状态点、当前站、进度条 n/8、头像），点卡片 E 全屏（实时地图 + 成员 + 每站进度，答案收在站下）',
+    'club-director': '12-19 第三轮：邀请商家改为原地两步（商家卡片 → 邀约设置：站点、条款键值、留言），无步骤条、无底部上一步，× 右上、返回左上',
+    'my-templates': '12-19 第三轮：列表左右 20、行高 72、状态圆点 + 字、副标题一行',
+    'team-detail': '12-19 第三轮：成员头像可点（名字 + 队长 / 队员在下方），三格大数字，过期一行小字；「已发出的邀请」入口；邀请队友打开新的发出邀请弹层；去掉原型演示按钮',
+    'notifications': '12-19 第三轮：组队邀请通知打开邀请卡片',
+    'roam': '12-19 第三轮：地图上的组队邀请（状态 team-invite）打开邀请卡片',
+    'publish-activity': '12-19 第三轮：去掉步骤条和底部「上一步」（左上返回退一步），发布成功加「查看项目 / 完成」',
+    'play-hub': '12-19 第三轮：三张玩法卡说明改一行标签',
+    'fe-play': '12-19 第三轮：副标题改「6 家小店 · 30 天内任意顺序」',
+    'impact-memory': '12-19 第三轮：说明改短标签', 'impact-month': '12-19 第三轮：说明改短标签',
+    'safety-share': '12-19 第三轮：说明改短标签；去掉「（演示）」', 'privacy-nearby': '12-19 第三轮：说明改短标签',
+    'stamp-set': '12-19 第三轮：图例改短', 'crew-diary': '12-19 第三轮：说明改「每周日 21:00 更新」',
+    'blocked-users': '12-19 第三轮：说明改短', 'club-join-requests': '12-19 第三轮：说明改短', 'notify-settings': '12-19 第三轮：去掉开发说明',
+    'club-ai-plan': '12-19 第三轮：说明改短', 'home-feed': '12-19 第三轮：俱乐部推广卡说明改短',
+    'play-sensor': '12-19 第三轮：默认状态显示了程序报错文字，已修；说明改短', 'friend-profile': '12-19 第三轮：修横向滚动',
+    'guardian-auth': '12-19 第三轮：去掉「（演示）」字样', 'official-detail': '12-19 第三轮：去掉「（原型）模拟」字样',
+    'checkout': '12-19 第三轮：去掉「模拟：支付失败 / 结果待确认」按钮（用状态面板看）', 'club-topic-detail': '12-19 第三轮：去掉「模拟」字样',
+    'play-arrive': '12-19 第三轮：去掉「（演示）」字样', 'publish-topic': '12-19 第三轮：去掉「（原型）」字样；弹层 × 右上',
+    'club-detail': '12-19 第三轮：扫码弹层去掉「模拟」与底部关闭', 'club-workbench': '12-19 第三轮：已解散状态改「去俱乐部」',
+    'club-enroll': '12-19 第三轮：无权限 / 加载失败不再放底部返回', 'club-apply': '12-19 第三轮：去掉底部返回', 'club-create': '12-19 第三轮：去掉底部返回',
+    'topic-detail': '12-19 第三轮：链接失效改「去首页」', 'topic-merchant-info': '12-19 第三轮：承接进度弹层去掉底部关闭',
+    'merchant-intro': '12-19 第三轮：底部返回改「回到首页」', 'post-detail': '12-19 第三轮：加载失败去掉底部返回',
+    'im-list': '12-19 第三轮：合作邀请弹层去掉底部关闭',
+    'club-roles': '12-19 第三轮：无权限 / 过期状态底部「返回」改「回到俱乐部」', 'club-notify': '12-19 第三轮：无权限状态「返回」改「回到俱乐部」',
+    'club-badges': '12-19 第三轮：加载失败去掉底部返回', 'scan-entry': '12-19 第三轮：去掉「模拟」字样', 'stamp-earn': '12-19 第三轮：去掉「模拟」字样',
+    'square': '12-19 第三轮：加载失败去掉底部「返回上一页」', 'topic-merchant-apply': '12-19 第三轮：去掉底部返回',
+    'journey-xmas-city': '12-19 第三轮：「返回」改「取消」', 'xmas-hunt': '12-19 第三轮：「返回」改「取消」', 'play-kit': '12-19 第三轮：去掉「演示」字样',
+    'p3-stamp-camera': '12-19 第三轮：相机失败「返回上一页」改「重试」', 'playkit-holder': '12-19 第三轮：「返回」改「去首页」',
+    'publishkit': '12-19 第三轮：俱乐部推广卡说明改短', 'home': '12-19 第三轮：俱乐部推广卡说明改短',
+  };
+  Object.keys(R3).forEach((id) => {
+    const r = R[id] || (R[id] = { kind: 'redesign', note: '' });
+    if (r.kind !== 'new' || id === 'club-live-board') r.kind = 'redesign';
+    r.status = 'pending'; r.date = '12-19';
+    r.note = (r.note ? r.note + '。' : '') + R3[id];
+  });
 })(window.Proto);

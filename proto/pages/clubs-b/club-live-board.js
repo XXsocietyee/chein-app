@@ -147,6 +147,8 @@
       return `<div class="tsb">${head}${list(ended)}</div>`;
     },
     bind: (root, ctx) => {
+      // §7 number pop-in (transitions.dev · Number pop-in / bencho · Rolling counter): stat values count up once
+      root.querySelectorAll('.tsb-stats b').forEach((el) => { const t = el.firstChild; if (!t || t.nodeType !== 3 || !/^\d+$/.test(t.nodeValue)) return; const to = +t.nodeValue; const sp = document.createElement('span'); sp.textContent = '0'; t.replaceWith(sp); if (P.gp && P.gp.countUp) P.gp.countUp(sp, to, 700); else sp.textContent = String(to); });
       root.addEventListener('click', (e) => {
         const c = e.target.closest('[data-tsb-team]');
         if (!c) return;
