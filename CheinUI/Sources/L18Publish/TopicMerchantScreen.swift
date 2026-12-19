@@ -53,7 +53,7 @@ struct TopicMerchantInfoScreen: View {
     init(state: String, params: [String: String] = [:]) {
         self.state = state
         self.params = params
-        _live = State(initialValue: state)
+        _live = State(initialValue: state == "normal" && CheinData.resolve(L18PublishData.self) != nil ? "loading" : state)
     }
 
     private var topicTitleCopy: CheinCopy {
