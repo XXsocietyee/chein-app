@@ -644,7 +644,7 @@
     if (!own && ownClose && ownX && !r.title) { if (grab) grab.classList.add('tall-grab'); return; }
     const hd = document.createElement('div'); hd.className = 'tall-hd';
     const lead = r.lead ? `<button class="tall-lead" aria-label="${esc(r.lead.label || '更多')}"${attrs(r.lead.on || {})}>${P.icon(r.lead.icon || 'ellipsis', 18)}</button>` : '<span></span>';
-    hd.innerHTML = `${lead}<span class="tall-inline" aria-hidden="true">${esc(t ? t.textContent.trim() : '')}</span>`;
+    hd.innerHTML = `${lead}<span class="tall-inline" aria-hidden="true">${esc(r.title || (t ? t.textContent.trim() : ''))}</span>`;
     let x = sheetEl.querySelector(':scope > .sh-x');
     if (own) {
       if (own.lead) { own.lead.className = 'tall-lead'; own.lead.innerHTML = P.icon('back', 18); own.lead.setAttribute('aria-label', '返回'); hd.firstElementChild.replaceWith(own.lead); }

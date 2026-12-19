@@ -200,6 +200,34 @@ div.cdirect-row{cursor:default}
 .cdirect-intro{margin:-6px 16px 0;font:400 13px/18px var(--sys);color:var(--ink2)}
 .cdirect-sk{padding:16px}
 .cdirect-sk i{display:block;height:64px;margin:0 0 10px;border-radius:14px;background:#1C1C1E}
+/* 12-19 round 2: 商家 D sheet + 邀请商家 */
+.cdirect-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 16px}
+.cdirect-sum div{padding:14px 10px 12px;border-radius:14px;background:var(--raised);text-align:center}
+.cdirect-sum b{display:block;font:700 22px/26px var(--sysd);font-variant-numeric:tabular-nums}
+.cdirect-sum span{display:block;margin-top:4px;font:400 12px/16px var(--sys);color:var(--ink3)}
+.cdirect-mini{flex:0 0 auto;height:30px;padding:0 12px;border:0;border-radius:15px;background:#F8F8F8;color:#0A0A0A;font:600 13px/30px var(--sys);white-space:nowrap;cursor:pointer}
+.cdirect-st .cdirect-mini{margin-top:6px}
+.cdirect-inv .tx span.dim{line-height:18px}
+.cdirect-inv .cdirect-st{max-width:40%}
+.cdirect-steps{display:flex;gap:6px;padding:0 16px;margin-top:2px}
+.cdirect-steps span{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:8px 8px;border-radius:12px;background:var(--raised);color:var(--ink3);font:500 12px/16px var(--sys)}
+.cdirect-steps i{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:#3A3A3C;display:grid;place-items:center;font:700 11px/1 var(--sys);font-style:normal}
+.cdirect-steps .on{color:var(--ink);background:#3A3A3C}.cdirect-steps .on i{background:#F8F8F8;color:#0A0A0A}
+.cdirect-steps .done i{background:var(--ok);color:#fff}
+.cdirect-back{display:inline-flex;align-items:center;gap:4px;margin:12px 16px 0;padding:0;border:0;background:none;color:var(--ink2);font:400 14px/20px var(--sys);cursor:pointer}
+.cdirect-back svg{transform:rotate(180deg)}
+.cdirect-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 16px;margin:16px 0 12px}
+.cdirect-acts b{flex:1 1 100%;min-width:0;font:600 15px/21px var(--sys)}
+.cdirect-acts .cdirect-mini{background:var(--btn);color:var(--ink);font-weight:500}
+button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.cdirect-pick .in{align-items:center}
+.cdirect-pick.is-on{background:rgba(255,255,255,.05)}
+.cdirect-pick.is-off{opacity:.5;cursor:default}
+.cdirect-pick .tx b,.cdirect-pick .tx span{display:block}
+.cdirect-row.is-dim{opacity:.5;cursor:default}
+.cdirect-to{display:flex;align-items:center;gap:12px;padding:14px}
+.cdirect-to .tx b{display:block;font:700 16px/22px var(--sys)}.cdirect-to .tx span{display:block;font:400 13px/18px var(--sys);color:var(--ink3)}
+.cdirect-tier{flex:0 0 auto;padding:3px 10px;border-radius:10px;background:rgba(18,184,134,.16);color:var(--ok);font:600 12px/18px var(--sys)}
 /* T2 centred confirm (00 rules: no top bar, no ✕, 311 wide, r18, #4D4D4D, z 900) */
 `;
     document.head.appendChild(st);
@@ -215,7 +243,7 @@ div.cdirect-row{cursor:default}
   if (!P.stateNames.network) P.stateNames.network = '网络失败';
 
   const ALIAS = {
-    live: 'running', normal: 'running', paused: 'running', unknown: 'running',
+    live: 'running', normal: 'running', merchants: 'running', 'merchant-invite': 'running', 'merchant-confirm': 'running', paused: 'running', unknown: 'running',
     'not-started': 'confirmed', offline: 'network', 'no-permission': 'error',
   };
   const alias = (state) => ALIAS[state] || state || 'running';
@@ -243,7 +271,7 @@ div.cdirect-row{cursor:default}
     mode: 'pause',
     board: true,
     cancelled: false,
-    tog: { merchant: true, pin: true, members: false },
+    tog: { merchant: true, pin: true, members: false, playerBc: true },
   };
 
   function row(o) {
@@ -272,7 +300,7 @@ div.cdirect-row{cursor:default}
   function sheet(title, body, o) {
     const opt = o || {};
     const inner = `<div class="cdirect-sheet${opt.layer ? ' layer' : ''}">${body}</div>`;
-    if (opt.tall) return { tall: true, title, html: inner };
+    if (opt.tall) return { tall: true, title, sub: opt.sub, html: inner };
     return { html: `<h4>${esc(title)}</h4>${inner}` };
   }
   /* primary action in the kit's pinned bottom dock: grey note above the white pill */
@@ -349,11 +377,105 @@ div.cdirect-row{cursor:default}
     return sheet('成员', `<div class="cdirect-counts"><span>已售 3</span><span class="warn">待核销 1</span><span class="ok">已核销 1</span></div><div style="height:16px"></div>${chips(FILTERS, D.mem, 'dirMem', true)}<div style="height:14px"></div>${rows || `<p class="cdirect-note">这个筛选下还没有成员</p>`}<p class="cdirect-note" style="margin-top:22px">手机号按岗位权限下发;没有权限时这一格由服务端给替代说明。</p><div class="cdirect-band"></div><button type="button" class="cdirect-entry"${B.cb('dirBcLayer')}><div class="tx"><b>定向广播</b><span>选队伍发一条现场通知。进去后先选范围再发送。</span></div><span class="chev">${G.chev(16)}</span></button>`, { tall: true });
   }
 
-  /* C2 商家 */
+  /* C2 商家 — 12-19 round 2 (owner: "the merchants interface must be a full-height D sheet and must let me send a direct
+     invitation to a merchant"). Flow and words from the mini-program 招商 drawer, not invented:
+     pages/topic/components/project-host/index.wxml — summary 已招站点 / 待处理申请 / 还没人接; 站点 rows with 档位 + 招商;
+     收到的申请 → 确认; layer 附近商家 (为「站」找商家, 招商码, 发给好友, rows 邀约承接, empty 附近暂时没有可以邀约的商家);
+     layer 邀约承接 (这一站的合作方式 read-only — "商家只能接受或拒绝，不能换档", foot 发出邀约 / 正在发出…).
+     Invite statuses: pages/coop (status 0 待确认 / 1 已接受 / 2 已拒绝 "对方已拒绝，可再邀其他商家。" + 再邀别人 /
+     3 撤回 "撤回协作邀约" / 5 已过期) and director.js STATION_STATUS_TEXT (INVITED 已邀请, ACCEPTED 已接受).
+     The owner's order is kept: pick merchant → stop → send (the mini-program starts from the stop; starting from a stop
+     row here presets the stop). */
+  const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
+  const STOPS = [
+    { id: 's1', no: 1, name: ['老巷口咖啡', 'Old Lane Café'], tier: ['权益', 'Perk'], terms: ['到店玩家饮品 9 折，每人 1 次', '10% off drinks for players, once each'], taker: ['拾光咖啡', 'Shiguang Coffee'], contact: '陈姐 · 138****5621' },
+    { id: 's2', no: 2, name: ['老码头补给站', 'Old Wharf supply stop'], tier: ['计酬', 'Paid'], terms: ['每核销 1 位玩家 ¥8', '¥8 per verified player'], taker: ['老码头补给站', 'Old Wharf supply stop'], contact: '阿强 · 186****2210' },
+    { id: 's3', no: 3, name: ['钟楼下', 'Under the clock tower'], tier: ['权益', 'Perk'], terms: ['到店玩家送一杯热饮', 'A free hot drink for players'], taker: null },
+    { id: 's4', no: 4, name: ['苏河湾', 'Suhe Bay'], tier: ['引流', 'Traffic'], terms: ['不结算，只把玩家带到店里', 'No payout — players are sent to the shop'], taker: null },
+  ];
+  const SHOPS = [
+    { id: 'm0', i: '拾', name: ['拾光咖啡', 'Shiguang Coffee'], sub: ['咖啡 · 已承接第 1 站', 'Café · already takes stop 1'], partner: true },
+    { id: 'm1', i: '街', name: ['街角酒馆', 'Corner Tavern'], sub: ['酒馆 · 离第 3 站 80 米', 'Bar · 80 m from stop 3'] },
+    { id: 'm2', i: '夜', name: ['夜泊小馆', 'Night Mooring Bistro'], sub: ['餐馆 · 离第 4 站 150 米', 'Bistro · 150 m from stop 4'] },
+    { id: 'm3', i: '渡', name: ['渡口书店', 'Ferry Bookshop'], sub: ['书店 · 离第 4 站 220 米', 'Bookshop · 220 m from stop 4'] },
+    { id: 'm4', i: '幸', name: ['幸会咖啡', 'Xinghui Coffee'], sub: ['咖啡 · 离第 3 站 300 米', 'Café · 300 m from stop 3'] },
+    { id: 'm5', i: '苏', name: ['苏河面馆', 'Suhe Noodles'], sub: ['面馆 · 离第 4 站 90 米', 'Noodles · 90 m from stop 4'] },
+  ];
+  // newest first; st: invited (0 待确认) · accepted (1) · declined (2) · withdrawn (3) · expired (5)
+  const INV = [
+    { id: 'i1', m: 'm1', stop: 's3', st: 'invited', when: ['今天 10:12 发出', 'Sent today 10:12'] },
+    { id: 'i2', m: 'm2', stop: 's4', st: 'declined', when: ['昨天 21:40 回复', 'Replied yesterday 21:40'] },
+    { id: 'i3', m: 'm3', stop: 's4', st: 'expired', when: ['8月28日 发出', 'Sent Aug 28'] },
+    { id: 'i0', m: 'm0', stop: 's1', st: 'accepted', when: ['8月20日 接受', 'Accepted Aug 20'] },
+  ];
+  const INV_ST = {
+    invited: [['已邀请', 'Invited'], 'warn'], accepted: [['已接受', 'Accepted'], 'ok'], declined: [['已拒绝', 'Declined'], ''],
+    withdrawn: [['已撤回', 'Withdrawn'], ''], expired: [['已过期', 'Expired'], ''],
+  };
+  const DEADLINE = ['8月30日', 'Aug 30'];
+  const T = (pair) => L(pair[0], pair[1]);
+  const shopOf = (id) => SHOPS.find((x) => x.id === id);
+  const stopOf = (id) => STOPS.find((x) => x.id === id);
+  const stopLabel = (s) => L(`第 ${s.no} 站 · ${s.name[0]}`, `Stop ${s.no} · ${s.name[1]}`);
+  const pendingInv = (stopId) => INV.find((v) => v.stop === stopId && v.st === 'invited');
+  const stopState = (s) => (s.taker ? 'taken' : pendingInv(s.id) ? 'invited' : 'open');
+  D.apply = { m: 'm5', stop: 's4' }; // 收到的申请 (one, the mini-program confirms it in the drawer)
+  D.inv = { step: 1, m: null, stop: null, fromStop: false, q: '', sending: false };
+  const mini = (label, cb, arg, aria) => `<button type="button" class="cdirect-mini"${B.cb(cb, arg)}${aria ? ` aria-label="${esc(aria)}"` : ''}>${esc(label)}</button>`;
   function merchantsSheet() {
-    const a = `<div class="cdirect-mem"><span class="cdirect-av">拾</span><div class="in"><div class="tx"><b>拾光咖啡</b><span>第 1 站 · 老巷口咖啡</span><span class="cdirect-phone">陈姐 · 138****5621<button type="button" class="cdirect-copy"${B.cb('dirCopy', '138****5621')} aria-label="复制手机号">${G.copy(15)}</button></span></div></div></div>`;
-    const b = `<div class="cdirect-mem"><span class="cdirect-av">街</span><div class="in"><div class="tx"><b>街角酒馆</b><span>第 3 站 · 钟楼下</span><span class="dim">未确认，暂无联系方式</span></div></div></div>`;
-    return sheet('商家', `${a}${b}<p class="cdirect-note" style="margin-top:28px">联系方式在商家接受合作后才下发;未确认的商家不展示手机号。</p>`);
+    const taken = STOPS.filter((s) => s.taker).length;
+    const open = STOPS.filter((s) => stopState(s) === 'open').length;
+    const sum = `<div class="cdirect-sum" role="group" aria-label="${esc(L('招商概况', 'Recruiting summary'))}"><div><b>${taken}/${STOPS.length}</b><span>${L('已招站点', 'Stops taken')}</span></div><div><b>${D.apply ? 1 : 0}</b><span>${L('待处理申请', 'Applications')}</span></div><div><b>${open}</b><span>${L('还没人接', 'Still open')}</span></div></div>`;
+    const stops = card(STOPS.map((s) => {
+      const k = stopState(s); const iv = pendingInv(s.id);
+      const sub = k === 'taken' ? `${T(s.taker)} · ${s.contact}` : k === 'invited' ? L(`已邀请 ${shopOf(iv.m).name[0]}，待对方确认`, `Invited ${shopOf(iv.m).name[1]}, waiting for a reply`) : `${T(s.tier)} · ${T(s.terms)}`;
+      const right = k === 'taken' ? `<span class="v ok">${L('已承接', 'Taken')}</span>` : k === 'invited' ? `<span class="v warn">${L('已邀请', 'Invited')}</span>` : mini(L('邀请商家', 'Invite'), 'dirInvStart', s.id, L(`为第 ${s.no} 站邀请商家`, `Invite a merchant for stop ${s.no}`));
+      return row({ title: stopLabel(s), sub, right, cls: 'two' });
+    }));
+    const ap = D.apply ? card([row({ title: T(shopOf(D.apply.m).name), sub: L(`申请 ${stopLabel(stopOf(D.apply.stop))}`, `Applied for ${stopLabel(stopOf(D.apply.stop))}`), right: mini(L('确认', 'Confirm'), 'dirApplyOk', null, L(`确认 ${shopOf(D.apply.m).name[0]}`, `Confirm ${shopOf(D.apply.m).name[1]}`)), cls: 'two' })]) : '';
+    const invRows = INV.map((v) => {
+      const sh = shopOf(v.m); const st = stopOf(v.stop); const [lab0, tone] = INV_ST[v.st];
+      let sub = `${stopLabel(st)} · ${T(v.when)}`;
+      let act = '';
+      if (v.st === 'invited') { sub += L(` · ${DEADLINE[0]}招商截止前没回复就过期`, ` · expires if there is no reply by ${DEADLINE[1]}`); act = mini(L('撤回', 'Withdraw'), 'dirInvWithdraw', v.id, L('撤回协作邀约', 'Withdraw the invitation')); }
+      if (v.st === 'declined') { sub = `${stopLabel(st)} · ${L('对方已拒绝，可再邀其他商家。', 'Declined. You can invite another merchant.')}`; if (stopState(st) === 'open') act = mini(L('再邀别人', 'Invite another'), 'dirInvStart', st.id, L('为这一站再邀其他商家', 'Invite another merchant for this stop')); }
+      if (v.st === 'expired') { sub = `${stopLabel(st)} · ${L('招商截止前没回复，邀约已过期', 'No reply before the deadline — expired')}`; if (stopState(st) === 'open') act = mini(L('再邀一次', 'Invite again'), 'dirInvAgain', v.id, L(`再邀一次 ${sh.name[0]}`, `Invite ${sh.name[1]} again`)); }
+      if (v.st === 'withdrawn') sub = `${stopLabel(st)} · ${L('你已撤回', 'You withdrew it')}`;
+      return `<div class="cdirect-mem cdirect-inv"><span class="cdirect-av">${esc(sh.i)}</span><div class="in"><div class="tx"><b>${esc(T(sh.name))}</b><span class="dim">${esc(sub)}</span></div><div class="cdirect-st"><b class="${tone}">${esc(T(lab0))}</b>${act}</div></div></div>`;
+    }).join('');
+    return sheet(L('商家', 'Merchants'), `${sum}${lab(L('站点', 'Stops'))}<div class="cdirect-pad">${stops}</div>${ap ? lab(L('收到的申请', 'Applications received')) + `<div class="cdirect-pad">${ap}</div>` : ''}${lab(L('定向邀请', 'Direct invitations'))}${invRows}<p class="cdirect-note" style="margin-top:22px">${L('联系方式在商家接受合作后才下发；未确认的商家不展示手机号。', 'Contact details are shared only after a merchant accepts; unconfirmed merchants show no phone number.')}</p>${dock(L('邀请商家', 'Invite a merchant'), B.cb('dirInvStart'), false, L(`招商截止 ${DEADLINE[0]} · 截止前没回复的邀约会过期`, `Recruiting closes ${DEADLINE[1]} · invitations without a reply expire then`))}`, { tall: true, sub: TITLE });
+  }
+  /* 邀请商家 — the kit's second card (D), three steps in one card: 选商家 → 选站点 → 发出邀约 (邀约承接) */
+  function inviteSheet() {
+    const v = D.inv; const step = v.step;
+    const steps = [L('选商家', 'Merchant'), L('选站点', 'Stop'), L('发出邀约', 'Send')];
+    const bar = `<div class="cdirect-steps" role="list" aria-label="${esc(L(`第 ${step} 步，共 3 步`, `Step ${step} of 3`))}">${steps.map((t, i) => `<span role="listitem" class="${i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}"><i>${i + 1 < step ? '✓' : i + 1}</i>${esc(t)}</span>`).join('')}</div>${step > 1 ? `<button type="button" class="cdirect-back"${B.cb('dirInvBack')}>${G.chev(12)}${L('上一步', 'Back')}</button>` : ''}`;
+    let body = ''; let foot = '';
+    if (step === 1) {
+      const q = (v.q || '').trim();
+      const list = SHOPS.filter((x) => !q || x.name.join(' ').toLowerCase().includes(q.toLowerCase()));
+      const rows = list.map((x) => {
+        const dup = v.stop && INV.some((iv) => iv.m === x.id && iv.stop === v.stop && iv.st === 'invited');
+        const off = x.partner || dup;
+        const on = v.m === x.id;
+        return `<button type="button" class="cdirect-mem cdirect-pick${on ? ' is-on' : ''}${off ? ' is-off' : ''}"${off ? ' aria-disabled="true"' : B.cb('dirInvShop', x.id)} role="radio" aria-checked="${on}"><span class="cdirect-av">${esc(x.i)}</span><span class="in"><span class="tx"><b>${esc(T(x.name))}</b><span class="dim">${esc(dup ? L('已邀请过这一站，等对方回复', 'Already invited for this stop') : T(x.sub))}</span></span><span class="cdirect-st"><b class="${on ? 'ok' : ''}">${off ? (x.partner ? L('已合作', 'Partner') : L('已邀请', 'Invited')) : on ? L('已选', 'Selected') : L('邀约承接', 'Invite')}</b></span></span></button>`;
+      }).join('');
+      const forStop = v.stop ? L(`为「${stopOf(v.stop).name[0]}」找商家`, `Find a merchant for “${stopOf(v.stop).name[1]}”`) : L('附近商家', 'Nearby merchants');
+      body = `<div class="cdirect-acts"><b>${esc(forStop)}</b>${mini(L('招商码', 'Recruit code'), 'dirInvQr')}${mini(L('发给好友', 'Send to a friend'), 'dirInvShare')}</div><input class="cdirect-input" type="search" data-no-dirty data-cdirect-shopq value="${esc(v.q || '')}" placeholder="${esc(L('搜索商家名称', 'Search merchants'))}" aria-label="${esc(L('搜索商家名称', 'Search merchants'))}"><div style="height:10px"></div><div role="radiogroup" aria-label="${esc(L('附近商家', 'Nearby merchants'))}">${rows || `<p class="cdirect-note" style="text-align:center;margin-top:24px">${L('附近暂时没有可以邀约的商家', 'No merchants nearby to invite right now')}</p>`}</div><p class="cdirect-note">${L('还没上平台的店铺：出这一站的招商码，或把位置卡发给好友。', 'Shops not on the platform yet: show this stop’s recruit code, or send the location card to a friend.')}</p>`;
+      foot = dock(L('下一步', 'Next'), B.cb('dirInvNext'), !v.m);
+    } else if (step === 2) {
+      body = `${lab(L(`给 ${shopOf(v.m).name[0]} 选一站`, `Pick a stop for ${shopOf(v.m).name[1]}`))}<div class="cdirect-pad" role="radiogroup">${card(STOPS.map((s) => {
+        const k = stopState(s); const on = v.stop === s.id;
+        if (k !== 'open') return row({ title: stopLabel(s), sub: k === 'taken' ? L(`${s.taker[0]} 已承接`, `${s.taker[1]} takes it`) : L('已邀请，等对方回复或撤回后再邀', 'Invited — wait for a reply or withdraw first'), value: k === 'taken' ? L('已承接', 'Taken') : L('已邀请', 'Invited'), cls: 'two is-dim' });
+        return row({ title: stopLabel(s), sub: `${T(s.tier)} · ${T(s.terms)}`, value: on ? L('已选', 'Selected') : L('选择', 'Select'), tone: on ? 'ok' : 'hi', sel: on, cb: 'dirInvStop', arg: s.id, cls: 'two' });
+      }))}</div><p class="cdirect-note">${L('只有还没人接、也没有在等回复的站可以邀请。', 'Only stops nobody takes and with no invitation waiting can be picked.')}</p>`;
+      foot = dock(L('下一步', 'Next'), B.cb('dirInvNext'), !v.stop);
+    } else {
+      const sh = shopOf(v.m); const st = stopOf(v.stop);
+      body = `${lab(L('邀约承接', 'Invitation to take the stop'))}<div class="cdirect-pad">${card([`<div class="cdirect-to"><span class="cdirect-av">${esc(sh.i)}</span><div class="tx"><b>${esc(T(sh.name))}</b><span>${esc(stopLabel(st))}</span></div></div>`])}</div>${lab(L('这一站的合作方式', 'Terms for this stop'))}<div class="cdirect-pad">${card([row({ title: T(st.terms), right: `<span class="cdirect-tier">${esc(T(st.tier))}</span>`, cls: 'h50' })])}</div>${lab(L('有效期', 'Valid until'))}<div class="cdirect-pad">${card([row({ title: L('招商截止前有效', 'Until recruiting closes'), value: T(DEADLINE), cls: 'h48' })])}</div><p class="cdirect-note">${L('写的就是这一站的档位和条件（只读）；商家只能接受或拒绝，不能换档。截止前没回复会过期。', 'The invitation carries this stop’s tier and terms as they are (read-only); the merchant can only accept or decline. It expires if there is no reply by the deadline.')}</p>`;
+      foot = dock(v.sending ? L('正在发出…', 'Sending…') : L('发出邀约', 'Send invitation'), B.cb('dirInvSend'), v.sending);
+    }
+    return sheet(L('邀请商家', 'Invite a merchant'), `<span hidden data-cdirect-inv></span>${bar}${body}${foot}`, { tall: true, layer: true });
   }
 
   /* C3 更多 */
@@ -365,7 +487,7 @@ div.cdirect-row{cursor:default}
       row({ title: '核销台账', sub: '按团看报名与核销，能清退退款。', chev: true, cb: 'dirLedger' }),
       row({ title: '场次管理', sub: '加日期、改未来场次、取消本场。', chev: true, cb: 'dirSeries' }),
       row({ title: '退出与暂停规则', sub: '玩家退出、队长移交、暂停与退款的判据。', chev: true, cb: 'dirRules' }),
-    ].join('')}${lab('开放商家对接')}${tog('merchant', '开放商家承接', '关掉后本主题不再出现在商家的可承接列表里。')}${lab('在俱乐部页的展示')}${tog('pin', '置顶在俱乐部主页', '俱乐部页「活动」tab 里排在最前。')}${tog('members', '只对成员可见', '开启后非成员看不到这条主题。')}</div><div class="cdirect-band"></div><button type="button" class="cdirect-end"${B.cb('dirEndTheme')}><b>结束主题</b><span>停止售卖，未核销的票原价退回。不可撤回。</span></button><p class="cdirect-note" style="margin-top:14px">只是想让它不再露出的话，下架就够了 —— 下架在编辑主题页。</p>`, { tall: true });
+    ].join('')}${lab('开放商家对接')}${tog('merchant', '开放商家承接', '关掉后本主题不再出现在商家的可承接列表里。')}${lab('现场')}${tog('playerBc', '允许队员广播', '队员能给自己的队伍或本场发一句话；关掉后只有你和队长能发。')}${lab('在俱乐部页的展示')}${tog('pin', '置顶在俱乐部主页', '俱乐部页「活动」tab 里排在最前。')}${tog('members', '只对成员可见', '开启后非成员看不到这条主题。')}</div><div class="cdirect-band"></div><button type="button" class="cdirect-end"${B.cb('dirEndTheme')}><b>结束主题</b><span>停止售卖，未核销的票原价退回。不可撤回。</span></button><p class="cdirect-note" style="margin-top:14px">只是想让它不再露出的话，下架就够了 —— 下架在编辑主题页。</p>`, { tall: true });
   }
 
   /* J6 出示团码 */
@@ -427,7 +549,7 @@ div.cdirect-row{cursor:default}
     ])}</div>${lab('队伍协作')}<div class="cdirect-pad">${card([
       row({ title: '同队待分配成员', value: '0 人', cls: 'h48' }),
       row({ title: '回执待同步', value: '1 条', tone: 'warn', cls: 'h48' }),
-    ])}</div>`);
+    ])}</div>${lab('现场看板')}<div class="cdirect-pad">${card([row({ title: '队伍与答题', sub: '每队状态、地图上的位置、每站的答题记录', chev: true, cb: 'dirLive' })])}</div>`);
   }
 
   /* D6 角色分配 */
@@ -506,7 +628,7 @@ div.cdirect-row{cursor:default}
   /* mini-program ctd-tools row: the only entry to D4 / D5 / D6 / D8 (no Figma frame shows one; see report) */
   function tools() {
     const b = (label, name) => `<button type="button" class="cdirect-tool" data-sheet="${name}">${esc(label)}</button>`;
-    return `<div class="cdirect-tools" aria-label="现场工具">${b('手动解锁章节', 'chapter')}${b('队伍进度', 'teams')}${b('角色分配', 'roles')}${b('现场事件', 'incident')}${b('定向广播', 'broadcast')}</div>`;
+    return `<div class="cdirect-tools" aria-label="现场工具"><button type="button" class="cdirect-tool" data-push="club-live-board">队伍与答题</button>${b('手动解锁章节', 'chapter')}${b('队伍进度', 'teams')}${b('角色分配', 'roles')}${b('现场事件', 'incident')}${b('定向广播', 'broadcast')}</div>`;
   }
   function activity(kind) {
     const ended = kind === 'ended';
@@ -577,7 +699,7 @@ div.cdirect-row{cursor:default}
     title: '活动导演台',
     area: '俱乐部 · 主理人',
     route: '/pages/club/topic-detail/index (导演台)',
-    states: ['running', 'confirmed', 'selfrun', 'ended', 'preparing', 'recap', 'series', 'loading', 'error', 'network', 'empty'],
+    states: ['running', 'confirmed', 'selfrun', 'ended', 'preparing', 'recap', 'series', 'loading', 'error', 'network', 'empty', 'merchants', 'merchant-invite', 'merchant-confirm'],
     nav: (ctx) => {
       const key = alias(ctx.state);
       if (key === 'preparing') return { title: '准备总览' };
@@ -589,6 +711,7 @@ div.cdirect-row{cursor:default}
     sheets: {
       members: membersSheet,
       merchants: merchantsSheet,
+      merchantInvite: inviteSheet,
       more: moreSheet,
       code: codeSheet,
       rules: rulesSheet,
@@ -611,6 +734,17 @@ div.cdirect-row{cursor:default}
       if (key === 'confirmed' || key === 'ended' || key === 'selfrun') return activity(key);
       return activity('running');
     },
+    // 12-19 round 2 review states: open the 商家 D sheet / the 邀请商家 second card at step 1 / step 3
+    bind: (root, ctx) => {
+      const st = ctx.state;
+      if (st !== 'merchants' && st !== 'merchant-invite' && st !== 'merchant-confirm') return;
+      setTimeout(() => {
+        if (!root.isConnected) return;
+        P.openSheet('merchants');
+        if (st === 'merchant-invite') setTimeout(() => B.fn.dirInvStart(), 380);
+        if (st === 'merchant-confirm') setTimeout(() => { D.inv = { step: 3, m: 'm4', stop: 's4', fromStop: false, q: '', sending: false }; P.openSheet('merchantInvite', true); }, 380);
+      }, 120);
+    },
   });
 
   B.fn.dirCopy = (phone) => B.copy(phone, '已复制');
@@ -628,8 +762,46 @@ div.cdirect-row{cursor:default}
     P.haptic('success');
     P.toast('已发送给 ' + prev.n + ' 人');
   };
-  B.fn.dirTog = (key) => { D.tog[key] = !D.tog[key]; P.haptic('selection'); replaceSheet('more'); };
+  /* 商家 · 邀请商家 (12-19 round 2) */
+  const invOpen = () => { const el = document.getElementById('sheet'); return !!(el && el.classList.contains('on') && el.querySelector('.cdirect-sheet.layer [data-cdirect-inv]')); };
+  const invPaint = () => (invOpen() ? replaceSheet('merchantInvite') : P.openSheet('merchantInvite', true));
+  B.fn.dirInvStart = (stopId) => { D.inv = { step: 1, m: null, stop: stopId || null, fromStop: !!stopId, q: '', sending: false }; P.openSheet('merchantInvite', true); };
+  B.fn.dirInvAgain = (id) => { const v = INV.find((x) => x.id === id); if (!v) return; D.inv = { step: 3, m: v.m, stop: v.stop, fromStop: true, q: '', sending: false }; P.openSheet('merchantInvite', true); };
+  B.fn.dirInvShop = (id) => { D.inv.m = id; P.haptic('selection'); invPaint(); };
+  B.fn.dirInvStop = (id) => { D.inv.stop = id; P.haptic('selection'); invPaint(); };
+  B.fn.dirInvNext = () => {
+    const v = D.inv;
+    if (v.step === 1) { if (!v.m) return; v.step = v.stop ? 3 : 2; } else if (v.step === 2) { if (!v.stop) return; v.step = 3; }
+    invPaint();
+  };
+  B.fn.dirInvBack = () => { const v = D.inv; v.step = v.step === 3 && !v.fromStop ? 2 : 1; if (v.step === 1 && !v.fromStop) v.stop = null; invPaint(); };
+  B.fn.dirInvQr = () => P.toast(L('已打开这一站的招商码', 'Showing this stop’s recruit code'));
+  B.fn.dirInvShare = () => P.toast(L('已打开分享，把位置卡发给好友', 'Share opened — send the location card'));
+  B.fn.dirInvSend = () => {
+    const v = D.inv; if (v.sending || !v.m || !v.stop) return;
+    v.sending = true; invPaint();
+    setTimeout(() => {
+      INV.unshift({ id: 'i' + Date.now(), m: v.m, stop: v.stop, st: 'invited', when: ['刚刚发出', 'Sent just now'] });
+      v.sending = false;
+      P.haptic('success');
+      P.closeTop();
+      setTimeout(() => { replaceSheet('merchants'); P.toast(L('已发出邀约，等对方确认', 'Invitation sent — waiting for the merchant')); }, 330);
+    }, 650);
+  };
+  B.fn.dirInvWithdraw = (id) => { D.withdraw = id; P.openDialog({ title: L('撤回协作邀约？', 'Withdraw the invitation?'), msg: L('对方会收到撤回通知。撤回后这一站可以再邀其他商家。', 'The merchant is told it was withdrawn. You can then invite another merchant for this stop.'), ok: L('撤回', 'Withdraw'), cancel: L('再想想', 'Not now'), danger: true, alert: true, then: { cb: 'dirInvWithdrawOk' } }); };
+  B.fn.dirInvWithdrawOk = () => { const v = INV.find((x) => x.id === D.withdraw); if (v) { v.st = 'withdrawn'; v.when = ['刚刚撤回', 'Withdrawn just now']; } if (document.querySelector('#dialog.on, .dialog.on')) P.closeTop(); setTimeout(() => { replaceSheet('merchants'); P.toast(L('已撤回邀约', 'Invitation withdrawn')); }, 120); };
+  B.fn.dirApplyOk = () => { const a = D.apply; if (!a) return; const st = stopOf(a.stop); st.taker = shopOf(a.m).name; st.contact = '老苏 · 139****7730'; D.apply = null; P.haptic('success'); replaceSheet('merchants'); P.toast(L(`已确认 ${shopOf(a.m).name[0]} 承接${stopLabel(st)}`, `${shopOf(a.m).name[1]} now takes ${stopLabel(st)}`)); };
+  document.addEventListener('input', (e) => {
+    const q = e.target.closest && e.target.closest('[data-cdirect-shopq]'); if (!q) return;
+    D.inv.q = q.value; const k = q.value.trim().toLowerCase(); let n = 0;
+    q.closest('.cdirect-sheet').querySelectorAll('.cdirect-pick').forEach((b) => { const hit = !k || b.textContent.toLowerCase().includes(k); b.hidden = !hit; if (hit) n++; });
+    let em = q.closest('.cdirect-sheet').querySelector('[data-cdirect-noshop]');
+    if (!n && !em) { em = document.createElement('p'); em.className = 'cdirect-note'; em.dataset.cdirectNoshop = ''; em.style.textAlign = 'center'; em.textContent = L('附近暂时没有可以邀约的商家', 'No merchants nearby to invite right now'); q.parentNode.querySelector('[role="radiogroup"]').appendChild(em); }
+    if (em) em.hidden = n > 0;
+  });
+  B.fn.dirTog = (key) => { D.tog[key] = !D.tog[key]; if (key === 'playerBc') P.teamBcAllowed = D.tog[key]; P.haptic('selection'); replaceSheet('more'); };
   B.fn.dirEdit = () => P.toast('名称、封面、剧情、日期、票价都在编辑主题页改。');
+  B.fn.dirLive = () => later(() => P.nav.push('club-live-board'));
   B.fn.dirStory = () => later(() => P.nav.push('club-topic-story'));
   B.fn.dirLedger = () => later(() => P.nav.push('club-checkin'));
   B.fn.dirEditDate = () => P.toast('编辑只影响未来且无报名、无结算事实的场次');

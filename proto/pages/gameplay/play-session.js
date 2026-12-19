@@ -129,7 +129,7 @@
     refs: { normal: 'B12-play-classic', free: 'B13-play-free' },
     nav: false,
     sheets: {
-      tools: () => `<h4>${esc(th().name)}</h4>${ui.group([
+      tools: (ctx) => `<h4>${esc(th().name)}</h4>${GP.teamBcRow ? GP.teamBcRow(ctx) : ''}${ui.group([
         { icon: 'person', title: '同路的人', sub: '正在走这条线的人 · 打个招呼', on: { sheet: 'peers' } },
         { icon: 'clock', title: S.run ? '暂停这一局' : '继续这一局', sub: S.run ? '计时停下，进度保留' : '计时从暂停处接着走', on: { dialog: { title: S.run ? '暂停这一局？' : '继续这一局？', ok: S.run ? '暂停' : '继续', then: { toast: S.run ? '已暂停 · 计时停下' : '已继续' } } } },
         { icon: 'route', title: '切换章节', sub: `第${GP.cn(S.ci + 1)}章 · 共 ${playable().length} 章`, on: { sheet: 'chapters' } },

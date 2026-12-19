@@ -42,6 +42,8 @@
     'station-reveal': { bet: 'ar', why: '显形站 AR 设置 + 导入 3D 模型（GLB / USDZ）；扩展小程序 publish/temp 扫码 · 显形', ext: 'template-editor（/pages/publish/temp）', entry: 'template-editor → 参与方式下方' },
     'ar-reveal': { bet: 'ar', why: '玩家显形 AR：放在地上 / 认一张图，看不到时改叠图；替换 playkit 扫码叠图', ext: '/pages/playkit cy-scan-ar（ar-gate）', entry: '扫一扫 → 显形 AR' },
     // pop-ups v3
+    // 12-19 owner review round 2
+    'club-live-board': { bet: 'clubs', why: '导演 / 队长看每队每人的状态（未出发 / 进行中 / 已到站 / 完成）、当前站、地图上的位置、按站 / 按人的答题记录；位置只在本场进行中、需同意', ext: 'club-director 队伍进度（小程序 topic-detail director.js teamView；小程序没有成员答题列表和实时成员地图）', entry: 'club-director 现场工具「队伍与答题」；队伍进度弹层' },
     'popup-rules': { bet: 'popups', why: '六种弹层类型（HIG）和高弹层状态变体的规范页；仅原型参考', ext: '仅原型（规范页）', entry: '审核列表' },
   };
   const R = P.review || (P.review = {});
@@ -57,4 +59,24 @@
     'game-import', 'merchant-intro', 'search', 'search-map', 'participation-list', 'p3-badge-wall', 'square', 'template-detail',
     'topic-template-detail', 'journey-report', 'poi-detail', 'im-chat', 'channel-chat', 'post-detail', 'dc-events', 'dc-event', 'dc-calendar', 'club-enroll']
     .forEach((id) => { if (!R[id]) R[id] = { kind: 'redesign', status: 'pending', date: '12-19', note: '弹层统一：只换容器（A / C / D / E），内容不变' }; });
+  // 12-19 owner review round 2 (cloud-1219 proto-review-2): new / changed pages, all pending, dated 12-19
+  if (!R['club-live-board'].whyDetail) R['club-live-board'].whyDetail = { bet: '俱乐部 · 主理人（负责人 12-19 第二轮第 5 条）', rel: '新增 · 小程序只有队伍进度（n/m 节点、卡在哪站）和「查看答案」，没有成员答题列表和实时成员地图', text: '隐私：位置只在本场进行中显示，只给本场的导演和队长看，只显示出发前单独同意「让导演和队长看到我的位置」的玩家（行踪轨迹属敏感个人信息，单独同意，可随时关）；成员退出或本场结束后不再显示、不保留。' };
+  Object.assign(R['club-live-board'], { kind: 'new', status: 'pending', date: '12-19', note: '队伍与答题：队伍 / 地图 / 答题三段；成员答题记录是 D 高弹层' });
+  const R2 = {
+    'club-director': '12-19 第二轮：商家改为 D 高弹层（照小程序招商抽屉）+ 邀请商家（选商家 → 选站点 → 邀约承接 → 发出邀约；已邀请 / 已接受 / 已拒绝 / 已过期 / 已撤回）；更多 → 现场 → 允许队员广播；现场工具加「队伍与答题」',
+    'play-session': '12-19 第二轮：更多最上面加「队伍广播」（玩家发给我的队伍 / 本场全部）；收到的广播置顶；导演关掉后入口置灰',
+    'sc-find': '12-19 第二轮：去掉「做一段回顾片」（回顾视频页删了）',
+    'sc-item': '12-19 第二轮：去掉底部「做一段回顾片」',
+    'game-recap': '12-19 第二轮：最后一页去掉 9:16 / 3:4 导出卡片',
+    'passport-sets': '12-19 第二轮：分享面板只剩一张 3:4 图片（去掉 9:16）',
+    'stamp-set': '12-19 第二轮：分享面板只剩一张 3:4 图片（去掉 9:16），按钮改为「分享图片」',
+    'crew-diary': '12-19 第二轮：分享面板只剩一张 3:4 图片（去掉 9:16）',
+    'club-event': '12-19 第二轮：分享面板只剩 3:4 图片（去掉 9:16 竖版）',
+    'poi-detail': '12-19 第二轮：去掉常客一行',
+  };
+  Object.keys(R2).forEach((id) => {
+    const r = R[id] || (R[id] = { kind: 'redesign', note: '' });
+    r.status = 'pending'; r.date = '12-19';
+    r.note = (r.note ? r.note + '。' : '') + R2[id];
+  });
 })(window.Proto);
