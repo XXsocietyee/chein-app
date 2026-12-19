@@ -196,11 +196,98 @@
     { t: '完成外滩夜行档案', topic: '外滩夜行档案', d: '完成全部 5 个节点', done: false },
     { t: '上传一张夜景照片', topic: '', d: '小程序暂不支持该任务', done: false, unsupported: true },
   ];
+  /* 12-19 v4 align (owner's v4 prototypes 10-27): 报名 → 签到 → 开局 → 联系主办 on the player view of the official event.
+     Words from the mini-program player view of cy event-attendance (pages/activity/components/event-attendance):
+     集合与联系 · 联系主办 · 拨打 · 到场签到 (chip 18:30 开放 / 可签到 / 已签到 / 已截止) · 出示我的签到码 · 号码布 · 更换签到码.
+     The code also refreshes itself every 30 s (owner v4: rotating attendance code). Check-in records attendance only. */
+  const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
+  const CK = { seed: 7, left: 30, timer: 0 };
+  const CK_STATES = ['checkin-soon', 'checkin-open', 'checkin-code', 'checked-in', 'checkin-closed', 'contact-host'];
+  function qrSvg(seed) {
+    const n = 21; let x = seed * 9301 + 49297; const rnd = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; };
+    const fin = (r, c) => { const f = (a, b) => r >= a && r < a + 7 && c >= b && c < b + 7; return f(0, 0) || f(0, 14) || f(14, 0); };
+    const finOn = (r, c) => { const rr = r % 14 === r ? r : r - 14, cc = c % 14 === c ? c : c - 14; const d = Math.max(Math.abs(rr - 3), Math.abs(cc - 3)); return d !== 2; };
+    let cells = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const on = fin(r, c) ? finOn(r, c) : rnd() > 0.52; if (on) cells += `<rect x="${c}" y="${r}" width="1" height="1"/>`; }
+    return `<svg viewBox="-1 -1 23 23" width="196" height="196" role="img" aria-label="${L('我的签到码', 'My check-in code')}" style="display:block;background:#fff;border-radius:14px;fill:#111">${cells}</svg>`;
+  }
+  function flowStrip(step) {
+    const steps = [L('报名', 'Sign up'), L('签到', 'Check in'), L('开局', 'Start'), L('联系主办', 'Contact host')];
+    return `<div class="ticketing-a-sec" style="margin-top:14px"><div role="list" aria-label="${L('活动流程', 'Event steps')}" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${steps.map((t, i) => {
+      const st = i < step ? 'done' : i === step ? 'cur' : '';
+      return `<span role="listitem" style="display:inline-flex;align-items:center;gap:5px;font:600 13px var(--sys);color:${st ? 'var(--ink)' : 'var(--ink3)'}"><i style="width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--sys);font-style:normal;background:${st === 'done' ? 'var(--green,#30D158)' : st === 'cur' ? '#fff' : 'var(--line)'};color:${st ? '#111' : 'var(--ink3)'}">${st === 'done' ? I('check', 12) : i + 1}</i>${t}</span>${i < 3 ? `<span aria-hidden="true" style="color:var(--ink3)">›</span>` : ''}`;
+    }).join('')}</div></div>`;
+  }
+  function checkinBlock(state) {
+    const done = state === 'checked-in';
+    const closed = state === 'checkin-closed';
+    const before = state === 'joined' || state === 'checkin-soon' || state === 'wait-start';
+    const chip = done ? L('已签到', 'Checked in') : closed ? L('已截止', 'Closed') : before ? L('18:30 开放', 'Opens 18:30') : L('可签到', 'Open');
+    const ok = done || (!closed && !before);
+    const meet = `<div class="ticketing-a-mis" data-od-ck="nav" role="button" aria-label="${L('12月20日 19:00 · 老码头广场集合，导航', 'Dec 20 19:00 · meet at Old Dock Square, navigate')}"><span class="n">${I('pin', 14)}</span><div class="tx"><b>${L('12月20日 19:00 · 老码头广场集合', 'Dec 20 19:00 · meet at Old Dock Square')}</b></div><em>${L('导航', 'Navigate')}</em></div>`;
+    const host = `<div class="ticketing-a-mis" data-od-ck="call" role="button" aria-label="${L('联系主办 · 城瘾官方，拨打', 'Contact host · Chengyin official, call')}"><span class="n">${I('phone', 14)}</span><div class="tx"><b>${L('联系主办 · 城瘾官方', 'Contact host · Chengyin official')}</b></div><em>${L('拨打', 'Call')}</em></div>`;
+    const row = done
+      ? `<div class="ticketing-a-mis" data-od-ck="done" role="button"><span class="n ok">${I('check', 14)}</span><div class="tx"><b>${L('已签到 · 12月20日 18:52', 'Checked in · Dec 20 18:52')}</b><span>${L('号码布 A-128', 'Bib A-128')}</span></div><em class="ok">${L('已记录', 'Recorded')}</em></div>`
+      : closed ? `<div class="ticketing-a-mis" data-od-ck="closed" role="button"><span class="n">${I('clock', 14)}</span><div class="tx"><b>${L('签到已截止', 'Check-in has closed')}</b><span>${L('没签到不影响你继续玩和领奖', 'Missing check-in does not stop you playing or getting rewards')}</span></div><em class="no">${L('已截止', 'Closed')}</em></div>`
+        : before ? `<div class="ticketing-a-mis" data-od-ck="soon" role="button"><span class="n">${I('qr', 14)}</span><div class="tx"><b>${L('出示我的签到码', 'Show my check-in code')}</b><span>${L('18:30 开放，到集合点给主办扫一下', 'Opens at 18:30 — let the host scan it at the meeting point')}</span></div><em class="no">${L('未开放', 'Not open')}</em></div>`
+          : `<div class="ticketing-a-mis" data-od-ck="code" role="button" aria-label="${L('出示我的签到码', 'Show my check-in code')}"><span class="n">${I('qr', 14)}</span><div class="tx"><b>${L('出示我的签到码', 'Show my check-in code')}</b><span>${L('到集合点给主办扫一下', 'Let the host scan it at the meeting point')}</span></div><em>${L('出示', 'Show')}</em></div>`;
+    return `<div class="ticketing-a-sec"><h3>${L('集合与联系', 'Meeting and contact')}</h3><div class="ticketing-a-rows">${meet}${host}</div>
+        <div class="tiny faint" style="margin-top:8px">${L('拨号不代表已接听或救援已受理；不上传你的位置。', 'Dialling does not mean the call was answered or help is on the way. Your location is not uploaded.')}</div></div>
+      <div class="ticketing-a-sec"><div class="between"><h3 style="margin:0">${L('到场签到', 'Check-in')}</h3><span class="chip${ok ? ' green' : ''}">${chip}</span></div>
+        <div class="tiny faint" style="margin:6px 0 10px">${L('签到窗口：12月20日 18:30 至 19:30（北京时间）', 'Check-in window: Dec 20 18:30–19:30 (Beijing time)')}</div>
+        <div class="ticketing-a-rows">${row}</div>
+        <div class="tiny faint" style="margin-top:8px">${L('签到仅记录到场，不影响计时、成绩或奖励。', 'Check-in only records that you were there. It never changes timing, score or rewards.')}</div></div>`;
+  }
+  const ckSheets = {
+    'od-code': () => ({ medium: true, html: `<h4>${L('我的签到码', 'My check-in code')}</h4><div class="pad" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding-bottom:20px">
+        <div data-od-qr>${qrSvg(CK.seed)}</div>
+        <b style="font:700 22px var(--sysd)">${L('号码布 A-128', 'Bib A-128')}</b>
+        <span class="tiny faint" data-od-left aria-live="polite">${L(`每 30 秒自动刷新 · ${CK.left} 秒`, `Refreshes every 30 s · ${CK.left} s`)}</span>
+        <span class="small muted" style="text-align:center">${L('签到仅记录到场，不影响计时、成绩或奖励。截图无效，请出示本页。', 'Check-in only records attendance; timing, score and rewards never change. Screenshots do not work — show this screen.')}</span>
+        <button class="link" data-od-ck="rotate">${L('更换签到码', 'Change check-in code')}</button>
+        <button class="link tiny faint" data-od-ck="sim">${L('（原型）模拟主办已扫码', '(Prototype) simulate the host scanning')}</button></div>` }),
+  };
+  function ckRefresh(manual) {
+    CK.seed += 1; CK.left = 30;
+    const q = document.querySelector('.sheet [data-od-qr]'); if (q) q.innerHTML = qrSvg(CK.seed);
+    if (manual) P.toast(L('已更换，旧码已失效', 'Changed — the old code no longer works'));
+  }
+  function ckTick() {
+    const el = document.querySelector('.sheet [data-od-left]');
+    if (!el) { clearInterval(CK.timer); CK.timer = 0; return; }
+    CK.left -= 1; if (CK.left <= 0) ckRefresh(false);
+    el.textContent = L(`每 30 秒自动刷新 · ${CK.left} 秒`, `Refreshes every 30 s · ${CK.left} s`);
+  }
+  function openCode() { CK.left = 30; P.openSheet('od-code'); clearInterval(CK.timer); CK.timer = setInterval(ckTick, 1000); }
+  function callHost() {
+    P.openDialog({ title: '', msg: L('拨打「城瘾官方」的电话？', 'Call 「Chengyin official」?'), ok: L('拨打', 'Call'), then: { toast: L('正在打开拨号；平台无法判断接听或救援是否受理', 'Opening the dialler; the platform cannot tell whether the call is answered or help accepted') } });
+  }
+  function ckClick(root, e) {
+    const b = e.target.closest('[data-od-ck]'); if (!b) return;
+    const k = b.dataset.odCk;
+    if (k === 'nav') P.toast(L('打开地图导航到老码头广场', 'Opening Maps to Old Dock Square'));
+    else if (k === 'call') callHost();
+    else if (k === 'code') openCode();
+    else if (k === 'soon') P.toast(L('签到 18:30 开放', 'Check-in opens at 18:30'));
+    else if (k === 'closed') P.toast(L('签到已截止', 'Check-in has closed'));
+    else if (k === 'done') P.toast(L('已签到 · 12月20日 18:52', 'Checked in · Dec 20 18:52'));
+    else if (k === 'rotate') P.openDialog({ title: L('更换签到码？', 'Change the check-in code?'), msg: L('旧码会失效，签到记录保留。', 'The old code stops working; your check-in record stays.'), ok: L('更换', 'Change'), then: { 'ta-then': 'od-rotate' } });
+    else if (k === 'sim') { clearInterval(CK.timer); P.closeOverlays(); P.toast(L('已签到', 'Checked in')); P.nav.setState('checked-in'); }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-od-ck]'); if (!b || !b.closest('.sheet')) return; ckClick(null, e);
+  });
+  P.stateNames = P.stateNames || {};
+  Object.assign(P.stateNames, { 'checkin-soon': '签到未开放', 'checkin-open': '可签到', 'checkin-code': '我的签到码', 'checked-in': '已签到 · 开局', 'checkin-closed': '签到已截止', 'contact-host': '联系主办' });
+  A.actions = A.actions || {};
+  A.actions['od-rotate'] = () => ckRefresh(true);
+
   P.page({
     id: 'official-detail', title: '官方活动', area: '票务 · 活动', route: '/pages/activity/official-detail/index',
-    states: ['normal', 'joined', 'ended', 'loading', 'error', 'refreshing', 'missing', 'unavailable', 'network', 'data', 'paused', 'settling', 'offline', 'invalid', 'soon', 'wait-start', 'unsupported', 'theme', 'explore', 'blocked', 'policy', 'recovery', 'organizer', 'collective', 'collective-plain', 'topic-miss'],
+    states: ['normal', 'joined', 'ended', 'loading', 'error', 'refreshing', 'missing', 'unavailable', 'network', 'data', 'paused', 'settling', 'offline', 'invalid', 'soon', 'wait-start', 'unsupported', 'theme', 'explore', 'blocked', 'policy', 'recovery', 'organizer', 'collective', 'collective-plain', 'topic-miss'].concat(CK_STATES),
     refs: { ended: 'B30-official-detail-ended', normal: 'B30-official-detail-ended' },
     nav: (ctx) => ({ title: '', clear: true, right: ['loading', 'error', 'missing', 'unavailable', 'network', 'data'].includes(ctx.state) ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] }),
+    sheets: ckSheets,
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('detail');
       if (state === 'error') return ui.error({ title: '活动详情加载失败', detail: '活动详情加载失败，连接恢复后可以重试。' });
@@ -208,7 +295,9 @@
       if (state === 'unavailable') return ui.empty({ icon: 'tray', title: '活动内容不可用', action: { label: '返回活动列表', on: { back: '' } } });
       if (state === 'network') return ui.error({ title: '网络没连上', detail: '活动详情加载失败，连接恢复后可以重试。' });
       if (state === 'data') return ui.error({ title: '活动内容没加载成功', detail: '服务暂时不可用，请稍后重试。' });
-      const joined = ['joined', 'wait-start', 'theme', 'explore', 'unsupported'].includes(state);
+      const joined = ['joined', 'wait-start', 'theme', 'explore', 'unsupported'].concat(CK_STATES).includes(state);
+      const ckOn = ['joined', 'wait-start'].concat(CK_STATES).includes(state);
+      const ckStep = state === 'checked-in' ? 2 : state === 'contact-host' ? 3 : 1;
       const ended = state === 'ended' || state === 'offline';
       const wait = (text, why) => `<div class="ta-offcol"><button class="btn primary" disabled>${text}</button>${why ? `<div class="ta-offwhy">${why}</div>` : ''}</div>`;
       const signup = state === 'policy'
@@ -224,6 +313,9 @@
                     : state === 'unsupported' ? wait('任务暂不支持核验')
                       : state === 'theme' ? `<button class="btn primary"${on({ push: 'topic-detail', params: { id: 't1' } })}>完成绑定主题后自动同步</button>`
                         : state === 'explore' ? `<button class="btn primary"${on({ tab: 'roam' })}>去探索 · 完成任务</button>`
+                          : state === 'checked-in' || state === 'checkin-closed' || state === 'contact-host' ? `<button class="btn primary" data-push="play-session">${L('开局', 'Start')}</button>`
+                          : state === 'checkin-open' || state === 'checkin-code' ? `<button class="btn primary" data-od-ck="code">${L('出示我的签到码', 'Show my check-in code')}</button>`
+                          : state === 'checkin-soon' ? wait(L('签到 18:30 开放', 'Check-in opens at 18:30'), L('开局不需要先签到；签到仅记录到场', 'You can start without checking in; check-in only records attendance'))
                           : joined ? `<button class="btn primary"${on({ tab: 'roam' })}>去漫游 · 验证到达</button>`
                             : signup;
       const recovery = state === 'recovery' ? `<div class="card" style="margin:12px 16px 0;padding:14px 16px"><b>报名活动</b><div class="small" style="margin-top:6px">原请求结果待确认；输入已保留，请查询或按原请求重试</div><button class="link" data-toast="请求号已复制">复制请求号</button><div class="tiny muted" style="margin-top:8px">终止只针对未执行的原请求；已经提交的业务不会撤销。</div><div class="gap8" style="margin-top:10px"><button class="btn secondary" data-toast="已查询原请求">查询原请求</button><button class="btn secondary" data-toast="已按原输入重试">按原输入重试</button><button class="btn secondary" data-toast="已终止尚未执行的请求">终止尚未执行的请求</button></div></div>` : '';
@@ -240,6 +332,7 @@
           <div>活动范围<b>上海</b><span>${ended ? '活动已结束' : '还剩 20 天'}</span></div><div>活动任务<b>4</b></div></div>
         <div class="ticketing-a-sec" style="margin-top:14px"><h3 style="font-size:20px">外滩夜行档案</h3><p class="ticketing-a-copy">一个月内，沿着黄浦江完成四项城市任务，点亮属于你的外滩。</p>
           <div class="ticketing-a-row" style="padding:12px 0"${on({ push: 'roam-map' })}>${I('pin', 16)} 上海 · 外滩<b>查看地图${I('chev', 13)}</b></div></div>
+        ${ckOn ? flowStrip(ckStep) + checkinBlock(state) : ''}
         <div class="ticketing-a-sec"><h3>活动介绍</h3><div class="hscroll" style="padding:0">${['沿江线索', '老码头', '终点热饮'].map((t, i) => `<div class="card" style="width:200px;padding:0;overflow:hidden;cursor:pointer"${on({ toast: t })}><div style="height:100px;background:url(assets/${['fe-night.jpg', 'shanghai-slice.jpg', 'flavor-tour.jpg'][i]}) center/cover"></div><div style="padding:10px 12px"><b style="font-size:15px">${t}</b><div class="tiny faint">${P.lang() === 'en' ? `Part ${i + 1} · about 30 min` : `第 ${i + 1} 段 · 约 30 分钟`}</div></div></div>`).join('')}</div></div>
         <div class="ticketing-a-sec"><div class="between"><h3 style="margin:0">我的活动任务</h3><span class="tiny faint">${joined ? '1 / 4 已完成' : '报名后计入'}</span></div>
           ${joined ? '' : '<div class="tiny faint" style="margin:6px 0">报名后的到达才计入活动</div>'}
@@ -253,7 +346,10 @@
         ${collective}${organizer}
         <div class="dock-legal">${safety}<div class="ticketing-a-bar" style="position:static;background:none;padding:0;margin:0"><button class="glass-btn" data-sheet="share" aria-label="分享">${I('share', 20)}</button>${ctaHtml}</div></div>`;
     },
-    bind: (root) => {
+    bind: (root, ctx) => {
+      root.addEventListener('click', (e) => ckClick(root, e));
+      if (ctx && ctx.state === 'checkin-code') setTimeout(() => { if (root.isConnected) openCode(); }, 150);
+      if (ctx && ctx.state === 'contact-host') setTimeout(() => { if (root.isConnected) callHost(); }, 150);
       const btn = root.querySelector('[data-od="signup"]'); if (!btn) return;
       btn.addEventListener('click', () => {
         const box = root.querySelector('[data-od-policy]');
