@@ -832,3 +832,374 @@ The open owner questions per feature are on `#/whats-new-1218?state=questions` (
 - `proto/pages/zzz-integrate-1218/entries.js`: entry points and the dashed outline.
 - `proto/pages/zz-bets-clubs/00-shared.js`: its `#pp-why` box reads `whyDetail`.
 - `proto/manifest.js`: regenerated (136 page modules).
+
+
+## owner-1219f-N — Navigation lane (real parents, flow map)
+
+Owner 12-19 #3: "There's no back — every page just redirects to the home screen … I need to see exactly where each screen
+fits in the app, how the user navigates between them, and where each is accessed from." Lane N is the only lane that
+edits `proto/proto.js`.
+
+### What changed (proto.js)
+- **`P.parents`** — one table, every registered page → the page that presents it (7 tab roots; 4 review-only pages map to
+  `''`). `P.chainOf(id)` = root › … › parent › page; also `P.tabOf(id)`, `P.parentOf(id)`, `P.presentKind(id)`.
+  The owner's example is literal: `team-detail` = 俱乐部 › 俱乐部详情 › 我的队伍 › 队伍详情.
+- **`P.nav.open(id, {state, params, sheet, via})`** builds the real stack (tab root, then each ancestor pushed without motion,
+  then the page). Used by boot deep links (`#/<id>?state=…`), `hashchange`, the review panel registry, `?tour=`, and every
+  `data-push` inside a review-only page (whats-new-1218 incl. state owner-1219f, flow-map, popup-rules, design-direction),
+  so whats-new and registry links open on the flow path, not as a bare page over whatever was open.
+- **In-app pushes keep the walked stack** (a profile opened from a post goes back to that post). When the walked stack
+  differs from the canonical chain, the hash carries `&via=a,b,c` so a copied link reopens exactly that stack.
+- **Pop-ups over their real parent**: links accept `&sheet=<name>` (parent stack first, then the sheet; never opened twice
+  when the page state already opens it, e.g. lane I's `my-teams?state=invite-open`), and the hash shows the open sheet.
+  A page may declare `present: 'sheet' | 'cover'` (+ `sheetOpts`): pushing it opens its body as a pop-up over the current
+  page, and deep-linking it opens it over its `P.parents` parent. `P.notify({title, body, img, on})` is an iOS push banner over
+  any page; tapping it runs its action (e.g. a sheet) over that page.
+- **`P.aliases`** for redirect stubs that used to bounce: `ticket-detail` → `ticket-wallet` (no duplicate wallet in the
+  stack) and `publishkit` → the 发布 tab (it used to `switchTab('home')`). Their bind redirects in ticketing-b /
+  topic-template are now dead code (owners may delete).
+- `P.nav.push(root)` switches tab instead of stacking a root page; new `P.nav.popTo(id)`, `P.nav.stack()`, `P.nav.tab()`.
+- The review panel route line shows the live path (e.g. `俱乐部 › 俱乐部 › 我的队伍 › 队伍详情`).
+
+### New page `#/flow-map` (pages/zz-nav/flow-map.js, direction A 朱印, dark)
+- **地图 / Map**: tabs as snap columns; every page under its entry page with the presentation glyph (→ push, ⬒ sheet,
+  ▣ full screen), the entry label (`P.entryLabels`: 右上角铃铛, 地图点位, 俱乐部详情 ⋯ · 管理, 任意页 · 未登录时 …) and the
+  number of pop-ups the page owns. Tapping a node **plays its path**: it switches tab and pushes each page in turn, ending on
+  the real stack (Back walks it home).
+- **流程 / Flows** (`P.flows`): ▶ plays the whole flow; each step chip plays up to that step. Invitation received ×5
+  (push banner, 通知, chat message, map pin, 我的队伍 — lane I's context states), send invitation (team detail toolbar), sign
+  up and play, publish a post, publish topic / template, club director live board, merchant invitation, roam, passport.
+- Shots: `handoff/shots/owner-1219f-N/` (flow map zh / en, clubs column, flows zh / en, every flow's end state, deep link
+  team-detail, my-teams invite-open, team-detail invite-send).
+
+### Verification (Playwright, 402×874, `?phone`, zh + en)
+For every page in the registry: `P.nav.open(id)` → the stack must equal `P.chainOf(id)` and the selected tab must be the
+chain's root. Then tap the page's visible Back (or `P.nav.pop()` where the page draws its own leading control) → the top
+must be the parent from `P.parents`. "Lands on 首页 although 首页 is not the parent" is counted separately.
+
+| | zh | en |
+|---|---|---|
+| pages tested | 245 | 245 |
+| stack = canonical chain | 245 | 245 |
+| Back lands on the real parent | 245 | 245 |
+| Back lands on 首页 although 首页 is not the parent | 0 | 0 |
+| tab roots (no Back) | 7 (+ `publishkit` stub → 发布 tab) | same |
+| JS errors | 0 | 0 |
+
+Fresh page loads (boot path; zh and en identical):
+
+| link | stack | ok |
+|---|---|---|
+| `#/team-detail` | clubs › club-detail › my-teams › team-detail | ✓ |
+| `#/club-live-board` | clubs › club-detail › club-workbench › club-director › club-live-board | ✓ |
+| `#/stamp-earn` | roam › passport-sets › stamp-set › stamp-earn | ✓ |
+| `#/im-chat` | channel › im-chat | ✓ |
+| `#/invoice-title-edit` | me › settings › invoice-list › invoice-titles › invoice-title-edit | ✓ |
+| `#/journey-settle` | roam › play-hub › theme-picker › play-session › journey-report › journey-settle | ✓ |
+| `#/roam-record` | roam › roam-history › roam-record | ✓ |
+| `#/sc-find` | me › collection-book › sc-collection › sc-item › sc-find | ✓ |
+| `#/topic-template-detail` | template › template-detail › template-shelf › topic-preview › topic-template-detail | ✓ |
+| `#/dc-role-edit` | channel › channel-chat › dc-channel-settings › dc-roles › dc-role-edit | ✓ |
+| `#/flow-map` | home › flow-map | ✓ |
+
+All 12 flows played to their real stacks in zh and en. The invitation flows end with `teamInviteCard` / `teamInviteSend` open
+over notifications / im-chat / roam-map / my-teams / team-detail. Back from `team-detail` walks my-teams › club-detail › clubs.
+
+Pages without a visible `data-back` draw their own leading control (取消, a confirm-before-leave dialog, `data-ca="back"`, or
+none on a completion screen); their pop still lands on the parent: `post-compose`, `club-apply`, `club-create`, `club-edit`, `club-event-ops`, `play-nav`, `playkit-holder`, `onb-hero`, `roam-session`, `checkout-success`, `publish-activity`, `club-event`.
+
+<details><summary>Per-page results (245 pages, grouped by tab root)</summary>
+
+
+**首页 Home** — 46 pages
+
+| page | stack built from the link | Back lands on | zh | en |
+|---|---|---|---|---|
+| `home` | home | — (tab root, no Back) | ✓ | ✓ |
+| `activity-detail` | home › activity-detail | `home` | ✓ | ✓ |
+| `activity-list` | home › activity-list | `home` | ✓ | ✓ |
+| `city-picker` | home › city-picker | `home` | ✓ | ✓ |
+| `club-apply` | home › club-apply | `home` | ✓ | ✓ |
+| `design-direction` (review-only) | home › design-direction | `home` | ✓ | ✓ |
+| `flow-map` (review-only) | home › flow-map | `home` | ✓ | ✓ |
+| `home-feed` | home › home-feed | `home` | ✓ | ✓ |
+| `merchant-intro` | home › merchant-intro | `home` | ✓ | ✓ |
+| `popup-rules` (review-only) | home › popup-rules | `home` | ✓ | ✓ |
+| `search` | home › search | `home` | ✓ | ✓ |
+| `topic-detail` | home › topic-detail | `home` | ✓ | ✓ |
+| `topic-list` | home › topic-list | `home` | ✓ | ✓ |
+| `whats-new-1218` (review-only) | home › whats-new-1218 | `home` | ✓ | ✓ |
+| `xmas-intro` | home › xmas-intro | `home` | ✓ | ✓ |
+| `participation-detail` | home › activity-detail › participation-detail | `activity-detail` | ✓ | ✓ |
+| `official-detail` | home › activity-list › official-detail | `activity-list` | ✓ | ✓ |
+| `official-inbox` | home › activity-list › official-inbox | `activity-list` | ✓ | ✓ |
+| `official-mine` | home › activity-list › official-mine | `activity-list` | ✓ | ✓ |
+| `search-map` | home › search › search-map | `search` | ✓ | ✓ |
+| `search-results` | home › search › search-results | `search` | ✓ | ✓ |
+| `checkout` | home › topic-detail › checkout | `topic-detail` | ✓ | ✓ |
+| `meetup-checkin` | home › topic-detail › meetup-checkin | `topic-detail` | ✓ | ✓ |
+| `pickup-teams` | home › topic-detail › pickup-teams | `topic-detail` | ✓ | ✓ |
+| `roam-map` | home › topic-detail › roam-map | `topic-detail` | ✓ | ✓ |
+| `topic-merchant-info` | home › topic-detail › topic-merchant-info | `topic-detail` | ✓ | ✓ |
+| `topic-tickets` | home › topic-detail › topic-tickets | `topic-detail` | ✓ | ✓ |
+| `journey-landing` | home › xmas-intro › journey-landing | `xmas-intro` | ✓ | ✓ |
+| `journey-promo` | home › xmas-intro › journey-promo | `xmas-intro` | ✓ | ✓ |
+| `journey-xmas` | home › xmas-intro › journey-xmas | `xmas-intro` | ✓ | ✓ |
+| `xmas-hunt` | home › xmas-intro › xmas-hunt | `xmas-intro` | ✓ | ✓ |
+| `character` | home › activity-detail › participation-detail › character | `participation-detail` | ✓ | ✓ |
+| `orient-score` | home › activity-detail › participation-detail › orient-score | `participation-detail` | ✓ | ✓ |
+| `official-organizer` | home › activity-list › official-mine › official-organizer | `official-mine` | ✓ | ✓ |
+| `square` | home › search › search-results › square | `search-results` | ✓ | ✓ |
+| `checkout-success` | home › topic-detail › checkout › checkout-success | `checkout` | ✓ | ✓ |
+| `coupon-wallet` | home › topic-detail › checkout › coupon-wallet | `checkout` | ✓ | ✓ |
+| `participant-pick` | home › topic-detail › checkout › participant-pick | `checkout` | ✓ | ✓ |
+| `participation-list` | home › topic-detail › checkout › participation-list | `checkout` | ✓ | ✓ |
+| `citynode-code` | home › topic-detail › roam-map › citynode-code | `roam-map` | ✓ | ✓ |
+| `poi-detail` | home › topic-detail › roam-map › poi-detail | `roam-map` | ✓ | ✓ |
+| `topic-merchant-apply` | home › topic-detail › topic-merchant-info › topic-merchant-apply | `topic-merchant-info` | ✓ | ✓ |
+| `journey-seats` | home › xmas-intro › journey-landing › journey-seats | `journey-landing` | ✓ | ✓ |
+| `journey-xmas-city` | home › xmas-intro › journey-xmas › journey-xmas-city | `journey-xmas` | ✓ | ✓ |
+| `coupon-detail` | home › topic-detail › checkout › coupon-wallet › coupon-detail | `coupon-wallet` | ✓ | ✓ |
+| `poi-challenge` | home › topic-detail › roam-map › poi-detail › poi-challenge | `poi-detail` | ✓ | ✓ |
+
+**漫游 Roam** — 45 pages
+
+| page | stack built from the link | Back lands on | zh | en |
+|---|---|---|---|---|
+| `roam` | roam | — (tab root, no Back) | ✓ | ✓ |
+| `city-stamp` | roam › city-stamp | `roam` | ✓ | ✓ |
+| `official-routes` | roam › official-routes | `roam` | ✓ | ✓ |
+| `p3-stamp-album` | roam › p3-stamp-album | `roam` | ✓ | ✓ |
+| `passport-sets` | roam › passport-sets | `roam` | ✓ | ✓ |
+| `play-hub` | roam › play-hub | `roam` | ✓ | ✓ |
+| `roam-history` | roam › roam-history | `roam` | ✓ | ✓ |
+| `roam-nearby` | roam › roam-nearby | `roam` | ✓ | ✓ |
+| `tools-goals` | roam › tools-goals | `roam` | ✓ | ✓ |
+| `official-route` | roam › official-routes › official-route | `official-routes` | ✓ | ✓ |
+| `p3-stamp-camera` | roam › p3-stamp-album › p3-stamp-camera | `p3-stamp-album` | ✓ | ✓ |
+| `stamp-set` | roam › passport-sets › stamp-set | `passport-sets` | ✓ | ✓ |
+| `play-recap` | roam › play-hub › play-recap | `play-hub` | ✓ | ✓ |
+| `roam-start` | roam › play-hub › roam-start | `play-hub` | ✓ | ✓ |
+| `theme-picker` | roam › play-hub › theme-picker | `play-hub` | ✓ | ✓ |
+| `roam-record` | roam › roam-history › roam-record | `roam-history` | ✓ | ✓ |
+| `tools-anniversary` | roam › roam-history › tools-anniversary | `roam-history` | ✓ | ✓ |
+| `tools-export` | roam › roam-history › tools-export | `roam-history` | ✓ | ✓ |
+| `tools-monthly-recap` | roam › roam-history › tools-monthly-recap | `roam-history` | ✓ | ✓ |
+| `set-reward` | roam › passport-sets › stamp-set › set-reward | `stamp-set` | ✓ | ✓ |
+| `stamp-earn` | roam › passport-sets › stamp-set › stamp-earn | `stamp-set` | ✓ | ✓ |
+| `roam-session` | roam › play-hub › roam-start › roam-session | `roam-start` | ✓ | ✓ |
+| `city-fog` | roam › play-hub › theme-picker › city-fog | `theme-picker` | ✓ | ✓ |
+| `free-explore` | roam › play-hub › theme-picker › free-explore | `theme-picker` | ✓ | ✓ |
+| `monopoly` | roam › play-hub › theme-picker › monopoly | `theme-picker` | ✓ | ✓ |
+| `orienteering` | roam › play-hub › theme-picker › orienteering | `theme-picker` | ✓ | ✓ |
+| `play-kit` | roam › play-hub › theme-picker › play-kit | `theme-picker` | ✓ | ✓ |
+| `play-session` | roam › play-hub › theme-picker › play-session | `theme-picker` | ✓ | ✓ |
+| `theme-editor` | roam › play-hub › theme-picker › theme-editor | `theme-picker` | ✓ | ✓ |
+| `crew-diary` | roam › roam-history › tools-monthly-recap › crew-diary | `tools-monthly-recap` | ✓ | ✓ |
+| `game-recap` | roam › roam-history › tools-monthly-recap › game-recap | `tools-monthly-recap` | ✓ | ✓ |
+| `p3-badge-wall` | roam › play-hub › roam-start › roam-session › p3-badge-wall | `roam-session` | ✓ | ✓ |
+| `fe-play` | roam › play-hub › theme-picker › free-explore › fe-play | `free-explore` | ✓ | ✓ |
+| `play-circle` | roam › play-hub › theme-picker › free-explore › play-circle | `free-explore` | ✓ | ✓ |
+| `orient-world` | roam › play-hub › theme-picker › orienteering › orient-world | `orienteering` | ✓ | ✓ |
+| `playkit-holder` | roam › play-hub › theme-picker › play-kit › playkit-holder | `play-kit` | ✓ | ✓ |
+| `journey-report` | roam › play-hub › theme-picker › play-session › journey-report | `play-session` | ✓ | ✓ |
+| `play-arrive` | roam › play-hub › theme-picker › play-session › play-arrive | `play-session` | ✓ | ✓ |
+| `play-lead` | roam › play-hub › theme-picker › play-session › play-lead | `play-session` | ✓ | ✓ |
+| `play-nav` | roam › play-hub › theme-picker › play-session › play-nav | `play-session` | ✓ | ✓ |
+| `play-proof` | roam › play-hub › theme-picker › play-session › play-proof | `play-session` | ✓ | ✓ |
+| `play-scan` | roam › play-hub › theme-picker › play-session › play-scan | `play-session` | ✓ | ✓ |
+| `play-sensor` | roam › play-hub › theme-picker › play-session › play-sensor | `play-session` | ✓ | ✓ |
+| `p3-badge-3d` | roam › play-hub › roam-start › roam-session › p3-badge-wall › p3-badge-3d | `p3-badge-wall` | ✓ | ✓ |
+| `journey-settle` | roam › play-hub › theme-picker › play-session › journey-report › journey-settle | `journey-report` | ✓ | ✓ |
+
+**俱乐部 Clubs** — 36 pages
+
+| page | stack built from the link | Back lands on | zh | en |
+|---|---|---|---|---|
+| `clubs` | clubs | — (tab root, no Back) | ✓ | ✓ |
+| `club-create` | clubs › club-create | `clubs` | ✓ | ✓ |
+| `club-detail` | clubs › club-detail | `clubs` | ✓ | ✓ |
+| `club-mine` | clubs › club-mine | `clubs` | ✓ | ✓ |
+| `notifications` | clubs › notifications | `clubs` | ✓ | ✓ |
+| `club-badges` | clubs › club-detail › club-badges | `club-detail` | ✓ | ✓ |
+| `club-calendar` | clubs › club-detail › club-calendar | `club-detail` | ✓ | ✓ |
+| `club-customers` | clubs › club-detail › club-customers | `club-detail` | ✓ | ✓ |
+| `club-event` | clubs › club-detail › club-event | `club-detail` | ✓ | ✓ |
+| `club-event-ops` | clubs › club-detail › club-event-ops | `club-detail` | ✓ | ✓ |
+| `club-group-code` | clubs › club-detail › club-group-code | `club-detail` | ✓ | ✓ |
+| `club-members` | clubs › club-detail › club-members | `club-detail` | ✓ | ✓ |
+| `club-settlement` | clubs › club-detail › club-settlement | `club-detail` | ✓ | ✓ |
+| `club-topic-detail` | clubs › club-detail › club-topic-detail | `club-detail` | ✓ | ✓ |
+| `club-workbench` | clubs › club-detail › club-workbench | `club-detail` | ✓ | ✓ |
+| `my-teams` | clubs › club-detail › my-teams | `club-detail` | ✓ | ✓ |
+| `publish-activity` | clubs › club-detail › publish-activity | `club-detail` | ✓ | ✓ |
+| `report` | clubs › club-detail › report | `club-detail` | ✓ | ✓ |
+| `notify-settings` | clubs › notifications › notify-settings | `notifications` | ✓ | ✓ |
+| `club-customer-detail` | clubs › club-detail › club-customers › club-customer-detail | `club-customers` | ✓ | ✓ |
+| `club-roles` | clubs › club-detail › club-members › club-roles | `club-members` | ✓ | ✓ |
+| `club-payout` | clubs › club-detail › club-settlement › club-payout | `club-settlement` | ✓ | ✓ |
+| `club-checkin` | clubs › club-detail › club-topic-detail › club-checkin | `club-topic-detail` | ✓ | ✓ |
+| `club-topic-story` | clubs › club-detail › club-topic-detail › club-topic-story | `club-topic-detail` | ✓ | ✓ |
+| `club-ai-plan` | clubs › club-detail › club-workbench › club-ai-plan | `club-workbench` | ✓ | ✓ |
+| `club-director` | clubs › club-detail › club-workbench › club-director | `club-workbench` | ✓ | ✓ |
+| `club-edit` | clubs › club-detail › club-workbench › club-edit | `club-workbench` | ✓ | ✓ |
+| `club-enroll` | clubs › club-detail › club-workbench › club-enroll | `club-workbench` | ✓ | ✓ |
+| `club-governance` | clubs › club-detail › club-workbench › club-governance | `club-workbench` | ✓ | ✓ |
+| `club-join-requests` | clubs › club-detail › club-workbench › club-join-requests | `club-workbench` | ✓ | ✓ |
+| `club-notify` | clubs › club-detail › club-workbench › club-notify | `club-workbench` | ✓ | ✓ |
+| `club-transfer` | clubs › club-detail › club-workbench › club-transfer | `club-workbench` | ✓ | ✓ |
+| `team-create` | clubs › club-detail › my-teams › team-create | `my-teams` | ✓ | ✓ |
+| `team-detail` | clubs › club-detail › my-teams › team-detail | `my-teams` | ✓ | ✓ |
+| `club-live-board` | clubs › club-detail › club-workbench › club-director › club-live-board | `club-director` | ✓ | ✓ |
+| `play-merchant` | clubs › club-detail › club-workbench › club-director › play-merchant | `club-director` | ✓ | ✓ |
+
+**帖文 Posts** — 8 pages
+
+| page | stack built from the link | Back lands on | zh | en |
+|---|---|---|---|---|
+| `post-feed` | post-feed | — (tab root, no Back) | ✓ | ✓ |
+| `friend-profile` | post-feed › friend-profile | `post-feed` | ✓ | ✓ |
+| `post-compose` | post-feed › post-compose | `post-feed` | ✓ | ✓ |
+| `post-detail` | post-feed › post-detail | `post-feed` | ✓ | ✓ |
+| `publish-topic` | post-feed › publish-topic | `post-feed` | ✓ | ✓ |
+| `publish-map` | post-feed › publish-topic › publish-map | `publish-topic` | ✓ | ✓ |
+| `template-editor` | post-feed › publish-topic › template-editor | `publish-topic` | ✓ | ✓ |
+| `station-reveal` | post-feed › publish-topic › template-editor › station-reveal | `template-editor` | ✓ | ✓ |
+
+**发布 Publish** — 11 pages
+
+| page | stack built from the link | Back lands on | zh | en |
+|---|---|---|---|---|
+| `template` | template | — (tab root, no Back) | ✓ | ✓ |
+| `publishkit` (stub → `template`) | template | — (tab root, no Back) | ✓ | ✓ |
+| `my-templates` | template › my-templates | `template` | ✓ | ✓ |
+| `sc-merchant-home` | template › sc-merchant-home | `template` | ✓ | ✓ |
+| `template-detail` | template › template-detail | `template` | ✓ | ✓ |
+| `game-import` | template › my-templates › game-import | `my-templates` | ✓ | ✓ |
+| `publish-template` | template › my-templates › publish-template | `my-templates` | ✓ | ✓ |
+| `sc-make` | template › sc-merchant-home › sc-make | `sc-merchant-home` | ✓ | ✓ |
+| `template-shelf` | template › template-detail › template-shelf | `template-detail` | ✓ | ✓ |
+| `topic-preview` | template › template-detail › template-shelf › topic-preview | `template-shelf` | ✓ | ✓ |
+| `topic-template-detail` | template › template-detail › template-shelf › topic-preview › topic-template-detail | `topic-preview` | ✓ | ✓ |
+
+**我的 Me** — 76 pages
+
+| page | stack built from the link | Back lands on | zh | en |
+|---|---|---|---|---|
+| `me` | me | — (tab root, no Back) | ✓ | ✓ |
+| `badges` | me › badges | `me` | ✓ | ✓ |
+| `collection-book` | me › collection-book | `me` | ✓ | ✓ |
+| `follow-list` | me › follow-list | `me` | ✓ | ✓ |
+| `growth` | me › growth | `me` | ✓ | ✓ |
+| `impact-month` | me › impact-month | `me` | ✓ | ✓ |
+| `leaderboard` | me › leaderboard | `me` | ✓ | ✓ |
+| `login` | me › login | `me` | ✓ | ✓ |
+| `market` | me › market | `me` | ✓ | ✓ |
+| `my-projects` | me › my-projects | `me` | ✓ | ✓ |
+| `order-list` | me › order-list | `me` | ✓ | ✓ |
+| `points-history` | me › points-history | `me` | ✓ | ✓ |
+| `profile-edit` | me › profile-edit | `me` | ✓ | ✓ |
+| `roam-passport` | me › roam-passport | `me` | ✓ | ✓ |
+| `settings` | me › settings | `me` | ✓ | ✓ |
+| `ticket-wallet` | me › ticket-wallet | `me` | ✓ | ✓ |
+| `ticket-detail` (stub → `ticket-wallet`) | me › ticket-wallet | `me` | ✓ | ✓ |
+| `video-bounty` | me › video-bounty | `me` | ✓ | ✓ |
+| `badge-3d` | me › badges › badge-3d | `badges` | ✓ | ✓ |
+| `p3-object-cards` | me › collection-book › p3-object-cards | `collection-book` | ✓ | ✓ |
+| `sc-collection` | me › collection-book › sc-collection | `collection-book` | ✓ | ✓ |
+| `impact-memory` | me › impact-month › impact-memory | `impact-month` | ✓ | ✓ |
+| `user-profile` | me › leaderboard › user-profile | `leaderboard` | ✓ | ✓ |
+| `market-gift` | me › market › market-gift | `market` | ✓ | ✓ |
+| `market-library` | me › market › market-library | `market` | ✓ | ✓ |
+| `market-membership` | me › market › market-membership | `market` | ✓ | ✓ |
+| `market-pass` | me › market › market-pass | `market` | ✓ | ✓ |
+| `market-pass-order` | me › market › market-pass-order | `market` | ✓ | ✓ |
+| `project-detail` | me › my-projects › project-detail | `my-projects` | ✓ | ✓ |
+| `order-detail` | me › order-list › order-detail | `order-list` | ✓ | ✓ |
+| `crop` | me › profile-edit › crop | `profile-edit` | ✓ | ✓ |
+| `about` | me › settings › about | `settings` | ✓ | ✓ |
+| `address-list` | me › settings › address-list | `settings` | ✓ | ✓ |
+| `appeal` | me › settings › appeal | `settings` | ✓ | ✓ |
+| `complaint` | me › settings › complaint | `settings` | ✓ | ✓ |
+| `deregister` | me › settings › deregister | `settings` | ✓ | ✓ |
+| `info-guide` | me › settings › info-guide | `settings` | ✓ | ✓ |
+| `invite` | me › settings › invite | `settings` | ✓ | ✓ |
+| `invoice-list` | me › settings › invoice-list | `settings` | ✓ | ✓ |
+| `legal` | me › settings › legal | `settings` | ✓ | ✓ |
+| `marketing` | me › settings › marketing | `settings` | ✓ | ✓ |
+| `minor-mode` | me › settings › minor-mode | `settings` | ✓ | ✓ |
+| `my-likes` | me › settings › my-likes | `settings` | ✓ | ✓ |
+| `onb-hero` | me › settings › onb-hero | `settings` | ✓ | ✓ |
+| `privacy` | me › settings › privacy | `settings` | ✓ | ✓ |
+| `report-list` | me › settings › report-list | `settings` | ✓ | ✓ |
+| `widgets-gallery` | me › settings › widgets-gallery | `settings` | ✓ | ✓ |
+| `sc-item` | me › collection-book › sc-collection › sc-item | `sc-collection` | ✓ | ✓ |
+| `pass-reveal` | me › market › market-membership › pass-reveal | `market-membership` | ✓ | ✓ |
+| `earnings` | me › my-projects › project-detail › earnings | `project-detail` | ✓ | ✓ |
+| `income-detail` | me › my-projects › project-detail › income-detail | `project-detail` | ✓ | ✓ |
+| `project-edit` | me › my-projects › project-detail › project-edit | `project-detail` | ✓ | ✓ |
+| `published-coupons` | me › my-projects › project-detail › published-coupons | `project-detail` | ✓ | ✓ |
+| `topic-pricing` | me › my-projects › project-detail › topic-pricing | `project-detail` | ✓ | ✓ |
+| `refund` | me › order-list › order-detail › refund | `order-detail` | ✓ | ✓ |
+| `address-edit` | me › settings › address-list › address-edit | `address-list` | ✓ | ✓ |
+| `info-detail` | me › settings › info-guide › info-detail | `info-guide` | ✓ | ✓ |
+| `invoice-apply` | me › settings › invoice-list › invoice-apply | `invoice-list` | ✓ | ✓ |
+| `invoice-detail` | me › settings › invoice-list › invoice-detail | `invoice-list` | ✓ | ✓ |
+| `invoice-titles` | me › settings › invoice-list › invoice-titles | `invoice-list` | ✓ | ✓ |
+| `age-gate` | me › settings › minor-mode › age-gate | `minor-mode` | ✓ | ✓ |
+| `guardian-auth` | me › settings › minor-mode › guardian-auth | `minor-mode` | ✓ | ✓ |
+| `onb-location` | me › settings › onb-hero › onb-location | `onb-hero` | ✓ | ✓ |
+| `blocked-users` | me › settings › privacy › blocked-users | `privacy` | ✓ | ✓ |
+| `privacy-nearby` | me › settings › privacy › privacy-nearby | `privacy` | ✓ | ✓ |
+| `social-privacy` | me › settings › privacy › social-privacy | `privacy` | ✓ | ✓ |
+| `report-detail` | me › settings › report-list › report-detail | `report-list` | ✓ | ✓ |
+| `sc-find` | me › collection-book › sc-collection › sc-item › sc-find | `sc-item` | ✓ | ✓ |
+| `earnings-analysis` | me › my-projects › project-detail › earnings › earnings-analysis | `earnings` | ✓ | ✓ |
+| `withdraw-apply` | me › my-projects › project-detail › earnings › withdraw-apply | `earnings` | ✓ | ✓ |
+| `withdraw-history` | me › my-projects › project-detail › earnings › withdraw-history | `earnings` | ✓ | ✓ |
+| `topic-pricing-partner` | me › my-projects › project-detail › topic-pricing › topic-pricing-partner | `topic-pricing` | ✓ | ✓ |
+| `invoice-title-edit` | me › settings › invoice-list › invoice-titles › invoice-title-edit | `invoice-titles` | ✓ | ✓ |
+| `onb-stamp` | me › settings › onb-hero › onb-location › onb-stamp | `onb-location` | ✓ | ✓ |
+| `safety-share` | me › settings › privacy › privacy-nearby › safety-share | `privacy-nearby` | ✓ | ✓ |
+| `onb-account` | me › settings › onb-hero › onb-location › onb-stamp › onb-account | `onb-stamp` | ✓ | ✓ |
+
+**频道 Channel** — 23 pages
+
+| page | stack built from the link | Back lands on | zh | en |
+|---|---|---|---|---|
+| `channel` | channel | — (tab root, no Back) | ✓ | ✓ |
+| `channel-chat` | channel › channel-chat | `channel` | ✓ | ✓ |
+| `dc-channel-create` | channel › dc-channel-create | `channel` | ✓ | ✓ |
+| `dc-events` | channel › dc-events | `channel` | ✓ | ✓ |
+| `dc-search` | channel › dc-search | `channel` | ✓ | ✓ |
+| `dc-server-create` | channel › dc-server-create | `channel` | ✓ | ✓ |
+| `im-chat` | channel › im-chat | `channel` | ✓ | ✓ |
+| `im-list` | channel › im-list | `channel` | ✓ | ✓ |
+| `im-new` | channel › im-new | `channel` | ✓ | ✓ |
+| `channel-info` | channel › channel-chat › channel-info | `channel-chat` | ✓ | ✓ |
+| `dc-channel-settings` | channel › channel-chat › dc-channel-settings | `channel-chat` | ✓ | ✓ |
+| `dc-notify` | channel › channel-chat › dc-notify | `channel-chat` | ✓ | ✓ |
+| `dc-server-profile` | channel › channel-chat › dc-server-profile | `channel-chat` | ✓ | ✓ |
+| `dc-category-create` | channel › dc-channel-create › dc-category-create | `dc-channel-create` | ✓ | ✓ |
+| `dc-calendar` | channel › dc-events › dc-calendar | `dc-events` | ✓ | ✓ |
+| `dc-event` | channel › dc-events › dc-event | `dc-events` | ✓ | ✓ |
+| `dc-event-create` | channel › dc-events › dc-event-create | `dc-events` | ✓ | ✓ |
+| `dc-join` | channel › dc-server-create › dc-join | `dc-server-create` | ✓ | ✓ |
+| `channel-create` | channel › im-new › channel-create | `im-new` | ✓ | ✓ |
+| `scan-entry` | channel › im-new › scan-entry | `im-new` | ✓ | ✓ |
+| `dc-roles` | channel › channel-chat › dc-channel-settings › dc-roles | `dc-channel-settings` | ✓ | ✓ |
+| `ar-reveal` | channel › im-new › scan-entry › ar-reveal | `scan-entry` | ✓ | ✓ |
+| `dc-role-edit` | channel › channel-chat › dc-channel-settings › dc-roles › dc-role-edit | `dc-roles` | ✓ | ✓ |
+
+</details>
+
+### Open items for other lanes
+- **R3**: `club-detail` has no 队伍 row yet. The owner's chain 俱乐部详情 › 队伍 › 队伍详情 is in `P.parents`, so adding a
+  `data-push="my-teams"` row on club detail makes the in-app path match the deep link.
+- **R1 / R4**: `zz-games.js` still redirects in-app pushes `play-session` / `orienteering` → `orient-world` and
+  `roam-start` → `city-fog`, while deep links open the real pages. If those redirects are final, move them into
+  `P.aliases` (ask lane N) so links and taps agree. `im-list` / `notifications` redirect to the 频道 Messages panel, so
+  `im-chat`'s parent is `channel`.
+- **R lanes (en only)**: horizontal overflow seen in en on `team-create`, `free-explore`, `theme-editor`, `tools-export`, `market-library`, `income-detail`, `template-editor` (none in zh).
+- **Lane I**: when flows were played back to back, the invitation push banner from `home?state=invite-banner` was still on
+  screen several pages later; it may want to hide on navigation.
