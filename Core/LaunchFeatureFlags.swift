@@ -14,7 +14,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
                                    "userInvoice", "freeExploreBundle", "merchantDeskProducts",
                                    // Backend PRs #424 / #430 (draft): passport seasonal sets and recap stories, default off.
-                                   "passportSets", "recapStories"]
+                                   "passportSets", "recapStories",
+                                   // Club loop (ClubLoopFeature): RSVP, calendar feed, meetup check-in, Local Legend, pick-up teams.
+                                   "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "localLegend", "pickupTeams"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }
