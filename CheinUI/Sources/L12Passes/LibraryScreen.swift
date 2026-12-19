@@ -502,28 +502,26 @@ struct L12SheetTitle: View {
     let title: String
     let dismiss: () -> Void
     var primary: (label: String, busy: Bool, action: () -> Void)? = nil
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(spacing: L12Metric.tight) {
-            CheinGlassClose(action: dismiss)
+        HStack(alignment: .firstTextBaseline, spacing: L12Metric.tight) {
             Text(title)
-                .font(.chein(.body, weight: .bold))
+                .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             if let primary {
                 CheinFormConfirm(isComplete: true, missing: "", action: primary.action)
                     .accessibilityLabel(Text(primary.label))
                     .disabled(primary.busy)
                     .opacity(primary.busy ? 0.35 : 1)
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .accessibilityHidden(true)
             }
+            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: dismiss)
         }
         .padding(.horizontal, L12PassMetric.gap)
+        .padding(.top, L12PassMetric.gap)
     }
 }
 
@@ -542,12 +540,6 @@ struct L12WidthKey: PreferenceKey {
     }
 }
 
-struct L12PanelKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
 
 extension View {
     func l12EdgeBack(enabled: Bool, perform: @escaping () -> Void) -> some View {
@@ -620,135 +612,28 @@ struct L12EdgeBack: ViewModifier {
 }
 
 struct L12LibraryDragSheet<Content: View>: View {
-    var covered: Bool = false
     let onDismiss: () -> Void
     @ViewBuilder var content: (@escaping () -> Void) -> Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.cheinLang) private var lang
-    @State private var shown = false
-    @State private var glassOn = false
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var contentHeight: CGFloat = 0
-    @State private var dismissed = false
-    @State private var dragOrigin: CGFloat = 0
-    @State private var settle: Task<Void, Never>?
 
     var body: some View {
-        GeometryReader { geo in
-            let travel = max(geo.size.height, 1)
-            let pull = max(drag, 0)
-            // proto.js openSheet fits short sheets to content and promotes overflow to full height.
-            let medium = travel * 0.62
-            let full = max(CheinHit.minimum, travel - CheinSpace.rowHeight)
-            let handleHeight = CheinRadius.sheet
-            let measured = contentHeight > 0 ? contentHeight + handleHeight : medium
-            let limit = measured <= medium ? min(measured, full) : full
-            let scrim = (shown ? 1 : 0) * max(0, 1 - pull / limit)
-            ZStack(alignment: .bottom) {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .background(CheinColor.ground.opacity(0.45 * scrim).ignoresSafeArea())
-                    .onTapGesture { dismiss(travel: travel) }
-                    .accessibilityHidden(true)
-                VStack(spacing: L12Metric.none) {
-                    Capsule()
-                        .fill(CheinColor.textPrimary.opacity(0.3))
-                        .frame(width: CheinSpace.side * 2 + L12Metric.hair, height: L12Metric.hair)
-                        .padding(.top, L12Metric.tight)
-                        .frame(maxWidth: .infinity, minHeight: handleHeight, alignment: .top)
-                        .accessibilityLabel(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang))
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            content { dismiss(travel: travel) }
-                        }
+        CheinSheetHost(kind: .medium, onClose: onDismiss) {
+            L12SheetCloser { dismiss in
+                ScrollView {
+                    VStack(spacing: 0) { content(dismiss) }
                         .frame(maxWidth: .infinity)
-                        .background {
-                            GeometryReader { body in
-                                Color.clear.preference(key: L12PanelKey.self, value: body.size.height)
-                            }
-                        }
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: max(0, limit - handleHeight))
                 }
-                .background {
-                    Rectangle()
-                        .fill(.ultraThinMaterial)
-                        .opacity(glassOn ? 1 : 0)
-                }
-                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-                .padding(.horizontal, L12Metric.tight)
-                .padding(.bottom, L12Metric.tight)
-                .offset(y: (shown ? 0 : travel) + drag)
-                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
-                .offset(y: covered ? L12Metric.tight : 0)
-                .coordinateSpace(name: "l12sheet")
-                .simultaneousGesture(pullGesture(travel: travel, panelHeight: limit))
-                .allowsHitTesting(!covered)
-                .accessibilityElement(children: .contain)
-                .accessibilityAddTraits(.isModal)
-                .accessibilityAction(.escape) { dismiss(travel: travel) }
-                .accessibilityHidden(covered)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .onPreferenceChange(L12PanelKey.self) { contentHeight = $0 }
-            .animation(reduceMotion ? nil : CheinMotion.sheet, value: covered)
-        }
-        .ignoresSafeArea(.container)
-        .preference(key: CheinInnerNavigation.self, value: true)
-        .onAppear {
-            withAnimation(reduceMotion ? nil : CheinMotion.sheet) { shown = true }
-            withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassOn = true }
         }
     }
+}
 
-    private func pullGesture(travel: CGFloat, panelHeight: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: L12Metric.tight, coordinateSpace: .named("l12sheet"))
-            .onChanged { value in
-                guard value.startLocation.y < CheinHit.minimum * 2 else { return }
-                if dragging == false {
-                    dragging = true
-                    settle?.cancel()
-                    settle = nil
-                    dismissed = false
-                    dragOrigin = drag
-                    var reveal = Transaction()
-                    reveal.disablesAnimations = true
-                    withTransaction(reveal) {
-                        shown = true
-                        glassOn = true
-                    }
-                }
-                let raw = dragOrigin + value.translation.height
-                let next = raw < 0 ? raw / 3 : raw
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { drag = next }
-            }
-            .onEnded { value in
-                guard dragging else { return }
-                dragging = false
-                let projected = max(dragOrigin + value.translation.height, dragOrigin + value.predictedEndTranslation.height)
-                let velocity = value.velocity.height
-                if projected > max(panelHeight, 1) * 0.5 {
-                    dismiss(travel: travel, velocity: velocity)
-                } else {
-                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L12Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
-                    withAnimation(motion) { drag = 0 }
-                }
-            }
-    }
+/// Hands sheet content a close action that dismisses the native sheet it sits in.
+struct L12SheetCloser<Content: View>: View {
+    @ViewBuilder var content: (@escaping () -> Void) -> Content
+    @Environment(\.dismiss) private var dismiss
 
-    private func dismiss(travel: CGFloat, velocity: CGFloat = 0) {
-        guard !dismissed else { return }
-        dismissed = true
-        let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L12Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
-        withAnimation(motion) { drag = travel }
-        withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassOn = false }
-        settle = Task { @MainActor in
-            if !reduceMotion { try? await Task.sleep(nanoseconds: 340_000_000) }
-            guard !Task.isCancelled else { return }
-            onDismiss()
-        }
+    var body: some View {
+        content { dismiss() }
     }
 }
