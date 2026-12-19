@@ -11,6 +11,7 @@
     out: [{ id: 'iv2', from: '苏州河摄影社', topic: '苏州河胶片计划', status: '已接受', tone: 'ok', time: '12月6日', msg: '一起办一场胶片夜拍吧。', date: '12月27日' }, { id: 'iv3', from: '寻味城市小队', topic: '街头寻味猎人', status: '已拒绝', tone: 'no', time: '11月30日', msg: '', date: '12月2日' }],
   };
 
+  const TONE = { wait: 'warn', ok: 'ok', no: 'off' };
   const convRow = (c, i) => {
     const p = c.peer ? CH.person(c.peer) : null;
     const av = c.sys ? `<span class="avw">${I('bell', 26)}</span>` : p && p.avatar ? `<span class="avw"><img src="${p.avatar}" alt=""></span>` : `<span class="avw" style="background:${p ? p.color : '#555'}">${esc(p ? p.letter : c.name[0])}</span>`;
@@ -18,7 +19,7 @@
       <div class="acts" aria-hidden="true"><button class="r" ${CH.act('rowRead', c.id)} aria-label="标记会话为已读">${I('check', 20)}标已读</button><button class="m" ${CH.act('rowMute', c.id)} aria-label="${c.muted ? '恢复会话提醒' : '开启会话免打扰'}">${I('bell', 20)}${c.muted ? '恢复提醒' : '免打扰'}</button><button class="d" ${CH.act('rowDel', c.id)} aria-label="删除会话">${I('trash', 20)}删除</button></div>
       <div class="row" ${CH.act('openConv', c.id)} role="button" tabindex="0" aria-label="打开${esc(c.name)}的会话">${av}<div class="tx"><div class="tp"><b>${esc(c.name)}</b>${c.official ? '<span class="channel-tag">官方</span>' : ''}${c.muted ? `<span class="faint" aria-label="已开启免打扰">${I('bell-slash', 14)}</span>` : ''}<span class="t">${esc(c.time)}</span></div><div class="bt"><span class="pv" data-chan-preview="${c.id}">${esc(CH.preview(c))}</span><span class="badge${c.muted ? ' muted' : ''}" data-chan-badge="${c.id}"${c.unread ? '' : ' hidden'}>${c.unread}</span></div></div></div></div>`;
   };
-  const inviteRow = (v, box) => `<div class="channel-conv"><div class="row" ${CH.act('openInvite', { id: v.id, box })} role="button" aria-label="合作邀请：${esc(v.from)}，${esc(v.status)}"><span class="avw">${I('people', 26)}</span><div class="tx"><div class="tp"><b>${esc(v.from)}</b><span class="channel-tag ${v.tone}">${esc(v.status)}</span><span class="t">${esc(v.time)}</span></div><div class="bt"><span class="pv">${box === 'in' ? '邀请你合作' : '你发出的邀请'} · ${esc(v.topic)}</span></div></div></div></div>`;
+  const inviteRow = (v, box) => `<div class="channel-conv"><div class="row" ${CH.act('openInvite', { id: v.id, box })} role="button" aria-label="合作邀请：${esc(v.from)}，${esc(v.status)}"><span class="avw">${I('people', 26)}</span><div class="tx"><div class="tp"><b>${esc(v.from)}</b>${P.r3.dot(TONE[v.tone] || 'off', v.status)}<span class="t">${esc(v.time)}</span></div><div class="bt"><span class="pv">${box === 'in' ? '邀请你合作' : '你发出的邀请'} · ${esc(v.topic)}</span></div></div></div></div>`;
 
   // swipe-left reveals the row actions
   function bindSwipe(root, row) {
@@ -59,19 +60,19 @@
     render: ({ state }) => {
       if (state === 'signed-out') return ui.empty({ icon: 'lock', title: '登录后查看消息', action: { label: '登录', on: { push: 'login' } } });
       const sel = state === 'outbox' ? 1 : 0;
-      const tabs = `<div class="seg" data-seg data-pane="imtab" style="margin-bottom:8px"><span class="thumb"></span><button class="${sel === 0 ? 'sel' : ''}" data-p="0">收件箱<span data-chan-total="im">${CH.totalUnread('im') ? ' ' + CH.totalUnread('im') : ''}</span></button><button class="${sel === 1 ? 'sel' : ''}" data-p="1">发件箱</button></div>`;
+      const tabs = `<div class="seg cyt cyt-segmented" data-seg data-pane="imtab" style="margin-bottom:12px"><span class="thumb"></span><button class="${sel === 0 ? 'sel' : ''}" data-p="0">收件箱<span data-chan-total="im">${CH.totalUnread('im') ? ' ' + CH.totalUnread('im') : ''}</span></button><button class="${sel === 1 ? 'sel' : ''}" data-p="1">发件箱</button></div>`;
       if (state === 'loading') return tabs + ui.skeleton('list').replace(/width:112px;height:70px/g, 'width:60px;height:60px;border-radius:50%');
       if (state === 'error') return tabs + ui.error({ title: '加载失败', detail: '消息加载失败，请重试' });
       const merchant = ['merchant', 'alert-on', 'alert-off', 'alert-unsupported'].includes(state);
       const alertOn = state === 'alert-on';
       const alertNote = { 'alert-on': '已开启邀约提醒', 'alert-off': '未开启邀约提醒', 'alert-unsupported': '当前微信版本不支持邀约提醒' }[state] || '';
-      const strip = merchant ? `<div class="card" style="margin:0 16px 12px"><div class="between"><b>协作邀请</b><span class="small" style="display:flex;align-items:center;gap:8px">邀约提醒 <button class="toggle${alertOn ? ' on' : ''}" ${CH.act('inviteAlert', { on: alertOn ? 0 : 1 })} aria-label="邀约提醒" aria-pressed="${alertOn}"></button></span></div>${alertNote ? `<p class="small muted" style="margin:8px 0 0">${alertNote}</p>` : ''}<button class="btn secondary" style="margin-top:10px" ${CH.act('openInvite', { id: 'iv1', box: 'in' })}>外滩夜行 · 待确认</button></div>` : '';
+      const strip = merchant ? `<div class="group-title" style="margin-top:8px">协作邀请</div><div class="group"><div class="cell"><div class="tx"><b>邀约提醒</b>${alertNote ? `<span>${alertNote}</span>` : ''}</div><button class="toggle${alertOn ? ' on' : ''}" ${CH.act('inviteAlert', { on: alertOn ? 0 : 1 })} aria-label="邀约提醒" aria-pressed="${alertOn}"></button></div><div class="cell" ${CH.act('openInvite', { id: 'iv1', box: 'in' })} role="button"><div class="tx"><b>外滩夜行</b><span>外滩夜行俱乐部</span></div>${P.r3.dot('warn', '待确认')}${I('chev', 14).replace('<svg', '<svg class="chev"')}</div></div><div style="height:12px"></div>` : '';
       const predict = merchant ? `<div class="group" style="margin-bottom:8px"><div class="cell" data-toast="预测待答在主办工具里" role="button"><div class="tx"><b>预测待答</b><span>待公布答案</span></div>${I('chev', 14)}</div></div>` : '';
       const inviteErr = state === 'invite-error' ? `<div class="banner err">${I('warn', 16)}邀请暂时没读到 <button class="link" style="margin-left:auto" ${CH.act('retryInvites')}>重试</button></div>` : '';
       const convs = Object.values(CH.convs).filter((c) => c.kind === 'im' && !c.hidden);
       const inbox = state === 'empty'
         ? ui.empty({ icon: 'bubble', title: '还没有消息', action: { label: '去发现找人', on: { tab: 'clubs' } } })
-        : `${state === 'refresh-error' ? `<div class="banner err">${I('wifioff', 16)}没刷新成功，显示的是之前的消息 <button class="link" style="margin-left:auto" ${CH.act('refreshList')}>重试</button></div>` : ''}${inviteErr}${state === 'offline' ? ui.offline() : ''}<div data-chan-refresh></div>${strip}${predict}${merchant ? '' : CH.invites.in.map((v) => inviteRow(v, 'in')).join('')}${convs.map(convRow).join('')}<div class="tiny faint" style="text-align:center;padding:18px 0">左滑会话可标已读、免打扰或删除</div>`;
+        : `${state === 'refresh-error' ? `<div class="banner err">${I('wifioff', 16)}没刷新成功，显示的是之前的消息 <button class="link" style="margin-left:auto" ${CH.act('refreshList')}>重试</button></div>` : ''}${inviteErr}${state === 'offline' ? ui.offline() : ''}<div data-chan-refresh></div>${strip}${predict}${merchant ? '' : CH.invites.in.map((v) => inviteRow(v, 'in')).join('')}${convs.map(convRow).join('')}<div style="height:40px"></div>`;
       const outbox = state === 'empty' ? ui.empty({ icon: 'tray', title: '还没有发出的邀请' }) : CH.invites.out.map((v) => inviteRow(v, 'out')).join('');
       return tabs + ui.pane('imtab', 0, inbox, sel) + ui.pane('imtab', 1, outbox, sel);
     },
@@ -120,6 +121,20 @@
     P.toast(a.ok ? '已接受合作，主办方会收到通知' : '已拒绝邀请');
     const top = CH.top();
     const row = top && top.querySelector(`[data-chanarg*='"${a.id}"']`);
-    if (row) { const tag = row.querySelector('.channel-tag'); if (tag) { tag.className = 'channel-tag ' + v.tone; tag.textContent = v.status; } }
+    if (row) { const tag = row.querySelector('.r3-dot'); if (tag) { tag.outerHTML = P.r3.dot(TONE[v.tone] || 'off', v.status); } }
   };
+  /* R3 owner-1219f: Telegram chat list — 54 pt avatars, separators inset to the text, press state on tokens */
+  if (!document.getElementById('r3-imlist-1219f')) {
+    const st = document.createElement('style'); st.id = 'r3-imlist-1219f';
+    st.textContent = `
+.screen[data-page="im-list"] .channel-conv .row{padding:10px 20px;min-height:76px;gap:14px}
+.screen[data-page="im-list"] .channel-conv .row:active{background:var(--r3-press)}
+.screen[data-page="im-list"] .channel-conv .avw{width:54px;height:54px;border:0}
+.screen[data-page="im-list"] .channel-conv+.channel-conv .row::before{content:"";position:absolute;top:0;left:88px;right:0;border-top:.5px solid var(--line)}
+.screen[data-page="im-list"] .channel-conv .tx .tp b{font-size:16px}
+.screen[data-page="im-list"] .channel-conv .r3-dot{font-size:12px;margin-left:6px}
+.screen[data-page="im-list"] .channel-tag{background:none!important;color:var(--r3-accent)!important;padding:0!important;font-weight:600}
+`;
+    document.head.appendChild(st);
+  }
 })(window.Proto);

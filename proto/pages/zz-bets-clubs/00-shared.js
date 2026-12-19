@@ -82,8 +82,7 @@
       html: `<div class="bc-pad">
         <div class="bc-sc-row" data-bcfmt>${card(34)}</div>
         <div class="bc-targets">${TARGETS[X.region()].map(([ic, t]) => `<button${at({ toast: t === '存图' ? '已保存到相册' : (X.cn() ? '正在打开' : 'Opening ') + t })}><span>${I(ic, 24)}</span>${esc(t)}</button>`).join('')}</div>
-        <div class="group">${P.ui.cell({ icon: 'share', title: '复制链接', sub: '没装城瘾也能打开，直接在网页里回复', on: { toast: '已复制链接' } })}</div>
-        <p class="bc-foot">分享不会获得任何奖励。图片里的二维码打开的是这一页。</p></div>`,
+        <div class="group">${P.ui.cell({ icon: 'share', title: '复制链接', sub: '网页可直接打开', on: { toast: '已复制链接' } })}</div></div>`,
     };
   };
 
@@ -123,42 +122,43 @@
 .bc-add{margin:14px 16px;padding:12px 12px 6px;border:1.5px dashed rgba(255,214,10,.55);border-radius:22px;position:relative}
 .bc-add-tag{display:inline-block;margin:0 0 10px 2px;padding:2px 8px;border-radius:6px;background:#FFD60A;color:#000;font:700 11px var(--sys)}
 .bc-add .group.bc-g{margin:10px 0 6px!important}
-.bc-pad{padding:0 16px 16px}
+.bc-pad{padding:0 20px 16px}
 .bc-pad .field{margin:0!important}
 .bc-f{display:flex;flex-direction:column;gap:8px}.bc-f>label{font:500 13px var(--sys);color:var(--ink3);margin:0 4px}
-.bc-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:22px 20px 10px}
-.bc-hd b{font:700 20px var(--sysd)}.bc-hd span{color:var(--ink3);font-size:14px}
-.bc-note{display:flex;gap:8px;align-items:flex-start;margin:10px 20px 0;color:var(--ink3);font-size:13px;line-height:1.45}
+.bc-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:32px 20px 12px}
+.bc-hd b{font:700 22px var(--sysd)}.bc-hd span{color:var(--ink3);font-size:14px}
+.bc-note{display:flex;gap:8px;align-items:center;margin:12px 20px 0;color:var(--ink3);font-size:13px;line-height:1.45}
 .bc-note svg{flex:0 0 auto;margin-top:1px}
-.bc-foot{color:#8E8E93;font-size:12px;line-height:1.45;text-align:center;margin:12px 8px 0}
-.bc-new{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:8px;background:rgba(10,132,255,.2);color:#64B5FF;font:600 11px var(--sys);vertical-align:2px}
+.bc-foot{color:var(--ink3);font-size:12px;line-height:1.45;text-align:center;margin:12px 8px 0}
+.bc-new{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:8px;background:var(--raised);color:var(--r3-accent,#64B5FF);font:600 11px var(--sys);vertical-align:2px}
 .bc-faces{display:inline-flex;align-items:center}
-.bc-faces img,.bc-faces .more{width:var(--s);height:var(--s);border-radius:50%;object-fit:cover;border:2px solid var(--bg);margin-left:calc(var(--s) * -.28);background:#2C2C2E}
+.bc-faces img,.bc-faces .more{width:var(--s);height:var(--s);border-radius:50%;object-fit:cover;border:2px solid var(--bg);margin-left:calc(var(--s) * -.28);background:var(--raised)}
 .bc-faces img:first-child{margin-left:0}
 .bc-faces .more{display:grid;place-items:center;font:600 11px var(--sys);color:var(--ink2)}
 .bc-sc-row{display:flex;gap:12px;justify-content:center;align-items:flex-end;margin:4px 0 14px}
-.bc-sc{position:relative;border-radius:16px;overflow:hidden;background:#1C1C1E;display:flex;flex-direction:column;transition:transform .35s var(--spring),opacity .25s}
+.bc-sc{position:relative;border-radius:16px;overflow:hidden;background:var(--r3-card,#1C1C1E);display:flex;flex-direction:column;transition:transform .35s var(--spring),opacity .25s}
 .bc-sc.r34{width:150px;height:200px}.bc-sc.r916{width:112px;height:200px}
 .bc-sc .im{flex:1;background:center/cover}
 .bc-sc .tx{padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
-.bc-sc .tx b{font-size:12px;line-height:1.25}.bc-sc .tx span,.bc-sc .tx small{font-size:9.5px;color:#8E8E93}
+.bc-sc .tx b{font-size:13px;line-height:1.25}.bc-sc .tx span,.bc-sc .tx small{font-size:11px;color:var(--ink3)}
 .bc-sc .qr{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:7px;background:#fff;color:#000;display:grid;place-items:center}
 .bc-fmt{margin:0 0 16px}
 .bc-targets{display:flex;justify-content:space-between;margin:0 2px 16px}
 .bc-targets button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--ink2);font-size:12px;cursor:pointer;width:62px}
-.bc-targets button span{width:54px;height:54px;border-radius:16px;background:#2C2C2E;display:grid;place-items:center;color:#fff}
+.bc-targets button span{width:54px;height:54px;border-radius:16px;background:var(--raised);display:grid;place-items:center;color:var(--ink)}
 .bc-map{display:block;width:100%;height:100%}
-.bc-map .bg{fill:#14161A}.bc-map .river{fill:none;stroke:#1C3448;stroke-width:26;stroke-linecap:round}
-.bc-map .park{fill:#18261D}.bc-map .st{stroke:#23272E;stroke-width:5}
-.bc-map .ln{fill:none;stroke:#fff;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.bc-map .bg{fill:#1E1913}.bc-map .river{fill:none;stroke:#22313A;stroke-width:26;stroke-linecap:round}
+.bc-map .park{fill:#1F271C}.bc-map .st{stroke:#2C251D;stroke-width:5}
+.bc-map .ln{fill:none;stroke:#F2EBDF;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
 .bc-map .ln.dash{stroke-dasharray:2 9}
-.bc-map .tk{fill:none;stroke:#30D158;stroke-width:4.5;stroke-linejoin:round;stroke-linecap:round}
-.bc-map .ring{fill:rgba(48,209,88,.12);stroke:rgba(48,209,88,.6);stroke-width:1.5;stroke-dasharray:4 4}
+.bc-map .tk{fill:none;stroke:#FF6F61;stroke-width:4.5;stroke-linejoin:round;stroke-linecap:round}
+.bc-map .ring{fill:rgba(95,194,164,.12);stroke:rgba(95,194,164,.7);stroke-width:1.5;stroke-dasharray:4 4}
 .bc-map .me{fill:#0A84FF;stroke:#fff;stroke-width:2.5}.bc-map .me-h{fill:rgba(10,132,255,.22)}
-.bc-map .pin circle{fill:#fff;stroke:#000;stroke-width:2}.bc-map .pin text{font:700 12px var(--sys);fill:#000;text-anchor:middle}
-.bc-map .pin.sel circle{fill:#FFD60A}
-.bc-map .poi{cursor:pointer}.bc-map .poi circle{fill:#3A3A3C;stroke:#8E8E93;stroke-width:1.5}.bc-map .poi text{font:500 11px var(--sys);fill:#C7C7CC}
+.bc-map .pin circle{fill:#B8281F;stroke:#FFF3EA;stroke-width:2}.bc-map .pin text{font:700 12px var(--sys);fill:#FFF3EA;text-anchor:middle}
+.bc-map .pin.sel circle{fill:#FF6F61}
+.bc-map .poi{cursor:pointer}.bc-map .poi circle{fill:#3A3129;stroke:#9C9081;stroke-width:1.5}.bc-map .poi text{font:500 11px var(--sys);fill:#B3A797}
 @media (prefers-reduced-motion: reduce){.bc-sc{transition:none}}
 `;
   document.head.appendChild(st);
+  Object.assign(window.__EN || {}, { '网页可直接打开': 'Opens in the browser' });
 })(window.Proto);

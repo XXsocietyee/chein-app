@@ -45,7 +45,7 @@
 .th2-post:last-child{border-bottom:0}
 .th2-av{position:relative;width:36px;height:36px;flex:0 0 36px;cursor:pointer}
 .th2-av img,.th2-av .lav{width:36px;height:36px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 13px var(--sysd);color:#fff;background:var(--raised)}
-.th2-fl{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;padding:0;border:0;background:#F3F3F3;color:#000;display:grid;place-items:center;box-shadow:0 0 0 2.5px #101012;cursor:pointer;transition:transform .45s var(--el,cubic-bezier(.34,1.36,.5,1)),background .2s,color .2s}
+.th2-fl{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;padding:0;border:0;background:#F3F3F3;color:#000;display:grid;place-items:center;box-shadow:0 0 0 2.5px var(--bg);cursor:pointer;transition:transform .45s var(--el,cubic-bezier(.34,1.36,.5,1)),background .2s,color .2s}
 .th2-fl svg{width:10px;height:10px}
 .th2-fl.on{background:#0A84FF;color:#fff;transform:rotate(360deg)}
 .th2-body{flex:1;min-width:0}
@@ -141,7 +141,7 @@
 .th2-replybar{position:sticky;bottom:14px;z-index:25;margin:12px 12px 0;display:flex;align-items:center;gap:8px;height:48px;padding:0 6px 0 8px;border-radius:22px;background:rgba(38,38,42,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .th2-replybar img{width:28px;height:28px;border-radius:50%;object-fit:cover}
 /* AUDIT-5 P1-21: bottom scroll-edge band behind the floating reply composer (blur + fade, mirrors the top bar) */
-.screen[data-page="post-detail"]::after{content:"";display:block;position:sticky;bottom:0;height:110px;margin-top:-110px;z-index:24;pointer-events:none;background:linear-gradient(to top,rgba(14,14,17,.92),rgba(14,14,17,.6) 50%,rgba(14,14,17,0));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(to top,#000 45%,transparent);mask-image:linear-gradient(to top,#000 45%,transparent)}
+.screen[data-page="post-detail"]:has(.th2-replybar,.th2-cbar):not(:has(.channel-cbar))::after{content:"";display:block;position:sticky;bottom:0;height:110px;margin-top:-110px;z-index:24;pointer-events:none;background:linear-gradient(to top,rgba(21,17,13,.92),rgba(21,17,13,.6) 50%,rgba(21,17,13,0));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(to top,#000 45%,transparent);mask-image:linear-gradient(to top,#000 45%,transparent)}
 .th2-replybar input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:15px var(--sys)}
 .th2-replybar input::placeholder{color:var(--ink3)}
 .th2-replybar button{width:34px;height:34px;border:0;background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer;border-radius:16px;padding:0}
@@ -429,7 +429,7 @@
           <div class="th2-ed"><div class="th2-rail"><img src="${P.data.me.avatar}" alt=""><i></i><img class="sm" src="${P.data.me.avatar}" alt=""></div>
             <div class="th2-ecol"><div class="who">${esc(P.data.me.name)}${editId ? '' : `<span class="sep" style="color:var(--ink3);display:inline-flex">${sv('chev', 13)}</span><button class="${topicLbl ? 'set' : ''}" data-sheet="topic">${esc(topicLbl || '社群或话题')}</button>`}</div>
               <textarea data-cmp-text maxlength="8000" placeholder="有什么新鲜事？" aria-label="帖文内容">${esc(text)}</textarea>
-              ${editId ? '<div class="tiny faint">编辑时只能修改正文</div>' : `<div class="channel-pics" data-cmp-pics>${pics}</div><div class="channel-chips" data-cmp-chips>${chips}</div>
+              ${editId ? '<div class="tiny faint">只能修改正文</div>' : `<div class="channel-pics" data-cmp-pics>${pics}</div><div class="channel-chips" data-cmp-chips>${chips}</div>
               <div class="th2-tools"><button ${CH.act('cmpAddPic')} aria-label="图片">${sv('image')}</button><button ${CH.act('cmpAddPic')} aria-label="贴纸">${sv('sticker')}</button><button data-toast="搜索 GIF" aria-label="GIF">${sv('gif')}</button><button data-toast="添加音乐" aria-label="音乐">${sv('music')}</button><button ${CH.act('cmpPlace')} aria-label="更多">${sv('more')}</button></div>`}
             </div></div>
           ${editId ? '' : '<div class="th2-add" data-toast="已添加一段帖文">添加到帖文</div>'}

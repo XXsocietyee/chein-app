@@ -164,7 +164,7 @@
       <div class="dc-acts" style="padding-top:2px"><div class="searchf">${I('search', 15)}<input placeholder="搜索消息、通知和联系人" aria-label="搜索消息" data-dc-search=".msgx-item"></div></div>
       <div class="msgx-list" role="list" aria-label="消息">${list.length ? list.map(row).join('') : ui.empty({ icon: 'bubble', title: '还没有消息', detail: '私信、通知、互动和你发出的邀请都会出现在这里' })}</div>
       <div class="state-box" data-dc-none hidden style="margin:20px 12px;padding:20px"><b style="font-size:15px">没有找到相关消息</b><p>换个关键词试试</p></div>
-      ${list.length ? '<div class="msgx-tip">左滑一行可标已读、免打扰或删除，长按查看更多操作</div>' : ''}`;
+      ${list.length ? '<div style="height:32px"></div>' : ''}`;
   };
   const refresh = () => { if (DC.refreshRoot) DC.refreshRoot(); };
 
@@ -297,15 +297,15 @@
 .msgx-item.sw .msgx-acts{visibility:visible}
 .msgx-acts button{width:72px;border:0;color:#fff;font:600 12px var(--sys);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0}
 .msgx-acts .r{background:#0A84FF}.msgx-acts .m{background:#5E5CE6}.msgx-acts .d{background:#D70015}.msgx-acts .n{background:#48484A}
-.msgx-row{position:relative;z-index:1;display:flex;align-items:center;gap:11px;padding:9px 8px;min-height:64px;background:#18181B;border-radius:12px;cursor:pointer;touch-action:pan-y;transition:transform .34s var(--spring),background .15s}
+.msgx-row{position:relative;z-index:1;display:flex;align-items:center;gap:11px;padding:9px 8px;min-height:68px;background:var(--r3-card,#18181B);border-radius:12px;cursor:pointer;touch-action:pan-y;transition:transform .34s var(--spring),background .15s}
 .msgx-item.sw .msgx-row{border-radius:14px 0 0 14px}
 .msgx-row.drag{transition:none}
-.msgx-row.press,.msgx-row:active{background:#232327}
+.msgx-row.press,.msgx-row:active{background:var(--r3-press,#232327)}
 .msgx-row:focus-visible{outline:2px solid #64A8FF;outline-offset:-2px}
 .msgx-av{position:relative;width:44px;height:44px;flex:0 0 auto}
 .msgx-av .dcav,.msgx-av>.msgx-ic{width:44px;height:44px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 15px var(--sysd);color:#fff;overflow:hidden}
 .msgx-av>.msgx-ic svg{width:21px;height:21px}
-.msgx-kb{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;box-shadow:0 0 0 2.5px #18181B}
+.msgx-kb{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;box-shadow:0 0 0 2.5px var(--r3-card,#18181B)}
 .msgx-kb svg{width:11px;height:11px}
 .msgx-row .tx{flex:1;min-width:0}
 .msgx-row .tp{display:flex;align-items:center;gap:6px;min-width:0}
@@ -316,7 +316,7 @@
 .msgx-row.unread .pv{color:var(--ink2)}
 .msgx-me{color:var(--ink2)}
 .msgx-mute{display:inline-flex;flex:0 0 auto}
-.msgx-dot{width:10px;height:10px;border-radius:50%;background:#0A84FF;flex:0 0 auto}
+.msgx-dot{width:10px;height:10px;border-radius:50%;background:var(--r3-accent,#0A84FF);flex:0 0 auto}
 .msgx-tag{font:600 12px var(--sys);padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.1);color:var(--ink2);flex:0 0 auto;display:inline-flex;gap:3px;align-items:center;white-space:nowrap}
 .msgx-tag svg{width:11px;height:11px}
 .msgx-st{font:600 12px var(--sys);padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.08);color:var(--ink3);flex:0 0 auto;white-space:nowrap;display:inline-flex;gap:3px;align-items:center}
