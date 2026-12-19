@@ -946,17 +946,23 @@ extension PlayScreen where Bottom == EmptyView {
 struct OutcomeToast: View {
     @EnvironmentObject private var session: L20Session
 
-    @ViewBuilder var body: some View {
-        if let outcome = session.outcome {
-            Tap(action: { session.outcome = nil }, haptic: .selection) {
+    var body: some View {
+        Group {
+            if let outcome = session.outcome {
                 Txt(copy: outcome, style: .subhead, weight: .semibold, align: .center)
                     .frame(maxWidth: .infinity)
                     .padding(CheinSpace.side)
                     .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.side)
+                    .allowsHitTesting(false)
+                    .accessibilityAddTraits(.isStaticText)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
-            .accessibilityAddTraits(.isStaticText)
+        }
+        .task(id: session.outcome) {
+            guard session.outcome != nil,
+                  (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
+            session.outcome = nil
         }
     }
 }
