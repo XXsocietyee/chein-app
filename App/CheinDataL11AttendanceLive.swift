@@ -99,6 +99,7 @@ final class L11AttendanceLive: L11AttendanceData {
     }
 }
 
+@MainActor
 enum L11AttendanceLiveRegistration {
     static func register(_ session: AppSession) {
         guard CheinFeature.v4Review1219 else { return }
