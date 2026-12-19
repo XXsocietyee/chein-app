@@ -85,6 +85,8 @@ struct L13Page: View {
             L13OrderListView(state: state)
         case CheinLink.to("order-detail"):
             L13OrderDetailView(state: state, ref: ref)
+                // L13Chrome hides the system back for its own chevron; this page has no edge drag of its own.
+                .cheinSystemSwipeBack()
         case CheinLink.to("refund"):
             L13RefundView(state: state, ref: ref)
         case CheinLink.to("ticket-wallet"):
