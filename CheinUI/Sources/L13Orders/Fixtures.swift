@@ -104,16 +104,19 @@ public struct L13Order: Identifiable, Sendable {
     var canRefund: Bool?
     /// Live only: server display facts for the detail page. Nil in samples (the prototype lines show).
     var facts: L13OrderFacts?
+    /// Live only: the server's payment method label (`paymentTypeLabel`). Nil hides the row.
+    var paymentLabel: String?
 
     public init(id: String, title: CheinCopy, mode: CheinCopy, modeTone: L13Tone, when: CheinCopy, address: CheinCopy?,
                 status: L13OrderStatus, price: Double, qty: Int, points: Int, pointYuan: Double, number: String,
                 ticket: CheinCopy, org: CheinCopy, team: Bool, free: Bool, reason: CheinCopy?,
-                transactionID: String? = nil, canRefund: Bool? = nil, facts: L13OrderFacts? = nil) {
+                transactionID: String? = nil, canRefund: Bool? = nil, facts: L13OrderFacts? = nil,
+                paymentLabel: String? = nil) {
         self.id = id; self.title = title; self.mode = mode; self.modeTone = modeTone; self.when = when
         self.address = address; self.status = status; self.price = price; self.qty = qty; self.points = points
         self.pointYuan = pointYuan; self.number = number; self.ticket = ticket; self.org = org; self.team = team
         self.free = free; self.reason = reason; self.transactionID = transactionID; self.canRefund = canRefund
-        self.facts = facts
+        self.facts = facts; self.paymentLabel = paymentLabel
     }
 
     var gross: Double { price * Double(qty) }

@@ -259,6 +259,155 @@ final class L10TeamsLive: L10TeamsData {
             return .rejected(message: nil)
         }
     }
+
+    // MARK: team-create
+    // `ProfileOrderSourceDetailSections` → `SessionTeamCreateView`: an owned registration with `teamOpen`,
+    // `teamCreateCoordinator(registrationID:)`, `loadCreation`, then `prepare(.create)` + `confirm`.
+
+    /// One create coordinator per registration, kept for its create (the coordinator checks the same context).
+    private var createCoordinator: (registrationID: Int, coordinator: TeamCoordinator)?
+
+    func teamRegistrations() async -> CheinLoad<[L10TeamRegistrationData]> {
+        guard let session else { return .failed(message: "team.unconfigured") }
+        guard session.account != nil else { return .failed(message: "team.signIn") }
+        do {
+            var rows: [ProfileOrder] = []
+            var page = 1
+            while page <= 30 {
+                let next = try await session.ownedOrderReader.profileOrderHistory(pageNum: page)
+                rows.append(contentsOf: next.rows)
+                if !next.hasMore { break }
+                page += 1
+            }
+            let picked: [L10TeamRegistrationData] = rows.compactMap { row in
+                guard row.teamOpen, let activityID = row.ownerID, activityID > 0 else { return nil }
+                let start: String = NearbyTeamPresentation.startText(row.startDate) ?? ""
+                let ticket: String = row.ticketName ?? ""
+                let subtitle: String = [start, ticket].filter { !$0.isEmpty }.joined(separator: " · ")
+                return L10TeamRegistrationData(id: row.id, activityID: activityID, title: row.title ?? "",
+                                               subtitle: subtitle, started: row.teamStartedNow)
+            }
+            return picked.isEmpty ? .empty : .loaded(picked)
+        } catch {
+            return .failed(message: "team.network")
+        }
+    }
+
+    func teamCreation(_ registration: L10TeamRegistrationData) async -> L10TeamCreationLoad {
+        guard let session else { return .failed(message: nil) }
+        let coordinator: TeamCoordinator = session.teamCreateCoordinator(registrationID: registration.id)
+        createCoordinator = (registration.id, coordinator)
+        guard coordinator.authenticated else { return .signedOut }
+        await coordinator.loadCreation(ownerID: registration.activityID)
+        guard createCoordinator?.coordinator === coordinator else { return .failed(message: nil) }
+        if coordinator.messageKey == "team.signIn" { return .signedOut }
+        guard let context = coordinator.creation else {
+            return coordinator.readFailure == .network ? .failed(message: nil) : .ineligible
+        }
+        let sizes: [Int] = context.sizes.filter { L10TeamLimits.sizes.contains($0) }
+        return sizes.isEmpty ? .ineligible : .ready(sizes: sizes)
+    }
+
+    func createTeam(_ registration: L10TeamRegistrationData, size: Int, inviteOnly: Bool) async -> L10TeamCreateResult {
+        guard let session, let held = createCoordinator, held.registrationID == registration.id,
+              let context = held.coordinator.creation, context.sizes.contains(size) else { return .rejected(message: nil) }
+        let coordinator: TeamCoordinator = held.coordinator
+        guard coordinator.authenticated else { return .signedOut }
+        coordinator.prepare(.create(context: context, size: size, inviteOnly: inviteOnly || registration.started))
+        guard let review = coordinator.review, case .create = review.action else {
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            if coordinator.pending != nil { return .unknown }
+            return .rejected(message: nil)
+        }
+        guard coordinator.canSubmit else {
+            coordinator.cancelReview()
+            return .notSent
+        }
+        await coordinator.confirm(review)
+        switch coordinator.writeState {
+        case .acknowledged:
+            guard let teamID = coordinator.completedTeamID, teamID > 0 else { return .unknown }
+            let reader: TeamCoordinator = session.makeTeamCoordinator()
+            await reader.loadDetail(.id(teamID), requireMembership: true)
+            let code: String? = reader.detail?.team.inviteCode.flatMap { $0.isEmpty ? nil : $0 }
+            return .created(teamID: teamID, inviteCode: code)
+        case .unknown:
+            return .unknown
+        case .rejected:
+            let message: String? = coordinator.rejectionMessage
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+        case .notSent, .simulated:
+            return .notSent
+        case .idle, .checking, .submitting, .blocked:
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            return .rejected(message: nil)
+        }
+    }
+
+    // MARK: team-detail
+    // `TeamHomeView`: /api/team/info for the viewer's own team, then `prepare(.leave)` + `confirm` (/api/team/quit).
+
+    /// The coordinator that read the shown team; leave goes through it (it checks the same detail).
+    private var detailCoordinator: (teamID: Int, coordinator: TeamCoordinator)?
+
+    func team(id: Int) async -> CheinLoad<L10TeamDetailData> {
+        guard let session, id > 0 else { return .failed(message: "team.unconfigured") }
+        guard session.account != nil else { return .failed(message: "team.signIn") }
+        let coordinator: TeamCoordinator = session.makeTeamCoordinator()
+        detailCoordinator = (id, coordinator)
+        guard coordinator.configured else { return .failed(message: "team.unconfigured") }
+        await coordinator.loadDetail(.id(id), requireMembership: true)
+        guard detailCoordinator?.coordinator === coordinator else { return .failed(message: "team.stale") }
+        if coordinator.messageKey == "team.signIn" { return .failed(message: "team.signIn") }
+        guard let detail = coordinator.detail, detail.team.id == id else {
+            return coordinator.readFailure == .network ? .failed(message: "team.network") : .empty
+        }
+        let members: [L10TeamMemberData] = detail.members.filter(\.identified).map {
+            L10TeamMemberData(id: $0.id, name: $0.name, captain: $0.isCaptain)
+        }
+        let joined: Int? = detail.team.joinedCount ?? (detail.members.isEmpty ? nil : detail.members.count)
+        return .loaded(L10TeamDetailData(
+            id: detail.team.id,
+            title: detail.team.title,
+            joinedCount: joined,
+            maxMembers: detail.team.maxMembers,
+            inviteCode: detail.joined == true ? detail.team.inviteCode.flatMap { $0.isEmpty ? nil : $0 } : nil,
+            members: members,
+            leader: detail.leader == true,
+            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail)
+        ))
+    }
+
+    func leaveTeam(id: Int) async -> L10TeamWriteResult {
+        guard let held = detailCoordinator, held.teamID == id else { return .rejected(message: nil) }
+        let coordinator: TeamCoordinator = held.coordinator
+        guard coordinator.authenticated else { return .signedOut }
+        coordinator.prepare(.leave(teamID: id))
+        guard let review = coordinator.review else {
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            if coordinator.pending != nil { return .unknown }
+            return .rejected(message: nil)
+        }
+        guard coordinator.canSubmit else {
+            coordinator.cancelReview()
+            return .notSent
+        }
+        await coordinator.confirm(review)
+        switch coordinator.writeState {
+        case .acknowledged:
+            return .done
+        case .unknown:
+            return .unknown
+        case .rejected:
+            let message: String? = coordinator.rejectionMessage
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+        case .notSent, .simulated:
+            return .notSent
+        case .idle, .checking, .submitting, .blocked:
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            return .rejected(message: nil)
+        }
+    }
 }
 
 @MainActor

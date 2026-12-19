@@ -324,7 +324,7 @@ struct TeamCreateView: View {
         case .size:
             L10PickSheet(
                 title: CheinCopy(zh: "叫上队友", en: "Invite teammates"),
-                rows: (2...6).map { count in
+                rows: L10TeamLimits.sizes.map { count in
                     L10Pick(id: count, title: sizeCopy(count))
                 },
                 selected: size,

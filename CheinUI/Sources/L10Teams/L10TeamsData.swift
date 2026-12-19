@@ -1,10 +1,10 @@
 import Foundation
 import CheinRoute
 
-// Live data for 我的队伍 (`my-teams`) and 加入队伍 (`team-join`).
+// Live data for 我的队伍 (`my-teams`), 加入队伍 (`team-join`), 发起组队 (`team-create`) and 队伍详情 (`team-detail`).
 //
 // The app registers `L10TeamsData` (App/CheinDataL10TeamsLive.swift) built from the same Core readers the
-// old screens used (`TeamCoordinator` for /api/team/my, /api/team/info and the join command;
+// old screens used (`TeamCoordinator` for /api/team/my, /api/team/info, create, quit and the join command;
 // `NearbyTeamCoordinator` for /api/team/my-applications, /api/team/nearby, apply and withdraw).
 // When nothing is registered (previews, CheinHost, tests) the pages keep their prototype sample data.
 
@@ -166,6 +166,88 @@ public enum L10TeamWriteResult: Sendable, Equatable {
     case signedOut
 }
 
+/// One of the viewer's activity registrations a team can be started for (`ProfileOrder.teamOpen`).
+public struct L10TeamRegistrationData: Sendable, Equatable, Identifiable {
+    /// The registration (order) id; the create re-reads it before sending.
+    public let id: Int
+    public let activityID: Int
+    public let title: String
+    /// Start time and ticket line. Empty when the server sent nothing.
+    public let subtitle: String
+    /// The session has started: only an invite-only team can be created.
+    public let started: Bool
+
+    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool) {
+        self.id = id
+        self.activityID = activityID
+        self.title = title
+        self.subtitle = subtitle
+        self.started = started
+    }
+}
+
+public enum L10TeamCreationLoad: Sendable, Equatable {
+    /// Team sizes the server allows for this activity (never above `L10TeamLimits.maxMembers`).
+    case ready(sizes: [Int])
+    /// The registration cannot start a team (not registered, team mode off, or it changed).
+    case ineligible
+    case signedOut
+    case failed(message: String?)
+}
+
+public enum L10TeamCreateResult: Sendable, Equatable {
+    /// `inviteCode` is nil when the follow-up team read did not return one.
+    case created(teamID: Int, inviteCode: String?)
+    case rejected(message: String?)
+    case notSent
+    case unknown
+    case signedOut
+}
+
+public struct L10TeamMemberData: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let name: String
+    public let captain: Bool
+
+    public init(id: Int, name: String, captain: Bool) {
+        self.id = id
+        self.name = name
+        self.captain = captain
+    }
+}
+
+/// /api/team/info for one of the viewer's teams.
+public struct L10TeamDetailData: Sendable, Equatable {
+    public let id: Int
+    public let title: String
+    public let joinedCount: Int?
+    public let maxMembers: Int?
+    /// Shown to members only; nil when the server sent none.
+    public let inviteCode: String?
+    public let members: [L10TeamMemberData]
+    public let leader: Bool
+    /// The viewer may leave now (a member of a recruiting or full team).
+    public let canLeave: Bool
+
+    public init(id: Int, title: String, joinedCount: Int?, maxMembers: Int?, inviteCode: String?,
+                members: [L10TeamMemberData], leader: Bool, canLeave: Bool) {
+        self.id = id
+        self.title = title
+        self.joinedCount = joinedCount
+        self.maxMembers = maxMembers
+        self.inviteCode = inviteCode
+        self.members = members
+        self.leader = leader
+        self.canLeave = canLeave
+    }
+}
+
+public enum L10TeamLimits {
+    /// The backend's team size cap (`TeamCreationContext.sizes`: 2…4).
+    public static let maxMembers = 4
+    public static let sizes: [Int] = Array(2...maxMembers)
+}
+
 public enum L10TeamsDataMessage {
     /// `nearbyTeams()` fails with this message when there is no roam area to search around.
     public static let locationNeeded = "l10.location-needed"
@@ -182,4 +264,12 @@ public protocol L10TeamsData: AnyObject {
     func withdrawApplication(teamID: Int) async -> L10TeamWriteResult
     func lookUpInvite(code: String) async -> L10InviteLookupResult
     func joinTeam(teamID: Int, code: String) async -> L10TeamJoinResult
+    /// The viewer's registrations that can start a team. `.empty` when there are none.
+    func teamRegistrations() async -> CheinLoad<[L10TeamRegistrationData]>
+    func teamCreation(_ registration: L10TeamRegistrationData) async -> L10TeamCreationLoad
+    /// /api/team/create for `registration`, through the same review and journal as the old screen.
+    func createTeam(_ registration: L10TeamRegistrationData, size: Int, inviteOnly: Bool) async -> L10TeamCreateResult
+    func team(id: Int) async -> CheinLoad<L10TeamDetailData>
+    /// /api/team/quit.
+    func leaveTeam(id: Int) async -> L10TeamWriteResult
 }
