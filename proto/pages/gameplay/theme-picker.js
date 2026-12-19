@@ -56,7 +56,7 @@
       const d = draft;
       const okBanner = state === 'success' ? `<div class="banner" style="margin:0 16px 12px;background:rgba(48,209,88,.14);color:#5BE584">${I('check', 16)}已保存 · 下次进入这条线就用这套外观</div>` : state === 'error' ? `<div class="banner err" style="margin:0 16px 12px">${I('warn', 16)}没保存上，网络开小差了 <button class="link" style="margin-left:auto" data-state="submitting">重试</button></div>` : '';
       return `${okBanner}<div class="pad"><div class="gameplay-preview" id="gameplay-ed-prev">${preview(d)}</div></div>
-        <div class="group-title">外观</div><div class="pad">${ui.seg(GP.LOOKS.map((l) => l[1]), GP.LOOKS.findIndex((l) => l[0] === d.fam)).replace('class="seg"', 'class="seg" data-ed="fam"')}</div>
+        <div class="group-title">外观</div><div class="pad">${ui.seg(GP.LOOKS.map((l) => l[1]), GP.LOOKS.findIndex((l) => l[0] === d.fam)).replace('role="tablist"', 'role="tablist" data-ed="fam"')}</div>
         <div class="group-title" id="gameplay-ed-palh">${GP.PAL_HEAD[d.fam]}</div><div class="pad row" style="gap:14px;flex-wrap:wrap" id="gameplay-ed-pals">${palRow(d)}</div><div class="group-foot">圣诞配色只给「星尘」外观，用于圣诞寻树主题。</div>
         <div class="group-title">字体</div><div class="chips" data-ed="font">${GP.FONTS.map((f) => `<button class="${f[0] === d.font ? 'sel' : ''}" data-v="${f[0]}" style="font-family:${f[2]}">${f[1]}</button>`).join('')}</div>
         <div class="group-title">背景</div><div class="chips" data-ed="bg">${GP.BGS.map((b) => `<button class="${b[0] === d.bg ? 'sel' : ''}" data-v="${b[0]}">${b[1]}</button>`).join('')}</div>

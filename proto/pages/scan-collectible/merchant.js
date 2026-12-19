@@ -143,13 +143,13 @@
   function intro(noLidar) {
     return `<div class="scf">${head('招牌收藏品')}<div class="scf-intro">
       <div class="card"><div class="im"><span class="sc-glow">${sticker('kettle', 150, { cls: 'sc-sway' })}</span></div><div class="tx">
-        <h2>把招牌做成收藏品</h2><p class="p">把店里最有故事的一件东西扫成 3D。玩家到店，用 AR 在店里找到它、收下它，收进自己的城市收藏。</p></div></div>
+        <h2>把招牌做成收藏品</h2><p class="p">扫一件店里的东西，玩家到店用 AR 收下</p></div></div>
       <ul class="scf-pts">
         <li><span class="ic">${I('pin', 16)}</span><span>只在你店里能收下，玩家得真的走进来</span></li>
         <li><span class="ic">${I('lock', 16)}</span><span>不能买卖、不能转让，也不靠抽奖</span></li>
         <li><span class="ic">${I('check', 16)}</span><span>审核通过后上线，商家首页能看到每周被找到几次</span></li>
       </ul>
-      ${noLidar ? `<div class="sc-banner warn">${I('warn', 18)}<div><b>这台 iPhone 不能直接扫物体</b><span>物体扫描需要带激光雷达（LiDAR）的 Pro 机型。可以先用 Polycam、KIRI Engine 扫好，再导入</span></div></div>` : ''}
+      ${noLidar ? `<div class="sc-banner warn">${I('warn', 18)}<div><b>这台 iPhone 不能直接扫物体</b><span>需要带激光雷达的 Pro 机型 · 也可以导入模型</span></div></div>` : ''}
       <p class="scf-help">想先了解规则？<button${at({ sheet: 'scm-rules' })}>收藏品怎么运作</button></p>
     </div>
     <div class="sc-dock">${noLidar ? `<button class="btn primary"${at({ sc: 'import' })}>导入已有模型</button>` : `<button class="btn primary"${at({ state: 'ready' })}>开始扫描</button><button class="btn line"${at({ sc: 'import' })}>导入已有模型</button>`}</div></div>`;
@@ -179,7 +179,7 @@
   function processing(err) {
     if (err) return `<div class="sc-cam dark"><div class="sc-top">${close}<span></span><span></span></div>
       <div class="sc-card"><div class="k" style="color:#FF3B30">第 3 步</div><h3>没能生成模型</h3>
-        <p>照片里的光线太暗，有一半看不清边缘。开灯后重新扫一次，或者导入在别的 App 里扫好的模型。</p>
+        <p>光线太暗 · 开灯后重扫，或导入模型</p>
         <div class="row2"><button class="btn line"${at({ sc: 'import' })}>导入已有模型</button><button class="btn primary"${at({ state: 'ready' })}>重新扫描</button></div></div></div>`;
     return `<div class="sc-cam stage"><div class="sc-top">${close}<span></span><span></span></div>
       <div class="sc-coach"><span class="sc-spin" aria-label="正在生成"></span><span>正在 iPhone 上生成模型</span><span class="sc-prog"><b></b></span><span style="font-weight:400;font-size:14px;color:rgba(255,255,255,.7)">大约 2 分钟。可以离开这一页，好了会通知你</span></div></div>`;

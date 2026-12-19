@@ -86,7 +86,7 @@
     if (state === 'not-here') return `<div class="sc-cam shop dim">${top('ar')}
       ${errCard('还差一步', '要到店里才能收下', `<span>它只在店里出现。你现在离那儿 1.2 公里，可以先看看它。</span><br><b style="color:#000">${esc(it.shop)}</b>`, `<button class="btn line"${at({ push: 'sc-item', params: { id: it.id } })}>先看看它</button><button class="btn primary"${at({ asheet: SC.mapsSheet(it.shop) })}>导航过去</button>`)}</div>`;
     if (state === 'ended') return `<div class="sc-cam shop dim">${top('ar')}
-      ${errCard('限时', '这一期已经结束', '「走马灯」只在 12月1日 到 12月15日 出现，现在收不到了。下一期开始时会提醒关注了豫园灯铺的人。', `<button class="btn line"${at({ push: 'sc-collection' })}>看看我的收藏</button><button class="btn primary"${at({ toggle: '已关注', toast: '已关注豫园灯铺' })}>关注这家店</button>`)}</div>`;
+      ${errCard('限时', '这一期已经结束', '「走马灯」12月1日–15日限定 · 下一期会提醒你', `<button class="btn line"${at({ push: 'sc-collection' })}>看看我的收藏</button><button class="btn primary"${at({ toggle: '已关注', toast: '已关注豫园灯铺' })}>关注这家店</button>`)}</div>`;
     const already = state === 'already';
     return `<div class="sc-cam shop">${top('ar')}${placedObj(it)}
       <div class="sc-bot">${already

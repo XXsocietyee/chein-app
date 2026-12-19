@@ -96,7 +96,7 @@
     nav: ({ state }) => ({ title: state === 'list' || state === 'denied' ? '体感小游戏' : (KITS.find((k) => k[0] === state) || ['', '完成'])[1] }),
     render: ({ state }) => {
       if (state !== 'denied' && state !== 'done' && state !== 'list' && !KITS.find((k) => k[0] === state)) state = 'list';
-      if (state === 'denied') return `<div style="padding-top:60px">${ui.empty({ icon: 'lock', title: '动作与健身权限未开启', detail: '指南针、摇一摇和数步数要读手机的传感器。可以去设置里打开，也可以先用手动操作玩', action: { label: '改用手动操作', on: { state: 'list' } } })}</div>`;
+      if (state === 'denied') return `<div style="padding-top:60px">${ui.empty({ icon: 'lock', title: '动作与健身权限未开启', detail: '需要运动与方向权限 · 也可以手动玩', action: { label: '改用手动操作', on: { state: 'list' } } })}</div>`;
       if (state === 'list') return `<div class="pad gap12"><p class="op-p">用手机解题：方向、晃动、声音、步数</p><div class="sk-kits">${KITS.map(([k, t, d]) => `<button class="${KS.done.has(k) ? 'done' : ''}" data-state="${k}">${t}<small>${d}</small></button>`).join('')}</div></div>`;
       if (state === 'done') return `<div class="pad gap12" style="text-align:center;padding-top:60px"><div style="font-size:64px" aria-hidden="true">✓</div><div class="op-h">这一关过了</div><p class="op-p">线索已放进本局线索。</p><div class="op-bar"><button class="btn primary" data-state="list">再玩一个</button><button class="btn secondary" data-push="play-session" data-pstate="story">回到故事</button></div></div>`;
       const kit = KITS.find((k) => k[0] === state);
