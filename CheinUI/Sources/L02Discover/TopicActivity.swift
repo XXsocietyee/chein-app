@@ -567,7 +567,13 @@ struct L02ActivityList: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// The publisher list, invites and host console have no live read, so a live list links to neither.
+    @ViewBuilder
     private func manageLinks(both: Bool) -> some View {
+        if L02Live.data == nil { sampleManageLinks(both: both) }
+    }
+
+    private func sampleManageLinks(both: Bool) -> some View {
         HStack(spacing: CheinRadius.s) {
             Button(CheinCopy(zh: "我发布的", en: "Mine").text(lang)) { session.open("official-mine") }
                 .font(.chein(.footnote, weight: .semibold))

@@ -200,12 +200,19 @@ struct L02Square: View {
     private func reset(_ next: String) {
         mode = next
         liked = false
-        likeCount = L02SQData.likes(params["id"])
         saved = false
         followed = false
         commentsFailed = next == "comments-error"
-        comments = (next == "comments-empty" || next == "comments-error") ? [] : L02SQData.seed
-        commentCount = next == "comments-empty" ? 0 : L02SQData.commentTotal(params["id"])
+        if L02SocialLive.data != nil {
+            // The live read fills these; until then nothing from the sample post shows.
+            likeCount = 0
+            comments = []
+            commentCount = 0
+        } else {
+            likeCount = L02SQData.likes(params["id"])
+            comments = (next == "comments-empty" || next == "comments-error") ? [] : L02SQData.seed
+            commentCount = next == "comments-empty" ? 0 : L02SQData.commentTotal(params["id"])
+        }
         draft = ""
         sending = next == "submitting"
         edited = nil

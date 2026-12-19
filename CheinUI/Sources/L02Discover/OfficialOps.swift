@@ -71,6 +71,14 @@ struct L02OfficialInbox: View {
     }
 
     var body: some View {
+        if L02Live.data != nil {
+            L02OpsPage(title: l02ops("官方活动邀约", "Official event invites", lang), onBack: { session.pop() }) { CheinUnavailable() }
+        } else {
+            sample
+        }
+    }
+
+    private var sample: some View {
         L02OpsPage(title: l02ops("官方活动邀约", "Official event invites", lang), onBack: { session.pop() }) {
             content
                 .padding(.horizontal, CheinSpace.side)
@@ -313,6 +321,14 @@ struct L02OfficialMine: View {
     @State private var statsOn = false
 
     var body: some View {
+        if L02Live.data != nil {
+            L02OpsPage(title: l02ops("我发布的", "Mine", lang), onBack: { session.pop() }) { CheinUnavailable() }
+        } else {
+            sample
+        }
+    }
+
+    private var sample: some View {
         L02OpsPage(title: l02ops("我发布的", "Mine", lang), onBack: { session.pop() }) {
             content
                 .padding(.horizontal, CheinSpace.side)
@@ -498,6 +514,14 @@ struct L02OfficialOrganizer: View {
     }
 
     var body: some View {
+        if L02Live.data != nil {
+            L02OpsPage(title: l02ops("主办控制台", "Host console", lang), onBack: { session.pop() }) { CheinUnavailable() }
+        } else {
+            sample
+        }
+    }
+
+    private var sample: some View {
         L02OpsPage(title: l02ops("主办控制台", "Host console", lang), onBack: { session.pop() }) {
             Group {
                 if shell { shellBody } else { console }
