@@ -60,4 +60,26 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
         XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/pay/create", method: "GET", body: nil))
         XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/creativesquare/list", method: "GET", body: nil))
     }
+
+    /// QA-078: the exact request from the TEST log, `GET /prod-api/api/v1/community/feeds/LATEST`, against the shipped base.
+    func testTheShippedFeedRequestShapeIsAdmittedOnTheTestHost() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let feed = try XCTUnwrap(URL(string: "https://www.chengyinhub.com/prod-api/api/v1/community/feeds/LATEST?limit=20"))
+        XCTAssertEqual(base.appendingPathComponent("api/v1/community/feeds/LATEST").path, "/prod-api/api/v1/community/feeds/LATEST")
+        var request = URLRequest(url: feed)
+        request.httpMethod = "GET"
+        request.setValue("synthetic-token", forHTTPHeaderField: "Authorization")
+        TestHostOnlyRouteAdmission.testHostActive = false
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base))
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertTrue(TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base))
+        var other = request
+        other.url = URL(string: "https://evil.example/prod-api/api/v1/community/feeds/LATEST?limit=20")
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(other, baseURL: base))
+        other.url = URL(string: "https://www.chengyinhub.com/api/v1/community/feeds/LATEST")
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(other, baseURL: base))
+        var write = request
+        write.httpMethod = "POST"
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(write, baseURL: base))
+    }
 }

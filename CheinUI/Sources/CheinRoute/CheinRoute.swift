@@ -92,6 +92,7 @@ public enum CheinSessionPage {
         case "follow-list": "follow-list"
         case "follow-list-followers": "follow-list-followers"
         case "user-profile-self": "user-profile-self"
+        case "my-posts": "my-posts"
         case "journey-xmas": "subpackageJourney/pages/xmas/index"
         case "play-circle": "pages/play/circle/index"
         case "poi-challenge": "pages/play/poi-challenge/index"

@@ -120,6 +120,63 @@ import Core
         }
     }
 
+    // MARK: QA-078 community feed on the TEST host
+
+    private func shippedChinaComposition(wire: Wire) throws -> AppCompositionRoot {
+        let suite = "qa-078-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let base = ReviewedMarketLaunch.chinaProductionBaseURL
+        let build = RegionalLaunchConfiguration.BuildMetadata(market: "CN", baseURL: base,
+            bundleIdentifier: "com.questify.ios", realm: "qa-078-" + UUID().uuidString.lowercased())
+        let deployment = try ReviewedAppDeployment(market: .china, baseURL: base, approvedBaseURLs: [.china: [base]],
+            verifiedCapabilities: [.domesticChinaPhone], bundleIdentifier: "com.questify.ios", realm: build.realm!,
+            reads: [], productionGatesEnabled: true, playerWritesEnabled: true)
+        return RegionalLaunchConfiguration.makeComposition(reviewed: deployment, build: build,
+            storage: .init(defaults: defaults, tokenStore: { _ in Vault() }), makeTransport: { wire })
+    }
+
+    private func feedRequest(token: String?) throws -> URLRequest {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: "https://www.chengyinhub.com/prod-api/api/v1/community/feeds/LATEST?limit=20")))
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { request.setValue(token, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    /// The TEST log line `composition refused or failed GET /prod-api/api/v1/community/feeds/LATEST: notConfigured`.
+    func testTheTestHostSendsTheExactFeedRequestForAGuestAPlayerAndAMerchant() async throws {
+        defer { TestHostOnlyRouteAdmission.testHostActive = false }
+        TestHostOnlyRouteAdmission.testHostActive = true
+        let wire = Wire()
+        let transport = try shippedChinaComposition(wire: wire).transport()
+        transport.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil, viewerRevision: 1) }
+        _ = try await transport.send(try feedRequest(token: nil))
+        for role in ["player", "merchant"] {
+            transport.current = { .init(epoch: 1, accountID: 7, role: role, token: Self.token, viewerRevision: 1) }
+            _ = try await transport.send(try feedRequest(token: Self.token))
+        }
+        XCTAssertEqual(wire.requests.map { $0.url?.path }, Array(repeating: "/prod-api/api/v1/community/feeds/LATEST", count: 3))
+        transport.current = { .init(epoch: 1, accountID: 7, role: "player", token: Self.token, viewerRevision: 1) }
+        do {
+            _ = try await transport.send(try feedRequest(token: "someone-else"))
+            XCTFail("a foreign token must not ride the TEST admission")
+        } catch {}
+        XCTAssertEqual(wire.requests.count, 3)
+    }
+
+    func testWithoutTheTestHostTheGuestFeedStaysClosed() async throws {
+        TestHostOnlyRouteAdmission.testHostActive = false
+        let wire = Wire()
+        let transport = try shippedChinaComposition(wire: wire).transport()
+        transport.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil, viewerRevision: 1) }
+        do {
+            _ = try await transport.send(try feedRequest(token: nil))
+            XCTFail("production keeps the guest feed behind its own gates")
+        } catch {}
+        XCTAssertTrue(wire.requests.isEmpty)
+    }
+
     // MARK: F-16 merchant workbench reads
 
     private func merchantRequest(_ path: String, events: Bool = false) throws -> URLRequest {

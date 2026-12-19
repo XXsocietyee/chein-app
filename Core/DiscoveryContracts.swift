@@ -68,6 +68,16 @@ public struct DiscoveryPlayTemplate: Decodable, Equatable, Identifiable {
         let value = discoveryNonempty(players)
         return value == "--" ? nil : value
     }
+    /// QA-081: `players` arrives as "1-4", "1-4人" or "4 人"; this is the count without its unit, so a label adds one.
+    public var playersRange: String? {
+        guard var text = playersText else { return nil }
+        for unit in ["人数", "人", "players", "player"] where text.hasSuffix(unit) {
+            text = String(text.dropLast(unit.count))
+            break
+        }
+        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
     /// Unknown pack values have no label, rather than being misrepresented as a known type.
     public var pack: DiscoveryPackType? { DiscoveryPackType(rawValue: packType) }
     public var verification: DiscoveryVerification? { validationMethod.map(DiscoveryVerification.init(code:)) }

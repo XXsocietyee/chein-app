@@ -373,7 +373,7 @@ struct L01MeLive: View {
             title: CheinCopy(zh: "我的帖文", en: "My posts"),
             detail: CheinCopy(zh: "发布过的帖文在个人主页里", en: "Your published posts are on your public profile"),
             actionTitle: CheinCopy(zh: "查看", en: "View")
-        ) { session.open("user-profile-self") }
+        ) { session.open("my-posts") }
         .padding(.top, CheinSpace.side)
     }
 

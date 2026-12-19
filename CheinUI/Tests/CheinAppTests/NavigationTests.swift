@@ -173,6 +173,7 @@ import CheinRoute
         "follow-list": "follow-list",
         "follow-list-followers": "follow-list-followers",
         "user-profile-self": "user-profile-self",
+        "my-posts": "my-posts",
         "journey-xmas": "subpackageJourney/pages/xmas/index",
         "play-circle": "pages/play/circle/index",
         "poi-challenge": "pages/play/poi-challenge/index",

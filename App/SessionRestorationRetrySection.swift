@@ -49,9 +49,39 @@ enum SessionRestorationRetryPolicy {
             if case .status = storage { return true }
             return false
         }
-        if let api = error as? APIError, case .httpStatus(let status) = api {
-            return status == 408 || status == 429 || (500...599).contains(status)
+        // QA-082: any other server answer (e.g. 409 machine_cooldown) is a connection problem, not a sign-out.
+        // Only 401 ends the saved session; 403 and 426 (upgrade required) stay final without clearing it.
+        if let api = error as? APIError {
+            switch api {
+            case .httpStatus(let status), .businessCode(let status): return ![401, 403, 426].contains(status)
+            default: return false
+            }
         }
         return false
+    }
+}
+
+/// QA-082: a saved sign-in that could not be restored for a non-auth reason keeps the credential and says so on every
+/// tab, with a retry, instead of quietly looking signed out.
+struct SessionRestorationRetryAlert: ViewModifier {
+    @ObservedObject var session: AppSession
+    @State private var presented = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: session.canRetrySessionRestoration) { _, retryable in presented = retryable }
+            .alert(Text("auth.restore.connectionTitle", tableName: "SessionRestorationRetry"), isPresented: $presented) {
+                Button {
+                    guard let attempt = session.prepareSessionRestorationRetry() else { return }
+                    Task { await session.retrySessionRestoration(attempt) }
+                } label: {
+                    Text("auth.restore.connectionRetry", tableName: "SessionRestorationRetry")
+                }
+                Button(role: .cancel) {} label: {
+                    Text("auth.restore.later", tableName: "SessionRestorationRetry")
+                }
+            } message: {
+                Text("auth.restore.connectionMessage", tableName: "SessionRestorationRetry")
+            }
     }
 }

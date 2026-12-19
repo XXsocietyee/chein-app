@@ -417,6 +417,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
                 UserDefaults.standard.set((lang == .en ? AppLanguage.english : AppLanguage.simplifiedChinese).rawValue, forKey: AppLanguage.storageKey)
             }
             .modifier(NativeSessionServices(session: session))
+            .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
@@ -493,6 +494,21 @@ extension MPParityRoute {
                     initialKind: path == "follow-list-followers" ? .followers : .following),
                     squareReader: session.squareReader, actions: session.socialActionCoordinator)
                     .id(session.contentDetailRevision)
+            }
+        case "my-posts":
+            if let account = session.account, account.id > 0 {
+                if let capabilities = session.socialRoamCapabilities(), let service = capabilities.squareMine {
+                    SquareMineListView(list: .posts, service: service, token: capabilities.token,
+                                       detailReader: session.squareReader, detailActions: session.socialActionCoordinator)
+                } else {
+                    List {
+                        ProfileAuthorPostsSection(memberID: account.id, accountReader: session.socialAccountReader,
+                                                  squareReader: session.squareReader, actions: session.socialActionCoordinator)
+                    }
+                    .navigationTitle(Text(verbatim: lang == .zh ? "我的帖文" : "My posts"))
+                }
+            } else {
+                NativeLoginHost(session: session)
             }
         case "user-profile-self":
             if let id = session.account?.id, id > 0 {

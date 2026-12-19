@@ -2609,6 +2609,16 @@ extension KeychainTokenStore: AppTokenStorage {}
         }
         guard let deployment, let api = deployment.regional.apiConfiguration,
               let url = request.url, url.fragment == nil else { throw APIError.notConfigured }
+        // OD #15 / QA-078: TEST-host community reads skip the scoped production gates; the viewer's own token still has to match.
+        if deployment.regional.market == .china, TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: api.baseURL) {
+            guard let captured = current() else { throw CancellationError() }
+            let sent = request.value(forHTTPHeaderField: "Authorization")
+            guard sent == nil || sent.map({ Data($0.utf8) }) == captured.token.map({ Data($0.utf8) }) else { throw CancellationError() }
+            try Task.checkCancellation()
+            let result = try await underlying.send(request)
+            guard current() == captured else { throw CancellationError() }
+            return result
+        }
         let merchantGamePlayer = MerchantGamePlayerReadRoute(request: request, baseURL: api.baseURL)
         let merchantOverview = MerchantOverviewScope.accepts(request, baseURL: api.baseURL)
         guard !merchantOverviewOnly || merchantOverview else { throw APIError.notConfigured }
@@ -3616,9 +3626,6 @@ extension KeychainTokenStore: AppTokenStorage {}
                   let grant = playerWriteGrant(context),
                   ReviewedProductionFormMutationRoute.acceptsPlayerWrite(request, baseURL: api.baseURL, token: captured.token, context: context, grant: grant) {
             guard captured.isSignedInContentViewer else { throw APIError.notConfigured }
-        } else if TestHostOnlyRouteAdmission.admitsCommunityRead(relative: ReviewedProductionFormMutationRoute.relativePath(url, baseURL: api.baseURL),
-                                                                 method: request.httpMethod, body: request.httpBody) {
-            guard deployment.regional.market == .china else { throw APIError.notConfigured }
         } else {
             guard request.httpMethod == "POST", deployment.reads.contains(.homeAndSearch),
                   captured.isPublicTemplateViewer,

@@ -171,8 +171,8 @@ final class L01FrameLive: L01FrameData {
             metaZh.append("\(minutes) 分钟")
             metaEn.append("\(minutes) min")
         }
-        if let players = item.playersText {
-            metaZh.append(players + " 人")
+        if let players = item.playersRange {
+            metaZh.append(players + "人")
             metaEn.append(players + " players")
         }
         let categoryIDs: [String] = item.categoryId.map { [String($0)] } ?? []

@@ -8,6 +8,16 @@ final class DiscoveryPlayTemplatePresentationTests: XCTestCase {
     private func decode(_ json: String) throws -> DiscoveryPlayTemplate {
         try JSONDecoder().decode(DiscoveryPlayTemplate.self, from: Data(json.utf8))
     }
+    /// QA-081: template rows read "1-4人 人" because the server value already carries its unit.
+    func testPlayersRangeDropsTheServerUnitSoTheLabelAddsItOnce() throws {
+        XCTAssertEqual(try decode(#"{"id":7,"players":"1-4人"}"#).playersRange, "1-4")
+        XCTAssertEqual(try decode(#"{"id":7,"players":"4 人"}"#).playersRange, "4")
+        XCTAssertEqual(try decode(#"{"id":7,"players":"2-6"}"#).playersRange, "2-6")
+        XCTAssertEqual(try decode(#"{"id":7,"players":"2-6 players"}"#).playersRange, "2-6")
+        XCTAssertNil(try decode(#"{"id":7,"players":"人"}"#).playersRange)
+        XCTAssertNil(try decode(#"{"id":7,"players":"--"}"#).playersRange)
+        XCTAssertEqual(try decode(#"{"id":7,"players":"1-4人"}"#).playersText, "1-4人")
+    }
     func testPublisherStoryAndKnownUseCountStayIndependent() throws {
         let value = DiscoveryPlayTemplatePresentation(try decode(#"{"id":7,"publisher":"  Example author  ","storyText":"  Narrative  ","useNum":12}"#))
         XCTAssertEqual(value.publisher, "Example author")
