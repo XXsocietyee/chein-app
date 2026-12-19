@@ -267,12 +267,13 @@ final class K60ClubGapContractTests: XCTestCase {
         try await assertPostContract("api/club/group-code/save", keys: ["activityId"])
     }
 
+    // routes-remap-1219: apply-to-join goes to the served POST /api/club/join (ApiClubController.join, Club body).
     func testJoinRequestsApplyContract() async throws {
-        try await assertPostContract("api/club/join-requests/apply", keys: ["id", "joinMessage"])
+        try await assertPostContract("api/club/join", keys: ["id", "joinMessage"])
     }
 
     func testApplyBodyCarriesClubIDAndJoinMessageValues() async throws {
-        let (request, _) = try await send("api/club/join-requests/apply")
+        let (request, _) = try await send("api/club/join")
         let body = try XCTUnwrap(request.httpBody)
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(object["id"] as? Int, 1)

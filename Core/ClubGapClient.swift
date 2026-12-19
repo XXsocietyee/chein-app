@@ -53,7 +53,8 @@ public enum ClubGapPaths {
     public static let eventsSave = "api/club/events/save"
     public static let groupCode = "api/club/group-code"
     public static let groupCodeSave = "api/club/group-code/save"
-    public static let apply = "api/club/join-requests/apply"
+    /// routes-remap-1219: apply-to-join is `POST /api/club/join` `{id, joinMessage}` (ApiClubController.join).
+    public static let apply = "api/club/join"
     public static let lead = "api/club/lead"
     public static let notices = "api/club/notices"
     public static let noticesSend = "api/club/notices/send"

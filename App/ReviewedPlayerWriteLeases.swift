@@ -1860,7 +1860,7 @@ enum ClubGapProductionLease {
         "api/club/events/save",
         "api/club/group-code",
         "api/club/group-code/save",
-        "api/club/join-requests/apply",
+        "api/club/join",
         "api/club/lead",
         "api/club/notices",
         "api/club/notices/send",

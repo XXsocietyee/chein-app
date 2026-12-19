@@ -630,7 +630,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/events/save",
         "/api/club/group-code",
         "/api/club/group-code/save",
-        "/api/club/join-requests/apply",
+        "/api/club/join", // routes-remap-1219: apply-to-join (was /api/club/join-requests/apply)
         "/api/club/lead",
         "/api/club/notices",
         "/api/club/notices/send",
@@ -1108,7 +1108,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/activity/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/activity/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/activity/join": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/admission/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/admission/receipt": .newBackendOnly, // routes-remap-1219: served on chengyin master 9e7fa9e7 (ApiClubController); not on production 014fc0d8 until the next deploy
         "/api/club/badge/create": .liveInProduction,
         "/api/club/badge/grant": .liveInProduction,
         "/api/club/badge/list": .liveInProduction,
@@ -1166,7 +1166,6 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/join-request/approve": .liveInProduction,
         "/api/club/join-request/reject": .liveInProduction,
         "/api/club/join-requests": .liveInProduction,
-        "/api/club/join-requests/apply": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/lead/": .liveInProduction,
         "/api/club/lead/edit-ops": .liveInProduction,
         "/api/club/lead/team-progress": .liveInProduction,
@@ -1197,10 +1196,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/recruit/overview": .liveInProduction,
         "/api/club/remove-member": .liveInProduction,
         "/api/club/roles/assign": .liveInProduction,
-        "/api/club/roles/assign-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/roles/assign-receipt": .newBackendOnly, // routes-remap-1219: served on chengyin master 9e7fa9e7 (ApiClubRoleController); not on production 014fc0d8 until the next deploy
         "/api/club/roles/list": .liveInProduction,
         "/api/club/roles/revoke": .liveInProduction,
-        "/api/club/roles/revoke-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/roles/revoke-receipt": .newBackendOnly, // routes-remap-1219: served on chengyin master 9e7fa9e7 (ApiClubRoleController); not on production 014fc0d8 until the next deploy
         "/api/club/set-member-role": .liveInProduction,
         "/api/club/settings/notify-level": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/settlement/summary": .liveInProduction,

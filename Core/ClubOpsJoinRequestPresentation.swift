@@ -21,7 +21,7 @@ public enum ClubOpsJoinReviewReason {
 }
 
 /// Page-ready binding for the existing join-request review contract.
-/// Does not add a route. `api/club/join-requests/apply` stays hidden.
+/// Does not add a route. The apply form stays off this page; apply is `api/club/join` (routes-remap-1219).
 /// A missing review capability, a viewer who cannot govern, a player-first entry,
 /// or a server denial stays hidden. Unknown counts are an em dash, never 0.
 public enum ClubJoinRequestsPageReady {
@@ -30,7 +30,7 @@ public enum ClubJoinRequestsPageReady {
         ClubManagementAction.approve.path,
         ClubManagementAction.reject.path,
     ]
-    public static let hiddenApplyRoute = "api/club/join-requests/apply"
+    public static let hiddenApplyRoute = "api/club/join"
     public static let revealsApplyRoute = false
     public static let unknownCountText = "\u{2014}"
 
