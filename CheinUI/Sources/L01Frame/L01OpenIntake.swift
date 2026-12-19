@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import SwiftUI
 
@@ -14,6 +15,9 @@ struct L01OpenIntake: ViewModifier {
             opened = request.id
             session.closeSheets()
             session.open(request.page, params: request.params)
+            if let channel = request.entryChannel {
+                CheinShareFunnel.report(.detailVisible(page: request.page, id: request.params["id"].flatMap { Int($0) }, entryChannel: channel))
+            }
         }
     }
 }

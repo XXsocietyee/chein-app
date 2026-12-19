@@ -12,7 +12,9 @@ public struct LaunchFeatureFlags: Equatable {
                                    "shopNpcChat", "shopNpcVoice", "shopNpcVoiceAvailable", "merchantNpcChat", "communityPostRead", "communityPostWrite",
                                    "externalGames",
                                    // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
-                                   "userInvoice", "freeExploreBundle", "merchantDeskProducts"]
+                                   "userInvoice", "freeExploreBundle", "merchantDeskProducts",
+                                   // Share links (ShareLinkRuntime): the lane switch, the pages each link kind needs, B06 attribution.
+                                   "shareLinks", "clubRsvp", "recapStories", "passportSets", "platformMetrics"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }

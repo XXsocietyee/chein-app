@@ -7,11 +7,14 @@ public struct CheinOpenRequest: Equatable, Sendable {
     public let id: UUID
     public let page: String
     public let params: [String: String]
+    /// Where the request came from (`share_link`), for the share funnel; nil for every other link.
+    public let entryChannel: String?
 
-    public init(page: String, params: [String: String] = [:]) {
+    public init(page: String, params: [String: String] = [:], entryChannel: String? = nil) {
         self.id = UUID()
         self.page = page
         self.params = params
+        self.entryChannel = entryChannel
     }
 }
 

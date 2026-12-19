@@ -25,6 +25,8 @@ import SwiftUI
 struct DebugOpenURLLaunchArgument: ViewModifier {
     let session: AppSession
     var then: @MainActor () -> Void = {}
+    /// Replaces `receiveNativeURL` + `then` (the share-link intake routes short links first).
+    var receive: (@MainActor (URL) -> Void)?
     func body(content: Content) -> some View {
         #if DEBUG
         content.task {
@@ -34,6 +36,7 @@ struct DebugOpenURLLaunchArgument: ViewModifier {
             for _ in 0..<60 where !session.restorationFinished { try? await Task.sleep(nanoseconds: 100_000_000) }
             let delay = arguments.firstIndex(of: "--debug-open-url-delay").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 0.8
             try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
+            if let receive { receive(url); return }
             session.receiveNativeURL(url)
             then()
         }

@@ -733,6 +733,10 @@ final class L19Session: ObservableObject {
             case .active:
                 livePlayGated = false
                 show("normal")
+                switch scope {
+                case .topic(let id): CheinShareFunnel.report(.runStarted(topicID: id, activityID: read.activityID))
+                case .activity(let id): CheinShareFunnel.report(.runStarted(topicID: nil, activityID: id))
+                }
             case .completed:
                 show("success")
             case .registrationRequired:
