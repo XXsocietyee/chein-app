@@ -241,14 +241,14 @@ final class CollectibleContractTests: XCTestCase {
             catch { return error as? FeatureAPIError }
         }
         let off = failure(#"{"code":404,"msg":"功能未开放","errorCode":"COLLECTIBLE_DISABLED"}"#)
-        XCTAssertEqual(off?.kind, .featureOff); XCTAssertEqual(off.map(CollectibleFailure.init), .disabled)
+        XCTAssertEqual(off?.kind, .featureOff); XCTAssertEqual(off.map { CollectibleFailure($0) }, CollectibleFailure?.some(.disabled))
         let ended = failure(#"{"code":409,"msg":"已结束","errorCode":"COLLECTIBLE_NOT_AVAILABLE","data":{"availability":"ENDED"}}"#)
-        XCTAssertEqual(ended.map(CollectibleFailure.init), .notAvailable)
+        XCTAssertEqual(ended.map { CollectibleFailure($0) }, .notAvailable)
         XCTAssertEqual(ended.flatMap(CollectibleFailure.availability), .ended)
-        XCTAssertEqual(failure(#"{"code":403,"msg":"不在店里","errorCode":"COLLECTIBLE_NOT_AT_SHOP"}"#).map(CollectibleFailure.init), .notAtShop)
-        XCTAssertEqual(failure(#"{"code":422,"msg":"定位不准","errorCode":"COLLECTIBLE_LOCATION_UNKNOWN"}"#).map(CollectibleFailure.init), .locationUnknown)
-        XCTAssertEqual(failure(#"{"code":409,"msg":"版本冲突","errorCode":"COLLECTIBLE_VERSION_CONFLICT"}"#).map(CollectibleFailure.init), .versionConflict)
-        XCTAssertEqual(failure(#"{"code":403,"msg":"无商家权限"}"#).map(CollectibleFailure.init), .merchantDenied)
+        XCTAssertEqual(failure(#"{"code":403,"msg":"不在店里","errorCode":"COLLECTIBLE_NOT_AT_SHOP"}"#).map { CollectibleFailure($0) }, .notAtShop)
+        XCTAssertEqual(failure(#"{"code":422,"msg":"定位不准","errorCode":"COLLECTIBLE_LOCATION_UNKNOWN"}"#).map { CollectibleFailure($0) }, .locationUnknown)
+        XCTAssertEqual(failure(#"{"code":409,"msg":"版本冲突","errorCode":"COLLECTIBLE_VERSION_CONFLICT"}"#).map { CollectibleFailure($0) }, .versionConflict)
+        XCTAssertEqual(failure(#"{"code":403,"msg":"无商家权限"}"#).map { CollectibleFailure($0) }, .merchantDenied)
         for reason in CollectibleFailure.allCases { XCTAssertTrue(reason.labelKey.hasPrefix("collectible.error.")) }
     }
 }
