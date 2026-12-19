@@ -34,7 +34,7 @@
 
   const nodeCard = (s, i) => {
     const done = S.done[s.id];
-    return `<div class="gameplay-nx${done ? ' done' : ''}" ${done ? `data-toast="${esc(s.name + ' · ' + (S.results[s.id] || '已完成'))}"` : `data-gp="open-stop" data-id="${s.id}"`} role="button" tabindex="0"><div class="m">${GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: GP.routePins.slice(Math.max(0, s.num - 2), s.num + 1).map((p, k) => Object.assign({ label: s.num - 1 + k }, p)), done: 0, streets: false, cls: '' })}<span class="gameplay-pill" style="position:absolute;left:6px;bottom:6px;height:22px;font-size:12px" data-gp="map-popup">${I('map', 12)}地图</span></div><div class="b"><span class="gameplay-k">${done ? `第 ${s.num} 站 · 已完成` : `下一站 · 第 ${s.num} 站 · 步行约 ${3 + (s.num % 4)} 分钟`}</span><b>${esc(s.name)}</b>${done ? `<span class="gameplay-sub">✓ ${esc(S.results[s.id] || '已完成')}</span>` : `<span class="gameplay-sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(s.addr)}</span><div class="go"><span class="gameplay-pill white" style="height:30px">到了，开始</span><button class="link" style="background:none;border:0;color:inherit;cursor:pointer" data-gp="tn-open" data-tn="story" data-id="${s.id}">开始导航</button><button class="link" style="background:none;border:0;color:inherit;opacity:.7;cursor:pointer" data-gp="how-to" data-id="${s.id}">怎么走</button></div>`}</div></div>`;
+    return `<div class="gameplay-nx${done ? ' done' : ''}" ${done ? `data-gp="station" data-id="${s.id}"` : `data-gp="open-stop" data-id="${s.id}"`} role="button" tabindex="0"><div class="m">${GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: GP.routePins.slice(Math.max(0, s.num - 2), s.num + 1).map((p, k) => Object.assign({ label: s.num - 1 + k }, p)), done: 0, streets: false, cls: '' })}<span class="gameplay-pill" style="position:absolute;left:6px;bottom:6px;height:22px;font-size:12px" data-gp="map-popup">${I('map', 12)}地图</span></div><div class="b"><span class="gameplay-k">${done ? `第 ${s.num} 站 · 已完成` : `下一站 · 第 ${s.num} 站 · 步行约 ${3 + (s.num % 4)} 分钟`}</span><b>${esc(s.name)}</b>${done ? `<span class="gameplay-sub">✓ ${esc(S.results[s.id] || '已完成')}</span>` : `<span class="gameplay-sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(s.addr)}</span><div class="go"><span class="gameplay-pill white" style="height:30px">到了，开始</span><button class="link" style="background:none;border:0;color:inherit;cursor:pointer" data-gp="tn-open" data-tn="story" data-id="${s.id}">开始导航</button><button class="link" style="background:none;border:0;color:inherit;opacity:.7;cursor:pointer" data-gp="how-to" data-id="${s.id}">怎么走</button></div>`}</div></div>`;
   };
 
   /* story stream for chapter ci */
@@ -129,27 +129,40 @@
     refs: { normal: 'B12-play-classic', free: 'B13-play-free' },
     nav: false,
     sheets: {
-      tools: (ctx) => `<h4>${esc(th().name)}</h4>${GP.teamBcRow ? GP.teamBcRow(ctx) : ''}${ui.group([
-        { icon: 'person', title: '同路的人', sub: '正在走这条线的人 · 打个招呼', on: { sheet: 'peers' } },
-        { icon: 'clock', title: S.run ? '暂停这一局' : '继续这一局', sub: S.run ? '计时停下，进度保留' : '计时从暂停处接着走', on: { dialog: { title: S.run ? '暂停这一局？' : '继续这一局？', ok: S.run ? '暂停' : '继续', then: { toast: S.run ? '已暂停 · 计时停下' : '已继续' } } } },
-        { icon: 'route', title: '切换章节', sub: `第${GP.cn(S.ci + 1)}章 · 共 ${playable().length} 章`, on: { sheet: 'chapters' } },
-        { icon: 'book', title: '旅程手记', sub: '照片、留言和路过的站', on: { state: 'journal' } },
-        { icon: 'ticket', title: '我的权益 · 入场码', sub: '这条线附带的优惠和入场凭证', on: { sheet: 'qr' } },
-      ])}<div style="height:12px"></div>${ui.group([
-        { icon: 'people', title: '人物表', sub: '这条线上的人', on: { sheet: 'cast' } },
-        { icon: 'gp-bulb', title: '提示', sub: S.cur && !S.done[S.cur] ? th().nodes[S.cur].name : '没有进行中的站', on: { sheet: 'hints' } },
-        { icon: 'search', title: '本局线索', sub: '你已经知道的', on: { sheet: 'clues' } },
-        { icon: 'gift', title: '各站奖励', sub: '背包与任务', on: { sheet: 'bag' } },
-        { icon: 'star', title: '本局用时 · 当前得分', sub: `0:42 · ${S.points} 分`, on: { push: 'orient-score' } },
-        { icon: 'qr', title: '扫码到达', sub: '到站后扫现场的码', on: { gp: 'scan-arrive' } },
-      ])}<div style="height:12px"></div>${ui.group([
-        { icon: 'pin', title: '自动记录足迹', sub: '走过的路线画进手记', toggle: true },
-        { icon: 'bell', title: '到点提醒', sub: '快到下一站时轻震一下', toggle: true },
-        { icon: 'gp-music', title: '背景音乐', sub: '这条线自己的音乐和环境声', toggle: true },
-        { icon: 'bubble', title: '旁白', sub: '把故事读给你听', toggle: false },
-        { icon: 'sparkle', title: '动态效果', sub: '正常播放', toggle: true },
-        { icon: 'gp-palette', title: '外观与配色', sub: GP.famLabel(GP.look.fam) + ' · ' + GP.palLabel(GP.look.fam, GP.look.pal), on: { push: 'theme-editor' } },
-      ])}<div style="height:24px"></div>`,
+      /* 12-19 v4 align (owner-1219c): rows follow the mini-program tools sheet (pages/play/index.wxml) — 联系主办 / 联系商家
+         first (only dial, number not on screen), 同路的人 → 同行者榜, 暂停这一局 tap = pause, hold 3 s = end, 队伍位置 n/m;
+         free explore keeps 我的权益 · 入场码 / 旅程手记 / 自动记录足迹 / 到点提醒. Helpers in zzz-1219c-play-menu.js (GP.pm). */
+      tools: (ctx) => {
+        const pm = GP.pm; const free = !!(pm && pm.isFree(ctx));
+        const grp = (cells) => `<div class="group">${cells.filter(Boolean).map((c) => (typeof c === 'string' ? c : ui.cell(c))).join('')}</div>`;
+        const L = pm ? pm.L : (zh) => zh;
+        const head = `<h4>${esc(free ? L('自由探索 · 游玩工具', 'Free explore · tools') : th().name)}</h4>${!free && GP.teamBcRow ? GP.teamBcRow(ctx) : ''}${pm ? pm.contactGroup(ctx) : ''}`;
+        const ticket = { icon: 'ticket', title: free ? L('入场码', 'Entry code') : L('我的权益 · 入场码', 'My perks · entry code'), sub: L('这条线附带的优惠和入场凭证', 'Perks and entry passes that come with this route'), on: { sheet: 'qr' } };
+        const journal = { icon: 'book', title: L('旅程手记', 'Journey notes'), sub: L('照片、留言和路过的站', 'Photos, notes and the stops you passed'), on: { push: 'journey-report' } };
+        const trail = { icon: 'pin', title: L('自动记录足迹', 'Record my trail'), sub: L('走过的路线画进手记', 'Draws the route you walked into your notes'), toggle: true };
+        const remind = { icon: 'bell', title: L('到点提醒', 'Arrival alert'), sub: L('快到下一站时轻震一下', 'A light buzz when you are near the next stop'), toggle: true };
+        if (free) return `${head}${grp([ticket, journal, trail, remind])}<div style="height:24px"></div>`;
+        return `${head}${grp([
+          { icon: 'person', title: L('同路的人', 'People on this route'), sub: L('正在走这条线的人 · 打个招呼', 'People walking this route now · say hi'), value: L('第 2 名', 'No. 2'), on: { sheet: 'board' } },
+          pm ? pm.holdRow() : '',
+          pm ? pm.teamRow() : '',
+          { icon: 'route', title: L('切换章节', 'Switch chapter'), sub: L(`第${GP.cn(S.ci + 1)}章 · 共 ${playable().length} 章`, `Chapter ${S.ci + 1} · ${playable().length} in all`), on: { sheet: 'chapters' } },
+          journal, ticket,
+        ])}<div style="height:12px"></div>${ui.group([
+          { icon: 'people', title: L('人物表', 'Cast'), sub: L('这条线上的人', 'The people on this route'), on: { sheet: 'cast' } },
+          { icon: 'gp-bulb', title: L('提示', 'Hints'), sub: S.cur && !S.done[S.cur] ? th().nodes[S.cur].name : L('没有进行中的站', 'No stop in progress'), on: { sheet: 'hints' } },
+          { icon: 'search', title: L('本局线索', 'Clues so far'), sub: L('你已经知道的', 'What you already know'), on: { sheet: 'clues' } },
+          { icon: 'gift', title: L('各站奖励', 'Stop rewards'), sub: L('背包与任务', 'Bag and tasks'), on: { sheet: 'bag' } },
+          { icon: 'star', title: L('本局用时 · 当前得分', 'Time · score'), sub: `0:42 · ${S.points} ${L('分', 'pts')}`, on: { push: 'orient-score' } },
+          { icon: 'qr', title: L('扫码到达', 'Scan to arrive'), sub: L('到站后扫现场的码', 'Scan the code at the stop when you get there'), on: { gp: 'scan-arrive' } },
+        ])}<div style="height:12px"></div>${ui.group([
+          trail, remind,
+          { icon: 'gp-music', title: L('背景音乐', 'Music'), sub: L('这条线自己的音乐和环境声', 'This route’s own music and ambience'), toggle: true },
+          { icon: 'bubble', title: L('旁白', 'Narration'), sub: L('把故事读给你听', 'Reads the story to you'), toggle: false },
+          { icon: 'sparkle', title: L('动态效果', 'Motion'), sub: L('正常播放', 'On'), toggle: true },
+          { icon: 'gp-palette', title: L('外观与配色', 'Look and colours'), sub: GP.famLabel(GP.look.fam) + ' · ' + GP.palLabel(GP.look.fam, GP.look.pal), on: { push: 'theme-editor' } },
+        ])}<div style="height:24px"></div>`;
+      },
       bag: () => { const cap = 9; const it = S.items; return `<h4>背包</h4><div class="pad"><div class="row" style="justify-content:space-around;margin-bottom:12px">${GP.stat('♥ 5', '生命值')}${GP.stat('✦ ' + (10 + it.length), '体力')}${GP.stat('★ 3', '幸运')}</div><p class="gameplay-sub">每走完一站，会发一件这一站的东西。 · 已用 ${it.length} / ${cap} 格</p>${ui.seg(['物品', '线索', '任务'], 0, 'bag')}<div style="height:12px"></div>${ui.pane('bag', 0, it.length ? `<div class="gameplay-bag">${it.map((x, i) => `<div data-asheet='${esc(JSON.stringify({ title: x, items: [{ t: '使用', toast: '用掉了 ' + x.split(' ')[1] + ' · 体力 +1' }, { t: '收着', toast: '收好了' }, { t: '丢弃', destructive: true, dialog: { title: '丢掉 ' + x.split(' ')[1] + '？', danger: true, ok: '丢弃', then: { toast: '已丢弃' } } }] }))}' role="button" aria-label="${esc(x)}">${x.split(' ')[0]}</div>`).join('')}${'<div class="empty"></div>'.repeat(Math.max(0, cap - it.length))}</div>` : `<div class="gameplay-bag">${'<div class="empty"></div>'.repeat(6)}</div><div style="text-align:center;margin:16px 0"><b>背包还是空的</b><p class="gameplay-sub">一次答对的站会送你一件东西：吃的能回体力，护身符涨幸运。</p></div>`)}${ui.pane('bag', 1, `<div class="gameplay-card" style="margin-bottom:8px">墙上的三张启事 · 同一只猫</div><div class="gameplay-card">周伯的扇面 · 和右边那张一个笔路</div>`)}${ui.pane('bag', 2, `<div class="gameplay-kv"><span>找到白袜团长</span><b>进行中</b></div><div class="gameplay-kv"><span>拍下三张启事</span><b>${doneCount() ? '已完成' : '未完成'}</b></div>`)}<div style="height:24px"></div></div>`; },
       stop: () => {
         const s = Object.assign({ id: S.cur }, th().nodes[S.cur]);
