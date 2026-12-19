@@ -2125,8 +2125,7 @@ struct TemplateEditorScreen: View {
     }
 
     private func askCard(_ box: L18Ask<EditorAsk>) -> some View {
-        ZStack {
-            CheinColor.ground.opacity(0.72).ignoresSafeArea()
+        Group {
             L18DialogCard(title: box.title, message: box.message, confirm: box.confirm, cancel: box.cancel, danger: box.danger, onConfirm: {
                 switch box.action {
                 case .discard:
@@ -2148,7 +2147,6 @@ struct TemplateEditorScreen: View {
                 }
                 ask = nil
             }, onCancel: { ask = nil })
-            .l18Pop()
         }
     }
 
