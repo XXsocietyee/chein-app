@@ -561,13 +561,16 @@ struct L17Host<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text(L17Copy("调整高度", "Adjust height").text(lang)))
             let body = L17OwnedSheets(item: item, session: $session)
+            let menu = isMenu(item)
             if compact {
                 ViewThatFits(in: .vertical) {
                     body.fixedSize(horizontal: false, vertical: true)
                     ScrollView { body }
+                        .l17NoEdgeBlur(menu)
                 }
             } else {
                 ScrollView { body }
+                    .l17NoEdgeBlur(menu)
                     .frame(maxHeight: max(containerHeight - CheinSpace.sectionTop, CheinSpace.rowHeight))
             }
         }
@@ -703,6 +706,18 @@ struct L17Host<Content: View>: View {
     }
 
     @Environment(\.cheinLang) private var lang
+}
+
+extension View {
+    /// ⋯ menus are short action lists on the sheet surface: iOS 26's scroll-edge blur would band their last rows.
+    @ViewBuilder
+    func l17NoEdgeBlur(_ hidden: Bool) -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectHidden(hidden, for: .all)
+        } else {
+            self
+        }
+    }
 }
 
 private struct L17SheetHeightKey: PreferenceKey {
