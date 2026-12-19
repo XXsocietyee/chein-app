@@ -236,7 +236,7 @@
       const m = empty ? Object.assign({}, data.me, { level: 'Lv.1 新手探索者', streak: 0, following: 0, fans: 0 }) : data.me;
       const nSeal = empty ? 0 : SET.filter((s) => s[2]).length;
       const head = `<div class="a1-me-h"><div class="av" data-push="profile-edit" aria-label="编辑资料"><img src="${esc(m.avatar)}" alt="头像">${nSeal ? A1.seal('探', { z: 30, rot: -8 }) : ''}</div><h1>${esc(m.name)}</h1><p>${esc(m.level)} · ${esc(m.city)}</p></div>
-        ${A1.stats([{ v: m.following, l: '关注', on: { push: 'follow-list' } }, { v: m.fans, l: '粉丝', on: { push: 'follow-list', params: { tab: 1 } } }, { v: m.streak, u: '天', l: '连续探索', on: { push: 'growth' } }, { v: nSeal, u: '枚', l: '印章', on: { push: 'stamp-set' } }], { cols: 4 })}
+        ${A1.stats([{ v: m.following, l: '关注', on: { push: 'follow-list' } }, { v: m.fans, l: '粉丝', on: { push: 'follow-list', params: { tab: 1 } } }, { v: m.streak, u: P.lang() === 'en' ? 'd' : '天', l: '连续探索', on: { push: 'growth' } }, { v: nSeal, u: P.lang() === 'en' ? '' : '枚', l: '印章', on: { push: 'stamp-set' } }], { cols: 4 })}
         <div style="height:20px"></div>
         <div class="a1-me-strip"${at({ push: 'stamp-set' })}><div class="ss">${SET.slice(0, 8).map((s, i) => A1.seal(s[0], { z: 24, rot: s[2] && !empty ? ROT[i] : 0, off: !s[2] || empty })).join('')}</div><div class="tx">冬季 · 老城<small>${nSeal} / 12</small></div>${I('chev', 13).replace('<svg', '<svg style="color:var(--ink3)"')}</div>
         <div class="a1-homebar" style="margin-top:16px">${A1.cta('票夹', { push: 'ticket-wallet' }, { icon: 'ticket' })}</div>
