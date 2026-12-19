@@ -665,7 +665,7 @@ final class L19Session: ObservableObject {
     }
 
     func copyShareLink() {
-        let link = "https://chein.app/share"
+        guard let link = CheinShareLink.link("share") else { return }
         #if canImport(UIKit)
         UIPasteboard.general.string = link
         #elseif canImport(AppKit)

@@ -496,8 +496,10 @@ struct FriendProfileView: View {
             Button { session.toast("已收藏，可在 我的 → 收藏 查看", "Saved; find it in Profile → Saved") } label: {
                 Label(CheinCopy(zh: "收藏", en: "Save").text(lang), systemImage: "star")
             }
-            Button { session.copyLink() } label: {
-                Label(CheinCopy(zh: "复制链接", en: "Copy link").text(lang), systemImage: "link")
+            if CheinShareLink.isAvailable {
+                Button { session.copyLink() } label: {
+                    Label(CheinCopy(zh: "复制链接", en: "Copy link").text(lang), systemImage: "link")
+                }
             }
             Button { session.go(CheinLink.to("post-detail"), context: ["post": post.id]) } label: {
                 Label(CheinCopy(zh: "预览", en: "Preview").text(lang), systemImage: "eye")

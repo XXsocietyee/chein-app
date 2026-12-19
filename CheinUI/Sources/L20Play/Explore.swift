@@ -1406,7 +1406,7 @@ struct LanePosterSheet: View {
                     CheinChip(L20Copy.s(name).text(lang), isOn: session.posterStyle == index) { session.posterStyle = index }
                 }
             }
-            PButton("保存到相册", kind: .secondary, haptic: .light) { session.report("已保存到相册", haptic: .success) }
+            PButton("保存到相册", kind: .secondary, haptic: .light) { L20ShareSave.card(session, lang: lang) }
             PButton("分享到…", kind: .secondary) { laneOpen(session, laneNav, .share) }
             PButton("发到帖文", kind: .primary) {
                 laneClose(session, laneNav)
@@ -1417,55 +1417,10 @@ struct LanePosterSheet: View {
 }
 
 struct LaneShareSheet: View {
-    @Environment(\.cheinLang) private var lang
-    @EnvironmentObject private var session: L20Session
-    private let items: [(String, String, String)] = [
-        ("bubble.left", "微信好友", "已发送给微信好友"),
-        ("sparkles", "朋友圈", "已分享到朋友圈"),
-        ("link", "复制链接", "已复制链接"),
-        ("photo", "生成海报", "海报已生成，长按可保存"),
-        ("square.and.arrow.down", "保存图片", "已保存到相册")
-    ]
-
     @ViewBuilder var body: some View {
         LaneSheetCard(title: "分享") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    ForEach(items, id: \.1) { icon, label, result in
-                        LaneShareChoice(icon: icon, label: label, result: result)
-                    }
-                }
-            }
+            L20ShareActions()
         }
-    }
-}
-
-private struct LaneShareChoice: View {
-    @Environment(\.cheinLang) private var lang
-    @EnvironmentObject private var session: L20Session
-    let icon: String
-    let label: String
-    let result: String
-    @State private var taps = 0
-
-    @ViewBuilder var body: some View {
-        Button {
-            taps += 1
-            session.report(result, haptic: .success)
-        } label: {
-            VStack(spacing: CheinSpace.cardGap) {
-                Image(systemName: icon)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Circle())
-                Txt(label, style: .caption, role: .secondary, align: .center)
-                    .frame(minWidth: CheinHit.minimum)
-            }
-        }
-        .buttonStyle(LanePressStyle())
-        .cheinHaptic(.light, trigger: taps)
-        .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
     }
 }
 

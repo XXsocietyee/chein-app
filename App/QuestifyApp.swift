@@ -1,4 +1,5 @@
 import CheinApp
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -393,6 +394,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
     @Environment(\.scenePhase) private var phase
     @State private var visibility = ProfileSavedMediaVisibility()
     @State private var avatar: NativeSessionAvatar?
+    @State private var open: CheinOpenRequest?
 
     init(session: AppSession, language: String) {
         self.session = session
@@ -406,11 +408,13 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
                      account: session.account.map {
                          CheinCurrentAccount(id: $0.id, nickname: $0.nickname, avatarData: avatar?.data(for: scope, session: session))
                      },
+                     open: open,
                      destination: { path in
                          AnyView(NativeSessionDestination(session: session, path: path).id(path == "scan-entry" ? nil : session.sessionRevision))
                      },
                      login: { AnyView(NativeLoginHost(session: session)) })
             .modifier(NativeSessionServices(session: session))
+            .modifier(NativeSessionLinkIntake(session: session, open: $open))
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
             .onChange(of: phase) { _, next in

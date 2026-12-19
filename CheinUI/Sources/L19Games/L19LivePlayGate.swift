@@ -38,14 +38,7 @@ struct L19LivePlayGate: View {
                     Task { await model.loadLivePlay() }
                 }, secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
             case "success", "ended":
-                L19Mask(
-                    message: summary(ended: model.state == "ended"),
-                    primary: L19Copy.myHistory.text(lang),
-                    primaryAction: { model.go("participation-list") },
-                    secondary: L19Copy.back.text(lang),
-                    secondaryAction: { model.back() },
-                    back: { model.back() }
-                )
+                L19FinishRecordView(ended: model.state == "ended", summary: summary(ended: model.state == "ended"))
             default:
                 L19Mask(message: L19Copy.routeSettingUp.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
             }

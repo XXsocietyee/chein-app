@@ -548,10 +548,10 @@ struct PostDetailView: View {
         stageMenu(item.name, items: [
             L06MenuItem("分享", "Share") { stageShare() },
             L06MenuItem("收藏", "Save") { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") },
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            session.copyLinkItem,
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("举报", "Report", destructive: true) { session.report(target: item.id == postID ? postTarget : nil) }
-        ])
+        ].compactMap { $0 })
     }
 
     private func replyMenu(_ reply: ThreadReply) {
@@ -1258,10 +1258,10 @@ struct PostDetailView: View {
 
     private func navMore() {
         stageMenu(nil, items: [
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            session.copyLinkItem,
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
-        ])
+        ].compactMap { $0 })
     }
 
     private func postMore() {
@@ -1282,11 +1282,11 @@ struct PostDetailView: View {
         }
         stageMenu(nil, items: [
             L06MenuItem("保存", "Save") { session.toast("已保存", "Saved") },
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            session.copyLinkItem,
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("屏蔽", "Block") { blockAuthor() },
             L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
-        ])
+        ].compactMap { $0 })
     }
 
     private func viewerMore() {
