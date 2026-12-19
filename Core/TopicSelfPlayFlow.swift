@@ -14,6 +14,9 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     public private(set) var pending: TopicSelfPlayPending?
     public private(set) var result: PaymentProviderReturnFlow?
     public private(set) var messageKey: String?
+    /// The server's refusal of the last create, shown as an alert; nil once dismissed.
+    public private(set) var serverMessage: String?
+    public func dismissServerMessage() { serverMessage = nil; onChange?() }
     public private(set) var paymentExplanation: String?
     /// CLB-detail-11: the topic share card that opened this page. Used only when it names this topic.
     public var ticketAttribution: TopicClubShareLink?
@@ -66,7 +69,7 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
               phone.trimmingCharacters(in: .whitespacesAndNewlines) == value.intent.phone else { return }
         guard operationGate.acquire() else { messageKey = "contextSelfPlay.busy"; onChange?(); return }
         defer { operationGate.release() }
-        generation += 1; let stamp = generation; review = nil; phase = .creating; messageKey = nil; onChange?()
+        generation += 1; let stamp = generation; review = nil; phase = .creating; messageKey = nil; serverMessage = nil; onChange?()
         do {
             let fresh = try await client.freshTopic(value.intent.topic)
             guard stamp == generation, current else { return }
@@ -106,6 +109,7 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
             guard stamp == generation, current else { return }; showReadback()
         } catch {
             guard stamp == generation, current else { return }
+            if case .refused(let message)? = error as? TopicSelfPlayFailure { serverMessage = message }
             phase = pending == nil ? .editing : .unknown
             messageKey = pending == nil ? "contextSelfPlay.notCreated" : "contextSelfPlay.unknown"
             if pending != nil { paymentExplanation = UnknownPaymentState.explanation(payment: nil, registration: nil) }

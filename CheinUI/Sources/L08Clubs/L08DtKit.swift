@@ -63,6 +63,7 @@ struct L08DtPushedPage: View {
         .simultaneousGesture(edge, including: childHandlesBack || systemPops ? .subviews : .all)
         .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
+        .environment(\.cheinSystemBack, sessionBacked)
     }
 
     @ViewBuilder private var page: some View {
@@ -95,6 +96,12 @@ struct L08DtPushedPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(CheinColor.ground)
+    }
+
+    @Environment(\.cheinSessionPage) private var hostPage
+    /// An App session page (e.g. the club group chat) sits under this stack's system bar, whose back pops it.
+    private var sessionBacked: Bool {
+        hostPage != nil && (push.page == "club-chat" || CheinSessionPage.pathUnlessNative(for: push.page) != nil)
     }
 
     private var edge: some Gesture {

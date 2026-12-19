@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CheinDesign
 import CheinRoute
 import L17Topics
 
@@ -275,6 +276,11 @@ extension L17TopicsLive {
     func l17SelfPlayPage(topicID: Int) -> AnyView? {
         guard let session, let detail = details[topicID], session.topicSelfPlayFlow(topic: detail) != nil else { return nil }
         return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
+    }
+
+    func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? {
+        guard session?.publishingSession?.role == "merchant" else { return nil }
+        return CheinCopy(zh: "商家不能报名俱乐部活动", en: "Merchant accounts can't sign up for club events")
     }
 
     // MARK: templates
