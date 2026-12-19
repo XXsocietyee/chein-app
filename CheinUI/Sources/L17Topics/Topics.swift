@@ -1886,6 +1886,16 @@ struct L17BuySheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var optionTaps = 0
 
+    /// Live: only what the topic read carries (chapter count, hours); the distance and pause rule are sample copy.
+    private func chips(_ topic: L17Topic) -> [CheinCopy] {
+        guard L17Live.isLive else { return [L17Copy("3 章", "3 chapters"), L17Copy("约 4 小时", "About 4 hours"), L17Copy("3.2 公里", "3.2 km"), L17Copy("中途可暂停", "Pause anytime")] }
+        var out: [CheinCopy] = []
+        let count = L17Data.chapters.count
+        if count > 0 { out.append(L17Copy("\(count) 章", "\(count) chapters")) }
+        if topic.hours > 0 { out.append(L17Copy("约 \(topic.hours) 小时", "About \(topic.hours) hours")) }
+        return out
+    }
+
     var body: some View {
         let unit = cart.unit
         let people = cart.people
@@ -2108,16 +2118,6 @@ struct L17SessionSheet: View {
     }
 
     private var live: Bool { L17Live.isLive }
-
-    /// Live: only what the topic read carries (chapter count, hours); the distance and pause rule are sample copy.
-    private func chips(_ topic: L17Topic) -> [CheinCopy] {
-        guard live else { return [L17Copy("3 章", "3 chapters"), L17Copy("约 4 小时", "About 4 hours"), L17Copy("3.2 公里", "3.2 km"), L17Copy("中途可暂停", "Pause anytime")] }
-        var out: [CheinCopy] = []
-        let count = L17Data.chapters.count
-        if count > 0 { out.append(L17Copy("\(count) 章", "\(count) chapters")) }
-        if topic.hours > 0 { out.append(L17Copy("约 \(topic.hours) 小时", "About \(topic.hours) hours")) }
-        return out
-    }
 
     private func label(_ title: CheinCopy) -> some View {
         L17Text(title, style: .footnote, color: CheinColor.textTertiary)
