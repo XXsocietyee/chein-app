@@ -368,7 +368,6 @@ struct DiscordSetupSheet: View {
                         Spacer(minLength: CheinRadius.s)
                         setupRing
                     }
-                    .discordSheetHandle()
                     if finished {
                         DiscordSheetFinish(title: CheinCopy(zh: "进入服务器", en: "Enter server"), symbol: "chevron.right")
                     } else {
