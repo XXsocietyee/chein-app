@@ -177,7 +177,7 @@ final class L18CreatorStudioLive: L18CreatorStudioData {
             trackDraftId: draft.trackDraftID,
             stops: draft.stops.map { stop in
                 MiniTemplateStop(name: stop.name.trimmingCharacters(in: .whitespacesAndNewlines), lng: stop.point.lng, lat: stop.point.lat,
-                                 address: stop.address.isEmpty ? nil : stop.address, task: stop.task.map(task),
+                                 address: stop.address.isEmpty ? nil : stop.address, task: stop.task.map(Self.task),
                                  templateId: stop.templateID, nodeId: stop.nodeID)
             })
     }

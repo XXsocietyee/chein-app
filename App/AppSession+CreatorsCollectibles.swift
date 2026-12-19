@@ -51,7 +51,7 @@ enum CreatorsCollectiblesCopy {
         return CheinFieldIssue(field: issue.field, code: issue.code, message: issue.message.isEmpty ? fallback : issue.message)
     }
 
-    static func creator<Value>(_ error: Error) -> CheinFeatureResult<Value> {
+    static func creator<Value: Sendable>(_ error: Error) -> CheinFeatureResult<Value> {
         guard let failure = error as? FeatureAPIError else {
             return .failed(reason: MiniTemplateFailure.server.rawValue, message: text(MiniTemplateFailure.server.labelKey))
         }
@@ -67,7 +67,7 @@ enum CreatorsCollectiblesCopy {
         }
     }
 
-    static func collectible<Value>(_ error: Error) -> CheinFeatureResult<Value> {
+    static func collectible<Value: Sendable>(_ error: Error) -> CheinFeatureResult<Value> {
         guard let failure = error as? FeatureAPIError else {
             return .failed(reason: CollectibleFailure.server.rawValue, message: text(CollectibleFailure.server.labelKey))
         }
@@ -86,7 +86,7 @@ enum CreatorsCollectiblesCopy {
         }
     }
 
-    static func load<Value>(_ error: Error, collectible: Bool) -> CheinLoad<Value> {
+    static func load<Value: Sendable>(_ error: Error, collectible: Bool) -> CheinLoad<Value> {
         let result: CheinFeatureResult<Value> = collectible ? self.collectible(error) : creator(error)
         switch result {
         case .failed(_, let message): return .failed(message: message)

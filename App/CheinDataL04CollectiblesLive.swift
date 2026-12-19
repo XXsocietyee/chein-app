@@ -225,7 +225,7 @@ final class L18MerchantCollectiblesLive: L18MerchantCollectiblesData {
     static func draft(_ draft: L18MerchantCollectibleDraft) -> MerchantCollectibleDraft {
         let rarity = CollectibleRarity(rawValue: draft.rarity) ?? .common
         let window: CollectibleWindow? = rarity == .limited ? both(draft.windowStart, draft.windowEnd).map {
-            CollectibleWindow(startsAt: CreatorsCollectiblesCopy.iso($0, timeZone: draft.timeZone), endsAt: CreatorsCollectiblesCopy.iso($1, timeZone: draft.timeZone))
+            CollectibleWindow(startsAt: CreatorsCollectiblesCopy.iso($0.0, timeZone: draft.timeZone), endsAt: CreatorsCollectiblesCopy.iso($0.1, timeZone: draft.timeZone))
         } : nil
         let rule: CollectibleHiddenRule? = rarity == .hidden ? draft.hiddenRule.flatMap { rule in
             CollectibleHiddenRule.Kind(rawValue: rule.kind).map {
