@@ -492,12 +492,6 @@ struct ClubDetailPage: View {
                 } else {
                     Spacer(minLength: 0)
                 }
-                if role.manage && !terminal {
-                    L08IconButton(symbol: "gearshape", label: CheinCopy(zh: "打开设置", en: "Open Settings")) {
-                        sheet = .settings
-                    }
-                    .background(.ultraThinMaterial, in: Circle())
-                }
             }
             .padding(.horizontal, CheinSpace.side)
         }
@@ -633,7 +627,15 @@ struct ClubDetailPage: View {
                     sheet = .poster
                 }
                 .background(.ultraThinMaterial, in: Circle())
-                if role.joined && !role.owner {
+                // ⚙ scrolls with the hero next to ⋯ so the two never stack.
+                if role.manage && !terminal {
+                    L08IconButton(symbol: "gearshape", label: CheinCopy(zh: "打开设置", en: "Open Settings")) {
+                        sheet = .settings
+                    }
+                    .background(.ultraThinMaterial, in: Circle())
+                }
+                // Non-members get ⋯ too: reporting a club must not require joining.
+                if !role.owner && !terminal {
                     L08IconButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
                         sheet = .postMenu("club-more")
                     }
@@ -2680,6 +2682,12 @@ struct ClubDetailPage: View {
         busyKey = "quit"
         Task { @MainActor in
             let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .leave, message: "")
+            if case .unknown = result, case .loaded(let fresh) = await liveData.clubDetail(clubID: live.clubID) {
+                // The quit can land without a readable receipt; the club read says whether the viewer is still in.
+                busyKey = nil
+                if fresh.joined { sayWrite(result) } else { memberShift -= 1; leaveClub() }
+                return
+            }
             busyKey = nil
             if result == .done { memberShift -= 1; leaveClub() } else { sayWrite(result) }
         }
@@ -2700,25 +2708,25 @@ struct ClubDetailPage: View {
 
     /// zz-club3 ⋯ next to share: 进入频道 / 生成俱乐部海报 / 举报 / 退出俱乐部 (destructive).
     private var clubMoreSheet: some View {
-        L08DtMenuList(
-            title: club.name,
-            items: [
-                L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() },
-                L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { go("channel", params: ["from": "club", "sel": L08DtLane.channel(for: club.id)]) },
-                L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
-                    posterStyle = 0
-                    sheet = .poster
-                },
-                L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report")) {
-                    if let live {
-                        askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
-                    } else {
-                        go("report", params: ["kind": "club", "id": club.id])
-                    }
-                }
-            ],
-            close: { sheet = nil }
-        )
+        var items: [L08DtMenuItem] = []
+        if role.joined {
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) {
+                go("channel", params: ["from": "club", "sel": L08DtLane.channel(for: club.id)])
+            })
+        }
+        items.append(L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
+            posterStyle = 0
+            sheet = .poster
+        })
+        items.append(L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report")) {
+            if let live {
+                askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
+            } else {
+                go("report", params: ["kind": "club", "id": club.id])
+            }
+        })
+        return L08DtMenuList(title: club.name, items: items, close: { sheet = nil })
     }
 
     /// zz-fix: a club post's ⋯ holds its moderation actions (编辑 / 置顶 / 历史 / 删除 / 举报).
