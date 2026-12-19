@@ -931,22 +931,6 @@ final class L16Covers: ObservableObject {
     @Published var depth = 0
 }
 
-private struct L16SheetControl {
-    var move: (CGFloat) -> Void
-    var end: (CGFloat, CGFloat) -> Void
-    var close: () -> Void
-}
-
-private struct L16SheetControlKey: EnvironmentKey {
-    static let defaultValue: L16SheetControl? = nil
-}
-
-extension EnvironmentValues {
-    fileprivate var l16SheetControl: L16SheetControl? {
-        get { self[L16SheetControlKey.self] }
-        set { self[L16SheetControlKey.self] = newValue }
-    }
-}
 
 struct L16Spin: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1013,166 +997,49 @@ struct L16GlassIn<Content: View>: View {
     }
 }
 
-private struct L16SheetHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value += nextValue()
-    }
-}
-
+/// Native sheet. `covers.depth` counts open sheets so share opens from the topmost one.
 struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     var base: Base
     @Binding var item: Item?
     var full: Bool
     var sheet: (Item) -> Sheet
     @EnvironmentObject private var covers: L16Covers
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var mounted: Item?
-    @State private var mountedFull = false
-    @State private var measuredHeight: CGFloat = 0
-    @State private var open = false
-    @State private var drag: CGFloat = 0
-    @State private var level = 0
-    @State private var counted = false
-    @State private var dismisses = 0
-    @State private var dragOrigin: CGFloat = 0
-    @State private var tracking = false
-    @State private var snapArmed = false
-    @State private var dismissToken = 0
+    @EnvironmentObject private var bus: L16Bus
+    @State private var level: Int?
 
     var body: some View {
-        base
-            .allowsHitTesting(mounted == nil)
-            .accessibilityHidden(mounted != nil)
-            .overlay {
-                GeometryReader { geo in
-                    if let mounted {
-                        let medium = max(geo.size.height * 0.62, 1)
-                        let expanded = mountedFull || measuredHeight > medium
-                        let panel = expanded
-                            ? max(geo.size.height - CheinSpace.sectionTop - CheinSpace.titleToContent, 1)
-                            : (measuredHeight > 0 ? measuredHeight : medium)
-                        let inset = expanded ? 0 : CheinRadius.xs
-                        let covered = counted && covers.depth > level + 1
-                        let y = open ? (covered ? CheinRadius.xs : drag) : panel + inset
-                        let scrim = open ? max(0, 1 - max(0, drag) / panel) : 0
-                        ZStack(alignment: .bottom) {
-                            CheinColor.settingsGround
-                                .opacity(0.5 * scrim)
-                                .ignoresSafeArea()
-                                .contentShape(Rectangle())
-                                .onTapGesture { dismissSheet() }
-                                .accessibilityHidden(true)
-                            sheet(mounted)
-                                .environment(\.l16SheetControl, L16SheetControl(
-                                    move: { translation in
-                                        guard !covered else { return }
-                                        if tracking == false {
-                                            tracking = true
-                                            dragOrigin = drag
-                                            dismissToken += 1
-                                            if open == false {
-                                                var reveal = Transaction()
-                                                reveal.disablesAnimations = true
-                                                withTransaction(reveal) { open = true }
-                                            }
-                                        }
-                                        let raw = dragOrigin + translation
-                                        var transaction = Transaction()
-                                        transaction.disablesAnimations = true
-                                        withTransaction(transaction) {
-                                            drag = L16Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                                        }
-                                        let inZone = raw > panel * 0.45
-                                        if inZone, snapArmed == false {
-                                            snapArmed = true
-                                            dismisses += 1
-                                        } else if inZone == false {
-                                            snapArmed = false
-                                        }
-                                    },
-                                    end: { projected, velocity in
-                                        guard !covered else { return }
-                                        let origin = tracking ? dragOrigin : drag
-                                        tracking = false
-                                        if origin + projected > panel * 0.45 {
-                                            if snapArmed == false { dismisses += 1 }
-                                            snapArmed = false
-                                            dismissSheet(velocity: velocity)
-                                        } else {
-                                            snapArmed = false
-                                            let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L16Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
-                                            withAnimation(motion) { drag = 0 }
-                                        }
-                                    },
-                                    close: { dismissSheet() }
-                                ))
-                                .onPreferenceChange(L16SheetHeight.self) { height in
-                                    if height > 0 { measuredHeight = height }
-                                }
-                                .frame(maxWidth: .infinity)
-                                .frame(height: panel, alignment: .top)
-                                // Keep the measured width stable when larger type promotes a short sheet.
-                                .padding(.horizontal, mountedFull ? 0 : CheinRadius.xs - inset)
-                                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-                                .padding(.horizontal, inset)
-                                .padding(.bottom, inset)
-                                .accessibilityElement(children: .contain)
-                                .accessibilityAddTraits(.isModal)
-                                .accessibilityAction(.escape) { dismissSheet() }
-                                .accessibilityHidden(!open || covered)
-                                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
-                                .offset(y: y)
-                        }
-                        .animation(reduceMotion ? nil : CheinMotion.sheet, value: covers.depth)
-                        .allowsHitTesting(!covered)
-                    }
+        base.sheet(item: $item) { value in
+            sheet(value)
+                .cheinPresentation(full ? .tall : .medium)
+                .overlay { L16ShareLayer(level: (level ?? covers.depth) + 1) }
+                .environmentObject(covers)
+                .environmentObject(bus)
+                .onAppear {
+                    guard level == nil else { return }
+                    level = covers.depth
+                    covers.depth += 1
                 }
-                .allowsHitTesting(mounted != nil)
-                .ignoresSafeArea(.container)
-            }
-            .cheinHaptic(.light, trigger: dismisses)
-            .onChange(of: item.map { String(describing: $0.id) } ?? "", initial: true) { _, newValue in
-                if newValue.isEmpty {
-                    if open { dismissSheet() }
-                } else if let item {
-                    present(item)
+                .onDisappear {
+                    guard level != nil else { return }
+                    covers.depth = max(0, covers.depth - 1)
+                    level = nil
                 }
-            }
-    }
-
-    private func present(_ next: Item) {
-        mounted = next
-        mountedFull = full
-        measuredHeight = 0
-        drag = 0
-        if !counted {
-            level = covers.depth
-            covers.depth += 1
-            counted = true
         }
-        guard !open else { return }
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { open = true }
     }
+}
 
-    private func dismissSheet(velocity: CGFloat = 0) {
-        guard open else { return }
-        dismissToken += 1
-        let token = dismissToken
-        let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L16Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
-        withAnimation(motion, completionCriteria: .logicallyComplete) {
-            drag = 0
-            open = false
-        } completion: {
-            guard token == dismissToken, open == false else { return }
-            mounted = nil
-            if counted {
-                covers.depth = max(0, covers.depth - 1)
-                counted = false
+/// Share (C), presented from whichever level is on top.
+struct L16ShareLayer: View {
+    let level: Int
+    @EnvironmentObject private var covers: L16Covers
+    @EnvironmentObject private var bus: L16Bus
+
+    var body: some View {
+        if bus.showShare, covers.depth == level {
+            CheinSheetHost(kind: .medium, onClose: { bus.showShare = false }) {
+                L16ShareSheet().environmentObject(bus)
             }
         }
-        if item != nil { item = nil }
     }
 }
 
@@ -1197,7 +1064,6 @@ private struct L16Flag: Identifiable {
 struct L16Sheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.l16SheetControl) private var control
     let title: CheinCopy
     var ready: Bool?
     var missing: String?
@@ -1205,82 +1071,33 @@ struct L16Sheet<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(spacing: title.zh.isEmpty ? -CheinRadius.s : 0) {
-            VStack(spacing: 0) {
-                if control != nil {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinRadius.xs / 2)
-                        .padding(.top, CheinRadius.xs)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: CheinRadius.sheet, alignment: .top)
-                        .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                Text(title.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityHidden(title.zh.isEmpty)
+                if let onConfirm {
+                    CheinFormConfirm(isComplete: ready ?? true, missing: missing ?? "", action: onConfirm)
                 }
-                if !title.zh.isEmpty {
-                    HStack(spacing: CheinRadius.xs) {
-                        closeButton
-                        Text(title.text(lang))
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                            .accessibilityAddTraits(.isHeader)
-                        if let onConfirm {
-                            CheinFormConfirm(isComplete: ready ?? true, missing: missing ?? "", action: onConfirm)
-                        } else {
-                            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        }
-                    }
-                    .padding(.bottom, CheinSpace.side)
-                }
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
             }
-            .frame(minHeight: CheinHit.minimum + CheinRadius.s, alignment: .top)
-            .overlay(alignment: .topLeading) {
-                if title.zh.isEmpty { closeButton.padding(.top, CheinRadius.s) }
-            }
-            .contentShape(Rectangle())
-            .simultaneousGesture(headerDrag)
-            .background {
-                GeometryReader { geo in
-                    Color.clear.preference(key: L16SheetHeight.self, value: geo.size.height)
-                }
-            }
-            .zIndex(1)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
-                .background {
-                    GeometryReader { geo in
-                        Color.clear.preference(key: L16SheetHeight.self, value: geo.size.height)
-                    }
-                }
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
         }
         .padding(.horizontal, CheinSpace.side)
-    }
-
-    private var closeButton: some View {
-        L16GlassIn {
-            CheinGlassClose {
-                if let control { control.close() } else { dismiss() }
-            }
-        }
-    }
-
-    private var headerDrag: some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                control?.move(value.translation.height)
-            }
-            .onEnded { value in
-                control?.end(value.predictedEndTranslation.height, value.velocity.height)
-            }
     }
 }
 
@@ -1338,72 +1155,23 @@ struct L16ShareSheet: View {
 struct L16DialogView: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let spec: L16DialogSpec
-    @State private var taps = 0
-    @State private var shown = false
 
     var body: some View {
-        ZStack {
-            CheinColor.secondaryFill
-                .opacity(shown || reduceMotion ? 1 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { bus.closeDialog() }
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if spec.destructive {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.warning)
-                        .frame(maxWidth: .infinity)
-                }
-                Text(spec.title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                Text(spec.message.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                if spec.destructive {
-                    Button {
-                        taps += 1
-                        let action = spec.onConfirm
-                        bus.closeDialog()
-                        action()
-                    } label: {
-                        Text(spec.confirm.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.destructive, in: Capsule())
-                    }
-                    .buttonStyle(L16Press())
-                    .cheinHaptic(.light, trigger: taps)
-                } else {
-                    CheinButton(spec.confirm.text(lang)) {
-                        let action = spec.onConfirm
-                        bus.closeDialog()
-                        action()
-                    }
-                }
-                CheinButton(spec.cancel.text(lang), kind: .secondary) {
+        CheinAlertHost(
+            spec.title.text(lang),
+            message: spec.message.text(lang),
+            actions: [
+                CheinPopupAction(spec.confirm.text(lang), role: spec.destructive ? .destructive : .standard) {
+                    let action = spec.onConfirm
                     bus.closeDialog()
+                    action()
                 }
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
-            .scaleEffect(shown || reduceMotion ? 1 : 0.6)
-            .opacity(shown || reduceMotion ? 1 : 0)
-        }
-        .accessibilityAddTraits(.isModal)
-        .onAppear {
-            withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
-        }
+            ],
+            cancel: spec.cancel.text(lang),
+            onClose: bus.closeDialog
+        )
+        .id(spec.id)
     }
 }
 
@@ -1503,9 +1271,7 @@ public struct L16Screen: View {
                 L16Toast(text: toast)
             }
         }
-        .l16Sheet(isPresented: $bus.showShare) {
-            L16ShareSheet()
-        }
+        .overlay { L16ShareLayer(level: 0) }
         .environmentObject(bus)
         .environmentObject(covers)
         .cheinHaptic(.light, trigger: swipeFinish)
