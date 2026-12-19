@@ -13,7 +13,7 @@ there is no simulator.
 
 | # | Item | Evidence | Where |
 |---|---|---|---|
-| 1 | Blocked list reads the server's own paged list (`GET api/native/blacklist/list?cursor=`, 50 per page, up to 20 pages per visit) through the existing Core `NativeBlacklistFlow`/`NativeBlacklistService` and the session's blacklist approval. Shows server rows with `deviceOnly: false`, so the "这里只列出在这台设备上拉黑的人。" footnote is dropped. Blank nicknames fall back to the name this device remembered, then to the view's 城瘾玩家 label. | COMPILED (pending run below) | `App/CheinDataSafetyLive.swift` `serverBlockedMembers()` |
+| 1 | Blocked list reads the server's own paged list (`GET api/native/blacklist/list?cursor=`, 50 per page, up to 20 pages per visit) through the existing Core `NativeBlacklistFlow`/`NativeBlacklistService` and the session's blacklist approval. Shows server rows with `deviceOnly: false`, so the "这里只列出在这台设备上拉黑的人。" footnote is dropped. Blank nicknames fall back to the name this device remembered, then to the view's 城瘾玩家 label. | COMPILED | `App/CheinDataSafetyLive.swift` `serverBlockedMembers()` |
 | 2 | Capability gate. The server list is used only when `ChinaReviewedRouteCapability.offersFeature("/api/native/blacklist/list", baseURL:)` is true **and** the session holds a `NativeBlacklistApproval` (`ReviewedPlayerWriteLeases.blacklist`). China production marks the five routes `.missing` today, so it keeps the device list until the catalog flips. A 404/405/501 or `{"code":404}` reply also falls back. | COMPILED | `CheinServerBlocklist.routeOffered`, `isRouteAbsent` |
 | 3 | Fallback = today's behaviour: device-local IDs + remembered names + footnote. | COMPILED | `deviceBlockedMembers()` |
 | 4 | Unblock by version: a server row unblocks via `current` re-read → `POST api/native/blacklist/unblock {peer_id, expected_block_id, request_id}` with `X-Audit-Log-Reason: SELF_CONFIRMED_UNBLOCK`. `APPLIED/UNBLOCKED` and `REJECTED/BLOCK_ABSENT` remove the row; `BLOCK_CHANGED` / `FINALIZED_WITHOUT_CHANGE` keep it and toast the generic failure. Rows not on the server list keep the old `api/im/unblock` path. | COMPILED | `serverUnblock` |
@@ -40,3 +40,8 @@ doc comment changed. No new pages, no sounds, no Core types in CheinUI.
   a specific "已重新拉黑" message would need a CheinUI enum change.
 
 ## CI
+
+`gh` worked from this session (`gh workflow run` + `gh run view --log-failed`).
+
+- Run 50426560860 at `312bf775e`: **failure**, `App/CheinDataSafetyLive.swift:125/131: 'nil' is not compatible with expected argument type 'String'` (`CheinLoad.failed(message:)` is non-optional).
+- Fixed in `767307823`. Run https://github.com/XXsocietyee/chein-app/actions/runs/50430959527 at `767307823`: **success**. Items 1–7 are COMPILED there; the later commits only add this report.
