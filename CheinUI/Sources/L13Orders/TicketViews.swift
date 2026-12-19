@@ -439,7 +439,9 @@ struct L13TicketWalletView: View {
         // deck 200 (309 × 464), count 676, start pill 52 high at bottom 60 — measured from the screen top.
         GeometryReader { geo in
             let screenH = geo.size.height
-            let deckTop: CGFloat = 200
+            // The prototype's 92 pt title top assumes a short bar; never let the title ride up under the back chevron.
+            let drop = max(0, geo.safeAreaInsets.top + CheinRadius.s - 92)
+            let deckTop: CGFloat = 200 + drop
             let startBottom: CGFloat = 60
             // On short phones only, reserve space for the counter and the start button.
             let available = screenH - deckTop - startBottom - CheinSpace.cta - 40
@@ -450,12 +452,12 @@ struct L13TicketWalletView: View {
                 }
                 L13Text(copy: L13Copy.tickets, style: .largeTitle, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, 92)
+                    .padding(.top, 92 + drop)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .zIndex(3)
                 if showsDeck {
                     teamSlot
-                        .padding(.top, 146)
+                        .padding(.top, 146 + drop)
                         .zIndex(4)
                     deck(height: deckH)
                         .padding(.top, deckTop)
@@ -466,7 +468,7 @@ struct L13TicketWalletView: View {
                         .zIndex(6)
                 } else {
                     status
-                        .padding(.top, 180)
+                        .padding(.top, 180 + drop)
                         .zIndex(3)
                 }
                 burst
