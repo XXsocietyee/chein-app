@@ -363,4 +363,92 @@ button.r4-row:active{background:var(--r4-fill)}
 
   /* ---------------- gameplay folder: wrap every page (palette pass) ---------------- */
   R4.IDS.forEach((id) => { if (P.pages[id] && /^(city-fog|free-explore|monopoly|play-|orienteering|playkit|poi-challenge|theme-|xmas-|fe-play)/.test(id)) R4.wrap(id); });
+
+  /* ======================= play-hub (开始漫游 · three games) ======================= */
+  const I = P.icon; const at = P.ui.attrs;
+  const GAMES = [
+    { mode: 'orient', g: '定', title: '城市定向', img: 'assets/gameplay/cover-9913601.jpg', tag: '主题路线 · 按顺序', line: '跟着故事，一站一站解锁' },
+    { mode: 'explore', g: '探', title: '自由探索', img: 'assets/gameplay/ch-9914611.jpg', tag: '主题卡包 · 不分先后', line: '几家好店，想去哪家先去哪家' },
+    { mode: 'monopoly', g: '店', title: '城市大富翁', img: 'assets/gameplay/cover-9914601.jpg', tag: '仅 App', line: '到店打卡，占下整条街' },
+  ];
+  const MODE = { orient: ['城市定向', '定'], score: ['计分定向', '分'], explore: ['自由探索', '探'], monopoly: ['城市大富翁', '店'], roam: ['城市漫游', '游'] };
+  R4.rebuild('play-hub', ['normal', 'active', 'no-active'], ({ state }) => {
+    const S = P.data.play || { history: [] };
+    const a = state === 'no-active' ? null : (S.active || (state === 'active' ? { mode: 'orient', title: '外滩夜行计划', chapter: '第 3 章' } : null));
+    const last = (mode) => (S.history || []).find((h) => h.mode === mode || (mode === 'orient' && h.mode === 'score'));
+    const card = (g) => {
+      const isAct = a && (a.mode === g.mode || (g.mode === 'orient' && a.mode === 'score'));
+      const l = last(g.mode);
+      return `<div class="r4-game" data-pf="game" data-mode="${g.mode}" role="button" tabindex="0" aria-label="${esc(g.title)}">
+        <span class="r4-gimg" style="background-image:url(${g.img})"></span>
+        <button class="r4-ginfo" type="button" data-pf="rules" data-mode="${g.mode}" aria-label="${esc(g.title)} · 规则">${I('info', 18)}</button>
+        <div class="r4-gbody"><div class="r4-ghd">${R4.seal(g.g, { size: 34, state: l ? 'on' : 'todo' })}<div style="min-width:0"><span class="r4-kick">${esc(g.tag)}</span><h2 class="r4s">${esc(g.title)}</h2></div></div>
+          <p>${esc(g.line)}</p>
+          <div class="r4-grow"><button type="button" class="r4-go${isAct ? ' on' : ''}" data-pf="game" data-mode="${g.mode}">${isAct ? I('play', 14) + '继续' : '开始'}</button>${l ? `<span>上次 · ${esc(l.title)}</span>` : ''}</div></div></div>`;
+    };
+    return `<div class="lt">开始漫游</div>
+      ${a ? `<button type="button" class="r4-live" data-pf="open-active"><span class="r4-livedot"></span><span class="r4-rt"><b>${a.paused ? '已暂停' : '进行中'} · ${esc(MODE[a.mode] ? MODE[a.mode][0] : '')}</b><span>${esc(a.title)}${a.chapter ? ' · ' + esc(a.chapter) : ''}</span></span><span class="r4-go on">${I('play', 14)}继续</span></button>` : ''}
+      <div class="r4-games">${GAMES.map(card).join('')}</div>
+      ${R4.list([
+        { t: '城市漫游 · 迷雾', ic: 'compass', s: '走过的街会被点亮', on: { push: 'roam-start' } },
+        { t: '漫游护照', ic: 'ticket', on: { push: 'roam-passport' } },
+        { t: '全部主题', ic: 'map', on: { push: 'theme-picker' } },
+      ], { h: '更多' })}
+      ${R4.sec('最近', { t: '全部', on: { push: 'roam-history' } })}
+      ${R4.list((S.history || []).slice(0, 4).map((h) => ({ t: h.title, seal: (MODE[h.mode] || MODE.orient)[1], s: (MODE[h.mode] || MODE.orient)[0] + ' · ' + h.when, v: h.km + ' km', tall: true, on: { push: 'play-recap', params: { i: S.history.indexOf(h) } } })))}
+      <div style="height:40px"></div>`;
+  });
+
+  /* ======================= play-recap (本局回顾 · run finished) ======================= */
+  const FE_NODES = [['猫', '一只猫咖啡'], ['面', '慎成里面包房'], ['花', '嘉澜庭花店'], ['照', '永嘉路照相馆'], ['茶', '老洋房茶室'], ['书', '步高里书店']];
+  const OR_STOPS = [['码', '老码头'], ['源', '外滩源'], ['门', '老门柱'], ['咖', '河畔咖啡'], ['豆', '巷口豆浆'], ['铺', '十六铺']];
+  const SC_PTS = [['一', '检查点 1'], ['二', '检查点 2'], ['三', '检查点 3'], ['四', '检查点 4'], ['五', '检查点 5']];
+  R4.rebuild('play-recap', '*', ({ state, params }) => {
+    const S = P.data.play || { history: [] };
+    const pick = state !== 'normal' ? (S.last && S.last.mode === state ? S.last : S.history.find((h) => h.mode === state)) : null;
+    const rec = pick || S.history[(params && params.i) || 0] || S.last || { mode: 'orient', title: '外滩夜行计划', km: 3.2, mins: 96 };
+    const m = MODE[rec.mode] || MODE.orient;
+    const n = rec.stamps || 4;
+    const row = rec.mode === 'explore' ? R4.sealRow(FE_NODES, n, { size: 38, label: '印章' })
+      : rec.mode === 'score' ? R4.sealRow(SC_PTS, 5, { size: 40, label: '检查点' })
+        : rec.mode === 'monopoly' ? `<div class="r4-one">${R4.seal('店', { size: 72, state: 'on' })}<span class="r4-rt"><b>新占 · 永康路 39 号</b><span>徐汇梧桐区 · 第 7 格</span></span></div>`
+          : R4.sealRow(OR_STOPS, 6, { size: 38, label: '站点' });
+    const big = rec.mode === 'explore' ? [{ v: String(n), l: '枚印章' }, { v: n + '/6', l: '家已体验' }, { v: (+rec.km || 0).toFixed(1), u: 'km', l: '距离' }]
+      : rec.mode === 'monopoly' ? [{ v: '+64', l: '城币' }, { v: '+3', l: '声望' }, { v: '1', l: '新占店铺' }]
+        : rec.mode === 'score' ? [{ v: '120', l: '总分' }, { v: '5/5', l: '检查点' }, { v: '2', u: '名', l: '全场' }] : [{ v: '6/6', l: '站点' }, { v: '3', l: '章节' }, { v: '1', l: '新邮票' }];
+    return `${R4.moment(rec.title, m[0] + ' · ' + (rec.when || '刚刚'), (+rec.km || 0).toFixed(1) + ' km · ' + (rec.mins || 0) + ' 分钟')}
+      <div class="r4-card r4-stamp" style="margin-top:22px">${row}</div>
+      <div style="height:26px"></div>
+      ${R4.stats(big, { cols: 3, cls: 'big' })}
+      ${R4.list([{ t: rec.line || '', ic: 'flag' }].filter((x) => x.t), { h: '本局' })}
+      <div style="height:110px"></div>
+      <div class="r4-cta"><div class="row" style="gap:12px"><button class="btn secondary" style="flex:1"${at({ push: 'roam-history' })}>漫游记录</button><button class="btn primary" style="flex:1"${at({ push: 'play-hub' })}>再玩一局</button></div></div>`;
+  });
+  const prb = P.pages['play-recap'] && P.pages['play-recap'].bind;
+  if (P.pages['play-recap']) {
+    P.pages['play-recap'].bind = (root, ctx) => { if (prb) prb(root, ctx); R4.stampIn(root); };
+    P.pages['play-recap'].nav = { title: '本局回顾', right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] };
+  }
+
+  /* gameplay CSS for the rebuilt parts */
+  const gcss = `
+.r4-games{display:flex;flex-direction:column;gap:16px;margin:8px 20px 0}
+.r4-game{position:relative;border-radius:26px;overflow:hidden;background:var(--r4-card);cursor:pointer}
+.r4-gimg{display:block;height:150px;background:center/cover #2A231C}
+.r4-ginfo{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:18px;border:.5px solid var(--glass-edge);background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;display:grid;place-items:center;cursor:pointer}
+.r4-gbody{padding:16px 18px 18px}
+.r4-ghd{display:flex;align-items:center;gap:12px}
+.r4-ghd h2{margin:2px 0 0;font-size:24px;line-height:1.15;color:var(--r4-ink)}
+.r4-gbody p{margin:10px 0 0;font-size:15px;color:var(--r4-ink2)}
+.r4-grow{display:flex;align-items:center;gap:12px;margin-top:14px;min-width:0}
+.r4-grow>span{font-size:13px;color:var(--r4-ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r4-go{flex:0 0 auto;height:36px;padding:0 18px;border:0;border-radius:18px;background:var(--r4-fill);color:var(--r4-ink);font:600 15px var(--sys);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.r4-go.on{background:var(--r4-pbg);color:var(--r4-pink)}
+.r4-live{display:flex;align-items:center;gap:14px;width:calc(100% - 40px);margin:4px 20px 12px;padding:14px 16px;border:0;border-radius:22px;background:var(--r4-card);color:var(--r4-ink);text-align:left;cursor:pointer}
+.r4-livedot{width:10px;height:10px;border-radius:50%;background:var(--r4-accent);box-shadow:0 0 0 4px rgba(255,111,97,.18);flex:0 0 auto}
+.r4-one{display:flex;align-items:center;gap:16px}
+.r4-one .r4-rt b{font-size:17px}
+`;
+  const gst = document.createElement('style'); gst.id = 'r4-1219f-gp'; gst.textContent = gcss; document.head.appendChild(gst);
+  R4.en({ '开始': 'Start', '继续': 'Resume', '上次 · ': 'Last · ', '城市漫游 · 迷雾': 'City roam · fog', '走过的街会被点亮': 'Streets light up as you walk', '更多': 'More', '最近': 'Recent', '全部主题': 'All themes', '漫游护照': 'Roam passport', '进行中 · ': 'In progress · ', '已暂停 · ': 'Paused · ', '新占 · 永康路 39 号': 'New · 39 Yongkang Rd', '徐汇梧桐区 · 第 7 格': 'Xuhui plane-tree district · square 7', '枚印章': 'seals', '家已体验': 'shops done', '城币': 'city coins', '声望': 'reputation', '新占店铺': 'new shops', '总分': 'score', '检查点': 'checkpoints', '全场': 'overall', '站点': 'stops', '章节': 'chapters', '新邮票': 'new stamps', '再玩一局': 'Play again', '漫游记录': 'Roam history', '本局回顾': 'Run recap' });
 })(window.Proto);
