@@ -33,6 +33,18 @@ final class L17PrepStore: ObservableObject {
     @Published var checks = [false, false, false]
     var openCount: Int { checks.filter { !$0 }.count }
     var ready: Bool { checks.allSatisfy { $0 } }
+    // v4 (owner review 12-19): the 开局前准备 row / sheet states (TopicsV4Team.swift).
+    @Published var phase: L17PrepPhase = .ready
+    @Published var items: [CheinCopy] = L17PrepV4.sampleItems
+    @Published var windowText: CheinCopy? = L17PrepV4.day
+    @Published var closed = false
+    @Published var refused = false
+    @Published var starting = false
+    /// Sample `prep-refused`: the safety pre-check refuses at 开始游玩.
+    var refuseOnStart = false
+    var seeded: String?
+    /// Live topic whose /api/play/setup is shown; nil for samples.
+    var liveTopicID: Int?
 }
 
 struct L17Character: Identifiable, Equatable {
@@ -199,7 +211,12 @@ struct L17TopicDetail: View {
 
     /// topic.js `topicOf(params)`: the tapped topic, else t1.
     private var topic: L17Topic { L17Data.topic(topicID) }
+    /// v4: prep-* review states are the bought (`applied`) page with the 开局前准备 row in that state.
     private var state: String {
+        let raw = rawState
+        return CheinFeature.v4Review1219 && raw.hasPrefix("prep-") ? "applied" : raw
+    }
+    private var rawState: String {
         if liveMode {
             guard livePhase == "normal" else { return livePhase }
             return L17LiveCache.topicStates[topicID] ?? session.pageState
@@ -207,6 +224,39 @@ struct L17TopicDetail: View {
         // With a live provider, a sample id (or the t1 fallback) must not render the sample topic as real content.
         if L17Live.isLive && ["normal", "route"].contains(session.pageState) { return "missing-param" }
         return topic.id == topicID ? session.pageState : "missing-param"
+    }
+
+    /// v4 开局前准备: which prep source this page shows (sample state, or the live topic once bought).
+    private var prepKey: String {
+        guard CheinFeature.v4Review1219 else { return "" }
+        if liveMode, applied, let id = L17Live.serverID(topicID) { return "live-\(id)" }
+        return rawState
+    }
+
+    private func syncPrep() async {
+        guard CheinFeature.v4Review1219 else { return }
+        if liveMode {
+            guard applied, let id = L17Live.serverID(topicID) else { return }
+            guard let provider = L17PrepV4.provider else { prep.phase = .hidden; return }
+            await L17PrepV4.load(prep, topicID: id, provider: provider)
+        } else {
+            L17PrepV4.seed(prep, state: rawState)
+        }
+    }
+
+    private func retryPrep() {
+        if let id = prep.liveTopicID, let provider = L17PrepV4.provider {
+            Task { @MainActor in await L17PrepV4.load(prep, topicID: id, provider: provider) }
+            return
+        }
+        // Sample prep-error: retry lands on the bought page with its prep row.
+        prep.phase = .loading
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            prep.seeded = nil
+            L17PrepV4.seed(prep, state: "applied")
+            withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "applied" }
+        }
     }
 
     private func loadLive() async {
@@ -269,6 +319,7 @@ struct L17TopicDetail: View {
             L17LiveCache.chaptersKey = liveMode ? topicID : nil
         }
         .task { await loadLive() }
+        .task(id: prepKey) { await syncPrep() }
         .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
@@ -1070,7 +1121,17 @@ struct L17TopicDetail: View {
                 .scrollTargetBehavior(.viewAligned)
                 .padding(.horizontal, -L17Metric.inset)
             }
-            if applied {
+            if CheinFeature.v4Review1219 {
+                if (applied && prep.phase != .hidden) || state == "signed-out" {
+                    L17V4PrepRow(
+                        store: prep,
+                        signedOut: state == "signed-out",
+                        onOpen: { session.present(.prep) },
+                        onRetry: { retryPrep() },
+                        onLogin: { session.go(CheinLink.to("login")) }
+                    )
+                }
+            } else if applied {
                 rowButton("clock", L17Copy("开局前准备 · 还有 \(prep.openCount) 项未勾选", "Before you start · \(prep.openCount) still unchecked")) { session.present(.prep) }
             }
             heading(L17Copy("节点介绍", "Stop intro"))
@@ -1123,7 +1184,22 @@ struct L17TopicDetail: View {
                     }
                 }
                 heading(L17Copy("组队", "Team up"))
-                teams
+                if CheinFeature.v4Review1219 {
+                    L17V4TeamsCard(
+                        teams: L17V4TeamsCard.sample,
+                        bought: applied,
+                        onTeam: { team in session.go(CheinLink.to("team-detail"), params: ["teamId": team.id]) },
+                        onAll: {
+                            session.go(CheinLink.to("my-teams"), params: [
+                                "tab": "recruit",
+                                "scope": "\(topic.title.zh) · 12月13日 14:00 场"
+                            ])
+                        },
+                        onLocked: { session.report(L17Copy("购买后可在地图上组队", "Buy a ticket to team up on the map")) }
+                    )
+                } else {
+                    teams
+                }
                 heading(L17Copy("评价", "Reviews"))
                 reviews
             }
@@ -2686,6 +2762,109 @@ struct L17PrepSheet: View {
     }
 
     var body: some View {
+        if CheinFeature.v4Review1219 {
+            v4Body
+        } else {
+            classicBody
+        }
+    }
+
+    // MARK: v4 (topic.js `prepSheet`, MP `_buildPrep` / `startPrepPlay`)
+
+    private var v4Ready: Bool { !store.closed && !store.refused && !store.starting && store.checks.allSatisfy { $0 } }
+    private var v4Missing: CheinCopy {
+        if store.closed { return L17Copy("当前未开放", "Not open now") }
+        if store.refused { return L17PrepV4.refusedNote }
+        if store.starting { return L17Copy("正在检查…", "Checking…") }
+        if let index = store.checks.firstIndex(of: false), index < store.items.count { return store.items[index] }
+        return L17Copy("请勾选全部准备项", "Check every prep item")
+    }
+
+    private var v4Body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), isComplete: v4Ready, missing: v4Missing, onConfirm: v4Start) { session.dismissSheet() }
+                .padding(.bottom, L17Metric.tight)
+            if let window = store.windowText {
+                HStack {
+                    L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
+                    Spacer()
+                    L17Text(store.closed ? L17Copy("\(window.zh) · 当前未开放", "\(window.en) · not open now") : window,
+                            style: .footnote, color: store.closed ? CheinColor.destructive : CheinColor.textSecondary)
+                }
+                .padding(.vertical, CheinRadius.s)
+            }
+            ForEach(Array(store.items.enumerated()), id: \.offset) { index, item in
+                Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
+                let on = index < store.checks.count && store.checks[index]
+                Button(action: {
+                    guard index < store.checks.count else { return }
+                    withAnimation(reduceMotion ? nil : CheinMotion.glass) { store.checks[index].toggle() }
+                }) {
+                    HStack(spacing: CheinRadius.s - 2) {
+                        ZStack {
+                            Circle().fill(on ? CheinColor.success : CheinColor.ground.opacity(0))
+                            Circle().stroke(on ? CheinColor.success : CheinColor.textPrimary.opacity(0.4), lineWidth: 1.5)
+                            if on {
+                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.textPrimary)
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
+                        .frame(width: CheinSpace.side + 6, height: CheinSpace.side + 6)
+                        L17Text(item, style: .body)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minHeight: CheinSpace.cta)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            L17Commit(title: L17Copy("开始游玩", "Start playing"), isComplete: v4Ready, missing: v4Missing, action: v4Start)
+                .padding(.top, CheinRadius.s)
+            if store.refused {
+                L17Text(L17PrepV4.refusedNote, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinRadius.s)
+                    .transition(.opacity)
+            }
+        }
+        .padding(L17Metric.inset)
+        .cheinHaptic(.warning, trigger: store.refused)
+    }
+
+    /// 安全预检 (POST /api/orient/safety/check) before the round; refused → neutral note, stay on the sheet.
+    private func v4Start() {
+        guard v4Ready else {
+            session.report(v4Missing)
+            return
+        }
+        store.starting = true
+        Task { @MainActor in
+            var outcome: L17LiveSafety = .allowed
+            if let id = store.liveTopicID, let provider = L17PrepV4.provider {
+                outcome = await provider.l17SafetyCheck(topicID: id)
+            } else {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                if store.refuseOnStart { outcome = .refused }
+            }
+            store.starting = false
+            switch outcome {
+            case .allowed:
+                session.dismissSheets()
+                session.go(CheinLink.to("play-session"))
+            case .refused:
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { store.refused = true }
+            case .signedOut:
+                session.dismissSheets()
+                session.go(CheinLink.to("login"))
+            case .failed:
+                session.report(L17Copy("网络异常，请重试", "Network error. Please try again."))
+            }
+        }
+    }
+
+    private var classicBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), isComplete: ready, missing: missing, onConfirm: start) { session.dismissSheet() }
                 .padding(.bottom, L17Metric.tight)

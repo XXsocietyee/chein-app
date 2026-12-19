@@ -2,6 +2,7 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct TeamDetailView: View {
     @Environment(\.cheinLang) private var lang
@@ -19,10 +20,15 @@ struct TeamDetailView: View {
     @State private var reloading = false
     @State private var qrCopied = false
     @State private var leaving: Set<Int> = []
+    /// v4 sample: the prototype demo (林夏 scans in at node 4) and the dot that just turned green.
+    @State private var linXiaArrived = false
+    @State private var freshDot: (member: Int, task: Int)? = nil
 
     init(state: String) {
         _phase = State(initialValue: state)
-        _team = State(initialValue: TeamBoard.make(full: state == "full"))
+        // v4 (team.js): a full team or a running / ended one shows all four members.
+        let fourMembers = state == "full" || (CheinFeature.v4Review1219 && Self.status(for: state) >= 2)
+        _team = State(initialValue: TeamBoard.make(full: fourMembers))
     }
 
     var body: some View {
@@ -165,14 +171,19 @@ struct TeamDetailView: View {
 
     private var joined: Bool { phase != "visitor" }
 
-    private var status: Int {
+    private var status: Int { Self.status(for: phase) }
+
+    private static func status(for phase: String) -> Int {
         switch phase {
         case "full": return 1
-        case "running", "board-error", "board-empty": return 2
+        case "running", "running-member", "board-error", "board-empty": return 2
         case "ended": return 3
         default: return 0
         }
     }
+
+    /// v4 sample: 探索者 (id 1) in the leader views, 林夏 (id 2) in the member views.
+    private var meID: Int { isLeader ? 1 : 2 }
 
     private var statusCopy: CheinCopy {
         switch status {
@@ -224,9 +235,14 @@ struct TeamDetailView: View {
             if isLeader && status == 0 { recruitToggle }
             if isLeader && status == 0 { applicants }
             members
-            if status >= 2 { board }
+            if status >= 2 {
+                if CheinFeature.v4Review1219 { v4Board } else { board }
+            }
             if joined && status < 2 { leaveRow }
             if !isLeader { reportLink }
+            if CheinFeature.v4Review1219 && joined {
+                L10LeaveRefundNote { router.to(CheinLink.to("order-list")) }
+            }
         }
     }
 
@@ -464,13 +480,18 @@ struct TeamDetailView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     L10Text(copy: member.name, style: .subhead, weight: .medium)
-                                    L10Text(
-                                        copy: member.leader
-                                            ? CheinCopy(zh: "队长", en: "Captain")
-                                            : CheinCopy(zh: "队员", en: "Member"),
-                                        style: .footnote,
-                                        color: CheinColor.textSecondary
-                                    )
+                                    if CheinFeature.v4Review1219 {
+                                        L10MemberTags(captain: member.leader, me: member.id == meID,
+                                                      away: status == 2 && member.id == 4)
+                                    } else {
+                                        L10Text(
+                                            copy: member.leader
+                                                ? CheinCopy(zh: "队长", en: "Captain")
+                                                : CheinCopy(zh: "队员", en: "Member"),
+                                            style: .footnote,
+                                            color: CheinColor.textSecondary
+                                        )
+                                    }
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                             }
@@ -549,6 +570,33 @@ struct TeamDetailView: View {
                     rank("3", CheinCopy(zh: "江边慢慢走", en: "Walk slowly by the river"), "1 / 5")
                 }
             }
+        }
+    }
+
+    /// v4 队伍进度 (team.js `P.teamMatrix`): 8 nodes × members, 全队 row, rule and ranking out of 8.
+    @ViewBuilder
+    private var v4Board: some View {
+        if phase == "board-empty" || phase == "board-error" {
+            board
+        } else {
+            let progress = L10BoardSample.progress(lang: lang, leaderView: isLeader, ended: status == 3, linXiaArrived: linXiaArrived)
+            L10SectionTitle(title: CheinCopy(zh: "队伍进度", en: "Team progress"), compact: true)
+            L10TeamMatrixCard(
+                progress: progress,
+                fresh: freshDot,
+                demo: status == 2 && !linXiaArrived
+                    ? CheinCopy(zh: "原型演示：林夏扫码到达第 4 个节点「上海大厦」", en: "Prototype demo: Lin Xia scans in at node 4 “Broadway Mansions”")
+                    : nil
+            ) {
+                withAnimation(CheinMotion.push) {
+                    linXiaArrived = true
+                    freshDot = (member: 2, task: 4)
+                }
+                session.feel(.success)
+                session.say(CheinCopy(zh: "林夏到达上海大厦 · 全队完成这个节点", en: "Lin Xia arrived at Broadway Mansions · the team finished this node"), lang)
+            }
+            L10SectionTitle(title: CheinCopy(zh: "本场队伍排名", en: "This session's team ranking"), compact: true)
+            L10TeamRankingCard(ranking: progress.ranking ?? [])
         }
     }
 

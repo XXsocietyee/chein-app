@@ -23,10 +23,16 @@ public struct TeamOrientMemberProgress: Equatable, Identifiable {
     public let id: Int
     public let name: String
     public let completedTaskIDs: Set<Int>
-    public init(id: Int, name: String, completedTaskIDs: Set<Int>) {
+    /// Server `members[].role` (1 = 队长). Nil when omitted.
+    public let role: Int?
+    /// Server `members[].mine`: this row is the viewer.
+    public let mine: Bool
+    public init(id: Int, name: String, completedTaskIDs: Set<Int>, role: Int? = nil, mine: Bool = false) {
         self.id = id
         self.name = name
         self.completedTaskIDs = completedTaskIDs
+        self.role = role
+        self.mine = mine
     }
     public func hasCompleted(taskID: Int) -> Bool {
         completedTaskIDs.contains(taskID)
@@ -43,15 +49,27 @@ public struct TeamOrientBoardDetail: Equatable {
     public let reportedTotalTasks: Int?
     /// MP `threshold.required`: members needed for a node to count for the team. Nil when omitted.
     public let requiredPerTask: Int?
+    /// Server `threshold.activeCount` (在岗人数). Nil when omitted or negative.
+    public let activeCount: Int?
+    /// Server `threshold.ratio` (0…1). Nil when omitted or out of range.
+    public let ratio: Double?
+    /// Server `team.ownerType` / `team.ownerId` (1 主题 / 2 场次): the scope of `/api/orient/team/ranking`.
+    public let ownerType: Int?
+    public let ownerID: Int?
 
     public init(tasks: [TeamOrientTask], members: [TeamOrientMemberProgress], completedCount: Int, reportedCompletedCount: Int? = nil,
-                reportedTotalTasks: Int? = nil, requiredPerTask: Int? = nil) {
+                reportedTotalTasks: Int? = nil, requiredPerTask: Int? = nil, activeCount: Int? = nil, ratio: Double? = nil,
+                ownerType: Int? = nil, ownerID: Int? = nil) {
         self.tasks = tasks
         self.members = members
         self.completedCount = max(0, completedCount)
         self.reportedCompletedCount = reportedCompletedCount.flatMap { $0 >= 0 ? $0 : nil }
         self.reportedTotalTasks = reportedTotalTasks.flatMap { $0 >= 0 ? $0 : nil }
         self.requiredPerTask = requiredPerTask.flatMap { $0 >= 0 ? $0 : nil }
+        self.activeCount = activeCount.flatMap { $0 >= 0 ? $0 : nil }
+        self.ratio = ratio.flatMap { $0.isFinite && $0 >= 0 && $0 <= 1 ? $0 : nil }
+        self.ownerType = ownerType.flatMap { $0 == 1 || $0 == 2 ? $0 : nil }
+        self.ownerID = ownerID.flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// MP summary denominator: `summary.totalTasks`, else the number of listed tasks.
@@ -186,7 +204,8 @@ public enum TeamOrientBoardRules {
             // MP team/detail js:308 reads `doneTaskIds`; the older native names stay accepted.
             let idsArray = (item["doneTaskIds"] as? [Any]) ?? (item["completedTaskIds"] as? [Any]) ?? (item["completedNodeIds"] as? [Any]) ?? []
             let completed = Set(idsArray.compactMap(intValue))
-            return TeamOrientMemberProgress(id: id, name: rawName.trimmingCharacters(in: .whitespacesAndNewlines), completedTaskIDs: completed)
+            return TeamOrientMemberProgress(id: id, name: rawName.trimmingCharacters(in: .whitespacesAndNewlines), completedTaskIDs: completed,
+                                            role: intValue(item["role"]), mine: flag(item["mine"]))
         }
         let allCompletedTaskIDs = members.reduce(into: Set<Int>()) { $0.formUnion($1.completedTaskIDs) }
         // MP team/detail js:305 `summary.teamDoneCount` / `summary.totalTasks`, js:302 `threshold.required`.
@@ -194,8 +213,12 @@ public enum TeamOrientBoardRules {
         let threshold = map["threshold"] as? [String: Any]
         let explicitCompleted = intValue(summary?["teamDoneCount"]) ?? intValue(map["completedCount"]) ?? intValue(map["teamCompletedCount"])
         let completedCount = explicitCompleted ?? tasks.filter { allCompletedTaskIDs.contains($0.id) }.count
+        let team = map["team"] as? [String: Any]
+        let ratio = (threshold?["ratio"] as? NSNumber).flatMap { CFGetTypeID($0) == CFBooleanGetTypeID() ? nil : $0.doubleValue }
         return TeamOrientBoardDetail(tasks: tasks, members: members, completedCount: completedCount, reportedCompletedCount: explicitCompleted,
-                                     reportedTotalTasks: intValue(summary?["totalTasks"]), requiredPerTask: intValue(threshold?["required"]))
+                                     reportedTotalTasks: intValue(summary?["totalTasks"]), requiredPerTask: intValue(threshold?["required"]),
+                                     activeCount: intValue(threshold?["activeCount"]), ratio: ratio,
+                                     ownerType: intValue(team?["ownerType"]), ownerID: intValue(team?["ownerId"]))
     }
 
     public static func decodeRanking(_ data: Any?) -> [TeamOrientRankingRow] {

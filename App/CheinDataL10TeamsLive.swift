@@ -410,9 +410,115 @@ final class L10TeamsLive: L10TeamsData {
     }
 }
 
+/// Native v4 (owner review 12-19): 队伍进度 / 本场队伍排名 / 本场招募 / 举报队伍, from the same endpoints as the
+/// mini-program (pages/team/detail `_loadBoard` / `_loadRanking`, subpackageRoam/my-teams `loadLobby`, team-report-sheet):
+/// GET /api/orient/team/detail, GET /api/orient/team/ranking, GET /api/orient/team/lobby, POST /api/team/report.
+@MainActor
+final class L10TeamProgressLive: L10TeamProgressData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    func teamProgress(teamID: Int) async -> L10TeamProgressLoad {
+        guard let session, teamID > 0 else { return .unavailable(.failed) }
+        guard session.account != nil else { return .unavailable(.signIn) }
+        guard let access = session.teamOrientBoardAccess else { return .unavailable(.failed) }
+        let board: TeamOrientBoardDetail
+        do {
+            guard let read = try await access.loadBoard(teamID: teamID) else { return .unavailable(.failed) }
+            board = read
+        } catch let refusal as TeamOrientBoardRefusal {
+            switch refusal.kind {
+            case .notApplicable: return .unavailable(.notApplicable)
+            case .login: return .unavailable(.signIn)
+            case .error: return .unavailable(refusal.status == 401 ? .signIn : .failed)
+            }
+        } catch APIError.unauthorized {
+            return .unavailable(.signIn)
+        } catch {
+            return .unavailable(.failed)
+        }
+        // MP: the viewer must be on the board's own roster, else the board does not apply.
+        let viewer: Int? = session.account?.id
+        guard board.members.contains(where: { $0.mine || $0.id == viewer }) else { return .unavailable(.notApplicable) }
+        var ranking: [L10TeamRankData]? = nil
+        if let ownerType = board.ownerType, let ownerID = board.ownerID,
+           let rows = try? await access.loadRanking(ownerType: ownerType, ownerID: ownerID) {
+            ranking = rows.map {
+                L10TeamRankData(teamID: $0.teamID, title: $0.teamName, rank: $0.reportedRank ?? $0.rank,
+                                teamDoneCount: $0.teamDoneCount ?? $0.completedCount, totalTasks: $0.totalTasks,
+                                mine: $0.mine || $0.teamID == teamID)
+            }
+        }
+        return .loaded(L10TeamProgress(
+            tasks: board.tasks.map { L10BoardTaskData(id: $0.id, name: $0.title, completedCount: $0.completedCount, teamDone: $0.teamDone) },
+            members: board.members.map {
+                L10BoardMemberData(id: $0.id, name: $0.name.isEmpty ? "城瘾玩家" : $0.name, captain: $0.role == 1,
+                                   me: $0.mine || $0.id == viewer, away: false, doneTaskIDs: $0.completedTaskIDs)
+            },
+            ratio: board.ratio,
+            activeCount: board.activeCount,
+            required: board.requiredPerTask,
+            teamDoneCount: board.reportedCompletedCount,
+            totalTasks: board.reportedTotalTasks,
+            ranking: ranking
+        ))
+    }
+
+    func sessionLobby(ownerType: Int, ownerID: Int) async -> CheinLoad<[L10LobbyTeamData]> {
+        guard let session else { return .failed(message: "team.unconfigured") }
+        guard session.account != nil, let token = session.token else { return .failed(message: "team.signIn") }
+        guard let configuration = session.regionalConfiguration?.apiConfiguration else { return .failed(message: "team.unconfigured") }
+        let service = OrientSessionService(configuration: configuration, transport: session.runtimeHTTPTransport, contract: .currentC6)
+        let teams: [OrientSessionTeam]
+        do {
+            teams = try await service.lobby(ownerType: ownerType, ownerID: ownerID, token: token)
+        } catch APIError.unauthorized {
+            return .failed(message: "team.signIn")
+        } catch {
+            return .failed(message: "team.network")
+        }
+        // MP `_joinedIds()`: the viewer's own teams from /api/team/my.
+        let reader: TeamCoordinator = session.makeTeamCoordinator()
+        await reader.loadTeams()
+        let mine = Set(reader.teams.map(\.id))
+        let rows = teams.map {
+            L10LobbyTeamData(id: $0.teamID, title: $0.name ?? $0.title ?? "", leaderName: $0.leaderName ?? "",
+                             joinedCount: $0.joinedCount, maxMembers: $0.maxMembers, startText: nil,
+                             joined: mine.contains($0.teamID))
+        }
+        return rows.isEmpty ? .empty : .loaded(rows)
+    }
+
+    func reportTeam(teamID: Int, reason: String) async -> L10TeamWriteResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        guard let access = session.teamOrientBoardAccess else { return .notSent }
+        do {
+            try await access.reportTeam(teamID: teamID, reason: reason)
+            return .done
+        } catch let failure as TeamReportFailure {
+            switch failure {
+            case .unavailable: return .notSent
+            case .invalid: return .rejected(message: nil)
+            case .unauthorized: return .signedOut
+            case .rejected(let message): return .rejected(message: message)
+            case .network: return .unknown
+            }
+        } catch {
+            return .unknown
+        }
+    }
+}
+
 @MainActor
 enum L10TeamsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L10TeamsData.self, L10TeamsLive(session: session))
+        if CheinFeature.v4Review1219 {
+            CheinData.register(L10TeamProgressData.self, L10TeamProgressLive(session: session))
+        }
     }
 }

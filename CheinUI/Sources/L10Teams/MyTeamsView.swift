@@ -19,18 +19,52 @@ struct MyTeamsView: View {
     /// Live mode: the last nearby read failed for a reason other than location.
     @State private var nearbyFailed = false
     @State private var nearbyLoaded = false
+    /// v4: 已通过 / 审核中 / 带队 / 未通过 counts are filter tabs (nil = all groups).
+    @State private var filter: String?
+    /// v4 本场招募 rows (/api/orient/team/lobby).
+    @State private var lobby: [LobbyTeam]
+    @State private var lobbyLoaded = false
     /// Nil in previews, CheinHost and tests: the prototype sample data stays.
     private let live: L10TeamsData?
+    private let lobbyLive: L10TeamProgressData?
+    /// v4: opened from topic-detail 「查看本场全部队伍 ›」 ({tab: recruit}): the second tab is 本场招募.
+    private let lobbyMode: Bool
+    private let lobbyOwner: (type: Int, id: Int)?
+    private let lobbyScope: CheinCopy
 
-    init(state: String, live: L10TeamsData? = nil) {
+    init(state: String, live: L10TeamsData? = nil, params: [String: String] = [:], lobbyLive: L10TeamProgressData? = nil) {
         self.live = live
-        _phase = State(initialValue: state)
+        self.lobbyLive = lobbyLive
+        let v4 = CheinFeature.v4Review1219
+        let ownerType = params["ownerType"].flatMap(Int.init)
+        let ownerID = params["ownerId"].flatMap(Int.init)
+        var owner: (type: Int, id: Int)? = nil
+        if let ownerType, let ownerID, [1, 2].contains(ownerType), ownerID > 0 { owner = (type: ownerType, id: ownerID) }
+        lobbyOwner = owner
+        // Live: the lobby needs a real owner; samples only need the tab.
+        let wantsLobby = v4 && (params["tab"] == "recruit" || state.hasPrefix("recruit"))
+        let lobbyOn = wantsLobby && (live == nil || owner != nil)
+        lobbyMode = lobbyOn
+        if let scope = params["scope"], !scope.isEmpty {
+            lobbyScope = CheinCopy(zh: scope, en: scope)
+        } else {
+            lobbyScope = live == nil
+                ? CheinCopy(zh: "外滩夜行 · 霓虹拾光 · 12月13日 19:30", en: "Bund Night Walk · Neon · Dec 13 19:30")
+                : CheinCopy(zh: "本场", en: "This session")
+        }
+        var first = state
+        if lobbyOn && !state.hasPrefix("recruit") && live == nil { first = "recruit" }
+        if !lobbyOn && state.hasPrefix("recruit") { first = "normal" }
+        _phase = State(initialValue: first)
         _groups = State(initialValue: live == nil ? TeamGroup.sample : TeamGroup.emptyGroups)
         _nearby = State(initialValue: live == nil ? NearbyTeam.sample : [])
-        _tab = State(initialValue: state.hasPrefix("nearby") ? 1 : 0)
+        _lobby = State(initialValue: live == nil ? LobbyTeam.sample(guest: state == "recruit-guest") : [])
+        _tab = State(initialValue: first.hasPrefix("nearby") || first.hasPrefix("recruit") || (lobbyOn && live != nil) ? 1 : 0)
+        let filters = ["rows-ok": "ok", "rows-wait": "wait", "rows-lead": "lead", "rows-bad": "bad"]
+        _filter = State(initialValue: v4 ? filters[state] : nil)
     }
 
-    private var nearbyTab: Bool { phase.hasPrefix("nearby") }
+    private var nearbyTab: Bool { phase.hasPrefix("nearby") || phase.hasPrefix("recruit") }
 
     var body: some View {
         L10Scaffold(title: nil, chrome: false, teamPage: true) {
@@ -47,7 +81,7 @@ struct MyTeamsView: View {
                 L10Segment(
                     titles: [
                         CheinCopy(zh: "我的", en: "Mine"),
-                        nearbyTitle
+                        lobbyMode ? recruitTitle : nearbyTitle
                     ],
                     index: Binding(
                         get: { tab },
@@ -73,6 +107,11 @@ struct MyTeamsView: View {
 
     private func liveStart() async {
         guard let live else { return }
+        if lobbyMode {
+            await liveLoadLobby()
+            if live.isSignedIn { await liveLoadMine() }
+            return
+        }
         guard live.isSignedIn else {
             withAnimation(CheinMotion.push) { phase = tab == 1 ? phase : "signed-out" }
             if tab == 1 { await liveLoadNearby() }
@@ -137,6 +176,41 @@ struct MyTeamsView: View {
         }
     }
 
+    /// MP my-teams `loadLobby`: GET /api/orient/team/lobby; full teams are not listed.
+    private func liveLoadLobby() async {
+        guard let live, let lobbyOwner else { return }
+        guard live.isSignedIn else {
+            if tab == 1 { withAnimation(CheinMotion.push) { phase = "recruit-guest" } }
+            return
+        }
+        guard let lobbyLive else {
+            if tab == 1 { withAnimation(CheinMotion.push) { phase = "recruit-error" } }
+            return
+        }
+        if tab == 1 { phase = "recruit-loading" }
+        let result = await lobbyLive.sessionLobby(ownerType: lobbyOwner.type, ownerID: lobbyOwner.id)
+        guard tab == 1 else { return }
+        switch result {
+        case .loading:
+            return
+        case .loaded(let rows):
+            lobbyLoaded = true
+            let open = rows.filter { !$0.isFull }.map(LobbyTeam.init(live:))
+            withAnimation(CheinMotion.push) {
+                lobby = open
+                phase = open.isEmpty ? "recruit-empty" : "recruit"
+            }
+        case .empty:
+            lobbyLoaded = true
+            withAnimation(CheinMotion.push) {
+                lobby = []
+                phase = "recruit-empty"
+            }
+        case .failed(let message):
+            withAnimation(CheinMotion.push) { phase = message == "team.signIn" ? "recruit-guest" : "recruit-error" }
+        }
+    }
+
     private func liveWithdraw(_ id: Int) async {
         guard let live else { return }
         let result: L10TeamWriteResult = await live.withdrawApplication(teamID: id)
@@ -166,6 +240,9 @@ struct MyTeamsView: View {
                 if let index = nearby.firstIndex(where: { $0.id == id }) {
                     nearby[index].applied = true
                 }
+                if let index = lobby.firstIndex(where: { $0.id == id }) {
+                    lobby[index].applied = true
+                }
             }
             session.feel(.success)
             session.say(CheinCopy(zh: "已申请 · 队长同意后会通知你", en: "Requested · We'll notify you once the captain approves"), lang)
@@ -181,12 +258,18 @@ struct MyTeamsView: View {
     private func switchTab(_ index: Int) {
         guard tab != index else { return }
         tab = index
-        let next = index == 1 ? "nearby" : "normal"
+        let next = index == 1 ? (lobbyMode ? "recruit" : "nearby") : "normal"
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 260_000_000)
             guard tab == index else { return }
             if live != nil {
-                if index == 1 {
+                if index == 1 && lobbyMode {
+                    if lobbyLoaded {
+                        withAnimation(CheinMotion.push) { phase = lobby.isEmpty ? "recruit-empty" : "recruit" }
+                    } else {
+                        await liveLoadLobby()
+                    }
+                } else if index == 1 {
                     if nearbyLoaded {
                         withAnimation(CheinMotion.push) { phase = nearby.isEmpty ? "nearby-empty" : "nearby" }
                     } else {
@@ -254,7 +337,10 @@ struct MyTeamsView: View {
             "lead": CheinCopy(zh: "带队", en: "Leading"),
             "bad": CheinCopy(zh: "未通过", en: "Not approved")
         ]
-        return HStack(alignment: .top, spacing: 0) {
+        if CheinFeature.v4Review1219 {
+            return AnyView(statTabs(order: order, labels: labels))
+        }
+        return AnyView(HStack(alignment: .top, spacing: 0) {
             ForEach(order, id: \.self) { key in
                 let count = groups.first { $0.id == key }?.rows.count ?? 0
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -269,7 +355,49 @@ struct MyTeamsView: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side))
+    }
+
+    /// v4 (team.js `.mt-stats`): tap a count to show only that group, tap it again for all.
+    private func statTabs(order: [String], labels: [String: CheinCopy]) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            ForEach(order, id: \.self) { key in
+                let count = groups.first { $0.id == key }?.rows.count ?? 0
+                let on = filter == key
+                Button {
+                    session.feel(.selection)
+                    if tab != 0 { switchTab(0) }
+                    withAnimation(CheinMotion.push) { filter = on ? nil : key }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(count)")
+                            .font(.chein(.title1, weight: .black).italic())
+                            .foregroundStyle(CheinColor.textPrimary)
+                        if let label = labels[key] {
+                            L10Text(copy: label, style: .footnote, color: on ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(on ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L10Press())
+                .accessibilityAddTraits(on ? [.isSelected] : [])
+                .accessibilityLabel(Text("\(labels[key]?.text(lang) ?? key) \(count)"))
+            }
+        }
+        .padding(.horizontal, CheinSpace.side - 8)
         .padding(.bottom, CheinSpace.side)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(CheinCopy(zh: "按状态看队伍", en: "Teams by status").text(lang)))
+    }
+
+    private var recruitTitle: CheinCopy {
+        let count = phase == "recruit" || phase == "recruit-guest" ? lobby.count : 0
+        if count == 0 { return CheinCopy(zh: "本场招募", en: "This session") }
+        return CheinCopy(zh: "本场招募 · \(count)", en: "This session · \(count)")
     }
 
     private var nearbyTitle: CheinCopy {
@@ -282,7 +410,9 @@ struct MyTeamsView: View {
 
     @ViewBuilder
     private var pane: some View {
-        if nearbyTab {
+        if phase.hasPrefix("recruit") {
+            recruitPane
+        } else if nearbyTab {
             nearbyPane
         } else if phase == "signed-out" {
             L10Status(
@@ -354,7 +484,7 @@ struct MyTeamsView: View {
     private var mineList: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(groups) { group in
-                if !group.rows.isEmpty {
+                if !group.rows.isEmpty && (filter == nil || filter == group.id) {
                     L10Text(copy: group.title, style: .title3, weight: .bold)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, 22)
@@ -553,6 +683,130 @@ struct MyTeamsView: View {
         .accessibilityElement(children: .contain)
     }
 
+    // MARK: v4 本场招募
+
+    @ViewBuilder
+    private var recruitPane: some View {
+        L10Text(copy: lobbyScope, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinRadius.xs)
+        switch phase {
+        case "recruit-loading":
+            L10Foot(copy: CheinCopy(zh: "正在加载…", en: "Loading…"), align: .center)
+                .padding(.top, CheinSpace.side)
+            L10Skeleton(rows: 3)
+        case "recruit-error":
+            Button {
+                guard !retrying else { return }
+                retrying = true
+                Task { @MainActor in
+                    if live != nil {
+                        await liveLoadLobby()
+                    } else {
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        withAnimation(CheinMotion.push) { phase = "recruit" }
+                    }
+                    retrying = false
+                }
+            } label: {
+                HStack(spacing: CheinRadius.s) {
+                    if retrying {
+                        ProgressView().tint(CheinColor.destructive)
+                    } else {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.destructive)
+                    }
+                    L10Text(copy: CheinCopy(zh: "加载失败 · 轻点重试", en: "Couldn't load · Tap to retry"), style: .footnote, color: CheinColor.destructive)
+                }
+                .padding(CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+            }
+            .buttonStyle(L10Press())
+            .disabled(retrying)
+            .accessibilityLabel(Text(CheinCopy(zh: "加载失败，轻点重试", en: "Couldn't load, tap to retry").text(lang)))
+        case "recruit-empty":
+            L10Foot(copy: CheinCopy(zh: "本场暂无招募中的队伍", en: "No teams recruiting in this session"), align: .center)
+                .padding(.top, CheinSpace.sectionTop)
+        case "recruit-guest" where live != nil:
+            L10Status(
+                title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                detail: CheinCopy(zh: "登录后查看本场招募中的队伍", en: "Sign in to see the teams recruiting in this session"),
+                systemImage: "person",
+                primary: L10Word.login,
+                boxed: true,
+                onPrimary: { router.to(CheinLink.to("login")) }
+            )
+        default:
+            VStack(spacing: CheinRadius.s) {
+                ForEach(Array(lobby.enumerated()), id: \.element.id) { index, team in
+                    lobbyCard(team).l10Settle(index: index)
+                }
+            }
+            .padding(.top, 4)
+            L10Foot(copy: CheinCopy(zh: "满员的队伍不列出。申请后队长同意才算加入。", en: "Full teams are not listed. You join once the leader accepts."),
+                    align: .center)
+                .padding(.top, 2)
+        }
+    }
+
+    private func lobbyCard(_ team: LobbyTeam) -> some View {
+        let badge: CheinCopy = team.joined ? CheinCopy(zh: "已加入", en: "Joined")
+            : team.applied ? CheinCopy(zh: "已申请", en: "Requested") : CheinCopy(zh: "可申请", en: "Can apply")
+        let go: CheinCopy = team.joined ? CheinCopy(zh: "进入队伍", en: "Open team")
+            : team.applied ? CheinCopy(zh: "申请审核中", en: "Under review") : CheinCopy(zh: "申请加入", en: "Request to join")
+        return Button { lobbyTapped(team) } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    faceStack(count: team.faceCount)
+                    VStack(alignment: .leading, spacing: 2) {
+                        L10Text(copy: team.name, style: .subhead, weight: .bold)
+                        L10Text(copy: team.subtitle, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    Spacer(minLength: 0)
+                    L10Badge(text: badge.text(lang), tone: team.joined ? .ok : team.applied ? .warn : .neutral)
+                }
+                HStack {
+                    L10Text(copy: team.members, style: .footnote, color: CheinColor.textSecondary)
+                    Spacer(minLength: 0)
+                    L10Text(copy: go, style: .footnote, color: CheinColor.accent)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(L10Press())
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityLabel(Text("\(team.name.text(lang))，\(badge.text(lang))"))
+        .accessibilityHint(Text(go.text(lang)))
+    }
+
+    /// Prototype `mtLobby` / MP `openLobbyTeam`: joined → 队伍详情; guest → login; applied → toast; else ask to apply.
+    private func lobbyTapped(_ team: LobbyTeam) {
+        if team.joined && phase != "recruit-guest" {
+            enter(MyTeam.lobbyEntry(team.id), state: live == nil && team.id == 31 ? "normal" : "member")
+            return
+        }
+        if phase == "recruit-guest" || (live != nil && live?.isSignedIn == false) {
+            router.to(CheinLink.to("login"))
+            return
+        }
+        if team.applied {
+            session.feel(.light)
+            session.say(CheinCopy(zh: "申请审核中", en: "Application under review"), lang)
+            return
+        }
+        session.feel(.light)
+        dialog = .apply(team.id)
+    }
+
     /// Prototype `faces(n)`: the first min(3, n) `B.AV` avatars in a 46 pt box — one 46 pt face, or 30 pt faces
     /// at (0,0) (16,8) (6,16) with a 2 pt card-coloured ring.
     private func faceStack(count: Int) -> some View {
@@ -651,6 +905,9 @@ struct MyTeamsView: View {
                             if let index = nearby.firstIndex(where: { $0.id == id }) {
                                 nearby[index].applied = true
                             }
+                            if let index = lobby.firstIndex(where: { $0.id == id }) {
+                                lobby[index].applied = true
+                            }
                         }
                     }
                     session.feel(.success)
@@ -723,6 +980,62 @@ private struct MyTeam: Identifiable, Equatable {
                           members: members, action: CheinCopy(zh: "看附近队伍", en: "See nearby teams"),
                           kind: .nearby, faceCount: faces)
         }
+    }
+}
+
+extension MyTeam {
+    /// A 本场招募 row opened as one of the viewer's teams (only the id is used).
+    static func lobbyEntry(_ id: Int) -> MyTeam {
+        MyTeam(id: id, name: CheinCopy(zh: "", en: ""), subtitle: CheinCopy(zh: "", en: ""), badge: CheinCopy(zh: "", en: ""),
+               tone: .ok, members: CheinCopy(zh: "", en: ""), kind: .enter, faceCount: 1)
+    }
+}
+
+/// v4 本场招募 row.
+private struct LobbyTeam: Identifiable {
+    let id: Int
+    let name: CheinCopy
+    let subtitle: CheinCopy
+    let members: CheinCopy
+    var joined: Bool
+    var applied = false
+    var faceCount: Int
+
+    init(id: Int, name: CheinCopy, subtitle: CheinCopy, members: CheinCopy, joined: Bool, faceCount: Int) {
+        self.id = id
+        self.name = name
+        self.subtitle = subtitle
+        self.members = members
+        self.joined = joined
+        self.faceCount = faceCount
+    }
+
+    init(live row: L10LobbyTeamData) {
+        id = row.id
+        name = CheinCopy(zh: row.title.isEmpty ? "玩家队伍" : row.title, en: row.title.isEmpty ? "Player team" : row.title)
+        let leader = row.leaderName.isEmpty ? "玩家" : row.leaderName
+        if let start = row.startText {
+            subtitle = CheinCopy(zh: "队长 \(leader) · \(start) 出发", en: "Leader \(row.leaderName.isEmpty ? "Player" : row.leaderName) · starts \(start)")
+        } else {
+            subtitle = CheinCopy(zh: "队长 \(leader)", en: "Leader \(row.leaderName.isEmpty ? "Player" : row.leaderName)")
+        }
+        members = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
+        joined = row.joined
+        faceCount = max(1, row.joinedCount ?? 1)
+    }
+
+    static func sample(guest: Bool) -> [LobbyTeam] {
+        [
+            LobbyTeam(id: 31, name: CheinCopy(zh: "探索者的队伍", en: "Explorer's team"),
+                      subtitle: CheinCopy(zh: "队长 探索者 · 19:30 出发", en: "Leader Explorer · starts 19:30"),
+                      members: CheinCopy(zh: "已组 2/4", en: "Teamed 2/4"), joined: !guest, faceCount: 2),
+            LobbyTeam(id: 41, name: CheinCopy(zh: "霓虹一队", en: "Neon Team 1"),
+                      subtitle: CheinCopy(zh: "队长 小鹿 · 19:30 出发", en: "Leader Xiao Lu · starts 19:30"),
+                      members: CheinCopy(zh: "已组 3/4", en: "Teamed 3/4"), joined: false, faceCount: 3),
+            LobbyTeam(id: 42, name: CheinCopy(zh: "老码头寻宝团", en: "Old Dock treasure hunt group"),
+                      subtitle: CheinCopy(zh: "队长 Momo · 19:40 出发", en: "Leader Momo · starts 19:40"),
+                      members: CheinCopy(zh: "已组 1/4", en: "Teamed 1/4"), joined: false, faceCount: 1)
+        ]
     }
 }
 
