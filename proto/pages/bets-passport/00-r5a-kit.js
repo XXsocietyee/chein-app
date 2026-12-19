@@ -166,7 +166,7 @@
 .r5-stat{display:flex;flex-direction:column;gap:2px;min-width:0}
 .r5-stat b{font:700 30px/1.1 var(--sysd);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
 .r5-stat b small{font:600 15px var(--sys);color:var(--ink2);margin-left:3px}
-.r5-stat span{font-size:13px;color:var(--ink2)}
+.r5-stat>span{font-size:13px;color:var(--ink2)}
 .r5-stat[data-push],.r5-stat[data-sheet]{cursor:pointer}
 .r5-badge{display:inline-flex;align-items:center;gap:5px;font:500 13px var(--sys);color:var(--ink2);white-space:nowrap}
 .r5-badge i{width:7px;height:7px;border-radius:50%;background:var(--c)}

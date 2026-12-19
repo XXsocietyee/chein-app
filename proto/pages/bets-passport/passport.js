@@ -7,13 +7,19 @@
 (function (P) {
   'use strict';
   const BP = P.bp, esc = P.esc, I = P.icon, at = BP.at;
+  // R5: English for the strings this lane added (i18n.js is shared; pages may extend window.__EN)
+  Object.assign(window.__EN = window.__EN || {}, {"公平规则": "Fair rules", "基础印章永远免费": "Base stamps are always free", "到站定位 + 扫站牌码，不用消费": "Locate at the stop + scan the sign, no purchase", "到店核销解锁 · 不计入集齐": "Unlocked in store · not counted", "免费 · 每人 1 份 · 可转赠，不能交易": "Free · one each · giftable, not tradable", "还没有季节印章": "No seasonal stamps yet", "上新时通知你": "We'll tell you when one opens", "再盖 3 枚 · 领限量编号徽章": "3 more for a numbered pin", "登录后记录进度": "Sign in to track progress", "奖励已停领 · 印章一直留着": "Rewards closed · stamps stay", "商家彩色版": "Merchant colour version", "集齐 12 枚 + 它 = 金卡": "All 12 + this = gold card", "还没出现": "Not found yet", "找到前只显示剪影": "Silhouette until found", "奖励升级": "Reward upgrade", "白卡 → 金卡 · 免费": "White → gold · free", "正在定位": "Locating", "只用这一次，不记录轨迹": "Used once, no route recorded", "你到站了": "You're at the stop", "扫站牌码盖章": "Scan the sign to stamp", "对准站牌码": "Aim at the sign code", "站牌右下角": "Bottom right of the sign", "再走近一点": "Get a little closer", "50 米内可盖章": "Stamp within 50 m", "已经盖过了": "Already stamped", "每站一人一枚": "One per person per stop", "不是这一站的码": "Not this stop's code", "请扫露香园站站牌": "Scan the Luxiang Garden sign", "需要定位": "Location needed", "只在盖章时用一次": "Used once while stamping", "位置": "Where", "站牌右下角 · 夜里会亮": "Bottom right · lit at night", "站牌损坏": "Sign damaged", "附近合作商家可代盖": "A partner shop nearby can stamp", "限量": "Limited", "已领": "Claimed", "还剩": "Left", "免费 · 每人 1 份 · 可转赠 · 保留 14 天": "Free · one each · giftable · held 14 days", "找到隐藏款 · 与消费无关": "Found the hidden stamp · not spending", "找到隐藏款升级金卡": "Find the hidden stamp for gold", "取件店": "Pickup shop", "到店出示 · 保留至 1月1日": "Show in store · held until Jan 1", "你的印章和集齐记录都在": "Your stamps and record stay", "#378 超过 14 天未领": "#378 not picked up in 14 days", "待领取": "To pick up", "已领取": "Picked up", "地址": "Address", "营业": "Hours", "取件码会发给好友。": "The pickup code goes to your friend.", "号码会退回，本季不能再领。": "The number is released; no reward this season.", "选一家店自取": "Pick a shop", "最近盖到": "Recent", "印章册": "Stamp books", "隐藏款": "Hidden stamp", "全部": "All"});
   const S = BP.set;
-  const fair = () => `<div class="bp-fair" role="button"${at({ sheet: 'bp-rules' })}>${I('check', 16)}<span>基础印章永远免费 · 彩色版只是纪念</span>${I('chev', 14)}</div>`;
+  // R5 (owner-1219f): policy lives behind one 规则 row (DESIGN-STANDARD §1), drawn as an inset-grouped NavigationLink row
+  const fair = () => `<div class="r5-gap"></div>${P.r5.list([{ icon: 'check', tint: '#1F6E5A', title: '公平规则', sub: '基础印章永远免费', on: { sheet: 'bp-rules' } }])}<div class="r5-gap"></div>`;
+  // R5: filters are Picker(.segmented) (NATIVE-RULES §2), not chips
+  const segBtns = (attr, items) => `<div class="seg cyt cyt-segmented bp-seg5" role="tablist" data-seg>${'<span class="thumb"></span>'}${items.map(([k, t, c], i) => `<button role="tab" aria-selected="${!i}" class="${i ? '' : 'sel on'}" data-p="${i}" ${attr}="${k}"><span class="lb">${t} ${c}</span></button>`).join('')}</div>`;
+  const glyphs = () => S.stamps.map((x) => ({ g: x.g, n: x.name }));
 
   P.sheets['bp-rules'] = () => ({ medium: true, html: `<h4>公平规则</h4><div class="pad gap12">
-    <div class="bp-rule">${BP.seal('园', 'base', 40)}<div><b>基础印章永远免费</b><span>到站点打开定位，再扫站牌上的码。不用买东西，也不用排队。</span></div></div>
-    <div class="bp-rule">${BP.seal('园', 'merchant', 40, S.stamps[0].m)}<div><b>商家彩色版只是纪念</b><span>在合作商家消费任意一单、到店核销后解锁。它不计入集齐，也不影响奖励。</span></div></div>
-    <div class="bp-rule"><span class="bp-rule-ic">${I('gift', 20)}</span><div><b>集齐只看基础印章</b><span>奖励免费领取，每人限 1 份，不能交易，只能转赠好友。</span></div></div>
+    <div class="bp-rule">${BP.seal('园', 'base', 40)}<div><b>基础印章永远免费</b><span>到站定位 + 扫站牌码，不用消费</span></div></div>
+    <div class="bp-rule">${BP.seal('园', 'merchant', 40, S.stamps[0].m)}<div><b>商家彩色版只是纪念</b><span>到店核销解锁 · 不计入集齐</span></div></div>
+    <div class="bp-rule"><span class="bp-rule-ic">${I('gift', 20)}</span><div><b>集齐只看基础印章</b><span>免费 · 每人 1 份 · 可转赠，不能交易</span></div></div>
   </div>` });
 
   /* ======================= passport-sets =======================
@@ -38,21 +44,22 @@
     render: ({ state, ui }) => {
       if (state === 'loading') return `<div class="bp-sk"><i class="hero"></i><div>${'<i></i>'.repeat(4)}</div></div>`;
       if (state === 'error') return ui.error({ title: '印章册没有读到' });
-      if (state === 'empty') return `<div class="bp-empty">${BP.seal('?', 'hidden', 132)}<b>这座城市还没有季节印章</b><span>新的印章册上线时会通知你</span><button class="btn primary small"${at({ toggle: '已开启', toast: '上新时会提醒你' })}>开启上新提醒</button></div>${fair()}`;
+      if (state === 'empty') return `<div class="bp-empty">${BP.seal('?', 'hidden', 132)}<b>还没有季节印章</b><span>上新时通知你</span><button class="btn primary small"${at({ toggle: '已开启', toast: '上新时会提醒你' })}>开启上新提醒</button></div>${fair()}`;
       const guest = state === 'signed-out';
       const cur = BP.sets.find((s) => s.id === 'winter-old');
-      const hero = `<div class="bp-season${guest ? ' guest' : ''}" role="button"${at({ push: 'stamp-set' })}>
-        <div class="bp-season-art">${BP.seal(cur.glyph, guest ? 'set-l' : 'set', 176)}</div>
-        <small>本季限定 · 上海</small><b>${esc(cur.name)}</b>
+      // R5 hero (DESIGN-DIRECTION A · passport): enamel pin, serif moment title, big count, the 12 stops as seals
+      const hero = `<div class="bp-season r5-pass${guest ? ' guest' : ''}" role="button"${at({ push: 'stamp-set' })}>
+        <div class="bp-season-art">${BP.seal(cur.glyph, guest ? 'set-l' : 'set', 168)}</div>
+        <small class="r5-kick">本季限定 · 上海</small><b class="r5-moment">${esc(cur.name)}</b>
         <div class="bp-season-meta"><span class="bp-chip-t">${I('clock', 13)}还剩 72 天</span><span>12月1日 – 2月28日</span></div>
-        ${guest ? `<p>登录后记录你的进度。不登录也能看所有印章。</p><button class="btn primary small"${at({ push: 'login' })}>登录</button>`
-          : `<div class="bp-season-prog"><div class="bp-prog"><i style="width:${(cur.got / cur.total) * 100}%"></i></div><span><b>${cur.got}</b> / ${cur.total}</span></div><p>再盖 ${cur.total - cur.got} 枚，免费领限量编号珐琅徽章</p>`}
+        ${guest ? `<p>登录后记录进度</p><button class="btn primary small"${at({ push: 'login' })}>登录</button>`
+          : `<div class="r5-pass-n"><b>${cur.got}</b><span>/ ${cur.total}</span></div>${P.r5.seals(glyphs().map((x) => x.g), cur.got, { z: 24, label: `${cur.got} / ${cur.total}` })}<p>再盖 ${cur.total - cur.got} 枚 · 领限量编号徽章</p>`}
       </div>`;
-      const recent = guest ? '' : `<div class="bp-h2">最近盖到</div><div class="bp-recent">${S.stamps.filter((x) => x.got).slice(-5).reverse().map((x) => `<button${at({ push: 'stamp-set' })} aria-label="${esc(x.name)}">${BP.seal(x.g, x.m && x.m.got ? 'merchant' : 'base', 92)}<b>${esc(x.name)}</b><small>${esc(x.got.split(' ')[0])}</small></button>`).join('')}</div>`;
+      const recent = guest ? '' : `${P.r5.sec('最近盖到', { t: '全部', on: { push: 'stamp-set' } })}<div class="bp-recent">${S.stamps.filter((x) => x.got).slice(-5).reverse().map((x) => `<button${at({ push: 'stamp-set' })} aria-label="${esc(x.name)}">${BP.seal(x.g, x.m && x.m.got ? 'merchant' : 'base', 92)}<b>${esc(x.name)}</b><small>${esc(x.got.split(' ')[0])}</small></button>`).join('')}</div>`;
       const n = (k) => BP.sets.filter((s) => s.kind === k).length;
-      const chips = `<div class="bp-chips" role="tablist" data-bp-chips>${[['all', '全部', BP.sets.length], ['limited', '限时', n('limited')], ['always', '常驻', n('always')], ['ended', '已结束', n('ended')]].map(([k, t, c], i) => `<button role="tab" aria-selected="${!i}" class="${i ? '' : 'on'}" data-bp-chip="${k}">${t} <span>${c}</span></button>`).join('')}</div>`;
+      const chips = segBtns('data-bp-chip', [['all', '全部', BP.sets.length], ['limited', '限时', n('limited')], ['always', '常驻', n('always')], ['ended', '已结束', n('ended')]]);
       const wall = `<div class="bp-wall" data-bp-wall>${BP.sets.map((s, i) => setBadge(s, guest, i)).join('')}</div>`;
-      return `${hero}${recent}<div class="bp-h2">印章册</div>${chips}${wall}${fair()}<p class="bp-foot">已结束的册子不会再开放，你盖过的基础印章一直留在册子里。</p>`;
+      return `${hero}${recent}${P.r5.sec('印章册')}${chips}${wall}${fair()}`;
     },
     bind: (root) => {
       root.addEventListener('click', (e) => {
@@ -92,18 +99,18 @@
         <small>${ended ? '往季' : '本季限定'} · ${esc(S.city)}老城厢 12 站</small>
         <div class="bp-shd-n"><b>${got}</b><span>/ ${S.total}</span></div>
         <div class="bp-season-meta"><span class="bp-chip-t">${I('clock', 13)}${esc(left)}</span><span>${ended ? '11月30日结束' : `${esc(S.from)} – ${esc(S.to)}`}</span></div>
-        <div class="bp-prog"><i style="width:${(got / S.total) * 100}%"></i></div>
-        <p>${guest ? '登录后记录进度' : complete ? (foundH ? '集齐 12 枚 + 隐藏款 · 金卡' : '已集齐 12 枚 · 白卡') : ended ? '本季奖励已停止领取，你盖过的基础印章一直留着' : `还差 ${S.total - got} 枚 · 下一站 ${esc(S.stamps[got].name)}`}</p>
+        <div class="r5-shd-seals">${P.r5.seals(stamps.map((x) => x.g), got, { z: 24, cur: !ended && !complete && !guest, label: `${got} / ${S.total}` })}</div>
+        <p>${guest ? '登录后记录进度' : complete ? (foundH ? '集齐 12 枚 + 隐藏款 · 金卡' : '已集齐 12 枚 · 白卡') : ended ? '奖励已停领 · 印章一直留着' : `还差 ${S.total - got} 枚 · 下一站 ${esc(S.stamps[got].name)}`}</p>
       </div>`;
       const reward = ended ? '' : `<button class="bp-rwrow"${at({ push: 'set-reward', pstate: complete ? (foundH ? 'claim-gold' : 'normal') : 'locked' })}>${BP.seal('园', foundH ? 'reward-gold' : complete ? 'reward' : 'set-l', 64)}<span><b>${complete ? '免费领取限量编号珐琅徽章' : '集齐 12 枚 · 限量编号珐琅徽章'}</b><small>限量 ${S.reward.total} 枚 · 还剩 ${S.reward.left} 枚 · 到合作商家自取</small></span>${complete ? '<em>可领取</em>' : I('chev', 14)}</button>`;
       const h = S.hidden;
-      const chips = `<div class="bp-chips" role="tablist">${[['all', '全部', S.total], ['1', '已盖', got], ['0', '未盖', S.total - got]].map(([k, t, c], i) => `<button role="tab" aria-selected="${!i}" class="${i ? '' : 'on'}" data-bp-gchip="${k}">${t} <span>${c}</span></button>`).join('')}</div>`;
+      const chips = segBtns('data-bp-gchip', [['all', '全部', S.total], ['1', '已盖', got], ['0', '未盖', S.total - got]]);
       return `${head}${reward}${chips}
         <div class="bp-hive">${stamps.map((s, i) => cell(s, i, { guest })).join('')}</div>
-        <div class="bp-h2">隐藏款<small>不计入 12 枚</small></div>
+        ${P.r5.sec('隐藏款')}
         <button class="bp-hid" data-bp-pick="h">${BP.seal(h.g, foundH ? 'hidden-found' : 'hidden', 112)}<span><b>${foundH ? esc(h.name) : '还没出现'}</b><small>${foundH ? '12月18日 21:06 · 全城 37 人找到' : '线索：' + esc(h.hint)}</small></span></button>
         ${fair()}
-        <p class="bp-foot">金点：合作商家彩色版，核销后解锁</p>`;
+        <p class="r5-cap"><i class="bp-mdot" aria-hidden="true"></i>商家彩色版</p>`;
     },
     sheets: {
       stamp: (ctx) => stampSheet(ctx),
@@ -135,10 +142,10 @@
       return { tall: true, title: found ? h.name : '隐藏款', sub: '冬季·老城 · 不计入 12 枚', html: `<div class="bp-det">
         <div class="bp-det-art">${BP.seal(h.g, found ? 'hidden-found' : 'hidden', 220)}</div>
         ${found ? `<div class="bp-det-when"><b>12月18日 21:06</b><span>九曲桥 · 夜里下雪时出现 · 全城 ${h.people} 人找到</span></div>
-          <div class="bp-det-sec"><div class="bp-det-row">${I('star', 18)}<div><b>升级为金卡</b><span>集齐 12 枚基础印章后，加上它奖励升级为金卡。隐藏款也是免费的。</span></div></div></div>`
-        : `<div class="bp-det-when"><b>还没人告诉你它长什么样</b><span>它只在特定的时候出现，找到以前只能看到剪影</span></div>
+          <div class="bp-det-sec"><div class="bp-det-row">${I('star', 18)}<div><b>升级为金卡</b><span>集齐 12 枚 + 它 = 金卡</span></div></div></div>`
+        : `<div class="bp-det-when"><b>还没出现</b><span>找到前只显示剪影</span></div>
           <div class="bp-det-sec"><div class="bp-det-row">${I('sparkle', 18)}<div><b>线索</b><span>${esc(h.hint)}</span></div></div>
-          <div class="bp-det-row">${I('gift', 18)}<div><b>找到它会怎样</b><span>集齐 12 枚后，奖励从白卡升级为金卡。隐藏款也是免费的。</span></div></div></div>`}
+          <div class="bp-det-row">${I('gift', 18)}<div><b>奖励升级</b><span>白卡 → 金卡 · 免费</span></div></div></div>`}
         ${related(-1)}
         </div>${found ? `<div class="dock-legal"><button class="btn primary"${at({ sheet: 'bp-share' })}>分享图片</button></div>` : `<div class="dock-legal"><button class="btn primary" data-close>知道了</button></div>`}` };
     }
@@ -150,14 +157,14 @@
     BP.share.art = BP.seal(s.g, mv ? 'merchant' : 'base', 96);
     const merchant = !s.m ? `<div class="bp-det-row">${I('info', 18)}<div><b>这一站没有商家彩色版</b><span>只有基础印章</span></div></div>`
       : mv ? `<div class="bp-det-row on">${BP.seal(s.g, 'merchant', 44)}<div><b>${esc(s.m.name)} · 已解锁</b><span>${esc(s.m.got)} 到店核销解锁</span></div></div>`
-        : `<div class="bp-det-row">${BP.seal(s.g, 'empty', 44)}<div><b>${esc(s.m.name)} · 未解锁</b><span>在这家店消费任意一单，到店核销后解锁彩色版</span></div><button class="btn secondary small"${at({ push: 'poi-detail', params: { id: 'p1' } })}>看看这家店</button></div>`;
+        : `<div class="bp-det-row">${BP.seal(s.g, 'empty', 44)}<div><b>${esc(s.m.name)} · 未解锁</b><span>到店核销解锁</span></div><button class="btn secondary small"${at({ push: 'poi-detail', params: { id: 'p1' } })}>看看这家店</button></div>`;
     const art = s.m ? `<div class="bp-det-art two"><figure>${BP.seal(s.g, got ? 'base' : 'empty', 150)}<figcaption>基础版${got ? '' : ' · 未盖'}</figcaption></figure><figure class="${mv ? '' : 'off'}">${BP.seal(s.g, mv ? 'merchant' : 'empty', 150)}<figcaption>商家彩色版${mv ? '' : ' · 未解锁'}</figcaption></figure></div>`
       : `<div class="bp-det-art">${BP.seal(s.g, got ? 'base' : 'empty', 220)}</div>`;
-    const when = got ? `<div class="bp-det-when"><b>${esc((s.got || '12月18日 16:20'))}</b><span>${esc(s.at)} · 定位 + 扫站牌码 · 免费 · 全城 ${esc(s.people)} 人盖到</span></div>`
-      : `<div class="bp-det-when"><b>还没盖</b><span>到${esc(s.at)}打开定位，扫站牌上的码。免费，不用买东西。</span></div>`;
+    const when = got ? `<div class="bp-det-when"><b>${esc((s.got || '12月18日 16:20'))}</b><span>${esc(s.at)} · 全城 ${esc(s.people)} 人盖到</span></div>`
+      : `<div class="bp-det-when"><b>还没盖</b><span>到${esc(s.at)}扫站牌码 · 免费</span></div>`;
     return { tall: true, title: s.name, sub: `${S.name} · 第 ${idx} / ${S.total} 枚`, lead: got ? { icon: 'share', label: '分享', on: { sheet: 'bp-share' } } : null, html: `<div class="bp-det">
       ${art}${when}
-      <div class="bp-det-sec"><div class="bp-sh">商家彩色版</div>${merchant}<p class="bp-p dim">彩色版只是纪念，不计入集齐。基础印章永远免费。</p></div>
+      <div class="bp-det-sec"><div class="bp-sh">商家彩色版</div>${merchant}</div>
       ${related(pick)}
     </div>${got ? `<div class="dock-legal"><button class="btn primary"${at({ sheet: 'bp-share' })}>分享图片</button><button class="btn line"${at({ toast: '已在地图上标出' + s.at })}>在地图上看</button></div>`
       : `<div class="dock-legal"><button class="btn primary"${at({ push: 'stamp-earn', pstate: 'locating' })}>去${esc(s.at)}</button></div>`}` };
@@ -174,30 +181,30 @@
       const free = '<p class="bp-earn-free">基础印章永远免费 · 不用买东西</p>';
       if (state === 'scan') {
         return `<div class="bp-earn scan">${x}<div class="bp-cam" style="background-image:url(assets/shanghai-slice.jpg)"><div class="bp-vf"><i></i><i></i><i></i><i></i><span class="bp-scanline"></span></div></div>
-          ${head('露香园站 · 12 米', '对准站牌上的码', '码在站牌右下角，晚上会亮')}
+          ${head('露香园站 · 12 米', '对准站牌码', '站牌右下角')}
           <div class="bp-earn-acts"><button class="btn primary" data-busy data-busy-then='{"state":"earned"}'>扫站牌码</button><button class="btn line"${at({ toast: '已打开手电筒' })}>打开手电筒</button></div></div>`;
       }
       if (state === 'earned' || state === 'merchant') {
         const m = state === 'merchant';
         const mm = S.stamps[0].m;
         return `<div class="bp-earn done">${x}<div class="bp-earn-stage">${m ? `<div class="bp-flip">${BP.seal('园', 'base', 170, null, 'face back')}${BP.seal('园', 'merchant', 170, mm, 'face front')}</div>` : `<div class="bp-press">${BP.seal(ST.g, 'base', 170)}</div>`}</div>
-          ${m ? head('绿波廊 · 到店核销', '商家彩色版已解锁', '豫园 · 冬季·老城') : head('露香园 · 基础印章', '盖好了', '冬季·老城 10 / 12 · 还差 2 枚')}
-          ${m ? '<p class="bp-earn-free">彩色版只是纪念，不影响集齐</p>' : free}
+          ${m ? head('绿波廊 · 到店核销', '商家彩色版已解锁', '豫园 · 冬季·老城') : head('露香园 · 基础印章', '盖好了', '冬季·老城 10 / 12')}
+          ${m ? '' : `<div class="r5-earn-seals">${P.r5.seals(S.stamps.map((x) => x.g), 10, { z: 24, cur: false, label: '10 / 12' }).replace(/r5-seal" style="([^"]*--i:9)"/, 'r5-seal drop" style="$1"')}</div>`}
           <div class="bp-earn-acts"><button class="btn primary"${at({ push: 'stamp-set' })}>查看印章册</button><button class="btn line" data-back>完成</button></div></div>`;
       }
       const map = `<div class="bp-earn-map" style="background-image:url(assets/gameplay/map-9914601-dark.jpg)"><span class="bp-geo${state === 'far' ? ' far' : ''}${state === 'locating' ? ' wait' : ''}"><i></i></span><span class="bp-sta">${BP.seal(ST.g, state === 'already' ? 'base' : 'empty', 44)}<b>露香园站</b></span>${BP.shenTu()}</div>`;
       const body = {
-        locating: [head('冬季·老城 · 第 10 枚', '正在确认你在不在站点', '只用这一次定位，不记录轨迹'), '<div class="bp-earn-acts"><button class="btn primary" disabled>定位中…</button></div>'],
-        normal: [head('露香园站 · 距离 12 米', '你已经在站点了', '下一步：扫站牌上的码'), `${free}<div class="bp-earn-acts"><button class="btn primary"${at({ state: 'scan' })}>扫站牌码</button></div>`],
-        far: [head('露香园站 · 距离 340 米', '再走近一点', '进入站点 50 米内才能盖章'), `<div class="bp-earn-acts"><button class="btn primary"${at({ toast: '已打开步行导航' })}>步行导航</button><button class="btn line"${at({ busy: '', 'busy-then': { state: 'normal' } })}>重新定位</button></div>`],
-        already: [head('露香园站', '今天已经盖过了', '每一站的基础印章，一人一枚'), `<div class="bp-earn-acts"><button class="btn primary"${at({ push: 'stamp-set' })}>查看印章册</button></div>`],
-        'bad-code': [head('露香园站 · 12 米', '这个码不是这一站的', '请扫露香园站站牌上的码'), `<div class="bp-earn-acts"><button class="btn primary"${at({ state: 'scan' })}>重新扫码</button><button class="btn line"${at({ sheet: 'bp-plate-help' })}>找不到站牌码</button></div>`],
-        'loc-denied': [head('露香园站', '需要定位才能盖章', '只在盖章这一刻用一次定位'), `<div class="bp-earn-acts"><button class="btn primary"${at({ dialog: { title: '去设置里开启定位？', msg: '选择“使用 App 期间”即可。', ok: '去设置', then: { state: 'normal' } } })}>去设置开启</button></div>`],
+        locating: [head('冬季·老城 · 第 10 枚', '正在定位', '只用这一次，不记录轨迹'), '<div class="bp-earn-acts"><button class="btn primary" disabled>定位中…</button></div>'],
+        normal: [head('露香园站 · 12 米', '你到站了', '扫站牌码盖章'), `${free}<div class="bp-earn-acts"><button class="btn primary"${at({ state: 'scan' })}>扫站牌码</button></div>`],
+        far: [head('露香园站 · 340 米', '再走近一点', '50 米内可盖章'), `<div class="bp-earn-acts"><button class="btn primary"${at({ toast: '已打开步行导航' })}>步行导航</button><button class="btn line"${at({ busy: '', 'busy-then': { state: 'normal' } })}>重新定位</button></div>`],
+        already: [head('露香园站', '已经盖过了', '每站一人一枚'), `<div class="bp-earn-acts"><button class="btn primary"${at({ push: 'stamp-set' })}>查看印章册</button></div>`],
+        'bad-code': [head('露香园站 · 12 米', '不是这一站的码', '请扫露香园站站牌'), `<div class="bp-earn-acts"><button class="btn primary"${at({ state: 'scan' })}>重新扫码</button><button class="btn line"${at({ sheet: 'bp-plate-help' })}>找不到站牌码</button></div>`],
+        'loc-denied': [head('露香园站', '需要定位', '只在盖章时用一次'), `<div class="bp-earn-acts"><button class="btn primary"${at({ dialog: { title: '去设置里开启定位？', msg: '选择“使用 App 期间”即可。', ok: '去设置', then: { state: 'normal' } } })}>去设置开启</button></div>`],
       }[state];
       return `<div class="bp-earn">${x}${map}${body[0]}${body[1]}</div>`;
     },
     sheets: {
-      'bp-plate-help': () => ({ medium: true, html: `<h4>找不到站牌码</h4><div class="pad gap12"><p class="bp-p">站牌码在每个站点牌子的右下角，夜里会亮。站牌坏了或被挡住时，可以在定位范围内让附近的合作商家帮你盖。</p><button class="btn primary"${at({ toast: '已通知站点维护，谢谢反馈' })}>报告站牌问题</button></div>` }),
+      'bp-plate-help': () => ({ medium: true, html: `<h4>找不到站牌码</h4><div class="pad gap12">${P.r5.kv([['位置', '站牌右下角 · 夜里会亮'], ['站牌损坏', '附近合作商家可代盖']], { plain: true })}<button class="btn primary"${at({ toast: '已通知站点维护，谢谢反馈' })}>报告站牌问题</button></div>` }),
     },
     bind: (root, ctx) => {
       BP.hideDock(root);
@@ -218,32 +225,34 @@
       const R = S.reward;
       const item = (k) => (k === 'pin' ? '珐琅徽章' : '明信片');
       const art = `<div class="bp-rw-art">${tier === 'pin' ? `<span class="bp-badge-wrap" style="position:relative">${BP.seal('园', gold ? 'reward-gold' : 'reward', 180)}<span class="bp-no">#${R.no} / ${R.total}</span></span>` : `<span class="bp-pc${gold ? ' gold' : ''}"><img src="assets/gameplay/xm-sh.jpg" alt=""><span>${BP.seal('园', gold ? 'reward-gold' : 'reward', 44)}</span><b>冬季·老城</b><small>#${R.no} / ${R.total}</small></span>`}</div>`;
-      const seg = `<div class="bp-sh-seg" role="radiogroup" aria-label="奖励">${['pin', 'card'].map((k) => `<button role="radio" aria-checked="${tier === k}" class="${tier === k ? 'on' : ''}" data-bp-tier="${k}">${item(k)}</button>`).join('')}</div>`;
-      const tierRow = `<div class="bp-tier"><span class="bp-tag ${gold ? 'gold' : ''}">${gold ? '金卡' : '白卡'}</span><div><b>${gold ? '集齐 12 枚 + 隐藏款' : '集齐 12 枚基础印章'}</b><span>${gold ? '金色款，只看你找没找到隐藏款，不看消费' : '找到隐藏款可升级为金卡'}</span></div></div>`;
-      const stock = `<div class="bp-stock"><div class="bp-prog"><i style="width:${((R.total - R.left) / R.total) * 100}%"></i></div><span>限量 ${R.total} · 已领 ${R.total - R.left} · 还剩 ${R.left}</span></div>`;
-      const terms = '<p class="legal-pin">免费领取 · 每人限 1 份 · 不能交易，可转赠好友 · 号码保留 14 天</p>';
+      const seg = `<div class="seg cyt cyt-segmented" role="tablist" aria-label="奖励" data-seg><span class="thumb"></span>${['pin', 'card'].map((k, i) => `<button role="tab" aria-selected="${tier === k}" class="${tier === k ? 'sel on' : ''}" data-p="${i}" data-bp-tier="${k}"><span class="lb">${item(k)}</span></button>`).join('')}</div>`;
+      const tierRow = `<div class="bp-tier"><span class="bp-tag ${gold ? 'gold' : ''}">${gold ? '金卡' : '白卡'}</span><div><b>${gold ? '集齐 12 枚 + 隐藏款' : '集齐 12 枚基础印章'}</b><span>${gold ? '找到隐藏款 · 与消费无关' : '找到隐藏款升级金卡'}</span></div></div>`;
+      // R5: stock as an NRC stat grid (affectui · Stat Card), terms as LabeledContent rows behind the reward (kobra · Item)
+      const stock = P.r5.stats([{ v: String(R.total), l: '限量' }, { v: String(R.total - R.left), l: '已领' }, { v: String(R.left), l: '还剩' }]);
+      const terms = '<p class="legal-pin">免费 · 每人 1 份 · 可转赠 · 保留 14 天</p>';
       if (state === 'locked') {
         return `${art}<div class="bp-rw-tx"><b>冬季·老城 限量${item(tier)}</b><span>还差 3 枚就能免费领取</span></div>${seg}<div class="bp-set-bar"><div class="bp-prog"><i style="width:75%"></i></div></div><p class="bp-foot c">9 / 12 · 露香园、乔家路、书隐楼</p>${stock}${fair()}<div style="height:170px"></div>
           <div class="dock-legal">${terms}<button class="btn primary"${at({ push: 'stamp-set' })}>去集印章</button></div>`;
       }
       if (state === 'sold-out' || state === 'expired') {
         const so = state === 'sold-out';
-        return `${art.replace('bp-rw-art', 'bp-rw-art off')}<div class="bp-rw-tx"><b>${so ? `${R.total} 份已全部领完` : '号码已过期'}</b><span>${so ? '你的 12 枚基础印章仍在册子里，集齐的记录也在' : '#378 保留了 14 天没有领取，已退回给其他人'}</span></div>
+        return `${art.replace('bp-rw-art', 'bp-rw-art off')}<div class="bp-rw-tx"><b>${so ? `${R.total} 份已全部领完` : '号码已过期'}</b><span>${so ? '你的印章和集齐记录都在' : '#378 超过 14 天未领'}</span></div>
           <div class="group" style="margin-top:18px"><div class="cell"><div class="tx"><b>下一季开始时提醒我</b><span>只提醒一次</span></div><button class="toggle on" data-toggle aria-label="下一季开始时提醒我"></button></div></div><div style="height:130px"></div>
           <div class="dock-legal"><button class="btn primary"${at({ push: 'passport-sets' })}>看看其他印章册</button></div>`;
       }
       if (state === 'claimed' || state === 'picked-up') {
         const sh = S.shops[shop];
         const done = state === 'picked-up';
-        return `<div class="bp-pass${done ? ' used' : ''}"><div class="bp-pass-top">${BP.seal('园', 'reward', 48)}<div><small>冬季·老城 · ${item(tier)}</small><b>#${R.no} / ${R.total}</b></div>${done ? '<em>已领取</em>' : ''}</div>
-          <div class="bp-pass-code"><span class="bp-qr" aria-hidden="true">${Array.from({ length: 49 }, (_, i) => `<i class="${(i * 7 + (i >> 2) * 3) % 5 < 2 || [0, 1, 7, 8, 5, 6, 12, 13, 35, 36, 42, 43].includes(i) ? 'on' : ''}"></i>`).join('')}</span><div><small>取件码</small><b translate="no">739 201</b><span>${done ? '12月20日 14:32 已在店内领取' : '到店出示给店员 · 保留至 1月1日'}</span></div></div>
-          <div class="bp-pass-shop"><b>${esc(sh.name)}</b><span>${esc(sh.addr)} · ${esc(sh.dist)}</span><span>营业 ${esc(sh.hours)}</span></div></div>
-          ${done ? '' : `<div class="group" style="margin-top:16px"><div role="button" class="cell"${at({ toast: '已打开步行导航' })}><div class="tx"><b>导航到店</b></div>${I('chev', 14)}</div><div role="button" class="cell"${at({ asheet: { title: '换一家店领取', items: S.shops.map((x, i) => ({ t: x.name + ' · ' + x.dist, toast: '已改到 ' + x.name })) } })}><div class="tx"><b>换一家店领取</b></div>${I('chev', 14)}</div><div role="button" class="cell"${at({ dialog: { title: '转赠给好友？', msg: '转赠后取件码会发给好友，你这一份就没有了。不能卖，也不能换。', ok: '选择好友', then: { push: 'follow-list' } } })}><div class="tx"><b>转赠给好友</b></div>${I('chev', 14)}</div></div>
-          <div class="group" style="margin-top:16px"><div role="button" class="cell destructive"${at({ dialog: { title: '放弃领取？', msg: '号码会退回给其他人，之后不能再领这一季的奖励。', ok: '放弃领取', cancel: '再想想', danger: true, alert: true, then: { state: 'normal' } } })}><div class="tx"><b>放弃领取</b></div></div></div>`}
+        // R5: the pickup pass is a bencho · Ticket with a kobra · QR Code stub (NATIVE-RULES §2 QR / ticket codes)
+        return `<div class="r5-tkwrap${done ? ' used' : ''}">${P.c7.ticket({ kicker: `冬季·老城 · ${item(tier)}`, title: `#${R.no} / ${R.total}`, sub: done ? P.r5.badge(P.r5.tone.ok, '已领取') : P.r5.badge(P.r5.tone.wait, '待领取'),
+            rows: [['取件店', `<button type="button" class="r5-inl"${at({ push: 'poi-detail', params: { id: 'p1' } })}>${esc(sh.name)}</button>`], ['地址', esc(sh.addr)], ['营业', esc(sh.hours)]],
+            stub: { code: 'CY-739201', caption: '739 201', sub: done ? '12月20日 14:32 已领取' : '到店出示 · 保留至 1月1日' } })}</div>
+          ${done ? '' : `<div class="group" style="margin-top:24px"><div role="button" class="cell"${at({ toast: '已打开步行导航' })}><div class="tx"><b>导航到店</b></div>${I('chev', 14)}</div><div role="button" class="cell"${at({ asheet: { title: '换一家店领取', items: S.shops.map((x, i) => ({ t: x.name + ' · ' + x.dist, toast: '已改到 ' + x.name })) } })}><div class="tx"><b>换一家店领取</b></div>${I('chev', 14)}</div><div role="button" class="cell"${at({ dialog: { title: '转赠给好友？', msg: '取件码会发给好友。', ok: '选择好友', then: { push: 'follow-list' } } })}><div class="tx"><b>转赠给好友</b></div>${I('chev', 14)}</div></div>
+          <div class="group" style="margin-top:16px"><div role="button" class="cell destructive"${at({ dialog: { title: '放弃领取？', msg: '号码会退回，本季不能再领。', ok: '放弃领取', cancel: '再想想', danger: true, alert: true, then: { state: 'normal' } } })}><div class="tx"><b>放弃领取</b></div></div></div>`}
           <div style="height:40px"></div>`;
       }
       return `${art}<div class="bp-rw-tx"><b>冬季·老城 限量${item(tier)}</b><span>你已集齐 12 枚${gold ? ' + 隐藏款' : ''}，这一份是你的</span></div>${seg}${tierRow}${stock}
-        <div class="bp-sec">选一家店自取<small>到店出示取件码</small></div>
+        ${P.r5.sec('选一家店自取')}
         <div class="group bp-shops">${S.shops.map((x, i) => `<button class="cell" data-bp-shop="${i}" role="radio" aria-checked="${shop === i}"><span class="bp-radio${shop === i ? ' on' : ''}"></span><div class="tx"><b>${esc(x.name)}</b><span>${esc(x.addr)} · ${esc(x.dist)} · 剩 ${x.left} 份</span></div></button>`).join('')}</div>
         <div style="height:190px"></div>
         <div class="dock-legal">${terms}<button class="btn primary" data-bp-claim>免费领取 #${R.no}</button></div>`;
@@ -272,6 +281,22 @@
 
   const st = document.createElement('style');
   st.textContent = `
+/* R5 · direction A (owner-1219f) */
+.r5a .bp-prog i{background:var(--accent)}
+.r5a .bp-season.r5-pass .r5-moment{display:block;margin:4px 0 2px}
+.r5-pass-n{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:14px 0 10px}.r5-pass-n b{font:700 44px/1 var(--sysd);font-variant-numeric:tabular-nums}.r5-pass-n span{font-size:17px;color:var(--ink2)}
+.r5a .bp-season .r5-seals,.r5-shd-seals .r5-seals,.r5-earn-seals .r5-seals{justify-content:center;gap:5px}
+.r5-shd-seals{margin:14px 0 6px}
+.r5-earn-seals{margin:18px 24px 0}.r5-earn-seals .r5-seals{justify-content:flex-start}
+.r5a .bp-seg5{margin:0 20px 16px}
+.r5-cap{display:flex;align-items:center;gap:6px;justify-content:center;margin:0 20px 36px;font-size:13px;color:var(--ink3)}.r5-cap .bp-mdot{position:static}
+.r5a .bp-det-row,#sheet.r5a-sheet .bp-det-row{background:var(--card2)}
+.r5a .bp-earn{background:var(--paper)}.r5a .bp-earn-map::after{background:linear-gradient(rgba(21,17,13,.2),rgba(21,17,13,0) 40%,var(--paper))}
+.r5a .bp-earn-stage{background:radial-gradient(60% 50% at 50% 50%,rgba(184,40,31,.28),transparent)}
+.r5a .bp-earn-free{color:var(--accent)}
+.r5-tkwrap{margin:4px 20px 0}.r5-tkwrap.used{opacity:.72}
+.r5-inl{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:rgba(242,235,223,.3);text-underline-offset:3px}
+.r5a .bp-rw-tx b{font-family:var(--serif);font-weight:900;font-size:24px}
 .bp-foot{margin:18px 20px 30px;font-size:13px;line-height:1.5;color:var(--ink3)}.bp-foot.c{text-align:center;margin:8px 20px 14px}
 .bp-set-bar{margin:16px 20px 14px}
 .bp-prog{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.bp-prog i{display:block;height:100%;border-radius:4px;background:#C8102E;transform-origin:left;animation:bpFill .9s var(--ease) both}
