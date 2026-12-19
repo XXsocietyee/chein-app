@@ -293,6 +293,11 @@ struct L14WithdrawApply: View {
         .accessibilityLabel(Text(session.t(L14Copy.loadingMore)))
     }
 
+    /// Withdrawals have no live balance read; live shows a dash instead of the sample figures.
+    private func sampleMoney(_ value: Double) -> String {
+        session.isLive ? "—" : L14Money.full(value)
+    }
+
     private var balance: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -300,14 +305,14 @@ struct L14WithdrawApply: View {
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l14Wrap()
-                Text(L14Money.full(L14Fixture.withdrawable))
+                Text(sampleMoney(L14Fixture.withdrawable))
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
                     .l14Wrap()
                 HStack(alignment: .top, spacing: CheinSpace.side) {
-                    stat(session.t(L14Copy.pendingSettlement), L14Money.full(L14Fixture.pendingSettlement))
-                    stat(session.t(L14Copy.totalEarnings), L14Money.full(L14Fixture.lifetimeEarnings))
+                    stat(session.t(L14Copy.pendingSettlement), sampleMoney(L14Fixture.pendingSettlement))
+                    stat(session.t(L14Copy.totalEarnings), sampleMoney(L14Fixture.lifetimeEarnings))
                 }
                 .padding(.top, CheinRadius.xs)
             }
