@@ -70,3 +70,4 @@
     '清掉本机的迷雾、足迹和漫游记录 · 已上传的记录保留': 'Clears fog, tracks and roam records on this phone · uploaded records stay',
   });
 })(window.Proto);
+(function (P) { if (P.r4) P.r4.en({ '2 件道具 · 1 张券': '2 items · 1 coupon', '主题背包 · 2 件道具 · 1 张券': 'Theme backpack · 2 items · 1 coupon', '纪念票根': 'Keepsake stub', '保存或分享': 'Save or share', '评价与分享': 'Rate and share', '排行榜': 'Leaderboard', '已通关 · 12月10日': 'Cleared · Dec 10', '本关': 'This round', '印': '印' }); })(window.Proto);
