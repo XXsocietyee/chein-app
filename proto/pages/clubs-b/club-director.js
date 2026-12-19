@@ -452,7 +452,7 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
   const SHOP_X = { m0: ['assets/home-search/shop.jpg', '4.9', '120 m'], m1: ['assets/home-search/mer1.jpg', '4.7', '80 m'], m2: ['assets/midlife-day.jpg', '4.6', '150 m'], m3: ['assets/shanghai-slice.jpg', '4.8', '220 m'], m4: ['assets/home-search/friends.jpg', '4.5', '300 m'], m5: ['assets/flavor-tour.jpg', '4.7', '90 m'] };
   const cat = (x) => T(x.sub).split(' · ')[0];
   function invHead(title, back) {
-    return `<div class="cdinv-hd">${back ? `<button type="button" class="cdinv-b"${B.cb('dirInvBack')} aria-label="${esc(L('返回', 'Back'))}">${G.back(18)}</button>` : '<span></span>'}<b>${esc(title)}</b><button type="button" class="cdinv-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button></div>`;
+    return `<div class="cdinv-hd"><span class="cdinv-lead"><button type="button" class="cdinv-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>${back ? `<button type="button" class="cdinv-b"${B.cb('dirInvBack')} aria-label="${esc(L('返回', 'Back'))}">${G.back(18)}</button>` : ''}</span><b>${esc(title)}</b><span></span></div>`;
   }
   function shopCard(x, o) {
     const ex = SHOP_X[x.id];
@@ -861,9 +861,10 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
   const stInv = document.createElement('style');
   stInv.textContent = `
 .cdinv{padding:0 20px 24px!important;text-align:left}
-.cdinv-hd{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:40px 1fr 40px;align-items:center;height:64px;margin:0 -20px 8px;padding:8px 16px 0;background:rgba(28,28,30,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.cdinv-hd{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:88px 1fr 88px;align-items:center;height:64px;margin:0 -20px 8px;padding:8px 16px 0;background:rgba(28,28,30,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .cdinv-hd b{text-align:center;font:600 17px var(--sysd)}
-.cdinv-hd .cdinv-x{grid-column:3}
+.cdinv-lead{display:flex;gap:8px}
+.cdinv-x{width:40px;height:40px;min-width:40px;border-radius:22px;padding:0;border:.5px solid rgba(255,255,255,.16);background:rgba(120,120,128,.28);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.25);color:#fff;display:grid;place-items:center;cursor:pointer}
 .cdinv-b{width:40px;height:40px;border-radius:20px;border:.5px solid rgba(255,255,255,.16);background:rgba(120,120,128,.28);color:#fff;display:grid;place-items:center;cursor:pointer}
 .cdinv-q{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:rgba(118,118,128,.24);color:#8E8E93}
 .cdinv-q input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:400 17px var(--sys);outline:none}

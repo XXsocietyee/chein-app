@@ -443,7 +443,7 @@
         if (d.method === 3) body = `<h5>${esc(d.question)}</h5>${d.options.map((o, i) => `<button class="opt2" data-ttact="pv-opt" data-k="${'ABCD'[i]}">${'ABCD'[i]}.${esc(o)}</button>`).join('')}<button class="btn primary dim" data-ttact="pv-done" style="margin-top:14px">完成预览</button>`;
         else if (d.method === 1) body = `<h5>${esc(d.question)}</h5><input data-ttact="pv-input" placeholder="输入预览答案" aria-label="预览答案"><button class="btn primary dim" data-ttact="pv-done" style="margin-top:22px">完成预览</button>`;
         else body = `<div class="tips">该玩法验证方式为「${esc(d.methodStr)}」，请报名参与活动后体验。</div><button class="btn secondary" data-close>知道了</button>`;
-        return `<div class="between" style="padding:0 16px 10px"><span style="width:34px"></span><h4 style="margin:0">节点交互预览</h4><button class="glass-btn" style="min-width:34px;height:34px;padding:0" data-close aria-label="关闭">${I('xmark', 16)}</button></div><div class="topic-template-pv">${body}</div>`;
+        return `<div class="between" style="padding:0 16px 10px"><button class="glass-btn" style="min-width:34px;height:34px;padding:0" data-close aria-label="关闭">${I('xmark', 16)}</button><h4 style="margin:0">节点交互预览</h4><span style="width:34px"></span></div><div class="topic-template-pv">${body}</div>`;
       },
       report: sheetReport,
       viewer: sheetViewer,

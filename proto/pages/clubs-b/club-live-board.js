@@ -200,7 +200,7 @@
 .tsb-hero .gameplay-map{width:100%;height:100%;display:block}
 .tsb-hero.off{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:260px;color:var(--ink3,#8E8E93);font-size:15px}
 .tsb-hero.off b{font-weight:500}
-.tsb-live{position:absolute;left:16px;top:62px;display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:rgba(0,0,0,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:500 13px var(--sys);color:#fff}
+.tsb-live{position:absolute;right:16px;top:62px;display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:rgba(0,0,0,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:500 13px var(--sys);color:#fff}
 .tsb-live i{width:7px;height:7px;border-radius:50%;background:#30D158;animation:tsb-p 1.8s infinite}
 .tsb-panel{position:relative;margin-top:-28px;padding:24px 20px 48px;border-radius:28px 28px 0 0;background:#000}
 .tsb-ph{display:flex;flex-direction:column;gap:6px;margin-bottom:24px}

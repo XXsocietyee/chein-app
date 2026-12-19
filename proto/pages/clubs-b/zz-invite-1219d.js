@@ -4,7 +4,7 @@
       date-time, members n/4, club (→ club-detail), primary 加入 (white) + 婉拒, expiry caption.
       References: Runbuds "Let's run" invite, Finch goal-buddy invite (FROM + message bubble), Discord server invite card,
       ChatGPT "Alex invited you" sheet.
-   2. Send invitations — D sheet that advances in place (back chevron top-left on step 2, × top-right, no step pills):
+   2. Send invitations — D sheet that advances in place (× leading, same spot on every step; back chevron next to it on step 2; no step pills):
       pick people (search + suggested, Strava find-friends), invitee profile as a layered C sheet, then session + chapter,
       personal message ≤ 50 chars and a live preview of what the invitee sees.
    3. 组队邀请 page (F) — 收到 / 发出; sent rows show 待回复 / 已加入 / 已婉拒 / 已过期 as dot + word, 撤回 on pending rows.
@@ -85,7 +85,7 @@
   /* ---------- send flow (D, advances in place) ---------- */
   const SD = { step: 1, sel: [], q: '', session: 0, chapter: 1, msg: '' };
   P.__ivxSD = SD;
-  const hd = (title, back) => `<div class="ivs-hd">${back ? `<button type="button" class="ivs-b" data-ivs="back" aria-label="${esc(L('返回', 'Back'))}">${I('back', 18)}</button>` : '<span></span>'}<b>${esc(title)}</b><button type="button" class="ivs-x" data-close aria-label="关闭">${I('xmark', 16)}</button></div>`;
+  const hd = (title, back) => `<div class="ivs-hd"><span class="ivs-lead"><button type="button" class="ivs-x" data-close aria-label="关闭">${I('xmark', 16)}</button>${back ? `<button type="button" class="ivs-b" data-ivs="back" aria-label="${esc(L('返回', 'Back'))}">${I('back', 18)}</button>` : ''}</span><b>${esc(title)}</b><span></span></div>`;
   function personRow(x) {
     const on = SD.sel.includes(x.id);
     const full = !on && SD.sel.length >= OPEN_SEATS;
@@ -280,10 +280,11 @@
 .ivx-cap{margin:6px 0 0;text-align:center;font-size:13px;color:var(--ink3,#8E8E93)}
 /* send flow */
 .ivs-root{padding:0 20px 24px;color:var(--ink);text-align:left}
-.ivs-hd{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:40px 1fr 40px;align-items:center;height:64px;margin:0 -20px 8px;padding:8px 16px 0;background:inherit}
+.ivs-hd{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:88px 1fr 88px;align-items:center;height:64px;margin:0 -20px 8px;padding:8px 16px 0;background:inherit}
 .sheet.tall .ivs-hd{background:rgba(28,28,30,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .ivs-hd b{text-align:center;font:600 17px var(--sysd)}
-.ivs-hd .ivs-x{grid-column:3}
+.ivs-lead{display:flex;gap:8px}
+.ivs-x{width:40px;height:40px;min-width:40px;border-radius:22px;padding:0;border:.5px solid rgba(255,255,255,.16);background:rgba(120,120,128,.28);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.25);color:#fff;display:grid;place-items:center;cursor:pointer}
 .ivs-b{width:40px;height:40px;border-radius:20px;border:.5px solid rgba(255,255,255,.16);background:rgba(120,120,128,.28);color:#fff;display:grid;place-items:center;cursor:pointer}
 .ivs-q{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:rgba(118,118,128,.24);color:var(--ink3,#8E8E93)}
 .ivs-q input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:400 17px var(--sys);outline:none}

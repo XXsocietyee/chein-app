@@ -402,7 +402,7 @@ img{max-width:100%}
 .sheet.behind{transform:translateY(calc(var(--depth,1) * -14px)) scale(calc(1 - var(--depth,1) * .05));filter:brightness(.62);pointer-events:none;z-index:60;transition:transform .45s var(--el),filter .3s}
 .sheet.cover{top:0;left:0;right:0;bottom:0;max-height:none;border-radius:0;padding-top:58px;background:rgba(14,14,16,.78);transform:translateY(100%)}
 .sheet.cover.on{transform:none}
-.cover-x{position:absolute;top:56px;right:16px;z-index:3}
+.cover-x{position:absolute;top:56px;left:16px;right:auto;z-index:3}
 /* progressive blur on image cards: 4 stacked backdrop blurs, each masked lower than the last */
 .pcard{isolation:isolate}
 .pcard::after{background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.42))}
@@ -436,7 +436,7 @@ html{--fit:1}
 .tabbar.gone{transform:translateY(170px);opacity:0;pointer-events:none}
 .tabbar.gone *{pointer-events:none}
 .miniplayer.playing .mp-art{width:100%}
-.sh-x{position:absolute;top:14px;right:14px;left:auto;z-index:4;width:36px;height:36px;border-radius:16px;border:0;display:grid;place-items:center;color:var(--ink);background:rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);cursor:pointer;transition:transform .3s var(--el)}
+.sh-x{position:absolute;top:14px;left:14px;right:auto;z-index:4;width:36px;height:36px;border-radius:16px;border:0;display:grid;place-items:center;color:var(--ink);background:rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);cursor:pointer;transition:transform .3s var(--el)}
 .sh-x:active{transform:scale(.88)}
 .sheet h4{margin-top:10px}
 /* roam: avatar top-left, mini-program spacing (pages/roam .intro-head/.intro-top/.intro-nav) */
@@ -475,7 +475,7 @@ html{--fit:1}
 
 /* create-theme colour sheet */
 .sheet.cover:has([data-ct]){background:var(--ct,#8FE388);transition:transform .5s var(--spring),background .12s linear;padding-top:54px;color:var(--ct-ink,#141416)}
-.sheet.cover:has([data-ct]) .cover-x{right:16px;left:auto;top:58px;background:rgba(255,255,255,.35);color:var(--ct-ink,#141416)}
+.sheet.cover:has([data-ct]) .cover-x{left:16px;right:auto;top:58px;background:rgba(255,255,255,.35);color:var(--ct-ink,#141416)}
 .ct{display:flex;flex-direction:column;height:100%}
 .ct-top{display:flex;justify-content:flex-end;padding:4px 16px}
 .ct-go{height:40px;padding:0 18px;border-radius:22px;border:0;background:rgba(255,255,255,.4);color:inherit;opacity:.55;font:600 15px var(--sys);cursor:pointer;transition:opacity .2s,transform .3s var(--el)}
@@ -633,7 +633,7 @@ html{--ts:1}
 .sheet.pop{left:14px;right:14px;top:50%;bottom:auto;max-height:82%;border-radius:32px;border:0;transform:translateY(-50%) scale(.6);opacity:0;transition:transform .5s cubic-bezier(.3,1.25,.5,1),opacity .2s;padding-top:0}
 .sheet.pop.on{transform:translateY(-50%) scale(1);opacity:1}
 .sheet.pop .grab{display:none}
-.sheet.pop .sh-x{top:12px;left:auto;right:12px}
+.sheet.pop .sh-x{top:12px;left:12px;right:auto}
 
 /* home: hero then the feed in one scroll (owner 12-12: scroll down, don't switch pages) */
 .home-hero{position:relative;min-height:100%}
@@ -1040,7 +1040,7 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 
 /* full-screen verify / result: × top-left, centred icon and title, actions pinned */
 .sheet.cover.verify{display:flex;flex-direction:column;text-align:center;background:#0A0A0B;padding:0 0 20px}
-.sheet.cover.verify .cover-x{right:16px;left:auto;top:56px}
+.sheet.cover.verify .cover-x{left:16px;right:auto;top:56px}
 .sheet.cover.verify .dock-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex}
 .sheet.cover.verify .verify-body{margin:auto;display:flex;flex-direction:column;align-items:center;padding:88px 28px 24px}
 .sheet.cover.verify .verify-ic{width:88px;height:88px;border-radius:44px;display:grid;place-items:center;background:rgba(255,255,255,.08);margin-bottom:22px;color:#fff}
@@ -1051,7 +1051,7 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 /* search + list picker: round dark field, round × beside it, 62px rows, no rules, first row lit */
 .pick-bar{display:flex;align-items:center;gap:10px;margin:6px 16px 12px}
 .pick-bar .searchf{flex:1;margin:0!important;height:44px;min-height:44px;border-radius:22px!important;background:#1C1C1E!important}
-.pick-bar .sh-x{position:relative!important;top:auto!important;left:auto!important;right:auto!important;flex:0 0 40px}
+.pick-bar .sh-x{position:relative!important;top:auto!important;left:auto!important;right:auto!important;flex:0 0 40px;order:-1}
 .sheet.pick .cell,.screen[data-page="city-picker"] .cell{min-height:62px!important}
 .sheet.pick .cell+.cell::before,.screen[data-page="city-picker"] .cell+.cell::before{display:none!important}
 .sheet.pick .group:first-of-type .cell:first-child,.screen[data-page="city-picker"] [data-hsc="list"] .group:first-of-type .cell:first-child{background:rgba(255,255,255,.08)}
@@ -1120,7 +1120,16 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 .sheet.tall .tall-hd .tall-grab{position:absolute!important;left:50%;top:6px;transform:translateX(-50%);margin:0!important;padding:0!important;width:36px!important;height:5px!important;border-radius:3px;background:rgba(255,255,255,.3)!important}
 .sheet.tall .tall-hd .tall-grab::before,.sheet.tall .tall-hd .tall-grab::after{display:none!important}
 .sheet.tall .tall-hd .sh-x,.sheet.tall .tall-hd .tall-lead{position:static!important;grid-column:3;width:36px!important;height:36px!important;min-width:36px!important;border-radius:18px!important;background:#2C2C2E!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#fff;display:grid;place-items:center;animation:none}
-.sheet.tall .tall-hd .tall-lead{grid-column:1}
+.sheet.tall .tall-hd .tall-lead{grid-column:3}
+/* 12-19d (HIG sheets, NATIVE-STANDARD-1219): Close sits in the cancellation position — leading edge — on every sheet;
+   a back chevron goes before it, a menu / secondary action trails */
+.sheet.tall>.tall-hd{grid-template-columns:84px 1fr 84px!important}
+.sheet.tall .tall-hd>*{grid-row:1}
+.sheet.tall .tall-hd .sh-x{grid-column:1!important;justify-self:start}
+.sheet.tall .tall-hd .tall-lead{justify-self:end}
+.sheet.tall .tall-hd .tall-lead[aria-label="返回"]{grid-column:1!important;justify-self:start}
+.sheet.tall .tall-hd:has(.tall-lead[aria-label="返回"]) .sh-x{justify-self:end}
+.sheet.tall .tall-hd .tall-inline{grid-column:2}
 .sheet.tall .tall-inline{grid-column:2;text-align:center;font:600 17px/1.2 var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .25s}
 .sheet.tall.collapsed .tall-inline{opacity:1;transform:none}
 .sheet.tall .tall-title{padding:2px 20px 14px}

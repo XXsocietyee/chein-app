@@ -43,12 +43,12 @@ English after shots.
 |---|---|---|---|
 | 队伍状态 `club-live-board` | Title 队伍与答题 + grey subtitle; three tabs 队伍 / 地图 / 答题; filter chips (wrapping to two rows); each team card had status pill, sentence, 7 dot-segments, a fold-out matrix, two pill buttons; member D sheet with matrix + grey privacy paragraphs | Title 队伍状态; live dot + topic (→ 活动详情); 3 big numbers (在路上 / 已完成 / 到场 16/18, count up); one list of team cards: name + elapsed time, status dot + word · 第 n 站 · 站名, one progress bar n/8, avatar stack + n 人 · 1 分钟前; tap → **E cover**: live map with every member's avatar, panel rising over it (name, status, 3 stats), 成员 rows 68 pt (→ profile, 队长 caption, 「1 分钟前 · 邮政大楼附近」, 未共享位置 in orange), 站点 rows with answers folded per stop (✓ / ✗ per member, 答案 caption), 路线 → 剧情与玩法; one caption 「仅本场导演和队长可见」 | `#/club-live-board`, `?state=team`, `?state=ended` |
 | 收到的组队邀请 | `team-join` page (mini-program layout) only; no card, no message, no club link | Card from 通知 (new row), 组队邀请 list and the roam map pill: inviter avatar 80 + name + 邀请你加入, message bubble, team cover, 场次 / 章节 / 队员 3/4 rows, club row → club detail, white 加入 + 婉拒, expiry caption; states joined (查看队伍) / 邀请已失效 / 队伍已满 / 去买这一场的票. Opens as D when taller than the centred card allows (framework rule) | `#/team-invites?state=card` (`card-joined`, `card-expired`, `card-full`, `card-ticket`), `#/notifications`, `#/roam?state=team-invite` |
-| 发出邀请 | `teamInvite` sheet = share card + copy link only | D sheet, two steps in place: search, 还剩 n 个空位, chosen avatars, 推荐 / 俱乐部成员 rows with checkboxes (limited to open seats), tap avatar → 对方主页 (layered; 37 场 / 102 公里 / 1 一起玩过, clubs → club, 查看完整主页, 选为队友), 分享邀请链接 row; step 2 (back top-left): 发给…, 场次 radio rows, 章节 segmented control, 留言 ≤ 50 with counter, live 「对方看到的」 preview; 发送邀请 · n 人 | `#/team-invites?state=send`, `profile`, `send-2` |
+| 发出邀请 | `teamInvite` sheet = share card + copy link only | D sheet, two steps in place: search, 还剩 n 个空位, chosen avatars, 推荐 / 俱乐部成员 rows with checkboxes (limited to open seats), tap avatar → 对方主页 (layered; 37 场 / 102 公里 / 1 一起玩过, clubs → club, 查看完整主页, 选为队友), 分享邀请链接 row; step 2 (× stays at the leading edge, back chevron next to it): 发给…, 场次 radio rows, 章节 segmented control, 留言 ≤ 50 with counter, live 「对方看到的」 preview; 发送邀请 · n 人 | `#/team-invites?state=send`, `profile`, `send-2` |
 | 组队邀请 (new page) | — | 收到 / 发出 segmented; rows 72 pt; sent statuses 待回复 / 已加入 / 已婉拒 / 已过期 / 已撤回 as dot + word; 撤回 → A alert; + → send flow. Linked from 队伍详情 「已发出的邀请 · 2 待回复」 | `#/team-invites?state=sent` |
-| 邀请商家 (`club-director`) | Step pills 选商家 / 选站点 / 发出邀约, in-content 「‹ 上一步」, letter avatars, three steps, terms as a paragraph | Two steps in place; header × right, back chevron left on step 2; merchant cards (photo, name, ★ rating · distance · category; photo → merchant page; partner / invited shown as dot + word); step 2 merchant row (→ merchant), 站点 radio rows (taken / invited dimmed with dot), 条款 3 key-value rows (合作方式 / 玩家权益 / 有效期至), 留言 ≤ 50, 发出邀约 | `#/club-director?state=merchant-invite`, `merchant-confirm` |
+| 邀请商家 (`club-director`) | Step pills 选商家 / 选站点 / 发出邀约, in-content 「‹ 上一步」, letter avatars, three steps, terms as a paragraph | Two steps in place; × fixed at the leading edge, back chevron next to it on step 2; merchant cards (photo, name, ★ rating · distance · category; photo → merchant page; partner / invited shown as dot + word); step 2 merchant row (→ merchant), 站点 radio rows (taken / invited dimmed with dot), 条款 3 key-value rows (合作方式 / 玩家权益 / 有效期至), 留言 ≤ 50, 发出邀约 | `#/club-director?state=merchant-invite`, `merchant-confirm` |
 | 我的模板 | 16 pt margins, 62 pt rows, coloured chip, two-line grey reasons | 20 pt margins, 72 pt rows, status dot + word · one-line note (reasons shortened) | `#/my-templates` |
 | 队伍详情 | Badge 「队长」 overlapping the avatar; four chips wrapping onto two rows | Seats: avatar + name + 队长 / 队员 caption (tappable → profile), empty seats 「空位 · 邀请」; counts as a 3-column number grid; expiry caption; 「已发出的邀请」 row; prototype demo button removed | `#/team-detail` |
-| Every sheet (×) | × top-**left** on medium sheets and on every sheet with its own header (212 sheets in the audit), and on full-screen covers with no input | × top-right everywhere; back / ✓ top-left (grid columns pinned in `clubs-a/00-shared.js`; `.sh-x` right in `proto.css`; cover-x right) | `#/settings` → 隐私与定位, any sheet |
+| Every sheet (Close) | Mixed: × leading on most medium sheets and sheets with their own header, trailing on centred cards, full-screen covers and D sheets with a framework header (counts in D-3) | Owner rule updated mid-run (`298c68e7`, NATIVE-STANDARD-1219 → HIG sheets): Close in the cancellation position — **leading edge, same place on every sheet** — Done / ✓ and menus trailing; in a D sheet a back chevron sits right after the ×, so the × never moves between steps (`proto.css` `.sh-x` / `.cover-x` / `.tall-hd`, `clubs-a/00-shared.js` `.ios-sh`, custom headers of the new sheets). The first commit of this round (`f5515fc3`) had moved × to the trailing edge per the earlier §3 text; that is reverted | `#/settings` → 隐私与定位, `#/club-director?state=merchants`, `#/team-invites?state=send-2` |
 | In-content back / close buttons | 「关闭」 / 「返回」 / 「返回上一页」 / 「上一步」 buttons at the bottom of 17 files' pages and sheets | Removed; dead-end states got a way forward: 去首页, 去俱乐部, 看看其他俱乐部, 回到俱乐部, 申请成为主理人, 重试, 取消 | e.g. `#/club-roles?state=no-permission`, `#/club-workbench?state=gone` |
 | 发布活动 `publish-activity` | Step-pill row 活动内容 / 票务与合作 / …; bottom 「上一步」; success = text only (dead end) | Caption 「2 / 3 · 票务与合作」; nav back steps back; success → 查看项目 / 完成 | `#/publish-activity?state=step2`, `success` |
 | Copy | 「原型 / 演示 / 模拟」 in labels and toasts (23 files); grey explanation paragraphs | Neutral action words; short labels: play hub cards (跟着故事，一站一站解锁 …), 6 家小店 · 30 天内任意顺序, 带成员走城市主题、办线下活动, 2 位玩家拍到同一年份才上图, 让信任的人知道你在哪, 默认不出现在「附近的局」, 金点：合作商家彩色版，核销后解锁, 每周日 21:00 更新, … | `#/play-hub`, `#/fe-play`, `#/stamp-set` |
@@ -59,15 +59,15 @@ English after shots.
 
 | Check | Before (`85b1a32e`) | After |
 |---|---|---|
-| Sheets with × left of centre | 212 | 1 (`participation-list` detail: a back chevron top-left by design) |
+| Sheets with Close on the leading edge / trailing edge (all page sheets opened from the default state) | 196 / **104** (inconsistent) | 298 / **0** |
 | Step-pill rows (sheets / flows) | 2 (`club-director` 邀请商家, `publish-activity`) | 0 (remaining `.stepper` = quantity steppers; onboarding progress dots kept) |
 | In-content 返回 / 关闭 / 上一步 buttons (source grep) | 34 | 0 |
 | 原型 / 演示 / 模拟 in visible strings (source grep) | 28 | 0 |
 | Pages with horizontal scroll | 1 (`friend-profile`) | 0 |
 | Terminal states with no action | 1 (`publish-activity?success`) | 0 |
 | Page errors (default states + page sheets) | 0 | 0 |
-| Long grey lines (≥ 40 chars at ≤ 14 px, default states + sheets) | 41 | 35 (the rest are legal / rules sheets, user posts, the review index) |
-| Text under 11.5 px (count) | 40 | 25 |
+| Long grey lines (≥ 40 chars at ≤ 14 px, default states + sheets) | 40 | 35 (the rest are legal / rules sheets, user posts, the review index) |
+| Text under 11.5 px (text nodes) | 26 | 13 |
 
 ### D-4. Checks
 - `node vm.Script` on every edited / new JS — all pass; `build_manifest.py` → 137 modules.
@@ -84,6 +84,10 @@ English after shots.
 - Flows clicked by script (zh + en, **20 / 20 pass each, 0 page errors**): team card → E cover → stop folds → member → profile; notification → invite card → 加入 → 查看队伍;
   婉拒; roam pill → card; 邀请队友 → pick 2 (third blocked by seats) → avatar → profile → 选为队友 → 下一步 → 场次 / 章节 / 留言
   (preview updates live) → 发送 → 组队邀请 发出 → 撤回 alert → 已撤回; 邀请商家 → card → 下一步 → back → stop → 发出邀约.
+- After the owner's Close-placement update (`298c68e7`): Close moved to the leading edge on every sheet (audit 298 / 0), the
+  three stragglers fixed (`template-detail` preview, `merchant-intro` search sheets via `.pick-bar`), the new headers' × styled
+  by class so it stays round in en; re-run: 20 / 20 flows zh + en, 36 sheet-state sweep checks zh + en — 0 failures; the
+  sheet screenshots in `handoff/shots/owner-1219d/` were retaken.
 - Screenshots of each redesigned page were looked at against NRC / Strava before committing (spacing, one focal element,
   dot + word status, × position, no grey paragraphs).
 
