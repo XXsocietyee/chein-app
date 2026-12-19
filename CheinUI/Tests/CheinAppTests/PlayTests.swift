@@ -56,3 +56,18 @@ import Testing
     #expect(left == 1)
     #expect(model.pageID == "play-session")
 }
+
+@MainActor @Test func anInLaneStepIsAPushWithItsOwnSession() {
+    let picker = L19Session(pageID: "theme-picker", state: "normal")
+    picker.themeIndex = 2
+    picker.go("monopoly")
+    picker.go("order-list")
+    #expect(picker.pageID == "theme-picker")
+    #expect(picker.pushes.map(\.pageID) == ["monopoly", "order-list"])
+    let game = picker.child(picker.pushes[0])
+    #expect(game.pageID == "monopoly")
+    #expect(game.themeIndex == 2)
+    #expect(game.pushes.isEmpty)
+    picker.pop(picker.pushes[0])
+    #expect(picker.pushes.isEmpty)
+}
