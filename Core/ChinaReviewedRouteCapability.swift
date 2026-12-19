@@ -1105,9 +1105,9 @@ public enum ChinaReviewedRouteCapability {
         "/api/club-compensation/hours/report": .liveInProduction,
         "/api/club-compensation/quality/evidence": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/access/me": .liveInProduction,
-        "/api/club/activity/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/activity/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/activity/join": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/activity/cancel": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/waitlist/cancel; literal stays in catalogs/grants only
+        "/api/club/activity/detail": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/occurrence/status; literal stays in catalogs/grants only
+        "/api/club/activity/join": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/waitlist/join; literal stays in catalogs/grants only
         "/api/club/admission/receipt": .newBackendOnly, // routes-remap-1219: served on chengyin master 9e7fa9e7 (ApiClubController); not on production 014fc0d8 until the next deploy
         "/api/club/badge/create": .liveInProduction,
         "/api/club/badge/grant": .liveInProduction,
@@ -1148,10 +1148,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/event-ops/waitlist/join": .liveInProduction,
         "/api/club/event-ops/waitlist/status": .liveInProduction,
         "/api/club/event-ops/waitlist/{}": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/club/events": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/events/Checkin": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/events": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/series/list; literal stays in catalogs/grants only
+        "/api/club/events/Checkin": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/attendance/correct; literal stays in catalogs/grants only
         "/api/club/events/proxy-enroll": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/events/save": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/events/save": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/series/create; literal stays in catalogs/grants only
         "/api/club/governance/ban": .liveInProduction,
         "/api/club/governance/cases/appeal": .liveInProduction,
         "/api/club/governance/cases/mine": .liveInProduction,
@@ -1174,8 +1174,8 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/members": .liveInProduction,
         "/api/club/merchants": .liveInProduction,
         "/api/club/my": .liveInProduction,
-        "/api/club/notices": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/notices/send": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/notices": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-notification/audience-counts; literal stays in catalogs/grants only
+        "/api/club/notices/send": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-notification/send; literal stays in catalogs/grants only
         "/api/club/open-settings/member-post": .liveInProduction,
         "/api/club/open-settings/merchant-coop": .liveInProduction,
         "/api/club/open-settings/public-visible": .liveInProduction,
