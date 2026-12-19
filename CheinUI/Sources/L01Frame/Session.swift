@@ -23,6 +23,8 @@ enum L01Time {
     static let passportOpen: TimeInterval = 0.56
     /// Follow-through after a sheet has travelled off with `CheinMotion.sheet`.
     static let sheetTravel: TimeInterval = 0.33
+    /// `CheinMotion.push` (response 0.36, damping 0.86) has visibly settled by then.
+    static let pushSettle: TimeInterval = 0.5
     /// After a location grant, the prototype moves on by itself.
     static let allowAdvance: TimeInterval = 1.3
     static let allowAdvanceReduced: TimeInterval = 0.9

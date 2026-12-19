@@ -76,7 +76,10 @@ public struct L01SignInForm: View {
             ageDeclinedView
         } else {
             form
-                .onAppear { if !adultConfirmed { askAge = true } }
+                .task {
+                    guard !adultConfirmed, (try? await Task.sleep(for: .seconds(L01Time.pushSettle))) != nil else { return }
+                    askAge = !adultConfirmed
+                }
                 .alert(CheinCopy(zh: "你已年满 18 周岁吗？", en: "Are you 18 or older?").text(lang), isPresented: $askAge) {
                     Button(CheinCopy(zh: "已满 18 周岁", en: "I'm 18 or older").text(lang)) { adultConfirmed = true }
                     Button(CheinCopy(zh: "未满 18 周岁", en: "I'm under 18").text(lang), role: .cancel) {
