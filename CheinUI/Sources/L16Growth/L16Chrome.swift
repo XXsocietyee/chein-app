@@ -213,6 +213,7 @@ struct L16ScrollKey: PreferenceKey {
 struct L16Page<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
+    @Environment(\.l16Pushed) private var pushed
     let title: CheinCopy
     var large: Bool
     var collapses: Bool
@@ -249,8 +250,24 @@ struct L16Page<Content: View>: View {
     }
 
     var body: some View {
+        if pushed {
+            page
+                .navigationTitle(title.text(lang))
+                .l16TitleMode(large: large)
+                .toolbar {
+                    ToolbarItem(placement: .l16Trail) { trail() }
+                }
+        } else {
+            VStack(spacing: 0) {
+                nav
+                page
+            }
+        }
+    }
+
+    /// A pushed page's title is the system bar's; the lane root draws its own nav row and large title.
+    private var page: some View {
         VStack(spacing: 0) {
-            nav
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     GeometryReader { proxy in
@@ -260,7 +277,7 @@ struct L16Page<Content: View>: View {
                         )
                     }
                     .frame(height: 0)
-                    if large {
+                    if large && !pushed {
                         Text(title.text(lang))
                             .font(.chein(.largeTitle, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -1449,6 +1466,68 @@ struct L16Toast: View {
     }
 }
 
+struct L16Push: Hashable {
+    let id: UUID
+}
+
+private enum L16PushedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// A destination this lane pushed onto the navigation stack: the system bar and back pop it.
+    var l16Pushed: Bool {
+        get { self[L16PushedKey.self] }
+        set { self[L16PushedKey.self] = newValue }
+    }
+}
+
+extension ToolbarItemPlacement {
+    static var l16Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func l16TitleMode(large: Bool) -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(large ? .large : .inline)
+        #else
+        self
+        #endif
+    }
+}
+
+/// True while a page's own sheet or layer is up, so the system swipe must not pop the page under it.
+struct L16SwipeLocked: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+/// A pushed destination, with the one system-swipe gate for its page.
+private struct L16PushedPage<Page: View>: View {
+    let push: L16Push
+    let stack: [L16Dest]
+    @ObservedObject var covers: L16Covers
+    @ObservedObject var bus: L16Bus
+    @ViewBuilder let page: (L16Dest) -> Page
+    @State private var locked = false
+
+    var body: some View {
+        if let dest = stack.first(where: { $0.id == push.id }) {
+            page(dest)
+                .environment(\.l16Pushed, true)
+                .onPreferenceChange(L16SwipeLocked.self) { locked = $0 }
+                .cheinSystemSwipeBack(locked || covers.depth > 0 || bus.dialog != nil ? false : nil)
+        }
+    }
+}
+
 public struct L16Screen: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLocalBack) private var localBack
@@ -1458,70 +1537,34 @@ public struct L16Screen: View {
     @StateObject private var bus = L16Bus()
     @StateObject private var covers = L16Covers()
     @State private var stack: [L16Dest]
-    @State private var dragX: CGFloat = 0
-    @State private var swiping = false
-    @State private var width: CGFloat = 1
-    @State private var leaving = false
-    @State private var swipeFinish = 0
-    @State private var swipeCancel = 0
-    @State private var dragOrigin: CGFloat = 0
-    @State private var snapArmed = false
-    @State private var crossed = false
-    @State private var popToken = 0
-    @State private var popTask: Task<Void, Never>?
 
     public init(pageID: String, state: String = "normal", param: String? = nil) {
         _stack = State(initialValue: [L16Dest(pageID: pageID, state: state, param: param)])
     }
 
     public var body: some View {
-        let topID = stack.last?.id
-        let underID = stack.dropLast().last?.id
-        ZStack {
-            GeometryReader { geo in
-                let pageWidth = max(geo.size.width, 1)
-                ZStack {
-                    // Keep each destination's local state until that UUID leaves the stack.
-                    ForEach(stack) { dest in
-                        let isTop = dest.id == topID
-                        let progress = min(1, max(0, dragX / pageWidth))
-                        page(dest)
-                            .opacity(isTop || dest.id == underID ? 1 : 0)
-                            .offset(x: isTop ? dragX : -pageWidth * 0.3 * (1 - progress))
-                            .allowsHitTesting(isTop)
-                            .accessibilityHidden(!isTop)
-                            .gesture(backSwipe(pageWidth), including: isTop ? (covers.depth > 0 ? .subviews : .all) : .none)
-                    }
-                }
-                .onAppear { width = pageWidth }
-                .onChange(of: pageWidth) { _, newValue in width = newValue }
-            }
-            if let dialog = bus.dialog {
-                L16DialogView(spec: dialog)
-            }
-            if let toast = bus.toast {
-                L16Toast(text: toast)
-            }
+        // Each destination is a real navigation push: the system back and edge swipe pop exactly one.
+        CheinLaneStack(path: pushes) {
+            if let root = stack.first { page(root) }
+        } destination: { push in
+            L16PushedPage(push: push, stack: stack, covers: covers, bus: bus) { page($0) }
+        } chrome: { content in
+            content
+                .overlay { if let dialog = bus.dialog { L16DialogView(spec: dialog) } }
+                .overlay { if let toast = bus.toast { L16Toast(text: toast) } }
+                .l16Sheet(isPresented: $bus.showShare) { L16ShareSheet() }
+                .environmentObject(bus)
+                .environmentObject(covers)
         }
-        .l16Sheet(isPresented: $bus.showShare) {
-            L16ShareSheet()
-        }
-        .environmentObject(bus)
-        .environmentObject(covers)
-        .cheinHaptic(.light, trigger: swipeFinish)
         .preference(key: CheinInnerNavigation.self, value: stack.count > 1 || covers.depth > 0)
-        .cheinHaptic(.selection, trigger: swipeCancel)
         .onChange(of: bus.pushToken) { _, _ in
             guard let dest = bus.pending else { return }
+            bus.pending = nil
             if dest.pageID == "roam", let rootTab {
-                bus.pending = nil
                 rootTab("roam", nil, nil)
                 return
             }
             stack.append(dest)
-            bus.pending = nil
-            dragX = width
-            withAnimation(reduceMotion ? nil : CheinMotion.push) { dragX = 0 }
         }
         .onChange(of: bus.popToken) { _, _ in
             guard stack.count > 1 else {
@@ -1531,72 +1574,19 @@ public struct L16Screen: View {
                 }
                 return
             }
-            finishPop(animation: CheinMotion.push)
+            stack.removeLast()
         }
     }
 
-    private func finishPop(animation: Animation) {
-        popTask?.cancel()
-        popToken += 1
-        let token = popToken
-        leaving = true
-        withAnimation(reduceMotion ? nil : animation) { dragX = width }
-        popTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 360_000_000)
-            guard Task.isCancelled == false, token == popToken else { return }
-            if stack.count > 1 { stack.removeLast() }
-            dragX = 0
-            leaving = false
-        }
-    }
-
-    private func backSwipe(_ pageWidth: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onChanged { value in
-                guard stack.count > 1, covers.depth == 0, bus.dialog == nil else { return }
-                guard value.startLocation.x < CheinSpace.titleToContent else { return }
-                if swiping == false {
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    swiping = true
-                    popTask?.cancel()
-                    popToken += 1
-                    leaving = false
-                    dragOrigin = dragX
-                }
-                let raw = dragOrigin + value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    dragX = L16Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = raw > pageWidth * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    crossed = true
-                    swipeFinish += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
+    /// The destinations above the root as the lane path; a system pop drops them from the stack.
+    private var pushes: Binding<[L16Push]> {
+        Binding(
+            get: { stack.dropFirst().map { L16Push(id: $0.id) } },
+            set: { next in
+                let kept = Set(next.map(\.id))
+                stack = Array(stack.prefix(1)) + stack.dropFirst().filter { kept.contains($0.id) }
             }
-            .onEnded { value in
-                guard swiping else { return }
-                swiping = false
-                let projected = dragOrigin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > pageWidth * 0.5 {
-                    if crossed == false { swipeFinish += 1 }
-                    crossed = false
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L16Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    finishPop(animation: motion)
-                } else {
-                    if crossed == false { swipeCancel += 1 }
-                    crossed = false
-                    snapArmed = false
-                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackCancel : L16Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity))
-                    withAnimation(motion) { dragX = 0 }
-                }
-            }
+        )
     }
 
     @ViewBuilder

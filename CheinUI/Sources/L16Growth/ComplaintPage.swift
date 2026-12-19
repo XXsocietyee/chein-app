@@ -190,7 +190,7 @@ struct ComplaintPage: View {
         .padding(.top, -CheinSpace.side)
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
-        .l16EdgeBack(enabled: sheet == nil && historyItem == nil)
+        .l16SwipeBack(enabled: sheet == nil && historyItem == nil)
         .allowsHitTesting(historyItem == nil)
         .accessibilityHidden(historyItem != nil)
         .overlay {
