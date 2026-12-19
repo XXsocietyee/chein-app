@@ -1,4 +1,4 @@
-/* Bets 3 + 5 (owner 12-18): club loop and creator mini-templates. Shared helpers for this lane: region switch
+/* Bet 3 (owner 12-18): club loop (bet 5 creator pages removed 12-19). Shared helpers for this lane: region switch
    (?region=cn|us, also a box in the review panel), the iOS share sheet with 3:4 / 9:16 exports, add-to-calendar,
    a drawn map, faces. References per page: pages/zz-bets-clubs/REFERENCES.md. */
 (function (P) {

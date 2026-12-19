@@ -1,7 +1,6 @@
 /* Bet 4 — recaps. game-recap (Spotify Wrapped stories: bars, tap / hold, one fact per page, share card last;
    route page reuses the P.replay trace), crew-diary (Retro weekly album + Pikmin Bloom lifelog weekday bar and
-   weekly lookback), year-review (Spotify Wrapped sequence + Letterboxd stat pages and firsts + Strava Year in Sport
-   distance comparison). Sharing always goes through the system share sheet (bp-share); nothing rewards sharing. */
+   weekly lookback). year-review (2026 城市年报) was removed on owner feedback 12-19 (too late for 2026). Sharing always goes through the system share sheet (bp-share); nothing rewards sharing. */
 (function (P) {
   'use strict';
   const BP = P.bp, esc = P.esc, I = P.icon, at = BP.at;
@@ -99,46 +98,6 @@
     },
   });
 
-  /* ======================= year-review (年报 · story) ======================= */
-  const YR = ['normal', 'distance', 'fog', 'stations', 'stamps', 'clubs', 'firsts', 'persona', 'summary'];
-  P.page({
-    id: 'year-review', title: '2026 城市年报', area: BP.AREA4, route: null, nav: false, large: false, dockHide: true,
-    states: YR.concat(['few', 'not-ready']),
-    render: ({ state }) => {
-      if (state === 'not-ready') {
-        return `<div class="bps"><div class="bps-top"><span class="sp"></span><button class="glass-btn" data-back aria-label="关闭">${I('xmark', 16)}</button></div><div class="bps-slide on" style="background:#14161C"><div class="bps-k">2026 城市年报</div><div class="bps-h">12月28日 见</div><div class="bps-sub">今年还剩几天。走完最后几步，我们把这一年整理好给你。</div><div class="bps-acts"><button class="btn primary" data-toggle="已开启"${at({ toast: '年报生成时会提醒你' })}>生成时提醒我</button></div></div></div>`;
-      }
-      const few = state === 'few';
-      const D = [['黄浦区', 42], ['静安区', 18], ['徐汇区', 7], ['虹口区', 2]];
-      const TOP = [['外白渡桥', 14], ['豫园', 9], ['武康大楼', 7], ['四行仓库', 5], ['新天地', 4]];
-      const FIRSTS = [['3月2日', '第一枚印章', '黄浦 · 外滩'], ['4月18日', '第一次夜行', '外滩夜行俱乐部'], ['7月9日', '第一次集齐一册', '外滩万国建筑 8 / 8'], ['9月27日', '第一次组队', '周末小队 · 4 人'], ['12月18日', '第一枚隐藏款', '夜雪·九曲桥']];
-      const MONTHS = [8, 12, 19, 22, 26, 18, 24, 31, 28, 41, 33, 24];
-      const mx = Math.max(...MONTHS);
-      const slides = few ? [
-        `<div class="bps-slide" style="background:#1A1030"><div class="in" style="--d:0"><div class="bps-k">2026 城市年报</div><div class="bps-h">今年你出门了 2 次</div><div class="bps-sub">不多，但每一步都算数。</div></div><div class="in" style="--d:1"><div class="bps-big">4.1<small>公里</small></div></div><div class="bpr-seals in" style="--d:2">${BP.seal('滩', 'base', 90)}${BP.seal('园', 'base', 90)}</div></div>`,
-        `<div class="bps-slide" style="background:#0E2A2A"><div class="in" style="--d:0"><div class="bps-k">明年</div><div class="bps-h">冬季·老城还剩 72 天</div><div class="bps-sub">12 枚基础印章都是免费的。</div></div><div class="bps-acts in" style="--d:1"><button class="btn primary"${at({ push: 'stamp-set' })}>看看冬季·老城</button><button class="btn line" data-back>完成</button></div></div>`,
-      ] : [
-        `<div class="bps-slide bpy-intro"><div class="bpy-glyphs" aria-hidden="true">${['滩', '园', '河', '武', '门', '渡', '铺', '雪'].map((g, i) => `<span style="--i:${i};left:${8 + (i % 4) * 23}%;top:${10 + Math.floor(i / 4) * 46}%;transform:rotate(${i * 13 - 40}deg)">${BP.seal(g, i === 7 ? 'hidden-found' : 'base', 58)}</span>`).join('')}</div><div class="in" style="--d:0"><div class="bps-k">城瘾</div><div class="bps-h" style="font-size:44px">你的 2026<br>城市年报</div><div class="bps-sub">一年的路，用 30 秒走一遍。</div></div><div class="bps-hint">点一下开始</div></div>`,
-        `<div class="bps-slide" style="background:#101A33"><div class="in" style="--d:0"><div class="bps-k">距离</div><div class="bps-h">今年你走了</div></div><div class="in" style="--d:1"><div class="bps-big">286.4<small>公里</small></div><div class="bps-sub">差不多从上海走到南京。</div></div><div class="bpy-months in" style="--d:2">${MONTHS.map((m, i) => `<i class="${m === mx ? 'max' : ''}" style="height:${Math.round((m / mx) * 100)}%"><b>${i + 1}</b></i>`).join('')}</div><div class="in bps-sub" style="--d:3">10 月走得最多：41 公里</div><div class="bpy-share in" style="--d:4">${shareBtn('今年走了 286.4 公里', '城瘾 · 2026 城市年报')}</div></div>`,
-        `<div class="bps-slide" style="background:#0B0B0D"><div class="in" style="--d:0"><div class="bps-k">迷雾</div><div class="bps-h">上海的迷雾，你拨开了</div><div class="bps-big">12.4<small>%</small></div></div><div class="bpy-dist">${D.map(([n, v], i) => `<div class="in" style="--d:${i + 1}"><span>${n}</span><i><b style="width:${v}%"></b></i><em>${v}%</em></div>`).join('')}</div><div class="bpy-share in" style="--d:5">${shareBtn('上海迷雾拨开 12.4%', '城瘾 · 2026 城市年报')}</div></div>`,
-        `<div class="bps-slide" style="background:#2A1A0A"><div class="in" style="--d:0"><div class="bps-k">最常去</div><div class="bps-h">你的前 5 站</div></div><ol class="bpr-list big">${TOP.map(([n, c], i) => `<li class="in" style="--d:${i + 1}"><i>${i + 1}</i><b>${n}</b><span>${c} 次</span></li>`).join('')}</ol><div class="bpy-share in" style="--d:6">${shareBtn('我的前 5 站：外白渡桥、豫园…', '城瘾 · 2026 城市年报')}</div></div>`,
-        `<div class="bps-slide" style="background:#2A0D10"><div class="in" style="--d:0"><div class="bps-k">印章</div><div class="bps-h">64 枚印章</div><div class="bps-sub">集齐 2 册 · 找到 1 枚隐藏款 · 11 枚商家彩色版</div></div><div class="bpy-wall">${['滩', '园', '河', '武', '门', '渡', '铺', '浜', '南', '阁', '文', '庙'].map((g, i) => `<span class="bpr-sl" style="--d:${(i % 6) + 1}">${BP.seal(g, i === 4 ? 'merchant' : 'base', 62, i === 4 ? st0[0].m : null)}</span>`).join('')}<span class="bpr-sl" style="--d:7">${BP.seal('雪', 'hidden-found', 62)}</span></div><div class="bpy-share in" style="--d:8">${shareBtn('今年 64 枚印章', '城瘾 · 2026 城市年报', BP.seal('雪', 'hidden-found', 76))}</div></div>`,
-        `<div class="bps-slide" style="background:#0E2A2A"><div class="in" style="--d:0"><div class="bps-k">俱乐部</div><div class="bps-h">18 次一起出门</div></div><div class="bpy-club in" style="--d:1">${BP.crew.club.people.slice(0, 4).map((p) => BP.avatar(p, 52)).join('')}</div><div class="in" style="--d:2"><div class="bpy-tag">外滩夜行俱乐部 · 常客</div><div class="bps-sub">去得最多的俱乐部。另外在「周末小队」里走了 5 次。</div></div><div class="bpy-share in" style="--d:3">${shareBtn('18 次一起出门', '城瘾 · 2026 城市年报')}</div></div>`,
-        `<div class="bps-slide" style="background:#1A1030"><div class="in" style="--d:0"><div class="bps-k">第一次</div><div class="bps-h">今年的 5 个第一次</div></div><ol class="bpy-firsts">${FIRSTS.map(([d, t, s], i) => `<li class="in" style="--d:${i + 1}"><small>${d}</small><b>${t}</b><span>${s}</span></li>`).join('')}</ol></div>`,
-        `<div class="bps-slide" style="background:linear-gradient(160deg,#3A1418,#0A0A0B 70%)"><div class="in" style="--d:0"><div class="bps-k">你的城市人格</div><div class="bps-h" style="font-size:44px">夜行收藏家</div><div class="bps-sub">你 62% 的印章是晚上 7 点以后盖的。城市灯亮起来的时候，你出门。</div></div><div class="bpy-share in" style="--d:1">${shareBtn('我是夜行收藏家', '城瘾 · 2026 城市年报')}</div></div>`,
-        `<div class="bps-slide" style="background:#0A0A0B"><div class="in" style="--d:0"><div class="bps-k">2026 · 总结</div></div><div class="in bpr-cardwrap" style="--d:1"><div class="bpr-final bpy-sum r916"><div class="bpy-sum-in"><small>城瘾 · 2026 城市年报</small><b>夜行收藏家</b><div class="g"><div><b>286.4</b><span>公里</span></div><div><b>12.4%</b><span>上海迷雾</span></div><div><b>64</b><span>印章</span></div><div><b>18</b><span>次同行</span></div></div><span class="top">最常去 · 外白渡桥</span></div></div></div>
-          <div class="bps-acts in" style="--d:2">${ratioSeg('916')}<div class="row2"><button class="btn secondary"${at({ toast: '已保存到相册' })}>保存图片</button><button class="btn primary"${at({ 'bp-share-cfg': { title: '夜行收藏家 · 2026', sub: '城瘾 · 2026 城市年报' } })}>分享</button></div><button class="btn line" data-bpr-again>重新播放</button></div></div>`,
-      ];
-      return `<div class="bps" tabindex="0" aria-label="2026 城市年报，点右侧下一页，点左侧上一页，按住暂停">${BP.storyBars(slides.length)}${top('2026 城市年报')}${slides.join('')}</div>`;
-    },
-    bind: (root, ctx) => {
-      BP.hideDock(root);
-      if (ctx.state === 'not-ready') return;
-      BP.story(root, { start: Math.max(0, YR.indexOf(ctx.state)), dur: 4200 });
-      root.addEventListener('click', (e) => { if (e.target.closest('[data-bpr-again]')) { e.stopPropagation(); BP.storyGo(0); } });
-    },
-  });
-
   /* ======================= entry points in existing pages ======================= */
   const start0 = P.start;
   P.start = function () {
@@ -146,7 +105,7 @@
       const mr = P.pages['tools-monthly-recap'];
       if (mr) {
         const r0 = mr.render;
-        mr.render = (ctx) => r0(ctx) + `<div class="group-title">更多回顾</div><div class="group">${P.ui.cell({ icon: 'sparkle', tint: '#C8102E', title: '2026 城市年报', sub: '一年的路，用 30 秒走一遍', on: { push: 'year-review' } })}${P.ui.cell({ icon: 'people', tint: '#30D158', title: '本周城市日记', sub: '俱乐部和好友小队的这一周', on: { push: 'crew-diary' } })}${P.ui.cell({ icon: 'route', tint: '#0A84FF', title: '最近一局回顾', sub: '外滩夜行计划 · 12月18日', on: { push: 'game-recap' } })}</div><div style="height:40px"></div>`;
+        mr.render = (ctx) => r0(ctx) + `<div class="group-title">更多回顾</div><div class="group">${P.ui.cell({ icon: 'people', tint: '#30D158', title: '本周城市日记', sub: '俱乐部和好友小队的这一周', on: { push: 'crew-diary' } })}${P.ui.cell({ icon: 'route', tint: '#0A84FF', title: '最近一局回顾', sub: '外滩夜行计划 · 12月18日', on: { push: 'game-recap' } })}</div><div style="height:40px"></div>`;
       }
       const pr = P.pages['play-recap'];
       if (pr) {
@@ -162,7 +121,7 @@
 
   const st = document.createElement('style');
   st.textContent = `
-.screen[data-page="game-recap"],.screen[data-page="year-review"]{overflow:hidden;background:#000}
+.screen[data-page="game-recap"]{overflow:hidden;background:#000}
 .bpr-map{background:#0D0F14}
 .bpr-mapimg{position:absolute;inset:0;background:var(--bg) center/cover;opacity:.55}
 .bpr-mapimg::after{content:"";position:absolute;inset:0;background:linear-gradient(#0D0F14 0,rgba(13,15,20,0) 30%,rgba(13,15,20,0) 60%,#0D0F14)}
@@ -222,35 +181,6 @@
 .bpd-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:0 16px;border-radius:16px;overflow:hidden}
 .bpd-grid img{width:100%;aspect-ratio:1;object-fit:cover;cursor:pointer}
 .bpd-link{display:inline;border:0;background:none;color:var(--link);font:inherit;padding:0;margin-left:4px;cursor:pointer}
-/* year review */
-.bpy-intro{background:radial-gradient(80% 60% at 50% 30%,#3A1418,#0A0A0B)}
-.bpy-glyphs{position:relative;height:260px;margin:0 -10px 10px}
-.bpy-glyphs>span{position:absolute;opacity:0}
-.bps-slide.on .bpy-glyphs>span{animation:bprSlam .6s var(--spring) calc(var(--i) * 120ms + 150ms) both}
-.bpy-months{display:flex;align-items:flex-end;gap:5px;height:120px;margin:30px 0 10px}
-.bpy-months i{position:relative;flex:1;border-radius:4px 4px 2px 2px;background:rgba(255,255,255,.22);transform-origin:bottom}
-.bpy-months i.max{background:#7FD4C6}
-.bpy-months b{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font:500 10px var(--sys);color:rgba(255,255,255,.5)}
-.bps-slide.on .bpy-months i{animation:bpyGrow .8s var(--ease) .5s both}
-@keyframes bpyGrow{from{transform:scaleY(0)}}
-.bpy-dist{display:flex;flex-direction:column;gap:14px;margin-top:30px}
-.bpy-dist div{display:flex;align-items:center;gap:12px}.bpy-dist span{flex:none;width:58px;font:700 15px var(--sys)}
-.bpy-dist i{flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.bpy-dist i b{display:block;height:100%;background:#F5F5F7;border-radius:6px;transform-origin:left}
-.bps-slide.on .bpy-dist i b{animation:bpFill 1s var(--ease) .6s both}
-.bpy-dist em{flex:none;width:40px;text-align:right;font:600 14px var(--mono);font-style:normal;color:rgba(255,255,255,.7)}
-.bpy-share{margin-top:auto;display:flex;justify-content:center}.bpy-share .btn{width:auto;padding:0 18px;height:44px}
-.bpy-wall{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;justify-items:center;margin:30px 0 20px}
-.bpy-club{display:flex;justify-content:center;margin:40px 0 24px}.bpy-club .bp-av+.bp-av{margin-left:-12px}
-.bpy-tag{display:inline-block;padding:6px 12px;border-radius:12px;background:#30D158;color:#000;font:800 14px var(--sys)}
-.bpy-firsts{list-style:none;margin:26px 0 0;padding:0 0 0 18px;border-left:2px solid rgba(255,255,255,.18);display:flex;flex-direction:column;gap:18px}
-.bpy-firsts li{position:relative;display:flex;flex-direction:column;gap:2px}
-.bpy-firsts li::before{content:"";position:absolute;left:-25px;top:4px;width:10px;height:10px;border-radius:50%;background:#C8102E;border:2px solid #1A1030}
-.bpy-firsts small{font:600 12px var(--mono);color:rgba(255,255,255,.55)}.bpy-firsts b{font:700 19px var(--sysd)}.bpy-firsts span{font-size:14px;color:rgba(255,255,255,.7)}
-.bpy-sum{background:linear-gradient(160deg,#3A1418,#120809)!important;color:#fff!important}
-.bpy-sum-in{position:absolute;inset:0;padding:16px 14px;display:flex;flex-direction:column;gap:6px}
-.bpy-sum-in>small{font:700 9px var(--sys);letter-spacing:.12em;color:#FF8A8A}.bpy-sum-in>b{font:900 24px/1.1 "Songti SC",serif}
-.bpy-sum-in .g{display:grid;grid-template-columns:1fr 1fr;gap:12px 6px;margin-top:auto}.bpy-sum-in .g div{display:flex;flex-direction:column}.bpy-sum-in .g b{font:800 19px var(--sysd)}.bpy-sum-in .g span{font-size:10px;color:rgba(255,255,255,.6)}
-.bpy-sum-in .top{font-size:11px;color:rgba(255,255,255,.7);margin-top:8px}
 @media (prefers-reduced-motion:reduce){.bps-slide.on .bpr-route path{transition:none}.bps-slide.on .bpr-stop{transition:none}.bps-slide.on .bpr-sl,.bps-slide.on .bpy-glyphs>span,.bps-slide.on .bpy-months i,.bps-slide.on .bpy-dist i b{animation:none;opacity:1}}
 `;
   document.head.appendChild(st);

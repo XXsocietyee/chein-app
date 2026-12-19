@@ -5,10 +5,11 @@
    &review=1). Remove this file to drop all added entries.
    Added here:
    - roam (漫游护照 tab)   → passport-sets   first tile in the passport row
-   - me                    → creator-page    row under 我的项目;  → sc-collection  row under 收集册
+   - collection-book       → sc-collection   row on top of 收集册 (moved off 我的 on 12-19 so 我的 keeps its pre-12-18 layout)
    - club-detail           → next meetup (topic-detail via=session, member 新增 block), club-calendar, club-event invite  rows above the tabs
-   - template (发布 tab)    → mini-template, walk-record  rows above the topic / play tabs; merchant view → sc-merchant-home
-   - topic-detail          → template-fork   row above the detail tabs
+   - template (发布 tab)    → merchant view only (?state=merchant…) → sc-merchant-home; the default 发布 tab is untouched
+   12-19 owner feedback: the creators feature (mini-template, walk-record, template-fork, creator-page) was removed, with its
+   rows on 发布 / 我的 / 主题详情; those three pages are back to their pre-12-18 layout.
    - template-editor       → station-reveal  扫码 · 显形 section under 参与方式
    - scan-entry            → ar-reveal       fourth button next to 模拟扫码 / 相册 / 输入编号 */
 (function (P) {
@@ -37,11 +38,10 @@
   // 漫游 · 漫游护照: seasonal stamps tile first in the passport row
   wrap('roam', (h) => after(h, '<div class="xcx-row">', `<button class="xcx-tile rv-entry" aria-label="${esc(T('季节印章 · 新', 'Seasonal stamps · new'))}"${at({ push: 'passport-sets' })}><span class="xcx-box rv-tile-box"><img class="stamp" src="assets/roam-journey/passport/stamp.png" alt="">${NEW()}</span><em translate="no">${esc(T('季节印章', 'Seasonal stamps'))}</em></button>`));
 
-  // 我的: creator page under 我的项目, city collection under 收集册
-  wrap('me', (h) => {
-    let o = before(h, '<div class="sec"><h3>收集册</h3>', group([cell({ push: 'creator-page', icon: 'sparkle', tint: '#5E5CE6', t: T('创作者主页', 'Creator page'), s: T('我的模板、游玩数据、被复刻', 'My templates, plays, forks') })]));
-    o = o.replace(/(<div class="om-stacks">[\s\S]*?<\/button><\/div>)/, `$1${group([cell({ push: 'sc-collection', icon: 'star', tint: '#D6B25E', t: T('我的城市收藏', 'My city collection'), s: T('到店在 AR 里找到的招牌收藏品', 'Signature collectibles found in shops in AR') })])}`);
-    return o;
+  // 收集册: city collection (open question: 5th deck vs row; kept off 我的 so 我的 stays as before 12-18)
+  wrap('collection-book', (h, ctx) => {
+    if (ctx.state !== 'normal') return h;
+    return group([cell({ push: 'sc-collection', icon: 'star', tint: '#D6B25E', t: T('我的城市收藏', 'My city collection'), s: T('到店在 AR 里找到的招牌收藏品', 'Signature collectibles found in shops in AR') })], 'rv-cb') + h;
   });
 
   // 俱乐部详情: next meetup + club calendar above the tabs
@@ -55,21 +55,10 @@
     ], 'rv-club'));
   });
 
-  // 发布 (template root): mini template + walk to record; merchant view adds the signature collectible row
+  // 发布 (template root): merchant view only adds the signature collectible row (default 发布 tab unchanged)
   wrap('template', (h, ctx) => {
-    if (/^(loading|error)$/.test(ctx.state)) return h;
-    const cells = [
-      cell({ push: 'mini-template', icon: 'sparkle', tint: '#30D158', t: T('迷你模板', 'Mini template'), s: T('3–5 站，约 10 分钟发布', '3–5 stops, publish in about 10 minutes') }),
-      cell({ push: 'walk-record', icon: 'route', tint: '#0A84FF', t: T('边走边录', 'Walk to record'), s: T('录一段路，路上放站', 'Record a walk, drop stops on the way') }),
-    ];
-    if (/^merchant/.test(ctx.state)) cells.push(cell({ push: 'sc-merchant-home', icon: 'star', tint: '#D6B25E', t: T('招牌收藏品', 'Signature collectible'), s: T('把店里的招牌做成 AR 收藏品', 'Turn your shop\'s signature object into an AR collectible') }));
-    return before(h, '<div class="tgtabs">', group(cells, 'rv-pub'));
-  });
-
-  // 主题详情: use this template
-  wrap('topic-detail', (h, ctx) => {
-    if (/^(loading|error|missing-param)$/.test(ctx.state)) return h;
-    return before(h, '<div class="topic-template-tpd-tabs"', group([cell({ push: 'template-fork', icon: 'copy', tint: '#5E5CE6', t: T('用这个模板', 'Use this template'), s: T('做我城市的版本，保留原作者署名', 'Make my city\'s version, credit kept') })], 'rv-topic'));
+    if (!/^merchant/.test(ctx.state)) return h;
+    return before(h, '<div class="tgtabs">', group([cell({ push: 'sc-merchant-home', icon: 'star', tint: '#D6B25E', t: T('招牌收藏品', 'Signature collectible'), s: T('把店里的招牌做成 AR 收藏品', 'Turn your shop\'s signature object into an AR collectible') })], 'rv-pub'));
   });
 
   // 编辑玩法模板: 扫码 · 显形 station settings
