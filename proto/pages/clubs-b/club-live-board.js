@@ -70,6 +70,10 @@
     return { ans: T(S0.a), ok: true, t: time, tries: 1 };
   }
   const mark = (r) => (!r ? `<span class="clb-mk none">${L('未答', 'Not yet')}</span>` : r.ok === true ? `<span class="clb-mk ok">${I('check', 13)}${L('正确', 'Correct')}</span>` : r.ok === false ? `<span class="clb-mk bad">${I('xmark', 12)}${r.open ? L('答错 · 可再答', 'Wrong · can retry') : L('错误', 'Wrong')}</span>` : `<span class="clb-mk sub">${L('已提交', 'Sent')}</span>`);
+  // 12-19 v4 align: the same 队伍进度 matrix as team-detail (P.teamMatrix in clubs-b/team.js); a node counts as done for a
+  // member once they arrived and their answer was not wrong (photo / free answers count) — members[].doneTaskIds
+  const matrix = (t, hl, note) => (P.teamMatrix ? P.teamMatrix({ tasks: STOPS.map((x) => T(x.n)), ratio: 0.5, hl, note,
+    members: t.mem.map((m, mi) => ({ name: T(m), tags: [m[2] ? '队长' : '队员'], done: STOPS.map((_, si) => si).filter((si) => { const r = rec(t, mi, si); return r && r.ok !== false; }) })) }) : '');
   const pill = (st) => `<span class="clb-pill" style="--c:${ST[st][1]}">${esc(T(ST[st][0]))}</span>`;
   const av = (name) => `<span class="clb-av" aria-hidden="true">${esc(name.slice(0, 1))}</span>`;
 
@@ -88,7 +92,7 @@
         <div class="clb-th"><b>${esc(T(t.name))}</b>${pill(st)}</div>
         <p class="clb-where">${esc(ended && t.st !== 'done' ? L(`停在${stopName(Math.max(t.done - 1, 0))}`, `Stopped at ${stopName(Math.max(t.done - 1, 0))}`) : where(t))}</p>
         <div class="clb-prog" role="img" aria-label="${esc(L(`完成 ${t.done} / 7 站`, `${t.done} of 7 stops done`))}">${STOPS.map((_, i) => `<i class="${i < t.done ? 'on' : i === t.at && t.st !== 'done' && t.st !== 'notyet' ? 'cur' : ''}"></i>`).join('')}<span>${t.done}/7</span></div>
-        <details class="clb-mems"><summary>${esc(L(`${t.mem.length} 位成员`, `${t.mem.length} members`))}</summary>${members}</details>
+        <details class="clb-mems"><summary>${esc(L(`${t.mem.length} 位成员 · 队伍进度`, `${t.mem.length} members · team progress`))}</summary><div class="clb-mx">${matrix(t, -1, false)}</div>${members}</details>
         <div class="clb-acts">${ended ? '' : `<button type="button" class="clb-btn" data-clb-go="map" data-clb-team="${t.id}">${I('pin', 14)}${L('在地图上看', 'See on map')}</button>`}<button type="button" class="clb-btn" data-clb-go="answers" data-clb-ans-team="${t.id}">${I('check', 14)}${L('看答题', 'Answers')}</button></div>
       </div>`;
     }).join('');
@@ -154,6 +158,7 @@
       tall: true, title: T(m), sub: T(t.name) + (m[2] ? ' · ' + L('队长', 'Leader') : ''),
       html: `<div class="clb-sheet"><div class="clb-sum"><div><b>${t.done}/7</b><span>${L('完成站点', 'Stops done')}</span></div><div><b class="ok">${right}</b><span>${L('答对', 'Correct')}</span></div><div><b>${answered.length - right}</b><span>${L('答错 / 无答案', 'Wrong / open')}</span></div></div>
         <div class="clb-lab">${L('状态与位置', 'Status and location')}</div><div class="clb-card"><div class="clb-srow"><div class="tx"><b>${esc(T(ST[t.st][0]))}</b><span>${esc(loc)}</span></div>${pill(t.st)}</div></div>
+        <div class="clb-lab">${L('队伍进度', 'Team progress')}</div><div class="clb-card clb-mx">${matrix(t, mi)}</div>
         <div class="clb-lab">${L('答题记录', 'Answer record')}</div><div class="clb-card">${rows}</div>
         <p class="clb-priv">${I('lock', 13)}${L('只给本场的导演和队长看。成员退出本场后，这里不再显示他的位置。', 'Only this session’s director and leaders see this. Once a member leaves the session, their location is no longer shown.')}</p></div>`,
     };
@@ -264,6 +269,7 @@
 .clb-srow .no{flex:0 0 auto;width:24px;height:24px;border-radius:7px;background:#3A3A3C;display:grid;place-items:center;font:700 12px var(--sys);color:var(--ink3)}.clb-srow .no.on{background:#12B886;color:#fff}
 .clb-srow .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.clb-srow .tx b{font-size:15px;font-weight:600}.clb-srow .tx span{font-size:12.5px;color:var(--ink3)}.clb-srow .tx span.dim{color:#12B886}
 .clb-sheet .clb-priv{margin-bottom:16px}
+.clb-mx{padding:10px 0 12px}.clb-card.clb-mx{padding:12px 14px}.clb-mems .clb-mx{box-shadow:inset 0 -1px 0 #2C2C2E}
 @media (prefers-reduced-motion:reduce){.clb-live i{animation:none}}
 `;
   document.head.appendChild(st);
