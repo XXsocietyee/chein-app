@@ -26,13 +26,15 @@
     { n: ['天后宫', 'Tianhou Temple'], a: null, free: true },
   ];
   const N = STOPS.length;
+  // direction A · 朱印: each stop is a seal; the glyph is the first character of the stop (number in English)
+  const GLYPHS = () => STOPS.map((s, i) => L(s.n[0][0], String(i + 1)));
   const PINS = [{ x: 82, y: 22 }, { x: 70, y: 26 }, { x: 58, y: 34 }, { x: 46, y: 41 }, { x: 46, y: 55 }, { x: 52, y: 68 }, { x: 66, y: 74 }, { x: 80, y: 66 }];
   const AVS = ['assets/clubs-b/memoji-1.webp', 'assets/clubs-b/memoji-2.webp', 'assets/clubs-b/memoji-3.webp', 'assets/avatar.jpg', 'assets/city-camera.jpg', 'assets/flavor-tour.jpg', 'assets/treasure-hunter.jpg', 'assets/clubs-b/d_profile.webp'];
   const ST = {
-    notyet: [['未出发', 'Not started'], '#8E8E93'],
-    moving: [['在路上', 'On the way'], '#0A84FF'],
-    arrived: [['答题中', 'Answering'], '#FF9F0A'],
-    done: [['已完成', 'Finished'], '#30D158'],
+    notyet: [['未出发', 'Not started'], 'var(--ink3)'],
+    moving: [['在路上', 'On the way'], 'var(--r3-accent)'],
+    arrived: [['答题中', 'Answering'], 'var(--orange)'],
+    done: [['已完成', 'Finished'], 'var(--green)'],
   };
   // done = stops finished; at = index of the stop they are at / heading to; mins = elapsed minutes; ago = minutes since last position
   const TEAMS = [
@@ -64,7 +66,7 @@
     return { ans: T(S0.a), ok: true, t: time };
   }
   const correct = (t) => t.mem.reduce((n, _, mi) => n + STOPS.filter((_, si) => { const r = rec(t, mi, si); return r && r.ok === true; }).length, 0);
-  const dot = (st, ended) => { const k = ended && st !== 'done' ? null : st; return `<span class="tsb-st"><i style="background:${k ? ST[k][1] : '#8E8E93'}"></i>${esc(k ? T(ST[k][0]) : L('未完成', 'Unfinished'))}</span>`; };
+  const dot = (st, ended) => { const k = ended && st !== 'done' ? null : st; return `<span class="tsb-st"><i style="background:${k ? ST[k][1] : 'var(--ink3)'}"></i>${esc(k ? T(ST[k][0]) : L('未完成', 'Unfinished'))}</span>`; };
   const avStack = (t, max) => `<span class="tsb-avs">${t.mem.slice(0, max).map((m, mi) => `<img src="${avOf(t, mi)}" alt="">`).join('')}${t.mem.length > max ? `<i>+${t.mem.length - max}</i>` : ''}</span>`;
   const bar = (t) => `<div class="tsb-bar" role="img" aria-label="${esc(L(`完成 ${t.done} / ${N} 站`, `${t.done} of ${N} stops`))}"><span style="width:${(t.done / N) * 100}%"></span></div>`;
 
@@ -73,16 +75,16 @@
     const moving = TEAMS.filter((t) => t.st === 'moving' || t.st === 'arrived').length;
     const done = TEAMS.filter((t) => t.st === 'done').length;
     // §7 · affectui Stat Card + bencho Rolling counter
-    const stats = P.c7.stat([{ v: moving, l: L('在路上', 'Out now'), dot: '#0A84FF' }, { v: done, l: L('已完成', 'Finished'), dot: '#30D158' }, { v: 16, unit: '/18', l: L('到场', 'Checked in'), meter: 16 / 18 }], { cls: 'tsb-c7s' });
+    const stats = P.c7.stat([{ v: moving, l: L('在路上', 'Out now'), dot: 'var(--r3-accent)' }, { v: done, l: L('已完成', 'Finished'), dot: 'var(--green)' }, { v: 16, unit: '/18', l: L('到场', 'Checked in'), meter: 16 / 18 }], { cls: 'tsb-c7s' });
     // §7 · affectui Running Now / Agent Fleet card, boardui Agent progress pill badge, bencho Progress ticks + Avatar group
     const cards = TEAMS.map((t) => {
       const live = !ended && (t.st === 'moving' || t.st === 'arrived');
       const k = ended && t.st !== 'done' ? null : t.st;
-      const badge = P.c7.badge(k ? ST[k][1] : '#8E8E93', k ? T(ST[k][0]) : L('未完成', 'Unfinished'), { pill: true, live });
+      const badge = P.c7.badge(k ? ST[k][1] : 'var(--ink3)', k ? T(ST[k][0]) : L('未完成', 'Unfinished'), { pill: true, live });
       return `<button type="button" class="tsb-card${live ? ' live' : ''}" data-tsb-team="${t.id}" aria-label="${esc(T(t.name))}">
         <span class="tsb-r1"><b>${esc(T(t.name))}</b>${badge}</span>
         <span class="tsb-r2">${I('pin', 14)}<span>${esc(ended && t.st !== 'done' ? stopName(Math.max(t.done - 1, 0)) : where(t))}</span><span class="tsb-time"${live ? ` data-tsb-tick="${t.mins * 60 + ((t.mins * 7) % 60)}"` : ''}>${dur(t.mins)}</span></span>
-        <span class="tsb-r3">${P.c7.ticks(t.done, N, { cur: live ? t.at : -1, label: L(`完成 ${t.done} / ${N} 站`, `${t.done} of ${N} stops`) })}<span class="tsb-n">${t.done}/${N}</span></span>
+        <span class="tsb-r3">${P.r3.seals(t.done, N, { glyphs: GLYPHS(), cur: live, drop: true, label: L(`完成 ${t.done} / ${N} 站`, `${t.done} of ${N} stops`) })}<span class="tsb-n">${t.done}/${N}</span></span>
         <span class="tsb-r4">${P.c7.avatars(t.mem.map((m, mi) => avOf(t, mi)), { max: 4, size: 28 })}<span class="tsb-sub">${esc(ended ? L(`${t.mem.length} 人`, `${t.mem.length} people`) : t.st === 'notyet' ? L(`${t.mem.length} 人 · 未出发`, `${t.mem.length} people · not started`) : L(`${t.mem.length} 人 · 1 分钟前`, `${t.mem.length} people · 1 min ago`))}</span>${I('chev', 14)}</span>
       </button>`;
     }).join('');
@@ -98,7 +100,7 @@
       const p = memberPos(t, mi); const x = p.x * 4; const y = p.y * 4;
       return `<g class="tsb-mk"><clipPath id="tsbc${mi}"><circle cx="${x}" cy="${y}" r="13"/></clipPath><circle cx="${x}" cy="${y}" r="16" fill="#fff"/><image href="${avOf(t, mi)}" x="${x - 13}" y="${y - 13}" width="26" height="26" clip-path="url(#tsbc${mi})" preserveAspectRatio="xMidYMid slice"/>${m[2] ? `<circle cx="${x + 11}" cy="${y - 11}" r="5" fill="#FFD60A" stroke="#000" stroke-width="1.5"/>` : ''}</g>`;
     }).join('');
-    return GP && GP.map ? GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: PINS, done: Math.min(t.done, N) - 1, streets: false, ps: 0.55, extra: marks, label: L('队伍位置', 'Team positions') }) : '';
+    return GP && GP.map ? GP.map({ img: 'assets/gameplay/map-9914601-light.jpg', pins: PINS, done: Math.min(t.done, N) - 1, streets: false, ps: 0.55, extra: marks, label: L('队伍位置', 'Team positions') }) : '';
   }
   function teamCover(ctx) {
     const t = teamOf(S.team);
@@ -107,7 +109,7 @@
       ? `<div class="tsb-hero off"><span>${I('lock', 22)}</span><b>${L('本场已结束，位置不再显示', 'Session ended — positions hidden')}</b></div>`
       : `<div class="tsb-hero">${mapSvg(t)}<span class="tsb-live"><i></i>${L('实时 · 14:32', 'Live · 14:32')}</span></div>`;
     const ok = correct(t);
-    const stats = `<div class="tsb-ring">${P.c7.ring(t.done, N, { r: 30, sw: 8, color: t.st === 'done' ? '#30D158' : '#0A84FF' })}${P.c7.stat([{ v: t.mins ? hm(t.mins) : '—', l: L('用时', 'Time') }, { v: ok, l: L('答对', 'Correct') }], { cls: 'in' })}</div>`; // §7 · bencho Arc ring + affectui Stat Card
+    const stats = `<div class="tsb-ring">${P.c7.ring(t.done, N, { r: 30, sw: 8, color: t.st === 'done' ? 'var(--green)' : 'var(--r3-accent)' })}${P.c7.stat([{ v: t.mins ? hm(t.mins) : '—', l: L('用时', 'Time') }, { v: ok, l: L('答对', 'Correct') }], { cls: 'in' })}</div>`; // §7 · bencho Arc ring + affectui Stat Card
     const mem = t.mem.map((m, mi) => {
       const sub = ended ? L('本场已结束', 'Session ended') : m[3] < 0 ? L('未共享位置', 'Location off') : t.st === 'notyet' ? L(`${m[3]} 分钟前 · 集合点`, `${m[3]} min ago · meeting point`) : L(`${m[3]} 分钟前 · ${STOPS[t.at].n[0]}附近`, `${m[3]} min ago · near ${STOPS[t.at].n[1]}`);
       return `<button type="button" class="tsb-row" data-push="user-profile" data-params='{"id":"m${mi}"}' aria-label="${esc(T(m))}"><img class="tsb-av" src="${avOf(t, mi)}" alt=""><span class="tx"><b>${esc(T(m))}${m[2] ? `<em>${L('队长', 'Leader')}</em>` : ''}</b><span${m[3] < 0 && !ended ? ' class="warn"' : ''}>${esc(sub)}</span></span>${I('chev', 14)}</button>`;
@@ -130,7 +132,7 @@
         ${stats}
         <div class="tsb-lab">${L('成员', 'Members')}</div><div class="tsb-group">${mem}</div>
         <div class="tsb-lab">${L('站点', 'Stops')}<button type="button" class="tsb-link" data-push="club-topic-story">${L('路线', 'Route')}</button></div>${stops}
-        <p class="tsb-cap" style="margin-top:28px">${I('lock', 12)}${L('仅本场导演和队长可见', 'Only this session’s director and leaders')}</p>
+        <p class="tsb-cap" style="margin-top:28px">${I('lock', 12)}${L('仅导演和队长可见', 'Directors and leaders only')}</p>
       </div></div>`,
     };
   }
@@ -149,7 +151,7 @@
       if (state === 'empty') return ui.empty({ icon: 'people', title: L('还没有队伍出发', 'No teams yet'), detail: L('组队后显示在这里', 'Teams show up here once formed') });
       if (state === 'no-permission') return ui.empty({ icon: 'lock', title: L('仅导演和队长可见', 'Directors and leaders only'), detail: L('你不是本场的负责人', 'You’re not running this session') });
       const ended = state === 'ended';
-      const head = `<div class="tsb-head"><span class="tsb-st"><i style="background:${ended ? '#8E8E93' : '#30D158'}"${ended ? '' : ' class="live"'}></i>${ended ? L('已结束 · 20:46', 'Ended · 20:46') : L('进行中', 'Live')}</span><button type="button" class="tsb-topic" data-push="club-topic-detail">${esc(L('外滩夜行 · 霓虹拾光', 'Bund Night Walk · Neon'))}${I('chev', 12)}</button></div>`;
+      const head = `<div class="tsb-head"><span class="tsb-st"><i style="background:${ended ? 'var(--ink3)' : 'var(--green)'}"${ended ? '' : ' class="live"'}></i>${ended ? L('已结束 · 20:46', 'Ended · 20:46') : L('进行中', 'Live')}</span><button type="button" class="tsb-topic" data-push="club-topic-detail">${esc(L('外滩夜行 · 霓虹拾光', 'Bund Night Walk · Neon'))}${I('chev', 12)}</button></div>`;
       return `<div class="tsb">${head}${list(ended)}</div>`;
     },
     bind: (root, ctx) => {
@@ -181,14 +183,14 @@
 .tsb-stats b small{font-size:20px;font-weight:600;color:var(--ink3,#8E8E93);margin-left:1px}
 .tsb-stats span{font-size:13px;color:var(--ink3,#8E8E93)}
 .tsb-list{display:flex;flex-direction:column;gap:12px}
-.tsb-card{display:flex;flex-direction:column;gap:10px;width:100%;padding:18px;border:0;border-radius:22px;background:#1C1C1E;color:inherit;text-align:left;font:inherit;cursor:pointer;transition:transform .3s var(--spring)}
+.tsb-card{display:flex;flex-direction:column;gap:10px;width:100%;padding:18px;border:0;border-radius:22px;background:var(--r3-card);box-shadow:0 1px 2px rgba(31,26,21,.05),0 0 0 .5px rgba(31,26,21,.05);color:inherit;text-align:left;font:inherit;cursor:pointer;transition:transform .3s var(--spring)}
 .tsb-card:active{transform:scale(.98)}
 .tsb-r1{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .tsb-r1 b{font:600 17px var(--sysd);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tsb-r1{align-items:center!important}
 .tsb-r2>svg{flex:0 0 auto;color:var(--ink3)}
 .tsb-r2 .tsb-time{margin-left:auto;flex:0 0 auto;font:600 15px var(--sysd);color:var(--ink)}
-.tsb-card.live{box-shadow:inset 0 0 0 .5px rgba(10,132,255,.25)}
+.tsb-card.live{box-shadow:0 1px 2px rgba(31,26,21,.05),inset 0 0 0 1px color-mix(in srgb,var(--r3-accent) 30%,transparent)}
 .tsb-ring{display:flex;align-items:center;gap:22px;margin:0 0 32px}
 .tsb-ring .c7-stats{flex:1;margin:0}
 .tsb-cv .c7-tl{margin-bottom:0}
@@ -198,44 +200,44 @@
 .tsb-r2{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink2);min-width:0;white-space:nowrap}
 .tsb-r2>span:last-child{overflow:hidden;text-overflow:ellipsis}
 .tsb-sep{color:var(--ink3,#636366)}
-.tsb-r3{display:flex;align-items:center;gap:12px;margin-top:2px}
-.tsb-bar{flex:1;height:6px;border-radius:3px;background:#3A3A3C;overflow:hidden}
-.tsb-bar span{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#30D158,#34C759)}
+.tsb-r3{display:flex;align-items:center;gap:12px;margin-top:4px}.tsb-r3 .r3-seals{flex:1;justify-content:space-between}.tsb-r3 .r3-seal{--s:26px;font-size:13px}
+.tsb-bar{flex:1;height:6px;border-radius:3px;background:var(--raised);overflow:hidden}
+.tsb-bar span{display:block;height:100%;border-radius:3px;background:var(--green)}
 .tsb-n{font:600 14px var(--sys);font-variant-numeric:tabular-nums;color:var(--ink2);min-width:28px;text-align:right}
 .tsb-r4{display:flex;align-items:center;gap:10px;margin-top:2px;font-size:14px;color:var(--ink3,#8E8E93)}
 .tsb-r4 .tsb-sub{flex:1;min-width:0}
-.tsb-r4>svg{color:#636366;flex:0 0 auto}
+.tsb-r4>svg{color:var(--ink3);opacity:.6;flex:0 0 auto}
 .tsb-avs{display:inline-flex;align-items:center}
-.tsb-avs img,.tsb-avs i{width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid #1C1C1E;margin-left:-8px;background:#2C2C2E}
+.tsb-avs img,.tsb-avs i{width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid var(--r3-card);margin-left:-8px;background:var(--raised)}
 .tsb-avs img:first-child{margin-left:0}
 .tsb-avs i{display:grid;place-items:center;font:600 11px var(--sys);font-style:normal;color:var(--ink2)}
 /* E cover */
-.tsb-cv{min-height:100%;background:#000;color:var(--ink);text-align:left}
-.tsb-hero{position:relative;height:400px;background:#101318;overflow:hidden}
+.tsb-cv{min-height:100%;background:var(--bg);color:var(--ink);text-align:left}
+.tsb-hero{position:relative;height:400px;background:#E9E3D6;overflow:hidden}
 .tsb-hero .gameplay-map{width:100%;height:100%;display:block}
 .tsb-hero.off{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:260px;color:var(--ink3,#8E8E93);font-size:15px}
 .tsb-hero.off b{font-weight:500}
-.tsb-live{position:absolute;right:16px;top:62px;display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:rgba(0,0,0,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:500 13px var(--sys);color:#fff}
-.tsb-live i{width:7px;height:7px;border-radius:50%;background:#30D158;animation:tsb-p 1.8s infinite}
-.tsb-panel{position:relative;margin-top:-28px;padding:24px 20px 48px;border-radius:28px 28px 0 0;background:#000}
+.tsb-live{position:absolute;right:16px;top:62px;display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--glass);border:.5px solid var(--glass-edge);box-shadow:0 2px 10px rgba(31,26,21,.12);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:500 13px var(--sys);color:var(--ink)}
+.tsb-live i{width:7px;height:7px;border-radius:50%;background:var(--green);animation:tsb-p 1.8s infinite}
+.tsb-panel{position:relative;margin-top:-28px;padding:24px 20px 48px;border-radius:28px 28px 0 0;background:var(--bg)}
 .tsb-ph{display:flex;flex-direction:column;gap:6px;margin-bottom:24px}
 .tsb-ph b{font:700 28px/1.15 var(--sysd);letter-spacing:-.3px}
 .tsb-ph>span{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--ink2)}
 .tsb-stats.in{margin-bottom:32px}
 .tsb-lab{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font:600 20px var(--sysd)}
-.tsb-link{border:0;background:none;padding:0;color:#0A84FF;font:400 15px var(--sys);cursor:pointer}
-.tsb-group{margin-bottom:32px;border-radius:20px;background:#1C1C1E;overflow:hidden}
+.tsb-link{border:0;background:none;padding:0;color:var(--link);font:500 15px var(--sys);cursor:pointer}
+.tsb-group{margin-bottom:32px;border-radius:20px;background:var(--r3-card);overflow:hidden}
 .tsb-row,.tsb-stop summary,.tsb-stop .sm{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:12px 16px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;list-style:none;box-sizing:border-box}
 .tsb-stop summary::-webkit-details-marker{display:none}
-.tsb-row+.tsb-row,.tsb-stop+.tsb-stop{box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
-.tsb-row>svg,.tsb-stop summary>svg{flex:0 0 auto;color:#636366;transition:transform .25s var(--spring)}
+.tsb-row+.tsb-row,.tsb-stop+.tsb-stop{box-shadow:inset 0 .5px 0 var(--line)}
+.tsb-row>svg,.tsb-stop summary>svg{flex:0 0 auto;color:var(--ink3);opacity:.6;transition:transform .25s var(--spring)}
 .tsb-stop[open] summary>svg{transform:rotate(90deg)}
-.tsb-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;background:#2C2C2E}
+.tsb-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;background:var(--raised)}
 .tsb-row .tx,.tsb-stop .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .tsb-row .tx b,.tsb-stop .tx b{font:600 16px var(--sys);display:flex;align-items:center;gap:8px}
-.tsb-row .tx b em{font-style:normal;font:600 12px var(--sys);color:#FFD60A}
+.tsb-row .tx b em{font-style:normal;font:600 12px var(--sys);color:var(--r3-on-seal);background:var(--r3-seal);padding:2px 6px;border-radius:4px}
 .tsb-row .tx span,.tsb-stop .tx span{font-size:14px;color:var(--ink3,#8E8E93);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tsb-row .tx span.warn{color:#FF9F0A}
+.tsb-row .tx span.warn{color:var(--orange)}
 .tsb-no{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:600 14px var(--sys);background:#2C2C2E;color:var(--ink3,#8E8E93)}
 .tsb-no.done{background:#30D158;color:#000}.tsb-no.cur{background:#0A84FF;color:#fff}
 .tsb-ans{padding:0 16px 14px 62px;display:flex;flex-direction:column;gap:2px}
@@ -244,9 +246,21 @@
 .tsb-arow b{font-weight:500;width:72px;flex:0 0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tsb-arow .a{flex:1;min-width:0;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tsb-arow .ok,.tsb-arow .bad,.tsb-arow .nil{width:22px;height:22px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center}
-.tsb-arow .ok{background:rgba(48,209,88,.18);color:#30D158}.tsb-arow .bad{background:rgba(255,69,58,.18);color:#FF453A}
+.tsb-arow .ok{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}.tsb-arow .bad{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 .tsb-key{margin:6px 0 0;font-size:13px;color:var(--ink3,#8E8E93)}
 .tsb-cap{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;font-size:13px;color:var(--ink3,#8E8E93)}
+/* R3 12-19f: §7 kit parts inside the light E cover (outside .screen, so the kit's screen scope does not reach them) */
+.tsb-cv .c7-tl.card{background:var(--r3-card)}
+.tsb-cv .c7-ts::before{background:var(--line)}
+.tsb-cv .c7-ts.done:not(.nx-todo):not(.nx-fail)::before{background:var(--r3-seal)}
+.tsb-cv .c7-ts.done.nx-run::before{background:linear-gradient(var(--r3-seal),var(--r3-accent))}
+.tsb-cv .c7-tn{background:var(--raised);box-shadow:0 0 0 4px var(--r3-card);border-radius:9px}
+.tsb-cv .c7-tn.done{background:var(--r3-seal);color:var(--r3-on-seal)}
+.tsb-cv .c7-tn.run{background:none;box-shadow:inset 0 0 0 1.5px var(--r3-accent),0 0 0 4px var(--r3-card)}
+.tsb-cv .c7-tn.run::after{border-color:color-mix(in srgb,var(--r3-accent) 30%,transparent);border-top-color:var(--r3-accent)}
+.tsb-cv .c7-ts>summary>svg{color:var(--ink3)}
+.tsb-cv .c7-ring circle:first-child{stroke:var(--line)}
+.tsb-cv .c7-avs{--rim:var(--r3-card)!important}
 @media (prefers-reduced-motion:reduce){.tsb-st i.live,.tsb-live i{animation:none}}
 `;
   document.head.appendChild(st);

@@ -109,6 +109,17 @@ ${PL} .asheet button{color:var(--link)}${PL} .asheet button.destructive{color:va
 ${PL} .scrim.on{background:rgba(31,26,21,.22)}
 ${PL} .sheet .group,${PL} .sheet .card,${PL} .sheet .c7-list{background:#FFFDF8}
 ${PL} .sheet .glass-btn{color:var(--ink)}
+/* tall / full sheets: proto.css paints them #1C1C1E !important — follow the scheme of the presenting R3 page */
+${PL} :is(.sheet.tall,.sheet.full){background:#F7F2E9!important;border-top-color:rgba(31,26,21,.08)!important;color:var(--ink)}
+${PL} .sheet.tall.collapsed>.tall-hd{background:rgba(247,242,233,.92);box-shadow:0 .5px 0 rgba(31,26,21,.1)}
+${PL} .sheet.tall .tall-hd .tall-grab{background:rgba(31,26,21,.22)!important}
+${PL} .sheet.tall .tall-hd :is(.sh-x,.tall-lead){background:rgba(120,120,128,.14)!important;color:var(--ink)!important}
+${PL} .sheet.tall:not(.has-dock)>.dock-legal{background:linear-gradient(rgba(247,242,233,0),rgba(247,242,233,.96) 22px)}
+${PD} :is(.sheet.tall,.sheet.full){background:#1E1914!important}
+${PD} .sheet.tall.collapsed>.tall-hd{background:rgba(30,25,20,.92)}
+${SL} .state-box .ico{background:linear-gradient(160deg,#FFFDF8,#EEE7DA)!important;color:var(--ink2);box-shadow:inset 0 0 0 .5px rgba(31,26,21,.10),0 8px 24px rgba(31,26,21,.10)!important}
+${SL} .state-box .ico::before,${SL} .state-box .ico::after{border-color:rgba(31,26,21,.07)}
+${SL} .sk{background:#EAE3D6!important}${SL} .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.6) 50%,transparent)}
 /* toast banner stays legible over light */
 ${PL} .c7-toast,${PL} .toast{color:#1F1A15}
 
