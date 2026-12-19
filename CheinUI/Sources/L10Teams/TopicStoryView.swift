@@ -44,12 +44,7 @@ struct TopicStoryView: View {
         }
         .topicSwipeBack(enabled: pile.isEmpty && place == nil && menuPlay == nil) { router.back() }
         .overlay {
-            TopicDeck(items: $pile, sunk: place != nil || menuPlay != nil, full: { layer in
-                if case .answer = layer { return false }
-                return false
-            }, onRelease: { gone in
-                session.feel(gone ? .light : .selection)
-            }) { layer in
+            TopicDeck(items: $pile, full: { _ in false }) { layer in
                 switch layer {
                 case .answer(let box):
                     answerSheet(box)
@@ -818,85 +813,14 @@ private struct StoryActionCard: View {
     let onCancel: () -> Void
 
     @Environment(\.cheinLang) private var lang
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
 
     var body: some View {
-        GeometryReader { geo in
-            let fade = max(0, 1 - max(drag, 0) / max(geo.size.height * 0.5, 1))
-            ZStack(alignment: .bottom) {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .opacity(fade)
-                    .ignoresSafeArea()
-                    .onTapGesture(perform: onCancel)
-                VStack(spacing: CheinRadius.s) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.side + CheinRadius.s, height: CheinRadius.xs / 2)
-                        .padding(.top, CheinRadius.s)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .gesture(pull(geo.size.height))
-                        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
-                    L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-                        .frame(maxWidth: .infinity)
-                    ForEach(rows.indices, id: \.self) { index in
-                        CheinButton(rows[index].text(lang), kind: .secondary) { onRow(index) }
-                    }
-                    Button(action: onCancel) {
-                        L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(L10Press())
-                }
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(CheinRadius.s)
-                .offset(y: drag)
-                .gesture(pull(geo.size.height))
-            }
-        }
-        .animation(dragging ? nil : CheinMotion.sheet, value: drag)
-        .animation(CheinMotion.glass, value: dragging)
-        .cheinHaptic(.selection, trigger: snapTick)
-        .accessibilityAddTraits(.isModal)
-    }
-
-    private func pull(_ height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 1).onChanged { value in
-            dragging = true
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                drag = L10Feel.resist(value.translation.height, range: 0...CGFloat.greatestFiniteMagnitude)
-            }
-            let inZone = value.translation.height > height * 0.5
-            if inZone, snapArmed == false {
-                snapArmed = true
-                snapTick += 1
-            } else if inZone == false {
-                snapArmed = false
-            }
-        }.onEnded { value in
-            dragging = false
-            let projected = value.predictedEndTranslation.height
-            if projected > height * 0.5 {
-                if snapArmed == false { snapTick += 1 }
-                snapArmed = false
-                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
-                    drag = height
-                }
-                onCancel()
-            } else {
-                snapArmed = false
-                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
-                    drag = 0
-                }
-            }
-        }
+        CheinActionsHost(
+            title.text(lang),
+            actions: rows.indices.map { index in CheinPopupAction(rows[index].text(lang)) { onRow(index) } },
+            cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+            onClose: onCancel
+        )
     }
 }
 
