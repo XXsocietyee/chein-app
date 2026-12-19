@@ -157,6 +157,17 @@ public enum L06PostComposeResult: Sendable {
     case failed(message: String)
 }
 
+/// One library picture ready for `uploadOSS` (`image/jpeg` or `image/png`).
+public struct L06PostComposeImage: Sendable {
+    public let data: Data
+    public let mimeType: String
+
+    public init(data: Data, mimeType: String) {
+        self.data = data
+        self.mimeType = mimeType
+    }
+}
+
 @MainActor
 public protocol L06MessagesData: AnyObject {
     /// False for a guest; pages that need sign-in show their prototype signed-out state.
@@ -177,7 +188,7 @@ public protocol L06MessagesData: AnyObject {
     func editablePost(id: Int) async -> CheinLoad<String>
 
     /// post-compose: validate and prepare a publish (reads the current guideline). No write yet.
-    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?) async -> L06PostComposePrepared
+    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage]) async -> L06PostComposePrepared
 
     /// post-compose: publish the prepared draft. `acceptGuideline` is the player's explicit acceptance.
     func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult

@@ -1,5 +1,12 @@
 # NATIVE-RULES — Questify / 城瘾 iOS app (binding from 12-19)
 
+> **2026-12-19 change note (docs lead):** made the body consistent with the OD #12 override already stated below the
+> header: §3.6 first bullet, R8 accent note, §3.22 contrast bullet, §4 item 32 and the §4 screenshot evidence now use the
+> fixed scheme per role (player dark, merchant light) instead of "follow system" / light+dark pairs. No other rule
+> changed. Docs hub: `~/Desktop/Questify-2026-v2/DOCS-INDEX.md` (snapshot in `01-规范/`). Original:
+> `~/Desktop/Questify-2026-v2/_archive/2026-12-19/chein-lanes/briefs/NATIVE-RULES.md`. The repo copy
+> `handoff/NATIVE-RULES.md` on native/launch-1217 still has the old wording — sync it on the next docs commit.
+
 Owner, 12-19: "Every page needs to be optimized. We must follow the native design requirements from now on; we can't
 afford any more mistakes. Establish clear rules. Thoroughly study Apple's official design guidelines. HTML is just the
 visual shell; the components within it must be implemented using the appropriate, standard approaches."
@@ -122,7 +129,7 @@ asset Color Sets (light, dark, and Increase Contrast variants) defined only in t
 **R8 — One primary action per view; it is a system button style.**
 MUST style the primary action with `.buttonStyle(.glassProminent)` (floating) or `.borderedProminent` (in content),
 tinted with the accent token (owner: white primary button; accent resolves to white in dark appearance and to label
-black in light — owner to confirm light). At most two prominent buttons per view; destructive uses `role: .destructive`.
+black in light, i.e. on the merchant side). At most two prominent buttons per view; destructive uses `role: .destructive`.
 Every tappable thing is a `Button`/`NavigationLink`/`Menu`, ≥ 44×44 pt.
 - `buttons.md › Style` — "Keep the number of prominent buttons to one or two per view."
 - `toolbars.md › Actions` — "Only specify one primary action, and put it on the trailing side of the toolbar."
@@ -399,8 +406,11 @@ system provides (buttons, tabs, bars, sheets, toggles, progress, pickers). Every
   on content.
 
 ### 3.6 Colour and dark mode
-- Follow system appearance; no in-app theme switch. `dark-mode.md › Best practices`: "Avoid offering an app-specific
-  appearance setting." (Game "looks" for play are content themes, not an app appearance.)
+- **Appearance is fixed by role (OD #12, overrides the HIG default):** player side always dark
+  (`.preferredColorScheme(.dark)` at the player root), merchant side always light; the app ignores the system setting.
+  No in-app theme switch — this part of the HIG still holds: `dark-mode.md › Best practices`: "Avoid offering an
+  app-specific appearance setting." (Game "looks" for play are content themes, not an app appearance.) Still define
+  every colour with light, dark and Increase Contrast variants so the tokens stay correct in either fixed scheme.
 - Backgrounds: grouped lists `systemGroupedBackground`/`secondarySystemGroupedBackground`; cards secondary. `color.md ›
   Mobile (iOS, iPadOS)`: "use the grouped background colors … when you have a grouped table view".
 - Text: `.primary` / `.secondary` / `.tertiary` (tertiary = unavailable). `labels.md › Best practices`: "Use
@@ -619,7 +629,7 @@ system provides (buttons, tabs, bars, sheets, toggles, progress, pickers). Every
   `accessibility.md › Mobility`: "In general, it works well to add about 12 points of padding around elements that
   include a bezel."
 - Contrast (WCAG AA used by Accessibility Inspector): text ≤ 17 pt 4.5:1; ≥ 18 pt or bold 3:1; custom colours target
-  7:1; checked in light and dark, with Increase Contrast. `accessibility.md › Vision`: "If your app supports Dark Mode,
+  7:1; checked in the fixed scheme of each side (player dark, merchant light), with Increase Contrast. `accessibility.md › Vision`: "If your app supports Dark Mode,
   make sure to check the minimum contrast in both light and dark appearances."
 - VoiceOver: labels on icon-only controls, `accessibilityElement(children: .combine)` on cards with a summary label,
   `.accessibilityAddTraits(.isHeader)` on section titles, `accessibilityValue` on progress, custom actions for swipe /
@@ -684,11 +694,11 @@ Answer each with Y / N / n.a. Any N on items marked ★ blocks merge.
 
 **Accessibility**
 31. ★ VoiceOver: every control labelled, cards combined with a summary, headers marked, focus order logical.
-32. Contrast ≥ 4.5:1 (≤ 17 pt) / 3:1 (≥ 18 pt or bold) in light, dark and Increase Contrast.
+32. Contrast ≥ 4.5:1 (≤ 17 pt) / 3:1 (≥ 18 pt or bold) in the side's fixed scheme (player dark, merchant light) and with Increase Contrast.
 33. Reduce Transparency and Increase Contrast verified on any custom glass/material.
 
 **Evidence required in the PR description** (attach, do not link to local paths)
-- Simulator screenshots (iPhone 17, 402×874): light + dark × zh + en at default size = 4 per screen; plus 1 at
+- Simulator screenshots (iPhone 17, 402×874): the side's fixed scheme (player dark / merchant light) × zh + en at default size = 2 per screen, plus 1 with the simulator set to the *other* system appearance to prove the page does not change; plus 1 at
   **AX5** (Settings › Accessibility › Larger Text max, or `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large`)
   in zh, and 1 at **xSmall** in en.
 - One screen recording per transition introduced or changed (push, sheet open/close incl. swipe-dismiss, zoom, detent

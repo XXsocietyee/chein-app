@@ -185,4 +185,13 @@ import XCTest
         entry.activate(ticket: try ticket(), requestedID: 41, reader: reader, provider: source, presentationID: presentation)
         XCTAssertNil(entry.target)
     }
+
+    /// QA-075: playkit stations (advanced config) and photo tasks open the full station page; plain answers stay on the L19 sheet.
+    func testPlaykitAndPhotoStationsOpenTheStationPage() throws {
+        let raw = #"{"mode":1,"playable":true,"nodes":[{"nodeId":1,"name":"钟楼","validationMethod":1},{"nodeId":2,"name":"邮局","validationMethod":3,"advancedConfigJson":{"qa":{"mode":"PICK","enabled":true,"options":[{"id":"a","label":"绿色","correct":true}]},"schemaVersion":1}},{"nodeId":3,"name":"拱廊","validationMethod":2}]}"#
+        let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(raw.utf8))
+        let kit = result.nodes.map { L19GamesLive.needsStationPage($0, task: PlayNodeTask.resolve(mode: 1, node: $0), mode: 1) }
+        XCTAssertEqual(kit, [false, true, true])
+        XCTAssertFalse(L19GamesLive.needsStationPage(result.nodes[1], task: .answer, mode: 2))
+    }
 }

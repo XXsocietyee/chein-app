@@ -110,7 +110,7 @@ public struct L04LiveSummary: Sendable, Equatable {
 }
 
 public struct L04LiveRun: Sendable, Equatable, Identifiable {
-    /// Local record timestamp (ms) as text, or `server:<sessionId>` for a walk only the server lists;
+    /// Local record timestamp (ms) as text, or `server:<sessionId>` for a server walk with no record on this device;
     /// the record page reads it as `ts`.
     public var id: String
     public var zone: String?
@@ -121,9 +121,11 @@ public struct L04LiveRun: Sendable, Equatable, Identifiable {
     public var seconds: Int?
     public var medals: [String]
     public var stamps: Int
+    /// Finished on this device, not listed by the server yet: no stats are shown or counted.
+    public var syncing: Bool
 
     public init(id: String, zone: String?, recordedAtMs: Int64, kilometers: Double?, shops: Int?,
-                duration: String?, seconds: Int?, medals: [String], stamps: Int) {
+                duration: String?, seconds: Int?, medals: [String], stamps: Int, syncing: Bool = false) {
         self.id = id
         self.zone = zone
         self.recordedAtMs = recordedAtMs
@@ -133,6 +135,7 @@ public struct L04LiveRun: Sendable, Equatable, Identifiable {
         self.seconds = seconds
         self.medals = medals
         self.stamps = stamps
+        self.syncing = syncing
     }
 }
 

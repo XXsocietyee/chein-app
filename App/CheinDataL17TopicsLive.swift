@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CheinDesign
 import CheinRoute
 import L17Topics
 
@@ -277,6 +278,11 @@ extension L17TopicsLive {
         return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
     }
 
+    func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? {
+        guard session?.publishingSession?.role == "merchant" else { return nil }
+        return CheinCopy(zh: "商家不能报名俱乐部活动", en: "Merchant accounts can't sign up for club events")
+    }
+
     // MARK: templates
 
     func l17Game(id: Int) async -> CheinLoad<L17LiveGame> {
@@ -284,8 +290,8 @@ extension L17TopicsLive {
         guard session.isConfigured else { return .failed(message: "unavailable") }
         guard id > 0 else { return .empty }
         do {
-            let row: DiscoveryPlayTemplate = try await session.discoveryPlayTemplate(id: id)
-            return .loaded(L17TopicsLiveFormat.game(row))
+            let read: DiscoveryPlayTemplateRead = try await session.discoveryPlayTemplateRead(id: id)
+            return .loaded(L17TopicsLiveFormat.game(read.template, rating: read.extras?.rating))
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
@@ -396,14 +402,15 @@ enum L17TopicsLiveFormat {
                                 amount: String(format: "%.2f", magnitude))
     }
 
-    static func game(_ row: DiscoveryPlayTemplate) -> L17LiveGame {
+    static func game(_ row: DiscoveryPlayTemplate, rating: String? = nil) -> L17LiveGame {
         L17LiveGame(id: row.id,
                     title: row.title.trimmingCharacters(in: .whitespacesAndNewlines),
                     summary: (row.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                     minutes: row.durationMinutes ?? 0,
                     players: row.playersText ?? "",
                     difficulty: (row.difficulty ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-                    uses: max(row.useNum ?? 0, 0))
+                    uses: max(row.useNum ?? 0, 0),
+                    rating: rating)
     }
 
     static func trimmed(_ value: String?) -> String {

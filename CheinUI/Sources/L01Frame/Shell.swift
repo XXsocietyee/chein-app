@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 enum L01BackSwipe {
@@ -65,6 +66,9 @@ struct L01ShellBody: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: session.rootID == "post-feed" && session.plusVisible)
         .modifier(L01SheetStack(depth: 0, kind: sheetKind) { AnyView(sheetBody($0)) })
+        .sheet(isPresented: $session.composePresented) {
+            composeSheet
+        }
         .overlay { if let undo = session.undo { undoBar(undo) } }
         .environment(\.l01Lift, $lift)
         .accessibilityHidden(lift != nil)
@@ -550,6 +554,19 @@ struct L01ShellBody: View {
         switch sheet {
         case .invite, .userBg, .widgetEdit: .tall
         default: .medium
+        }
+    }
+
+    @ViewBuilder
+    private var composeSheet: some View {
+        let state = session.state(for: "post-compose")
+        if let view = CheinRoute.view("post-compose", state: state, params: session.composeParams) {
+            view
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        } else {
+            L01LinkedPage(id: "post-compose")
+                .presentationDetents([.large])
         }
     }
 

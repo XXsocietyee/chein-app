@@ -114,7 +114,7 @@ struct NativeSettingsScreen: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(hub.text(C("关闭", "Close"))) { showsHowTo = false }
+                        settingsCloseButton { showsHowTo = false }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(hub.text(C("开始探索", "Start exploring"))) {
@@ -360,5 +360,17 @@ struct NativeSettingsScreen: View {
     private func leaveSignedOut() {
         if let rootTab { rootTab("me", "signed-out", nil) }
         else { hub.go(CheinLink.to("me"), state: "signed-out") }
+    }
+}
+
+@ViewBuilder
+func settingsCloseButton(_ action: @escaping () -> Void) -> some View {
+    if #available(iOS 26.0, *) {
+        Button(role: .close, action: action)
+    } else {
+        Button(action: action) {
+            Text("Close")
+        }
+        .accessibilityLabel(Text("Close"))
     }
 }

@@ -28,6 +28,11 @@ enum L01FrameContract {
     #expect(L01Frame.pages.map(\.id) == L01FrameContract.ids)
 }
 
+@Test func themeCardsOpenTheTopicTemplateAndGameCardsOpenThePlayTemplate() {
+    #expect(L01TemplateCard.detailPage(theme: true) == "topic-template-detail")
+    #expect(L01TemplateCard.detailPage(theme: false) == "template-detail")
+}
+
 @Test func everyPageDeclaresStates() {
     #expect(L01Frame.pages.count == L01FrameContract.ids.count)
     for page in L01Frame.pages {
@@ -74,8 +79,9 @@ enum L01FrameContract {
         #expect(actions.count == 3)
         guard actions.indices.contains(index) else { return }
         actions[index].action()
-        #expect(session.stack == ["post-compose"])
-        #expect(session.params["post-compose"] == params)
+        #expect(session.composePresented)
+        #expect(session.composeParams == params)
+        #expect(session.stack.isEmpty)
     }
 }
 

@@ -194,14 +194,14 @@ struct HistoryPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
-                if let summary, live?.isEmpty ?? true {
+                if let summary, settled?.isEmpty ?? true {
                     mini("\(summary.trips)", L04Copy.roamCount)
                     mini(summary.shops.map(String.init) ?? "—", L04Copy.shopCount)
                     mini("—", L04Copy.timeTaken)
-                } else if let live {
-                    mini("\(max(live.count, summary?.trips ?? 0))", L04Copy.roamCount)
-                    mini(summary?.shops.map(String.init) ?? "\(live.reduce(0) { $0 + ($1.shops ?? 0) })", L04Copy.shopCount)
-                    mini(L04HistoryLive.totalTime(live), L04Copy.timeTaken)
+                } else if let settled {
+                    mini("\(max(settled.count, summary?.trips ?? 0))", L04Copy.roamCount)
+                    mini(summary?.shops.map(String.init) ?? "\(settled.reduce(0) { $0 + ($1.shops ?? 0) })", L04Copy.shopCount)
+                    mini(L04HistoryLive.totalTime(settled), L04Copy.timeTaken)
                 } else {
                     mini("4", L04Copy.roamCount)
                     mini("10", L04Copy.shopCount)
@@ -212,12 +212,15 @@ struct HistoryPage: View {
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
     }
 
-    /// Server distance first (all walks); device walks only when the server did not send it.
+    /// Server distance first (all walks); confirmed device walks only when the server did not send it.
     private var totalKilometers: String {
         if let km = summary?.kilometers { return String(format: "%.1f", km) }
-        if let live { return L04HistoryLive.totalKilometers(live) }
+        if let settled { return L04HistoryLive.totalKilometers(settled) }
         return summary == nil ? "13.6" : "—"
     }
+
+    /// Live walks the server has confirmed; a syncing walk has no stats to add.
+    private var settled: [L04LiveRun]? { live?.filter { !$0.syncing } }
 
     private func mini(_ value: String, _ label: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -317,12 +320,18 @@ struct HistoryPage: View {
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textTertiary)
                     }
-                    HStack(alignment: .firstTextBaseline, spacing: CheinSpace.titleToContent) {
-                        pair(run.km, L04Copy.kmUnit)
-                        pair(L04Copy.shopsCount(run.shops).text(lang), L04Copy.shops)
-                        pair(run.time, L04Copy.timeTaken)
+                    if run.syncing {
+                        Label(L04Copy.syncing.text(lang), systemImage: "arrow.triangle.2.circlepath")
+                            .font(.chein(.subhead, weight: .medium))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.titleToContent) {
+                            pair(run.km, L04Copy.kmUnit)
+                            pair(L04Copy.shopsCount(run.shops).text(lang), L04Copy.shops)
+                            pair(run.time, L04Copy.timeTaken)
+                        }
                     }
-                    if run.medals.isEmpty == false || run.stamps > 0 {
+                    if !run.syncing, run.medals.isEmpty == false || run.stamps > 0 {
                         HStack(spacing: CheinRadius.xs) {
                             ForEach(run.medals, id: \.zh) { _ in
                                 L04Mark(symbol: "star", gold: true, compact: true)
@@ -346,8 +355,8 @@ struct HistoryPage: View {
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
         }
-        .accessibilityLabel(Text("\(run.dateCard.text(lang)) \(run.title.text(lang)) \(run.km) km"))
-        .accessibilityValue(Text(runSummary(run)))
+        .accessibilityLabel(Text(run.syncing ? "\(run.dateCard.text(lang)) \(run.title.text(lang))" : "\(run.dateCard.text(lang)) \(run.title.text(lang)) \(run.km) km"))
+        .accessibilityValue(Text(run.syncing ? L04Copy.syncing.text(lang) : runSummary(run)))
     }
 
     private func runSummary(_ run: L04Run) -> String {
@@ -459,7 +468,8 @@ enum L04HistoryLive {
                 medals: item.medals.map { CheinCopy(zh: $0, en: $0) },
                 stamps: item.stamps,
                 month: header,
-                route: routeKeys[index % routeKeys.count]
+                route: routeKeys[index % routeKeys.count],
+                syncing: item.syncing
             )
             result.append(run)
         }

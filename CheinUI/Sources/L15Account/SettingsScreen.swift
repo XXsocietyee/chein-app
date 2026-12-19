@@ -419,7 +419,6 @@ private struct HowToSheet: View {
 
 struct AIHistorySheet: View {
     @EnvironmentObject private var hub: AccountHub
-    @EnvironmentObject private var deck: LaneDeck
 
     private var rows: [(CheinCopy, CheinCopy, CheinCopy)] {
         [
@@ -429,47 +428,42 @@ struct AIHistorySheet: View {
         ]
     }
 
+    @State private var confirmClear = false
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                LaneSheetTitle(title: C("AI 对话记录", "AI chat history"))
+        settingsSheet(title: C("AI 对话记录", "AI chat history")) {
+            List {
                 if hub.aiCleared {
-                    AccountStatus(systemImage: "sparkles", title: C("还没有 AI 对话记录", "No AI chats yet"))
+                    ContentUnavailableView(hub.text(C("还没有 AI 对话记录", "No AI chats yet")), systemImage: "sparkles")
                 } else {
-                    AccountGroup {
+                    Section {
                         ForEach(rows.indices, id: \.self) { index in
-                            AccountRow(title: rows[index].0, subtitle: rows[index].1, systemImage: "sparkles", action: {
+                            Button {
                                 hub.say(rows[index].2, haptic: .light)
-                            })
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(hub.text(rows[index].0))
+                                    Text(hub.text(rows[index].1))
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
-                    AccountFoot(text: C("AI 生成内容仅供参考，记录保留 90 天", "AI-generated content is for reference only; records kept for 90 days"))
-                    Button(action: exportChats) {
-                        Text(hub.text(C("导出对话记录", "Export chat history")))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                    Section {
+                        Button(hub.text(C("导出对话记录", "Export chat history")), action: exportChats)
+                        Button(hub.text(C("清除对话记录", "Clear chat history")), role: .destructive) {
+                            confirmClear = true
+                        }
                     }
-                    .buttonStyle(LanePressStyle())
-                    .padding(.horizontal, CheinSpace.side)
-                    Button {
-                        deck.danger(.clearChats {
-                            withAnimation(CheinMotion.pop) { hub.aiCleared = true }
-                            return nil
-                        })
-                    } label: {
-                        Text(hub.text(C("清除对话记录", "Clear chat history")))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.destructive)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    .padding(.horizontal, CheinSpace.side)
                 }
             }
-            .padding(.top, CheinSpace.side)
+            .confirmationDialog(hub.text(C("清除对话记录", "Clear chat history")), isPresented: $confirmClear, titleVisibility: .visible) {
+                Button(hub.text(C("清除对话记录", "Clear chat history")), role: .destructive) {
+                    hub.aiCleared = true
+                }
+                Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
+            }
         }
     }
 
@@ -577,46 +571,32 @@ struct GovernanceSheet: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                LaneSheetTitle(title: C("帖文处置与申诉", "Post actions & appeals"))
-                Text(hub.text(C("复核前的处置不是最终结论", "An action is not final until it has been reviewed")))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
+        settingsSheet(title: C("帖文处置与申诉", "Post actions & appeals")) {
+            List {
                 status
                 if listing {
-                    VStack(spacing: 0) {
+                    Section {
                         ForEach(rows) { row in
                             record(row)
                         }
                     }
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                    .padding(.horizontal, CheinSpace.side)
-                    CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
-                        dismiss()
-                        hub.go(CheinLink.to("appeal"))
+                    Section {
+                        Button(hub.text(C("查看我的申诉", "View my appeals"))) {
+                            dismiss()
+                            hub.go(CheinLink.to("appeal"))
+                        }
                     }
-                    .padding(.horizontal, CheinSpace.side)
                 }
             }
-            .padding(.top, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
         }
     }
 
     @ViewBuilder private var status: some View {
         switch mode {
         case "gov-loading":
-            VStack(spacing: AccountMetrics.tight) {
-                AccountSpinner()
-                Text(hub.text(C("正在加载…", "Loading…")))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CheinSpace.side)
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CheinSpace.side)
         case "gov-error":
             AccountBanner(
                 tone: .failure,
@@ -774,14 +754,9 @@ struct PrivacyLocationSheet: View {
     }
 
     var body: some View {
+        settingsSheet(title: C("隐私与定位", "Privacy and location")) {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                LaneSheetTitle(title: C("隐私与定位", "Privacy and location"))
-                Text(hub.text(C("定位只在你漫游、游玩或开启首页城市定位时使用；照片、文字和录音只在你单独同意后才会交给第三方模型处理。", "Location is used only when you roam, play or turn on home city location; photos, text and recordings go to third-party models only after your separate consent.")))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
                 Button {
                     dismiss()
                     hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
@@ -862,6 +837,7 @@ struct PrivacyLocationSheet: View {
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        }
     }
 
     private func sheetButton(_ title: CheinCopy, id: String, action: @escaping () -> Void) -> some View {
@@ -921,4 +897,31 @@ struct PrivacyLocationSheet: View {
             done()
         }
     }
+}
+
+/// Settings sheets use the system bar: Close on the leading edge.
+private struct SettingsSheetChrome<Content: View>: View {
+    let title: CheinCopy
+    @ViewBuilder var content: () -> Content
+    @EnvironmentObject private var hub: AccountHub
+    @Environment(\.laneDismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            content()
+                .navigationTitle(hub.text(title))
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        settingsCloseButton { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
+private func settingsSheet<Content: View>(title: CheinCopy, @ViewBuilder content: @escaping () -> Content) -> some View {
+    SettingsSheetChrome(title: title, content: content)
 }

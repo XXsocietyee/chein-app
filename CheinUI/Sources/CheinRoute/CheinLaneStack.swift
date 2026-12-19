@@ -60,6 +60,7 @@ extension View {
     public func cheinOwnsNavigation() -> some View {
         environment(\.cheinStackHost, nil)
             .environment(\.cheinPushedPage, false)
+            .environment(\.cheinLocalBackIsInScreen, false)
     }
 }
 
@@ -78,6 +79,11 @@ enum CheinLanePath {
         while kept < pushed.count, kept < next.count, pushed[kept] == next[kept] { kept += 1 }
         let drop = kept < pushed.count ? max(0, hostCount - (base + kept)) : 0
         return (drop, Array(next[kept...]))
+    }
+
+    /// A hosted lane's page at `index` was popped (system back, swipe, its own back): it and everything above go.
+    static func popped<Route>(_ path: [Route], at index: Int) -> [Route] {
+        Array(path.prefix(max(0, index)))
     }
 
     /// The shared path shrank (system back, swipe, `dismiss`): the lane's entries that are left, or nil if all are.
@@ -106,8 +112,10 @@ public struct CheinLaneStack<Route: Hashable, Root: View, Page: View, Chrome: Vi
     }
 
     public var body: some View {
-        if let host {
-            CheinLaneSegment(host: host, path: $path, root: chrome(AnyView(root)), page: { chrome(AnyView(page($0))) })
+        if host != nil {
+            // The page below may have been pushed by anything (a path entry, `isPresented`, a view-based link), so a
+            // hosted lane never counts on the shared path: each of its pages is presented by the one below it.
+            CheinHostedLane(path: $path, root: chrome(AnyView(root)), page: { chrome(AnyView(page($0))) })
         } else {
             CheinOwnedStack { host in
                 CheinLaneSegment(host: host, path: $path, root: root, page: page)
@@ -160,6 +168,7 @@ private struct CheinOwnedStack<Content: View>: View {
         NavigationStack(path: $host.path) {
             content(host)
                 .environment(\.cheinPushedPage, false)
+                .environment(\.cheinLocalBackIsInScreen, false)
                 #if os(iOS)
                 .background(CheinRootCoverProbe(covered: $rootCovered))
                 #endif
@@ -237,6 +246,7 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
             .navigationDestination(for: CheinLaneEntry<Route>.self) { entry in
                 (host.page(entry.owner, route: entry.route) ?? AnyView(page(entry.route)))
                     .environment(\.cheinPushedPage, true)
+                    .environment(\.cheinLocalBackIsInScreen, false)
             }
             .environment(\.cheinLocalBack, rootPop ?? localBack)
             .environment(\.cheinLanePop, rootPop)
@@ -287,3 +297,67 @@ private struct CheinNestedStackProbe: UIViewControllerRepresentable {
     }
 }
 #endif
+
+/// A lane shown inside another stack's page. Its root pops that page (`dismiss`, whatever pushed it), unless it sits in a
+/// container's in-screen stack (`cheinInScreenBack`), whose back pops just this lane's frame. `path[i]` is
+/// presented by the page below it, so system back and edge swipe pop exactly one level and trim the lane path there.
+private struct CheinHostedLane<Route: Hashable, Root: View, Page: View>: View {
+    @Binding var path: [Route]
+    let root: Root
+    let page: (Route) -> Page
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinLocalBackIsInScreen) private var inScreen
+
+    var body: some View {
+        root
+            .modifier(CheinChainedPush(path: $path, index: 0, page: page))
+            .environment(\.cheinLocalBack, rootPop ?? localBack)
+            .environment(\.cheinLanePop, rootPop)
+    }
+
+    private var rootPop: (@MainActor @Sendable () -> Void)? {
+        if inScreen { return localBack }
+        guard isPresented else { return nil }
+        let dismiss = dismiss
+        return { dismiss() }
+    }
+}
+
+private struct CheinChainedPush<Route: Hashable, Page: View>: ViewModifier {
+    @Binding var path: [Route]
+    let index: Int
+    let page: (Route) -> Page
+
+    func body(content: Content) -> some View {
+        content.navigationDestination(isPresented: shown) { destination }
+    }
+
+    private var shown: Binding<Bool> {
+        let path = $path, index = index
+        return Binding(
+            get: { path.wrappedValue.count > index },
+            set: { if !$0 { CheinChainedPush.pop(path, at: index) } }
+        )
+    }
+
+    @ViewBuilder private var destination: some View {
+        if index < path.count {
+            AnyView(page(path[index]).modifier(CheinChainedPush(path: $path, index: index + 1, page: page)))
+                .environment(\.cheinLocalBack, back)
+                .environment(\.cheinLanePop, nil)
+                .environment(\.cheinPushedPage, true)
+                .environment(\.cheinLocalBackIsInScreen, false)
+        }
+    }
+
+    private var back: @MainActor @Sendable () -> Void {
+        let path = $path, index = index
+        return { CheinChainedPush.pop(path, at: index) }
+    }
+
+    private static func pop(_ path: Binding<[Route]>, at index: Int) {
+        if path.wrappedValue.count > index { path.wrappedValue = CheinLanePath.popped(path.wrappedValue, at: index) }
+    }
+}

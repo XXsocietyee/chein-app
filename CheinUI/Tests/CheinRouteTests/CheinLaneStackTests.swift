@@ -39,6 +39,13 @@ import Testing
     #expect(CheinLanePath.trimmed(pushed: ["a", "b"], hostCount: 3, base: 1) == nil)
 }
 
+/// A hosted lane pops one level at a time, whatever pushed the page below its root.
+@Test func hostedPopKeepsOnlyThePagesBelow() {
+    #expect(CheinLanePath.popped(["a", "b", "c"], at: 1) == ["a"])
+    #expect(CheinLanePath.popped(["a", "b"], at: 0) == [])
+    #expect(CheinLanePath.popped(["a"], at: 3) == ["a"])
+}
+
 /// QA-015: a lane screen that builds its own `NavigationStack` traps SwiftUI once it is shown inside another
 /// lane's stack. Lanes use `CheinLaneStack` / `CheinNavigationRoot`; a raw stack is only allowed in a system sheet.
 @Test func lanesNeverBuildARawNavigationStack() throws {
