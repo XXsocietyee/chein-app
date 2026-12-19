@@ -183,3 +183,7 @@ prototype id column names the lane.
 - Compile green: [cheinui-compile run 50490954907](https://github.com/XXsocietyee/chein-app/actions/runs/50490954907) at `26864e2e5`, which has all lane commits and the compile fixes. HEAD code (`3c9c88324`, seal cover session) is also green: [run 50497574700](https://github.com/XXsocietyee/chein-app/actions/runs/50497574700). The previous failing run had errors in L11, L14 and L16, from shared helpers removed with the old drag engines; they are restored.
 - Contract checks: not run locally, because `pytest` is not installed and the lane keeps local tooling light. No tolerated failures were added.
 - No simulator screenshots, per the lane rules.
+
+## Mini-program issues found
+
+None. This lane changed only how pop-ups are presented (alert, dialog, sheet, cover). It changed no data shapes, API calls or flows, so there was nothing to check against the mini-program.
