@@ -549,7 +549,7 @@
     const root = chain[0]; const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === root) || 'home';
     const target = chain[chain.length - 1];
     const sheetOver = o.sheet || '';
-    if (chain.length === 1) { switchTab(tab, { state: o.state }); if (sheetOver) setTimeout(() => openSheet(sheetOver, false, !!o.cover), 360); return; }
+    if (chain.length === 1) { switchTab(tab, { state: o.state }); if (sheetOver) openLater(sheetOver, o.cover); return; }
     switchTab(tab);
     const mids = chain.slice(1, -1);
     mids.forEach((x) => push(x, {}, 'normal', { instant: true, quiet: true }));
@@ -557,8 +557,10 @@
     if (o.animate === false || (pk !== 'sheet' && pk !== 'cover' && !o.animate)) push(target, o.params || {}, o.state || 'normal', { instant: true });
     else push(target, o.params || {}, o.state || 'normal');
     updateTabbar(); syncHash();
-    if (sheetOver) setTimeout(() => openSheet(sheetOver, false, !!o.cover), 360);
+    if (sheetOver) openLater(sheetOver, o.cover);
   }
+  // ?sheet= from a link: a page state may open that pop-up itself (e.g. my-teams?state=invite-open) — never twice
+  function openLater(name, cover) { setTimeout(() => { if (!sheetEl.classList.contains('on') && !asheetEl.classList.contains('on') && !dialogEl.classList.contains('on')) openSheet(name, false, !!cover); }, 1100); }
   /* Pop back to an entry already on the stack (used when a link targets a page the person came from). */
   function popTo(id) { const i = stack.map((e) => e.id).lastIndexOf(id); if (i < 0) return false; while (stack.length - 1 > i + 1) { const t = stack.pop(); t.el.remove(); } if (stack.length - 1 > i) pop(); return true; }
   P.nav = { push, pop, switchTab, setState, open, popTo, stack: () => stack.map((e) => ({ id: e.id, state: e.state, params: e.params })), tab: () => currentTab };

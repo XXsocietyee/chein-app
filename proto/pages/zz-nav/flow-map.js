@@ -36,8 +36,8 @@
 .fm-node:active{background:rgba(255,255,255,.06);transform:scale(.98)}
 .fm-node::before{content:"";position:absolute;left:calc(var(--d) * 14px - 3px);top:0;bottom:50%;width:8px;border-left:1.5px solid var(--fm-line);border-bottom:1.5px solid var(--fm-line);border-bottom-left-radius:6px;display:var(--rail,block)}
 .fm-node .k{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font:700 13px/1 var(--sys);background:rgba(255,111,97,.14);color:var(--fm-seal);margin-top:1px}
-.fm-node .k.sheet{background:rgba(95,194,164,.14);color:var(--fm-jade)}
-.fm-node .k.full,.fm-node .k.cover{background:rgba(217,181,74,.14);color:var(--fm-gold)}
+.fm-node .k.fm-k-sheet{background:rgba(95,194,164,.14);color:var(--fm-jade)}
+.fm-node .k.fm-k-full,.fm-node .k.fm-k-cover{background:rgba(217,181,74,.14);color:var(--fm-gold)}
 .fm-node .tx{flex:1;min-width:0}
 .fm-node .tx b{display:block;font:600 15px/1.3 var(--sys);color:var(--fm-ink)}
 .fm-node .tx span{display:block;font:400 12px/1.35 var(--sys);color:var(--fm-ink2);margin-top:1px}
@@ -55,29 +55,38 @@
 .fm-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .fm-step{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:5px 10px;border-radius:10px;background:rgba(242,235,223,.07);font:500 13px/1.25 var(--sys);color:var(--fm-ink);text-align:left}
 .fm-step i{font-style:normal;font-weight:700;color:var(--fm-seal)}
-.fm-step.sheet i{color:var(--fm-jade)}.fm-step.notify i,.fm-step.full i{color:var(--fm-gold)}
+.fm-step.fm-k-sheet i{color:var(--fm-jade)}.fm-step.fm-k-notify i{color:var(--fm-gold)}
 .fm-step:active{background:rgba(242,235,223,.14)}
 .fm-arrow{color:var(--fm-ink2);font-size:12px}
 .fm-entry{font:400 12px/1.3 var(--sys);color:var(--fm-ink2);margin:10px 0 0}
 .fm-playing{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;background:rgba(35,29,23,.86);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#F2EBDF;border-radius:20px;padding:9px 16px;font:600 13px/1.3 -apple-system,system-ui,sans-serif;max-width:360px;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
-.fm-playing.on{opacity:1}`;
+.fm-playing.on{opacity:1}
+/* the restyle kit skins every <button>; the map draws its own rows */
+.fm button{border:0!important;box-shadow:none!important;outline:0;-webkit-appearance:none;appearance:none;margin:0;font-family:inherit}
+.fm .fm-node,.fm .fm-colhd{background:transparent!important;color:var(--fm-ink)!important}
+.fm .fm-step{background:rgba(242,235,223,.07)!important;color:var(--fm-ink)!important}
+.fm .fm-node:active,.fm .fm-step:active{background:rgba(242,235,223,.12)!important}
+.fm .fm-play{background:var(--fm-ink)!important;color:#15110D!important}`;
     document.head.appendChild(st);
   }
 
-  /* ---- per-feature flows. step: [kind, target, labelZh?, labelEn?] kind = tab | push | sheet | notify ---- */
+  /* ---- per-feature flows. step: [kind, target, labelZh?, labelEn?, state?] kind = tab | push | sheet | notify | state
+     (state = the page's own pop-up state, e.g. lane I's invitation sheet over its context) ---- */
   const INV = { title: '小满 邀请你加入「三队 · 苏河」', body: '外滩夜行 · 霓虹拾光 · 12月20日 19:30', on: { sheet: 'teamInviteCard' } };
   const INV_EN = { title: 'Xiaoman invited you to Team 3 · Suhe', body: 'Bund Night Walk · Neon · Sat, Dec 20, 19:30', on: { sheet: 'teamInviteCard' } };
   P.flows = [
-    { id: 'invite-banner', zh: '收到组队邀请 · 通知横幅', en: 'Team invitation · from a notification', entry: ['任意页面上方的推送横幅 → 邀请卡弹层（在当前页之上）', 'Push banner over any page → invitation sheet over that page'],
-      steps: [['tab', 'roam'], ['notify', 'teamInviteCard', '推送横幅', 'Push banner'], ['sheet', 'teamInviteCard', '邀请卡', 'Invitation card'], ['push', 'team-detail']] },
-    { id: 'invite-chat', zh: '收到组队邀请 · 聊天消息', en: 'Team invitation · from a chat message', entry: ['频道 · 消息 → 会话 → 点邀请消息', 'Channel · Messages → chat → tap the invitation message'],
-      steps: [['tab', 'channel'], ['push', 'im-chat'], ['sheet', 'teamInviteCard', '邀请卡', 'Invitation card']] },
-    { id: 'invite-map', zh: '收到组队邀请 · 漫游地图点位', en: 'Team invitation · from a roam map pin', entry: ['漫游 → 附近 → 队伍点位', 'Roam → Nearby → team pin'],
-      steps: [['tab', 'roam'], ['push', 'roam-nearby'], ['sheet', 'teamInviteCard', '邀请卡', 'Invitation card']] },
-    { id: 'invite-teams', zh: '收到组队邀请 · 我的队伍', en: 'Team invitation · from My teams', entry: ['俱乐部 → 俱乐部详情 → 队伍 → 邀请行', 'Clubs → club → Teams → invitation row'],
-      steps: [['tab', 'clubs'], ['push', 'club-detail'], ['push', 'my-teams'], ['sheet', 'teamInviteCard', '邀请卡', 'Invitation card']] },
+    { id: 'invite-banner', zh: '收到组队邀请 · 推送横幅', en: 'Team invitation · push banner', entry: ['任意页面上方的推送横幅 → 邀请弹层（在当前页之上）', 'Push banner over any page → invitation sheet over that page'],
+      steps: [['tab', 'home'], ['state', 'invite-banner', '推送横幅', 'Push banner']] },
+    { id: 'invite-notif', zh: '收到组队邀请 · 通知', en: 'Team invitation · notifications', entry: ['俱乐部 · 铃铛 → 通知行 → 邀请弹层', 'Clubs · bell → notification row → invitation sheet'],
+      steps: [['tab', 'clubs'], ['push', 'notifications', '通知 · 邀请行', 'Notifications · invite row', 'invite']] },
+    { id: 'invite-chat', zh: '收到组队邀请 · 聊天消息', en: 'Team invitation · chat message', entry: ['频道 · 消息 → 会话 → 点邀请卡', 'Channel · Messages → chat → tap the invitation card'],
+      steps: [['tab', 'channel'], ['push', 'im-chat'], ['state', 'invite-open', '邀请弹层', 'Invitation sheet']] },
+    { id: 'invite-map', zh: '收到组队邀请 · 地图点位', en: 'Team invitation · map pin', entry: ['城市地图 → 队伍点位 → 邀请弹层', 'City map → team pin → invitation sheet'],
+      steps: [['tab', 'home'], ['push', 'topic-detail'], ['push', 'roam-map'], ['state', 'team-invite-open', '邀请弹层', 'Invitation sheet']] },
+    { id: 'invite-teams', zh: '收到组队邀请 · 我的队伍', en: 'Team invitation · My teams', entry: ['俱乐部 → 俱乐部详情 → 队伍 → 收到的邀请', 'Clubs → club → Teams → received invitations'],
+      steps: [['tab', 'clubs'], ['push', 'club-detail'], ['push', 'my-teams'], ['state', 'invite-open', '邀请弹层', 'Invitation sheet']] },
     { id: 'invite-send', zh: '发出组队邀请', en: 'Send a team invitation', entry: ['队伍详情 工具栏 ＋ / ⋯ → 邀请弹层（选人 → 场次 → 留言）', 'Team detail toolbar + / ⋯ → invite sheet (people → session → message)'],
-      steps: [['tab', 'clubs'], ['push', 'club-detail'], ['push', 'my-teams'], ['push', 'team-detail'], ['sheet', 'teamInvite', '邀请队友', 'Invite teammates']] },
+      steps: [['tab', 'clubs'], ['push', 'club-detail'], ['push', 'my-teams'], ['push', 'team-detail'], ['state', 'invite-send', '邀请队友', 'Invite teammates']] },
     { id: 'signup-play', zh: '报名并开玩', en: 'Sign up and play', entry: ['首页 → 主题详情 → 购票 → 结算 → 支付成功 → 开局', 'Home → topic → tickets → checkout → paid → play'],
       steps: [['tab', 'home'], ['push', 'topic-detail'], ['sheet', 'buy', '选场次', 'Pick a session'], ['push', 'checkout'], ['push', 'checkout-success'], ['push', 'ticket-wallet'], ['push', 'play-session'], ['push', 'play-arrive'], ['push', 'journey-report']] },
     { id: 'post', zh: '发帖', en: 'Publish a post', entry: ['帖文 → ＋ → 发布 → 帖文详情', 'Posts → + → publish → post'],
@@ -104,7 +113,8 @@
   function runStep(s) {
     const [k, t] = s;
     if (k === 'tab') { P.closeOverlays(); P.nav.switchTab(t); return; }
-    if (k === 'push') { P.closeOverlays(); P.nav.push(t); return; }
+    if (k === 'push') { P.closeOverlays(); P.nav.push(t, {}, s[4] || 'normal'); return; }
+    if (k === 'state') { P.closeOverlays(); P.nav.setState(t); return; }
     if (k === 'sheet') { if (sheetExists(t)) P.openSheet(t); else P.toast(L('弹层待邀请组接入：', 'Sheet pending: ') + t); return; }
     if (k === 'notify') { P.notify(Object.assign({}, L(INV, INV_EN), { on: { sheet: t } })); }
   }
@@ -115,7 +125,7 @@
     if (list[0][0] !== 'tab') list.unshift(['tab', P.tabOf(list[0][1])]);
     let at = 0;
     list.forEach((s, i) => {
-      const gap = s[0] === 'sheet' || s[0] === 'notify' ? 900 : 720;
+      const gap = s[0] === 'sheet' || s[0] === 'notify' || s[0] === 'state' ? 1100 : 720;
       playT.push(setTimeout(() => { say(`${label} · ${i + 1}/${list.length} · ${stepLabel(s)}`); runStep(s); }, at));
       at += gap;
     });
@@ -136,7 +146,7 @@
   }
   function node(id, d) {
     const k = P.presentKind(id); const K = KIND[k] || KIND.push; const ns = Object.keys((P.pages[id] && P.pages[id].sheets) || {}).length;
-    return `<button class="fm-node" style="--d:${d}${d ? '' : ';--rail:none'}" data-fm-page="${esc(id)}" aria-label="${esc(title(id))}"><span class="k ${k}" title="${esc(L(K[1], K[2]))}">${K[0]}</span><span class="tx"><b>${esc(title(id))}</b><span>${esc(entryOf(id))} · <em class="id" translate="no">#${esc(id)}</em></span></span>${ns ? `<span class="sh" title="${esc(L('页内弹层', 'sheets on this page'))}">⬒${ns}</span>` : ''}</button>`;
+    return `<button class="fm-node" style="--d:${d}${d ? '' : ';--rail:none'}" data-fm-page="${esc(id)}" aria-label="${esc(title(id))}"><span class="k fm-k-${k}" title="${esc(L(K[1], K[2]))}">${K[0]}</span><span class="tx"><b>${esc(title(id))}</b><span>${esc(entryOf(id))} · <em class="id" translate="no">#${esc(id)}</em></span></span>${ns ? `<span class="sh" title="${esc(L('页内弹层', 'sheets on this page'))}">⬒${ns}</span>` : ''}</button>`;
   }
   function column(t, kids) {
     const out = []; const walk = (id, d) => { (kids[id] || []).forEach((c) => { out.push(node(c, d)); walk(c, d + 1); }); };
@@ -153,7 +163,7 @@
       const seg = P.ui.seg([L('地图', 'Map'), L('流程', 'Flows')], state === 'flows' ? 1 : 0, 'fm');
       const legend = `<div class="fm-legend"><span><b>→</b>${L('推入页面', 'Push')}</span><span><b style="color:#5FC2A4">⬒</b>${L('弹层（在父页之上）', 'Sheet over its parent')}</span><span><b style="color:#D9B54A">▣</b>${L('全屏', 'Full screen')}</span></div>`;
       const board = `<div class="fm-board">${TABS.map((t) => column(t, kids)).join('')}</div>`;
-      const flows = `<div class="fm-flows">${P.flows.map((f, i) => `<article class="fm-flow"><div class="fm-flow-hd"><span class="no">${i + 1}</span><span class="tx"><b>${esc(L(f.zh, f.en))}</b></span><button class="fm-play" data-fm-flow="${f.id}" aria-label="${esc(L('播放流程', 'Play flow'))}">${P.icon('play', 14)}${L('播放', 'Play')}</button></div><div class="fm-steps">${f.steps.map((s, j) => `${j ? '<span class="fm-arrow" aria-hidden="true">›</span>' : ''}<button class="fm-step ${s[0]}" data-fm-flow="${f.id}" data-fm-upto="${j}"><i>${s[0] === 'sheet' ? '⬒' : s[0] === 'notify' ? '◔' : s[0] === 'tab' ? '◉' : '→'}</i>${esc(stepLabel(s))}</button>`).join('')}</div><p class="fm-entry">${esc(L(f.entry[0], f.entry[1]))}</p></article>`).join('')}</div>`;
+      const flows = `<div class="fm-flows">${P.flows.map((f, i) => `<article class="fm-flow"><div class="fm-flow-hd"><span class="no">${i + 1}</span><span class="tx"><b>${esc(L(f.zh, f.en))}</b></span><button class="fm-play" data-fm-flow="${f.id}" aria-label="${esc(L('播放流程', 'Play flow'))}">${P.icon('play', 14)}${L('播放', 'Play')}</button></div><div class="fm-steps">${f.steps.map((s, j) => `${j ? '<span class="fm-arrow" aria-hidden="true">›</span>' : ''}<button class="fm-step fm-k-${s[0] === 'state' ? 'sheet' : s[0]}" data-fm-flow="${f.id}" data-fm-upto="${j}"><i>${s[0] === 'sheet' || s[0] === 'state' ? '⬒' : s[0] === 'notify' ? '◔' : s[0] === 'tab' ? '◉' : '→'}</i>${esc(stepLabel(s))}</button>`).join('')}</div><p class="fm-entry">${esc(L(f.entry[0], f.entry[1]))}</p></article>`).join('')}</div>`;
       return `<div class="fm"><div class="fm-seg">${seg}</div>${P.ui.pane('fm', 0, legend + board, state === 'flows' ? 1 : 0)}${P.ui.pane('fm', 1, flows, state === 'flows' ? 1 : 0)}</div>`;
     },
     bind: (el) => {
