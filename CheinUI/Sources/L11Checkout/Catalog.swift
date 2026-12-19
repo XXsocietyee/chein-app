@@ -90,6 +90,7 @@ struct L11UnavailableCheckout: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @Environment(\.l11Orders) private var orders
     @State private var showsOrders = false
 
@@ -127,6 +128,7 @@ struct L11UnavailableCheckout: View {
             }
             .l11Nav(title: heading.text(lang), back: {
                 if let localBack { localBack() }
+                else if isPresented { dismiss() }
                 else if !CheinRoute.exitRoute() { dismiss() }
             }, trailing: { EmptyView() })
         }
