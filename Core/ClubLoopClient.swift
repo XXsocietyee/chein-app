@@ -472,13 +472,13 @@ public enum ClubLoopEnvelope {
         } else {
             request.httpMethod = "GET"
         }
-        let data: Data
-        let status: Int
+        let reply: (Data, Int)
         do {
-            (data, status) = try await transport.send(request)
+            reply = try await transport.send(request)
         } catch {
             throw write ? ClubLoopFailure.unknown : ClubLoopFailure.offline
         }
+        let (data, status) = reply
         if write && (status >= 500 || status == 0) && (try? JSONSerialization.jsonObject(with: data)) == nil {
             throw ClubLoopFailure.unknown
         }
