@@ -161,11 +161,14 @@ public struct CheinAppRoot: View {
 
     private let account: CheinCurrentAccount?
     private let destination: (@MainActor (String) -> AnyView)?
+    private let open: CheinOpenRequest?
 
     public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh,
-                account: CheinCurrentAccount?, destination: @escaping @MainActor (String) -> AnyView,
+                account: CheinCurrentAccount?, open: CheinOpenRequest? = nil,
+                destination: @escaping @MainActor (String) -> AnyView,
                 login: @escaping @MainActor () -> AnyView) {
         self.account = account
+        self.open = open
         self.destination = destination
         self.login = .host(login)
         self.page = page
@@ -180,6 +183,7 @@ public struct CheinAppRoot: View {
         self.state = state
         self.lang = lang
         self.account = nil
+        self.open = nil
         self.destination = nil
         self.login = .preview
         CheinApp.install(lang: lang)
@@ -189,6 +193,7 @@ public struct CheinAppRoot: View {
         if let destination {
             shell
                 .cheinCurrentAccount(account)
+                .environment(\.cheinOpenRequest, open)
                 .environment(\.cheinSessionPage, { path in
                     AnyView(CheinSessionDestination(content: destination(path)))
                 })

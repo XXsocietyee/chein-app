@@ -1,0 +1,215 @@
+import CheinDesign
+import CheinRoute
+import SwiftUI
+
+// The play result read back from the server (L07): `GET /api/play/player-journey/report` for the play's
+// activity / topic, the same run report the old settle page read. The app maps it in
+// `App/CheinDataL19FinishLive.swift`. Reading it never finishes a run, grants a reward or ranks anyone, and the
+// same run reads the same on every device. Unknown values stay nil and are left out, never shown as 0.
+
+/// One station the run completed, as the server lists it.
+public struct L19FinishStamp: Sendable, Equatable {
+    public let id: String
+    public let name: String
+    /// Finished by skip or reveal instead of the station's own task.
+    public let assisted: Bool
+
+    public init(id: String, name: String, assisted: Bool) {
+        self.id = id
+        self.name = name
+        self.assisted = assisted
+    }
+}
+
+public struct L19FinishRecord: Sendable, Equatable {
+    public enum Outcome: Sendable, Equatable {
+        case cleared, assisted, ended, inProgress
+    }
+
+    public let outcome: Outcome
+    public let dateText: String?
+    /// "3/5" completed stations.
+    public let stationsText: String?
+    public let elapsedText: String?
+    public let score: Int?
+    public let rank: Int?
+    /// Completion XP from the server's award row; nil while the report does not carry it.
+    public let earnedXP: Int?
+    public let medalName: String?
+    public let endingQuote: String?
+    public let stamps: [L19FinishStamp]
+    public let topicID: Int?
+
+    public init(outcome: Outcome, dateText: String?, stationsText: String?, elapsedText: String?, score: Int?, rank: Int?,
+                earnedXP: Int?, medalName: String?, endingQuote: String?, stamps: [L19FinishStamp], topicID: Int?) {
+        self.outcome = outcome
+        self.dateText = dateText
+        self.stationsText = stationsText
+        self.elapsedText = elapsedText
+        self.score = score
+        self.rank = rank
+        self.earnedXP = earnedXP
+        self.medalName = medalName
+        self.endingQuote = endingQuote
+        self.stamps = stamps
+        self.topicID = topicID
+    }
+}
+
+@MainActor
+public protocol L19FinishRecordData: AnyObject {
+    /// `.empty`: the server has no result for this play; `.failed`: network or server trouble, retryable.
+    func l19FinishRecord(scope: L19PlayScope) async -> CheinLoad<L19FinishRecord>
+}
+
+/// play-session 通关 / 已结束 for a live play: the server record, not the embedded game's local score.
+/// Without a provider or a record it keeps the read's one-line summary.
+struct L19FinishRecordView: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    let ended: Bool
+    let summary: String
+    @State private var phase: CheinLoad<L19FinishRecord> = .loading
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .loading:
+                ZStack(alignment: .topLeading) {
+                    VStack(spacing: CheinSpace.cardGap) {
+                        L19BlockSkeleton(height: CheinSpace.rowHeight * 3)
+                        L19BlockSkeleton(height: CheinSpace.rowHeight * 2)
+                    }
+                    .padding(CheinSpace.side)
+                    .padding(.top, CheinSpace.rowHeight)
+                    CheinBackButton { model.back() }
+                        .padding(CheinSpace.side)
+                }
+            case .loaded(let record):
+                content(record)
+            case .empty:
+                mask(retry: false)
+            case .failed:
+                mask(retry: true)
+            }
+        }
+        .task(id: L19PlayScope.from(params: model.routeParams)) { await load() }
+    }
+
+    private func load() async {
+        guard let scope = L19PlayScope.from(params: model.routeParams),
+              let data = CheinData.resolve(L19FinishRecordData.self) else {
+            phase = .empty
+            return
+        }
+        phase = .loading
+        let next = await data.l19FinishRecord(scope: scope)
+        guard !Task.isCancelled, L19PlayScope.from(params: model.routeParams) == scope else { return }
+        phase = next
+    }
+
+    private func mask(retry: Bool) -> some View {
+        L19Mask(
+            message: summary,
+            primary: L19Copy.myHistory.text(lang),
+            primaryAction: { model.go("participation-list") },
+            secondary: (retry ? L19Copy.reload : L19Copy.back).text(lang),
+            secondaryAction: { if retry { Task { await load() } } else { model.back() } },
+            back: { model.back() }
+        )
+    }
+
+    private func content(_ record: L19FinishRecord) -> some View {
+        let title = model.livePlay?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let link = shareLink(record)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                HStack {
+                    CheinBackButton { model.back() }
+                    Spacer()
+                    if let link, let url = URL(string: link) {
+                        ShareLink(item: url, message: Text(verbatim: title)) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        }
+                        .accessibilityLabel(Text(L19Copy.share.text(lang)))
+                    }
+                }
+                if let date = record.dateText {
+                    L19Text(text: date, style: .footnote, color: CheinColor.textSecondary)
+                }
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    L19Text(text: title.isEmpty ? outcomeCopy(record.outcome).text(lang) : title, style: .title2, weight: .bold)
+                    Text(outcomeCopy(record.outcome).text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(record.outcome == .cleared ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(record.outcome == .cleared ? CheinColor.primaryFill : CheinColor.surface, in: Capsule())
+                }
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    if let stations = record.stationsText {
+                        L19Stat(value: stations, label: L19Copy.litStops.text(lang))
+                    }
+                    if let elapsed = record.elapsedText {
+                        L19Stat(value: elapsed, label: L19Copy.timeTaken.text(lang))
+                    }
+                    if let score = record.score {
+                        L19Stat(value: "\(score)", label: L19Copy.puzzleScore.text(lang))
+                    }
+                }
+                if record.earnedXP != nil || record.medalName != nil || record.rank != nil {
+                    L19Card {
+                        if let xp = record.earnedXP, xp > 0 {
+                            L19Text(text: lang == .en ? "Explore +\(xp)" : "探索值 +\(xp)", style: .body, weight: .semibold)
+                        }
+                        if let medal = record.medalName {
+                            L19Text(text: lang == .en ? "Medal · \(medal)" : "勋章 · \(medal)", style: .body, weight: .semibold)
+                        }
+                        if let rank = record.rank {
+                            L19Text(text: lang == .en ? "Rank #\(rank) by stations" : "按完成站数排第 \(rank)", style: .footnote, color: CheinColor.textSecondary)
+                        }
+                    }
+                }
+                if let quote = record.endingQuote {
+                    L19Card {
+                        L19Text(text: quote, style: .body)
+                    }
+                }
+                if !record.stamps.isEmpty {
+                    L19SectionTitle(text: lang == .en ? "Stamps from this run" : "这一局的印章")
+                    ForEach(record.stamps, id: \.id) { stamp in
+                        HStack(alignment: .top, spacing: CheinSpace.side) {
+                            L19Text(text: stamp.name, style: .footnote)
+                            if stamp.assisted {
+                                L19Text(text: lang == .en ? "Assisted" : "提示完成", style: .footnote, color: CheinColor.textSecondary, align: .trailing)
+                            }
+                        }
+                    }
+                }
+                CheinButton(L19Copy.myHistory.text(lang), kind: .secondary) { model.go("participation-list") }
+                    .padding(.top, CheinSpace.side)
+            }
+            .padding(CheinSpace.side)
+        }
+        .background(CheinColor.settingsGround)
+    }
+
+    private func outcomeCopy(_ outcome: L19FinishRecord.Outcome) -> CheinCopy {
+        switch outcome {
+        case .cleared: return L19Copy.cleared
+        case .assisted: return CheinCopy(zh: "提示通关", en: "Cleared with help")
+        case .ended, .inProgress: return ended || outcome == .ended ? L19Copy.ended : CheinCopy(zh: "进行中", en: "In progress")
+        }
+    }
+
+    /// Topic link from `QUESTIFY_SHARE_BASE_URL`; nil (no share button) while unset. Carries no run, place or phone.
+    private func shareLink(_ record: L19FinishRecord) -> String? {
+        var scoped: Int?
+        if case .topic(let id) = L19PlayScope.from(params: model.routeParams) { scoped = id }
+        guard let topic = record.topicID ?? scoped else { return nil }
+        return CheinShareLink.link("pages/topic/index/index?id=\(topic)")
+    }
+}

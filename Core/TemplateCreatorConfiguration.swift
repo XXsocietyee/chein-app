@@ -306,6 +306,7 @@ extension TemplateAdvancedDraft {
                 if fields["cardTitle"]?.string == "" { fields.removeValue(forKey: "cardTitle") }
                 if fields["cardStyle"]?.string == "" { fields["cardStyle"] = .string("foil") }
             }
+            if family == .scan { fields = TemplateScanAR.normalize(fields) }
             if family == .profile {
                 fields["questions"] = .array((fields["questions"]?.array ?? []).map { entry in
                     var question = entry.object ?? [:]; question["required"] = .bool(true); return .object(question)

@@ -638,6 +638,7 @@
         "TemplateRewardKindEditorTests",
         "TemplateRewardMedalClearTests",
         "TemplateRuleStepModelTests",
+        "TemplateScanModelPipelineTests",
         "TemplateScanResponseEditorTests",
         "TemplateSensorDraftLifecycleTests",
         "TemplateSensorRehearsalViewTests",

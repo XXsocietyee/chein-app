@@ -80,6 +80,7 @@ public struct L01FrameShell: View {
         L01ShellBody()
             .environmentObject(session)
             .onAppear { session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview) }
+            .modifier(L01OpenIntake(session: session))
     }
 }
 

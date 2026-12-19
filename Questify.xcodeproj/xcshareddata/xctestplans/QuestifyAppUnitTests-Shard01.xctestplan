@@ -651,6 +651,7 @@
         "TemplateReasoningRehearsalViewTests",
         "TemplateRewardKindEditorTests",
         "TemplateSampleBrowserViewTests",
+        "TemplateScanModelPipelineTests",
         "TemplateScanResponseEditorTests",
         "TemplateSensorRehearsalViewTests",
         "TemplateShelfReadCompositionTests",

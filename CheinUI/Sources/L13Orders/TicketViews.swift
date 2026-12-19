@@ -1175,7 +1175,7 @@ struct L13TicketWalletView: View {
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         guard !Task.isCancelled, launching else { return }
         session.ticketID = current.id
-        session.go(CheinLink.to("play-session"), params: ["id": current.id, "title": current.title.zh])
+        session.go(CheinLink.to("play-session"), params: current.play.merging(["id": current.id, "title": current.title.zh]) { kept, _ in kept })
         launching = false
     }
 }

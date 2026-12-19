@@ -694,7 +694,7 @@ struct L13SheetHost: View {
                 alignment: .center
             )
             .frame(maxWidth: .infinity)
-            ForEach([2, 3, 4, 6], id: \.self) { count in
+            ForEach([2, 3, 4], id: \.self) { count in
                 Button {
                     session.go("team-create", params: ["size": String(count), "order": session.orderID])
                 } label: {

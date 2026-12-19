@@ -116,6 +116,8 @@ final class L06Session: ObservableObject {
     var createdPicks: [String] = []
     /// zz-social.js P.report: every 举报… button opens ONE reason sheet ("举报" + what), never the report page.
     @Published var reportWhat: CheinCopy?
+    /// Server target of the open report sheet; nil for sample content.
+    var reportTarget: CheinReportTarget?
     var lang: CheinLang = .zh
 
     init(pageID: String, state: String, params: [String: String] = [:]) {
@@ -125,9 +127,10 @@ final class L06Session: ObservableObject {
 
     func text(_ copy: CheinCopy) -> String { copy.text(lang) }
 
-    func report(_ what: CheinCopy = CheinCopy(zh: "内容", en: "content")) {
+    func report(_ what: CheinCopy = CheinCopy(zh: "内容", en: "content"), target: CheinReportTarget? = nil) {
         menu = nil
         dialog = nil
+        reportTarget = target
         bump(.light)
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
@@ -233,8 +236,15 @@ final class L06Session: ObservableObject {
     }
 
     func copyLink() {
-        L06Paste.copy(text(CheinCopy(zh: "https://chein.app/share", en: "https://chein.app/share")))
+        guard let link = CheinShareLink.link("share") else { return }
+        L06Paste.copy(link)
         toast("已复制链接", "Link copied")
+    }
+
+    /// 复制链接 for a menu; nil when no share base is configured.
+    var copyLinkItem: L06MenuItem? {
+        guard CheinShareLink.isAvailable else { return nil }
+        return L06MenuItem("复制链接", "Copy link") { [weak self] in self?.copyLink() }
     }
 }
 

@@ -1,16 +1,19 @@
 import Foundation
+import SwiftUI
 import CheinRoute
 import L19Games
 #if canImport(QuestifyCore)
 import QuestifyCore
 #endif
 
-/// Live data for lane L19 (CheinUI `L19GamesData`), built from what the old `PlaySessionView` read:
-/// `session.playReader(for:)` → `PlaySessionReader.playSession()` (play nodes + branch route state), mapped
-/// through `PlaySnapshot` (`availability`, `visibleNodes`, `isDone`, `isLocked`, `lockReason`).
-/// Read only: the app's reader is built with `answersEnabled: false`; no new endpoints.
+/// Live data for lane L19 (CheinUI `L19GamesData`), L11: the shipped play-session runs on the server-authoritative
+/// runtime the old `PlayExperienceView` used. `session.playExperience(for:)` owns the account-scoped recovery file,
+/// the journaled arrive / answer / checkin commands and the original-receipt readback; `PlayArrivalService` takes the
+/// one-shot fix. The page only shows what the receipt and the next read say. Without the coordinator (no reviewed
+/// read approval) the old read-only `PlaySessionReader` path is used and nothing can be submitted.
 @MainActor final class L19GamesLive: L19GamesData {
     private weak var session: AppSession?
+    private var arrivals: [ObjectIdentifier: PlayArrivalService] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -20,15 +23,17 @@ import QuestifyCore
 
     func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> {
         guard let session, scope.id > 0 else { return .empty }
-        let coreScope: PlaySessionScope
-        switch scope {
-        case .activity(let id): coreScope = .activity(id)
-        case .topic(let id): coreScope = .topic(id)
+        let core = Self.core(scope)
+        if let runtime = session.playExperience(for: core) {
+            await runtime.load()
+            if let snapshot = runtime.snapshot {
+                return .loaded(Self.read(snapshot, scope: scope, runtime: runtime))
+            }
         }
-        let reader: PlaySessionReader = session.playReader(for: coreScope)
+        let reader: PlaySessionReader = session.playReader(for: core)
         do {
             let snapshot: PlaySnapshot = try await reader.playSession()
-            return .loaded(Self.read(snapshot, scope: scope))
+            return .loaded(Self.read(snapshot, scope: scope, runtime: nil))
         } catch is CancellationError {
             return .failed(message: "")
         } catch let error as APIError {
@@ -46,19 +51,142 @@ import QuestifyCore
         }
     }
 
-    private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope) -> L19PlayRead {
+    // MARK: Commands
+
+    func l19Arrive(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome {
+        guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
+        if let held = held(runtime, scope: scope) { return held }
+        let arrival = arrivalService(for: runtime)
+        guard arrival.offer(for: stationID) != nil else { return .unavailable(.scanRequired) }
+        await arrival.arrive(nodeID: stationID, context: runtime.interactionContext)
+        let read = Self.read(runtime, scope: scope)
+        switch arrival.phase {
+        case .succeeded:
+            return read.map(L19CommandOutcome.confirmed) ?? .pending(nil)
+        case .rejected(let rejection):
+            return .rejected(Self.refusal(rejection), read: read)
+        case .unknown:
+            return .pending(read)
+        case .locationUnavailable:
+            return .unavailable(.locationOff)
+        case .idle where runtime.unresolved:
+            return .pending(read)
+        default:
+            return .unavailable(.notOpen)
+        }
+    }
+
+    func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome {
+        await submit(scope: scope, stationID: stationID, evidence: .answer(answer))
+    }
+
+    func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome {
+        await submit(scope: scope, stationID: stationID, evidence: .scan(code))
+    }
+
+    func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? {
+        AnyView(NativeQRScanner(onScan: onCode))
+    }
+
+    /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
+    private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
+        guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
+        if let held = held(runtime, scope: scope) { return held }
+        let review: PlayCompletionReview
+        do {
+            review = try runtime.review(nodeID: stationID, evidence: evidence, context: runtime.interactionContext)
+        } catch {
+            let refusal = runtime.reviewRefusal(nodeID: stationID, evidence: evidence) ?? PlayReviewRefusal(error: error)
+            return .unavailable(refusal == .arrivalRequired ? .scanRequired : .notOpen)
+        }
+        await runtime.submit(review)
+        if runtime.phase == .reviewing { runtime.cancelReview() }
+        if let failed = Self.failure(runtime, stationID: stationID) {
+            return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
+        }
+        if runtime.unresolved || runtime.phase == .unknown {
+            // U05-03: the reply was lost or not settled. The reload reads the original receipt by its action id.
+            await runtime.load()
+            if let failed = Self.failure(runtime, stationID: stationID) {
+                return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
+            }
+            if runtime.unresolved { return .pending(Self.read(runtime, scope: scope)) }
+        }
+        if case .rejected(_, let message)? = runtime.issue {
+            return .rejected(.server(message ?? ""), read: Self.read(runtime, scope: scope))
+        }
+        guard let snapshot = runtime.snapshot, let read = Self.read(runtime, scope: scope) else { return .pending(nil) }
+        let node = snapshot.result.nodes.first { $0.id == stationID }
+        let landed = node.map { snapshot.isDone($0) || $0.arrived == true } ?? false
+        return landed ? .confirmed(read) : .rejected(.server(""), read: read)
+    }
+
+    /// The scope's coordinator with a current read; nil without a reviewed write path.
+    private func ready(_ scope: L19PlayScope) async -> PlayExperienceCoordinator? {
+        guard let session, scope.id > 0, let runtime = session.playExperience(for: Self.core(scope)) else { return nil }
+        if runtime.snapshot == nil || runtime.phase != .ready { await runtime.load() }
+        guard runtime.snapshot != nil, Self.writesGranted(runtime) else { return nil }
+        return runtime
+    }
+
+    /// A journaled command whose outcome is still unknown blocks every new one.
+    private func held(_ runtime: PlayExperienceCoordinator, scope: L19PlayScope) -> L19CommandOutcome? {
+        runtime.unresolved ? .pending(Self.read(runtime, scope: scope)) : nil
+    }
+
+    private func arrivalService(for runtime: PlayExperienceCoordinator) -> PlayArrivalService {
+        let key = ObjectIdentifier(runtime)
+        if let existing = arrivals[key] { return existing }
+        let created = PlayArrivalService(runtime: runtime, location: RuntimeNativeLocationProvider(enabled: true))
+        arrivals[key] = created
+        return created
+    }
+
+    // MARK: Mapping
+
+    private static func core(_ scope: L19PlayScope) -> PlaySessionScope {
+        switch scope {
+        case .activity(let id): return .activity(id)
+        case .topic(let id): return .topic(id)
+        }
+    }
+
+    /// `reviewRefusal` answers `.disabled` before any station fact when the classic-completion grant is off.
+    private static func writesGranted(_ runtime: PlayExperienceCoordinator) -> Bool {
+        runtime.reviewRefusal(nodeID: 0) != .disabled
+    }
+
+    private static func failure(_ runtime: PlayExperienceCoordinator, stationID: Int) -> String? {
+        guard case .failed(let id, let refusal)? = runtime.submitRecovery, id == stationID else { return nil }
+        return refusal.message ?? ""
+    }
+
+    private static func read(_ runtime: PlayExperienceCoordinator, scope: L19PlayScope) -> L19PlayRead? {
+        runtime.snapshot.map { read($0, scope: scope, runtime: runtime) }
+    }
+
+    private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
         let result: PlayNodesResult = snapshot.result
         let stations: [L19PlayStation] = snapshot.visibleNodes.map { (node: PlayNode) -> L19PlayStation in
-            let story: String = Self.text(node.storyText) ?? Self.text(node.description) ?? ""
+            let story: String = Self.trimmed(node.storyText) ?? Self.trimmed(node.description) ?? ""
+            let task: PlayNodeTask = PlayNodeTask.resolve(mode: result.mode, node: node)
+            let options: [L19PlayOption] = node.validationMethod == 3
+                ? (node.options ?? [:]).sorted { $0.key < $1.key }.map { L19PlayOption(id: $0.key, text: $0.value) }
+                : []
             return L19PlayStation(
                 id: node.id,
-                name: Self.text(node.name) ?? "",
-                address: Self.text(node.address) ?? "",
+                name: Self.trimmed(node.name) ?? "",
+                address: Self.trimmed(node.address) ?? "",
                 story: story,
-                passed: Self.text(node.passText) ?? "",
+                passed: Self.trimmed(node.passText) ?? "",
                 done: snapshot.isDone(node),
                 locked: snapshot.isLocked(node),
-                lockReason: Self.text(snapshot.lockReason(node))
+                lockReason: Self.trimmed(snapshot.lockReason(node)),
+                task: Self.task(task),
+                question: Self.trimmed(node.question) ?? "",
+                options: options,
+                needsArrival: task == .answer && (node.needScan == true || node.needGPS == true),
+                arrived: node.arrived == true
             )
         }
         let mode: L19PlayMode
@@ -81,17 +209,49 @@ import QuestifyCore
         if case .activity(let id) = scope { activityID = id }
         return L19PlayRead(
             scope: scope,
-            title: Self.text(result.topicName) ?? "",
-            summary: Self.text(result.topicDescription) ?? "",
+            title: Self.trimmed(result.topicName) ?? "",
+            summary: Self.trimmed(result.topicDescription) ?? "",
             mode: mode,
             availability: availability,
             stations: stations,
             doneCount: done,
-            activityID: activityID
+            activityID: activityID,
+            canSubmit: runtime.map(Self.writesGranted) ?? false,
+            submission: runtime.flatMap(Self.submission)
         )
     }
 
-    private static func text(_ value: String?) -> String? {
+    private static func task(_ task: PlayNodeTask) -> L19StationTask {
+        switch task {
+        case .arrive: return .arrive
+        case .answer: return .answer
+        case .scan: return .scan
+        default: return .other
+        }
+    }
+
+    private static func submission(_ runtime: PlayExperienceCoordinator) -> L19Submission? {
+        switch runtime.submitRecovery {
+        case .checking(let id)?: return .checking(stationID: id)
+        case .pending(let id)?: return .pending(stationID: id)
+        case .confirmed(let id)?: return .confirmed(stationID: id)
+        case .failed(let id, let refusal)?: return .failed(stationID: id, message: refusal.message ?? "")
+        case .conflict?, nil: return runtime.unresolved ? .pending(stationID: 0) : nil
+        }
+    }
+
+    private static func refusal(_ rejection: PlayArrivalRejection) -> L19Refusal {
+        if let message = rejection.message, !message.isEmpty { return .server(message) }
+        switch rejection.reason {
+        case .tooFar: return .tooFar(meters: rejection.distanceMeters)
+        case .accuracyLow: return .accuracyLow
+        case .locationMissing: return .locationOff
+        case .scanRequired: return .scanRequired
+        case .server: return .server("")
+        }
+    }
+
+    private static func trimmed(_ value: String?) -> String? {
         guard let value else { return nil }
         let trimmed: String = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed

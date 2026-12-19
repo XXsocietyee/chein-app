@@ -4,8 +4,8 @@ import SwiftUI
 /// every screen; `NativeSessionRoot` lost them, so URL/universal-link intake, the launch consent gate, session expiry,
 /// pay / withdrawal / verification-code factories and the private-presentation lifetimes were missing (contract
 /// triage, PR #479). This carries the old chain1–chain4 environment wiring over unchanged, plus those root hooks.
-/// Tab-UI-specific parts (deep-link replay through the old tab coordinator, area picker, native-entry landing sheet)
-/// are not ported: the native router owns navigation now.
+/// Tab-UI-specific parts (area picker) are not ported: the native router owns navigation now. URL and Universal Link
+/// intake, deep-link replay and the native-entry landing sheet live in `NativeSessionLinkIntake`.
 @MainActor struct NativeSessionServices: ViewModifier {
     @ObservedObject var session: AppSession
     @Environment(\.scenePhase) private var personalShareScenePhase
@@ -31,8 +31,6 @@ import SwiftUI
                 session.setOwnerDraftPresentationActive(false)
                 session.setWorkshopOwnedPresentationActive(false)
             }
-            .onOpenURL { session.receiveNativeURL($0) }
-            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { session.receiveUniversalLink($0) }
             .usageConsentLaunchGate(signedIn: session.account != nil, market: session.operationalMarket, onDecline: {})
             .sessionExpiryNotice(session: session, onContinueAsGuest: {})
     }

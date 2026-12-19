@@ -49,7 +49,8 @@ import UIKit
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard self.manager === manager else { return }
         guard let location = locations.last, let coordinate = RoamCoordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
-              let fix = try? RoamDeviceFix(coordinate: coordinate, accuracyMeters: location.horizontalAccuracy, measuredAt: location.timestamp, datum: .wgs84) else {
+              let fix = try? RoamDeviceFix(coordinate: coordinate, accuracyMeters: location.horizontalAccuracy, measuredAt: location.timestamp, datum: .wgs84,
+                                           simulatedBySoftware: location.sourceInformation?.isSimulatedBySoftware) else {
             finish(.failure(PlayExperienceError.invalidAction)); return
         }
         finish(.success(fix))

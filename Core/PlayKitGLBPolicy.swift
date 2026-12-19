@@ -17,6 +17,12 @@ public enum PlayKitGLBPolicy {
               url.pathExtension.lowercased() == "glb", url.fragment == nil else { return nil }
         return url
     }
+    /// The player model: a glTF binary (legacy templates) or USDZ (the app's format). Same origin rules as GLB.
+    public static func approvedModelURL(_ source: String?, hosts: Set<String>) -> URL? {
+        guard let url = PlayKitCameraAssets.approvedURL(source, hosts: hosts), url.fragment == nil,
+              ["glb", "usdz"].contains(url.pathExtension.lowercased()) else { return nil }
+        return url
+    }
     /// Re-encode the already validated JSON before native parsing, eliminating
     /// duplicate-key/parser-differential ambiguity. Only the local BIN survives.
     public static func sanitizedData(_ data: Data) throws -> Data {

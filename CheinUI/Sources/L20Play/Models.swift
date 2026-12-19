@@ -19,6 +19,9 @@ enum PlayKits {
         "scan", "reaction", "stopwatch", "countdown", "walk", "compass", "d20", "dice", "coin"
     ]
 
+    /// `normal` (no kit picked) opens the first kit; any other id this build does not ship shows 需要更新 App.
+    static func isKnown(_ id: String) -> Bool { id.isEmpty || id == "normal" || order.contains(id) }
+
     static let name: [String: String] = [
         "qa": "选项问答", "type": "文字问答", "branch": "分支剧情", "hangman": "逐字猜词",
         "sort": "排序", "match": "连线", "classify": "分类", "accusation": "指认",

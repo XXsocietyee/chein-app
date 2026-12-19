@@ -38,6 +38,12 @@ public struct RuntimeDependencyConfiguration {
         self.devices = devices; self.sensors = sensors; self.artworkHosts = artworkHosts; self.spatial = spatial
         self.shopNPCWrites = shopNPCWrites
     }
+    public func withSpatial(_ spatial: PlayKitSpatialApproval) -> Self {
+        .init(market: market, endpoints: endpoints, play: play, journeyReads: journeyReads, journeyChecks: journeyChecks,
+              journeyCollect: journeyCollect, journeyAsks: journeyAsks, publisherReads: publisherReads, nearbyLocation: nearbyLocation,
+              devices: devices, sensors: sensors, artworkHosts: artworkHosts, spatial: spatial, shopNPCWrites: shopNPCWrites,
+              playReadApprovalID: playReadApprovalID)
+    }
     public func matches(_ context: RuntimeDependencyContext) -> Bool {
         // These are audited CN contracts; US enablement requires its own contract acceptance.
         market == .china && context.market == market && endpoints.baseURL == context.baseURL &&
