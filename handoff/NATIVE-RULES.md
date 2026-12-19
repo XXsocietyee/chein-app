@@ -28,6 +28,27 @@ apostrophes ’). `liquid-glass.md` is a curated guide, not Apple text; Apple's 
 
 ---
 
+
+> **Owner override 12-19 (OWNER-DECISIONS-1219 #12):** appearance is fixed by role, not the system — player side always dark (`.preferredColorScheme(.dark)` at the player root), merchant side always light. No in-app appearance switch. Semantic colours still apply inside each scheme; test Increase Contrast and Reduce Transparency in the fixed scheme.
+
+## §0 Hybrid model (owner 12-19): native where it fits, custom where it creates — never one brush for everything
+
+Every screen is classified before work starts. The class decides what may be custom.
+
+| Class | What it covers in 城瘾 | Rule |
+|---|---|---|
+| **S · System-native** | App shell (tab bar, navigation, back), Settings, account, login / Sign in with Apple, age gate and guardian forms, orders, tickets list, invoices, appeals, checkout / Apple Pay / IAP, messages and chat lists (Telegram model), search, notifications and permissions, club lists and club admin, merchant dashboard lists, all pop-ups that are decisions or forms | 100 % system components (§1–§3). No custom controls; brand only through accent colour, SF Symbols, imagery in rows. |
+| **H · Hybrid** (system frame + custom content) | Home / discovery hero, topic detail (cover, story), passport and stamps (badge art), team status (progress + map), roam map (MapKit + custom fog overlay), play HUD around the game view, event check-in code card, share posters, celebration moments | Frame, navigation, sheets, toolbars, buttons, lists, text: system. Content layer may be custom drawn (art, charts, maps overlays, motion), must respect Dynamic Type for text, Reduce Motion, Reduce Transparency, VoiceOver labels. Liquid Glass stays on the functional layer only. |
+| **C · Creative / game** | City Monopoly board, Mist fog game, orienteering world, AR collectibles and 3D badges (RealityKit), per-topic theme looks, ceremonies | Custom renderers are allowed (SpriteKit, Metal, RealityKit, or the owner's existing HTML games inside a WKWebView). They sit inside native chrome: system close/exit in the cancellation position, pause / tools as a system sheet, Live Activity for the active run, haptics, Reduce Motion fallback. |
+
+Named exceptions (custom versions of system components) need owner approval and are listed here: _none yet_ (candidate: centered glass invitation card).
+
+Who works where:
+- **Creative design work (HTML prototype, game visuals, motion)** → agents that can see what they make: Grok cloud agents with computer use / browser (Linux environments), or local computer use on this Mac. They iterate by looking at the rendered result, not blind code.
+- **Native build, simulator verification, videos** → Grok cloud agents on the **macOS** environment (Xcode + simulator).
+- **Backend, docs, data wiring** → Claude cloud routines.
+- **Integration, merges, local QA** → coordinator + local Cursor lanes + the simulator tester.
+
 ## 1. Non-negotiable rules
 
 Each rule is a MUST / MUST NOT. A PR that breaks one does not merge.
