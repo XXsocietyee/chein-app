@@ -18,7 +18,10 @@ public struct LaunchFeatureFlags: Equatable {
                                    // Club loop (ClubLoopFeature): RSVP, calendar feed, meetup check-in, pick-up teams.
                                    "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "pickupTeams",
                                    // Draft backend lanes (chengyin #425, #435); all default off.
-                                   "collectibles", "arRevealFields"]
+                                   "collectibles", "arRevealFields",
+                                   // Share links (ShareLinkRuntime): the lane switch, B06 attribution (it also reads clubRsvp,
+                                   // recapStories and passportSets above).
+                                   "shareLinks", "platformMetrics"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }
