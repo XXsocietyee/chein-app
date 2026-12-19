@@ -304,6 +304,31 @@ final class L01FrameLive: L01FrameData {
         ))
     }
 
+    // MARK: 漫游护照
+
+    /// Same server summary as the 漫游护照 page (`roamPassportHistoryReader.summary()`) and the growth center.
+    func l01Passport() async -> CheinLoad<L01LivePassport> {
+        guard let session, session.account != nil else { return .failed(message: "") }
+        let summary: RoamPassportServerSummary? = try? await session.roamPassportHistoryReader.summary()
+        var center: GrowthCenterRecord?
+        var progress: GrowthPlayProgress?
+        let growth = session.growthCenterReader
+        if growth.isAuthenticated, let overview = try? await growth.overview() {
+            center = overview.center.value
+            progress = overview.progress.value
+        }
+        guard summary != nil || center != nil || progress != nil else { return .failed(message: "") }
+        return .loaded(L01LivePassport(
+            trips: summary.map { Int(clamping: max($0.trips, 0)) },
+            shops: summary?.shops.map { Int(clamping: max($0, 0)) },
+            days: summary?.days.map { Int(clamping: max($0, 0)) },
+            kilometers: summary?.distanceM.map { Double(max($0, 0)) / 1000 },
+            streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
+            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
+            experience: GrowthCenterFormatting.nonnegative(center?.experience)
+        ))
+    }
+
     // MARK: helpers
 
     private static func nonempty(_ text: String?) -> String? {

@@ -241,10 +241,34 @@ public protocol L01FrameData: AnyObject {
     func l01Month() async -> CheinLoad<L01LiveMonth>
     /// 主页: the signed-in player's public profile, growth numbers and the newest orders.
     func l01Profile() async -> CheinLoad<L01LiveProfile>
+    /// 漫游护照 pane: server passport totals plus the growth center's streak, level and EXP.
+    func l01Passport() async -> CheinLoad<L01LivePassport>
 }
 
 public extension L01FrameData {
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
+    func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
+}
+
+/// 漫游护照 readings; nil = not sent (shown as "—").
+public struct L01LivePassport: Sendable, Equatable {
+    public let trips: Int?
+    public let shops: Int?
+    public let days: Int?
+    public let kilometers: Double?
+    public let streakDays: Int?
+    public let level: Int?
+    public let experience: Int?
+
+    public init(trips: Int?, shops: Int?, days: Int?, kilometers: Double?, streakDays: Int?, level: Int?, experience: Int?) {
+        self.trips = trips
+        self.shops = shops
+        self.days = days
+        self.kilometers = kilometers
+        self.streakDays = streakDays
+        self.level = level
+        self.experience = experience
+    }
 }
 
 /// One 我的订单 cover card on 主页.

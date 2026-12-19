@@ -24,6 +24,8 @@ struct RoamPage: View {
     @State private var liveSignedIn = true
     @State private var reloads = 0
     @State private var recoverBusy = false
+    /// Live 漫游护照 readings; nil until read (or without a provider).
+    @State private var livePassport: L01LivePassport?
 
     /// The prototype state, or the one the live read answers. Location permission stays the prototype's
     /// (the old roam root asks for location itself; L03 owns the live map).
@@ -95,6 +97,7 @@ struct RoamPage: View {
         let result = await provider.l01Roam()
         guard !Task.isCancelled else { return }
         live = result
+        if case .loaded(let passport) = await provider.l01Passport(), !Task.isCancelled { livePassport = passport }
         if let first = ticketTopics.first?.id, !ticketTopics.contains(where: { $0.id == ticketID }) { ticketID = first }
     }
 
@@ -469,8 +472,16 @@ struct RoamPage: View {
     // MARK: 漫游护照 (passport.js)
 
     private func passportValue(_ stat: L01Fixtures.PassStat) -> String {
-        // Live: these totals have no source on this page yet; unknown is a dash, never a sample number.
-        if live != nil { return "—" }
+        // Live: server passport totals; unknown is a dash, never a sample number.
+        if live != nil {
+            guard let p = livePassport else { return "—" }
+            switch stat.id {
+            case "trips": return p.trips.map(String.init) ?? "—"
+            case "shops": return p.shops.map(String.init) ?? "—"
+            case "days": return p.days.map(String.init) ?? "—"
+            default: return p.kilometers.map { String(format: "%.1f", $0) } ?? "—"
+            }
+        }
         guard session.firstPassport else { return stat.value }
         if stat.id == "days" { return "1" }
         if stat.id == "km" { return "0.0" }
@@ -489,6 +500,11 @@ struct RoamPage: View {
 
     private var passport: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if live == nil || livePassport != nil {
+                L01RoamStreakCard(live: live == nil ? nil : livePassport)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+            }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(L01Fixtures.passportStats) { stat in
                     VStack(alignment: .leading, spacing: 2) {
@@ -666,6 +682,83 @@ struct RoamPage: View {
 }
 
 // MARK: - pieces
+
+/// `passport.js` `.ro-exp` streak card: 🔥 连续漫游 N 天, Lv / EXP, the week bar and weekday chips.
+/// Live values come from the growth center; without a next-level target the bar shows this week's walked days.
+private struct L01RoamStreakCard: View {
+    let live: L01LivePassport?
+    @Environment(\.cheinLang) private var lang
+
+    private func text(_ value: Int?) -> String { value.map(String.init) ?? "—" }
+
+    private var streak: Int { live == nil ? 6 : (live?.streakDays ?? 0) }
+
+    private var todayIndex: Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        return (calendar.component(.weekday, from: Date()) + 5) % 7
+    }
+
+    private func on(_ index: Int) -> Bool {
+        guard live != nil else { return index < 6 }
+        return index <= todayIndex && index > todayIndex - streak
+    }
+
+    var body: some View {
+        let days = live == nil ? "6" : text(live?.streakDays)
+        let level = live == nil ? "6" : text(live?.level)
+        let marks = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
+        let walked = (0..<7).filter(on).count
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    L01Text(CheinCopy(zh: "🔥 连续漫游 \(days) 天", en: "🔥 Roam streak \(days) days"))
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    L01Text(streak > 0
+                        ? CheinCopy(zh: "明天继续漫游就是 \(streak + 1) 天", en: "Roam tomorrow for \(streak + 1) days")
+                        : CheinCopy(zh: "今天走一走，开始连续漫游", en: "Walk today to start a streak"))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
+                    Text(verbatim: "Lv.\(level)")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Text(verbatim: (live == nil ? "1,280" : text(live?.experience)) + (lang == .en ? " XP" : " EXP"))
+                        .font(.chein(.caption))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(CheinColor.secondaryFill)
+                    Capsule()
+                        .fill(LinearGradient(colors: [CheinColor.accent, CheinColor.success], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: geo.size.width * CGFloat(walked) / 7)
+                }
+            }
+            .frame(height: CheinRadius.xs)
+            .accessibilityHidden(true)
+            HStack(spacing: CheinRadius.s / 2) {
+                ForEach(0..<7, id: \.self) { index in
+                    Text(verbatim: marks[index])
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(on(index) ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
+                        .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
+                        .background(on(index) ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface.opacity(0.72), in: CheinRadius.continuous(CheinRadius.card))
+        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.10), lineWidth: 0.5))
+        .accessibilityElement(children: .combine)
+    }
+}
 
 private enum L01RoamMetric {
     /// `.roam-mapwin` height.

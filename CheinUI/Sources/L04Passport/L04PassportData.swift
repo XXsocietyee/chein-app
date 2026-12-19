@@ -92,12 +92,20 @@ public struct L04LiveSummary: Sendable, Equatable {
     public var shops: Int?
     public var days: Int?
     public var kilometers: Double?
+    /// Growth center: consecutive days, level and EXP; nil when not sent.
+    public var streakDays: Int?
+    public var level: Int?
+    public var experience: Int?
 
-    public init(trips: Int, shops: Int?, days: Int?, kilometers: Double?) {
+    public init(trips: Int, shops: Int?, days: Int?, kilometers: Double?,
+                streakDays: Int? = nil, level: Int? = nil, experience: Int? = nil) {
         self.trips = trips
         self.shops = shops
         self.days = days
         self.kilometers = kilometers
+        self.streakDays = streakDays
+        self.level = level
+        self.experience = experience
     }
 }
 
