@@ -209,7 +209,7 @@
   const shopsHtml = (d) => `<div class="imp-h"><h3>你光顾的独立小店</h3></div>
     <div class="imp-lede">每一站都是店主自己开的小店。你走进去，城市就多了一点生意。</div>
     <div class="group" style="padding:6px 0">${d.list.map(shopRow).join('')}</div>
-    <div class="imp-note">「独立小店」指非连锁、由店主自己经营的门店：入驻时由商家申报，城瘾到店核实后才会标注。</div>`;
+    <div class="imp-note">独立小店：非连锁、店主自营，经城瘾核实</div>`;
   const timelineHtml = (list) => {
     const y0 = 1860, y1 = 1950; const pos = (y) => ((y - y0) / (y1 - y0)) * 100;
     return `<div class="imp-tl" aria-hidden="true">${list.map((m) => `<i class="${m.ok ? '' : 'p'}" style="left:${pos(m.y).toFixed(1)}%"></i>`).join('')}${[1870, 1900, 1930].map((y) => `<span style="left:${pos(y)}%">${y}</span>`).join('')}</div>`;
@@ -306,7 +306,7 @@
         <div class="imp-h"><h3>你的贡献怎么被使用</h3></div>
         <div class="imp-how">
           <div><div><b>收录什么</b><p>只收录你在打卡照片里读到的年份，和这栋建筑的大致位置。</p></div></div>
-          <div><div><b>怎么确认</b><p>至少 2 位玩家拍到同一个年份才会上图。还没对上的标「待确认」，不会算你答错。</p></div></div>
+          <div><div><b>怎么确认</b><p>2 位玩家拍到同一年份才上图</p></div></div>
           <div><div><b>不收录什么</b><p>照片里的人脸和车牌上传前会自动打码；你的轨迹、到达时间和账号信息都不进入这张地图。</p></div></div>
           <div><div><b>用在哪里</b><p>地图对所有玩家免费开放。我们不出售这些数据，也不拿来做广告。如果档案馆或学校想用于研究，会先在这里告诉你，你可以退出。</p></div></div>
         </div>

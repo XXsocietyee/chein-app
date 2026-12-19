@@ -167,7 +167,7 @@ html[lang="en"] .${K}row .l{flex:0 0 auto;min-width:84px;max-width:48%;white-spa
       const chip = s === 'applied' ? '<span class="chip orange">审核中</span>' : s === 'rejected' ? '<span class="chip red">未通过</span>' : '<span class="chip green">已通过</span>';
       const text = s === 'applied' ? '审核团队正在核对你的资料，结果会通过通知告诉你。' : s === 'rejected' ? '营业执照照片不清晰，无法核对统一社会信用代码。请重新拍摄完整、清晰的执照后再提交。' : '你的店已出现在附近玩家的地图上，日常经营请到城瘾商家端完成。';
       const last = s === 'applied' ? ['审核结果', '等待审核完成', ''] : s === 'rejected' ? ['审核结果', '未通过 · 12月12日 10:20', 'bad'] : ['审核结果', '已通过 · 12月12日 10:20', 'done'];
-      const action = s === 'rejected' ? `<button class="btn primary" data-state="step1">重新申请</button>` : s === 'approved' ? `<button class="btn primary" data-dialog='{"title":"打开城瘾商家端？","msg":"经营台在商家端里使用，玩家端只展示你的据点。","ok":"打开","then":{"toast":"正在打开商家端"}}'>进入经营台</button>` : `<button class="btn primary" data-back>返回</button>`;
+      const action = s === 'rejected' ? `<button class="btn primary" data-state="step1">重新申请</button>` : s === 'approved' ? `<button class="btn primary" data-dialog='{"title":"打开城瘾商家端？","msg":"经营台在商家端里使用，玩家端只展示你的据点。","ok":"打开","then":{"toast":"正在打开商家端"}}'>进入经营台</button>` : `<button class="btn primary" data-tab="home">回到首页</button>`;
       return `${xfer}<div class="${K}gt" style="margin-top:8px">商家入驻申请</div><div class="${K}stcard"><div class="row">${chip}</div><p>${text}</p></div>
         <div class="${K}grp">${kv('店铺名称', M.name)}${kv('联系电话', M.phone)}${kv('店铺地址', M.address)}</div><div style="height:12px"></div>
         ${timeline([['提交申请', '12月11日 21:04', 'done'], ['资料初审', s === 'applied' ? '审核团队审核中' : '已完成', s === 'applied' ? 'cur' : 'done'], last])}<div style="height:28px"></div><div class="cta">${action}</div>`;

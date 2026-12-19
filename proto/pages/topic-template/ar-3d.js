@@ -342,7 +342,7 @@
       const s = PL[state] || PL.normal;
       const pill = s.pill ? `<div class="arp-pill">${s.mk ? '<span class="mk" style="background-image:url(assets/shanghai-slice.jpg)" role="img" aria-label="要找的那张图"></span>' : ''}<div class="tx"><b>${s.pill[0]}</b><span>${s.pill[1]}</span></div>${s.give ? `<button class="arp-give" aria-label="看不到，改成镜头叠图"${at({ state: 'fallback' })}>看不到？改成叠图</button>` : ''}</div>` : '';
       return `<div class="arp" role="img" aria-label="相机取景">
-        ${s.next ? `<button class="arp-tap" aria-label="${state === 'normal' ? '模拟扫中这一站的码' : '把它放在这儿'}"${at({ state: s.next })}></button>` : ''}
+        ${s.next ? `<button class="arp-tap" aria-label="${state === 'normal' ? '扫这一站的码' : '把它放在这儿'}"${at({ state: s.next })}></button>` : ''}
         ${s.aim ? '<div class="arp-aim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' : ''}
         ${s.ret ? `<div class="arp-ret ${s.ret}" aria-hidden="true"></div>` : ''}
         ${s.frame != null ? `<div class="arp-mframe ${s.frame}" style="background-image:url(assets/shanghai-slice.jpg)" aria-hidden="true"></div>` : ''}

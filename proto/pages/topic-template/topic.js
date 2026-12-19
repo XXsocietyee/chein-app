@@ -660,7 +660,7 @@
       if (PREP_STATES.includes(state)) state = 'applied';
       if (state === 'loading') return `<div class="topic-template-tpd-skel">${ui.skeleton('detail')}</div>`;
       if (state === 'error') return ui.error({ title: '主题详情加载失败', detail: '主题详情暂时无法加载，请稍后重试。', label: '重新加载' });
-      if (state === 'missing-param') return `<div class="topic-template-tpd-missing"><span class="ic">${I('info', 30)}</span><b>链接已失效</b><button class="btn primary small" style="height:44px;padding:0 22px" data-back>返回</button></div>`;
+      if (state === 'missing-param') return `<div class="topic-template-tpd-missing"><span class="ic">${I('info', 30)}</span><b>链接已失效</b><button class="btn primary small" style="height:44px;padding:0 22px" data-tab="home">去首页</button></div>`;
       const T = topicOf(params);
       const cta = heroCta(state, T);
       const tab = state === 'route' ? 2 : 0;
@@ -989,7 +989,7 @@
     id: 'topic-pricing-partner', title: '合作方', area: '主题', route: '/pages/topic/pricing/partner/index',
     states: ['normal', 'loading', 'error', 'missing-param'],
     nav: ({ params }) => ({ title: partnerOf(params).toType === 'club' ? '合作俱乐部' : '承接商家' }),
-    sheets: { profile: ({ params }) => { const pt = partnerOf(params); return `<h4>${esc(pt.name)}</h4><div class="topic-template-tpd-sh">${pt.items.map((it) => it.block ? `<p class="topic-template-pr-desc">${esc(it.v)}</p>` : `<div class="topic-template-pr-kv"><span>${esc(it.k)}</span><span>${esc(it.v)}</span></div>`).join('')}<div style="height:12px"></div><button class="btn secondary" data-close>关闭</button></div>`; } },
+    sheets: { profile: ({ params }) => { const pt = partnerOf(params); return `<h4>${esc(pt.name)}</h4><div class="topic-template-tpd-sh">${pt.items.map((it) => it.block ? `<p class="topic-template-pr-desc">${esc(it.v)}</p>` : `<div class="topic-template-pr-kv"><span>${esc(it.k)}</span><span>${esc(it.v)}</span></div>`).join('')}<div style="height:12px"></div></div>`; } },
     render: ({ state, params }) => {
       if (state === 'missing-param') return ui.empty({ icon: 'info', title: '合作链接已失效', detail: '', action: { label: '返回上一页', on: { back: '' } } });
       if (state === 'error') return ui.error({ title: '合作信息加载失败', detail: '合作条款加载失败，请重试。' });
@@ -1038,7 +1038,7 @@
       pick: () => miSheetChapters(),
       rules: () => `<h4>玩法规则</h4><div class="topic-template-tpd-sh"><p class="topic-template-tpd-p" style="font-size:13px">玩家到店出示门票，你在「扫码核销」里扫一下即可完成核销。每核销 1 人次，按合作条款结算。</p><div class="topic-template-tpd-inc"><b>退出与暂停规则</b><div>场次开始前 3 天可申请退出</div><div>开始后不能退出或暂停</div><div>紧急情况请联系客服</div></div><div style="height:14px"></div><button class="btn secondary" data-close>知道了</button></div>`,
       qr: () => `<h4>本站打卡码</h4><div class="topic-template-tpd-sh" style="text-align:center"><div class="topic-template-mi-qr">${I('qr', 150)}</div><p class="topic-template-tpd-snote" style="margin:0 0 14px">长期有效，可保存后张贴</p><button class="btn primary" data-toast="已保存到相册">保存到相册</button></div>`,
-      progress: ({ state }) => { const rows = state === 'done' ? [['报名已提交', 'done', '12月1日'], ['审核通过', 'done', '12月3日'], ['开始接待', 'now', '12月13日'], ['结束', '', '12月31日']] : state === 'rejected' ? [['报名已提交', 'done', '12月1日'], ['审核未通过', 'bad', '12月2日'], ['开始接待', '', '—']] : [['主办方发出邀请', 'done', '12月9日'], ['等你接受', 'now', '进行中'], ['开始接待', '', '待定'], ['结束', '', '待定']]; return `<h4>承接进度</h4><div class="topic-template-tpd-sh"><div class="topic-template-mi-steps">${rows.map((r) => `<div class="${r[1]}"><i></i><b>${r[0]}</b><span>${r[2]}</span></div>`).join('')}</div><button class="btn secondary" data-close>关闭</button></div>`; },
+      progress: ({ state }) => { const rows = state === 'done' ? [['报名已提交', 'done', '12月1日'], ['审核通过', 'done', '12月3日'], ['开始接待', 'now', '12月13日'], ['结束', '', '12月31日']] : state === 'rejected' ? [['报名已提交', 'done', '12月1日'], ['审核未通过', 'bad', '12月2日'], ['开始接待', '', '—']] : [['主办方发出邀请', 'done', '12月9日'], ['等你接受', 'now', '进行中'], ['开始接待', '', '待定'], ['结束', '', '待定']]; return `<h4>承接进度</h4><div class="topic-template-tpd-sh"><div class="topic-template-mi-steps">${rows.map((r) => `<div class="${r[1]}"><i></i><b>${r[0]}</b><span>${r[2]}</span></div>`).join('')}</div></div>`; },
       chapter: () => { const c = D.chapters[1]; return `<h4>${esc(c.title)}</h4><div class="topic-template-tpd-sh"><div class="topic-template-tpd-sph" style="margin-top:0">本章剧情</div><p class="topic-template-tpd-p" style="font-size:13px">${esc(c.story)}</p><div class="topic-template-tpd-sph">这一站玩什么</div><div class="topic-template-tpd-inc" style="margin-top:0"><b>${esc(c.nodes[0].game)}</b><div>玩家在上海音乐厅门口听一段旋律，说出曲名换线索卡</div><div>玩家可获得：探索值 +20</div></div><div style="height:14px"></div><button class="btn primary"${at({ push: 'template-detail', params: { id: 'g1' } })}>打开剧情与玩法</button></div>`; },
     },
     render: ({ state }) => {
@@ -1112,7 +1112,7 @@
       if (state === 'error') return ui.error({ title: '报名信息加载失败', detail: '网络开小差了，请稍后重试' });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后填写报名', detail: '登录商家账号后即可报名承接章节' });
       if (state === 'missing-param') return ui.empty({ icon: 'info', title: '链接已失效', detail: '缺少承接章节参数', action: { label: '返回', on: { back: '' } } });
-      if (state === 'not-merchant') return `<div class="state-box"><span class="ico">${I('store', 26)}</span><b>当前身份不能提交商家报名</b><p>成为城瘾商家后，才能承接主题章节、接待玩家到店</p><button class="btn primary" data-push="merchant-intro">了解成为商家</button><button class="btn secondary" style="width:auto;padding:0 22px;height:44px" data-back>返回</button></div>`;
+      if (state === 'not-merchant') return `<div class="state-box"><span class="ico">${I('store', 26)}</span><b>当前身份不能提交商家报名</b><p>成为城瘾商家后，才能承接主题章节、接待玩家到店</p><button class="btn primary" data-push="merchant-intro">了解成为商家</button></div>`;
       const T = D.topics[0]; const c2 = D.chapters[1]; const node = c2.nodes[0];
       if (state === 'success' || state === 'review') {
         const edit = state === 'review';

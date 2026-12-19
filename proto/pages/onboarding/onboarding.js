@@ -312,7 +312,7 @@
           P.nav.setState(FR.precise ? 'loc-allowed' : 'loc-reduced');
           return;
         }
-        if (e.target.closest('[data-onb-settings]')) P.toast('演示：将打开「设置 › 城瘾 › 位置」');
+        if (e.target.closest('[data-onb-settings]')) P.toast('将打开「设置 › 城瘾 › 位置」');
       });
       // after a real grant, move on by itself — the 4th tap is the stamp, not another 继续
       if (ctx.state === 'loc-allowed' && FR.autoNext) {

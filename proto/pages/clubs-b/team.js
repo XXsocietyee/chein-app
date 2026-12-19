@@ -154,8 +154,9 @@
       html += `<div class="pad"><span class="clubs-b-badge ${status < 2 ? 'ok' : ''}">${TEAM_STATUS[status]}</span><div style="font:700 20px var(--sysd);margin-top:8px">${esc(TM.title)}</div>${leader && status === 0 ? '' : `<div class="small faint">${TM.publicJoin ? '公开招募' : '仅邀请'}</div>`}
         <div class="row" style="gap:28px;margin-top:12px"><div><b style="font:700 17px var(--sysd)">${members.length}/${TM.max}</b><div class="tiny faint">当前成员</div></div><div><b style="font:700 17px var(--sysd)">12月13日 19:30</b><div class="tiny faint">场次开始</div></div></div></div>`;
       // seats
-      html += `<div class="clubs-b-card" style="margin-top:16px;padding:16px"><div class="row" style="gap:12px;flex-wrap:wrap">${members.map((m, i) => `<div class="clubs-b-ins" style="position:relative;animation-delay:${i * 70}ms"><img class="avatar" src="${m.avatar}" width="52" height="52" alt="${esc(m.name)}">${m.role === 1 ? '<span class="clubs-b-badge lead" style="position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);font-size:12px;padding:1px 6px">队长</span>' : ''}</div>`).join('')}${Array.from({ length: open }, (_, i) => `<button class="clubs-b-ins" style="width:52px;height:52px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.3);background:none;color:var(--ink3);display:grid;place-items:center;cursor:pointer;animation-delay:${(members.length + i) * 70}ms" data-sheet="teamInvite" aria-label="邀请队友补位">${I('plus', 20)}</button>`).join('')}</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:14px">${[['持有效票', members.length], ['待审申请', TM.applicants.length], ['还可加入', open]].map(([k, v]) => `<span class="chip">${k} <b>${v}</b></span>`).join('')}<span class="chip">${I('clock', 12)} 邀请 3 天后失效</span></div></div>`;
+      // 12-19d: seats as tappable people (name under each avatar, 队长 as a caption, not an overlay badge); counts as a 3-column stat grid; expiry as one caption
+      html += `<div class="clubs-b-card tdx-seats"><div class="tdx-row">${members.map((m, i) => `<button type="button" class="tdx-seat clubs-b-ins" style="animation-delay:${i * 70}ms" data-push="user-profile" data-params='{"name":"${esc(m.name)}"}'><img class="avatar" src="${m.avatar}" width="52" height="52" alt=""><b>${esc(m.name)}</b><small>${m.role === 1 ? '队长' : '队员'}</small></button>`).join('')}${Array.from({ length: open }, (_, i) => `<button type="button" class="tdx-seat clubs-b-ins" style="animation-delay:${(members.length + i) * 70}ms" data-sheet="teamInvite" aria-label="邀请队友补位"><span class="tdx-open">${I('plus', 20)}</span><b>空位</b><small>邀请</small></button>`).join('')}</div>
+        <div class="tdx-stats">${[['持有效票', members.length], ['待审申请', TM.applicants.length], ['还可加入', open]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div><p class="tdx-cap">${I('clock', 12)}邀请 3 天后失效</p></div>`;
       // invite pill
       if (joined && status === 0) {
         html += TM.pill
@@ -181,7 +182,7 @@
           const tasks = BOARD.tasks.map((t) => L(t[0], t[1]));
           const mm = members.map((m) => ({ name: m.name, tags: [m.role === 1 ? '队长' : '队员'].concat(m.id === meId ? ['我'] : []), active: status === 3 ? true : !BOARD.away[m.id], done: status === 3 ? tasks.map((_, k) => k) : (BOARD.done[m.id] || []) }));
           const fr = BOARD.fresh ? [members.findIndex((m) => m.id === BOARD.fresh[0]), BOARD.fresh[1]] : null;
-          const demo = status === 2 && (BOARD.done[2] || []).indexOf(3) < 0 ? `<button class="tmx-demo"${B.cb('tdArrive')}>${L('原型演示：林夏扫码到达第 4 个节点「上海大厦」', 'Prototype demo: Lin Xia scans in at node 4 “Broadway Mansions”')}</button>` : '';
+          const demo = '';
           html += `<div class="clubs-b-card" style="padding:14px 16px" data-tmx>${P.teamMatrix({ tasks, members: mm, ratio: BOARD.ratio, hl: members.findIndex((m) => m.id === meId), fresh: fr, extra: demo })}</div>`;
           BOARD.fresh = null;
           const mine = status === 3 ? 8 : P.teamMatrix.stats({ tasks, members: mm, ratio: BOARD.ratio });
@@ -376,4 +377,20 @@
     const okBtn = document.querySelector('#dialog .rv-btn.pri, #dialog .btn.primary');
     if (okBtn) okBtn.addEventListener('click', () => { r.badge = '已申请'; setTimeout(() => B.rr(), 350); }, { once: true });
   };
+
+  (function () { const st = document.createElement('style'); st.textContent = `
+.tdx-seats{margin-top:16px;padding:20px 16px 16px}
+.tdx-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tdx-seat{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;padding:0;min-width:0}
+.tdx-seat img,.tdx-open{width:52px;height:52px;border-radius:50%;object-fit:cover}
+.tdx-open{display:grid;place-items:center;border:1.5px dashed rgba(255,255,255,.3);color:var(--ink3);box-sizing:border-box}
+.tdx-seat b{font:600 14px var(--sys);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdx-seat small{font-size:12px;color:var(--ink3);line-height:1}
+.tdx-seat:first-child small{color:#FFD60A}
+.tdx-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px;padding-top:16px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.tdx-stats div{display:flex;flex-direction:column;gap:2px}
+.tdx-stats b{font:700 22px var(--sysd);font-variant-numeric:tabular-nums}
+.tdx-stats span{font-size:13px;color:var(--ink3)}
+.tdx-cap{display:flex;align-items:center;gap:6px;margin:14px 0 0;font-size:13px;color:var(--ink3)}
+`; document.head.appendChild(st); })();
 })(window.Proto);

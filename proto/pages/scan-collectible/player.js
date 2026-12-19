@@ -66,7 +66,7 @@
   function find(state, params) {
     const it = item(state === 'hidden' ? 'c9' : state === 'ended' ? 'c2' : (params.id || 'c1'));
     if (state === 'coaching' || state === 'low-light') return `<div class="sc-cam shop">${top('ar')}${state === 'low-light' ? '<div class="sc-cap">需要更多光线</div>' : ''}
-      <button class="scp-tap" aria-label="模拟找到桌面"${at({ state: 'placed' })}></button>
+      <button class="scp-tap" aria-label="找到桌面"${at({ state: 'placed' })}></button>
       <div class="sc-coach">${COACH}<span>${state === 'low-light' ? '光线太暗，靠近灯一点' : '继续移动 iPhone'}</span></div>
       <div class="sc-bot"><p class="fine">对着桌面或地面慢慢移动</p></div></div>`;
     if (state === 'object') return `<div class="sc-cam stage">${top('obj')}

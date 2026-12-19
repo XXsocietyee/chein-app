@@ -43,7 +43,7 @@
     render: ({ state, params }) => {
       const gone = (title, cta) => `<div class="state-box"><span class="ico">${I('tray', 26)}</span><b>${title}</b><button class="btn secondary" data-back>${cta}</button></div>`;
       if (state === 'loading') return `<div class="pad gap12"><div class="row"><div class="sk" style="width:44px;height:44px;border-radius:50%"></div><div class="gap8" style="flex:1"><div class="sk" style="height:16px;width:40%"></div><div class="sk" style="height:12px;width:25%"></div></div></div><div style="padding-left:54px" class="gap8"><div class="sk" style="height:16px"></div><div class="sk" style="height:16px;width:80%"></div><div class="sk" style="height:180px;margin-top:6px"></div></div></div>`;
-      if (state === 'error') return `${P.ui.error({ title: '动态加载失败' })}<div class="pad"><button class="btn secondary" data-back>返回上一页</button></div>`;
+      if (state === 'error') return `${P.ui.error({ title: '动态加载失败' })}`;
       if (state === 'gone') return gone('链接已失效', '返回');
       if (state === 'missing-param') return gone('没有找到这条帖文', '返回上一页');
       if (state === 'closed') return gone('社区暂未开放', '返回上一页');
@@ -148,6 +148,7 @@
 
   /* ======================= notifications (通知中心, app-only) ======================= */
   const N = [
+    { id: 'n0', k: 1, unread: true, ic: 'people', tint: '#30D158', who: '林夏', title: '林夏 邀请你加入「三队 · 苏河」', body: '「周六晚上一起走外滩，缺一个会拍照的！」', when: '10 分钟前', thumb: 'assets/fe-night.jpg', on: { sheet: 'teamInviteCard' } },
     { id: 'n1', k: 1, unread: true, ic: 'heart', tint: '#FF375F', who: '阿柚', title: '阿柚 赞了你的帖文', body: '昨晚的外滩夜行路线太好玩了，第三个线索在老码头。', when: '2 分钟前', thumb: 'assets/fe-night.jpg', on: { push: 'square', params: { id: 'p1' } } },
     { id: 'n2', k: 1, unread: true, ic: 'bubble', tint: '#0A84FF', who: '林野', title: '林野 评论了你', body: '「第三个线索我也找到了！老码头那家咖啡店门口。」', when: '18 分钟前', thumb: 'assets/fe-night.jpg', on: { push: 'square', params: { id: 'p1' } } },
     { id: 'n3', k: 2, unread: true, ic: 'ticket', tint: '#30D158', title: '外滩夜行 今晚 19:30 开始', body: '记得提前 15 分钟到老码头集合，电子票在票夹里。', when: '1 小时前', on: { push: 'ticket-detail', params: { id: 'k1' } } },
@@ -177,7 +178,7 @@
   const syncUnread = () => { const r = nroot(); if (!r) return; const n = N.filter((x) => x.unread).length; const el = r.querySelector('[data-hs-unread]'); if (el) el.textContent = n ? `${n} 条未读` : '全部已读'; };
   const markRead = (id) => { const n = N.find((x) => x.id === id); if (n) n.unread = false; const r = nroot(); if (r) r.querySelectorAll(`[data-nid="${id}"]`).forEach((e) => e.classList.remove('unread')); syncUnread(); };
   Object.assign(H.acts, {
-    notif: (el, e) => { if (e.target.closest('.more')) { P.openActionSheet(JSON.parse(e.target.closest('.more').dataset.asheet)); return; } const n = N.find((x) => x.id === el.dataset.nid); markRead(n.id); setTimeout(() => P.nav.push(n.on.push, n.on.params || {}, n.on.pstate || 'normal'), 120); },
+    notif: (el, e) => { if (e.target.closest('.more')) { P.openActionSheet(JSON.parse(e.target.closest('.more').dataset.asheet)); return; } const n = N.find((x) => x.id === el.dataset.nid); markRead(n.id); if (n.on.sheet) { P.__ivxR = 'r1'; P.openSheet(n.on.sheet); return; } setTimeout(() => P.nav.push(n.on.push, n.on.params || {}, n.on.pstate || 'normal'), 120); },
     notifRead: (el) => { P.closeOverlays(); markRead(el.dataset.nid); P.toast('已标为已读'); },
     notifDel: (el) => { P.closeOverlays(); const i = N.findIndex((x) => x.id === el.dataset.nid); if (i >= 0) N.splice(i, 1); const r = nroot(); if (r) r.querySelectorAll(`[data-nid="${el.dataset.nid}"]`).forEach((x) => { x.classList.add('gone'); setTimeout(() => x.remove(), 360); }); syncUnread(); P.toast('已删除'); },
     notifAll: () => { P.closeOverlays(); N.forEach((n) => { n.unread = false; }); const r = nroot(); if (r) r.querySelectorAll('.unread').forEach((x) => x.classList.remove('unread')); syncUnread(); P.toast('已全部标为已读'); },

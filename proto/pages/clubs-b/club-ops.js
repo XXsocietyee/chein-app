@@ -17,7 +17,7 @@
       if (state === 'signed-out') return `${B.pt('俱乐部管理')}${ui.signedOut({ title: '登录后管理俱乐部', detail: '主理人和管理员登录后，从这里进入俱乐部管理' })}`;
       if (state === 'no-permission') return `${B.pt('俱乐部管理')}${ui.noPermission({ title: '你还没有可管理的俱乐部', detail: '成为主理人，或被主理人任命为管理员后，就能在这里管理俱乐部', action: { label: '成为主理人', on: { push: 'club-apply' } } })}`;
       if (state === 'admin-removed') return `${B.pt('俱乐部管理')}${ui.noPermission({ title: '你已不是这个俱乐部的管理员', detail: '主理人调整了管理员名单，管理入口已关闭。你仍是俱乐部成员。', action: { label: '回到俱乐部', on: { push: 'club-detail', params: { id: 'c1' }, pstate: 'admin-removed' } } })}`;
-      if (state === 'gone') return `${B.pt('俱乐部管理')}<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>俱乐部已解散</b><p>这个俱乐部已解散或已被下架，不能再进入管理</p><button class="btn primary" data-back>返回</button></div>`;
+      if (state === 'gone') return `${B.pt('俱乐部管理')}<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>俱乐部已解散</b><p>这个俱乐部已解散或已被下架，不能再进入管理</p><button class="btn primary" data-tab="clubs">去俱乐部</button></div>`;
       if (state === 'offline') return `${B.pt('俱乐部管理')}<div class="state-box"><span class="ico">${I('wifioff', 26)}</span><b>网络未连接</b><p>进入俱乐部管理需要联网，连上网络后重试</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试进入</button></div>`;
       if (state === 'pick-club') {
         const mine = [['c1', '外滩夜行俱乐部', '主理人 · 26 名成员 · 3 条入会申请'], ['c2', '苏州河摄影社', '管理员 · 58 名成员']];

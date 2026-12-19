@@ -161,7 +161,7 @@
           <div class="ticketing-a-row" data-ta="pay-method" data-ta-id="wx">${I('ta-wechat', 22)}<span style="flex:1;color:var(--ink)">微信支付</span><span class="ticketing-a-radio ${A.payMethod !== 'apple' ? 'on' : ''}"></span></div>
           <div class="ticketing-a-row" data-ta="pay-method" data-ta-id="apple">${I('ta-apple', 22)}<span style="flex:1;color:var(--ink)">Apple Pay</span><span class="ticketing-a-radio ${A.payMethod === 'apple' ? 'on' : ''}"></span></div></div>
         <button class="btn primary" data-ta="pay-go">确认支付 ${A.money2(q.total)}</button>
-        <div class="sim"><button data-ta="pay-fail">模拟：支付失败</button><button data-ta="pay-unknown">模拟：结果待确认</button><button data-ta="pay-cancel">取消支付</button></div></div>`;
+        <div class="sim"><button data-ta="pay-cancel">取消支付</button></div></div>`;
     },
     result: () => resultHtml(CO.result),
   };

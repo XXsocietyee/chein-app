@@ -67,8 +67,8 @@
       if (state === 'error') return ui.error({ title: '主理人资格未确认', detail: '暂时无法确认当前账号的主理人资格，请重试', label: '重新检查' });
       if (state === 'status-unconfirmed') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>主理人状态未确认</b><button class="btn primary" data-state="success">重新确认</button></div>`;
       if (state === 'signed-out') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后申请成为主理人</b><button class="btn primary" data-push="login">登录</button></div>`;
-      if (state === 'merchant') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营</p><button class="btn primary" data-push="merchant-intro">切换到商家端</button><button class="btn secondary" data-back>返回</button></div>`;
-      if (state === 'merchant-inactive') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人</p><button class="btn primary" data-push="merchant-intro">查看商家入驻</button><button class="btn secondary" data-back>返回</button></div>`;
+      if (state === 'merchant') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营</p><button class="btn primary" data-push="merchant-intro">切换到商家端</button></div>`;
+      if (state === 'merchant-inactive') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人</p><button class="btn primary" data-push="merchant-intro">查看商家入驻</button></div>`;
       return shell();
     },
     bind: (root, ctx) => {
@@ -160,11 +160,11 @@
     nav: ({ state }) => ({ title: '', left: backBtn, right: [stepCount(/^step/.test(state) ? +state.slice(4) : state === 'name-taken' ? 4 : 0)] }),
     render: ({ state }) => {
       if (state === 'loading') return `<div class="state-box"><span class="btn busy" style="background:none;color:var(--ink)"></span><b>正在确认创建资格</b></div>`;
-      if (state === 'error') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>创建资格未确认</b><p>暂时无法确认主理人资格，请重新检查</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重新检查</button><button class="btn secondary" data-back>返回上一页</button></div>`;
+      if (state === 'error') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>创建资格未确认</b><p>暂时无法确认主理人资格，请重新检查</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重新检查</button></div>`;
       if (state === 'redirecting') return `<div class="state-box" role="status"><span class="btn busy" style="background:none;color:var(--ink)"></span><b>正在前往主理人申请</b><p>即将打开申请页</p></div>`;
       if (state === 'signed-out') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后创建俱乐部</b><button class="btn primary" data-push="login">登录</button></div>`;
-      if (state === 'no-permission') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>请先成为俱乐部主理人</b><p>申请通过后即可创建与管理俱乐部</p><button class="btn primary" data-push="club-apply">前往申请</button><button class="btn secondary" data-back>返回上一页</button></div>`;
-      if (state === 'limit') return `<div class="state-box"><span class="ico">${I('tray', 26)}</span><b>已达创建上限</b><p>每位主理人最多创建 2 个俱乐部</p><button class="btn primary" ${at({ push: 'club-detail', pstate: 'owner' })}>管理我的俱乐部</button><button class="btn secondary" data-back>返回上一页</button></div>`;
+      if (state === 'no-permission') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>请先成为俱乐部主理人</b><p>申请通过后即可创建与管理俱乐部</p><button class="btn primary" data-push="club-apply">前往申请</button></div>`;
+      if (state === 'limit') return `<div class="state-box"><span class="ico">${I('tray', 26)}</span><b>已达创建上限</b><p>每位主理人最多创建 2 个俱乐部</p><button class="btn primary" ${at({ push: 'club-detail', pstate: 'owner' })}>管理我的俱乐部</button></div>`;
       return shell();
     },
     bind: (root, ctx) => {

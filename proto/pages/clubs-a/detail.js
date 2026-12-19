@@ -281,7 +281,7 @@
       if (state === 'loading') return `<div style="margin-top:-106px">${ui.skeleton('detail')}</div>`;
       if (state === 'error') return ui.error({ title: '俱乐部没能打开', detail: '网络开小差了，请稍后重试', label: '返回', on: { back: '' } });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看俱乐部', detail: '' });
-      if (state === 'gone') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>分享链接已失效</b><p>俱乐部已解散或分享已过期</p><button class="btn primary" data-back>返回</button></div>`;
+      if (state === 'gone') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>分享链接已失效</b><p>俱乐部已解散或分享已过期</p><button class="btn primary" data-tab="clubs">看看其他俱乐部</button></div>`;
       const defTab = params && params.tab != null ? +params.tab : c.manage ? 3 : (c.joined ? 0 : 2);
       const tabs = ['帖文', '活动', '概览'].concat(c.manage ? ['管理'] : []);
       const policyText = cl.joinPolicy === 1 ? '需审核' : '公开';
@@ -327,8 +327,8 @@
       }, true);
       A.mount(root, null, {}, () => '', {
         settings,
-        img: (el) => A.openSheet(`<div style="padding:0 12px"><img src="${el.dataset.img}" alt="" style="width:100%;border-radius:22px"></div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-close>关闭</button></div>`, {}),
-        'post-img': (el) => A.openSheet(`<div style="padding:0 12px"><img src="${el.dataset.img}" alt="" style="width:100%;border-radius:22px"></div><div class="row pad" style="margin-top:12px;gap:10px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button><button class="btn secondary" data-close>关闭</button></div>`, {}),
+        img: (el) => A.openSheet(`<div style="padding:0 12px"><img src="${el.dataset.img}" alt="" style="width:100%;border-radius:22px"></div><div class="pad" style="margin-top:12px"></div>`, {}),
+        'post-img': (el) => A.openSheet(`<div style="padding:0 12px"><img src="${el.dataset.img}" alt="" style="width:100%;border-radius:22px"></div><div class="row pad" style="margin-top:12px;gap:10px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button></div>`, {}),
         'post-expand': (el) => el.classList.toggle('clamp'),
         like: (el) => { const on = !el.classList.contains('on'); el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)); const s = el.querySelector('span'); s.textContent = String(+s.textContent + (on ? 1 : -1)); },
         comments: (el) => { const box = el.closest('.clubs-a-post').querySelector('.clubs-a-comments'); box.hidden = !box.hidden; if (!box.hidden) { const i = box.querySelector('input'); if (i) i.focus(); } },
@@ -430,7 +430,7 @@
       },
     },
   });
-  P.sheets['clubs-a-scan'] = ({ icon }) => `<h4>扫码核销</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:240px;height:240px;border-radius:22px;background:#111 url(assets/fe-night.jpg) center/cover;position:relative;overflow:hidden"><div style="position:absolute;left:20px;right:20px;height:2px;background:var(--green);top:50%;box-shadow:0 0 12px var(--green);animation:clubs-a-pulse 1.2s infinite"></div></div><div class="muted small">对准玩家出示的核销码</div><button class="btn primary" data-busy data-busy-then='{"push":"club-checkin","params":{"registrationId":"1"}}'>模拟识别成功</button><button class="btn secondary" data-close>取消</button></div>`;
+  P.sheets['clubs-a-scan'] = ({ icon }) => `<h4>扫码核销</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:240px;height:240px;border-radius:22px;background:#111 url(assets/fe-night.jpg) center/cover;position:relative;overflow:hidden"><div style="position:absolute;left:20px;right:20px;height:2px;background:var(--green);top:50%;box-shadow:0 0 12px var(--green);animation:clubs-a-pulse 1.2s infinite"></div></div><div class="muted small">对准玩家出示的核销码</div><button class="btn primary" data-busy data-busy-then='{"push":"club-checkin","params":{"registrationId":"1"}}'>识别核销码</button><button class="btn secondary" data-close>取消</button></div>`;
 
   function coopSheet() {
     const rows = [['待你回应', '老码头咖啡 · 外滩夜行档案', '12月9日'], ['商家已接受', '葱油拌面铺 · 外滩夜行档案', '12月6日'], ['等待发布方确认', '城瘾官方 · 圣诞颂歌 · 城市夜游', '刚刚']];

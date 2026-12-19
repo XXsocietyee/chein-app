@@ -53,7 +53,7 @@
     id: 'club-ai-plan', title: 'AI 策划', area: '俱乐部', route: null, large: false,
     states: ['normal', 'generating', 'result', 'error'],
     render: ({ state }) => {
-      const form = `<div class="hero"><b>让 AI 帮你策划一场活动</b><p>说说想办什么样的活动，几个人、什么时候、什么氛围。会给你两份可以直接发布的方案。</p></div>
+      const form = `<div class="hero"><b>让 AI 帮你策划一场活动</b><p>说说人数、时间和氛围，生成两份方案</p></div>
         <div class="field"><label for="cz-ai-q">活动想法</label><textarea id="cz-ai-q" placeholder="例如：周五晚上带新人走一次外滩，轻松一点，结束能拍合照">周五晚上带新人走一次外滩，轻松一点，结束能拍合照</textarea><div class="hint"><span>越具体，方案越贴合</span></div></div>
         <div class="field"><label for="cz-ai-n">预计人数</label><input id="cz-ai-n" inputmode="numeric" value="15"></div>`;
       if (state === 'generating') return `<div class="cz-ai"><div class="think"><i aria-hidden="true"></i><b>正在策划…</b><span>参考俱乐部过去 6 场活动和附近的主题路线</span></div></div>`;

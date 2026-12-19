@@ -63,7 +63,7 @@
       ${list.length ? `<div class="bpd-list">${list.map(([n, where, what, ph]) => `<div class="bpd-row">${BP.avatar(who(n), 36)}<div class="tx"><b>${esc(n)} · ${esc(where)}</b><span>${esc(what)}</span></div><img src="${BP.photos[ph % BP.photos.length]}" alt="" data-toast="已打开照片"></div>`).join('')}</div>`
         : `<div class="bpd-none">${empty ? '这周还没人出门。周末一起走走？' : '这一天没人出门'}</div>`}
       ${empty ? `<div class="pad"><button class="btn primary"${at({ push: grp === 'club' ? 'club-events' : 'team-create' })}>${grp === 'club' ? '看看俱乐部活动' : '约小队出门'}</button></div>` : `<div class="bp-sec">这周的照片<small>${grp === 'club' ? 9 : 4} 张</small></div><div class="bpd-grid">${BP.photos.slice(0, grp === 'club' ? 9 : 4).map((s) => `<img src="${s}" alt="" data-toast="已打开照片">`).join('')}</div>`}
-      <p class="bp-foot">每周日 21:00 自动生成。只收录成员自己选择分享的站点和照片，不显示实时位置。<button class="bpd-link"${at({ sheet: 'bp-consent' })}>我的足迹分享</button></p>`;
+      <p class="bp-foot">每周日 21:00 更新<button class="bpd-link"${at({ sheet: 'bp-consent' })}>我的足迹分享</button></p>`;
   };
   P.page({
     id: 'crew-diary', title: '本周城市日记', area: BP.AREA4, route: null,

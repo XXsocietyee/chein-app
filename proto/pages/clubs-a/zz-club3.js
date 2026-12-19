@@ -27,7 +27,7 @@
       if (!list.length) return ui.empty({ icon: 'people', title: state === 'all-done' ? '都处理完了' : '暂无待审申请', detail: state === 'all-done' ? '新的入会申请会出现在这里，也会在频道 #公告 提醒管理员' : '' });
       return `${top}<div class="between" style="margin:0 16px 8px"><span class="small muted" data-jr-n>${list.length} 条待处理</span><button class="link small" data-jr-all>全部通过</button></div>
         <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" data-name="${esc(r.n)}" data-when="${esc(r.when)}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)} 的入会申请">拒绝</button><button class="btn small" style="background:#0A84FF;color:#fff" data-jr-ok aria-label="通过 ${esc(r.n)} 的入会申请">通过</button></div></div>`).join('')}</div>
-        <div class="group-foot">通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以填写理由，可不填。</div>`;
+        <div class="group-foot">通过后自动加入俱乐部频道</div>`;
     },
     bind: (root) => {
       const left = () => root.querySelectorAll('.jr-row:not(.gone)').length;

@@ -49,7 +49,7 @@
     render: (ctx) => {
       const { state, params } = ctx;
       if (state === 'loading') return ui.skeleton('detail').replace('height:260px;border-radius:0', 'height:60px;border-radius:28px;margin:0 16px;width:70%');
-      if (state === 'error') return `${ui.error({ title: '动态加载失败' })}<div class="pad"><button class="btn secondary" data-back>返回上一页</button></div>`;
+      if (state === 'error') return `${ui.error({ title: '动态加载失败' })}`;
       if (state === 'gone') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
       if (state === 'missing') return ui.empty({ icon: 'warn', title: '没有找到这条帖文', action: { label: '返回上一页', on: { back: '' } } });
       if (state === 'closed') return ui.empty({ icon: 'lock', title: '社区暂未开放', action: { label: '返回上一页', on: { back: '' } } });

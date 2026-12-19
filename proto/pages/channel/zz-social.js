@@ -71,7 +71,7 @@
     states: ['normal', 'empty'],
     render: ({ state }) => (state === 'empty' || !BLOCKED.length)
       ? ui.empty({ icon: 'lock', title: '黑名单是空的', detail: '在用户主页或消息的长按菜单里可以拉黑' })
-      : `<div class="group-title">已拉黑 ${BLOCKED.length} 人</div><div class="group">${BLOCKED.map((b, i) => `<div class="cell" role="group" aria-label="${esc(b.n)}"><span class="lav" style="width:36px;height:36px;border-radius:50%;background:${b.c};display:grid;place-items:center;font:700 15px var(--sysd);flex:0 0 auto">${esc(b.n[0])}</span><div class="tx"><b>${esc(b.n)}</b><span>${esc(b.s)}</span></div><button class="btn secondary small" data-unblock="${i}">移出</button></div>`).join('')}</div><div class="group-foot">被拉黑的人不能私信你、评论你的帖文，也看不到你的漫游动态。对方不会收到通知。</div>`,
+      : `<div class="group-title">已拉黑 ${BLOCKED.length} 人</div><div class="group">${BLOCKED.map((b, i) => `<div class="cell" role="group" aria-label="${esc(b.n)}"><span class="lav" style="width:36px;height:36px;border-radius:50%;background:${b.c};display:grid;place-items:center;font:700 15px var(--sysd);flex:0 0 auto">${esc(b.n[0])}</span><div class="tx"><b>${esc(b.n)}</b><span>${esc(b.s)}</span></div><button class="btn secondary small" data-unblock="${i}">移出</button></div>`).join('')}</div><div class="group-foot">对方无法私信、评论或看到你的动态</div>`,
     bind: (root) => root.querySelectorAll('[data-unblock]').forEach((b) => b.addEventListener('click', () => { BLOCKED.splice(+b.dataset.unblock, 1); P.toast('已移出黑名单'); P.nav.setState('normal'); })),
   });
   P.page({

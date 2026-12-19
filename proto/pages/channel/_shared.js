@@ -274,7 +274,7 @@
 .channel-pub.off{opacity:.35;pointer-events:none}
 .channel-pub.busy{pointer-events:none}.channel-pub.busy::after{content:"";width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
 /* profile */
-.channel-pf-hero{position:absolute;left:0;right:0;top:0;height:420px;background:center/cover;filter:blur(10px) brightness(.55);transform:scale(1.1);z-index:0}
+.channel-pf-hero{position:absolute;left:0;right:0;top:0;height:420px;background:center/cover;filter:blur(10px) brightness(.55);transform:scaleY(1.1);z-index:0}
 .channel-pf-fade{position:absolute;left:0;right:0;top:230px;height:240px;background:linear-gradient(rgba(0,0,0,0),var(--bg));z-index:0}
 .channel-pf{position:relative;z-index:1}
 .channel-pf .id{display:flex;gap:14px;align-items:center;padding:4px 20px 0}

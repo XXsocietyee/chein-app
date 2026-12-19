@@ -103,7 +103,7 @@
         <div class="bp-h2">隐藏款<small>不计入 12 枚</small></div>
         <button class="bp-hid" data-bp-pick="h">${BP.seal(h.g, foundH ? 'hidden-found' : 'hidden', 112)}<span><b>${foundH ? esc(h.name) : '还没出现'}</b><small>${foundH ? '12月18日 21:06 · 全城 37 人找到' : '线索：' + esc(h.hint)}</small></span></button>
         ${fair()}
-        <p class="bp-foot">金色小点：这一站有合作商家的彩色版，到店消费任意一单并核销后解锁。彩色版只是纪念，不计入集齐。</p>`;
+        <p class="bp-foot">金点：合作商家彩色版，核销后解锁</p>`;
     },
     sheets: {
       stamp: (ctx) => stampSheet(ctx),
@@ -175,7 +175,7 @@
       if (state === 'scan') {
         return `<div class="bp-earn scan">${x}<div class="bp-cam" style="background-image:url(assets/shanghai-slice.jpg)"><div class="bp-vf"><i></i><i></i><i></i><i></i><span class="bp-scanline"></span></div></div>
           ${head('露香园站 · 12 米', '对准站牌上的码', '码在站牌右下角，晚上会亮')}
-          <div class="bp-earn-acts"><button class="btn primary" data-busy data-busy-then='{"state":"earned"}'>模拟扫到站牌码</button><button class="btn line"${at({ toast: '已打开手电筒' })}>打开手电筒</button></div></div>`;
+          <div class="bp-earn-acts"><button class="btn primary" data-busy data-busy-then='{"state":"earned"}'>扫站牌码</button><button class="btn line"${at({ toast: '已打开手电筒' })}>打开手电筒</button></div></div>`;
       }
       if (state === 'earned' || state === 'merchant') {
         const m = state === 'merchant';

@@ -151,7 +151,7 @@
   const shareForm = (noContacts) => {
     const pv = previewMsg(); const c = contact(S.pick);
     return `<div class="sfy">
-      <div class="sfy-head"><span class="badge">${I('sfy-shield', 30)}</span><b>把实时路线分享给朋友</b><p>夜里走路时，让一个信任的人知道你在哪。只有对方能看到，结束后立刻停止。</p></div>
+      <div class="sfy-head"><span class="badge">${I('sfy-shield', 30)}</span><b>把实时路线分享给朋友</b><p>让信任的人知道你在哪</p></div>
       <div class="sfy-lab">分享给</div>
       ${noContacts ? `<div class="imp-note" style="margin:0 16px">${esc('还没有可以分享的好友。加一位好友，或设置一位紧急联系人。')}</div><div style="padding:10px 16px 0"><button class="btn secondary" data-push="im-new">添加联系人</button></div>`
         : `<div class="sfy-people" role="radiogroup" aria-label="分享给">${CONTACTS.map((x) => `<button class="sfy-p${x.id === S.pick ? ' sel' : ''}" role="radio" aria-checked="${x.id === S.pick}" data-sfy-pick="${x.id}"><span class="av">${avatar(x, 54)}<span class="ck">${I('check', 13)}</span></span>${esc(x.n)}<small>${esc(x.s)}</small></button>`).join('')}<button class="sfy-p more" data-push="im-new"><span class="av">${I('plus', 22)}</span>更多<small>通讯录</small></button></div>`}
@@ -165,7 +165,7 @@
       <div class="sfy-foot" style="margin-top:-8px">城瘾不会把你的位置给其他任何人。共享结束后，这段路线 24 小时内从服务器删除。</div>
       ${sosHtml()}<div style="height:18px"></div></div>`;
   };
-  const sosHtml = () => `<div class="sfy-sos"><div><b>遇到危险</b>请先报警，再告诉朋友。</div><button data-dialog='${esc(JSON.stringify({ title: '拨打 110？', msg: '将用电话拨打 110。通话时，你的实时路线会继续分享给已选的朋友。', ok: '拨打 110', danger: true, then: { toast: '正在呼叫 110（演示）' } }))}'>拨打 110</button></div>`;
+  const sosHtml = () => `<div class="sfy-sos"><div><b>遇到危险</b>请先报警，再告诉朋友。</div><button data-dialog='${esc(JSON.stringify({ title: '拨打 110？', msg: '将用电话拨打 110。通话时，你的实时路线会继续分享给已选的朋友。', ok: '拨打 110', danger: true, then: { toast: '正在呼叫 110' } }))}'>拨打 110</button></div>`;
   const remain = () => {
     const sh = S.sharing; if (!sh) return '';
     if (sh.dur === 0) return en() ? `<span style="font-size:24px">Until you arrive</span><small>${dest() === '外滩源' ? 'the Bund Origin' : esc(dest())}</small>` : `<span style="font-size:24px">到达${esc(dest())}</span><small>后自动结束</small>`;
@@ -274,7 +274,7 @@
       if (state === 'normal' && PV._st !== 'normal') PV.who = 0;
       PV._st = state;
       return `<div class="sfy">
-        <div class="sfy-intro">「附近的局」能帮你找到一起走的人。是否出现在里面，由你决定，默认不出现。</div>
+        <div class="sfy-intro">默认不出现在「附近的局」</div>
         <div class="sfy-fuzz${PV.who === 0 ? ' none' : ''}" data-sfy-fuzz>
           <div class="sfy-fz"><span class="sfy-pin"></span><div class="cap"><b>你的真实位置</b><span>只有你自己能看到</span></div></div>
           <div class="sfy-fz them"><span class="sfy-scale">200 m<i></i></span><span class="ghost"></span><span class="sfy-zone"><i>约 200 米</i></span><div class="cap"><b>别人看到的</b><span>一个模糊范围</span></div><div class="hide">${I('sfy-eyeoff', 24)}没有人能看到你</div></div>

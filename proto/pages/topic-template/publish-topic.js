@@ -1278,7 +1278,7 @@
   const PICK_SRC = [['album', '相册'], ['camera', '拍照'], ['library', '图库']];
   Object.assign(ACTIONS, {
     'img-pick'(d) { EDIT.pick = { ci: +d.ci, src: 'album', sel: null }; P.openSheet('imgpick'); },
-    'img-src'(d) { EDIT.pick.src = d.v; if (d.v === 'camera') { P.toast('相机已打开（原型）'); EDIT.pick.sel = (EDIT.pick.sel == null ? 0 : EDIT.pick.sel); } resheet('imgpick'); },
+    'img-src'(d) { EDIT.pick.src = d.v; if (d.v === 'camera') { P.toast('相机已打开'); EDIT.pick.sel = (EDIT.pick.sel == null ? 0 : EDIT.pick.sel); } resheet('imgpick'); },
     'img-sel'(d) { EDIT.pick.sel = EDIT.pick.sel === +d.i ? null : +d.i; resheet('imgpick'); },
     'img-ok'(d, S) {
       const pk = EDIT.pick; if (!pk || pk.sel == null) { P.toast('先选一张图片'); return; }

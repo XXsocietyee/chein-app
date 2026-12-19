@@ -34,10 +34,10 @@
       const cl = A.club(params);
       const head = A.pageTitle('报名名册');
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'no-permission') return head + box('lock', '没有权限查看报名名册', '仅主理人或管理员可查看报名名册', '<button class="btn primary" data-back>返回</button>');
+      if (state === 'no-permission') return head + box('lock', '没有权限查看报名名册', '仅主理人或管理员可查看报名名册', '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
       if (state === 'error') return head + ui.error({ title: '报名名册加载失败', label: '重新加载' });
       if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', label: '重新加载' });
-      if (state === 'empty') return head + box('flag', '还没有城市定向团', cl.name, '<button class="btn primary" data-back>返回</button>');
+      if (state === 'empty') return head + box('flag', '还没有城市定向团', cl.name, '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
       return `${head}<div class="clubs-a-sub" style="margin-top:-6px">${esc(cl.name)} · ${TEAMS.length} 个团</div>
         ${state === 'refreshing' ? `<div class="clubs-a-pill" data-refreshing><span class="btn busy" style="background:none;color:var(--ink2);height:16px;width:16px"></span>正在更新报名名册…</div>` : ''}
         ${state === 'stale' ? `<div data-stale>${A.inlineErr('报名名册暂未更新', '显示的是 3 分钟前的名册', '重试更新', 'data-ca="stale-retry"')}</div>` : ''}
@@ -76,7 +76,7 @@
       if (state === 'error') return head + ui.error({ title: '入会申请加载失败', detail: '服务暂时不可用', label: '重新加载' });
       if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重试', label: '重新加载' });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能审核入会', detail: '仅主理人或被委派的运营可以处理入会申请', action: { label: '返回', on: { back: '' } } });
-      const empty = box('people', '暂无待审申请', '', '<button class="btn secondary" data-back>返回</button>');
+      const empty = box('people', '暂无待审申请', '', '');
       if (state === 'empty') return head + empty;
       return `${head}<div class="clubs-a-sub" style="margin-top:-6px" data-count>${REQS.length} 条待处理</div>
         ${state === 'stale' ? `<div data-stale>${A.inlineErr('入会申请暂未更新', '显示的是上次读取的申请', '重试', 'data-ca="stale-retry"')}</div>` : ''}
@@ -120,8 +120,8 @@
       const ev = state === 'event-scope';
       const head = A.pageTitle('角色与权限', ev ? '外滩夜行档案 · 12月12日 19:30 场' : '');
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'expired') return head + box('warn', '链接已失效', '', '<button class="btn primary" data-back>返回</button>');
-      if (state === 'no-permission') return head + box('lock', '当前身份不能管理角色', '', '<button class="btn primary" data-back>返回</button>');
+      if (state === 'expired') return head + box('warn', '链接已失效', '', '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
+      if (state === 'no-permission') return head + box('lock', '当前身份不能管理角色', '', '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
       if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重试', label: '重新加载' });
       if (state === 'error') return head + ui.error({ title: '角色管理暂时不可用', detail: '服务暂时不可用', label: '重新加载' });
       if (state === 'empty') return head + ui.empty({ icon: 'people', title: '暂无成员', detail: '有成员加入后才能分配角色', action: { label: '邀请成员', on: { sheet: 'share' } } });
@@ -209,7 +209,7 @@
       const owner = state !== 'member';
       const head = A.pageTitle('俱乐部勋章', cl.name);
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + box('warn', '勋章列表没加载成功', '网络开小差了，请稍后重试', '<button class="btn primary" data-busy data-busy-then=\'{"state":"normal"}\'>重新加载</button><button class="btn secondary" data-back>返回</button>');
+      if (state === 'error') return head + box('warn', '勋章列表没加载成功', '网络开小差了，请稍后重试', '<button class="btn primary" data-busy data-busy-then=\'{"state":"normal"}\'>重新加载</button>');
       const unknown = state === 'create-unknown';
       const create = owner ? `<div class="pad" style="margin-bottom:14px"><button class="btn secondary" data-ca="create"${unknown ? ' aria-disabled="true"' : ''}>${I('plus', 18)}创建勋章</button></div>` : '';
       if (state === 'empty') return head + create + `<div data-blist>${box('medal', '还没有俱乐部勋章', owner ? '创建一枚，颁给为俱乐部出力的成员' : '')}</div>`;
@@ -263,7 +263,7 @@
       const ev = !!(params && params.activityId);
       const head = A.pageTitle('群发通知', ev ? '外滩夜行档案 · 12月12日 19:30 场' : '');
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'no-permission') return head + box('lock', '当前身份不能发通知', '', '<button class="btn primary" data-back>返回</button>');
+      if (state === 'no-permission') return head + box('lock', '当前身份不能发通知', '', '<button class="btn primary" data-push="club-detail" data-params=\'{"id":"c1"}\'>回到俱乐部</button>');
       if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重试', label: '重新加载' });
       if (state === 'error') return head + ui.error({ title: '通知工具暂时不可用', detail: '服务暂时不可用', label: '重新加载' });
       const filled = state !== 'normal';

@@ -27,7 +27,7 @@
       return `${denied ? `<div class="banner err" role="alert">${I('bell-slash', 16)}<span>系统通知已关闭，下面的提醒都收不到</span><button class="link" style="margin-left:auto" data-dialog='${J({ title: '在“设置”中打开通知', msg: '设置 › 城瘾 › 通知 › 允许通知', ok: '去设置', then: { state: 'normal' } })}'>去打开</button></div>` : ''}
         <div class="group">${ui.cell({ icon: 'bell', title: '允许推送通知', sub: denied ? '已在系统设置中关闭' : '锁屏、横幅和灵动岛', toggle: !denied })}${ui.cell({ icon: 'clock', title: '勿扰时段', value: state === 'quiet' ? '22:00–08:00' : '关闭', on: { asheet: { title: '勿扰时段', items: [{ t: '关闭', state: 'normal' }, { t: '22:00–08:00', state: 'quiet' }, { t: '23:00–09:00', toast: '已设为 23:00–09:00' }] } } })}</div>
         ${GROUPS.map(([g, rows]) => `<div class="group-title">${g}</div><div class="group">${rows.map(([t, d, on]) => ui.cell({ title: t, sub: d || undefined, toggle: !denied && on })).join('')}</div>`).join('')}
-        <div class="group-foot">提醒和小程序的订阅消息一致；在 App 里通过推送送达，进行中的漫游会显示在灵动岛。</div>`;
+        <div class="group-foot">进行中的漫游显示在灵动岛</div>`;
     },
   });
 
@@ -42,7 +42,7 @@
         <p class="se-hint">${state === 'invalid' ? '这个码不是城瘾的，换一个试试' : found ? '已识别：门店码' : '把门店、活动或主题上的城瘾码放进框里'}</p></div>
         ${found ? `<div class="se-card"><img src="assets/fe-night.jpg" alt=""><div><small>门店码 · 外滩老码头</small><b>外滩夜行 · 第 3 站</b><span>你在 30 米内，可以直接开始这一站</span></div></div>
           <div class="cta"><button class="btn secondary" data-state="normal">重新扫描</button><button class="btn primary" data-push="play-session" data-pstate="leg">开始这一站</button></div>`
-        : `<div class="se-row"><button class="glass-btn" data-state="found" aria-label="模拟扫到门店码">${I('qr', 20)}<span>模拟扫码</span></button><button class="glass-btn" data-toast="打开相册" aria-label="从相册识别">${I('image', 20)}<span>相册</span></button><button class="glass-btn" data-sheet="se-code" aria-label="输入编号">${I('pencil', 20)}<span>输入编号</span></button></div>`}`;
+        : `<div class="se-row"><button class="glass-btn" data-state="found" aria-label="扫门店码">${I('qr', 20)}<span>扫码</span></button><button class="glass-btn" data-toast="打开相册" aria-label="从相册识别">${I('image', 20)}<span>相册</span></button><button class="glass-btn" data-sheet="se-code" aria-label="输入编号">${I('pencil', 20)}<span>输入编号</span></button></div>`}`;
     },
     sheets: {
       'se-code': () => `<h4>输入城瘾码</h4><label class="field"><input inputmode="latin" placeholder="例如：CY-7Q2K" aria-label="城瘾码" style="text-transform:uppercase"><div class="hint">印在门店桌牌、活动海报和主题卡上</div></label><div class="pad"><button class="btn primary" data-state="found">确认</button></div>`,

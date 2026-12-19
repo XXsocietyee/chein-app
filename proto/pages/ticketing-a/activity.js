@@ -245,7 +245,7 @@
         <span class="tiny faint" data-od-left aria-live="polite">${L(`每 30 秒自动刷新 · ${CK.left} 秒`, `Refreshes every 30 s · ${CK.left} s`)}</span>
         <span class="small muted" style="text-align:center">${L('签到仅记录到场，不影响计时、成绩或奖励。截图无效，请出示本页。', 'Check-in only records attendance; timing, score and rewards never change. Screenshots do not work — show this screen.')}</span>
         <button class="link" data-od-ck="rotate">${L('更换签到码', 'Change check-in code')}</button>
-        <button class="link tiny faint" data-od-ck="sim">${L('（原型）模拟主办已扫码', '(Prototype) simulate the host scanning')}</button></div>` }),
+        <button class="link tiny faint" data-od-ck="sim">${L('刷新签到状态', 'Refresh check-in')}</button></div>` }),
   };
   function ckRefresh(manual) {
     CK.seed += 1; CK.left = 30;

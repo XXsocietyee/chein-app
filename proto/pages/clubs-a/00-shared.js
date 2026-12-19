@@ -409,7 +409,7 @@ body .sheet .ios-sh .ios-x{background:rgba(120,120,128,.28);color:var(--ink);bac
 body .sheet .ios-sh .ios-ok{background:#0A84FF;color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(10,132,255,.35)}
 body .sheet .ios-sh .ios-ok[hidden]{display:none}
 /* 12-19d (design standard §3): × is always top-right; a back chevron or ✓ sits top-left */
-body .sheet .ios-sh .ios-x{order:3}body .sheet .ios-sh>h4,body .sheet .ios-sh>b{order:2}body .sheet .ios-sh .ios-ok,body .sheet .ios-sh>span:last-child,body .sheet .ios-sh .ios-x.ios-back{order:1}
+body .sheet .ios-sh>*{grid-row:1}body .sheet .ios-sh .ios-x{grid-column:3}body .sheet .ios-sh>h4,body .sheet .ios-sh>b{grid-column:2}body .sheet .ios-sh .ios-ok,body .sheet .ios-sh>span:last-child,body .sheet .ios-sh .ios-x.ios-back{grid-column:1}
 body .sheet .ios-sh .ios-x:active,body .sheet .ios-sh .ios-ok:active{transform:scale(.88)}
 body .sheet .ios-sh .ios-x svg,body .sheet .ios-sh .ios-ok svg{width:16px;height:16px}
 /* review 5: long values wrap to a second line instead of being cut off (home-search / ticketing / member lanes) */

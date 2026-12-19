@@ -450,7 +450,7 @@
       reviews: (ctx) => {
         const g = findTpl(ctx.params.id); const d = detailOf(g);
         const rv = [['阿柚', '店员接暗号的时候自己先笑场了，整桌人都很放松。'], ['城市漫步者', `「${g.title}」十几分钟就能玩完，适合等餐时来一局。`], ['小鹿', '规则一看就懂，下次带朋友再来。']];
-        return `<h4>评价 · ${d.rating}</h4><div class="between" style="margin:0 16px 12px"><div class="topic-template-xb-stars">${star5(+d.rating)}</div><span class="small muted">${d.comments} 条来自真实玩家</span></div>${rv.map(([n, t]) => `<div class="topic-template-rv"><b>${n}</b><p>${t}</p></div>`).join('')}<div class="pad" style="margin-top:6px"><button class="btn secondary" data-close>关闭</button></div>`;
+        return `<h4>评价 · ${d.rating}</h4><div class="between" style="margin:0 16px 12px"><div class="topic-template-xb-stars">${star5(+d.rating)}</div><span class="small muted">${d.comments} 条来自真实玩家</span></div>${rv.map(([n, t]) => `<div class="topic-template-rv"><b>${n}</b><p>${t}</p></div>`).join('')}<div class="pad" style="margin-top:6px"></div>`;
       },
     },
     render: ({ state, params }) => {
