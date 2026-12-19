@@ -103,6 +103,16 @@ Verify on the simulator:
 - 发布活动 → 活动地点: type "武康路" and you should get Apple Maps results. Pick one and it appears in the field.
 - The 合作者 box should show your own nickname and avatar with 主理人.
 
+## QA-044: live topics with no chapters show sample content (`33a9b5a71`, compile fix `b086cdb62`)
+
+- `L17Data` lists (chapters, projects, docs, guide templates, shelf games, themes, topics) fall back to samples only when `CheinData.samplesAllowed` is true, which means a Debug build with no live session. Otherwise an empty or unread live list stays empty. Lookups that took `[0]` of a list that can now be empty fall back safely.
+- Topic detail for a live topic with no chapters:
+  - The cover and poster line read 「城市 · 类型」 with no "0 章".
+  - 节点介绍 and 章节 show 路线还在准备中.
+  - The buy sheet's chips only show the live chapter count and hours. They no longer show the hardcoded 3 章 / 约 4 小时 / 3.2 公里 / 中途可暂停.
+- Sample merchants, event copy, sessions, brands, teams, reviews and cast were already hidden when live on this branch. If TEST shows them, the build is from a branch without sample-audit's L17 live gating.
+- How to verify: open a live topic that has no chapters. You should see no sample description, chapter cards or shops, and no "3 章".
+
 ## Checks
 
 - Contract checks were run with `python3 -m unittest`, since pytest isn't installed:
@@ -123,3 +133,4 @@ Verify on the simulator:
 
 - The first run on `5581712d0` failed with one error: item 4's retry edit had also hit the report list page. `78fde54c3` puts that line back.
 - The compile check is green on `78fde54c3`, which has all the code in this branch: https://github.com/XXsocietyee/chein-app/actions/runs/50472508655. Only this report changed after it.
+- QA-044: the compile check is green on `b086cdb62`: https://github.com/XXsocietyee/chein-app/actions/runs/50482045743. The first run on `33a9b5a71` failed because the buy-sheet chips helper was in the wrong struct.
