@@ -94,6 +94,7 @@
 
   /* ---------------- share sheet (C) ---------------- */
   BP.share = { title: '冬季·老城', sub: '城瘾 · 季节印章', ratio: '34', art: '' };
+  Object.assign(window.__EN = window.__EN || {}, { '隐去起点和终点 150 米': 'Start and end hidden within 150 m', '已打开系统分享': 'Opened the share sheet' });
   BP.openShare = (cfg) => { Object.assign(BP.share, { ratio: '34', art: '' }, cfg || {}); P.openSheet('bp-share'); };
   const APPS = {
     cn: [['微信', 'WeChat', '#07C160', 'bubble'], ['朋友圈', 'Moments', '#07C160', 'sparkle'], ['小红书', 'RED', '#FF2442', 'star'], ['抖音', 'Douyin', '#161823', 'play'], ['信息', 'Messages', '#30D158', 'bubble'], ['更多', 'More', '#3A3A3C', 'ellipsis']],
@@ -103,11 +104,13 @@
   P.sheets = P.sheets || {};
   P.sheets['bp-share'] = () => {
     const s = BP.share; const apps = APPS[BP.region()];
+    // R5 (owner-1219f) · NATIVE-RULES R13: no drawn share grid — the poster is the ShareLink item (ImageRenderer),
+    // the system activity view carries the apps, Save Image and Copy Link. bencho · Share pill for the one button.
+    void apps;
     return { medium: true, html: `<h4>分享图片</h4>
       <div class="bp-sh-prev" data-bp-prev>${BP.card(s.ratio, s.title, s.sub, s.art)}</div>
-      <div class="bp-sh-apps">${apps.map(([zh, en, c, ic]) => { const n = P.lang() === 'en' ? en : zh; return `<button aria-label="${esc(n)}"${at({ toast: zh === '更多' ? '已打开系统分享' : (P.lang() === 'en' ? 'Opened ' : '已打开') + n })}><span style="background:${c}">${P.icon(ic, 22)}</span><small translate="no">${esc(n)}</small></button>`; }).join('')}</div>
-      <div class="group bp-sh-acts"><div role="button" class="cell"${at({ toast: '已保存到相册' })}><div class="tx"><b>存储图像</b></div>${P.icon('down', 18)}</div><div role="button" class="cell"${at({ toast: '已复制链接' })}><div class="tx"><b>拷贝链接</b></div>${P.icon('share', 18)}</div></div>
-      <p class="bp-sh-note">图片不显示起点和终点附近 150 米。</p>` };
+      <div class="pad" style="margin-top:18px"><button class="btn primary"${at({ toast: '已打开系统分享' })}>${P.icon('share', 18)}分享</button></div>
+      <p class="bp-sh-note">隐去起点和终点 150 米</p>` };
   };
   // 12-19 owner review round 2: no 9:16 / story export — the share sheet carries one plain 3:4 image.
 
