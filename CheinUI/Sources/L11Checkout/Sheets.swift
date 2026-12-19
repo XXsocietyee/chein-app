@@ -11,26 +11,23 @@ struct L11SheetHost: View {
 
     var body: some View {
         VStack(spacing: CheinRadius.s) {
-            ZStack {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                 Text(title(for: sheet))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinHit.minimum)
-                HStack {
-                    CheinGlassClose(action: closeSheet)
-                    Spacer(minLength: 0)
-                    if sheet == .participants {
-                        CheinFormConfirm(isComplete: true, missing: "", action: finishParticipants)
-                            .accessibilityLabel(t("完成", "Done"))
-                    } else if sheet == .pay {
-                        CheinFormConfirm(isComplete: true, missing: "", action: store.confirmPayment)
-                            .accessibilityLabel(t("确认支付", "Confirm payment"))
-                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                if sheet == .participants {
+                    CheinFormConfirm(isComplete: true, missing: "", action: finishParticipants)
+                        .accessibilityLabel(t("完成", "Done"))
+                } else if sheet == .pay {
+                    CheinFormConfirm(isComplete: true, missing: "", action: store.confirmPayment)
+                        .accessibilityLabel(t("确认支付", "Confirm payment"))
                 }
+                CheinRoundButton(systemName: "xmark", label: t("关闭", "Close"), action: closeSheet)
             }
-            .l11SheetHeader()
+            .padding(.top, CheinSpace.side)
             ScrollView {
                 surfaceContent(sheet)
                     .frame(maxWidth: .infinity)
@@ -723,210 +720,25 @@ struct L11DialogOverlay: View {
     var store: L11Store
     var dialog: L11Dialog
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @State private var menuZone = false
-    @State private var menuFelt = false
-    @State private var menuDragging = false
-    @State private var dismissToken = 0
-
-    private var menu: Bool {
-        switch dialog {
-        case .address, .more: true
-        default: false
-        }
-    }
 
     var body: some View {
-        ZStack(alignment: menu ? .bottom : .center) {
-            CheinColor.ground
-                .opacity(shown ? 0.72 * max(0, 1 - max(drag, 0) / CheinSpace.rowHeight / 4) : 0)
-                .ignoresSafeArea()
-                .onTapGesture {
-                    store.pulse(.selection)
-                    dismissDialog()
+        CheinAlertHost(
+            copy.title,
+            message: copy.message,
+            actions: copy.confirm.isEmpty ? [] : [
+                CheinPopupAction(copy.confirm, role: copy.danger ? .destructive : .standard) {
+                    store.dialog = nil
+                    confirm()
                 }
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.side + CheinSpace.cardGap + CheinRadius.xs, height: CheinRadius.xs / 2)
-                    .frame(maxWidth: .infinity)
-                Text(copy.title)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if copy.message.isEmpty == false {
-                    Text(copy.message)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                actions
-            }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-            .contentShape(CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
-            .scaleEffect(menu ? 1 : (shown ? 1 : 0.92))
-            .offset(y: menu ? (shown ? drag : CheinSpace.rowHeight * 8) : 0)
-            .opacity(shown ? 1 : 0)
-            .gesture(menuDrag)
-        }
-        .onAppear {
-            if reduceMotion {
-                shown = true
-            } else if menu {
-                withAnimation(CheinMotion.sheet) { shown = true }
-                withAnimation(CheinMotion.glass) { shown = true }
-            } else {
-                withAnimation(CheinMotion.pop) { shown = true }
-            }
-        }
+            ],
+            cancel: copy.cancel,
+            showsCancel: copy.cancel.isEmpty == false,
+            onClose: dismissDialog
+        )
     }
 
-    private var menuDrag: some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                guard menu else { return }
-                if menuDragging == false {
-                    menuDragging = true
-                    if dismissToken > 0 { dismissToken += 1 }
-                    var snap = Transaction()
-                    snap.disablesAnimations = true
-                    withTransaction(snap) { shown = true }
-                }
-                let raw = value.translation.height
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
-                }
-                let inside = raw > CheinSpace.rowHeight * 2
-                if inside {
-                    if menuZone == false {
-                        menuZone = true
-                        menuFelt = true
-                        store.pulse(.light)
-                    }
-                } else {
-                    menuZone = false
-                }
-            }
-            .onEnded { value in
-                menuDragging = false
-                guard menu else { return }
-                let projected = value.predictedEndTranslation.height
-                let velocity = value.velocity.height
-                if projected > CheinSpace.rowHeight * 2 {
-                    if menuFelt == false { store.pulse(.light) }
-                    dismissDialog(velocity: velocity)
-                } else {
-                    let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) { drag = 0 }
-                }
-                menuZone = false
-                menuFelt = false
-            }
-    }
-
-    private func dismissDialog(velocity: CGFloat = 0) {
-        let finish = {
-            store.dialog = nil
-        }
-        if reduceMotion {
-            finish()
-            return
-        }
-        dismissToken += 1
-        let token = dismissToken
-        let base: Animation = menu ? CheinMotion.sheet : CheinMotion.pop
-        let motion = velocity == 0 ? base : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-        withAnimation(motion, completionCriteria: .logicallyComplete) {
-            shown = false
-            if menu { drag = CheinSpace.rowHeight * 8 }
-        } completion: {
-            guard token == dismissToken else { return }
-            finish()
-        }
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        switch dialog {
-        case .address(let full):
-            addressActions(full: full)
-        case .more:
-            moreActions
-        default:
-            if copy.confirm.isEmpty == false {
-                if copy.danger {
-                    L11Pill(title: copy.confirm, kind: .destructive, haptic: .light) {
-                        confirm()
-                    }
-                } else {
-                    CheinButton(copy.confirm) {
-                        confirm()
-                    }
-                }
-            }
-            if copy.cancel.isEmpty == false {
-                CheinButton(copy.cancel, kind: .secondary) {
-                    store.pulse(.selection)
-                    dismissDialog()
-                }
-            }
-        }
-    }
-
-    private func addressActions(full: Bool) -> some View {
-        VStack(spacing: CheinRadius.s) {
-            CheinButton(t("在地图中打开", "Open in Maps"), kind: .secondary) {
-                store.go(CheinLink.to("roam-map"))
-                dismissDialog()
-            }
-            if full {
-                CheinButton(t("用 Apple 地图导航", "Navigate with Apple Maps"), kind: .secondary) {
-                    store.toast(t("正在打开 Apple 地图", "Opening Apple Maps"))
-                    dismissDialog()
-                }
-                CheinButton(t("用高德地图导航", "Navigate with Amap"), kind: .secondary) {
-                    store.toast(t("正在打开高德地图", "Opening Amap"))
-                    dismissDialog()
-                }
-            }
-            CheinButton(t("复制地址", "Copy address"), kind: .secondary) {
-                store.toast(t("地址已复制", "Address copied"))
-                dismissDialog()
-            }
-            CheinButton(t("取消", "Cancel"), kind: .secondary) {
-                store.pulse(.selection)
-                dismissDialog()
-            }
-        }
-    }
-
-    private var moreActions: some View {
-        VStack(spacing: CheinRadius.s) {
-            CheinButton(t("分享活动", "Share event"), kind: .secondary) { store.openShare() }
-            CheinButton(t("复制活动链接", "Copy event link"), kind: .secondary) {
-                store.toast(t("链接已复制", "Link copied"))
-                dismissDialog()
-            }
-            CheinButton(t("查看主题路线", "View theme route"), kind: .secondary) {
-                store.go(CheinLink.to("topic-detail"), params: ["id": store.activity.topic])
-                dismissDialog()
-            }
-            L11Pill(title: t("举报活动", "Report event"), kind: .destructive, haptic: .light) {
-                store.go(CheinLink.to("report"), params: ["type": "activity"])
-                dismissDialog()
-            }
-            CheinButton(t("取消", "Cancel"), kind: .secondary) {
-                store.pulse(.selection)
-                dismissDialog()
-            }
-        }
+    private func dismissDialog() {
+        store.dialog = nil
     }
 
     private var copy: (title: String, message: String, confirm: String, cancel: String, danger: Bool) {
@@ -986,7 +798,6 @@ struct L11DialogOverlay: View {
             dismissDialog()
         case .reward:
             store.pulse(.selection)
-            dismissDialog()
         case .address, .more:
             break
         }
