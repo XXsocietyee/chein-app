@@ -564,10 +564,12 @@ struct DeregisterScreen: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             .accountRise(0)
+            // Live has no read for these conditions (the server checks them on submit): unticked rows to verify.
+            let mark = L15SettingsSource.data == nil ? "checkmark" : "circle"
             AccountGroup(rise: 1) {
-                AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go(CheinLink.to("withdraw-history")) })
-                AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go(CheinLink.to("order-list")) })
-                AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go(CheinLink.to("my-teams")) })
+                AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: mark, action: { hub.go(CheinLink.to("withdraw-history")) })
+                AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: mark, action: { hub.go(CheinLink.to("order-list")) })
+                AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: mark, action: { hub.go(CheinLink.to("my-teams")) })
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
             Button {
