@@ -128,6 +128,16 @@ struct AccountPageBody: View {
             AddressEditScreen(state: route.state, params: route.params)
         case "settings":
             SettingsScreen(state: route.state)
+        case "v4-moments":
+            #if DEBUG
+            if V4Review1219.isEnabled {
+                V4SignatureMomentsScreen()
+            } else {
+                ExternalPage(pageID: route.pageID, state: route.state, params: route.params)
+            }
+            #else
+            ExternalPage(pageID: route.pageID, state: route.state, params: route.params)
+            #endif
         case "about":
             AboutScreen(state: route.state)
         case "marketing":
