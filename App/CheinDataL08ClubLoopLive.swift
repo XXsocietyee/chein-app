@@ -92,7 +92,7 @@ enum ClubLoopMapping {
     static func date(_ raw: String?) -> Date? { raw.flatMap(ClubLoopTime.parse) }
 }
 
-/// Live club loop for the L08 lane (RSVP, calendar feed + webcal handoff, meetup check-in, medals, Local Legend).
+/// Live club loop for the L08 lane (RSVP, calendar feed + webcal handoff, meetup check-in, medals).
 @MainActor final class L08ClubLoopLive: L08ClubLoopData {
     private weak var session: AppSession?
     private let flags: ClubLoopFlags
@@ -257,19 +257,6 @@ enum ClubLoopMapping {
     private static func tier(_ progress: ClubMedalProgress?) -> String? {
         guard let code = progress?.currentCode else { return nil }
         return progress?.levels?.first { $0.code == code }?.tier ?? code.split(separator: "_").last.map(String.init)
-    }
-
-    // MARK: Local Legend
-
-    func legendRow(kind: L08LegendPlaceKind, placeID: Int) async -> CheinLoad<L08LegendRow> {
-        let type: LocalLegendPlaceType = kind == .merchant ? .merchant : .station
-        do {
-            let row = try await client.legendRow(type, id: placeID)
-            return .loaded(L08LegendRow(legendName: row.legendNickname, legendDays: row.legendVisitDays, myDays: row.myVisitDays,
-                                        windowDays: row.windowDays ?? 90, isLegend: row.isLegend == true, optedOut: row.optedOut == true))
-        } catch {
-            return .failed(message: ClubLoopMapping.readFail(ClubLoopMapping.failure(error)))
-        }
     }
 }
 

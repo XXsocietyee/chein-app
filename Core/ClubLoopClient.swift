@@ -357,38 +357,6 @@ public enum ClubLoopEnvelope {
         try await read(.clubMeetupCheckin, "api/club/lead/medals/my", [:], as: ClubMedalsMine.self)
     }
 
-    // MARK: Local Legend (#422)
-
-    public func legendPlace(_ type: LocalLegendPlaceType, id: Int) async throws -> LocalLegendPlace {
-        try await read(.localLegend, "api/legend/place", ["placeType": type.rawValue, "placeId": id], as: LocalLegendPlace.self)
-    }
-
-    public func legendRow(_ type: LocalLegendPlaceType, id: Int) async throws -> LocalLegendRow {
-        try await read(.localLegend, "api/legend/row", ["placeType": type.rawValue, "placeId": id], as: LocalLegendRow.self)
-    }
-
-    public func legendOptOut() async throws -> LocalLegendOptState {
-        try await write(.localLegend, "api/legend/opt-out", [:], as: LocalLegendOptState.self)
-    }
-
-    public func legendOptIn() async throws -> LocalLegendOptState {
-        try await write(.localLegend, "api/legend/opt-in", [:], as: LocalLegendOptState.self)
-    }
-
-    public func saveLegendPerk(_ type: LocalLegendPlaceType, id: Int, text: String, monthlyLimit: Int?) async throws -> LocalLegendPerkSaved {
-        guard let trimmed = LocalLegendPerkRule.trimmedText(text) else { throw ClubLoopFailure.invalidInput("text") }
-        var body: [String: Any] = ["placeType": type.rawValue, "placeId": id, "text": trimmed]
-        if let monthlyLimit {
-            guard LocalLegendPerkRule.monthlyLimitRange.contains(monthlyLimit) else { throw ClubLoopFailure.invalidInput("monthlyLimit") }
-            body["monthlyLimit"] = monthlyLimit
-        }
-        return try await write(.localLegend, "api/legend/perk/save", body, as: LocalLegendPerkSaved.self)
-    }
-
-    public func removeLegendPerk(_ type: LocalLegendPlaceType, id: Int) async throws -> LocalLegendPerkRemoved {
-        try await write(.localLegend, "api/legend/perk/remove", ["placeType": type.rawValue, "placeId": id], as: LocalLegendPerkRemoved.self)
-    }
-
     // MARK: Pick-up teams (#419)
 
     public func pickupTeams(activityID: Int) async throws -> PickupTeamList {

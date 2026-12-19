@@ -4,7 +4,7 @@ import CheinDesign
 @testable import L08Clubs
 
 @Test func clubLoopFeatureKeysMatchTheServerSwitches() {
-    #expect(L08ClubLoopFeature.allCases.map(\.rawValue) == ["clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "localLegend"])
+    #expect(L08ClubLoopFeature.allCases.map(\.rawValue) == ["clubRsvp", "clubCalendarFeed", "clubMeetupCheckin"])
 }
 
 @MainActor @Test func clubLoopSampleReplyReplacesTheAnswer() async {
@@ -46,7 +46,6 @@ private func loopEvent(_ id: String) -> L08Event {
     func checkIn(activityID: Int) async -> L08CheckinOutcome { reads += 1; return .off }
     func checkIn(activityID: Int, groupCode: String) async -> L08CheckinOutcome { reads += 1; return .off }
     func medals() async -> CheinLoad<L08MedalBoard> { reads += 1; return .failed(message: L08ClubLoopFail.off) }
-    func legendRow(kind: L08LegendPlaceKind, placeID: Int) async -> CheinLoad<L08LegendRow> { reads += 1; return .failed(message: L08ClubLoopFail.off) }
 }
 
 @MainActor @Test func clubDetailLoopFactsAreOffWithoutAProvider() async {

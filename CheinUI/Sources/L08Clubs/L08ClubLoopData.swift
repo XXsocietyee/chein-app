@@ -2,19 +2,18 @@ import Foundation
 import CheinRoute
 import CheinDesign
 
-// MARK: - Club loop data (RSVP, club calendar feed, meetup check-in, medals, Local Legend)
+// MARK: - Club loop data (RSVP, club calendar feed, meetup check-in, medals)
 //
 // The app registers `L08ClubLoopLive` (App/CheinDataL08ClubLoopLive.swift) over Core `ClubLoopClient`. Every read
 // and write is behind its server switch from `POST /api/config/features` (default off); while a switch is off the
 // provider answers `.failed(L08ClubLoopFail.off)` / `.off` and sends nothing. No page renders this yet: the
-// club-event / club-calendar / meetup-checkin / station-legend pages wait for the owner's HTML review.
-// `L08ClubLoopSample` is the prototype data (`proto/pages/zz-bets-clubs/event.js`, `legend.js`).
+// club-event / club-calendar / meetup-checkin pages wait for the owner's HTML review.
+// `L08ClubLoopSample` is the prototype data (`proto/pages/zz-bets-clubs/event.js`).
 
 public enum L08ClubLoopFeature: String, Sendable, CaseIterable {
     case rsvp = "clubRsvp"
     case calendarFeed = "clubCalendarFeed"
     case meetupCheckin = "clubMeetupCheckin"
-    case localLegend = "localLegend"
 }
 
 public enum L08ClubLoopFail {
@@ -221,28 +220,6 @@ public struct L08MedalBoard: Sendable, Equatable {
     }
 }
 
-public enum L08LegendPlaceKind: String, Sendable { case station = "STATION", merchant = "MERCHANT" }
-
-/// The compact 常客 row (`api/legend/row`): 「常客 · 小鹿 / 你：4 次 · 常客：9 次 · 近 90 天」.
-public struct L08LegendRow: Sendable, Equatable {
-    /// Nil while the place has no legend.
-    public let legendName: String?
-    public let legendDays: Int
-    public let myDays: Int
-    public let windowDays: Int
-    public let isLegend: Bool
-    public let optedOut: Bool
-
-    public init(legendName: String?, legendDays: Int, myDays: Int, windowDays: Int, isLegend: Bool, optedOut: Bool) {
-        self.legendName = legendName
-        self.legendDays = legendDays
-        self.myDays = myDays
-        self.windowDays = windowDays
-        self.isLegend = isLegend
-        self.optedOut = optedOut
-    }
-}
-
 /// Resolve with `CheinData.resolve(L08ClubLoopData.self)`.
 @MainActor
 public protocol L08ClubLoopData: AnyObject {
@@ -266,9 +243,6 @@ public protocol L08ClubLoopData: AnyObject {
     func checkIn(activityID: Int) async -> L08CheckinOutcome
     func checkIn(activityID: Int, groupCode: String) async -> L08CheckinOutcome
     func medals() async -> CheinLoad<L08MedalBoard>
-
-    // Local Legend
-    func legendRow(kind: L08LegendPlaceKind, placeID: Int) async -> CheinLoad<L08LegendRow>
 }
 
 /// Prototype data for previews, CheinHost and tests (every switch on).
@@ -335,9 +309,5 @@ public final class L08ClubLoopSample: L08ClubLoopData {
                               leaderTier: nil,
                               stamps: [L08StampRow(id: 100, eventName: "外滩夜行 · 周五夜游", clubName: "外滩夜行俱乐部", city: "上海",
                                                    checkedInAt: Date(timeIntervalSince1970: 1_766_230_262))]))
-    }
-
-    public func legendRow(kind: L08LegendPlaceKind, placeID: Int) async -> CheinLoad<L08LegendRow> {
-        .loaded(L08LegendRow(legendName: "小鹿", legendDays: 9, myDays: 4, windowDays: 90, isLegend: false, optedOut: false))
     }
 }

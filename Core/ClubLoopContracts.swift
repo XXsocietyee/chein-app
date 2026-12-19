@@ -2,12 +2,12 @@ import Foundation
 
 // Club loop (be-clubs) wire contracts, from the XXsocietyee/chengyin draft PRs:
 // #418 docs/api/club-loop-rsvp.md, #428 club-loop-calendar.md, #426 club-loop-checkin.md,
-// #422 club-loop-legend.md, #419 club-loop-pickup.md. Every field the server may leave out is optional;
+// #419 club-loop-pickup.md. Every field the server may leave out is optional;
 // nothing is invented on decode.
 
 /// Server switches from `POST /api/config/features`. Missing or not exactly `true` = off.
 public enum ClubLoopFeature: String, CaseIterable, Sendable {
-    case clubRsvp, clubCalendarFeed, clubMeetupCheckin, localLegend, pickupTeams
+    case clubRsvp, clubCalendarFeed, clubMeetupCheckin, pickupTeams
 }
 
 // MARK: - RSVP, invite landing, photo wall (#418)
@@ -345,105 +345,6 @@ public enum ClubCheckinPolicy {
         let code = raw.uppercased().filter { !$0.isWhitespace && $0 != "-" }
         guard code.count == 6, code.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) && $0.isASCII }) else { return nil }
         return code
-    }
-}
-
-// MARK: - Local Legend (#422)
-
-public enum LocalLegendPlaceType: String, Sendable { case station = "STATION", merchant = "MERCHANT" }
-
-public struct LocalLegendEntry: Decodable, Equatable, Sendable {
-    public let rank: Int
-    public let memberId: Int?
-    public let nickname: String?
-    public let avatar: String?
-    public let visitDays: Int
-    public let lastVisitDay: String?
-    public let me: Bool?
-}
-
-public struct LocalLegendMe: Decodable, Equatable, Sendable {
-    public let visitDays: Int
-    public let rank: Int?
-    public let isLegend: Bool?
-    public let optedOut: Bool?
-    /// Nil while opted out.
-    public let visitsToBecomeLegend: Int?
-}
-
-public struct LocalLegendWeeks: Decodable, Equatable, Sendable {
-    /// 13 numbers, index 0 is the oldest week.
-    public let me: [Int]
-    public let rival: [Int]?
-    /// `LEGEND` or `SECOND`.
-    public let rivalRole: String?
-}
-
-public struct LocalLegendPerk: Decodable, Equatable, Sendable {
-    public let text: String
-    public let monthlyLimit: Int?
-    public let merchantName: String?
-    public let eligible: Bool?
-}
-
-public struct LocalLegendPlace: Decodable, Equatable, Sendable {
-    public let placeType: String
-    public let placeId: Int
-    public let name: String?
-    public let coverImg: String?
-    public let windowDays: Int?
-    public let timezone: String?
-    public let today: String?
-    /// `LEGEND`, `YOU_ARE_LEGEND` or `NO_LEGEND`.
-    public let state: String
-    public let dataDays: Int?
-    public let newPlace: Bool?
-    public let computedForDate: String?
-    public let computedAt: Int64?
-    public let legend: LocalLegendEntry?
-    public let board: [LocalLegendEntry]
-    public let visitorCount: Int?
-    public let me: LocalLegendMe?
-    public let weeks: LocalLegendWeeks?
-    public let perk: LocalLegendPerk?
-    public let canManagePerk: Bool?
-}
-
-public struct LocalLegendRow: Decodable, Equatable, Sendable {
-    public let placeType: String
-    public let placeId: Int
-    public let windowDays: Int?
-    public let legendNickname: String?
-    public let legendVisitDays: Int
-    public let myVisitDays: Int
-    public let isLegend: Bool?
-    public let optedOut: Bool?
-}
-
-public struct LocalLegendOptState: Decodable, Equatable, Sendable {
-    public let optedOut: Bool
-    public let countedFrom: String?
-    public let timezone: String?
-}
-
-public struct LocalLegendPerkSaved: Decodable, Equatable, Sendable {
-    public let placeType: String
-    public let placeId: Int
-    public let text: String
-    public let monthlyLimit: Int?
-}
-
-public struct LocalLegendPerkRemoved: Decodable, Equatable, Sendable {
-    public let removed: Bool
-}
-
-public enum LocalLegendPerkRule {
-    public static let monthlyLimitRange = 1...10
-    public static let textLength = 1...40
-
-    public static func trimmedText(_ raw: String) -> String? {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return textLength.contains(text.count) ? text : nil
     }
 }
 

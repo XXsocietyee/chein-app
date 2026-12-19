@@ -39,10 +39,10 @@ import FoundationNetworking
             XCTAssertTrue(LaunchFeatureFlags.knownKeys.contains(feature.rawValue))
             XCTAssertFalse(LaunchFeatureFlags.allOff.isOn(feature.rawValue))
         }
-        let flags = try LaunchFeatureFlags.decode(Data(#"{"code":200,"data":{"clubRsvp":true,"pickupTeams":1,"localLegend":"true"}}"#.utf8))
+        let flags = try LaunchFeatureFlags.decode(Data(#"{"code":200,"data":{"clubRsvp":true,"pickupTeams":1,"clubMeetupCheckin":"true"}}"#.utf8))
         XCTAssertTrue(flags.isOn("clubRsvp"))
         XCTAssertFalse(flags.isOn("pickupTeams"))
-        XCTAssertFalse(flags.isOn("localLegend"))
+        XCTAssertFalse(flags.isOn("clubMeetupCheckin"))
     }
 
     func testSwitchOffSendsNothing() async throws {
@@ -303,43 +303,6 @@ import FoundationNetworking
         let medals = try await c.myMedals()
         XCTAssertNil(medals.leader?.currentCode)
         XCTAssertEqual(medals.stamps?.count, 1)
-    }
-
-    // MARK: Local Legend
-
-    func testLegendPlaceAndRow() async throws {
-        let t = Recorder()
-        t.reply(ok(#"""
-        {"placeType":"STATION","placeId":12,"name":"老建筑咖啡","coverImg":"https://x","windowDays":90,"timezone":"Asia/Shanghai",
-         "today":"2026-12-19","state":"LEGEND","dataDays":34,"newPlace":true,"computedForDate":"2026-12-19","computedAt":1797622200000,
-         "legend":{"rank":1,"memberId":3,"nickname":"小鹿","avatar":"https://x","visitDays":9,"lastVisitDay":"2026-12-17","me":false},
-         "board":[{"rank":1,"memberId":3,"nickname":"小鹿","avatar":"x","visitDays":9,"lastVisitDay":"2026-12-17","me":false},
-                  {"rank":2,"memberId":11,"nickname":"探索者","avatar":"x","visitDays":4,"lastVisitDay":"2026-12-18","me":true}],
-         "visitorCount":42,"me":{"visitDays":4,"rank":2,"isLegend":false,"optedOut":false,"visitsToBecomeLegend":6},
-         "weeks":{"me":[0,0,1,0,0,0,1,0,0,1,0,0,1],"rival":[1,0,1,1,0,1,0,1,1,0,1,1,1],"rivalRole":"LEGEND"},
-         "perk":{"text":"每月一杯手冲","monthlyLimit":1,"merchantName":"老建筑咖啡","eligible":false},"canManagePerk":false}
-        """#))
-        t.reply(ok(#"{"placeType":"STATION","placeId":12,"windowDays":90,"legendNickname":null,"legendVisitDays":0,"myVisitDays":4,"isLegend":false,"optedOut":false}"#))
-        let c = try client(t)
-        let place = try await c.legendPlace(.station, id: 12)
-        XCTAssertEqual(place.state, "LEGEND")
-        XCTAssertEqual(place.weeks?.me.count, 13)
-        XCTAssertEqual(place.me?.visitsToBecomeLegend, 6)
-        let row = try await c.legendRow(.station, id: 12)
-        XCTAssertNil(row.legendNickname)
-        XCTAssertEqual(t.body(1)["placeType"] as? String, "STATION")
-    }
-
-    func testLegendPerkValidation() async throws {
-        let t = Recorder()
-        let c = try client(t)
-        do { _ = try await c.saveLegendPerk(.station, id: 12, text: "   ", monthlyLimit: 1); XCTFail() } catch {
-            XCTAssertEqual(error as? ClubLoopFailure, .invalidInput("text"))
-        }
-        do { _ = try await c.saveLegendPerk(.station, id: 12, text: "每月一杯手冲", monthlyLimit: 11); XCTFail() } catch {
-            XCTAssertEqual(error as? ClubLoopFailure, .invalidInput("monthlyLimit"))
-        }
-        XCTAssertTrue(t.requests.isEmpty)
     }
 
     // MARK: Pick-up teams
