@@ -1,0 +1,102 @@
+appId: invalid.example.questify.ios
+name: Creator 显形 station AR settings
+tags:
+  - e2e
+  - creator
+  - ar
+---
+# 参与方式 → 扫完回复 → 显形: AR mode tiles, the 3D model row, model size and 在 AR 里试放 appear.
+# The camera, AR, Object Capture and Files steps run on a real iPhone only (tagged local-only below).
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--ui-template-authoring": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: subflows/dismiss-consent.yaml
+- scrollUntilVisible:
+    element:
+      id: "templateAuthor.scanReply"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "templateAuthor.scanReply"
+- tapOn:
+    id: "scanAR.kindPicker"
+- tapOn: "显形"
+- extendedWaitUntil:
+    visible:
+      id: "scanAR.kind.OVERLAY"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "scanAR.arMode.PLANE"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "scanAR.arMode.PLANE"
+- scrollUntilVisible:
+    element:
+      id: "scanAR.model.upload"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "scanAR.model.howTo"
+- assertVisible:
+    id: "scanAR.size"
+- scrollUntilVisible:
+    element:
+      id: "scanAR.tryOut"
+    direction: DOWN
+    timeout: 10000
+# How-to tall sheet (type D) opens and closes.
+- tapOn:
+    id: "scanAR.model.howTo"
+- extendedWaitUntil:
+    visible: "怎么做 3D 模型"
+    timeout: 8000
+- assertVisible: "暂不接受"
+- tapOn:
+    id: "scanAR.howTo.close"
+# 认一张图: reference photo and its real width.
+- scrollUntilVisible:
+    element:
+      id: "scanAR.arMode.MARKER"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    id: "scanAR.arMode.MARKER"
+- scrollUntilVisible:
+    element:
+      id: "scanAR.markerWidth"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "scanAR.markerWidth"
+- inputText: "21"
+- takeScreenshot: creator-ar-scan-settings
+# --- local-only: needs a real iPhone, camera, Files and (for scanning) LiDAR ---
+- runFlow:
+    when:
+      true: ${LOCAL_DEVICE == "1"}
+    commands:
+      - tapOn:
+          id: "scanAR.model.upload"
+      - runFlow: subflows/allow-system.yaml
+      - extendedWaitUntil:
+          visible:
+            id: "scanAR.model.pending"
+          timeout: 60000
+      - tapOn:
+          id: "scanAR.tryOut"
+      - extendedWaitUntil:
+          visible:
+            id: "playkit.spatial.close"
+          timeout: 20000
+      - tapOn:
+          id: "playkit.spatial.close"

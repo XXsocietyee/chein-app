@@ -113,7 +113,7 @@ final class PlayKitGLBPolicyTests: XCTestCase {
         let plane = try PlayKitSpatialRequest(segment:segment,approval:approval)
         XCTAssertNotNil(plane.modelURL);XCTAssertEqual(plane.modelLongestSideMeters,0.4)
         segment = .object(["kind":.string("OVERLAY"),"scanned":.bool(true),"overlayUrl":.string("https://example.com/image.png"),"modelUrl":.string("https://models.example/model.glb"),"arMode":.string("MARKER"),"markerUrl":.string("https://example.com/marker.png")])
-        XCTAssertThrowsError(try PlayKitSpatialRequest(segment:segment,approval:.init(modes:[.marker],artworkHosts:["example.com"],modelHosts:["models.example"])))
+        XCTAssertTrue(try PlayKitSpatialRequest(segment:segment,approval:.init(modes:[.marker],artworkHosts:["example.com"],modelHosts:["models.example"])).markerScaleEstimated)
         let marker = try PlayKitSpatialRequest(segment:segment,approval:.init(modes:[.marker],artworkHosts:["example.com"],modelHosts:["models.example"],markerWidthsMeters:["https://example.com/marker.png":0.25]))
         XCTAssertEqual(marker.modelLongestSideMeters,0.2,accuracy:0.0001)
     }

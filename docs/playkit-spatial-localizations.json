@@ -82,5 +82,25 @@
   "playkitSpatial.markerImage": {
     "en": "The picture to find",
     "zh-Hans": "要找的那张图"
+  },
+  "playkitSpatial.adjust": {
+    "en": "Pinch to resize, twist to turn, drag to move",
+    "zh-Hans": "双指缩放、旋转，拖动换位置"
+  },
+  "playkitSpatial.adjustCard": {
+    "en": "Pinch to resize, drag to move",
+    "zh-Hans": "双指缩放，拖动换位置"
+  },
+  "playkitSpatial.limited.features": {
+    "en": "Point at a surface with more detail",
+    "zh-Hans": "对着有花纹的地方"
+  },
+  "playkitSpatial.limited.motion": {
+    "en": "Move iPhone more slowly",
+    "zh-Hans": "手机慢一点移动"
+  },
+  "playkitSpatial.limited.light": {
+    "en": "More light required",
+    "zh-Hans": "光线不够，换亮一点的地方"
   }
 }
