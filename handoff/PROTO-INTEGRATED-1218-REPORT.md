@@ -4,8 +4,125 @@ Owner ask (12-18): "Incorporate all the new features and pages into the existing
 can make the necessary updates." Brief: `handoff/cloud-1218/PROTO-INTEGRATE.md` (branch `cloud/1218-briefs`).
 HTML prototype only; only `proto/` and `handoff/` changed.
 
-**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 2:** `#/whats-new-1218?state=owner-1219b` and § “12-19 · owner review round 2” below. It has every new page, its
+**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
+
+## 12-19 · owner-1219c · aligned with the owner's v4 prototypes (what changed)
+
+Brief: scheduled task `cloud-1219 proto-v4-align`. Built on round 2 (owner-1219b, `5d2e02ca`). Branch `proto/integrated-1218`;
+only `proto/` and `handoff/` changed; pushed after every commit. The owner's v4 prototypes (2026-10-27, mini-program based) were
+not visible to this task — the work follows the summary in the brief. Mini-program read on `XXsocietyee/chengyin` master
+(`8026a0c9`), `chengyinhub-xcx`, read-only; its words are used wherever it has the item. Index: **`proto/index.html#/whats-new-1218?state=owner-1219b`**
+(new section 「12-19 负责人 v4 原型对齐 · 已改」 on top, 7 rows with state links); new review group **v4 对齐 · 队伍 / 活动 / 未成年**
+in the 新增 · 待审 list; registry marks in `pages/core/01-review-1218.js` (end of file): new pages kind `new`, changed pages kind
+`redesign`, all `pending`, date `12-19`.
+
+### C-1. Topic detail · 组队 / 开局前准备 / 参与品牌 (`topic-detail`, `topic-template/topic.js`)
+- **Already there:** 组队 card with 已组 N 支队伍 / 还差 N 人 and 查看本场全部队伍; 开局前准备 row + sheet (可玩时段, three ticks,
+  开始游玩 disabled until ready); **参与品牌** (外滩夜行俱乐部 → club-detail, 思南书局 / 老码头咖啡 → merchant) — unchanged.
+- **Added:** team rows with start time · 集合点 in the mini-program format (`12/13 14:00 · 思南公馆南门`), 3/4, 还差 1 人 (hidden
+  when full; a full 4/4 team added); header total = sum of missing places; bought → each team opens `team-detail`;
+  「查看本场全部队伍 ›」 → `my-teams` 本场招募 (`{tab:'recruit'}`). Prep row words from the mini-program `_loadPrep` / `_buildPrep`:
+  正在加载… / 开局前准备加载失败 · 轻点重试 / 夜间 20:00–06:00 开放 / 还有 2 项未勾选 / 已全部勾选 (updates live), plus a
+  signed-out row (登录并购买后可查看, not in the mini-program). 开始游玩 runs the safety pre-check first (refused → neutral line
+  按平台规则，现在不能开始这个主题。).
+- States: `applied` (2 项未勾选), `prep-done`, `prep-night`, `prep-loading`, `prep-error`, `prep-refused`, `signed-out`.
+
+### C-2. 我的队伍 (`my-teams`) and 队伍详情 (`team-detail`), `clubs-b/team.js`
+- **Already there:** 已通过 / 审核中 / 带队 / 未通过 counts, 我的 / 附近招募 tabs; 5-node matrix, 全队已完成 n / 5, 本场队伍排名,
+  退出队伍 / 解散 A alerts, 举报队伍. Mini-program basis: `subpackageRoam/my-teams` (本场招募: 已加入 · 进入队伍 / 可申请 · 申请加入,
+  full teams not listed) and `pages/team/detail` (doneTaskIds, threshold ratio / activeCount / required).
+- **Added:** the four counts are filter tabs; 本场招募 (session line, 已加入 → 进入队伍, 可申请 → 申请加入 → alert → 申请审核中,
+  满员的队伍不列出), opened by `{tab:'recruit'}` or state `recruit`. Shared renderer **`P.teamMatrix`**: rows = members with
+  队长 / 队员 / 我 / 不在岗 tags, columns = numbered nodes with a legend (fits 402 px), done / not done dots, a 全队 row (完成 or
+  k/required), 「全队已完成 3 / 8 个节点」, rule 「当前在岗 3 人，每项需 2 人完成」 with required = ceil(ratio × 在岗), grey note that
+  each `/api/play/arrive` adds the node to `members[].doneTaskIds`; a prototype demo link (林夏扫码到达第 4 个节点 → 4 / 8).
+  Ranking sorted, out of /8. Grey note 「退队不退款，退票请到订单 · 去订单」 → order-list.
+- **Leader / director view:** `club-live-board` (round 2) team cards and the member D sheet now use the same matrix (plus answers
+  and location; a node counts as done for a member when arrived and not answered wrong).
+- Fixed in passing: 撤回申请 / 申请 in 我的队伍 looked for `#dialog .btn.primary` (old dialog), so the list never updated; now uses the kit's `.rv-btn.pri`.
+- States: team-detail `running-member` (new) + `running`, `ended`; my-teams `rows-ok`, `rows-wait`, `rows-lead`, `rows-bad`,
+  `recruit`, `recruit-loading`, `recruit-error`, `recruit-empty`, `recruit-guest`.
+
+### C-3. In-play menu and station card (`play-session`, `gameplay/play-session.js` + new `gameplay/zzz-1219c-play-menu.js`)
+- **Already there:** tools-sheet rows 扫码到达, 暂停这一局 (tap only), 旅程手记, 入场码, 自动记录足迹 / 到点提醒 toggles, 同路的人
+  (simple sheet), 队伍广播 (round 2); the 就在前方 stop sheet with the story. **Not reachable before:** the play screen is the
+  embedded game, so the tools sheet could not be opened.
+- **Added:** a glass **更多** pill (bottom-left over the game) opens the tools sheet, rebuilt in the mini-program's row order:
+  队伍广播 (stays first), **联系主办 / 联系商家** (club for club topics, station merchant for free explore → A alert
+  「拨打「外滩夜行俱乐部」的电话？」 → call sheet 呼叫 021 …; grey note 「拨号不代表已接听或救援已受理；不上传你的位置。」),
+  同路的人 → **同行者榜** (rank, n 关 · time, 打个招呼, my row, empty), **暂停这一局** (tap < 180 ms pauses / resumes; hold 3 s fills a
+  red bar 「还有 n 站未完成 · 松开取消」 and ends → play-recap), **队伍位置 3/4** (D sheet: dark map, stops, team markers, member list,
+  实时 · 每 15 秒更新, consent note), 切换章节, 旅程手记 (→ journey-report), 我的权益 · 入场码, and the rest. Free explore variant:
+  联系商家, 入场码, 旅程手记, 自动记录足迹, 到点提醒, no 队伍位置. **Station card:** 第 n 站 · 已完成, story, result,
+  「去<下一站> ›」 (last stop: 去看本局结果 ›).
+- States: `menu`, `menu-free`, `contact`, `team-pos`, `board`, `board-empty`, `holding`, `station`.
+
+### C-4. Event flow 报名 → 签到 → 开局 → 联系主办 (`official-detail`, `ticketing-a/activity.js`)
+- **Already there:** sign-up (立即报名 → 报名成功 → `joined`); 号码布 / 签到码 and the grey dial note only on the host console
+  (`official-ops`). `meetup-checkin` is the club meetup check-in (different flow, untouched). Mini-program basis:
+  `pages/activity/components/event-attendance` (集合与联系, 联系主办 · 拨打, 到场签到 18:30 开放 / 可签到 / 已签到 / 已截止,
+  我的签到码, 号码布, 更换签到码 「旧码会失效，签到记录保留。」).
+- **Added** on the player view: step strip 报名 › 签到 › 开局 › 联系主办; 集合与联系 (meeting point → navigation, 联系主办 · 城瘾官方 →
+  A alert → 拨打, grey note); 到场签到 (status chip, window 12月20日 18:30 至 19:30 北京时间); **我的签到码** C sheet: QR, 号码布
+  A-128, code redraws every 30 s with a countdown, 更换签到码 A alert; rule 「签到仅记录到场，不影响计时、成绩或奖励」; 开局 →
+  play-session after check-in or after the window closes (开局不需要先签到).
+- States: `checkin-soon`, `checkin-open`, `checkin-code`, `checked-in`, `checkin-closed`, `contact-host` (+ `joined`, `wait-start` show the sections).
+
+### C-5. Arrival appeal and results (`play-arrive`, `orient-score`, `appeal`)
+- **Already there:** `appeal` (我的申诉) matches `subpackageMember/appeal-mine` — 账号信誉 正常 / 受限 + explain sheet, 全部 / 处理中 /
+  已有结论, loading / empty / error / signed-out / restricted; settings row 我的申诉; orient-score 结算本局, 计分申诉, 成绩争议 with
+  争议提交截止时间; play-arrive `guard`, `appeal`, `appeal-sent`, `pending`.
+- **Added:** play-arrive `blocked` (移动速度异常，本次到达未记录 / 如有误判可申诉; 申诉 · 扫码到达 · 先去下一站), C sheet
+  **申诉这次到达** (4 reason chips + 1–500 text, validation), `appeal-sent` = 复核中, `reverify` (原局重验: 申诉已通过，请在本节点重新确认
+  到达 → alert 重新现场核验 「仅本次获取当前位置；仍执行原现场条件和速度距离守卫，不补发奖励。」 → passed), `rejected`; step strip
+  被拦下 / 申诉 / 复核 / 原局重验. orient-score 成绩流程 card 结算 → 公示 → 争议 → 我的申诉, states `public` (暂列), `disputed`,
+  `final`. appeal lists a 到达申诉 row. Words from `play/index.js` (appealArrivalFromSheet, reverifyGuardArrival), `arrival-guard-view.js`, `guard-appeal.js`.
+
+### C-6. New · 未成年模式 / 监护授权 (`member/zz-1219c-minor.js`; `core/roots.js` login; `member/settings.js`)
+- **Already there:** nothing — the prototype's login went straight to 我的; the mini-program has no age gate, birth date or guardian
+  flow (its 用户服务协议 §十: 「城瘾暂不面向未成年人提供注册和使用服务」).
+- **Added:** `age-gate` after 登录 / 通过 Apple 登录: inline date wheel, live age from the birth date; 已满 18 周岁 → done;
+  **未满 18 周岁 → guardian flow** (what the guardian authorises, three steps, 我已拿到邀请码 / 请监护人授权 / 先逛逛); 暂不填写 →
+  `unknown` (not adult: browse and checkout ok, birth date needed before sign-up). `guardian-auth`: guardian enters the child's
+  name + **birth date** (required; disabled if 18+) and relationship → 生成邀请码 (24 h, single use, 发给孩子 / 重新生成) → child
+  enters the code → confirms seeing guardian (masked), birth date and the scope (**姓名 + 手机号，用于报名**; not location, photos,
+  chats or payment), 不是我的监护人 A alert → both see the active record; guardian 撤销授权 A alert → `revoked`. `minor-mode` hub
+  (settings row 「未成年模式」 added): status, 我是监护人, 我授权的孩子, rules incl. **下单付款不需要监护授权** and ends on the 18th birthday.
+- States: age-gate `normal` `adult` `minor` `unknown` `submitting` `error`; minor-mode `normal` `minor` `minor-none` `unknown`
+  `loading`; guardian-auth `guardian` `guardian-code` `guardian-active` `child-enter` `code-invalid` `child-confirm` `child-active` `revoked` `loading` `signed-out`.
+
+### C checks
+- `node vm.Script` on every edited / new JS: `manifest.js` (135 modules), `pages/topic-template/topic.js`, `pages/clubs-b/{team,club-live-board}.js`,
+  `pages/gameplay/{play-session,zzz-1219c-play-menu,opt-play-arrive}.js`, `pages/ticketing-a/activity.js`, `pages/member/{growth,trust,settings,zz-1219c-minor}.js`,
+  `pages/core/{roots,01-review-1218}.js`, `pages/zzz-integrate-1218/whats-new.js` — all pass.
+- Per-lane sweeps (headless Chromium, 402×874, `index.html?phone`, zh + en; every changed state and the sheets opened on top):
+  topic-detail 16, my-teams / team-detail / club-live-board 100, play-session 18, official-detail 18, play-arrive / orient-score /
+  appeal / settings 32, minors 44 — 0 page errors, right page, no horizontal scroll, last element reachable.
+- Flows clicked (zh + en, 0 errors): prep sheet tick → 已全部勾选 → 开始游玩; refused / retry; team row → team-detail; footer →
+  本场招募; arrive demo 3 → 4 / 8; 申请加入 → 申请审核中; 退出队伍 alert; 更多 pill → pause / resume; 联系主办 → alert → 呼叫;
+  队伍位置 sheet; station card → 去<下一站> ›; hold 3 s → play-recap; 出示签到码 → countdown → 更换签到码 → 模拟已扫码 → checked-in;
+  blocked → 申诉 sheet (validation) → 复核中 → 原局重验 → passed; public → 提出成绩争议 → disputed → 我的申诉 row; login → age-gate →
+  wheel → adult; guardian-active → 撤销授权 → revoked.
+- Final combined sweep after the registry / whats-new edits (same rules; 75 states across the 15 changed pages incl. login, settings, whats-new-1218 `normal` / `owner-1219b` / `questions`): **150 checks (75 × zh + en), 0 failures**; whats-new owner-1219b shows the new section (7 rows) in zh and en and its state links open the right page.
+- Only console noise: `cdnjs.cloudflare.com` blocked (embedded `games/world`, pre-existing).
+
+### C open questions
+1. **Minors vs. the service agreement:** the mini-program's 用户服务协议 §十 (and the privacy guide's minors section) says 城瘾 does not
+   serve minors; the v4 guardian flow contradicts it. Which wording wins? Also: checkout needs no guardian authorisation while
+   sign-up does — under PIPL under-14 data needs separate guardian consent; please confirm. Code lifetime (24 h, single use),
+   auto-end at 18, revoke leaving orders untouched, and showing the age gate at first sign-in (not first sign-up) are this design's choices.
+2. **Team progress rule:** ratio 50% (server-side in the mini-program) — confirm; 不在岗 members' nodes don't count; on
+   club-live-board a wrong answer = node not done for that member.
+3. **Check-in code:** refreshes automatically every 30 s (mini-program: 更换签到码 by hand only). Confirm interval; may 开局 happen
+   before check-in? The flow is only on `official-detail` — add it to the club event page too?
+4. **Contact host:** the mini-program never shows the phone number; here a call sheet shows it after 拨打. May the number appear?
+   The 更多 pill sits bottom-left over the embedded game and may overlap the game UI on a real device.
+5. **Appeals:** the 4 reason chips are new (mini-program: free text); 到达申诉 rows in 我的申诉 need `/api/orient/scoring/mine` to
+   return guard appeals; the 公示 copy (「公示结束后名次和奖励才最终确定」) is inferred from 暂列 + the deadline line.
+6. **Topic detail:** each team row opens 队伍详情 (mini-program: the whole card opens 本场招募); keep the signed-out 开局前准备 row?
+7. **Not seen:** the owner's v4 files themselves — if any wording there differs from the mini-program words used here, the v4 wording should replace it.
+8. Backend: no birth date / guardian / per-member position / player check-in-code rotation endpoints yet; contacts, members and board rows are mock.
 
 ## 12-19 · owner review round 2 (what changed)
 

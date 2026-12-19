@@ -79,4 +79,34 @@
     r.status = 'pending'; r.date = '12-19';
     r.note = (r.note ? r.note + '。' : '') + R2[id];
   });
+  // 12-19 owner review round 3 (cloud-1219 proto-v4-align): align team / event / club-leader pages with the owner's v4 prototypes (2026-10-27)
+  P.reviewBets.v4 = { zh: 'v4 对齐 · 队伍 / 活动 / 未成年', en: 'v4 alignment · teams / events / minors', lane: 'proto/integrated-1218', report: 'handoff/PROTO-INTEGRATED-1218-REPORT.md § owner-1219c' };
+  if (P.reviewBetOrder.indexOf('v4') < 0) P.reviewBetOrder.push('v4');
+  const V4NEW = {
+    'age-gate': { why: '登录后确认年龄：出生日期算年龄；已满 18 周岁 / 未满 18 周岁（进监护授权，不是死路）/ 暂不填写（未知 ≠ 成年，报名前要补）', ext: '新增 · 小程序没有年龄确认（用户服务协议 §十 写不面向未成年人）', entry: 'login 登录 / 通过 Apple 登录' },
+    'minor-mode': { why: '未成年模式总览：我的状态、我是监护人、我授权的孩子、规则（下单付款不需要监护授权；满 18 周岁自动结束）', ext: '新增', entry: '设置「未成年模式」；age-gate' },
+    'guardian-auth': { why: '监护授权：监护人填孩子出生日期生成邀请码 → 孩子确认（看到授权内容：姓名 + 手机号，用于报名）→ 双方看到授权记录，监护人可撤销', ext: '新增', entry: 'age-gate 未满 18 周岁；minor-mode' },
+  };
+  Object.keys(V4NEW).forEach((id) => {
+    R[id] = Object.assign(R[id] || {}, { bet: 'v4', kind: 'new', status: 'pending', date: '12-19', note: '12-19 v4 对齐：未成年模式 / 监护授权（负责人 v4 原型 2026-10-27）' }, V4NEW[id]);
+  });
+  const V4 = {
+    'topic-detail': '12-19 v4 对齐：组队卡每队显示开始时间 · 集合点、n/4、还差 n 人（满员不显示），点队伍进队伍详情，「查看本场全部队伍 ›」进我的队伍 · 本场招募；开局前准备 加载中 / 加载失败 · 轻点重试 / 夜间 20:00–06:00 开放 / 还有 2 项未勾选 / 已全部勾选 / 未登录，开始游玩先做安全预检',
+    'my-teams': '12-19 v4 对齐：已通过 / 审核中 / 带队 / 未通过 改为可筛选标签；本场招募（已加入 · 进入队伍 / 可申请 · 申请加入）',
+    'team-detail': '12-19 v4 对齐：队伍进度矩阵（节点 × 成员，队长 / 队员 / 我 / 不在岗）、全队已完成 n / 8 个节点、当前在岗 n 人每项需 m 人完成（ceil(比例 × 在岗)，doneTaskIds 随 /api/play/arrive 更新）、排名、退队不退款提示',
+    'club-live-board': '12-19 v4 对齐：队伍卡和成员弹层复用队伍进度矩阵（另有答题和位置）',
+    'play-session': '12-19 v4 对齐：游玩页「更多」入口；更多照小程序顺序：联系主办 / 联系商家（只拨号，灰字）、同行者榜、暂停这一局（点按暂停，长按 3 秒结束）、队伍位置 3/4 地图、旅程手记、入场码、扫码到达、自动记录足迹、到点提醒；站点卡：故事 + 去<下一站> ›',
+    'official-detail': '12-19 v4 对齐：报名 → 签到 → 开局 → 联系主办；集合与联系（联系主办 · 拨打 + 灰字）；到场签到（签到窗口、号码布、每 30 秒自动刷新的签到码、更换签到码；签到只记录到场，不影响计时、成绩或奖励）',
+    'play-arrive': '12-19 v4 对齐：移动速度异常被拦 → 申诉（原因 + 说明）→ 复核 → 原局重验 / 未通过',
+    'orient-score': '12-19 v4 对齐：成绩流程 结算 → 公示 → 争议 → 我的申诉；公示期暂列',
+    'appeal': '12-19 v4 对齐：我的申诉列出到达申诉（与计分申诉、成绩争议并列）',
+    'settings': '12-19 v4 对齐：加「未成年模式」一行',
+    'login': '12-19 v4 对齐：登录后先确认年龄（age-gate）',
+  };
+  Object.keys(V4).forEach((id) => {
+    const r = R[id] || (R[id] = { kind: 'redesign', note: '' });
+    if (r.kind !== 'new') r.kind = 'redesign';
+    r.status = 'pending'; r.date = '12-19';
+    r.note = (r.note ? r.note + '。' : '') + V4[id];
+  });
 })(window.Proto);
