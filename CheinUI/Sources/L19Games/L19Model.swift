@@ -41,7 +41,9 @@ struct L19Look: Equatable, Codable {
     }
 }
 
-struct L19Frame: Equatable {
+/// One in-lane step, pushed onto the navigation stack so the system back pops just that step (NATIVE-RULES R1).
+struct L19Frame: Hashable {
+    var id = UUID()
     var pageID: String
     var state: String
     var params: [String: String] = [:]
@@ -167,8 +169,9 @@ final class L19Session: ObservableObject {
     @Published var state: String
     /// Params for a page another lane owns (prototype `data-params`), passed to `CheinRoutedPage`.
     @Published var routeParams: [String: String] = [:]
-    @Published private(set) var stack: [L19Frame] = []
-    /// Set while the lane is a page another lane pushed: back at the lane's root pops that page, not the frame.
+    /// Steps pushed from this page; each is its own page (`L19Pushed`) with a session copied from this one.
+    @Published var pushes: [L19Frame] = []
+    /// Set while the page is pushed (by another lane or an earlier step): back pops that page, not the frame.
     var leave: (() -> Void)?
     @Published var covered: [L19Sheet] = []
     @Published var sheet: L19Sheet? {
@@ -233,8 +236,6 @@ final class L19Session: ObservableObject {
 
     var theme: L19Theme { L19Content.theme(themeIndex) }
     var city: L19XmasCity? { L19Content.city(xmasCityID) }
-    var canGoBack: Bool { !stack.isEmpty }
-
     var playable: [L19Chapter] { theme.playable }
     var chapter: L19Chapter {
         let list = playable
@@ -347,14 +348,10 @@ final class L19Session: ObservableObject {
 
     func go(_ id: String, state: String = "normal", params: [String: String] = [:], outcome: CheinCopy? = nil) {
         let target = CheinLink.to(id)
-        stack.append(L19Frame(pageID: pageID, state: self.state, params: routeParams))
-        routeParams = params
-        pageID = target
-        self.state = L19Session.known(target, state)
         shutSheets()
         dialog = nil
         seal = nil
-        gatePlaySession()
+        pushes.append(L19Frame(pageID: target, state: L19Session.known(target, state), params: params))
         if let outcome { report(outcome) }
     }
 
@@ -362,15 +359,44 @@ final class L19Session: ObservableObject {
         dialog = nil
         seal = nil
         shutSheets()
-        guard let last = stack.popLast() else {
-            if let leave { leave(); return }
-            if !CheinRoute.exitRoute(), !quietly { report(L19Copy.leftHere) }
-            return
-        }
-        pageID = last.pageID
-        state = last.state
-        routeParams = last.params
-        if !quietly { report(L19Copy.wentBack) }
+        if let leave { leave(); return }
+        if !CheinRoute.exitRoute(), !quietly { report(L19Copy.leftHere) }
+    }
+
+    /// Pops `frame` and every step pushed above it.
+    func pop(_ frame: L19Frame) {
+        guard let index = pushes.firstIndex(of: frame) else { return }
+        pushes.removeSubrange(index...)
+    }
+
+    /// The session of a step pushed from this page: the same theme, look, progress and settings, its own page.
+    func child(_ frame: L19Frame) -> L19Session {
+        let next = L19Session(pageID: frame.pageID, state: frame.state, cityID: xmasCityID, params: frame.params)
+        next.themeIndex = themeIndex
+        next.selectedTheme = selectedTheme
+        next.look = look
+        next.authorLook = authorLook
+        next.chapterIndex = chapterIndex
+        next.doneStops = doneStops
+        next.solved = solved
+        next.kitResults = kitResults
+        next.items = items
+        next.points = points
+        next.listenOn = listenOn
+        next.footprints = footprints
+        next.reminderOn = reminderOn
+        next.musicOn = musicOn
+        next.narration = narration
+        next.motionOn = motionOn
+        next.ambientOn = ambientOn
+        next.xmasCityID = xmasCityID
+        next.xmasRoute = xmasRoute
+        next.xmasStep = xmasStep
+        next.xmasGotByCity = xmasGotByCity
+        next.xmasResume = xmasResume
+        next.xmasLit = xmasLit
+        next.seat = seat
+        return next
     }
 
     func leaveGame() {

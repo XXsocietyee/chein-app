@@ -430,6 +430,45 @@ struct L19Mask: View {
     }
 }
 
+/// A running game or story (NATIVE-RULES §0 class C): the system Close at `.cancellationAction` asks before leaving
+/// (sheet kit A), and the back, with its swipe, is off until the run ends.
+struct L19RunClose: ViewModifier {
+    var running = true
+    var message: CheinCopy?
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    @State private var asking = false
+
+    func body(content: Content) -> some View {
+        content
+            .navigationBarBackButtonHidden(running)
+            .toolbar {
+                if running {
+                    ToolbarItem(placement: .cancellationAction) { close }
+                }
+            }
+            .alert(L19Copy.leaveRunTitle.text(lang), isPresented: $asking) {
+                Button(L19Copy.leaveRun.text(lang), role: .destructive) { model.leaveGame() }
+                Button(L19Copy.cancel.text(lang), role: .cancel) {}
+            } message: {
+                if let message { Text(message.text(lang)) }
+            }
+    }
+
+    @ViewBuilder private var close: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close) { ask() }
+        } else {
+            Button(L19Copy.close.text(lang)) { ask() }
+        }
+    }
+
+    private func ask() {
+        asking = true
+        model.pulse(.warning)
+    }
+}
+
 struct L19Handoff: View {
     let pageID: String
     @EnvironmentObject private var model: L19Session
@@ -463,12 +502,8 @@ struct L19HUD: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(spacing: CheinSpace.side) {
-                CheinBackButton {
-                    if confirmBack {
-                        model.ask(.leaveStory, title: L19Copy.leaveTitle, message: L19Copy.leaveMessage, confirm: L19Copy.backToThemes, cancel: L19Copy.stay)
-                    } else {
-                        model.back()
-                    }
+                if !confirmBack {
+                    CheinBackButton { model.back() }
                 }
                 L19Text(text: title, style: .footnote, weight: .semibold)
                     .layoutPriority(1)
@@ -525,6 +560,7 @@ struct L19HUD: View {
                 endPoint: .bottom
             )
         )
+        .modifier(L19RunClose(running: confirmBack, message: L19Copy.leaveMessage))
     }
 }
 

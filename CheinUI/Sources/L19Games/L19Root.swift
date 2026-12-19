@@ -13,11 +13,38 @@ public struct L19GamesRoot: View {
         ))
     }
 
+    init(session: @autoclosure @escaping () -> L19Session) {
+        _model = StateObject(wrappedValue: session())
+    }
+
     public var body: some View {
-        L19Stage()
-            .environmentObject(model)
-            .background { Color.clear.preference(key: CheinInnerNavigation.self, value: model.canGoBack) }
-            .cheinHaptic(model.haptic, trigger: model.hapticTick)
+        CheinLaneStack(path: $model.pushes) {
+            L19Stage()
+                .environmentObject(model)
+                .cheinHaptic(model.haptic, trigger: model.hapticTick)
+        } destination: { frame in
+            L19Pushed(frame: frame, parent: model)
+        }
+        .preference(key: CheinInnerNavigation.self, value: !model.pushes.isEmpty)
+    }
+}
+
+/// A step pushed from an L19 page: an L19 page gets its own session copied from the page that pushed it;
+/// another lane's page is that lane's own root, with its own back.
+private struct L19Pushed: View {
+    let frame: L19Frame
+    let parent: L19Session
+
+    var body: some View {
+        if L19Games.pages.contains(where: { $0.id == frame.pageID }) {
+            L19GamesRoot(session: parent.child(frame))
+        } else {
+            CheinRoutedPage(id: frame.pageID, state: frame.state, params: frame.params) {
+                L19GamesRoot(session: parent.child(frame))
+            }
+            .environment(\.cheinSystemBack, false)
+            .environment(\.cheinLocalBack, { parent.pop(frame) })
+        }
     }
 }
 
@@ -39,13 +66,9 @@ struct L19Stage: View {
     @State private var dragging = false
     @State private var dismissArmed = false
     @State private var expandArmed = false
-    @State private var edgeOrigin: CGFloat = 0
-    @State private var edgeTracking = false
     @State private var largeOverride: Bool?
     private var large: Bool { largeOverride ?? (model.sheet?.prefersLarge == true) }
     @State private var shown = false
-    @State private var edge: CGFloat = 0
-    @State private var pageHandlesBack = false
     @State private var settled = true
 
     var body: some View {
@@ -63,11 +86,9 @@ struct L19Stage: View {
                 }
             }
         } else {
-            // Pushed by another lane: its root keeps the system back (pops to the pushing lane) and drops the lane's
-            // own; an in-lane step keeps the lane's back, which steps the lane, so the bar's would be a second one.
+            // Pushed (by another lane or an earlier step): the system back pops this page, so the lane's own goes.
             stage
-                .environment(\.cheinSystemBack, isPresented && model.stack.isEmpty)
-                .navigationBarBackButtonHidden(isPresented && !model.stack.isEmpty)
+                .environment(\.cheinSystemBack, isPresented)
                 .onAppear { adoptLeave() }
                 .onChange(of: isPresented) { _, _ in adoptLeave() }
         }
@@ -79,21 +100,15 @@ struct L19Stage: View {
     }
 
     private var back: (@MainActor @Sendable () -> Void)? {
-        guard model.canGoBack else { return localBack }
-        return { [weak model] in
-            guard model?.canGoBack == true else { return }
-            model?.back(quietly: true)
-        }
+        guard isPresented else { return localBack }
+        return { [weak model] in model?.back(quietly: true) }
     }
 
     private var stage: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 page
-                    .offset(x: edge)
                     .scaleEffect(settled ? 1 : 0.92)
-                    .onPreferenceChange(CheinInnerNavigation.self) { pageHandlesBack = $0 }
-                    .simultaneousGesture(edgeSwipe(width: geo.size.width), including: pageHandlesBack ? .subviews : .all)
                     .allowsHitTesting(!pageCovered)
                     .accessibilityHidden(pageCovered)
                 if let behind = model.covered.last, model.sheet != nil {
@@ -309,52 +324,6 @@ struct L19Stage: View {
                     dismissArmed = false
                     expandArmed = false
                     withAnimation(sheetSpring(velocity)) { drag = 0 }
-                }
-            }
-    }
-
-    private func edgeSwipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                guard !model.stack.isEmpty, !pageCovered else { return }
-                guard value.startLocation.x <= CheinSpace.titleToContent else { return }
-                if edgeTracking == false {
-                    edgeTracking = true
-                    edgeOrigin = edge
-                }
-                let raw = edgeOrigin + value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    edge = L19Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-            }
-            .onEnded { value in
-                let wasTracking = edgeTracking
-                edgeTracking = false
-                let velocity = value.velocity.width
-                guard wasTracking, !model.stack.isEmpty, !pageCovered else {
-                    if edge != 0 {
-                        let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L19Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                        withAnimation(motion) { edge = 0 }
-                    }
-                    return
-                }
-                let traveled = edgeOrigin + value.translation.width
-                let projected = edgeOrigin + value.predictedEndTranslation.width
-                // Past half the width, or a flick whose projected end clears the screen.
-                let flick = projected > width && traveled > CheinSpace.titleToContent
-                let go = traveled > width * 0.5 || flick
-                if go {
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L19Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) { edge = width }
-                    model.back()
-                    var reset = Transaction()
-                    reset.disablesAnimations = true
-                    withTransaction(reset) { edge = 0 }
-                } else {
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L19Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { edge = 0 }
                 }
             }
     }
