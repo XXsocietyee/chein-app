@@ -3057,8 +3057,7 @@ public enum ClubTabAndAdminParityCatalog {
             surfaceKey: "club.apply_join",
             miniProgramRoute: "pages/club/apply/index",
             title: "加入/申请加入俱乐部",
-            backendEndpoints: ["api/club/join", "api/club/quit"],
-            nativeOnlyEndpoints: ["api/club/join-requests/apply"]
+            backendEndpoints: ["api/club/join", "api/club/quit"]
         ),
         ClubAdminSurfaceContractStatus(
             surfaceKey: "club.enroll",
