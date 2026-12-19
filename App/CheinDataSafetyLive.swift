@@ -122,13 +122,13 @@ final class CheinSafetyLive: CheinSafetyData {
         }
         if blacklistRouteAbsent { blacklist = nil; return nil }
         guard isSignedIn else { blacklist = nil; return .failed(message: "signed-out") }
-        guard flow.phase == .ready else { return .failed(message: nil) }
+        guard flow.phase == .ready else { return .failed(message: flow.issue ?? "blacklist.readFailure") }
         var pages = 1
         while flow.nextCursor != nil, pages < CheinServerBlocklist.maxPages, flow.issue == nil, flow.isCurrent {
             await flow.loadMore()
             pages += 1
         }
-        guard flow.phase == .ready else { return .failed(message: nil) }
+        guard flow.phase == .ready else { return .failed(message: flow.issue ?? "blacklist.readFailure") }
         let viewer = Int64(viewerID ?? 0)
         let members = CheinServerBlocklist.members(flow.items, viewer: viewer, names: storedNames())
         for member in members where !member.name.isEmpty { rememberName(member.name, for: member.id) }
