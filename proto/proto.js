@@ -63,6 +63,110 @@
   const ROOTS = { home: 'home', roam: 'roam', clubs: 'clubs', posts: 'post-feed', publish: 'template', me: 'me', channel: 'channel' };
   P.roots = ROOTS;
 
+  /* ---------------- page hierarchy (owner 12-19 round 4, lane N) ----------------
+     The one parent table. Every page that is not a tab root names the page that presents it in the app; a page's
+     chain is root → … → parent → page. Deep links (#/<id>), the review panel, whats-new and #/flow-map build this real
+     stack, so Back always lands on the actual parent and only a tab root has no Back. In-app pushes keep the stack the
+     person really walked (a profile opened from a post goes back to that post). '' = review-only page (not in the app),
+     opened over 首页. Pages with present:'sheet' | 'cover' open as a pop-up over their parent instead of a page. */
+  P.parents = {
+    // 首页
+    'home-feed': 'home', 'activity-list': 'home', 'activity-detail': 'home', 'topic-list': 'home', 'topic-detail': 'home',
+    'merchant-intro': 'home', 'club-apply': 'home', 'city-picker': 'home', search: 'home', 'xmas-intro': 'home',
+    'official-detail': 'activity-list', 'official-inbox': 'activity-list', 'official-mine': 'activity-list', 'official-organizer': 'official-mine',
+    'participation-detail': 'activity-detail', 'character': 'participation-detail', 'orient-score': 'participation-detail', 'participant-pick': 'checkout',
+    'topic-tickets': 'topic-detail', 'topic-merchant-info': 'topic-detail', 'topic-merchant-apply': 'topic-merchant-info', 'checkout': 'topic-detail',
+    'checkout-success': 'checkout', 'participation-list': 'checkout', 'coupon-wallet': 'checkout', 'coupon-detail': 'coupon-wallet',
+    'pickup-teams': 'topic-detail', 'meetup-checkin': 'topic-detail', 'roam-map': 'topic-detail',
+    'search-results': 'search', 'search-map': 'search', 'square': 'search-results',
+    'xmas-hunt': 'xmas-intro', 'journey-landing': 'xmas-intro', 'journey-promo': 'xmas-intro', 'journey-xmas': 'xmas-intro', 'journey-xmas-city': 'journey-xmas',
+    'journey-seats': 'journey-landing',
+    // 漫游
+    'passport-sets': 'roam', 'stamp-set': 'passport-sets', 'set-reward': 'stamp-set', 'stamp-earn': 'stamp-set',
+    'p3-stamp-album': 'roam', 'p3-stamp-camera': 'p3-stamp-album', 'roam-history': 'roam', 'roam-record': 'roam-history',
+    'tools-monthly-recap': 'roam-history', 'tools-anniversary': 'roam-history', 'tools-export': 'roam-history',
+    'game-recap': 'tools-monthly-recap', 'crew-diary': 'tools-monthly-recap', 'roam-nearby': 'roam', 'city-stamp': 'roam', 'tools-goals': 'roam',
+    'official-routes': 'roam', 'official-route': 'official-routes', 'poi-detail': 'roam-map', 'poi-challenge': 'poi-detail', 'citynode-code': 'roam-map',
+    'play-hub': 'roam', 'roam-start': 'play-hub', 'roam-session': 'roam-start', 'p3-badge-wall': 'roam-session', 'p3-badge-3d': 'p3-badge-wall',
+    'play-recap': 'play-hub', 'theme-picker': 'play-hub', 'theme-editor': 'theme-picker', 'city-fog': 'theme-picker', monopoly: 'theme-picker',
+    orienteering: 'theme-picker', 'orient-world': 'orienteering', 'free-explore': 'theme-picker', 'fe-play': 'free-explore', 'play-circle': 'free-explore',
+    'play-kit': 'theme-picker', 'playkit-holder': 'play-kit', 'play-session': 'theme-picker',
+    'play-nav': 'play-session', 'play-arrive': 'play-session', 'play-scan': 'play-session', 'play-proof': 'play-session', 'play-lead': 'play-session',
+    'play-sensor': 'play-session', 'journey-report': 'play-session', 'journey-settle': 'journey-report',
+    // 俱乐部
+    'club-detail': 'clubs', 'club-mine': 'clubs', 'club-create': 'clubs', notifications: 'clubs', 'notify-settings': 'notifications',
+    'club-members': 'club-detail', 'club-roles': 'club-members', 'club-group-code': 'club-detail', 'club-badges': 'club-detail',
+    'club-workbench': 'club-detail', 'club-customers': 'club-detail', 'club-customer-detail': 'club-customers', 'club-settlement': 'club-detail',
+    'club-payout': 'club-settlement', 'club-event-ops': 'club-detail', 'club-topic-detail': 'club-detail', 'club-checkin': 'club-topic-detail',
+    'club-topic-story': 'club-topic-detail', 'club-event': 'club-detail', 'club-calendar': 'club-detail', 'publish-activity': 'club-detail', report: 'club-detail',
+    'club-director': 'club-workbench', 'club-live-board': 'club-director', 'club-edit': 'club-workbench', 'club-notify': 'club-workbench',
+    'club-transfer': 'club-workbench', 'club-ai-plan': 'club-workbench', 'club-governance': 'club-workbench', 'club-join-requests': 'club-workbench',
+    'club-enroll': 'club-workbench', 'play-merchant': 'club-director',
+    // owner example: 俱乐部 → 俱乐部详情 → 队伍 → 队伍详情
+    'my-teams': 'club-detail', 'team-detail': 'my-teams', 'team-join': 'my-teams', 'team-create': 'my-teams', 'team-invites': 'my-teams',
+    // 帖文
+    'post-detail': 'post-feed', 'post-compose': 'post-feed', 'friend-profile': 'post-feed', 'publish-topic': 'post-feed',
+    'template-editor': 'publish-topic', 'publish-map': 'publish-topic', 'station-reveal': 'template-editor',
+    // 发布 (模板)
+    'template-detail': 'template', 'template-shelf': 'template-detail', 'topic-preview': 'template-shelf', 'topic-template-detail': 'topic-preview',
+    'my-templates': 'template', 'game-import': 'my-templates', 'publish-template': 'my-templates', publishkit: 'template',
+    'sc-merchant-home': 'template', 'sc-make': 'sc-merchant-home',
+    // 频道
+    'channel-chat': 'channel', 'dc-events': 'channel', 'dc-event': 'dc-events', 'dc-calendar': 'dc-events', 'dc-event-create': 'dc-events',
+    'dc-channel-create': 'channel', 'dc-category-create': 'dc-channel-create', 'dc-server-create': 'channel', 'dc-join': 'dc-server-create',
+    'dc-search': 'channel', 'im-new': 'channel', 'channel-create': 'im-new', 'scan-entry': 'im-new', 'ar-reveal': 'scan-entry',
+    'im-list': 'channel', 'im-chat': 'channel', 'channel-info': 'channel-chat', 'dc-channel-settings': 'channel-chat', 'dc-roles': 'dc-channel-settings',
+    'dc-role-edit': 'dc-roles', 'dc-server-profile': 'channel-chat', 'dc-notify': 'channel-chat',
+    // 我的
+    'profile-edit': 'me', crop: 'profile-edit', 'follow-list': 'me', 'ticket-wallet': 'me', 'ticket-detail': 'ticket-wallet',
+    'order-list': 'me', 'order-detail': 'order-list', refund: 'order-detail', 'my-projects': 'me', 'project-detail': 'my-projects',
+    'project-edit': 'project-detail', 'topic-pricing': 'project-detail', 'topic-pricing-partner': 'topic-pricing', earnings: 'project-detail',
+    'income-detail': 'project-detail', 'earnings-analysis': 'earnings', 'withdraw-history': 'earnings', 'withdraw-apply': 'earnings',
+    'published-coupons': 'project-detail', 'video-bounty': 'me', 'points-history': 'me', leaderboard: 'me', 'user-profile': 'leaderboard',
+    'collection-book': 'me', 'sc-collection': 'collection-book', 'sc-item': 'sc-collection', 'sc-find': 'sc-item', 'p3-object-cards': 'collection-book',
+    'impact-month': 'me', 'impact-memory': 'impact-month', 'roam-passport': 'me', badges: 'me', 'badge-3d': 'badges', growth: 'me', login: 'me',
+    settings: 'me', about: 'settings', marketing: 'settings', privacy: 'settings', legal: 'settings', deregister: 'settings', 'report-list': 'settings',
+    'report-detail': 'report-list', complaint: 'settings', appeal: 'settings', invite: 'settings', 'minor-mode': 'settings', 'age-gate': 'minor-mode',
+    'guardian-auth': 'minor-mode', 'invoice-list': 'settings', 'invoice-detail': 'invoice-list', 'invoice-apply': 'invoice-list',
+    'invoice-titles': 'invoice-list', 'invoice-title-edit': 'invoice-titles', 'my-likes': 'settings', 'widgets-gallery': 'settings',
+    'address-list': 'settings', 'address-edit': 'address-list', 'social-privacy': 'privacy', 'privacy-nearby': 'privacy', 'blocked-users': 'privacy',
+    'safety-share': 'privacy-nearby', 'info-guide': 'settings', 'info-detail': 'info-guide',
+    'onb-hero': 'settings', 'onb-location': 'onb-hero', 'onb-stamp': 'onb-location', 'onb-account': 'onb-stamp',
+    // retired 通行证 pages, kept for reference
+    market: 'me', 'market-pass': 'market', 'market-pass-order': 'market', 'market-membership': 'market', 'market-library': 'market',
+    'market-gift': 'market', 'pass-reveal': 'market-membership',
+    // review-only pages (not part of the app)
+    'whats-new-1218': '', 'popup-rules': '', 'design-direction': '', 'flow-map': '',
+  };
+  /* Redirect stubs: ids kept for old links whose content lives on another page (the mini-program had no such
+     screen). Opening one opens the target in place — no blank page in the stack, and Back never lands on a stub. */
+  P.aliases = { 'ticket-detail': 'ticket-wallet', publishkit: 'template' };
+  /* How the person gets there, where it is not simply "a row on the parent" (flow map labels). */
+  P.entryLabels = {
+    notifications: ['俱乐部 · 右上角铃铛', 'Clubs · bell'], settings: ['我的 · 右上角齿轮', 'Me · gear'], 'city-picker': ['首页 · 城市按钮', 'Home · city button'],
+    search: ['首页 · 搜索栏', 'Home · search bar'], login: ['任意页 · 未登录时', 'Any page · when signed out'], 'play-hub': ['漫游 · 继续游戏条', 'Roam · resume bar'],
+    report: ['⋯ 菜单 · 举报', '⋯ menu · Report'], 'friend-profile': ['点头像', 'Tap an avatar'], 'post-compose': ['帖文 · ＋', 'Posts · +'],
+    'poi-detail': ['地图点位', 'Map pin'], 'my-teams': ['俱乐部详情 · 队伍', 'Club detail · Teams'], 'team-detail': ['我的队伍 · 队伍行', 'My teams · team row'],
+    'club-workbench': ['俱乐部详情 ⋯ · 管理', 'Club detail ⋯ · Manage'], 'club-director': ['俱乐部管理 · 导演台', 'Manage · Director'],
+    'scan-entry': ['新消息 · 扫一扫', 'New message · Scan'], 'im-chat': ['消息 · 会话行 / 通知', 'Messages · thread / notification'],
+    'dc-notify': ['频道 ⋯ · 通知', 'Channel ⋯ · Notifications'], 'channel-info': ['频道 · 标题', 'Channel · title'],
+    'onb-hero': ['首次打开 / 设置 · 重看引导', 'First launch / Settings · replay'], 'checkout-success': ['支付完成后', 'After payment'],
+  };
+  P.parentOf = (id) => (Object.prototype.hasOwnProperty.call(P.parents, id) ? P.parents[id] : (P.pages[id] && P.pages[id].parent) || null);
+  P.isRoot = (id) => Object.values(ROOTS).includes(id);
+  /* root → … → id. A page missing from the table (or review-only) hangs under 首页. Cycles are cut. */
+  P.chainOf = (id) => {
+    const chain = [id]; let cur = id; const seen = new Set([id]);
+    while (!P.isRoot(cur)) {
+      const p = P.parentOf(cur);
+      if (!p || seen.has(p) || !(P.pages[p] || P.isRoot(p))) { chain.unshift('home'); break; }
+      chain.unshift(p); seen.add(p); cur = p;
+    }
+    return chain;
+  };
+  P.tabOf = (id) => { const r = P.chainOf(id)[0]; return Object.keys(ROOTS).find((k) => ROOTS[k] === r) || 'home'; };
+  P.presentKind = (id) => { const d = P.pages[id]; if (!d) return 'push'; if (d.present) return d.present; if (P.isRoot(id)) return 'tab'; const n = typeof d.nav === 'function' ? null : d.nav; return n === false ? 'full' : 'push'; };
+
   /* ---------------- helpers for page modules ---------------- */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   P.esc = esc;
@@ -295,8 +399,28 @@
   }
 
   /* ---------------- navigation ---------------- */
-  function hashFor(entry) { return '#/' + entry.id + (entry.state && entry.state !== 'normal' ? '?state=' + entry.state : ''); }
-  function syncHash() { const top = stack[stack.length - 1]; if (top) history.replaceState(null, '', hashFor(top)); refreshPanel(); }
+  /* #/<id>?state=…&sheet=…&via=a,b — via is written only when the stack the person walked differs from the canonical
+     chain (P.parents), so a copied link reopens exactly what they saw. */
+  function hashFor(entry, sheet) {
+    const q = [];
+    if (entry.state && entry.state !== 'normal') q.push('state=' + entry.state);
+    if (sheet) q.push('sheet=' + sheet);
+    const walked = stack.slice(0, -1).map((e) => e.id); const canon = P.chainOf(entry.id).slice(0, -1);
+    if (stack[stack.length - 1] === entry && walked.length && walked.join(',') !== canon.join(',')) q.push('via=' + walked.join(','));
+    return '#/' + entry.id + (q.length ? '?' + q.join('&') : '');
+  }
+  function syncHash() {
+    const top = stack[stack.length - 1]; if (!top) return;
+    const sn = sheetEl.classList.contains('on') ? sheetEl.dataset.sheetName || '' : '';
+    history.replaceState(null, '', /^__page:/.test(sn) ? '#/' + sn.slice(7) : hashFor(top, sn && !/^__/.test(sn) ? sn : ''));
+    refreshPanel();
+  }
+  function parseHash(h) {
+    const m = String(h || '').match(/^#\/([\w-]+)(?:\?(.*))?$/); if (!m) return null;
+    const q = {}; (m[2] || '').split('&').forEach((kv) => { const [k, v] = kv.split('='); if (k) q[k] = decodeURIComponent(v || ''); });
+    return { id: m[1], state: q.state || 'normal', sheet: q.sheet || '', via: q.via ? q.via.split(',').filter(Boolean) : null, cover: 'cover' in q };
+  }
+  P.parseHash = parseHash;
   function updateTabbar() {
     tabbar.classList.remove('mini', 'gone');
     dockPlus.classList.remove('on');
@@ -336,11 +460,21 @@
     const pr = phone.getBoundingClientRect(); const r = el.getBoundingClientRect(); const z = pr.width / phone.offsetWidth || 1;
     return { t: (r.top - pr.top) / z, l: (r.left - pr.left) / z, b: (pr.bottom - r.bottom) / z, r: (pr.right - r.right) / z, w: r.width / z, h: r.height / z };
   }
-  function push(id, params, state) {
+  function push(id, params, state, opts) {
+    if (P.aliases[id]) { const al = P.aliases[id]; if (stack.some((e) => e.id === al)) { if (stack[stack.length - 1].id !== al) popTo(al); return; } id = al; state = 'normal'; }
     if (!P.pages[id]) { toast('页面未完成：' + id); return; }
+    if (P.isRoot(id)) { switchTab(Object.keys(ROOTS).find((k) => ROOTS[k] === id), { state, params }); return; }
+    // a page declared as a pop-up opens over whatever presents it (HIG: the parent stays visible behind)
+    const pk = P.pages[id].present;
+    if (pk === 'sheet' || pk === 'cover') { lastOrigin = null; openSheet('__page:' + id, false, pk === 'cover', false, { params: params || {}, state: state || 'normal' }); return; }
     const entry = { id, params: params || {}, state: state || 'normal' };
     const el = render(entry, false); if (!el) return;
     const prev = stack[stack.length - 1];
+    if (opts && opts.instant) { // building a deep-linked stack: no motion, the page below simply sits under
+      lastOrigin = null; stackEl.appendChild(el); entry.el = el; if (prev) prev.el.classList.add('under'); stack.push(entry);
+      if (!opts.quiet) { updateTabbar(); syncHash(); }
+      return;
+    }
     const origin = lastOrigin && lastOrigin.isConnected && lastOrigin.closest('.pcard,.card,.lrow,.th-post,.ticket,.club-card,[data-zoom]') ? lastOrigin.closest('.pcard,.card,.lrow,.th-post,.ticket,.club-card,[data-zoom]') : null;
     lastOrigin = null;
     stackEl.appendChild(el); entry.el = el;
@@ -403,7 +537,48 @@
     prev.classList.add('out'); setTimeout(() => prev.remove(), 300);
     syncHash();
   }
-  P.nav = { push, pop, switchTab, setState };
+  /* Open a page with its real stack: tab root → … → parent (instant) → page (animated push, or the pop-up over its
+     parent). via overrides the canonical chain with the stack the person actually walked. */
+  function open(id, o) {
+    o = o || {};
+    if (P.aliases[id]) { id = P.aliases[id]; o = Object.assign({}, o, { state: 'normal' }); }
+    if (!P.pages[id]) { toast('页面未完成：' + id); return; }
+    closeOverlays();
+    let chain = o.via && o.via.length ? o.via.filter((x) => P.pages[x]).concat([id]) : P.chainOf(id);
+    if (!P.isRoot(chain[0])) chain = P.chainOf(chain[0]).slice(0, -1).concat(chain);
+    const root = chain[0]; const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === root) || 'home';
+    const target = chain[chain.length - 1];
+    const sheetOver = o.sheet || '';
+    if (chain.length === 1) { switchTab(tab, { state: o.state }); if (sheetOver) setTimeout(() => openSheet(sheetOver, false, !!o.cover), 360); return; }
+    switchTab(tab);
+    const mids = chain.slice(1, -1);
+    mids.forEach((x) => push(x, {}, 'normal', { instant: true, quiet: true }));
+    const pk = P.pages[target].present;
+    if (o.animate === false || (pk !== 'sheet' && pk !== 'cover' && !o.animate)) push(target, o.params || {}, o.state || 'normal', { instant: true });
+    else push(target, o.params || {}, o.state || 'normal');
+    updateTabbar(); syncHash();
+    if (sheetOver) setTimeout(() => openSheet(sheetOver, false, !!o.cover), 360);
+  }
+  /* Pop back to an entry already on the stack (used when a link targets a page the person came from). */
+  function popTo(id) { const i = stack.map((e) => e.id).lastIndexOf(id); if (i < 0) return false; while (stack.length - 1 > i + 1) { const t = stack.pop(); t.el.remove(); } if (stack.length - 1 > i) pop(); return true; }
+  P.nav = { push, pop, switchTab, setState, open, popTo, stack: () => stack.map((e) => ({ id: e.id, state: e.state, params: e.params })), tab: () => currentTab };
+
+  /* Notification banner (iOS push style): slides down under the island; tapping runs its action over the page the
+     person is on (e.g. a team invitation sheet), swipe up or wait 5 s to dismiss.
+     P.notify({ title, body, icon|img, app, on: { sheet: 'teamInviteCard' } }) */
+  const banner = document.createElement('div'); banner.className = 'nf-banner'; banner.setAttribute('role', 'status'); phone.appendChild(banner);
+  { const st = document.createElement('style'); st.textContent = '.nf-banner{position:absolute;left:10px;right:10px;top:54px;z-index:80;display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:22px;background:rgba(40,40,44,.72);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);transform:translateY(-140%);opacity:0;transition:transform .5s cubic-bezier(.2,1.2,.3,1),opacity .3s;cursor:pointer}.nf-banner.on{transform:none;opacity:1}.nf-banner .nf-ic{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;background:#C8102E;overflow:hidden}.nf-banner .nf-ic img{width:100%;height:100%;object-fit:cover}.nf-banner .nf-tx{flex:1;min-width:0}.nf-banner .nf-tx small{display:flex;justify-content:space-between;font-size:12px;opacity:.6}.nf-banner .nf-tx b{display:block;font-size:15px;line-height:1.3}.nf-banner .nf-tx span{display:block;font-size:14px;line-height:1.3;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.reduce-motion .nf-banner{transition:opacity .2s}'; document.head.appendChild(st); }
+  let nfT; let nfOn = null; let nfY = null;
+  P.notify = (cfg) => {
+    nfOn = cfg.on || null;
+    const ic = cfg.img ? `<img src="${esc(cfg.img)}" alt="">` : P.icon(cfg.icon || 'logo', 22);
+    banner.innerHTML = `<span class="nf-ic">${ic}</span><span class="nf-tx"><small><em style="font-style:normal">${esc(cfg.app || '城瘾')}</em><em style="font-style:normal">${esc(cfg.when || '现在')}</em></small><b>${esc(cfg.title || '')}</b>${cfg.body ? `<span>${esc(cfg.body)}</span>` : ''}</span>`;
+    banner.classList.remove('on'); void banner.offsetWidth; banner.classList.add('on'); P.haptic && P.haptic('light');
+    clearTimeout(nfT); nfT = setTimeout(() => banner.classList.remove('on'), cfg.stay || 5000);
+  };
+  banner.addEventListener('pointerdown', (e) => { nfY = e.clientY; });
+  banner.addEventListener('pointerup', (e) => { if (nfY != null && nfY - e.clientY > 20) { banner.classList.remove('on'); nfY = null; } });
+  banner.addEventListener('click', (e) => { e.stopPropagation(); banner.classList.remove('on'); clearTimeout(nfT); if (nfOn) run(Object.assign({}, nfOn), null); });
 
   /* ---- Physics (design standards P0 #1): one spring integrator for everything that settles.
      response = seconds for one period, damping = 1 critically damped (<1 bounces), v0 in units/second.
@@ -558,6 +733,7 @@
   function closeOverlays() {
     sheetStack.splice(0).forEach((g) => g.remove());
     scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'tall', 'collapsed', 'cover', 'large', 'pop', 'pick', 'verify', 'has-dock'); delete sheetEl.dataset.dirty; sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+    if (stack.length) syncHash();
   }
   // Unsaved input: swiping or × first asks (HIG sheets: "confirm before discarding changes")
   function confirmDiscard() {
@@ -688,11 +864,14 @@
     group.forEach((g) => dock.appendChild(g));
     sheetEl.appendChild(dock);
   }
-  function openSheet(name, full, cover, pop) {
+  function openSheet(name, full, cover, pop, own) {
     const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
-    const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]) || SYS_SHEETS[name];
+    // a page declared present:'sheet' renders its own body (its own params / state) as the pop-up over the current page
+    const pg = /^__page:/.test(name) ? P.pages[name.slice(7)] : null;
+    const fn = pg ? (c) => { const r = pg.render(c); const n = typeof pg.nav === 'function' ? pg.nav(c) : pg.nav; return Object.assign({ title: (n && n.title) || pg.title }, pg.sheetOpts || {}, { html: typeof r === 'string' ? r : (r && r.html) || '' }); }
+      : (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]) || SYS_SHEETS[name];
     if (!fn) { toast('未定义的弹层：' + name); return; }
-    const res = fn(ctxFor(top));
+    const res = fn(pg ? Object.assign(ctxFor(top || { params: {} }), { params: (own && own.params) || {}, state: (own && own.state) || 'normal' }) : ctxFor(top));
     // 12-19 audit: a "sheet" that is really a destructive / irreversible confirm opens as the A centred alert
     if (res && res.alert) { openDialog(Object.assign({ danger: true, alert: true }, res.alert)); return; }
     const html = typeof res === 'string' ? res : res.html;
@@ -752,7 +931,8 @@
     pinSheetDock(sheetEl);
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
-    scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
+    scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => { sheetEl.classList.add('on'); syncHash(); }));
+    if (pg && pg.bind) { try { pg.bind(sheetEl, ctxFor({ params: (own && own.params) || {}, state: (own && own.state) || 'normal' })); } catch (e) { console.error(e); } }
   }
   // create-theme colour sheet behaviour
   function bindCreateTheme(root) {
@@ -887,6 +1067,8 @@
     const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy],[data-discard],[data-draft]');
     if (!t || t.classList.contains('ti')) return;
     e.preventDefault();
+    if (t.dataset.push && !t.closest('.sheet,.asheet,.dialog')) { const scr = t.closest('.screen'); const src = scr && scr.dataset.page;
+      if (src && P.parentOf(src) === '' && P.pages[t.dataset.push]) { open(t.dataset.push, { state: t.dataset.pstate || 'normal', params: parse(t.dataset.params) || {}, sheet: t.dataset.psheet || '', animate: true }); return; } }
     if (t.dataset.push) { P.setOrigin(t); t.classList.add('tap-hl'); setTimeout(() => t.classList.remove('tap-hl'), 260); setTimeout(() => run(t.dataset, t), 90); return; }
     run(t.dataset, t);
   });
@@ -1080,7 +1262,8 @@
     panelTitle.textContent = (def.title || def.id) + (def.area ? ' · ' + def.area : '');
     { const r = (P.review || {})[def.id]; let b = document.getElementById('pp-review'); if (!b) { b = document.createElement('div'); b.id = 'pp-review'; panelTitle.parentNode.appendChild(b); }
       b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; const bt = r && r.bet && (P.reviewBets || {})[r.bet]; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'}${bt ? ' · ' + bt.zh : ''} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${typeof r.why === 'string' ? r.why + (r.ext ? '（对应：' + r.ext + '；入口：' + r.entry + '）' : '') + ' ｜ ' : ''}${r.note}` : ''; }
-    panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id;
+    panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id + '\n' + stack.map((e) => (P.pages[e.id] && P.pages[e.id].title) || e.id).join(' › ') + (P.parentOf(def.id) === '' ? '  (审阅页)' : '');
+    panelRoute.style.whiteSpace = 'pre-line';
     { const r = (P.review || {})[def.id]; const bt = r && (P.reviewBets || {})[r.bet]; let bn = document.getElementById('rv-banner');
       if (!bn) { bn = document.createElement('div'); bn.id = 'rv-banner'; bn.setAttribute('aria-hidden', 'true'); phone.appendChild(bn); }
       const on = REVIEW_MODE && r && r.kind === 'new' && r.status === 'pending' && bt;
@@ -1121,8 +1304,7 @@
   panelStates.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) setState(b.dataset.st); });
   panelList.addEventListener('click', (e) => {
     const b = e.target.closest('[data-open]'); if (!b) return;
-    const id = b.dataset.open; const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === id);
-    if (tab) switchTab(tab); else { if (stack.length > 1) { stack.slice(1).forEach((s) => s.el.remove()); stack = stack.slice(0, 1); stack[0].el.classList.remove('under'); } push(id); }
+    open(b.dataset.open, { animate: true });
   });
   panelFilter.addEventListener('input', renderList);
   document.getElementById('pp-count').textContent = '';
@@ -1163,15 +1345,15 @@
     const tour = location.search.match(/[?&]tour=([^&]+)/);
     if (tour) { const list = decodeURIComponent(tour[1]).split(','); let k = 0;
       const step = () => { const [idst0, sc2] = list[k].split('@'); const [idst, pq] = idst0.split('~'); const [id, st] = idst.split(':'); const prm = pq ? Object.fromEntries([pq.split('=').map((v, j) => (j ? (isNaN(+v) ? v : +v) : v))]) : {}; closeOverlays();
-        const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === id); if (tab) switchTab(tab, { state: st }); else { switchTab('home'); push(id, prm, st || 'normal'); }
+        open(id, { state: st || 'normal', params: prm });
         if (sc2) setTimeout(() => { stack[stack.length - 1].el.scrollTop = +sc2; }, 700); k++; if (k < list.length) setTimeout(step, 4500); };
       setTimeout(step, 800); }
-    window.addEventListener('hashchange', () => { const m2 = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/); if (!m2 || !P.pages[m2[1]]) return; const t2 = stack[stack.length - 1]; const st2 = m2[2] || 'normal'; if (t2 && t2.id === m2[1]) { if (m2[2] && t2.state !== st2) setState(st2); return; } const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === m2[1]); if (tab) switchTab(tab, { state: m2[2] }); else push(m2[1], {}, st2); });
+    window.addEventListener('hashchange', () => { const h = parseHash(location.hash); if (!h || !P.pages[h.id]) return; const t2 = stack[stack.length - 1];
+      if (t2 && t2.id === h.id && !h.via) { if (t2.state !== h.state) setState(h.state); if (h.sheet && !sheetEl.classList.contains('on')) openSheet(h.sheet, false, h.cover); return; }
+      open(h.id, { state: h.state, via: h.via, sheet: h.sheet, cover: h.cover, animate: true }); });
     const sc = location.search.match(/[?&]scroll=(\d+)/); if (sc) setTimeout(() => { const t = stack[stack.length - 1]; if (t) t.el.scrollTop = +sc[1]; }, 600);
     document.getElementById('pp-count').textContent = `${P.order.length} 个页面 · ${P.order.reduce((n, id) => n + P.pages[id].states.length, 0)} 个状态`;
-    const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
-    const id = m && P.pages[m[1]] ? m[1] : 'home';
-    const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === id);
-    if (tab) switchTab(tab, { state: m && m[2] }); else { switchTab('home'); push(id, {}, (m && m[2]) || 'normal'); }
+    const h = parseHash(location.hash);
+    if (h && P.pages[h.id]) open(h.id, { state: h.state, via: h.via, sheet: h.sheet, cover: h.cover }); else switchTab('home');
   };
 })();
