@@ -21,6 +21,10 @@ QUESTIFY_MARKET = CN
 INFOPLIST_KEY_QuestifyMarket = $(QUESTIFY_MARKET)
 QUESTIFY_API_BASE_URL =
 INFOPLIST_KEY_QuestifyAPIBaseURL = $(QUESTIFY_API_BASE_URL)
+// Topic self-play 报名信息共享 notice (Info.plist `QuestifySignupNoticeURL`): an https URL, or a path the API base
+// resolves. Debug and tests point at the deployment's agreement read; Release.xcconfig empties it (self-play hidden)
+// until the owner supplies the official notice URL.
+QUESTIFY_SIGNUP_NOTICE_URL = api/agreement/get?type=activity_host_data_sharing
 
 // Informational build identity only; it cannot issue a runtime capability.
 QUESTIFY_DEPLOYMENT_ENVIRONMENT = unconfigured

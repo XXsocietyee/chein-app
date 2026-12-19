@@ -240,9 +240,6 @@ struct L19PlaySession: View {
             L19Photo(name: L19Media.map).ignoresSafeArea()
             VStack(spacing: CheinSpace.side) {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
-                    CheinBackButton {
-                        model.ask(.leaveStory, title: L19Copy.leaveTitle, message: L19Copy.leaveMessage, confirm: L19Copy.backToThemes, cancel: L19Copy.stay)
-                    }
                     L19Text(text: "\(theme.name.text(lang)) · \(L19ChapterWords.title(model.chapterIndex, lang: lang))", style: .footnote, weight: .semibold)
                         .layoutPriority(1)
                     Text(L19Copy.aboutFive.text(lang))
@@ -287,6 +284,7 @@ struct L19PlaySession: View {
                 .padding(CheinSpace.side)
             }
         }
+        .modifier(L19RunClose(message: L19Copy.leaveMessage))
     }
 
     private var hold: some View {

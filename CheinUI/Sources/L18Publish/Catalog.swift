@@ -82,9 +82,7 @@ public struct L18PublishScreen: View {
     public var body: some View {
         // Preserve an explicit L18 push. A NavigationStack destination must pop before the frame.
         page.environment(\.l18PopAction, popAction ?? (isPresented ? L18PopAction(run: { dismiss() }) : nil))
-            #if os(iOS)
-            .navigationBarBackButtonHidden(true)
-            #endif
+            .cheinHidesSystemBack()
     }
 
     @ViewBuilder private var page: some View {

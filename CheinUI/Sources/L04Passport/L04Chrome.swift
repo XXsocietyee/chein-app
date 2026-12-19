@@ -521,7 +521,7 @@ struct L04Router: View {
             default: CheinRoutedPage(id: pageID, params: params) { PassportPage(state: "error") }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .cheinHidesSystemBar()
     }
 }
 

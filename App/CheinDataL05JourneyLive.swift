@@ -63,10 +63,7 @@ import L05Journey
 
     func l05Xmas() async -> CheinLoad<L05JourneyXmasLive> {
         guard let session else { return .failed(message: "unavailable") }
-        // Live once the first route's topic reads (the routes are published together), as PlayerChristmasRoutes did.
-        guard let first = XmasHuntCatalogSource.topicIDs.min() else { return .failed(message: "unavailable") }
-        let available = (try? await session.topicReader.topicDetail(id: first)) != nil
-        guard available else { return .failed(message: "unavailable") }
+        // MP xmas/index.js: the city list is the catalogue alone ("不发请求"); a route's topic is read when it opens.
         guard let catalog = await XmasHuntCatalogSource.load() else { return .failed(message: "unavailable") }
         let account = session.account.map { String($0.id) } ?? ""
         let cards = XmasCardStore(account: account).all()

@@ -43,6 +43,8 @@ struct L08DtPushedPage: View {
     @State private var snapArmed = false
     @State private var snapTick = 0
     @State private var popToken = 0
+    /// Pushed onto a real stack: the system edge swipe pops this page, so the drag below must not pop it again.
+    @Environment(\.isPresented) private var systemPops
 
     var body: some View {
         page
@@ -58,7 +60,7 @@ struct L08DtPushedPage: View {
             }
         }
         .onPreferenceChange(CheinInnerNavigation.self) { childHandlesBack = $0 }
-        .simultaneousGesture(edge, including: childHandlesBack ? .subviews : .all)
+        .simultaneousGesture(edge, including: childHandlesBack || systemPops ? .subviews : .all)
         .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
     }
