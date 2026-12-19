@@ -41,25 +41,25 @@
     const head = `<tr><th scope="col"><span class="sr">${L('成员', 'Member')}</span></th>${tasks.map((t, i) => `<th scope="col" title="${esc(t)}" aria-label="${esc(L(`第 ${i + 1} 个节点 ${t}`, `Node ${i + 1} ${t}`))}"><i>${i + 1}</i></th>`).join('')}</tr>`;
     const rows = mem.map((m, mi) => `<tr class="${m.active === false ? 'off' : ''}${o.hl === mi ? ' hl' : ''}"><th scope="row"><b>${esc(m.name)}</b>${tag(m)}${m.active === false ? `<small class="tmx-tag off">${L('不在岗', 'Away')}</small>` : ''}</th>${tasks.map((t, ti) => { const on = (m.done || []).indexOf(ti) >= 0; return `<td><i class="tmx-dot${on ? ' on' : ''}${o.fresh && o.fresh[0] === mi && o.fresh[1] === ti ? ' fresh' : ''}" role="img" aria-label="${esc(m.name + ' · ' + t + ' · ' + (on ? L('已完成', 'Done') : L('未完成', 'Not done')))}"></i></td>`; }).join('')}</tr>`).join('');
     const foot = `<tr class="ft"><th scope="row">${L('全队', 'Team')}</th>${tasks.map((_, ti) => `<td class="${teamDone[ti] ? 'ok' : ''}">${teamDone[ti] ? L('完成', 'Done') : `${cnt[ti]}/${req}`}</td>`).join('')}</tr>`;
-    return `<div class="tmx"><div class="tmx-sum"><b>${L(`全队已完成 ${doneN} / ${tasks.length} 个节点`, `Team finished ${doneN} / ${tasks.length} nodes`)}</b><span class="tmx-rule">${L(`当前在岗 ${active.length} 人，每项需 ${req} 人完成`, `${active.length} on duty now · each node needs ${req} to finish`)}</span></div>
+    return `<div class="tmx"><div class="tmx-sum"><b>${L(`全队已完成 ${doneN} / ${tasks.length} 个节点`, `Team finished ${doneN} / ${tasks.length} nodes`)}</b><span class="tmx-rule">${L(`在岗 ${active.length} 人 · 每站需 ${req} 人`, `${active.length} on duty · ${req} per stop`)}</span></div>
       <table class="tmx-t">${head}${rows}${foot}</table>
       <div class="tmx-legend">${tasks.map((t, i) => `<span><i>${i + 1}</i>${esc(t)}</span>`).join('')}</div>
       <div class="tmx-key"><span><i class="tmx-dot on"></i>${L('已完成', 'Done')}</span><span><i class="tmx-dot"></i>${L('未完成', 'Not done')}</span></div>
-      ${o.note === false ? '' : `<p class="tmx-note">${L(`每次扫码到达（/api/play/arrive）都会把这个节点记进该成员的已完成（members[].doneTaskIds）。每项需完成人数 = 在岗人数 × ${Math.round(ratio * 100)}%，向上取整；不在岗的成员不计入。`, `Each scan-to-arrive (/api/play/arrive) adds the node to that member’s done list (members[].doneTaskIds). People needed per node = members on duty × ${Math.round(ratio * 100)}%, rounded up; members who are away do not count.`)}</p>`}${o.extra || ''}</div>`;
+      ${o.note !== true ? '' : `<p class="tmx-note">${L(`每次扫码到达（/api/play/arrive）都会把这个节点记进该成员的已完成（members[].doneTaskIds）。每项需完成人数 = 在岗人数 × ${Math.round(ratio * 100)}%，向上取整；不在岗的成员不计入。`, `Each scan-to-arrive (/api/play/arrive) adds the node to that member’s done list (members[].doneTaskIds). People needed per node = members on duty × ${Math.round(ratio * 100)}%, rounded up; members who are away do not count.`)}</p>`}${o.extra || ''}</div>`;
   };
   P.teamMatrix.stats = (o) => { const a = o.members.filter((m) => m.active !== false); const req = a.length ? Math.max(1, Math.ceil((o.ratio || 0.5) * a.length)) : 0; return o.tasks.filter((_, ti) => req && a.filter((m) => (m.done || []).indexOf(ti) >= 0).length >= req).length; };
   if (!document.getElementById('tmx-css')) {
     const st0 = document.createElement('style'); st0.id = 'tmx-css';
-    st0.textContent = '.tmx{display:flex;flex-direction:column;gap:10px}.tmx-sum{display:flex;flex-direction:column;gap:2px}.tmx-sum b{font:700 15px var(--sysd)}.tmx-rule{font-size:12.5px;color:var(--ink2,#c7c7cc)}'
+    st0.textContent = '.tmx{display:flex;flex-direction:column;gap:10px}.tmx-sum{display:flex;flex-direction:column;gap:2px}.tmx-sum b{font:700 15px var(--sysd)}.tmx-rule{font-size:12.5px;color:var(--ink2)}'
       + '.tmx-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.tmx-t th,.tmx-t td{padding:6px 0;text-align:center;font-weight:400}.tmx-t th:first-child{width:96px;text-align:left;padding-right:4px;overflow:hidden}'
-      + '.tmx-t th:first-child b{display:block;font:600 13px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmx-t thead th,.tmx-t tr:first-child th{color:var(--ink3,#919191)}'
-      + '.tmx-t tr:first-child th i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.08);font:600 11px var(--sys);font-style:normal}'
-      + '.tmx-t tr+tr{box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}.tmx-t tr.off{opacity:.55}.tmx-t tr.hl{background:rgba(10,132,255,.12)}.tmx-t tr.ft td{font:600 11.5px var(--sys);color:var(--ink3,#919191)}.tmx-t tr.ft td.ok{color:#30D158}.tmx-t tr.ft th{color:var(--ink3,#919191);font-size:12px}'
-      + '.tmx-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.15);vertical-align:middle}.tmx-dot.on{background:#30D158}.tmx-dot.fresh{animation:tmx-pop .6s var(--spring,ease)}@keyframes tmx-pop{0%{transform:scale(.2)}60%{transform:scale(1.35)}100%{transform:scale(1)}}'
-      + '.tmx-tag{display:inline-block;margin:2px 4px 0 0;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.1);font:500 10.5px/16px var(--sys);color:var(--ink2,#c7c7cc)}.tmx-tag.lead{background:rgba(255,214,10,.18);color:#FFD60A}.tmx-tag.me{background:rgba(10,132,255,.22);color:#64B5FF}.tmx-tag.off{background:rgba(213,131,0,.18);color:#FF9F0A}'
-      + '.tmx-legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--ink3,#919191)}.tmx-legend i{font-style:normal;font-weight:600;margin-right:3px;color:var(--ink2,#c7c7cc)}.tmx-key{display:flex;gap:14px;font-size:11.5px;color:var(--ink3,#919191)}.tmx-key span{display:inline-flex;align-items:center;gap:5px}'
-      + '.tmx-note{margin:0;font-size:11.5px;line-height:1.5;color:var(--ink3,#919191)}.tmx .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.tmx-demo{align-self:flex-start;border:0;background:none;padding:0;color:var(--link,#64B5FF);font:500 12.5px var(--sys);cursor:pointer}'
-      + '.td-note{margin:10px 16px 0;font-size:12px;line-height:1.5;color:var(--ink3,#919191);text-align:center}.td-note button{border:0;background:none;padding:0;color:var(--link,#64B5FF);font:inherit;cursor:pointer}'
+      + '.tmx-t th:first-child b{display:block;font:600 13px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmx-t thead th,.tmx-t tr:first-child th{color:var(--ink3)}'
+      + '.tmx-t tr:first-child th i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--r3-fill,rgba(255,255,255,.08));font:600 11px var(--sys);font-style:normal}'
+      + '.tmx-t tr+tr{box-shadow:inset 0 .5px 0 var(--line)}.tmx-t tr.off{opacity:.55}.tmx-t tr.hl{background:var(--r3-fill,rgba(10,132,255,.12))}.tmx-t tr.ft td{font:600 11.5px var(--sys);color:var(--ink3)}.tmx-t tr.ft td.ok{color:var(--green)}.tmx-t tr.ft th{color:var(--ink3);font-size:12px}'
+      + '.tmx-dot{display:inline-block;width:12px;height:12px;border-radius:3px;background:none;box-shadow:inset 0 0 0 1.5px var(--line);vertical-align:middle}.tmx-dot.on{background:var(--r3-seal,#30D158);box-shadow:none}.tmx-dot.fresh{animation:tmx-pop .6s var(--spring,ease)}@keyframes tmx-pop{0%{transform:scale(.2)}60%{transform:scale(1.35)}100%{transform:scale(1)}}'
+      + '.tmx-tag{display:inline-block;margin:2px 4px 0 0;padding:0 5px;border-radius:5px;background:var(--r3-fill,rgba(255,255,255,.1));font:500 11px/16px var(--sys);color:var(--ink2)}.tmx-tag.lead{color:var(--r3-gold,#FFD60A)}.tmx-tag.me{color:var(--r3-accent,#64B5FF)}.tmx-tag.off{color:var(--orange)}'
+      + '.tmx-legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--ink3)}.tmx-legend i{font-style:normal;font-weight:600;margin-right:3px;color:var(--ink2,#c7c7cc)}.tmx-key{display:flex;gap:14px;font-size:11.5px;color:var(--ink3)}.tmx-key span{display:inline-flex;align-items:center;gap:5px}'
+      + '.tmx-note{margin:0;font-size:11.5px;line-height:1.5;color:var(--ink3)}.tmx .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.tmx-demo{align-self:flex-start;border:0;background:none;padding:0;color:var(--link);font:500 13px var(--sys);cursor:pointer}'
+      + '.td-note{margin:14px 20px 0;font-size:13px;line-height:1.5;color:var(--ink3);text-align:center}.td-note button{border:0;background:none;padding:0;color:var(--link,#64B5FF);font:inherit;cursor:pointer}'
       + '@media (prefers-reduced-motion:reduce){.tmx-dot.fresh{animation:none}}';
     document.head.appendChild(st0);
   }
@@ -82,29 +82,28 @@
     nav: { title: '发起组队' },
     sheets: {
       activity: () => B.pickSheet('为哪一场组队', MY_TICKETS.map((x) => ({ t: x.t, sub: x.sub })), TM.activity, 'tcActivity'),
-      size: () => `<h4>叫上队友</h4><div class="clubs-b-sheet-list">${[2, 3, 4].map((n) => `<button class="${TM.createMax === n ? 'on' : ''}"${B.cb('tcSize', n)} data-close><span class="tx">${n} 人队伍</span><span class="mk">${TM.createMax === n ? '已选' : '选择'}</span></button>`).join('')}</div><div class="clubs-b-hint">选好人数后立即建队</div>`,
+      size: () => `<h4>叫上队友</h4><div class="clubs-b-sheet-list">${[2, 3, 4].map((n) => `<button class="${TM.createMax === n ? 'on' : ''}"${B.cb('tcSize', n)} data-close><span class="tx">${n} 人队伍</span><span class="mk">${TM.createMax === n ? '已选' : '选择'}</span></button>`).join('')}</div>`,
     },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后和朋友组队出发' });
       if (state === 'no-ticket') return ui.empty({ icon: 'ticket', title: '还没有可以组队的场次', detail: '买好一场活动的票，再叫上队友', action: { label: '去看看活动', on: { push: 'activity-list' } } });
       if (state === 'success') {
-        return `<div class="state-box clubs-b-ins" style="margin-top:20px"><span class="ico" style="background:rgba(48,209,88,.18);color:#5BE584">${I('check', 26)}</span><b>队伍已创建</b><p>${TM.createMax} 人队伍 · ${TM.inviteOnly ? '仅邀请' : '公开招募'}。把邀请码发给队友，他们就能加入。</p></div>
+        return `<div class="state-box clubs-b-ins" style="margin-top:20px"><span class="ico" style="background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)">${I('check', 26)}</span><b>队伍已创建</b><p>${TM.createMax} 人队伍 · ${TM.inviteOnly ? '仅邀请' : '公开招募'}</p></div>
           <div class="clubs-b-card" style="padding:16px"><div class="small faint">你的队伍邀请码</div><div class="between" style="margin-top:6px"><b style="font:700 24px var(--mono);letter-spacing:1px" class="num">${TM.code}</b><button class="clubs-b-copy"${B.cb('teamCopy')} aria-label="复制邀请码">复制</button></div></div>
           <div class="clubs-b-cta"><button class="btn primary" data-push="team-detail" data-params='{"teamId":"31"}'>进入队伍</button></div>`;
       }
       const tk = MY_TICKETS[state === 'started' ? 1 : TM.activity];
       const started = state === 'started' || tk.started;
       const busy = state === 'submitting';
-      return `<div class="lt" style="font-size:28px">和队友一起出发</div><div class="subtitle">组队与否不影响活动举行，也不改变订单与退款规则。</div>
+      return `<div class="lt">和队友一起出发</div><div class="clubs-b-count">不影响订单与退款</div>
         <div class="group-title">场次</div><div class="clubs-b-card">${B.row({ title: tk.t, sub: tk.sub, on: { sheet: 'activity' } })}</div>
-        <div class="group-title">加入方式</div><div class="clubs-b-card">${started ? '<div class="clubs-b-row static"><div class="tx"><b>仅邀请可加入</b><span>场次已开始，只能建仅邀请队伍。</span></div><span class="v">已锁定</span></div>' : `<div class="clubs-b-row static"><div class="tx"><b>仅邀请可加入</b><span>${TM.inviteOnly ? '只有拿到邀请码的人能加入' : '默认公开：附近持本场票的玩家可以申请'}</span></div><button class="toggle${TM.inviteOnly ? ' on' : ''}"${B.cb('tcInvite')} aria-label="仅邀请可加入" aria-pressed="${TM.inviteOnly}"></button></div>`}
+        <div class="group-title">加入方式</div><div class="clubs-b-card">${started ? '<div class="clubs-b-row static"><div class="tx"><b>仅邀请可加入</b><span>场次已开始</span></div><span class="v">已锁定</span></div>' : `<div class="clubs-b-row static"><div class="tx"><b>仅邀请可加入</b><span>${TM.inviteOnly ? '只能用邀请码加入' : '附近持票玩家可申请'}</span></div><button class="toggle${TM.inviteOnly ? ' on' : ''}"${B.cb('tcInvite')} aria-label="仅邀请可加入" aria-pressed="${TM.inviteOnly}"></button></div>`}
           ${B.row({ title: '叫上队友', value: `${TM.createMax} 人队伍`, on: { sheet: 'size' } })}</div>
-        <div class="group-foot">建队这一刻选的公开 / 仅邀请，之后队长可以在队伍详情里随时切换。</div>
         ${state === 'error' ? B.inlineErr({ title: '创建队伍失败，请稍后重试', sub: '网络异常，请稍后重试', action: '重试', on: { state: 'submitting' } }) : ''}
         <div class="clubs-b-cta"><button class="btn primary${busy ? ' busy' : ''}"${busy ? ' disabled' : ' data-state="submitting"'}>${busy ? '' : `创建 ${TM.createMax} 人队伍`}</button></div>`;
     },
     bind: (root, { state }) => {
-      if (state === 'submitting') setTimeout(() => { if (root.isConnected) P.nav.setState('success'); }, 1100);
+      if (state === 'submitting') setTimeout(() => { if (B.live(root)) P.nav.setState('success'); }, 1100);
     },
   });
   B.fn.tcActivity = (i) => { TM.activity = i; B.rr(MY_TICKETS[i].started ? 'started' : 'normal'); };
@@ -139,20 +138,20 @@
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '队伍链接不完整', detail: '请从邀请或我的队伍重新进入', action: { label: '返回上一页', primary: false, on: { back: '' } } });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前队伍无法查看', detail: '', action: { label: '返回上一页', on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '网络没连上', detail: '检查网络连接后重试', label: '重新加载' });
-      if (state === 'removed') return head + `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>你已被移出这支队伍</b><p>队长把你移出了队伍。你的票仍然有效，可以加入别的队伍或自己发起组队。</p><button class="btn primary" data-push="my-teams">回到我的队伍</button></div>`;
-      if (state === 'disbanded') return head + `<div class="state-box"><span class="ico">${I('people', 26)}</span><b>队伍已解散</b><p>队长解散了这支队伍，队伍群聊已关闭。你的票仍然有效，需要自己去核销。</p><button class="btn primary" data-push="my-teams">回到我的队伍</button></div>`;
+      if (state === 'removed') return head + `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>你已被移出这支队伍</b><p>你的票仍然有效</p><button class="btn primary" data-push="my-teams">回到我的队伍</button></div>`;
+      if (state === 'disbanded') return head + `<div class="state-box"><span class="ico">${I('people', 26)}</span><b>队伍已解散</b><p>你的票仍然有效</p><button class="btn primary" data-push="my-teams">回到我的队伍</button></div>`;
       const leader = ['normal', 'full', 'running', 'refreshing', 'applicants-error', 'board-error', 'ended', 'stale', 'board-empty'].includes(state);
       const joined = state !== 'visitor';
       const status = state === 'full' ? 1 : state === 'running' || state === 'running-member' || state === 'board-error' || state === 'board-empty' ? 2 : state === 'ended' ? 3 : 0;
       const meId = leader ? 1 : 2; // leader views: 探索者 is me; member views: 林夏 is me
       const members = state === 'full' || status >= 2 ? TM.members.concat([{ id: 3, name: '阿柚', avatar: AV[1], role: 0 }, { id: 4, name: '周一一', avatar: AV[2], role: 0 }]).slice(0, TM.max) : TM.members;
       const open = Math.max(0, TM.max - members.length);
-      let html = head;
+      let html = '';
       if (state === 'refreshing') html += '<div class="clubs-b-hint" style="margin:0 16px 8px;text-align:left" role="status">正在确认队伍状态…</div>';
       // G5 audit: detail/index.js keeps the last confirmed snapshot when a refresh fails
       if (state === 'stale') html += `<div style="margin:0 0 8px">${B.inlineErr({ title: '队伍状态暂未更新', sub: '已保留上次确认的队伍信息', action: '重试', on: { busy: '', 'busy-then': { state: 'normal' } }, net: true })}</div>`;
-      html += `<div class="pad"><span class="clubs-b-badge ${status < 2 ? 'ok' : ''}">${TEAM_STATUS[status]}</span><div style="font:700 20px var(--sysd);margin-top:8px">${esc(TM.title)}</div>${leader && status === 0 ? '' : `<div class="small faint">${TM.publicJoin ? '公开招募' : '仅邀请'}</div>`}
-        <div class="row" style="gap:28px;margin-top:12px"><div><b style="font:700 17px var(--sysd)">${members.length}/${TM.max}</b><div class="tiny faint">当前成员</div></div><div><b style="font:700 17px var(--sysd)">12月13日 19:30</b><div class="tiny faint">场次开始</div></div></div></div>`;
+      html += `<div class="clubs-b-pt" style="margin-bottom:8px">${esc(TM.title)}</div><div class="pad row" style="gap:12px;flex-wrap:wrap"><span class="clubs-b-badge ${status < 2 ? 'ok' : status === 2 ? 'lead' : ''}">${TEAM_STATUS[status]}</span><span class="small faint">${TM.publicJoin ? '公开招募' : '仅邀请'}</span></div>
+        <button type="button" class="clubs-b-card td-topic" data-push="topic-detail" data-params='{"id":"t1"}'><img src="assets/fe-night.jpg" alt=""><span class="tx"><b>外滩夜行 · 霓虹拾光</b><span>${L(`12月13日 周六 19:30 · ${members.length}/${TM.max} 人`, `Sat Dec 13 19:30 · ${members.length}/${TM.max}`)}</span></span>${B.chev()}</button>`;
       // seats
       // 12-19d: seats as tappable people (name under each avatar, 队长 as a caption, not an overlay badge); counts as a 3-column stat grid; expiry as one caption
       html += `<div class="clubs-b-card tdx-seats"><div class="tdx-row">${members.map((m, i) => `<button type="button" class="tdx-seat clubs-b-ins" style="animation-delay:${i * 70}ms" data-push="user-profile" data-params='{"name":"${esc(m.name)}"}'><img class="avatar" src="${m.avatar}" width="52" height="52" alt=""><b>${esc(m.name)}</b><small>${m.role === 1 ? '队长' : '队员'}</small></button>`).join('')}${Array.from({ length: open }, (_, i) => `<span class="tdx-seat clubs-b-ins" style="animation-delay:${(members.length + i) * 70}ms" role="img" aria-label="空位"><span class="tdx-open"></span><b>空位</b><small>&nbsp;</small></span>`).join('')}</div>
@@ -163,36 +162,38 @@
       if (leader && status === 0) html += `<div class="clubs-b-card" style="margin-top:14px"><div class="clubs-b-row static"><div class="tx"><b>公开招募</b><span>${TM.publicJoin ? '附近持本场票的玩家可以申请加入' : '只有拿到邀请码的人能加入'}</span></div><button class="toggle${TM.publicJoin ? ' on' : ''}"${B.cb('tdPublic')} aria-label="公开招募" aria-pressed="${TM.publicJoin}"></button></div></div>`;
       // applicants
       if (leader && status === 0) {
-        html += `<div class="group-title">入队申请${TM.applicants.length ? ' · ' + TM.applicants.length : ''}</div>`;
+        html += `${B.sec('入队申请' + (TM.applicants.length ? ' · ' + TM.applicants.length : ''))}`;
         if (state === 'applicants-error') html += B.inlineErr({ title: '入队申请没读到', action: '重试', on: { state: 'normal' } });
         else html += `<div class="clubs-b-card">${TM.applicants.length ? TM.applicants.map((a) => `<div class="clubs-b-member clubs-b-ins" data-aid="${a.id}"><img class="avatar" src="${a.avatar}" width="38" height="38" alt=""><div class="tx"><b>${esc(a.name)}</b><span>${esc(a.sub)}</span>${a.msg ? `<span>${esc(a.msg)}</span>` : ''}</div><button class="clubs-b-mini danger"${B.cb('tdAskReject', a.id)} aria-label="拒绝 ${esc(a.name)}">拒绝</button><button class="clubs-b-mini pri"${B.cb('tdApprove', a.id)} aria-label="同意 ${esc(a.name)}"${open ? '' : ' disabled'}>同意</button></div>`).join('') : '<div class="clubs-b-member"><div class="tx"><span>暂无申请</span></div></div>'}</div>`;
       }
       // members
-      html += `<div class="group-title">队伍成员</div><div class="clubs-b-card">${members.map((m) => `<div class="clubs-b-member" data-mid="${m.id}"><img class="avatar" src="${m.avatar}" width="38" height="38" alt=""><div class="tx" style="cursor:pointer" data-push="friend-profile" data-params='{"name":"${esc(m.name)}"}' role="button"><b>${esc(m.name)}</b><span class="row" style="gap:4px"><span class="tmx-tag${m.role === 1 ? ' lead' : ''}">${m.role === 1 ? '队长' : '队员'}</span>${m.id === meId ? `<span class="tmx-tag me">${L('我', 'Me')}</span>` : ''}${status === 2 && BOARD.away[m.id] ? `<span class="tmx-tag off">${L('不在岗', 'Away')}</span>` : ''}</span></div>${leader && m.role !== 1 && status < 2 ? `<button class="clubs-b-mini danger"${B.cb('tdAskKick', m.id)} aria-label="移出队员 ${esc(m.name)}">移出</button>` : ''}</div>`).join('')}</div>`;
+      html += `${B.sec('队伍成员')}<div class="clubs-b-card">${members.map((m) => `<div class="clubs-b-member" data-mid="${m.id}"><img class="avatar" src="${m.avatar}" width="38" height="38" alt=""><div class="tx" style="cursor:pointer" data-push="friend-profile" data-params='{"name":"${esc(m.name)}"}' role="button"><b>${esc(m.name)}</b><span class="row" style="gap:4px"><span class="tmx-tag${m.role === 1 ? ' lead' : ''}">${m.role === 1 ? '队长' : '队员'}</span>${m.id === meId ? `<span class="tmx-tag me">${L('我', 'Me')}</span>` : ''}${status === 2 && BOARD.away[m.id] ? `<span class="tmx-tag off">${L('不在岗', 'Away')}</span>` : ''}</span></div>${leader && m.role !== 1 && status < 2 ? `<button class="clubs-b-mini danger"${B.cb('tdAskKick', m.id)} aria-label="移出队员 ${esc(m.name)}">移出</button>` : ''}</div>`).join('')}</div>`;
       // orient board
       if (status >= 2) {
-        html += '<div class="group-title">队伍进度</div>';
+        html += B.sec('队伍进度');
         if (state === 'board-error') html += B.inlineErr({ title: '队伍进度加载失败', action: '重试', on: { state: 'running' } });
-        else if (state === 'board-empty') html += '<div class="clubs-b-card" style="padding:14px 16px"><span class="small faint">暂无节点</span></div><div class="group-title">本场队伍排名</div><div class="clubs-b-card" style="padding:14px 16px"><span class="small faint">暂无队伍排名</span></div>';
+        else if (state === 'board-empty') html += '<div class="clubs-b-card" style="padding:14px 16px"><span class="small faint">暂无节点</span></div>' + B.sec('本场排名') + '<div class="clubs-b-card" style="padding:14px 16px"><span class="small faint">暂无队伍排名</span></div>';
         else {
           const tasks = BOARD.tasks.map((t) => L(t[0], t[1]));
           const mm = members.map((m) => ({ name: m.name, tags: [m.role === 1 ? '队长' : '队员'].concat(m.id === meId ? ['我'] : []), active: status === 3 ? true : !BOARD.away[m.id], done: status === 3 ? tasks.map((_, k) => k) : (BOARD.done[m.id] || []) }));
           const fr = BOARD.fresh ? [members.findIndex((m) => m.id === BOARD.fresh[0]), BOARD.fresh[1]] : null;
           const demo = '';
-          html += `<div class="clubs-b-card" style="padding:14px 16px" data-tmx>${P.teamMatrix({ tasks, members: mm, ratio: BOARD.ratio, hl: members.findIndex((m) => m.id === meId), fresh: fr, extra: demo })}</div>`;
+          const sealsDone = status === 3 ? 8 : P.teamMatrix.stats({ tasks, members: mm, ratio: BOARD.ratio });
+          html += `<div class="td-seals">${P.r3 ? P.r3.seals(sealsDone, tasks.length, { glyphs: BOARD.tasks.map((t) => t[0][0]), label: `${sealsDone}/${tasks.length}` }) : ''}<b class="num">${sealsDone}<small>/${tasks.length}</small></b></div>
+          <div class="clubs-b-card" style="padding:16px" data-tmx>${P.teamMatrix({ tasks, members: mm, ratio: BOARD.ratio, hl: members.findIndex((m) => m.id === meId), fresh: fr, extra: demo })}</div>`;
           BOARD.fresh = null;
           const mine = status === 3 ? 8 : P.teamMatrix.stats({ tasks, members: mm, ratio: BOARD.ratio });
           const ranks = [['霓虹一队', 5, false], [esc(TM.title) + ' · ' + L('我的队伍', 'my team'), mine, true], ['江边慢慢走', 1, false]].sort((a, b) => b[1] - a[1]);
-          html += `<div class="group-title">本场队伍排名</div><div class="clubs-b-card">${ranks.map(([n, v, me], k) => `<div class="clubs-b-row" role="button" tabindex="0" data-toast="${esc(n.replace(/<[^>]+>/g, ''))}"${me ? ' style="background:rgba(10,132,255,.08)"' : ''}><b style="width:20px;font:800 17px var(--sysd);font-style:italic">${k + 1}</b><div class="tx"><b>${n}</b></div><span class="v">${v} / ${tasks.length}</span></div>`).join('')}</div>`;
+          html += `${B.sec('本场排名')}<div class="clubs-b-card">${ranks.map(([n, v, me], k) => `<div class="clubs-b-row" role="button" tabindex="0" data-toast="${esc(n.replace(/<[^>]+>/g, ''))}"${me ? ' style="background:var(--r3-fill)"' : ''}><b style="width:20px;font:800 17px var(--sysd);font-style:italic">${k + 1}</b><div class="tx"><b>${n}</b></div><span class="v">${v} / ${tasks.length}</span></div>`).join('')}</div>`;
         }
       }
-      if (joined && status < 2) html += `<div class="row pad" style="margin-top:22px"><button class="btn secondary" data-sheet="quit" aria-label="${leader ? '退出并移交队长' : '退出队伍'}">${leader ? '退出并移交队长' : '退出队伍'}</button>${leader ? '<button class="btn danger" data-sheet="disband">解散队伍</button>' : ''}</div>`;
+      if (joined && status < 2) html += `<div class="row pad" style="margin-top:32px"><button class="btn secondary" data-sheet="quit" aria-label="${leader ? '退出并移交队长' : '退出队伍'}">${leader ? '退出并移交队长' : '退出队伍'}</button>${leader ? '<button class="btn danger" data-sheet="disband">解散队伍</button>' : ''}</div>`;
       if (!leader) html += `<div style="text-align:center;margin-top:18px"><button class="link small" style="color:var(--ink3)" data-sheet="report" aria-label="举报这支队伍">举报队伍</button></div>`;
       if (joined) html += `<p class="td-note">${L('退队不退款，退票请到订单', 'Leaving the team is not a refund — refunds are in Orders')} · <button data-push="order-list">${L('去订单', 'Orders')}</button></p>`;
       if (status === 2) html += `<div class="clubs-b-cta"><button class="btn primary" data-push="play-session">回到游戏</button></div>`;
       return html + '<div class="spacer"></div><div class="spacer"></div>';
     },
-    bind: (root, { state }) => { if (state === 'refreshing') setTimeout(() => { if (root.isConnected) P.nav.setState('normal'); }, 1500); },
+    bind: (root, { state }) => { if (state === 'refreshing') setTimeout(() => { if (B.live(root)) P.nav.setState('normal'); }, 1500); },
   });
   B.fn.tdPill = (v) => { TM.pill = v; B.rr(); };
   // /api/play/arrive → members[].doneTaskIds gets the node; the matrix and 全队 row recompute (required = ceil(ratio × 在岗))
@@ -233,7 +234,7 @@
       if (state === 'invite-expired') return head + ui.empty({ icon: 'clock', title: '邀请已过期', detail: '请让队长重新分享', action: { label: '返回上一页', primary: false, on: { back: '' } } });
       if (state === 'code-entry' || state === 'code-error') {
         const err = state === 'code-error';
-        return `${head}<div class="field${err ? ' err' : ''}" style="margin-top:12px"><label>加入码</label><input id="clubs-b-join-code" maxlength="40" placeholder="粘贴队长给的加入码" value="${err ? 'TEAM-0000' : ''}" aria-label="加入码" autocomplete="off"><div class="hint">${err ? '加入码不对，检查一下再输' : '加入码在队长分享的邀请卡片上'}</div></div>
+        return `${head}<div class="field${err ? ' err' : ''}" style="margin-top:12px"><label>加入码</label><input id="clubs-b-join-code" maxlength="40" placeholder="粘贴队长给的加入码" value="${err ? 'TEAM-0000' : ''}" aria-label="加入码" autocomplete="off"><div class="hint">${err ? '加入码不对，检查一下再输' : ''}</div></div>
           <div class="row pad"><button class="btn secondary small" data-toast="已从剪贴板粘贴"${B.cb('tjPaste')}>粘贴</button></div>
           <div class="clubs-b-cta"><button class="btn primary" id="clubs-b-join-next"${err ? '' : ' disabled'}${B.cb('tjNext')} aria-label="用加入码查找队伍">下一步</button></div>`;
       }
@@ -249,14 +250,14 @@
       else if (status === 0) cta = `<button class="btn primary${state === 'joining' ? ' busy' : ''}"${state === 'joining' || state === 'join-error' ? ' disabled' : ' data-state="joining"'} aria-label="接受邀请并加入">${state === 'joining' ? '加入中…' : '接受邀请并加入'}</button>`;
       else cta = `<button class="btn secondary" disabled aria-disabled="true">${status === 1 ? '队伍已满' : '队伍已结束'}</button>`;
       const hint = state === 'stale' ? B.inlineErr({ title: '邀请状态暂未更新', sub: '已保留上次确认的邀请信息', action: '重试', on: { busy: '', 'busy-then': { state: 'normal' } }, net: true }) : blocker ? `<div class="clubs-b-note warn" style="text-align:center">${blocker}</div>` : state === 'join-error' ? B.inlineErr({ title: '暂时不能加入这支队伍', sub: '你的申请已被拒绝', action: '返回', on: { back: '' } }) : state === 'ticket-required' ? '<div class="clubs-b-note warn" style="text-align:center">需要先买这一场的票</div>' : '';
-      return `${head}<div class="pad" style="margin-top:4px"><b style="font:700 20px var(--sysd)">${esc(TM.title)}</b></div>
-        <div class="clubs-b-card" style="margin-top:14px;padding:18px 16px"><div class="row" style="gap:10px;justify-content:center">${Array.from({ length: 4 }, (_, i) => `<span class="clubs-b-ins" style="width:52px;height:52px;border-radius:50%;display:grid;place-items:center;animation-delay:${i * 70}ms;${i < seats ? 'background:rgba(255,255,255,.14);color:var(--ink)' : 'border:1.5px dashed rgba(255,255,255,.3);color:var(--ink3)'}">${I(i < seats ? 'person' : 'plus', 20)}</span>`).join('')}</div>
-          <div class="row" style="justify-content:space-around;margin-top:16px;text-align:center"><div><b style="font:700 17px var(--sysd)">${seats}/4</b><div class="tiny faint">当前成员</div></div><div><b style="font:700 17px var(--sysd)">${TM.publicJoin ? '公开招募' : '仅邀请'}</b><div class="tiny faint">加入方式</div></div></div>
+      return `<div class="clubs-b-pt" style="margin-bottom:8px">${esc(TM.title)}</div><div class="clubs-b-count" style="margin-top:0">外滩夜行 · 霓虹拾光 · 12月13日 19:30</div>
+        <div class="clubs-b-card" style="margin-top:14px;padding:18px 16px"><div class="row" style="gap:10px;justify-content:center">${Array.from({ length: 4 }, (_, i) => `<span class="clubs-b-ins" style="width:52px;height:52px;border-radius:50%;display:grid;place-items:center;animation-delay:${i * 70}ms;${i < seats ? 'background:var(--raised);overflow:hidden' : 'border:1.5px dashed var(--line);color:var(--ink3)'}">${i < seats ? `<img src="${['assets/avatar.jpg', AV[0], AV[1], AV[2]][i]}" alt="" style="width:100%;height:100%;object-fit:cover">` : I('plus', 20)}</span>`).join('')}</div>
+          <div style="margin-top:18px">${P.c7.stat([{ v: `${seats}/4`, l: '当前成员', raw: true }, { v: TM.publicJoin ? '公开' : '仅邀请', l: '加入方式', raw: true }], { cls: 'tj-stats' })}</div>
           <div class="row small faint" style="justify-content:center;margin-top:12px;gap:4px">${I('clock', 14)}邀请 3 天后失效</div></div>
-        <div style="margin-top:22px">${hint}<div class="pad" style="margin-top:10px">${cta}</div></div>`;
+        <div style="margin-top:28px">${hint}<div class="pad" style="margin-top:12px">${cta}</div></div>`;
     },
     bind: (root, { state }) => {
-      if (state === 'joining') setTimeout(() => { if (root.isConnected) { P.nav.setState('joined'); P.toast('已加入队伍'); } }, 1100);
+      if (state === 'joining') setTimeout(() => { if (B.live(root)) { P.nav.setState('joined'); P.toast('已加入队伍'); } }, 1100);
       const inp = root.querySelector('#clubs-b-join-code'); const nx = root.querySelector('#clubs-b-join-next');
       if (inp && nx) inp.addEventListener('input', () => { nx.disabled = !inp.value.trim(); });
     },
@@ -286,14 +287,14 @@
       { id: 42, name: '老码头寻宝团', sub: '队长 Momo', members: '已组 1/4', start: '19:40' }],
     nearby: [{ id: 41, name: '霓虹一队', sub: '队长 小鹿', members: '已组 2/4 · 1.2 km', badge: '可申请' }, { id: 42, name: '老码头寻宝团', sub: '队长 Momo', members: '已组 3/4 · 2.6 km', badge: '可申请' }],
   };
-  const faces = (n) => `<span style="position:relative;width:46px;height:46px;flex:0 0 auto">${AV.slice(0, Math.min(3, n)).map((a, i) => `<img src="${a}" alt="" style="position:absolute;width:${n > 1 ? 30 : 46}px;height:${n > 1 ? 30 : 46}px;border-radius:50%;border:2px solid var(--elev);left:${[0, 16, 6][i]}px;top:${[0, 8, 16][i]}px">`).join('')}</span>`;
-  const card = (r, gi, i) => `<div class="clubs-b-card clubs-b-ins" style="padding:14px 16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtOpen', [r.act[1], r.id, gi])} role="button" aria-label="${esc(r.name)}，${esc(r.badge)}" data-rid="${r.id}">
+  const faces = (n) => `<span style="position:relative;width:46px;height:46px;flex:0 0 auto">${AV.slice(0, Math.min(3, n)).map((a, i) => `<img src="${a}" alt="" style="position:absolute;width:${n > 1 ? 30 : 46}px;height:${n > 1 ? 30 : 46}px;border-radius:50%;border:2px solid var(--r3-card,var(--elev));left:${[0, 16, 6][i]}px;top:${[0, 8, 16][i]}px">`).join('')}</span>`;
+  const card = (r, gi, i) => `<div class="clubs-b-card clubs-b-ins" style="padding:16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtOpen', [r.act[1], r.id, gi])} role="button" aria-label="${esc(r.name)}，${esc(r.badge)}" data-rid="${r.id}">
       <div class="row" style="gap:12px">${faces(r.members.includes('/4') ? Number(r.members.match(/(\d)\//)[1]) : 2)}<div style="flex:1;min-width:0"><b style="font:700 15px var(--sysd)">${esc(r.name)}</b><div class="small faint">${esc(r.sub)}</div></div><span class="clubs-b-badge ${r.tone || ''}">${esc(r.badge)}</span></div>
       <div class="between" style="margin-top:12px"><span class="small faint">${esc(r.members)}${r.pending ? ` · <span style="color:var(--orange)">${esc(r.pending)}</span>` : ''}</span>${r.act ? `<button class="clubs-b-mini${r.act[1] === 'enter' ? ' pri' : ''}"${B.cb('mtAct', [r.act[1], r.id])} aria-label="${r.act[0]}">${r.act[0]}</button>` : `<span class="small" style="color:var(--link)">在地图上看</span>`}</div></div>`;
   if (!document.getElementById('mt-xcx-css')) {
     const st = document.createElement('style');
     st.id = 'mt-xcx-css';
-    st.textContent = '.mt-stats{display:flex;margin:0 16px 4px;gap:6px}.mt-stats button{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:6px 8px;border:0;border-radius:12px;background:transparent;color:inherit;text-align:left;cursor:pointer}.mt-stats button b{font:900 28px var(--sysd);font-style:italic}.mt-stats button span{font-size:13px;color:var(--ink3,#919191)}.mt-stats button.on{background:#2C2C2E}.mt-stats button.on span{color:var(--ink,#fff)}.mt-seg{display:flex;margin:18px 16px 0;padding:3px;border-radius:12px;background:#1C1C1E}.mt-seg button{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:#8E8E93;font:600 15px var(--sys);cursor:pointer}.mt-seg button.on{background:#48484A;color:#fff}.mt-err{display:block;width:calc(100% - 32px);margin:16px;padding:14px;border:0;border-radius:12px;background:rgba(248,113,113,.14);color:#F87171;font-size:13px;text-align:center;cursor:pointer}.mt-state{padding:28px 20px;text-align:center;font-size:12px;color:var(--ink2)}.mt-empty{display:flex;flex-direction:column;align-items:center;padding:32px 32px 0;text-align:center}.mt-empty b{font:700 19px var(--sysd)}.mt-empty .btn{margin-top:18px;width:auto;padding:0 22px}';
+    st.textContent = '.mt-stats{display:flex;margin:0 14px 4px;gap:6px}.mt-stats button{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:6px 8px;border:0;border-radius:12px;background:transparent;color:inherit;text-align:left;cursor:pointer}.mt-stats button b{font:800 30px var(--sysd);font-variant-numeric:tabular-nums}.mt-stats button span{font-size:13px;color:var(--ink3)}.mt-stats button.on{background:var(--r3-fill)}.mt-stats button.on span{color:var(--ink)}.mt-seg{display:flex;margin:20px 20px 0;padding:2px;border-radius:9px;background:rgba(118,118,128,.20)}.mt-seg button{flex:1;height:32px;border:0;border-radius:7px;background:transparent;color:var(--ink);font:500 14px var(--sys);cursor:pointer}.mt-seg button.on{background:var(--raised);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12)}.mt-err{display:block;width:calc(100% - 40px);margin:20px;padding:14px;border:0;border-radius:14px;background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red);font-size:13px;text-align:center;cursor:pointer}.mt-state{padding:32px 20px;text-align:center;font-size:15px;color:var(--ink3)}.mt-empty{display:flex;flex-direction:column;align-items:center;padding:32px 32px 0;text-align:center}.mt-empty b{font:700 19px var(--sysd)}.mt-empty .btn{margin-top:18px;width:auto;padding:0 22px}';
     document.head.appendChild(st);
   }
   P.page({
@@ -332,13 +333,12 @@
         else if (state === 'recruit-empty') html += '<div class="mt-state">本场暂无招募中的队伍</div>';
         else {
           const rows = MT.lobby.map((r) => (guest || state === 'recruit-guest') && r.joined ? Object.assign({}, r, { joined: false }) : r);
-          html += `<div style="margin-top:4px">${rows.map((r, i) => { const badge = r.joined ? '已加入' : r.applied ? '已申请' : '可申请'; return `<div class="clubs-b-card clubs-b-ins" style="padding:14px 16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtLobby', r.id)} role="button" aria-label="${esc(r.name)}，${badge}"><div class="row" style="gap:12px">${faces(Number(r.members.match(/(\d)\//)[1]))}<div style="flex:1;min-width:0"><b style="font:700 15px var(--sysd)">${esc(r.name)}</b><div class="small faint">${esc(r.sub)} · ${L(r.start + ' 出发', 'starts ' + r.start)}</div></div><span class="clubs-b-badge ${r.joined ? 'ok' : r.applied ? 'warn' : ''}">${badge}</span></div><div class="between" style="margin-top:12px"><span class="small faint">${esc(r.members)}</span><span class="small" style="color:var(--link)">${r.joined ? '进入队伍' : r.applied ? '申请审核中' : '申请加入'}</span></div></div>`; }).join('')}</div>
-            <p class="td-note" style="margin-top:2px">${L('满员的队伍不列出。申请后队长同意才算加入。', 'Full teams are not listed. You join once the leader accepts.')}</p>`;
+          html += `<div style="margin-top:4px">${rows.map((r, i) => { const badge = r.joined ? '已加入' : r.applied ? '已申请' : '可申请'; return `<div class="clubs-b-card clubs-b-ins" style="padding:16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtLobby', r.id)} role="button" aria-label="${esc(r.name)}，${badge}"><div class="row" style="gap:12px">${faces(Number(r.members.match(/(\d)\//)[1]))}<div style="flex:1;min-width:0"><b style="font:700 15px var(--sysd)">${esc(r.name)}</b><div class="small faint">${esc(r.sub)} · ${L(r.start + ' 出发', 'starts ' + r.start)}</div></div><span class="clubs-b-badge ${r.joined ? 'ok' : r.applied ? 'warn' : ''}">${badge}</span></div><div class="between" style="margin-top:12px"><span class="small faint">${esc(r.members)}</span><span class="small" style="color:var(--link)">${r.joined ? '进入队伍' : r.applied ? '申请审核中' : '申请加入'}</span></div></div>`; }).join('')}</div>`;
         }
       } else if (state === 'nearby-loading') html += '<div class="mt-state" role="status">正在找附近的队伍…</div>';
       else if (state === 'nearby-error') html += `<button class="mt-err" data-dialog='${esc(JSON.stringify({ title: '允许城瘾使用你的位置？', msg: '用于查找附近招募中的队伍', ok: '允许', then: { state: 'open' } }))}' aria-label="需要定位才能看附近的队伍，轻点重试">需要定位才能看附近的队伍 · 轻点重试</button>`;
       else if (state === 'session-empty') html += '<div class="mt-state">本场暂无招募中的队伍</div>';
-      else if (state === 'nearby-rows') html += `<div style="margin-top:14px">${MT.nearby.map((r, i) => `<div class="clubs-b-card clubs-b-ins" style="padding:14px 16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtApply', r.id)} role="button" aria-label="${esc(r.name)}，${esc(r.badge)}"><div class="row" style="gap:12px">${faces(2)}<div style="flex:1"><b style="font:700 15px var(--sysd)">${esc(r.name)}</b><div class="small faint">${esc(r.sub)}</div></div><span class="clubs-b-badge ${r.badge === '已申请' ? 'warn' : ''}">${esc(r.badge)}</span></div><div class="between" style="margin-top:12px"><span class="small faint">${esc(r.members)}</span><button class="link small" data-push="roam-nearby" aria-label="在地图上看">在地图上看</button></div></div>`).join('')}</div>`;
+      else if (state === 'nearby-rows') html += `<div style="margin-top:14px">${MT.nearby.map((r, i) => `<div class="clubs-b-card clubs-b-ins" style="padding:16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtApply', r.id)} role="button" aria-label="${esc(r.name)}，${esc(r.badge)}"><div class="row" style="gap:12px">${faces(2)}<div style="flex:1"><b style="font:700 15px var(--sysd)">${esc(r.name)}</b><div class="small faint">${esc(r.sub)}</div></div><span class="clubs-b-badge ${r.badge === '已申请' ? 'warn' : ''}">${esc(r.badge)}</span></div><div class="between" style="margin-top:12px"><span class="small faint">${esc(r.members)}</span><button class="link small" data-push="roam-nearby" aria-label="在地图上看">在地图上看</button></div></div>`).join('')}</div>`;
       else html += '<div class="mt-state">附近暂时没有在招募的队伍</div>';
       return html + '<div class="spacer"></div>';
     },
@@ -379,16 +379,22 @@
 .tdx-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .tdx-seat{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;padding:0;min-width:0}
 .tdx-seat img,.tdx-open{width:52px;height:52px;border-radius:50%;object-fit:cover}
-.tdx-open{display:grid;place-items:center;border:1.5px dashed rgba(255,255,255,.3);color:var(--ink3);box-sizing:border-box}
+.tdx-open{display:grid;place-items:center;border:1.5px dashed var(--line);color:var(--ink3);box-sizing:border-box}
 .tdx-seat b{font:600 14px var(--sys);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tdx-seat small{font-size:12px;color:var(--ink3);line-height:1}
-.tdx-seat:first-child small{color:#FFD60A}
-.tdx-c7.c7-stats{margin:20px 0 0;padding-top:16px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.tdx-seat:first-child small{color:var(--r3-gold,#FFD60A)}
+.tdx-c7.c7-stats{margin:20px 0 0;padding-top:16px;box-shadow:inset 0 .5px 0 var(--line)}
 .tdx-c7 .c7-sv{font-size:26px}
-.tdx-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px;padding-top:16px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.tdx-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px;padding-top:16px;box-shadow:inset 0 .5px 0 var(--line)}
 .tdx-stats div{display:flex;flex-direction:column;gap:2px}
 .tdx-stats b{font:700 22px var(--sysd);font-variant-numeric:tabular-nums}
 .tdx-stats span{font-size:13px;color:var(--ink3)}
+.td-topic{display:flex;align-items:center;gap:14px;width:calc(100% - 40px);margin-top:20px;padding:12px 16px;border:0;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.td-topic img{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:0 0 auto}
+.td-topic .tx{flex:1;min-width:0}.td-topic .tx b{display:block;font:600 16px var(--sys)}.td-topic .tx span{display:block;font-size:14px;color:var(--ink3);margin-top:3px}
+.td-seals{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 20px 14px}
+.td-seals b{font:800 34px/1 var(--sysd);flex:0 0 auto}.td-seals b small{font:600 17px var(--sysd);color:var(--ink3)}
+.clubs-b-member .tx span.row{display:flex}.clubs-b-member .tx .tmx-tag{display:inline-block;margin-top:3px}
 .tdx-cap{display:flex;align-items:center;gap:6px;margin:14px 0 0;font-size:13px;color:var(--ink3)}
 `; document.head.appendChild(st); })();
 })(window.Proto);

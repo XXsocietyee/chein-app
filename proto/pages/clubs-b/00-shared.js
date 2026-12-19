@@ -12,21 +12,21 @@
 
   /* ---------------- styles (rpx → px = rpx × 402 / 750) ---------------- */
   const css = `
-.clubs-b-pt{font:700 28px/1.15 var(--sysd);margin:4px 16px 14px;letter-spacing:.2px}
-.clubs-b-count{margin:-6px 16px 10px;color:var(--ink3);font-size:13px}
-.clubs-b-sec{display:flex;justify-content:space-between;align-items:baseline;margin:22px 16px 9px;font:700 20px var(--sysd)}
+.clubs-b-pt{font:700 34px/1.12 var(--sysd);margin:4px 20px 18px;letter-spacing:.2px}
+.clubs-b-count{margin:-10px 20px 14px;color:var(--ink3);font-size:13px}
+.clubs-b-sec{display:flex;justify-content:space-between;align-items:baseline;margin:32px 20px 12px;font:700 22px var(--sysd)}
 .clubs-b-sec small{font:500 13px var(--sys);color:var(--ink3)}
-.clubs-b-sec .link{font:500 13px var(--sys);color:var(--ink2);display:inline-flex;align-items:center;gap:2px}
-.clubs-b-note{margin:6px 16px 0;font-size:12px;color:var(--ink3);line-height:1.5}
-.clubs-b-note.warn{color:#FFB340}.clubs-b-note.danger{color:#FF6961}
-.clubs-b-card{margin:0 16px;background:var(--elev);border-radius:16px;overflow:hidden}
+.clubs-b-sec .link{font:500 15px var(--sys);color:var(--ink2);display:inline-flex;align-items:center;gap:2px}
+.clubs-b-note{margin:8px 36px 0;font-size:13px;color:var(--ink3);line-height:1.5}
+.clubs-b-note.warn{color:var(--orange)}.clubs-b-note.danger{color:var(--red)}
+.clubs-b-card{margin:0 20px;background:var(--r3-card,var(--elev));border-radius:20px;overflow:hidden}
 .clubs-b-card.raised{background:var(--raised)}
-.clubs-b-row{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:64px;position:relative;cursor:pointer}
-.clubs-b-row:active{background:rgba(255,255,255,.06)}
+.clubs-b-row{display:flex;align-items:center;gap:14px;padding:0 16px;min-height:64px;position:relative;cursor:pointer}
+.clubs-b-row:active{background:var(--r3-press,rgba(255,255,255,.06))}
 .clubs-b-row+.clubs-b-row::before,.clubs-b-row+.clubs-b-sub::before,.clubs-b-sub+.clubs-b-row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--line)}
-.clubs-b-row .tx{flex:1;min-width:0;padding:11px 0}
-.clubs-b-row .tx b{display:block;font:500 15px var(--sys)}
-.clubs-b-row .tx span{display:block;font-size:13px;color:var(--ink3);margin-top:2px}
+.clubs-b-row .tx{flex:1;min-width:0;padding:13px 0}
+.clubs-b-row .tx b{display:block;font:500 16px var(--sys)}
+.clubs-b-row .tx span{display:block;font-size:14px;color:var(--ink3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .clubs-b-row .v{color:var(--ink3);font-size:15px;text-align:right;flex:0 0 auto;max-width:55%}
 .clubs-b-row .v.danger,.clubs-b-row b.danger{color:var(--red)}.clubs-b-row .v.warn{color:var(--orange)}.clubs-b-row .v.ok{color:var(--green)}
 .clubs-b-row.dis{opacity:.45;pointer-events:none}
@@ -36,65 +36,74 @@
 .clubs-b-occ{padding:4px 16px 10px 28px;display:flex;flex-direction:column;gap:8px}
 .clubs-b-occ>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .clubs-b-occ b{display:block;font:500 15px var(--sys)}.clubs-b-occ span{font-size:12px;color:var(--ink3)}
-.clubs-b-badge{font:600 12px var(--sys);padding:3px 9px;border-radius:100px;background:rgba(255,255,255,.1);color:var(--ink2);white-space:nowrap;flex:0 0 auto}
-.clubs-b-badge.ok{background:rgba(48,209,88,.16);color:#5BE584}.clubs-b-badge.warn{background:rgba(255,159,10,.16);color:#FFB340}
-.clubs-b-badge.danger{background:rgba(255,69,58,.16);color:#FF6961}.clubs-b-badge.lead{background:rgba(123,91,214,.24);color:#B9A4F5}
-.clubs-b-field-l{display:block;margin:16px 20px 7px;font:500 13px var(--sys);color:var(--ink2)}
+.clubs-b-badge{--c:var(--ink3);font:500 13px var(--sys);padding:0;background:none;color:var(--ink2);white-space:nowrap;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px}.clubs-b-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex:0 0 auto}
+.clubs-b-badge.ok{--c:var(--green)}.clubs-b-badge.warn{--c:var(--orange)}
+.clubs-b-badge.danger{--c:var(--red)}.clubs-b-badge.lead{--c:var(--r3-accent,#7B5BD6)}
+.clubs-b-field-l{display:block;margin:24px 36px 8px;font:500 13px var(--sys);color:var(--ink3)}
 .clubs-b-field-l i{color:var(--red);font-style:normal;margin-left:2px}.clubs-b-field-l em{float:right;font-style:normal;color:var(--ink3);font-weight:400}
-.clubs-b-picker{margin:0 16px;height:48px;border-radius:12px;background:var(--elev);display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:15px;cursor:pointer;border:0;width:calc(100% - 32px);color:var(--ink);text-align:left}
-.clubs-b-picker:active{background:var(--strong)}
+.clubs-b-picker{margin:0 20px;min-height:52px;height:auto;border-radius:14px;background:var(--r3-card,var(--elev));display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:15px;cursor:pointer;border:0;width:calc(100% - 40px);color:var(--ink);text-align:left;gap:12px}
+.clubs-b-picker:active{background:var(--r3-press,var(--strong))}
 .clubs-b-picker svg{width:14px;height:14px;opacity:.5;transform:rotate(90deg)}
 .clubs-b-picker.locked{opacity:.7;cursor:default}.clubs-b-picker.locked small{color:var(--ink3);font-size:12px}
-.clubs-b-input{margin:0 16px;width:calc(100% - 32px);height:48px;border-radius:12px;background:var(--elev);border:0;color:var(--ink);font:15px var(--sys);padding:0 16px;outline:none}
-.clubs-b-input:focus{background:var(--strong)}
-.clubs-b-ta{margin:10px 16px 0;width:calc(100% - 32px);min-height:110px;border-radius:12px;background:var(--elev);border:0;color:var(--ink);font:15px/1.5 var(--sys);padding:12px 14px;outline:none;resize:none}
-.clubs-b-cta{position:sticky;bottom:0;z-index:15;display:flex;gap:10px;margin:18px 0 0;padding:12px 16px 30px;background:linear-gradient(rgba(0,0,0,0),var(--bg) 35%)}
+.clubs-b-input{margin:0 20px;width:calc(100% - 40px);height:52px;border-radius:14px;background:var(--r3-card,var(--elev));border:0;color:var(--ink);font:15px var(--sys);padding:0 16px;outline:none}
+.clubs-b-input:focus{background:var(--r3-card,var(--strong))}
+.clubs-b-ta{margin:10px 20px 0;width:calc(100% - 40px);min-height:110px;border-radius:14px;background:var(--r3-card,var(--elev));border:0;color:var(--ink);font:15px/1.5 var(--sys);padding:12px 14px;outline:none;resize:none}
+.clubs-b-cta{position:sticky;bottom:0;z-index:15;display:flex;gap:10px;margin:18px 0 0;padding:14px 20px 30px;background:linear-gradient(transparent,var(--bg) 35%)}
 .clubs-b-cta .btn+.btn{margin-top:0}
 .clubs-b-cta .btn:not(.small):not(.link){height:52px!important;min-height:52px;border-radius:100px!important;font:600 15px var(--sys)!important;padding-top:0;padding-bottom:0}
-.clubs-b-member{display:flex;align-items:center;gap:12px;padding:10px 16px;position:relative}
+.clubs-b-member{display:flex;align-items:center;gap:14px;padding:12px 16px;min-height:64px;position:relative}
 .clubs-b-member+.clubs-b-member::before{content:"";position:absolute;top:0;left:64px;right:0;border-top:.5px solid var(--line)}
 .clubs-b-mark{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:600 15px var(--sysd);background:var(--raised);flex:0 0 auto;overflow:hidden}
 .clubs-b-mark img{width:100%;height:100%;object-fit:cover}
-.clubs-b-member .tx{flex:1;min-width:0}.clubs-b-member .tx b{display:block;font:500 15px var(--sys)}.clubs-b-member .tx span{display:block;font-size:12px;color:var(--ink3)}
-.clubs-b-mini{height:32px;padding:0 13px;border-radius:100px;border:.5px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:var(--ink);font:600 13px var(--sys);cursor:pointer;flex:0 0 auto;transition:transform .18s var(--spring)}
+.clubs-b-member .tx{flex:1;min-width:0}.clubs-b-member .tx b{display:block;font:500 16px var(--sys)}.clubs-b-member .tx span{display:block;font-size:13px;color:var(--ink3);margin-top:2px}
+.clubs-b-mini{height:32px;padding:0 13px;border-radius:100px;border:.5px solid var(--line);background:var(--r3-fill,rgba(255,255,255,.08));color:var(--ink);font:600 13px var(--sys);cursor:pointer;flex:0 0 auto;transition:transform .18s var(--spring)}
 .clubs-b-mini:active{transform:scale(.94)}
 .clubs-b-mini,.clubs-b-call{position:relative}.clubs-b-mini::after,.clubs-b-call::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 .clubs-b-call:active{transform:scale(.9)}
-.clubs-b-mini.pri{background:#F8F8F8;color:#0A0A0A;border-color:transparent}.clubs-b-mini.danger{color:#FF6961}
+.clubs-b-mini.pri{background:var(--r3-pri-bg,#F8F8F8);color:var(--r3-pri-fg,#0A0A0A);border-color:transparent}.clubs-b-mini.danger{color:var(--red)}
 .clubs-b-mini[disabled]{opacity:.4;pointer-events:none}
-.clubs-b-call{width:34px;height:34px;border-radius:50%;background:rgba(48,209,88,.16);color:#5BE584;display:grid;place-items:center;border:0;cursor:pointer;flex:0 0 auto}
+.clubs-b-call{width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green);display:grid;place-items:center;border:0;cursor:pointer;flex:0 0 auto}
 .clubs-b-call svg{width:17px;height:17px}
 .clubs-b-ins{animation:clubs-b-in .42s var(--spring)}
 @keyframes clubs-b-in{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
 .clubs-b-out{animation:clubs-b-out .3s var(--ease) forwards}
 @keyframes clubs-b-out{to{opacity:0;transform:translateX(30px);height:0;padding:0;margin:0}}
-.clubs-b-stat3{display:flex;gap:9px;margin:0 16px}
-.clubs-b-stat3>div{flex:1;background:var(--elev);border-radius:12px;padding:14px 12px}
-.clubs-b-stat3 b{display:block;font:800 28px/1.1 var(--sysd);font-variant-numeric:tabular-nums}
-.clubs-b-stat3 span{font-size:12px;color:var(--ink3)}
-.clubs-b-inline-err{margin:12px 16px 0;padding:12px 14px;border-radius:12px;background:rgba(255,69,58,.12);display:flex;gap:10px;align-items:flex-start}
-.clubs-b-inline-err.net{background:rgba(255,159,10,.12)}
-.clubs-b-inline-err .tx{flex:1}.clubs-b-inline-err b{display:block;font:600 15px var(--sys);color:#FF6961}.clubs-b-inline-err.net b{color:#FFB340}
+.clubs-b-stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 20px}
+.clubs-b-stat3>div{min-width:0;padding:4px 0 0;border-top:.5px solid var(--line)}
+.clubs-b-stat3 b{display:block;font:800 30px/1.15 var(--sysd);font-variant-numeric:tabular-nums;margin-top:10px}
+.clubs-b-stat3 span{font-size:13px;color:var(--ink3)}
+.clubs-b-inline-err{margin:12px 20px 0;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--red) 10%,transparent);display:flex;gap:10px;align-items:flex-start}
+.clubs-b-inline-err.net{background:color-mix(in srgb,var(--orange) 12%,transparent)}
+.clubs-b-inline-err .tx{flex:1}.clubs-b-inline-err b{display:block;font:600 15px var(--sys);color:var(--red)}.clubs-b-inline-err.net b{color:var(--orange)}
 .clubs-b-inline-err span{font-size:12px;color:var(--ink2)}
 .clubs-b-inline-err button{flex:0 0 auto}
 .clubs-b-sheet-list{display:flex;flex-direction:column;margin:0 8px}
 .clubs-b-sheet-list>button{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:none;border:0;cursor:pointer;color:var(--ink);font:15px var(--sys);text-align:left}
-.clubs-b-sheet-list>button:active{background:rgba(255,255,255,.08)}
+.clubs-b-sheet-list>button:active{background:var(--r3-press,rgba(255,255,255,.08))}
 .clubs-b-sheet-list>button .tx{flex:1}
 .clubs-b-sheet-list>button .mk{color:var(--ink3);font-size:13px}
 .clubs-b-sheet-list>button.on .mk{color:var(--link);font-weight:600}
 .clubs-b-wheel{position:relative;height:200px;overflow:hidden;margin:0 16px;display:flex;gap:4px;mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
-.clubs-b-wheel::before{content:"";position:absolute;left:0;right:0;top:82px;height:36px;border-radius:8px;background:rgba(255,255,255,.1);pointer-events:none}
+.clubs-b-wheel::before{content:"";position:absolute;left:0;right:0;top:82px;height:36px;border-radius:8px;background:var(--r3-fill,rgba(255,255,255,.1));pointer-events:none}
 .clubs-b-wcol{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:82px 0;text-align:center}
 .clubs-b-wcol::-webkit-scrollbar{display:none}
 .clubs-b-wcol div{height:36px;line-height:36px;scroll-snap-align:center;font:400 20px var(--sys);color:var(--ink2);cursor:pointer}
 .clubs-b-wcol div.on{color:var(--ink);font-weight:500}
-.clubs-b-copy{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 12px;border-radius:100px;background:rgba(255,255,255,.12);border:0;color:var(--ink);font:600 13px var(--sys);cursor:pointer;transition:background .25s,color .25s}
-.clubs-b-copy.done{background:rgba(48,209,88,.18);color:#5BE584}
+.clubs-b-copy{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 12px;border-radius:100px;background:var(--r3-fill,rgba(255,255,255,.12));border:0;color:var(--ink);font:600 13px var(--sys);cursor:pointer;transition:background .25s,color .25s}
+.clubs-b-copy.done{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
 .clubs-b-sk-line{height:14px;border-radius:8px}
-.clubs-b-kv{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:13px}
+.clubs-b-kv{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;font-size:15px}
 .clubs-b-kv span:first-child{color:var(--ink3)}
-.clubs-b-hint{margin:10px 16px 0;text-align:center;font-size:12px;color:var(--ink3)}
+.clubs-b-hint{margin:12px 20px 0;text-align:center;font-size:12px;color:var(--ink3)}
+/* R3 owner-1219f: §7 progress tracker inside clubs-b cards follows the page tokens (light + dark) */
+.clubs-b-card .c7-steps{margin:0}
+.clubs-b-card .c7-steps>div i{background:var(--raised);color:var(--r3-card,#000);box-shadow:0 0 0 4px var(--r3-card,var(--elev))}
+.clubs-b-card .c7-steps>.done i{background:var(--green);color:var(--r3-card,#000)}
+.clubs-b-card .c7-steps>.cur i{background:var(--r3-accent,#0A84FF);box-shadow:0 0 0 4px var(--r3-card,var(--elev)),0 0 0 7px color-mix(in srgb,var(--r3-accent,#0A84FF) 26%,transparent)}
+.clubs-b-card .c7-steps-rail{background:var(--line)}.clubs-b-card .c7-steps-rail span{background:var(--green)}
+.screen:is([data-page^="team-"],[data-page="my-teams"],[data-page^="club-"])>.lt{max-width:calc(100% - 40px)}
+.clubs-b-hero{margin:4px 20px 24px}.clubs-b-hero b{display:block;font:800 56px/1.05 var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums}.clubs-b-hero b small{font:700 26px var(--sysd);margin-right:2px;letter-spacing:0}.clubs-b-hero span{font:500 15px var(--sys);color:var(--ink3)}
+
 `;
   const st = document.createElement('style');
   st.id = 'clubs-b-style';
@@ -106,12 +115,35 @@
 
   /* ---------------- helpers ---------------- */
   const I = (n, s) => P.icon(n, s);
+  /* R3 owner-1219f: the core ambient layer (.amb, #0A0A0B gradient) would paint dark behind light merchant pages */
+  if (P.r3 && typeof document !== 'undefined' && !document.getElementById('clubs-b-r3amb')) {
+    const ids = P.r3.LIGHT.concat(P.r3.DARK).map((i) => `[data-page="${i}"]`).join(',');
+    const st = document.createElement('style'); st.id = 'clubs-b-r3amb';
+    st.textContent = `.screen:is(${ids})>.amb>i:not(.img):not(.map){background:var(--bg)}.screen:is(${P.r3.LIGHT.map((i) => `[data-page="${i}"]`).join(',')})>.amb>i.img::after{background:linear-gradient(180deg,rgba(245,240,230,.1) 0%,rgba(245,240,230,.6) 38%,var(--bg) 78%)}`;
+    document.head.appendChild(st);
+  }
+  B.hero = (v, label, cur) => `<div class="clubs-b-hero"><b>${cur ? `<small>${esc(cur)}</small>` : ''}${esc(v)}</b><span>${esc(label)}</span></div>`;
+  /* a delayed state change only fires while its screen is still the top one (no dialogs leaking onto the next page) */
+  B.live = (root) => !!root && root.isConnected && [...document.querySelectorAll('#stack > .screen')].pop() === root;
+  /* R3 owner-1219f — English for strings added by the restyle */
+  if (window.__EN) Object.assign(window.__EN, {
+    '俱乐部治理 · 11月20日 至 12月20日': 'Club governance · Nov 20 – Dec 20', '队伍获取失败 · 轻点重试': "Couldn't load teams · tap to retry", '活动中多次无故缺席': 'Repeated no-shows at events',
+    '收入分账到你本人的微信': 'Income goes to your own WeChat', '附近持票玩家可申请': 'Nearby ticket holders can apply', '举报对象': 'Reported member', '本场招募': 'This session',
+    '本场排名': 'Session ranking', '不影响订单与退款': "Doesn't change orders or refunds", '仅主理人与管理员可用': 'Hosts and admins only', '你仍是俱乐部成员': "You're still a club member",
+    '你的票仍然有效': 'Your ticket is still valid', '号码已隐藏': 'Number hidden', '客诉中': 'In dispute', '履约': 'Fulfilment', '常用': 'Shortcuts', '正在进入管理…': 'Opening management…',
+    '没有可申诉的封禁': 'No ban to appeal', '讲解员临时生病 · 退款已受理': 'Guide fell ill · refund accepted', '只能用邀请码加入': 'Join with an invite code only', '场次已开始': 'Session has started',
+    '当前封禁': 'Current ban', '暂无工单': 'No tickets', '暂无成员': 'No members', '全部日期': 'All dates', '签到更正': 'Check-in corrections', '选择俱乐部': 'Choose a club', '订单': 'Order',
+    '自由探索结算': 'Free-explore settlement', '待结算': 'Pending', '可提现': 'Withdrawable', '已入账分润': 'Revenue share received', '累计实付': 'Total paid', '已取消': 'Cancelled', '公开': 'Public',
+    '活动开始至结束后 48 小时内可更正。本场：12月13日 19:30 – 12月15日 22:30': 'Corrections are open from the start until 48 h after the end. This session: Dec 13 19:30 – Dec 15 22:30',
+    '活动结束后进入客诉期': 'Dispute period starts after the event', '暂不可提现': 'Not withdrawable yet', '联系平台客服': 'Contact platform support', '线下结款，平台不代收': 'Settled offline; the platform does not collect',
+    '自由探索': 'Free explore', '外滩夜行 · 霓虹拾光 · 12月13日 19:30': 'Bund Night Walk · Neon · Dec 13 19:30', '封禁中': 'Banned', '规则': 'Rules', '加载失败 · 轻点重试': "Couldn't load · tap to retry",
+  });
   B.chev = () => P.icon('chev', 14).replace('<svg', '<svg class="chev"');
   B.at = P.ui.attrs;
   B.pt = (t) => `<div class="clubs-b-pt">${esc(t)}</div>`;
   B.sec = (t, extra) => `<div class="clubs-b-sec"><span>${esc(t)}</span>${extra || ''}</div>`;
   /* an inset-grouped row: {title, sub, value, tone, on, chev, cls, attrs} */
-  B.row = (o) => `<div class="clubs-b-row${o.cls ? ' ' + o.cls : ''}${o.on || o.raw ? '' : ' static'}"${o.on ? B.at(o.on) : ''}${o.raw || ''} role="${o.on || o.raw ? 'button' : 'group'}" tabindex="${o.on || o.raw ? 0 : -1}"><div class="tx"><b${o.danger ? ' class="danger"' : ''}>${o.html || esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.value != null ? `<span class="v${o.tone ? ' ' + o.tone : ''}">${esc(o.value)}</span>` : ''}${o.right || ''}${o.chev === false || (!o.on && !o.raw) ? '' : B.chev()}</div>`;
+  B.row = (o) => `<div class="clubs-b-row${o.cls ? ' ' + o.cls : ''}${o.on || o.raw ? '' : ' static'}"${o.on ? B.at(o.on) : ''}${o.raw || ''} role="${o.on || o.raw ? 'button' : 'group'}" tabindex="${o.on || o.raw ? 0 : -1}">${o.lead || ''}<div class="tx"><b${o.danger ? ' class="danger"' : ''}>${o.html || esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.value != null ? `<span class="v${o.tone ? ' ' + o.tone : ''}">${esc(o.value)}</span>` : ''}${o.right || ''}${o.chev === false || (!o.on && !o.raw) ? '' : B.chev()}</div>`;
   B.mark = (name, src, size) => `<span class="clubs-b-mark" style="${size ? `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px` : ''}">${src ? `<img src="${esc(src)}" alt="">` : esc((name || '城')[0])}</span>`;
   B.inlineErr = (o) => `<div class="clubs-b-inline-err${o.net ? ' net' : ''}" role="alert">${I(o.net ? 'wifioff' : 'warn', 18)}<div class="tx"><b>${esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.action ? `<button class="clubs-b-mini"${B.at(o.on || {})}>${esc(o.action)}</button>` : ''}</div>`;
   B.loading = (label, kind) => `${P.ui.skeleton(kind || 'list')}<div class="clubs-b-hint" role="status">${esc(label || '正在加载…')}</div>`;
