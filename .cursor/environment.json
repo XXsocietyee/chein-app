@@ -1,0 +1,4 @@
+{
+  "install": "xcodebuild -version && (xcodebuild -resolvePackageDependencies -project Questify.xcodeproj -scheme Questify -IDEPackageSupportDisableManifestSandbox=YES -skipMacroValidation -skipPackagePluginValidation || echo 'package resolve failed; agents resolve on first build') && (xcrun simctl list devices available | grep -m1 'iPhone 17' || true)",
+  "terminals": []
+}
