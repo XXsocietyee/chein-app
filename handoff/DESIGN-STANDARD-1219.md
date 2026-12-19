@@ -20,7 +20,7 @@ cramped; data tables, presentation and details not well executed; pages feel lik
 - Max two text sizes per card. No 11 px text except captions.
 
 ## 3. Presentation (A–F stays, plus these rules)
-- Close × is ALWAYS top-right of a modal/sheet, same position everywhere. Back chevron ALWAYS top-left of a pushed page.
+- Close is ALWAYS in the same place on every sheet: the system cancellation position (HIG sheets.md: Cancel/Close on the leading edge of the top toolbar, Done on the trailing edge; see NATIVE-STANDARD-1219.md). Back chevron ALWAYS top-left of a pushed page.
   Never a back or "上一步" button at the bottom or inside content.
 - A full-screen overlay is E (fullScreenCover) with × top-right. A quick decision is a C/D sheet or a centred card, not a
   separate page.
