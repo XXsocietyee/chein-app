@@ -565,9 +565,20 @@ struct DeregisterScreen: View {
             .padding(.horizontal, CheinSpace.side)
             .accountRise(0)
             AccountGroup(rise: 1) {
-                AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go(CheinLink.to("withdraw-history")) })
-                AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go(CheinLink.to("order-list")) })
-                AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go(CheinLink.to("my-teams")) })
+                if L15SettingsSource.data != nil {
+                    // The live status returns only "no blockers", not which conditions were checked.
+                    AccountRow(
+                        title: C("暂未发现阻止注销的事项", "Nothing is blocking deletion right now"),
+                        subtitle: C("提交前会再次核验", "Checked again before you submit"),
+                        systemImage: "checkmark",
+                        showsChevron: false,
+                        action: {}
+                    )
+                } else {
+                    AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go(CheinLink.to("withdraw-history")) })
+                    AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go(CheinLink.to("order-list")) })
+                    AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go(CheinLink.to("my-teams")) })
+                }
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
             Button {
