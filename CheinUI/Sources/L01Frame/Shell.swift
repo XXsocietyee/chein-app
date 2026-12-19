@@ -57,6 +57,11 @@ struct L01ShellBody: View {
                     .background(CheinColor.primaryFill, in: Capsule())
                     .padding(.bottom, session.hidesDock ? CheinSpace.side : CheinSpace.rowHeight * 2)
                     .accessibilityAddTraits(.isStaticText)
+                    .task(id: outcome) {
+                        try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
+                        guard !Task.isCancelled, session.outcome == outcome else { return }
+                        session.outcome = nil
+                    }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
