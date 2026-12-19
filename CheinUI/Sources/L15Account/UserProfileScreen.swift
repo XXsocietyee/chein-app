@@ -267,6 +267,8 @@ struct UserProfileScreen: View {
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
         .buttonStyle(AccountPressStyle())
+        // MP cy-profile shows counts only; the server has no follow-list route.
+        .disabled(liveSelf != nil)
     }
 
     private var actions: some View {

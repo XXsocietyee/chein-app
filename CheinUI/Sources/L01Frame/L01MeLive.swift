@@ -149,35 +149,31 @@ struct L01MeLive: View {
 
     private var stats: some View {
         HStack(spacing: 0) {
-            stat(number(profile?.following), CheinCopy(zh: "关注", en: "Following")) { session.open("follow-list") }
+            stat(number(profile?.following), CheinCopy(zh: "关注", en: "Following"))
             Rectangle()
                 .fill(CheinColor.textPrimary.opacity(0.12))
                 .frame(width: 0.5, height: CheinSpace.cta)
                 .accessibilityHidden(true)
-            stat(number(profile?.followers), CheinCopy(zh: "粉丝", en: "Followers")) { session.open("follow-list", params: ["tab": "1"]) }
+            stat(number(profile?.followers), CheinCopy(zh: "粉丝", en: "Followers"))
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.m)
     }
 
-    private func stat(_ value: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: CheinRadius.xs / 4) {
-                Text(verbatim: value)
-                    .font(.chein(.title2, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                L01Text(label)
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
+    /// MP cy-profile `pc-stats`: counts only. The server has no follow-list route (`/api/user/follow-list` is missing).
+    private func stat(_ value: String, _ label: CheinCopy) -> some View {
+        VStack(spacing: CheinRadius.xs / 4) {
+            Text(verbatim: value)
+                .font(.chein(.title2, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.textPrimary)
+            L01Text(label)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
         }
-        .buttonStyle(L01PressStyle())
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(value) \(label.text(lang))"))
-        .accessibilityAddTraits(.isButton)
     }
 
     private var ticketButton: some View {
