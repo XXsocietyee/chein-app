@@ -52,7 +52,9 @@ extension EnvironmentValues {
 
 public extension View {
     func cheinCurrentAccount(_ account: L01CurrentAccount?) -> some View {
-        environment(\.l01Account, L01AccountSource(account))
+        let source = L01AccountSource(account)
+        return environment(\.l01Account, source)
+            .environment(\.cheinMe, source.account.map { CheinMe(nickname: $0.nickname, avatarData: $0.avatarData) })
     }
 }
 
