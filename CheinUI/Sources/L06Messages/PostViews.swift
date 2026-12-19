@@ -1649,10 +1649,10 @@ struct PostComposeView: View {
                         column
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    if !editing {
+                    if !editing && !live {
                         Button { session.toast("已添加一段帖文", "Post block added") } label: {
                             HStack(spacing: CheinRadius.s) {
-                                L06Avatar(id: "me")
+                                meAvatar
                                     .scaleEffect(0.41)
                                     .frame(width: CheinRadius.m + 2, height: CheinRadius.m + 2)
                                     .frame(width: CheinHit.minimum)
@@ -1730,12 +1730,12 @@ struct PostComposeView: View {
 
     private var rail: some View {
         VStack(spacing: CheinRadius.xs - 2) {
-            L06Avatar(id: "me")
+            meAvatar
             Capsule()
                 .fill(CheinColor.secondaryFill)
                 .frame(width: 2)
                 .frame(minHeight: CheinRadius.l + CheinRadius.s, maxHeight: .infinity)
-            L06Avatar(id: "me")
+            meAvatar
                 .scaleEffect(0.41)
                 .frame(width: CheinRadius.m + 2, height: CheinRadius.m + 2)
                 .opacity(0.45)
@@ -1743,10 +1743,17 @@ struct PostComposeView: View {
         .frame(width: CheinHit.minimum)
     }
 
+    private var meAvatar: some View { L06Avatar(id: "me", systemImage: live ? "person.fill" : nil).accessibilityHidden(live) }
+
+    private var meName: CheinCopy? {
+        guard live else { return L06People.name("me") }
+        return L06Live.data?.viewerName.map { CheinCopy(zh: $0, en: $0) }
+    }
+
     private var column: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(spacing: CheinRadius.xs / 2) {
-                L06Label(L06People.name("me"), weight: .semibold)
+                if let meName { L06Label(meName, weight: .semibold) }
                 if !editing {
                     Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
                     Button { openSheet(.topic) } label: {

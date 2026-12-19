@@ -23,6 +23,10 @@ final class L06MessagesLive: L06MessagesData {
     }
 
     var isSignedIn: Bool { session?.account != nil }
+    var viewerName: String? {
+        guard let name = session?.account?.nickname.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return name
+    }
 
     // MARK: im-list
 

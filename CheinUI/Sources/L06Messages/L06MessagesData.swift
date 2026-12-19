@@ -161,6 +161,8 @@ public enum L06PostComposeResult: Sendable {
 public protocol L06MessagesData: AnyObject {
     /// False for a guest; pages that need sign-in show their prototype signed-out state.
     var isSignedIn: Bool { get }
+    /// The signed-in player's nickname for the composer header; nil when unknown (no sample name stands in).
+    var viewerName: String? { get }
 
     /// im-list: the player's conversations, newest first is not required (the page sorts).
     func conversations() async -> CheinLoad<[L06LiveConversation]>
