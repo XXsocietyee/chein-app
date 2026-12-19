@@ -99,7 +99,7 @@ struct L19GameShell: View {
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID) {
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 })
-                    // Both maps draw their first counter under the native back button.
+                    // Both maps draw their first counter under the navigation bar's Close.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
                     .id(model.pageID + ":" + (monopolyNav ?? ""))
@@ -116,59 +116,24 @@ struct L19GameShell: View {
             if model.pageID == "play-session", L19AuditOverlay.applies(model.state) {
                 L19AuditOverlay()
             }
-            edgeStrip
             if let islandLive {
                 L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
                     .frame(maxWidth: .infinity)
             }
-            HStack(spacing: CheinRadius.xs) {
-                gameBack
-                if sessionPage != nil {
-                    Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinRadius.s)
-                        .padding(.vertical, CheinRadius.xs)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .allowsHitTesting(false)
-                }
+            if sessionPage != nil {
+                Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinRadius.s)
+                    .padding(.vertical, CheinRadius.xs)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.leading, CheinRadius.s)
+                    .allowsHitTesting(false)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
-    }
-
-    /// The prototype's velocity swipe-back works over the game iframe. WKWebView swallows touches before SwiftUI sees
-    /// them, so a 24 pt leading strip (the stage's edge-swipe start zone) stays SwiftUI-hit-testable above the web view;
-    /// touches there drive L19Stage's edge swipe, everywhere else reaches the game.
-    private var edgeStrip: some View {
-        Color.clear
-            .frame(width: CheinSpace.titleToContent)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-    }
-
-    private var gameBack: some View {
-        // proto.css .gm-back on .glass-btn: a 44 pt glass circle, rgba(20,20,24,.55) over a 20 pt blur, 12 pt in,
-        // 56 pt down (just under the status bar), chevron P.icon('back', 20); :active scales to .9 on the glass spring.
-        Button {
-            model.leaveGame()
-        } label: {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.ground.opacity(0.55), in: Circle())
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
-                .clipShape(Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(L19GameBackPress())
-        .padding(.leading, CheinRadius.s)
-        .accessibilityLabel(Text(L19Copy.back.text(lang)))
+        .modifier(L19RunClose(running: L19GameFile.url(for: model.pageID) != nil, message: L19Copy.localRunLost))
     }
 
     private func endNav() {
@@ -233,15 +198,6 @@ struct L19GameShell: View {
             .frame(maxHeight: CheinSpace.rowHeight * 5)
             .padding(.bottom, CheinSpace.sectionTop)
         }
-    }
-}
-
-/// .glass-btn:active{transform:scale(.9)} with the glass spring.
-fileprivate struct L19GameBackPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
-            .animation(CheinMotion.glass, value: configuration.isPressed)
     }
 }
 

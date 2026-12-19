@@ -1317,6 +1317,18 @@ enum ReviewedPlayerReadRoute {
         return issued
     }
 
+    /// Topic self-play sign-up (MP topic/index.js: consent AGREE → `registration/create`). No `registration/pay/app`:
+    /// only a free create is reachable (`TopicSelfPlaySaleGate.flowApproved`); paid self-play stays closed.
+    static func selfPlaySignupRoutes() -> [BusinessRuntimeFeature: Set<BusinessRuntimeRoute>] {
+        func posts(_ paths: [String]) -> Set<BusinessRuntimeRoute> { Set(paths.compactMap { try? BusinessRuntimeRoute.post($0) }) }
+        return [
+            .topicSelfPlayRead: posts(["api/topic/info-to-user", "api/registration/info"]),
+            .topicSelfPlayCreate: posts(["api/registration/create"]),
+            .topicSelfPlayConsentRead: posts(["api/compliance/consents/latest"]),
+            .topicSelfPlayConsentWrite: posts(["api/compliance/consents"])
+        ]
+    }
+
     /// Static IM routes for audit, chain, check-in, moderation and role create. The poll create-receipt read is not
     /// granted: the MP has no such call, the poll `create` reply / `result` read is the record.
     /// Per-message and per-record routes are not issued here; the channel tools screen calls them.
@@ -1746,6 +1758,7 @@ enum ReviewedPlayerReadRoute {
         if socialRole(context) { imRoutes.merge(MPFirstSocialApprovals.publishingRoutes(baseURL: context.baseURL)) { $0.union($1) } }
         // fix/1128c-ai-showcase: AI theme draft + quota (player, club); club design, template fill, safety precheck (club).
         if socialRole(context) { imRoutes.merge(AICreationReleaseApprovals.routes(baseURL: context.baseURL, role: context.role)) { $0.union($1) } }
+        if socialRole(context) { imRoutes.merge(Self.selfPlaySignupRoutes()) { $0.union($1) } }
         let businessConfiguration = try? BusinessRuntimeConfiguration(
             market: .china, baseURL: context.baseURL, namespace: context.session.namespace,
             accountID: context.session.accountID, routes: imRoutes,
@@ -1759,6 +1772,7 @@ enum ReviewedPlayerReadRoute {
             officialActionApproval: officialPlayerActions(context),
             configuration: playConfiguration(context),
             businessConfiguration: businessConfiguration,
+            signupDocument: socialRole(context) ? SignupNoticeDocumentProvider.configured() : nil,
             weChatPaymentConfiguration: WeChatPaymentBuildSettings.current,
             // fix/1128c (plan audit J-04a): shop NPC text + voice reach the server; `shopNpcChat` decides there.
             shopNPCGrants: playerWritesEnabled ? Self.releaseShopNPCGrants() : .init(),

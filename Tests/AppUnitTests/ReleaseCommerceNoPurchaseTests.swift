@@ -142,6 +142,68 @@ import QuestifyCore
         XCTAssertFalse(ReleaseCommerce.closesInThisBuild(.payment), "DEBUG/TEST build")
     }
 
+    private func selfPlayTopic(selfPlay: Int, price: String) throws -> TopicDetail {
+        let json = #"{"id":992001,"name":"Topic","productType":1,"lifecycle":3,"selfPlay":\#(selfPlay),"selfPlayPrice":\#(price),"omsTicketList":[{"id":5,"name":"Ticket","price":29,"totalInventory":30,"remainingInventory":20}]}"#
+        return try JSONDecoder().decode(TopicDetail.self, from: Data(json.utf8))
+    }
+
+    /// QA-059: a ¥0 self-play topic opens its sign-up without the external-checkout approval.
+    func testFreeSelfPlayOpensWithoutCheckoutApproval() throws {
+        let topic = try selfPlayTopic(selfPlay: 1, price: "0.00")
+        XCTAssertTrue(TopicSelfPlaySaleGate.flowApproved(topic: topic, externalCheckoutApproved: false))
+        XCTAssertEqual(L17TopicsLiveFormat.selfPlayPrice(topic), 0)
+    }
+
+    func testPaidSelfPlayStaysClosed() throws {
+        let topic = try selfPlayTopic(selfPlay: 1, price: "29")
+        XCTAssertFalse(TopicSelfPlaySaleGate.flowApproved(topic: topic, externalCheckoutApproved: false))
+        XCTAssertEqual(L17TopicsLiveFormat.selfPlayPrice(topic), 29)
+        XCTAssertFalse(try selfPlayTopic(selfPlay: 1, price: "0.5").selfPlayPrice == 0)
+        XCTAssertFalse(TopicSelfPlaySaleGate.flowApproved(topic: try selfPlayTopic(selfPlay: 1, price: "0.5"), externalCheckoutApproved: false))
+    }
+
+    func testSelfPlayOffIsHidden() throws {
+        let topic = try selfPlayTopic(selfPlay: 0, price: "0")
+        XCTAssertFalse(TopicSelfPlaySaleGate.flowApproved(topic: topic, externalCheckoutApproved: false))
+        XCTAssertFalse(TopicSelfPlaySaleGate.flowApproved(topic: topic, externalCheckoutApproved: true))
+        XCTAssertNil(L17TopicsLiveFormat.selfPlayPrice(topic))
+    }
+
+    /// The sign-up grants create and consent, never `registration/pay/app`.
+    func testSelfPlaySignupRoutesIssueNoPayment() throws {
+        let routes = ReviewedProductionGateLeases.selfPlaySignupRoutes()
+        XCTAssertNil(routes[.topicSelfPlayPay])
+        XCTAssertEqual(Set(routes.keys), [.topicSelfPlayRead, .topicSelfPlayCreate, .topicSelfPlayConsentRead, .topicSelfPlayConsentWrite])
+        XCTAssertFalse(routes.values.contains { $0.isEmpty })
+        let paths = routes.values.flatMap { $0.map(\.path) }
+        XCTAssertFalse(paths.contains { ReleaseMoneyWriteSwitch.blocks("/" + $0) }, "\(paths)")
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        XCTAssertNoThrow(try BusinessRuntimeConfiguration(market: .china, baseURL: base, namespace: "ns", accountID: 7, routes: routes))
+    }
+
+    /// No notice URL, no document: the flow (and the 免费开玩 entry) stays hidden.
+    func testEmptyNoticeURLHidesSelfPlay() throws {
+        XCTAssertNil(SignupNoticeDocumentProvider.configured(""))
+        XCTAssertNil(SignupNoticeDocumentProvider.configured("  "))
+        XCTAssertNil(SignupNoticeDocumentProvider.configured(nil))
+        let test = try XCTUnwrap(URL(string: "https://test.example/"))
+        let path = "api/agreement/get?type=activity_host_data_sharing"
+        XCTAssertEqual(SignupNoticeDocumentProvider.noticeURL(path, baseURL: test)?.absoluteString,
+                       "https://test.example/api/agreement/get?type=activity_host_data_sharing")
+        XCTAssertNil(SignupNoticeDocumentProvider.noticeURL(path, baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:8099"))))
+        XCTAssertNil(SignupNoticeDocumentProvider.noticeURL("http://notice.example/a", baseURL: test))
+        XCTAssertEqual(SignupNoticeDocumentProvider.noticeURL("https://notice.example/a", baseURL: test)?.absoluteString, "https://notice.example/a")
+    }
+
+    func testNoticeVersionTakesTheNewerAgreeOnRecord() {
+        XCTAssertEqual(SignupNoticeDocumentProvider.newer("v2.1", nil), "v2.1")
+        XCTAssertEqual(SignupNoticeDocumentProvider.newer("v2.1", "v2.0"), "v2.1")
+        XCTAssertEqual(SignupNoticeDocumentProvider.newer("v2.1", "v2.1"), "v2.1")
+        XCTAssertEqual(SignupNoticeDocumentProvider.newer("v2.1", "v2.2"), "v2.2")
+        XCTAssertEqual(SignupNoticeDocumentProvider.newer("v2.1", "v2.10"), "v2.10")
+        XCTAssertEqual(SignupNoticeDocumentProvider.newer("v2.1", "latest"), "v2.1")
+    }
+
     /// Store copy must not point anywhere to buy (App Store Review Guidelines 3.1.1 / 3.1.3).
     func testNewNoPurchaseCopyPointsNowhereElse() {
         let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en")

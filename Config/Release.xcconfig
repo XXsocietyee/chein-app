@@ -8,6 +8,8 @@ DEVELOPMENT_TEAM = 9VHY8N755R
 QUESTIFY_API_BASE_URL = https:/$()/www.chengyinhub.com/prod-api/
 QUESTIFY_SESSION_REALM = cn-prod
 QUESTIFY_MARKET = CN
+// No official 报名信息共享 notice yet: topic self-play stays hidden in Release (owner TODO).
+QUESTIFY_SIGNUP_NOTICE_URL =
 // Enablement (Apple + SMS sign-in, legal catalog, wallet/orders/favorites/coupons reads) comes from the
 // reviewed China composition in App/RegionalLaunchConfiguration.swift, not from build settings.
 // Payout, withdrawal, payment and virtual-goods switches are not touched here; password login stays off.

@@ -579,10 +579,12 @@ struct L19Rise: ViewModifier {
     }
 }
 
+/// The lane's swipe back for a page at a stack root; a pushed page has the system's.
 struct L19SwipeBack: ViewModifier {
     var enabled: Bool = true
     let back: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinSystemBack) private var systemBack
     @State private var drag: CGFloat = 0
     @State private var dragOrigin: CGFloat = 0
     @State private var tracking = false
@@ -598,8 +600,8 @@ struct L19SwipeBack: ViewModifier {
                         .onChange(of: geo.size.width) { _, new in width = new }
                 }
             )
-            .simultaneousGesture(gesture)
-            .preference(key: CheinInnerNavigation.self, value: true)
+            .simultaneousGesture(gesture, including: systemBack ? .subviews : .all)
+            .preference(key: CheinInnerNavigation.self, value: !systemBack)
     }
 
     private var gesture: some Gesture {

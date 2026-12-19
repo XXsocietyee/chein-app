@@ -42,6 +42,7 @@ struct L19LivePlay: View {
             .sheet(item: $model.liveStop) { ref in
                 L19LiveStopSheet(stationID: ref.id)
                     .environmentObject(model)
+                    .environment(\.cheinSystemBack, false)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -143,7 +144,7 @@ struct L19LiveStopSheet: View {
             .padding(CheinSpace.side)
         }
         .background(CheinColor.ground)
-        .sheet(isPresented: $scanning) { scanner }
+        .sheet(isPresented: $scanning) { scanner.environment(\.cheinSystemBack, false) }
     }
 
     private var busy: Bool { model.liveBusy != nil }

@@ -95,6 +95,7 @@ struct NativeTopicDetail: View {
         #endif
         .toolbar { toolbar }
         .toolbar(.visible, for: .navigationBar)
+        .cheinContentOwnsSystemBar()
         .sensoryFeedback(.success, trigger: favTick)
         .sensoryFeedback(.impact(weight: .medium), trigger: ctaTick)
         .onAppear {

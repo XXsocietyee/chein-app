@@ -87,8 +87,14 @@ private struct CheinButtonPressStyle: ButtonStyle {
     }
 }
 
+extension EnvironmentValues {
+    /// True where the navigation bar shows the system back for this page (NATIVE-RULES R1); `CheinBackButton` then draws nothing.
+    @Entry public var cheinSystemBack: Bool = false
+}
+
 public struct CheinBackButton: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinSystemBack) private var systemBack
     private let action: () -> Void
     @State private var taps = 0
 
@@ -97,6 +103,10 @@ public struct CheinBackButton: View {
     }
 
     public var body: some View {
+        if !systemBack { button }
+    }
+
+    private var button: some View {
         Button(action: {
             taps += 1
             action()
