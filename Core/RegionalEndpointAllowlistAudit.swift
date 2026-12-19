@@ -124,7 +124,7 @@ public struct RegionalEndpointAuditReport: Equatable, Sendable {
             violations.isEmpty
     }
 
-    /// True when no legacy `47.103.124.64` URLs or policy violations were detected.
+    /// True when no legacy production DB host URLs or policy violations were detected.
     public var passesReleasePreflight: Bool {
         rejectedLegacyMiniProgramURLs.isEmpty && violations.isEmpty
     }
@@ -149,17 +149,18 @@ public struct RegionalEndpointAuditReport: Equatable, Sendable {
 }
 
 /// Pure auditor enforcing `CN` vs `US` endpoint allowlist isolation, default fail-closed blocking
-/// of high-risk write endpoints, and rejection of the legacy mini-program host `47.103.124.64`.
+/// of high-risk write endpoints, and rejection of the legacy mini-program host (the production DB host,
+/// compared by SHA-256 digest via `ForbiddenProductionHost`).
 public enum RegionalEndpointAllowlistAudit {
     /// Legacy mini-program IP host that must never be used in any regional configuration or endpoint URL.
-    public static let forbiddenLegacyMiniProgramHost = "47.103.124.64"
+    public static let forbiddenLegacyMiniProgramHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256
 
     /// Canonical list of high-risk write routes audited on every release preflight check.
     public static var requiredHighRiskWriteRoutes: [String] {
         RegionalHighRiskWriteRoute.canonicalPaths
     }
 
-    /// Returns true if the candidate URL string or `URL` targets the legacy mini-program host `47.103.124.64`.
+    /// Returns true if the candidate URL string or `URL` targets the legacy mini-program host (digest compare).
     public static func targetsLegacyMiniProgramHost(_ rawURL: String?) -> Bool {
         guard let trimmed = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else {
@@ -167,10 +168,10 @@ public enum RegionalEndpointAllowlistAudit {
         }
         if let components = URLComponents(string: trimmed),
            let host = components.host?.lowercased(),
-           host == forbiddenLegacyMiniProgramHost {
+           ForbiddenProductionHost.matches(host) {
             return true
         }
-        return trimmed.contains(forbiddenLegacyMiniProgramHost)
+        return ForbiddenProductionHost.occurs(in: trimmed)
     }
 
     /// Evaluates whether a single endpoint URL or route is permitted for the active regional market.

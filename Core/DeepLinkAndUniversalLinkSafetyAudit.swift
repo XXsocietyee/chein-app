@@ -1,7 +1,7 @@
 import Foundation
 
 /// Audits incoming Universal Links and deep-link routes for security, privacy, and parity safety:
-/// - Rejects non-HTTPS schemes and untrusted or raw-IP hosts (including legacy `47.103.124.64`),
+/// - Rejects non-HTTPS schemes and untrusted or raw-IP hosts (including the legacy production DB host),
 /// - Detects incomplete social profile links (`memberID <= 0` -> `.incompleteProfileLinkFallback` with `"social.incompleteLink"`),
 /// - Enforces session realm isolation (`cn-*` vs `us-*`) and authentication gating for protected member/club/merchant/order routes,
 /// - Never auto-triggers mutations, payments, or location sharing from an inbound link.

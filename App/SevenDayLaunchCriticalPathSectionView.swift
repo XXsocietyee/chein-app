@@ -94,7 +94,7 @@ public struct SevenDayLaunchPlanSnapshot: Sendable, Equatable {
                 id: "day-1",
                 dayLabel: "Day 1",
                 title: "环境配置与生产 HTTPS 门禁冻结",
-                deliverableSummary: "注入 Config/Local.xcconfig，阻断 47.103.124.64 与非 HTTPS 路由",
+                deliverableSummary: "注入 Config/Local.xcconfig，阻断生产库主机与非 HTTPS 路由",
                 status: .notVerified
             ),
             .init(

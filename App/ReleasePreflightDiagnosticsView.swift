@@ -306,7 +306,7 @@ public extension ReleasePreflightAndUIReadinessContract {
             case .nonHTTPS:
                 return "QUESTIFY_API_BASE_URL 必须使用 HTTPS 协议"
             case .legacyMiniProgramHostRejected:
-                return "严禁使用旧小程序遗留 IP (47.103.124.64) 作为正式 API 地址"
+                return "严禁使用旧小程序遗留 IP（\(ForbiddenProductionHost.redactedLabel)）作为正式 API 地址"
             case .placeholderOrLoopbackHost:
                 return "QUESTIFY_API_BASE_URL 不能为占位域名、本地回环或裸 IPv4 地址"
             case .containsCredentialsQueryOrFragment:
