@@ -575,32 +575,13 @@ extension MPParityRoute {
     }
 }
 
+/// MP xmas/index.js: the hunt is the bundled catalogue ("不发请求"); a route's topic is read when it opens.
 @MainActor private struct PlayerChristmasRoutes: View {
     let session: AppSession
-    @Environment(\.cheinLang) private var lang
-    @State private var live: Bool?
 
     var body: some View {
-        Group {
-            if live == true {
-                XmasHuntHomeView(account: session.account.map { String($0.id) } ?? "",
-                    topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) })
-            } else if live == false {
-                ContentUnavailableView {
-                    Label(lang == .zh ? "暂时无法查看圣诞路线" : "Christmas routes unavailable", systemImage: "map")
-                } actions: {
-                    CYStateActions {
-                        Button(lang == .zh ? "重试" : "Retry") { live = nil }
-                    }
-                }
-            } else {
-                ProgressView().task {
-                    guard let first = XmasHuntCatalogSource.topicIDs.min() else { live = false; return }
-                    let available = (try? await session.topicReader.topicDetail(id: first)) != nil
-                    if !Task.isCancelled { live = available }
-                }
-            }
-        }
+        XmasHuntHomeView(account: session.account.map { String($0.id) } ?? "",
+            topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) })
     }
 }
 
