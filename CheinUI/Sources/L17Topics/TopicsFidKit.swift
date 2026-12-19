@@ -92,13 +92,15 @@ struct L17TdArt: View {
     let symbol: String
     var style: CheinTextStyle = .largeTitle
     var picture: String? = nil
+    /// Off where the art is a thin strip under text (folded tickets): the placeholder icon would sit on the title.
+    var showsSymbol = true
 
     var body: some View {
         ZStack {
             CheinColor.secondaryFill
             if let path = L17Pic.usable(picture) {
                 CheinPicture(path)
-            } else {
+            } else if showsSymbol {
                 L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
             }
         }
