@@ -943,20 +943,27 @@ struct L17TopicDetail: View {
                 "ticket",
                 CheinColor.warning,
                 L17Copy("我的门票", "My ticket"),
-                applied
+                liveMode
+                    ? L17Copy("看看票种和场次", "See types and sessions")
+                    : applied
                     ? L17Copy("1 张可用 · 90 天内有效", "1 ready · valid for 90 days")
                     : L17Copy("还没有门票 · 看看票种和场次", "No ticket yet · see types and sessions"),
-                L17Copy(applied ? "我的门票，1 张可用" : "我的门票，还没有门票", applied ? "My ticket, 1 ready" : "My ticket, none yet")
+                liveMode
+                    ? L17Copy("我的门票", "My ticket")
+                    : L17Copy(applied ? "我的门票，1 张可用" : "我的门票，还没有门票", applied ? "My ticket, 1 ready" : "My ticket, none yet")
             ) { session.go(CheinLink.to("topic-tickets")) }
             hairline.padding(.leading, CheinSpace.rowHeight)
-            journeyRow(
-                "point.topleft.down.to.point.bottomright.curvepath",
-                CheinColor.accent,
-                L17Copy("游玩记录 · 2 次", "Run history · 2 runs"),
-                L17Copy("最近 12月6日 19:40 · 通关 · 第 12 名", "Latest Dec 6, 19:40 · cleared · 12th"),
-                L17Copy("游玩记录，2 次", "Run history, 2 runs")
-            ) { session.presentFace(.history) }
-            hairline.padding(.leading, CheinSpace.rowHeight)
+            // Live: no per-topic run-history read, so the sample counts stay preview-only.
+            if !liveMode {
+                journeyRow(
+                    "point.topleft.down.to.point.bottomright.curvepath",
+                    CheinColor.accent,
+                    L17Copy("游玩记录 · 2 次", "Run history · 2 runs"),
+                    L17Copy("最近 12月6日 19:40 · 通关 · 第 12 名", "Latest Dec 6, 19:40 · cleared · 12th"),
+                    L17Copy("游玩记录，2 次", "Run history, 2 runs")
+                ) { session.presentFace(.history) }
+                hairline.padding(.leading, CheinSpace.rowHeight)
+            }
             journeyRow(
                 "square.and.arrow.up",
                 CheinColor.success,
