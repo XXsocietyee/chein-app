@@ -215,3 +215,68 @@ CI at `832385e52` (includes `96e3c8f8e`; that commit's own compile run was cance
 Contract checks: the modules that read the touched files fail the same tests before and after the change (all pre-existing).
 
 Mini-program issues found: none. The xmas topics 9920001… referenced by the MP and app catalogue are missing on TEST.
+
+## Round 5 (dispatch ctx_15aae5ec81a1): QA-074, QA-075, QA-073, QA-077 on QA build 3263a7597
+
+### QA-074 + QA-075: live-run stations (`c8438f499`)
+- QA-074 root cause: every TEST station (templates 992101–992106) has `advanced_config_json`, so
+  `PlayExperienceCoordinator.review()` threw `invalidAction` before any request went out (`hasAdvancedPrerequisite`, kit
+  not ready). The banner from `report()` was drawn on the stage under the sheet, so the player saw nothing.
+- A station now opens the full station page when the run is server-judged (`mode` 1) and the station has a kit or a
+  non-answer task (`L19GamesLive.needsStationPage`). The page is the existing `PlayExperienceNodeView` (App), shown in a
+  system sheet with a `.cancellationAction` Close. It does what MP `pages/play` `startGame` / `onAdvancedReady` do: the kit
+  first (`PlayAdvancedView`: qa pick options, d20 / d6 dice, hint ladder, photo check), then the base task (arrive for
+  vm 0/5/8/9/10, else the answer). Camera and library sheets are the same as the session play runtime.
+- Plain answer / arrive / scan stations keep `L19LiveStopSheet`. Its result (accepted / rejected / pending /
+  unavailable) now shows inside the sheet (`play.live.notice`) as well as in the toast.
+- The raw seed label: TEST puts `E2E 站点：qa_pick` in `cms_topic_node.description` and the real title in `hook_text`.
+  The station lead is now `storyText ?? hookText ?? description`, the order of MP `utils/game-shell.js`.
+- This stays minimal so it fits the full type coverage on `feat/all-task-types-1219`: the only CheinUI contract is
+  `L19PlayStation.kit` plus `L19GamesData.l19StationPage(scope:stationID:)` (defaults to nil). Every type renderer is
+  the existing App one.
+- Test: `TicketWalletPlayEntryTests.testPlaykitAndPhotoStationsOpenTheStationPage`.
+
+### QA-073: 免费开玩 did nothing for a merchant account (`fa1b87316`)
+- `AppSession.topicSelfPlayFlow` only builds the flow for roles player and club, so for merchant 9005 the topic page got
+  no self-play page and only toasted 自助开玩暂未开放. Now `L17TopicsData.l17SelfPlayRefusal(topicID:)` gives the reason,
+  and the topic page shows it as a system `.alert` (sheet kit A, 知道了 / Got it). For a merchant account the reason is
+  商家不能报名俱乐部活动 / Merchant accounts can't sign up for club events, the server's own refusal.
+- If the server refuses the create itself, `TopicSelfPlayHTTPClient.create` reads the `{code, msg}` envelope
+  (code ≠ 200) and throws `TopicSelfPlayFailure.refused(msg)`. `TopicSelfPlayFlow.serverMessage` keeps the text, and
+  `TopicSelfPlaySheet` shows it as an `.alert`. The pending lock and phase rules don't change.
+- Test: `TopicSelfPlayFlowTests.testCreateRefusalKeepsTheServerMessage`.
+
+### QA-077: club 7001 → 进入频道 showed two backs and the title over the first message (`64fb0e7ab`)
+- The second ‹ was `CheinSessionDestination`'s `CheinBackButton`, drawn above every App session page even when that page
+  sits under the L08 stack's system bar. `L08DtPushedPage` now sets `cheinSystemBack` for session-backed pages
+  (club-chat and session paths), so only the system back shows. This doesn't depend on `cheinPushedPage` on
+  `qa/parity-1219`, which `L08DtPushedPage` doesn't set.
+- The 城瘾跑团 name band (`messaging.history.hero`, top safe-area inset) had no background, so scrolled messages
+  showed through it. It now has the page background.
+
+### Checks
+- Contract checks, full `Tests/ContractChecks` before and after with `git stash`: the same 312 failures, all
+  pre-existing, none new.
+- `check_native_rules.py CheinUI/Sources App`: counts are identical before and after. The overall FAIL is the base
+  branch's geometry_reader / tap_gesture_not_button / hardcoded_color.
+- `check_no_nested_navigation_stack.py` is ok, and `check_test_shards.py` reports 0 errors.
+- `App/AppSession.swift` is still 7977 lines.
+
+§4 checklist (station sheet, topic refusal, club channel):
+
+| # | Result |
+|---|---|
+| 1 ★ system back | Y: club channel has only the system back |
+| 2 ★ Close | Y: station page Close at `.cancellationAction` |
+| 3 ★ one sheet at a time | Y: kit stations open one sheet, not the stop sheet |
+| 5 alert for a critical message | Y: self-play refusal `.alert` (topic page and self-play sheet) |
+| 8 ★ / 10 ★ glass, colours | Y: tokens only (`CYDS.Tone.bg`, `L19Banner` tones) |
+| 12 ★ fonts | Y: no fixed sizes added |
+| 17 ★ tappables are Buttons | Y |
+| 23 back returns to entry | Y |
+| 26 zh + en | Y |
+
+Mini-program issues found: none in the MP. TEST data notes:
+- Station descriptions are seed labels (`E2E 站点：…`); the MP shows `hookText` first, as the app now does.
+- Topic 992001 says 上海, but its stations are in Guangzhou.
+- 13900000005 is the existing merchant account 商家二号 (QA-076).
