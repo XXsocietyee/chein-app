@@ -411,6 +411,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
                      },
                      login: { AnyView(NativeLoginHost(session: session)) })
             .modifier(NativeSessionServices(session: session))
+            .modifier(PlatformDiagnosticsUploadTrigger(session: session))
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
             .onChange(of: phase) { _, next in
