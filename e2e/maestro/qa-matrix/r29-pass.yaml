@@ -1,0 +1,34 @@
+# QA row 29 · Pass market — U, L, A, C (QA-030)
+appId: invalid.example.questify.ios
+name: r29-pass
+tags:
+  - qa-matrix
+  - row-29
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-C
+  - recheck
+  - QA-030
+---
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- tapOn:
+    id: "tab.posts"
+- tapOn:
+    id: "posts.pass"
+- waitForAnimationToEnd:
+    timeout: 4000
+# QA-030: no 通行证 product / 首发价 on iOS v1.
+- assertNotVisible: ".*首发价.*"
+- assertNotVisible: ".*30 天通行证.*"
+- assertNotVisible: ".*¥19\\.90.*"
+- takeScreenshot: qa-r29-pass-${QA_PASS}
+- tapOn:
+    text: "我的订单|My orders"
+    optional: true
+- takeScreenshot: qa-r29-pass-orders-${QA_PASS}
+- tapOn:
+    text: "礼品|Gift"
+    optional: true
+- takeScreenshot: qa-r29-pass-gifts-${QA_PASS}

@@ -1,0 +1,45 @@
+# QA row 18 · Deep links — L, A, C (QA-022 universal link)
+appId: invalid.example.questify.ios
+name: r18-deeplinks
+tags:
+  - qa-matrix
+  - row-18
+  - dim-L
+  - dim-A
+  - dim-C
+  - recheck
+  - QA-022
+---
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://topic/${QA_TOPIC_PLAY}
+- extendedWaitUntil:
+    visible: ".*外滩钟声.*|.*Bund.*"
+    timeout: 15000
+- takeScreenshot: qa-r18-topic-${QA_PASS}
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://topic/99999999
+- extendedWaitUntil:
+    visible: ".*(链接已失效|Link has expired).*"
+    timeout: 15000
+- takeScreenshot: qa-r18-missing-${QA_PASS}
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://nonsense/abc
+- extendedWaitUntil:
+    visible: ".*(无法打开此页面|Can.t open this page).*"
+    timeout: 15000
+- takeScreenshot: qa-r18-unsupported-${QA_PASS}
+# C / QA-022: a documented https link must open the topic or show the not-supported sheet, never nothing.
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: https://www.chengyinhub.com/app/topic/${QA_TOPIC_PLAY}
+- extendedWaitUntil:
+    visible: ".*(外滩钟声|Bund|无法打开此页面|Can.t open this page).*"
+    timeout: 15000
+- takeScreenshot: qa-r18-universal-${QA_PASS}

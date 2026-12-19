@@ -1,0 +1,20 @@
+appId: invalid.example.questify.ios
+name: qa-matrix cold launch into a deep link
+---
+# runFlow env: URL (chein://topic/<id>, chein://club/<id>, chein://ticket/<id>, chein://roam/go ...)
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(${QA_LANG})"
+      "-AppleLocale": "${QA_LOCALE}"
+      "-UIPreferredContentSizeCategoryName": "${QA_CTSIZE}"
+      "--debug-open-url": "${URL}"
+      "--debug-open-url-delay": "1.5"
+- runFlow: ../../subflows/dismiss-consent.yaml
+- waitForAnimationToEnd:
+    timeout: 4000

@@ -1,0 +1,72 @@
+# QA row 15 · 待提交确认 (unknown outcome) via forced offline — all 8 dims
+appId: invalid.example.questify.ios
+name: r15-play-pending
+tags:
+  - qa-matrix
+  - row-15
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - needs-fixture
+  - writes-test
+---
+# Submit while --e2e-force-offline is on → the answer must stay 待提交确认 (never scored on device);
+# relaunch online → the pending submit resolves from the server.
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(${QA_LANG})"
+      "-AppleLocale": "${QA_LOCALE}"
+      "-UIPreferredContentSizeCategoryName": "${QA_CTSIZE}"
+      "--e2e-force-offline": "YES"
+- runFlow: ../subflows/dismiss-consent.yaml
+- runFlow:
+    file: subflows/start-play.yaml
+    env:
+      TICKET_TITLE: ${QA_PLAY_TICKET_TITLE}
+- tapOn:
+    id: "play.live.station"
+- runFlow:
+    when:
+      visible:
+        id: "play.live.answerField"
+    commands:
+      - tapOn:
+          id: "play.live.answerField"
+      - inputText: ${QA_PLAY_ANSWER}
+      - tapOn:
+          id: "play.live.submit"
+- runFlow:
+    when:
+      visible:
+        id: "play.live.option"
+    commands:
+      - tapOn:
+          id: "play.live.option"
+          index: 0
+- extendedWaitUntil:
+    visible:
+      id: "play.live.pending"
+    timeout: 20000
+- assertNotVisible: ".*(已通关|Cleared).*"
+- takeScreenshot: qa-r15-pending-${QA_PASS}
+- runFlow: subflows/launch.yaml
+- runFlow:
+    file: subflows/start-play.yaml
+    env:
+      TICKET_TITLE: ${QA_PLAY_TICKET_TITLE}
+- extendedWaitUntil:
+    notVisible:
+      id: "play.live.pending"
+    timeout: 30000
+- takeScreenshot: qa-r15-resolved-${QA_PASS}

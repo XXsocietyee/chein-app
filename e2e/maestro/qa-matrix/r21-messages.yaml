@@ -1,0 +1,46 @@
+# QA row 21 · Messages / IM — W (send + read back), A (+ QA-052, QA-058 re-check)
+appId: invalid.example.questify.ios
+name: r21-messages
+tags:
+  - qa-matrix
+  - row-21
+  - dim-W
+  - dim-A
+  - recheck
+  - QA-052
+  - QA-058
+---
+# Sending writes one message to the TEST DM QA_DM_NAME (only with QA_ALLOW_WRITES=1).
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- runFlow: subflows/go-messages.yaml
+# QA-052: real last-message times, not 1月1日 on every row.
+- assertNotVisible:
+    text: "1月1日"
+    index: 2
+- takeScreenshot: qa-r21-list-${QA_PASS}
+- tapOn: ${QA_DM_NAME}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r21-dm-${QA_PASS}
+- runFlow:
+    when:
+      true: ${QA_ALLOW_WRITES == "1"}
+    commands:
+      - tapOn: ".*(发消息|输入消息|Message).*"
+      - inputText: "qa-matrix ping ${QA_RUN_ID}"
+      - tapOn: "发送|Send"
+      - extendedWaitUntil:
+          visible: ".*qa-matrix ping ${QA_RUN_ID}.*"
+          timeout: 15000
+      - runFlow: subflows/back.yaml
+      - runFlow: subflows/go-messages.yaml
+      # Preview shows the last message (QA-052).
+      - assertVisible: ".*qa-matrix ping.*"
+      - takeScreenshot: qa-r21-sent-${QA_PASS}
+# QA-058: safety sheet copy not duplicated.
+- tapOn: ${QA_DM_NAME}
+- tapOn: "更多|More"
+- tapOn: "拉黑|Block"
+- takeScreenshot: qa-r21-block-sheet-${QA_PASS}
+- tapOn: "取消|Cancel"

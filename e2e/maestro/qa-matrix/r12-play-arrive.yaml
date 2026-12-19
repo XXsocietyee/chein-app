@@ -1,0 +1,49 @@
+# QA row 12 · Play arrive with simulated location — all 8 dims
+appId: invalid.example.questify.ios
+name: r12-play-arrive
+tags:
+  - qa-matrix
+  - row-12
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - needs-fixture
+  - writes-test
+---
+# Writes play progress on registration 992240 (QA_ALLOW_WRITES=1 required by run.sh for the play group).
+# QA_STATION_LAT/LNG = the first station of topic 992001 (from /api/play/snapshot; default 外滩钟楼 31.2417,121.4903).
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+# S: far away first → the arrive button must explain distance, not pass.
+- setLocation:
+    latitude: 31.2304
+    longitude: 121.4737
+- runFlow:
+    file: subflows/start-play.yaml
+    env:
+      TICKET_TITLE: ${QA_PLAY_TICKET_TITLE}
+- tapOn:
+    id: "play.live.station"
+- takeScreenshot: qa-r12-far-${QA_PASS}
+- setLocation:
+    latitude: ${QA_STATION_LAT}
+    longitude: ${QA_STATION_LNG}
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible:
+        id: "play.live.arrive"
+    commands:
+      - tapOn:
+          id: "play.live.arrive"
+      - extendedWaitUntil:
+          notVisible:
+            id: "play.live.arrive"
+          timeout: 20000
+- takeScreenshot: qa-r12-arrived-${QA_PASS}

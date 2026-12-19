@@ -1,0 +1,54 @@
+appId: invalid.example.questify.ios
+name: qa-matrix sign in only when signed out (SMS via bridge)
+---
+# Never clears state. Signs in E2E_PHONE only if 首页 still offers 登录.
+- tapOn:
+    id: "tab.home"
+- scrollUntilVisible:
+    element:
+      id: "home\\.(signIn|tickets)"
+    direction: DOWN
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "home.signIn"
+    commands:
+      - tapOn:
+          id: "home.signIn"
+      - extendedWaitUntil:
+          visible:
+            id: "auth.phone"
+          timeout: 15000
+      - runFlow:
+          when:
+            visible: "已满 18 周岁|I'm 18 or older"
+          commands:
+            - tapOn: "已满 18 周岁|I'm 18 or older"
+      - tapOn:
+          id: "auth.phone"
+      - inputText: ${E2E_PHONE}
+      - tapOn:
+          id: "auth.sendCode"
+      - runScript:
+          file: ../../scripts/get_sms_code.js
+          env:
+            PHONE: ${E2E_PHONE}
+            BRIDGE_PORT: ${E2E_SMS_BRIDGE_PORT}
+      - tapOn:
+          id: "auth.code"
+      - inputText: ${output.smsCode}
+      - runFlow:
+          when:
+            visible:
+              id: "auth.signIn"
+          commands:
+            - tapOn:
+                id: "auth.signIn"
+      - assertNotVisible:
+          id: "auth.error"
+      - tapOn:
+          id: "tab.home"
+- assertNotVisible:
+    id: "home.signIn"

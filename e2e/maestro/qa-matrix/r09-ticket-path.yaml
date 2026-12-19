@@ -1,0 +1,71 @@
+# QA row 9 · Ticket / sign-up path — F (QA-059), W (QA-015), S, U (QA-009), L, A, C (QA-016)
+appId: invalid.example.questify.ios
+name: r09-ticket-path
+tags:
+  - qa-matrix
+  - row-09
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-C
+  - recheck
+  - QA-059
+  - QA-016
+  - QA-015
+  - QA-009
+  - needs-fixture
+---
+# Fixtures: QA_TOPIC_PLAY 992001 (free self-play), QA_ACTIVITY = future club session (see UNBLOCK-PLAN F1).
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://topic/${QA_TOPIC_PLAY}
+- extendedWaitUntil:
+    visible: ".*外滩钟声.*|.*Bund.*"
+    timeout: 15000
+# QA-059: a topic with free self-play offers a self-play sign-up, not only ticket sessions.
+- assertVisible: ".*(自助开玩|自玩|免费开玩|Self-play|Play on your own|Play for free).*"
+- takeScreenshot: qa-r09-selfplay-cta-${QA_PASS}
+# QA-016: no hard-coded sample sessions / prices anywhere on the sign-up path.
+- tapOn: ".*(查看场次|立即报名|查看详情与报名|Sessions|Sign up).*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: ".*¥39.*"
+- assertNotVisible: ".*12/13.*"
+- takeScreenshot: qa-r09-session-sheet-${QA_PASS}
+- tapOn:
+    id: "sheet.close"
+    optional: true
+# S: a real session list (future club session fixture) → session rows, capacity, ¥0.
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://activity/${QA_ACTIVITY}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r09-activity-${QA_PASS}
+- tapOn:
+    text: ".*(立即报名|报名|选择场次|Sign up|Choose a session).*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: qa-r09-activity-sessions-${QA_PASS}
+# QA-009: any toast must be gone within ~3 s and never cover the primary button.
+- waitForAnimationToEnd:
+    timeout: 3500
+- takeScreenshot: qa-r09-after-toast-${QA_PASS}
+- tapOn:
+    id: "sheet.close"
+    optional: true
+# QA-015: 我的门票 after the sign-up sheet must not crash.
+- tapOn:
+    text: "我的门票|My tickets"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: "dock.avatar"
+- takeScreenshot: qa-r09-my-tickets-${QA_PASS}

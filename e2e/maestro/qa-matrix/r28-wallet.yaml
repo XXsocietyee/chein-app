@@ -1,0 +1,34 @@
+# QA row 28 · Tickets wallet / orders / coupons — A
+appId: invalid.example.questify.ios
+name: r28-wallet
+tags:
+  - qa-matrix
+  - row-28
+  - dim-A
+---
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- tapOn:
+    id: "tab.home"
+- scrollUntilVisible:
+    element:
+      id: "home.tickets"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "home.tickets"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r28-wallet-${QA_PASS}
+- runFlow: subflows/back.yaml
+- tapOn:
+    id: "dock.avatar"
+- tapOn: "我的订单|My orders"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r28-orders-${QA_PASS}
+- runFlow: subflows/back.yaml
+- tapOn: "优惠券|Coupon|Coupons"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r28-coupons-${QA_PASS}

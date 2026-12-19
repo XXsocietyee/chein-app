@@ -1,0 +1,44 @@
+# QA row 14 · In-play scan (manual code on sim; camera on device) — all 8 dims
+appId: invalid.example.questify.ios
+name: r14-play-scan
+tags:
+  - qa-matrix
+  - row-14
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - needs-fixture
+  - device-partial
+  - writes-test
+---
+# Needs a scan station in topic 992001 and its printed code (QA_PLAY_SCAN_CODE, from the TEST topic nodes).
+# The camera path (扫码) is device-only; the sim covers 输入编号 and the reject copy.
+- runFlow: subflows/launch.yaml
+- runFlow:
+    file: subflows/start-play.yaml
+    env:
+      TICKET_TITLE: ${QA_PLAY_TICKET_TITLE}
+- tapOn:
+    text: "扫一扫|Scan|扫码"
+- extendedWaitUntil:
+    visible: "输入编号|Enter number"
+    timeout: 10000
+- tapOn: "输入编号|Enter number"
+- inputText: "CY-QA00"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".*(不是城瘾的|isn.t a Chein code|换一个).*"
+    timeout: 10000
+- takeScreenshot: qa-r14-reject-${QA_PASS}
+- eraseText: 20
+- inputText: ${QA_PLAY_SCAN_CODE}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".*(已确认|已通关|Confirmed|Cleared|已扫|Scanned).*"
+    timeout: 30000
+- takeScreenshot: qa-r14-scanned-${QA_PASS}

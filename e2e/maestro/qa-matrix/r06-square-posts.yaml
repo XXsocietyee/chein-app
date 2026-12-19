@@ -1,0 +1,53 @@
+# QA row 6 · 帖文 feed, post report, 拉黑作者 — F, W, C, L, A
+appId: invalid.example.questify.ios
+name: r06-square-posts
+tags:
+  - qa-matrix
+  - row-06
+  - dim-F
+  - dim-W
+  - dim-C
+  - dim-L
+  - dim-A
+  - needs-config
+---
+# Blocked until the community feed (GET api/v1/community/feeds/LATEST) is admitted for TEST.
+# Report / block are only submitted with QA_ALLOW_WRITES=1.
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- tapOn:
+    id: "tab.posts"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible: "帖文加载失败.*|.*couldn.t load.*"
+- takeScreenshot: qa-r06-feed-${QA_PASS}
+# Post ⋯ → B sheet with 举报 / 拉黑作者 / 取消.
+- tapOn:
+    text: "更多|More"
+    index: 0
+- extendedWaitUntil:
+    visible: "举报|Report"
+    timeout: 8000
+- assertVisible: ".*(拉黑|Block).*"
+- assertVisible: "取消|Cancel"
+- takeScreenshot: qa-r06-post-menu-${QA_PASS}
+- runFlow:
+    when:
+      true: ${QA_ALLOW_WRITES == "1"}
+    commands:
+      - tapOn: "举报|Report"
+      - extendedWaitUntil:
+          visible: "选择举报原因|Choose a report reason"
+          timeout: 8000
+      - takeScreenshot: qa-r06-report-reasons
+      - tapOn:
+          index: 0
+          text: ".*(不实|垃圾|骚扰|违法|Spam|Harass|False).*"
+      - extendedWaitUntil:
+          visible: ".*(已提交|已举报|Submitted|Reported).*"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${QA_ALLOW_WRITES != "1"}
+    commands:
+      - tapOn: "取消|Cancel"

@@ -1,0 +1,45 @@
+# QA row 17 · Club share sheet / poster / save — F, W, C (QA-036, QA-037), S, L, A
+appId: invalid.example.questify.ios
+name: r17-share
+tags:
+  - qa-matrix
+  - row-17
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-L
+  - dim-A
+  - dim-C
+  - recheck
+  - QA-036
+  - QA-037
+---
+# QA_CLUB_SHARE = 7003 梧桐摄影漫步社. Fixed state: 分享到… opens the iOS share sheet (no fake 已打开微信好友 toasts),
+# 保存到相册 asks for Photos access and writes a file, no sample stats / CY-BUND / promo.
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://club/${QA_CLUB_SHARE}
+- extendedWaitUntil:
+    visible: "分享俱乐部|Share club"
+    timeout: 15000
+- tapOn: "分享俱乐部|Share club"
+- extendedWaitUntil:
+    visible: ".*(分享海报|Share poster).*"
+    timeout: 8000
+- assertNotVisible: ".*CY-BUND.*"
+- assertNotVisible: ".*新人首单立减.*"
+- assertNotVisible: ".*26 成员.*"
+- takeScreenshot: qa-r17-poster-${QA_PASS}
+- tapOn: ".*(分享到|Share to).*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: ".*已打开(微信好友|朋友圈|小红书).*"
+# iOS share sheet (UIActivityViewController) shows system rows.
+- assertVisible: ".*(拷贝|复制|Copy|AirDrop|存储到“文件”|Save to Files|信息|Messages).*"
+- takeScreenshot: qa-r17-system-share-${QA_PASS}
+- tapOn:
+    text: "关闭|Close"
+    optional: true
+- swipe:
+    direction: DOWN

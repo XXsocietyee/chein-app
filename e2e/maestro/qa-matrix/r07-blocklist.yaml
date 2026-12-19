@@ -1,0 +1,51 @@
+# QA row 7 · Blocked list + unblock — U, L, A, P
+appId: invalid.example.questify.ios
+name: r07-blocklist
+tags:
+  - qa-matrix
+  - row-07
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+---
+# QA_DM_NAME = the TEST DM peer (default 沪上寻踪搭子). Block/unblock (writes) only with QA_ALLOW_WRITES=1;
+# both are reversible and were already exercised in round 3.
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- runFlow: subflows/go-messages.yaml
+- tapOn: "更多|More"
+- tapOn: "黑名单|Blocked"
+- extendedWaitUntil:
+    visible: ".*(黑名单|Blocked).*"
+    timeout: 8000
+- takeScreenshot: qa-r07-blocklist-${QA_PASS}
+- runFlow: subflows/back.yaml
+- runFlow:
+    when:
+      true: ${QA_ALLOW_WRITES == "1"}
+    commands:
+      - tapOn: ${QA_DM_NAME}
+      - tapOn: "更多|More"
+      - tapOn: "拉黑|Block"
+      - takeScreenshot: qa-r07-block-confirm-${QA_PASS}
+      - tapOn:
+          text: "拉黑|Block"
+          index: 1
+      - extendedWaitUntil:
+          visible: ".*(已拉黑|Blocked).*"
+          timeout: 10000
+      - runFlow: subflows/back.yaml
+      - tapOn: "更多|More"
+      - tapOn: "黑名单|Blocked"
+      - assertVisible: ${QA_DM_NAME}
+      - takeScreenshot: qa-r07-blocklist-filled-${QA_PASS}
+      - tapOn: "解除拉黑|Unblock"
+      - tapOn:
+          text: "解除拉黑|Unblock"
+          index: 1
+          optional: true
+      - extendedWaitUntil:
+          visible: "黑名单是空的.*|Blocked list is empty.*"
+          timeout: 10000
+      - takeScreenshot: qa-r07-unblocked-${QA_PASS}

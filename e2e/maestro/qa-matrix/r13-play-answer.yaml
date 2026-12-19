@@ -1,0 +1,69 @@
+# QA row 13 · Play answer / options / code — all 8 dims
+appId: invalid.example.questify.ios
+name: r13-play-answer
+tags:
+  - qa-matrix
+  - row-13
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - needs-fixture
+  - writes-test
+---
+# Run after r12 (station arrived). Wrong answer first (S), then QA_PLAY_ANSWER / first option.
+- runFlow: subflows/launch.yaml
+- runFlow:
+    file: subflows/start-play.yaml
+    env:
+      TICKET_TITLE: ${QA_PLAY_TICKET_TITLE}
+- tapOn:
+    id: "play.live.station"
+- runFlow:
+    when:
+      visible:
+        id: "play.live.answerField"
+    commands:
+      - tapOn:
+          id: "play.live.answerField"
+      - inputText: "qa-wrong-answer"
+      - tapOn:
+          id: "play.live.submit"
+      - extendedWaitUntil:
+          visible: ".*(没有通过|不对|再试|Not quite|Try again).*"
+          timeout: 20000
+      - takeScreenshot: qa-r13-wrong-${QA_PASS}
+      - tapOn:
+          id: "play.live.answerField"
+      - eraseText: 40
+      - inputText: ${QA_PLAY_ANSWER}
+      - tapOn:
+          id: "play.live.submit"
+- runFlow:
+    when:
+      visible:
+        id: "play.live.option"
+    commands:
+      - tapOn:
+          id: "play.live.option"
+          index: 0
+- runFlow:
+    when:
+      visible:
+        id: "play.live.codeField"
+    commands:
+      - tapOn:
+          id: "play.live.codeField"
+      - inputText: ${QA_PLAY_CODE}
+      - tapOn:
+          id: "play.live.submit"
+- extendedWaitUntil:
+    visible: ".*(已确认|已通关|没有通过|Confirmed|Cleared).*"
+    timeout: 30000
+- assertNotVisible:
+    id: "play.live.pending"
+- takeScreenshot: qa-r13-answered-${QA_PASS}

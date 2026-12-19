@@ -1,0 +1,19 @@
+appId: invalid.example.questify.ios
+name: qa-matrix 首页 → 我的票夹 → ticket card (TICKET_TITLE regex)
+---
+- tapOn:
+    id: "tab.home"
+- scrollUntilVisible:
+    element:
+      id: "home.tickets"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "home.tickets"
+- extendedWaitUntil:
+    visible: ${TICKET_TITLE}
+    timeout: 20000
+- tapOn: ${TICKET_TITLE}
+- waitForAnimationToEnd:
+    timeout: 3000

@@ -1,0 +1,84 @@
+# QA row 16 · Finish → result page (server record) + play share — all 8 dims (+ row 17 S/L/A)
+appId: invalid.example.questify.ios
+name: r16-play-finish
+tags:
+  - qa-matrix
+  - row-16
+  - row-17
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - needs-fixture
+  - writes-test
+---
+# Completes every station with the server loop, then checks the result page and the L20 share sheet.
+- runFlow: subflows/launch.yaml
+- runFlow:
+    file: subflows/start-play.yaml
+    env:
+      TICKET_TITLE: ${QA_PLAY_TICKET_TITLE}
+- repeat:
+    times: 20
+    while:
+      visible:
+        id: "play.live.station"
+    commands:
+      - tapOn:
+          id: "play.live.station"
+      - runFlow:
+          when:
+            visible:
+              id: "play.live.arrive"
+          commands:
+            - tapOn:
+                id: "play.live.arrive"
+            - extendedWaitUntil:
+                notVisible:
+                  id: "play.live.arrive"
+                timeout: 20000
+      - runFlow:
+          when:
+            visible:
+              id: "play.live.option"
+          commands:
+            - tapOn:
+                id: "play.live.option"
+                index: 0
+      - runFlow:
+          when:
+            visible:
+              id: "play.live.answerField"
+          commands:
+            - tapOn:
+                id: "play.live.answerField"
+            - inputText: ${QA_PLAY_ANSWER}
+            - tapOn:
+                id: "play.live.submit"
+      - extendedWaitUntil:
+          visible: ".*(已确认|已通关|等服务器确认|没有通过|Confirmed|Cleared).*"
+          timeout: 30000
+      - runFlow:
+          when:
+            visible:
+              id: "play.live.stopDone"
+          commands:
+            - swipe:
+                direction: DOWN
+- extendedWaitUntil:
+    visible: ".*(已通关|Cleared).*"
+    timeout: 30000
+- takeScreenshot: qa-r16-result-${QA_PASS}
+# Result must be the server record: no sample rank / sample date.
+- assertNotVisible: ".*第 12 名.*"
+- assertNotVisible: ".*12月6日 19:40.*"
+# Row 17: play share → real system share sheet and real Photos save (QA-036 family).
+- tapOn: ".*(分享|Share).*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: qa-r16-share-${QA_PASS}
+- assertNotVisible: ".*新人首单立减.*"

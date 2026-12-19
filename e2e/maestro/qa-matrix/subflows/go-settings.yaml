@@ -1,0 +1,9 @@
+appId: invalid.example.questify.ios
+name: qa-matrix open 主页 → 设置
+---
+- tapOn:
+    id: "dock.avatar"
+- tapOn: "设置|Settings|打开设置|Open settings"
+- extendedWaitUntil:
+    visible: "设置|Settings"
+    timeout: 10000

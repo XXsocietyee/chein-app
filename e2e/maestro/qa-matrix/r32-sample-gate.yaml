@@ -1,0 +1,50 @@
+# QA row 32 · Release sample-data gate — F, C (QA-028 / QA-030 / QA-037 / QA-020 / QA-044 strings)
+appId: invalid.example.questify.ios
+name: r32-sample-gate
+tags:
+  - qa-matrix
+  - row-32
+  - dim-F
+  - dim-C
+  - recheck
+  - QA-028
+  - QA-030
+---
+# Sweeps the screens where round 1 found sample constants. A Release build should be checked the same way
+# (run.sh QA_RELEASE_BUILD=1 only changes the screenshot names).
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://club/${QA_CLUB_ADMIN}
+- tapOn: "帖文|Posts"
+- tapOn:
+    id: "posts.compose"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+# QA-028: composer identity is the signed-in player, not 探索者.
+- assertNotVisible: "探索者"
+- takeScreenshot: qa-r32-club-composer-${QA_PASS}
+- tapOn:
+    text: "取消|Cancel"
+    optional: true
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://club/${QA_CLUB_JOINABLE}
+- assertNotVisible: ".*成员价 ¥58.*"
+- takeScreenshot: qa-r32-joinable-club-${QA_PASS}
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://topic/${QA_TOPIC_NOCHAPTER}
+- assertNotVisible: ".*游玩记录 · 2 次.*"
+- assertNotVisible: ".*沿着城市年轮.*"
+- tapOn:
+    id: "tab.posts"
+    optional: true
+- tapOn:
+    id: "posts.pass"
+    optional: true
+- assertNotVisible: ".*首发价.*"
+- takeScreenshot: qa-r32-pass-${QA_PASS}

@@ -1,0 +1,36 @@
+# QA row 5 · Home / search / filters — A (re-check QA-040)
+appId: invalid.example.questify.ios
+name: r05-home-search
+tags:
+  - qa-matrix
+  - row-05
+  - dim-A
+  - recheck
+  - QA-040
+---
+# Meant for the AX pass (QA_CTSIZE=UICTContentSizeCategoryAccessibilityXXXL); also fine at Large.
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- tapOn:
+    id: "tab.home"
+- takeScreenshot: qa-r05-home-${QA_PASS}
+- tapOn:
+    text: "推荐主题|Featured themes"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r05-topics-${QA_PASS}
+- runFlow: subflows/back.yaml
+- tapOn:
+    text: "搜索|Search"
+- tapOn:
+    id: "search.query"
+- inputText: "上海"
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 4000
+# QA-013 stays fixed: query field and 筛选 targetable in results.
+- assertVisible:
+    id: "search.query"
+- assertVisible:
+    id: "search.filter"
+- takeScreenshot: qa-r05-search-results-${QA_PASS}

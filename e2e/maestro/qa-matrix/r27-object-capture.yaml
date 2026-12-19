@@ -1,0 +1,48 @@
+# QA row 27 · AR Object Capture — all 8 dims (DEVICE ONLY, LiDAR iPhone)
+appId: invalid.example.questify.ios
+name: r27-object-capture
+tags:
+  - qa-matrix
+  - row-27
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - device-only
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--ui-template-authoring": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(${QA_LANG})"
+      "-AppleLocale": "${QA_LOCALE}"
+- runFlow: ../subflows/dismiss-consent.yaml
+- scrollUntilVisible:
+    element:
+      id: "templateAuthor.scanReply"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "templateAuthor.scanReply"
+- tapOn:
+    id: "scanAR.kindPicker"
+- tapOn: "显形|Reveal|AR"
+- scrollUntilVisible:
+    element: ".*(扫描实物|Object Capture|扫一个实物|Scan an object).*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: ".*(扫描实物|Object Capture|扫一个实物|Scan an object).*"
+- runFlow: ../subflows/allow-system.yaml
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: qa-r27-capture-${QA_PASS}

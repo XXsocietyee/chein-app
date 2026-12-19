@@ -1,0 +1,38 @@
+# QA row 31 · Offline banner — U (QA-043), L, A
+appId: invalid.example.questify.ios
+name: r31-offline
+tags:
+  - qa-matrix
+  - row-31
+  - dim-U
+  - dim-L
+  - dim-A
+  - recheck
+  - QA-043
+---
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(${QA_LANG})"
+      "-AppleLocale": "${QA_LOCALE}"
+      "-UIPreferredContentSizeCategoryName": "${QA_CTSIZE}"
+      "--e2e-force-offline": "YES"
+- runFlow: ../subflows/dismiss-consent.yaml
+- extendedWaitUntil:
+    visible: ".*(当前离线|offline|Offline).*"
+    timeout: 15000
+- assertVisible: "重试连接|Retry connection"
+# QA-043: banner is an inset; header controls stay tappable.
+- assertVisible:
+    id: "dock.avatar"
+- takeScreenshot: qa-r31-home-offline-${QA_PASS}
+- tapOn:
+    id: "tab.clubs"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: qa-r31-clubs-offline-${QA_PASS}

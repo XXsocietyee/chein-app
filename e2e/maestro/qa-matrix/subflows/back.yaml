@@ -1,0 +1,9 @@
+appId: invalid.example.questify.ios
+name: qa-matrix back via nav.back (or the 返回 label)
+---
+- tapOn:
+    id: "nav.back"
+    optional: true
+    label: back (nav.back)
+- waitForAnimationToEnd:
+    timeout: 2000

@@ -1,0 +1,60 @@
+# QA row 30 · Merchant pages — F (QA-041), W, S, U, L, A, P, C
+appId: invalid.example.questify.ios
+name: r30-merchant
+tags:
+  - qa-matrix
+  - row-30
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - recheck
+  - QA-041
+  - needs-fixture
+  - resets-state
+  - sms
+---
+# Part 1 (player): 设置 → 成为商家 opens the merchant intro, not 推荐主题.
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- runFlow: subflows/go-settings.yaml
+- tapOn: "成为商家|Partner with Chein"
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: ".*EDITOR'S PICKS.*"
+- assertNotVisible: "推荐主题|Featured themes"
+- takeScreenshot: qa-r30-merchant-intro-${QA_PASS}
+# Part 2 (merchant account E2E_MERCHANT_PHONE = 13900000002, merchant role on TEST): sign in and open the
+# merchant workbench. This signs the player out; run it last and re-run ensure-signed-in afterwards.
+- runFlow:
+    when:
+      true: ${QA_MERCHANT == "1"}
+    commands:
+      - launchApp:
+          clearState: true
+          clearKeychain: true
+          stopApp: true
+          permissions:
+            all: allow
+          arguments:
+            "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+            "--uitesting-reset-language": "YES"
+            "-AppleLanguages": "(${QA_LANG})"
+            "-AppleLocale": "${QA_LOCALE}"
+            "-UIPreferredContentSizeCategoryName": "${QA_CTSIZE}"
+      - runFlow: ../subflows/dismiss-consent.yaml
+      - runFlow:
+          file: subflows/ensure-signed-in.yaml
+          env:
+            E2E_PHONE: ${E2E_MERCHANT_PHONE}
+      - tapOn:
+          id: "dock.avatar"
+      - tapOn: ".*(商家|Merchant|工作台|Workbench).*"
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: qa-r30-merchant-workbench-${QA_PASS}
+      - assertNotVisible: ".*网络开小差了.*"

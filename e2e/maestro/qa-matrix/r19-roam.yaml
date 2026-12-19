@@ -1,0 +1,42 @@
+# QA row 19 · Roam / passport / stamp album — L, A (+ QA-051 re-check)
+appId: invalid.example.questify.ios
+name: r19-roam
+tags:
+  - qa-matrix
+  - row-19
+  - dim-L
+  - dim-A
+  - recheck
+  - QA-051
+---
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- tapOn:
+    id: "tab.roam"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r19-roam-${QA_PASS}
+- tapOn: "漫游护照|Roam Passport"
+- waitForAnimationToEnd:
+    timeout: 4000
+# QA-051: the account has finished roams on TEST, so the passport stats are numbers, not dashes.
+- takeScreenshot: qa-r19-passport-${QA_PASS}
+- tapOn: ".*(漫游记录|Roam history).*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: "还没有漫游记录.*"
+- takeScreenshot: qa-r19-history-${QA_PASS}
+- runFlow: subflows/back.yaml
+- tapOn: ".*(收集册|集邮册|Collection).*"
+- extendedWaitUntil:
+    visible: "邮票|Stamps"
+    timeout: 10000
+- tapOn: "勋章|Badges"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r19-badges-${QA_PASS}
+- tapOn:
+    text: "藏品|Collection"
+    index: 0
+    optional: true
+- takeScreenshot: qa-r19-collectibles-${QA_PASS}

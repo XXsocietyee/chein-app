@@ -1,0 +1,88 @@
+# QA row 23 · Settings — S, L (QA-039), C (QA-038); logout + re-login with QA_LOGOUT=1
+appId: invalid.example.questify.ios
+name: r23-settings
+tags:
+  - qa-matrix
+  - row-23
+  - dim-S
+  - dim-L
+  - dim-C
+  - recheck
+  - QA-038
+  - QA-039
+---
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- runFlow: subflows/go-settings.yaml
+# QA-038: no AI 对话记录 row (AI off in v1).
+- assertNotVisible: ".*AI 对话记录.*|.*AI chat history.*"
+- takeScreenshot: qa-r23-settings-${QA_PASS}
+# QA-039: language switch updates the whole app live.
+- tapOn: "语言|Language"
+- tapOn: "English"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: subflows/back.yaml
+- tapOn:
+    id: "tab.home"
+- assertVisible: "Home"
+- takeScreenshot: qa-r23-english-home
+- runFlow: subflows/go-settings.yaml
+- tapOn: "语言|Language"
+- tapOn: "简体中文"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "设置"
+# S: help & feedback sub-pages load with a list or an honest empty state (no 网络开小差了 on a reader that is off).
+- scrollUntilVisible:
+    element: "帮助与反馈|Help & feedback"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "帮助与反馈|Help & feedback"
+- tapOn: "我的申诉|My appeals"
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: ".*网络开小差了.*"
+- takeScreenshot: qa-r23-appeals-${QA_PASS}
+- runFlow: subflows/back.yaml
+- tapOn: "发票|Invoice"
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: ".*网络开小差了.*"
+- takeScreenshot: qa-r23-invoice-${QA_PASS}
+- runFlow: subflows/back.yaml
+- runFlow: subflows/back.yaml
+- scrollUntilVisible:
+    element: "清除缓存|Clear cache"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "清除缓存|Clear cache"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: qa-r23-clear-cache-${QA_PASS}
+- tapOn:
+    text: "取消|Cancel"
+    optional: true
+# Logout + re-login persistence (one SMS). Off by default.
+- runFlow:
+    when:
+      true: ${QA_LOGOUT == "1"}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "settings.signOut"
+          direction: DOWN
+          timeout: 10000
+      - tapOn:
+          id: "settings.signOut"
+      - tapOn:
+          text: "退出|退出账号|Sign out|Log out"
+          index: 1
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "tab.home"
+          timeout: 15000
+      - runFlow: subflows/ensure-signed-in.yaml
+      - runFlow: subflows/go-messages.yaml
+      - takeScreenshot: qa-r23-relogin-messages

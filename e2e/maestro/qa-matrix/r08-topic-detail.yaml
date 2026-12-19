@@ -1,0 +1,56 @@
+# QA row 8 · Topic detail — F, C (re-check QA-044), A
+appId: invalid.example.questify.ios
+name: r08-topic-detail
+tags:
+  - qa-matrix
+  - row-08
+  - dim-F
+  - dim-C
+  - dim-A
+  - recheck
+  - QA-044
+  - QA-014
+  - QA-045
+---
+# QA_TOPIC_NOCHAPTER = 993056 (server chaptersList empty), QA_TOPIC_PLAY = 992001 (3 chapters).
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://topic/${QA_TOPIC_NOCHAPTER}
+- extendedWaitUntil:
+    visible: ".*黄浦江.*|.*Huangpu.*"
+    timeout: 15000
+# QA-044: no sample description / chapters / shops on a live topic without chapters.
+- assertNotVisible: ".*沿着城市年轮.*"
+- assertNotVisible: ".*门牌上的年份.*"
+- assertNotVisible: ".*(Sinan Books|Old Dock Coffee).*"
+- tapOn:
+    text: "路线|Route"
+    optional: true
+- assertNotVisible: ".*固定路线 · 按章节顺序解锁.*"
+- assertNotVisible: ".*通关进度 0/0.*"
+- takeScreenshot: qa-r08-nochapter-route-${QA_PASS}
+# QA-014: scroll and look at the sticky CTA vs back button.
+- scroll
+- takeScreenshot: qa-r08-scrolled-${QA_PASS}
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://topic/${QA_TOPIC_PLAY}
+- extendedWaitUntil:
+    visible: ".*外滩钟声.*|.*Bund.*"
+    timeout: 15000
+- takeScreenshot: qa-r08-topic-play-${QA_PASS}
+# Topic ⋯ → B sheet → 举报 reasons; cancel unless writes are allowed (report already passed in round 1).
+- tapOn: "更多|More"
+- extendedWaitUntil:
+    visible: "举报|Report"
+    timeout: 8000
+- tapOn: "举报|Report"
+- extendedWaitUntil:
+    visible: "选择举报原因|Choose a report reason"
+    timeout: 8000
+- takeScreenshot: qa-r08-report-reasons-${QA_PASS}
+- tapOn:
+    text: "取消|Cancel"
+    optional: true

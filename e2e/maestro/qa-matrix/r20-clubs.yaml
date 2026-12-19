@@ -1,0 +1,69 @@
+# QA row 20 · Clubs — C (QA-027) + re-checks QA-026/048/056/057
+appId: invalid.example.questify.ios
+name: r20-clubs
+tags:
+  - qa-matrix
+  - row-20
+  - dim-C
+  - recheck
+  - QA-027
+  - QA-026
+  - QA-048
+  - QA-056
+  - QA-057
+---
+# QA_CLUB_ADMIN = 城瘾跑团 (player is 管理员), QA_CLUB_NONMEMBER = 沪上实景推理局.
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://club/${QA_CLUB_ADMIN}
+- extendedWaitUntil:
+    visible: "概览|Overview"
+    timeout: 15000
+# QA-026: club 帖文 loads even with repost rows.
+- tapOn: "帖文|Posts"
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: "帖文加载失败.*"
+- takeScreenshot: qa-r20-posts-${QA_PASS}
+# QA-027: member report needs a reason and must not be offered on the player's own row.
+- tapOn: "概览|Overview"
+- scrollUntilVisible:
+    element: "举报|Report"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    text: "举报|Report"
+    index: 0
+- extendedWaitUntil:
+    visible: "选择举报原因|Choose a report reason"
+    timeout: 8000
+- takeScreenshot: qa-r20-member-report-${QA_PASS}
+- tapOn:
+    text: "取消|Cancel"
+    optional: true
+# QA-056: 管理 → 入会申请 → back returns to the club.
+- tapOn: "管理|Manage"
+- tapOn: ".*(入会申请|Join request).*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: subflows/back.yaml
+- assertVisible: "概览|Overview"
+# QA-057: 进入频道 opens the club channel.
+- tapOn: "更多|More"
+- tapOn: "进入频道|Open channel"
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: "进入频道|Open channel"
+- takeScreenshot: qa-r20-channel-${QA_PASS}
+# QA-048: a non-member can report a club (⋯ present).
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://club/${QA_CLUB_NONMEMBER}
+- extendedWaitUntil:
+    visible: "分享俱乐部|Share club"
+    timeout: 15000
+- tapOn: "更多|More"
+- assertVisible: "举报|Report"
+- takeScreenshot: qa-r20-nonmember-menu-${QA_PASS}

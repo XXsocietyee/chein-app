@@ -1,0 +1,65 @@
+# QA row 4 · Age gate — L, A (+ QA-010 owner-decision check)
+appId: invalid.example.questify.ios
+name: r04-age-gate
+tags:
+  - qa-matrix
+  - row-04
+  - dim-L
+  - dim-A
+  - resets-state
+---
+# Fresh install (clearState). Run in the zh pass, the en pass (QA_LANG=en) and the AX pass.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(${QA_LANG})"
+      "-AppleLocale": "${QA_LOCALE}"
+      "-UIPreferredContentSizeCategoryName": "${QA_CTSIZE}"
+- runFlow: ../subflows/dismiss-consent.yaml
+- scrollUntilVisible:
+    element:
+      id: "home.signIn"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "home.signIn"
+- extendedWaitUntil:
+    visible: "已满 18 周岁|I'm 18 or older"
+    timeout: 10000
+- assertVisible: "未满 18 周岁|I'm under 18"
+- takeScreenshot: qa-r04-age-alert-${QA_PASS}
+- tapOn: "未满 18 周岁|I'm under 18"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: qa-r04-under18-${QA_PASS}
+- tapOn:
+    text: "返回|Back"
+    optional: true
+- runFlow: subflows/back.yaml
+# QA-010 (owner decision): record whether a declined minor is asked again.
+- scrollUntilVisible:
+    element:
+      id: "home.signIn"
+    direction: DOWN
+    timeout: 15000
+    optional: true
+- tapOn:
+    id: "home.signIn"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: qa-r04-second-attempt-${QA_PASS}
+- tapOn:
+    text: "已满 18 周岁|I'm 18 or older"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "auth.phone"
+    timeout: 10000

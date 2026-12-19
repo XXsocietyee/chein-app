@@ -1,0 +1,64 @@
+# QA row 10 · Team create / join / leave (max 4) — all 8 dims
+appId: invalid.example.questify.ios
+name: r10-team
+tags:
+  - qa-matrix
+  - row-10
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - needs-fixture
+  - writes-test
+---
+# Fixture F2: a ¥0 paid registration (payment_status 2, registration_status 2) on a FUTURE activity of a
+# team-mode topic (QA_TEAM_TICKET_TITLE). Backend rule (PlayTeamServiceImpl.create): ownerType 2 only,
+# topic.team_mode != 0, activity.start_date set, 2–4 members. Join needs a 2nd account (QA_TEAM_JOIN_CODE).
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- runFlow:
+    file: subflows/open-wallet-ticket.yaml
+    env:
+      TICKET_TITLE: ${QA_TEAM_TICKET_TITLE}
+- extendedWaitUntil:
+    visible: ".*(组队|创建队伍|Create team|Team up).*"
+    timeout: 15000
+- takeScreenshot: qa-r10-ticket-team-entry-${QA_PASS}
+- runFlow:
+    when:
+      true: ${QA_ALLOW_WRITES == "1"}
+    commands:
+      - tapOn: ".*(创建队伍|Create team|组队|Team up).*"
+      # Member-count sheet 2–4 (B sheet sized to rows, with 取消).
+      - extendedWaitUntil:
+          visible: ".*4 人.*|.*4 (people|members).*"
+          timeout: 8000
+      - assertNotVisible: ".*5 人.*"
+      - takeScreenshot: qa-r10-size-sheet-${QA_PASS}
+      - tapOn: ".*4 人.*|.*4 (people|members).*"
+      - extendedWaitUntil:
+          visible: ".*(邀请队友|Invite teammates).*"
+          timeout: 15000
+      - takeScreenshot: qa-r10-team-created-${QA_PASS}
+      - tapOn: ".*(邀请队友|Invite teammates).*"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      # Invite poster must carry no sample promo (QA-037 family).
+      - assertNotVisible: ".*新人首单立减.*"
+      - takeScreenshot: qa-r10-invite-${QA_PASS}
+      - tapOn:
+          id: "sheet.close"
+          optional: true
+      - tapOn: ".*(解散队伍|退出队伍|Disband team|Leave team).*"
+      - tapOn:
+          text: ".*(解散|退出|Disband|Leave).*"
+          index: 1
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*(创建队伍|Create team|组队|Team up).*"
+          timeout: 15000
+      - takeScreenshot: qa-r10-team-left-${QA_PASS}

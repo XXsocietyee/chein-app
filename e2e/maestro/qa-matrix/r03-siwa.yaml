@@ -1,0 +1,52 @@
+# QA row 3 · Sign in with Apple — U, L, A, P, C on sim; F, W, S need an Apple ID
+appId: invalid.example.questify.ios
+name: r03-siwa
+tags:
+  - qa-matrix
+  - row-03
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - device-partial
+---
+# Follows r04 (signed out, age already confirmed). F/W/S run only with QA_SIWA=1 on a device or a
+# simulator signed in to a sandbox Apple ID (owner OK needed before any Apple ID touches TEST).
+- runFlow: subflows/launch.yaml
+- scrollUntilVisible:
+    element:
+      id: "home.signIn"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "home.signIn"
+- tapOn:
+    text: "已满 18 周岁|I'm 18 or older"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "auth.phone"
+    timeout: 10000
+# C: Apple sign-in offered next to the phone channel (Guideline 4.8), standard Apple button wording.
+- assertVisible: ".*(通过 Apple 登录|使用 Apple 登录|Sign in with Apple|Continue with Apple).*"
+- takeScreenshot: qa-r03-login-channels-${QA_PASS}
+- runFlow:
+    when:
+      true: ${QA_SIWA == "1"}
+    commands:
+      - tapOn: ".*(通过 Apple 登录|使用 Apple 登录|Sign in with Apple|Continue with Apple).*"
+      - extendedWaitUntil:
+          visible: ".*(Apple ID|Apple 账户|Apple Account|继续|Continue).*"
+          timeout: 15000
+      - takeScreenshot: qa-r03-apple-sheet
+      - tapOn:
+          text: "继续|Continue"
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "dock.avatar"
+          timeout: 30000
+      - assertNotVisible:
+          id: "auth.error"

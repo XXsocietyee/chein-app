@@ -1,0 +1,11 @@
+appId: invalid.example.questify.ios
+name: qa-matrix open 频道 → 消息
+---
+- tapOn:
+    id: "dock.channel"
+- tapOn:
+    text: "消息|Messages"
+    optional: true
+- extendedWaitUntil:
+    visible: "消息|Messages"
+    timeout: 10000

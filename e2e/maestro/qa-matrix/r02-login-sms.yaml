@@ -1,0 +1,63 @@
+# QA row 2 · Phone/SMS login on TEST — L, A
+appId: invalid.example.questify.ios
+name: r02-login-sms
+tags:
+  - qa-matrix
+  - row-02
+  - dim-L
+  - dim-A
+  - sms
+---
+# Follows r04/r03 (signed out). Uses one SMS send (TEST limit 60 s between sends).
+- runFlow: subflows/launch.yaml
+- scrollUntilVisible:
+    element:
+      id: "home.signIn"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "home.signIn"
+- tapOn:
+    text: "已满 18 周岁|I'm 18 or older"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "auth.phone"
+    timeout: 10000
+# S/L: validation copy in the active language.
+- tapOn:
+    id: "auth.sendCode"
+- takeScreenshot: qa-r02-empty-phone-${QA_PASS}
+- tapOn:
+    id: "auth.phone"
+- inputText: ${E2E_PHONE}
+- assertVisible: "获取验证码|Get verification code"
+- takeScreenshot: qa-r02-filled-${QA_PASS}
+- tapOn:
+    id: "auth.sendCode"
+- runScript:
+    file: ../scripts/get_sms_code.js
+    env:
+      PHONE: ${E2E_PHONE}
+      BRIDGE_PORT: ${E2E_SMS_BRIDGE_PORT}
+- tapOn:
+    id: "auth.code"
+- inputText: ${output.smsCode}
+- runFlow:
+    when:
+      visible:
+        id: "auth.signIn"
+    commands:
+      - tapOn:
+          id: "auth.signIn"
+- assertNotVisible:
+    id: "auth.error"
+- tapOn:
+    id: "tab.home"
+- scrollUntilVisible:
+    element:
+      id: "home.tickets"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: qa-r02-signed-in-${QA_PASS}

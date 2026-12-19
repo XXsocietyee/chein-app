@@ -1,0 +1,17 @@
+appId: invalid.example.questify.ios
+name: qa-matrix launch (TEST host, keeps session)
+---
+# Env (run.sh passes all of them): QA_LANG zh-Hans|en, QA_LOCALE zh_CN|en_US,
+# QA_CTSIZE UICTContentSizeCategoryL | UICTContentSizeCategoryAccessibilityXXXL.
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(${QA_LANG})"
+      "-AppleLocale": "${QA_LOCALE}"
+      "-UIPreferredContentSizeCategoryName": "${QA_CTSIZE}"
+- runFlow: ../../subflows/dismiss-consent.yaml

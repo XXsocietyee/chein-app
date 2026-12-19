@@ -1,0 +1,35 @@
+# QA row 25 · AR player 显形 — all 8 dims (DEVICE ONLY)
+appId: invalid.example.questify.ios
+name: r25-ar-player
+tags:
+  - qa-matrix
+  - row-25
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - device-only
+  - needs-fixture
+  - writes-test
+---
+# Real iPhone (ARKit world tracking). Needs a play run (QA-060 fixed) on a topic with a 显形 station
+# (QA_AR_TICKET_TITLE) and standing near QA_AR_LAT/LNG. On a simulator the flow only records the fallback screen.
+- runFlow: subflows/launch.yaml
+- runFlow:
+    file: subflows/start-play.yaml
+    env:
+      TICKET_TITLE: ${QA_AR_TICKET_TITLE}
+- tapOn:
+    id: "play.live.station"
+- tapOn: ".*(显形|AR|在 AR 里看).*"
+- runFlow: ../subflows/allow-system.yaml
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: qa-r25-ar-${QA_PASS}
+- tapOn:
+    id: "playkit.spatial.close"
+    optional: true

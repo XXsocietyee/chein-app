@@ -1,0 +1,85 @@
+# QA row 26 · AR creator import USDZ/GLB + Quick Look — all 8 dims
+appId: invalid.example.questify.ios
+name: r26-ar-import
+tags:
+  - qa-matrix
+  - row-26
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - needs-fixture
+---
+# --ui-template-authoring opens the template author directly (no TEST draft needed).
+# run.sh stages QA_USDZ_NAME (default qa-cube.usdz, copied from an Xcode sample) into the sim's Files › On My iPhone.
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech"
+      "--ui-template-authoring": "YES"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(${QA_LANG})"
+      "-AppleLocale": "${QA_LOCALE}"
+      "-UIPreferredContentSizeCategoryName": "${QA_CTSIZE}"
+- runFlow: ../subflows/dismiss-consent.yaml
+- scrollUntilVisible:
+    element:
+      id: "templateAuthor.scanReply"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "templateAuthor.scanReply"
+- tapOn:
+    id: "scanAR.kindPicker"
+- tapOn: "显形|Reveal|AR"
+- tapOn:
+    id: "scanAR.arMode.PLANE"
+- scrollUntilVisible:
+    element:
+      id: "scanAR.model.upload"
+    direction: DOWN
+    timeout: 10000
+- takeScreenshot: qa-r26-model-row-${QA_PASS}
+- tapOn:
+    id: "scanAR.model.upload"
+# Document picker → Browse → On My iPhone → the staged file.
+- tapOn:
+    text: "浏览|Browse"
+    optional: true
+- tapOn:
+    text: "我的 iPhone|On My iPhone"
+    optional: true
+- extendedWaitUntil:
+    visible: ".*${QA_USDZ_STEM}.*"
+    timeout: 15000
+- tapOn: ".*${QA_USDZ_STEM}.*"
+- tapOn:
+    text: "打开|Open"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "scanAR.model.(pending|message)"
+    timeout: 60000
+- takeScreenshot: qa-r26-imported-${QA_PASS}
+# Quick Look / try-out of the imported model.
+- scrollUntilVisible:
+    element:
+      id: "scanAR.tryOut"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "scanAR.tryOut"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: qa-r26-quicklook-${QA_PASS}
+- tapOn:
+    id: "playkit.spatial.close"
+    optional: true

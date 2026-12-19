@@ -1,0 +1,47 @@
+# QA row 22 · Profile / other member — W, S (QA-025), U, A (QA-040), C
+appId: invalid.example.questify.ios
+name: r22-profile
+tags:
+  - qa-matrix
+  - row-22
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-A
+  - dim-C
+  - recheck
+  - QA-025
+  - QA-040
+  - needs-fixture
+---
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- tapOn:
+    id: "dock.avatar"
+- takeScreenshot: qa-r22-me-${QA_PASS}
+# QA-025: 关注 / 粉丝 lists load (1 / 1 on TEST).
+- tapOn: "关注|Following"
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible: "列表加载失败.*"
+- takeScreenshot: qa-r22-following-${QA_PASS}
+- runFlow: subflows/back.yaml
+# C: another member's profile (club member QA_OTHER_MEMBER) offers 举报 and 拉黑.
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://club/${QA_CLUB_ADMIN}
+- tapOn: "概览|Overview"
+- scrollUntilVisible:
+    element: ${QA_OTHER_MEMBER}
+    direction: DOWN
+    timeout: 10000
+- tapOn: ${QA_OTHER_MEMBER}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: qa-r22-other-profile-${QA_PASS}
+- tapOn: "更多|More"
+- assertVisible: "举报|Report"
+- assertVisible: ".*(拉黑|Block).*"
+- takeScreenshot: qa-r22-other-menu-${QA_PASS}
+- tapOn: "取消|Cancel"

@@ -1,0 +1,16 @@
+appId: invalid.example.questify.ios
+name: qa-matrix 票夹 → 开始游戏 → live run (QA-060 gate)
+---
+- runFlow:
+    file: open-wallet-ticket.yaml
+    env:
+      TICKET_TITLE: ${TICKET_TITLE}
+- extendedWaitUntil:
+    visible: "开始游戏|Start"
+    timeout: 15000
+- tapOn: "开始游戏|Start"
+- assertNotVisible: "链接已失效|Link has expired"
+- extendedWaitUntil:
+    visible:
+      id: "play.live.progress"
+    timeout: 30000

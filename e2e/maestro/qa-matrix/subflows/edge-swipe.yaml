@@ -1,0 +1,9 @@
+appId: invalid.example.questify.ios
+name: qa-matrix interactive pop (left-edge swipe)
+---
+- swipe:
+    start: 1%, 50%
+    end: 85%, 50%
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 2000

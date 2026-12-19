@@ -1,0 +1,32 @@
+# QA row 11 · 票夹 → 开始游戏 → server run — F, W (QA-060), S, U, L, A, P, C
+appId: invalid.example.questify.ios
+name: r11-play-start
+tags:
+  - qa-matrix
+  - row-11
+  - dim-F
+  - dim-W
+  - dim-S
+  - dim-U
+  - dim-L
+  - dim-A
+  - dim-P
+  - dim-C
+  - recheck
+  - QA-060
+  - needs-fixture
+---
+# Fixture: registration 992240 (topic 992001 外滩钟声, self-play ¥0, player 9004). Start reads /api/play/snapshot only.
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- runFlow:
+    file: subflows/start-play.yaml
+    env:
+      TICKET_TITLE: ${QA_PLAY_TICKET_TITLE}
+- assertNotVisible: "本地试玩"
+- assertNotVisible: "Unknown design fixture"
+- takeScreenshot: qa-r11-run-${QA_PASS}
+# QA-060: back returns to 票夹 (one back chevron), not 首页.
+- runFlow: subflows/back.yaml
+- assertVisible: ".*(票夹|My tickets|Tickets).*"
+- takeScreenshot: qa-r11-back-${QA_PASS}

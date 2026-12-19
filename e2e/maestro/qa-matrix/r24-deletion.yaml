@@ -1,0 +1,30 @@
+# QA row 24 · Account deletion entry — S, L, A (never submits)
+appId: invalid.example.questify.ios
+name: r24-deletion
+tags:
+  - qa-matrix
+  - row-24
+  - dim-S
+  - dim-L
+  - dim-A
+---
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+- runFlow: subflows/go-settings.yaml
+- scrollUntilVisible:
+    element: ".*(账号注销|注销账号|Delete account).*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: ".*(账号注销|注销账号|Delete account).*"
+- waitForAnimationToEnd:
+    timeout: 4000
+# S: submit disabled until consent + SMS code are filled.
+- scrollUntilVisible:
+    element: ".*(确认申请注销|Request deletion|Delete account).*"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    text: ".*(确认申请注销|Request deletion).*"
+    enabled: false
+- takeScreenshot: qa-r24-deletion-${QA_PASS}
+- runFlow: subflows/back.yaml

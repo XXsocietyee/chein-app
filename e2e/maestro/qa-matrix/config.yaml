@@ -1,0 +1,40 @@
+# Maestro workspace config for `maestro test e2e/maestro/qa-matrix` / `maestro cloud ... e2e/maestro/qa-matrix`.
+# Local runs should use run.sh (passes env, SMS bridge, fixture ids, zh/en/AX passes, write gates).
+# On Maestro Cloud pass the same -e variables as run.sh and exclude writes-test/device-only/sms unless intended.
+flows:
+  - "r*.yaml"
+excludeTags:
+  - device-only
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - r04-age-gate
+    - r03-siwa
+    - r02-login-sms
+    - r05-home-search
+    - r08-topic-detail
+    - r18-deeplinks
+    - r19-roam
+    - r28-wallet
+    - r29-pass
+    - r31-offline
+    - r24-deletion
+    - r22-profile
+    - r20-clubs
+    - r17-share
+    - r32-sample-gate
+    - r33-popups
+    - r09-ticket-path
+    - r07-blocklist
+    - r21-messages
+    - r23-settings
+    - r06-square-posts
+    - r26-ar-import
+    - r11-play-start
+    - r12-play-arrive
+    - r13-play-answer
+    - r14-play-scan
+    - r15-play-pending
+    - r16-play-finish
+    - r10-team
+    - r30-merchant

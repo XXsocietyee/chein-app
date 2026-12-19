@@ -1,0 +1,71 @@
+# QA row 33 · Pop-ups A–F catalogue — U (QA-054, QA-029 family)
+appId: invalid.example.questify.ios
+name: r33-popups
+tags:
+  - qa-matrix
+  - row-33
+  - dim-U
+  - recheck
+  - QA-054
+---
+# Opens each known pop-up and screenshots it for the A–F review (owner rules: B = action sheet sized to rows
+# with 取消; C/D = round glass ×, height follows content; A = centred glass alert for critical confirms).
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/ensure-signed-in.yaml
+# B: topic ⋯
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://topic/${QA_TOPIC_PLAY}
+- tapOn: "更多|More"
+- takeScreenshot: qa-r33-B-topic-menu-${QA_PASS}
+- tapOn: "取消|Cancel"
+# C: 选择场次
+- tapOn:
+    text: ".*(查看场次|立即报名|Sessions|Sign up).*"
+    optional: true
+- takeScreenshot: qa-r33-C-sessions-${QA_PASS}
+- tapOn:
+    id: "sheet.close"
+    optional: true
+# B: order map chooser (QA-054 → should be a B sheet sized to 4 rows)
+- tapOn:
+    id: "dock.avatar"
+- tapOn: "我的订单|My orders"
+- tapOn:
+    text: "查看详情|Details"
+    index: 0
+- tapOn:
+    text: ".*(查看|View).*"
+    optional: true
+- takeScreenshot: qa-r33-B-map-chooser-${QA_PASS}
+- tapOn:
+    text: "取消|Cancel"
+    optional: true
+# D: club share poster; A: leave-club confirm (cancel only)
+- runFlow:
+    file: subflows/open-url.yaml
+    env:
+      URL: chein://club/${QA_CLUB_SHARE}
+- tapOn: "分享俱乐部|Share club"
+- takeScreenshot: qa-r33-D-share-${QA_PASS}
+- tapOn:
+    id: "sheet.close"
+    optional: true
+- tapOn: "更多|More"
+- takeScreenshot: qa-r33-B-club-menu-${QA_PASS}
+- tapOn:
+    text: "退出俱乐部|Leave club"
+    optional: true
+- takeScreenshot: qa-r33-A-leave-confirm-${QA_PASS}
+- tapOn: "取消|Cancel"
+# C: search filter sheet
+- tapOn:
+    id: "tab.home"
+- tapOn: "搜索|Search"
+- tapOn:
+    id: "search.filter"
+- takeScreenshot: qa-r33-C-filter-${QA_PASS}
+- tapOn:
+    id: "sheet.close"
+    optional: true
