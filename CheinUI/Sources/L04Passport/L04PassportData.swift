@@ -110,7 +110,7 @@ public struct L04LiveSummary: Sendable, Equatable {
 }
 
 public struct L04LiveRun: Sendable, Equatable, Identifiable {
-    /// Local record timestamp (ms) as text, or `server:<sessionId>` for a walk only the server lists;
+    /// Local record timestamp (ms) as text, or `server:<sessionId>` for a server walk with no record on this device;
     /// the record page reads it as `ts`.
     public var id: String
     public var zone: String?
