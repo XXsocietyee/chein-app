@@ -54,7 +54,8 @@ struct InvitePage: View {
                 }
             }
         }
-        .sheet(isPresented: $shareCard) {
+        .onChange(of: bus.sheetClear) { _, _ in shareCard = false }
+        .l16Sheet(isPresented: $shareCard) {
             L16Sheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends")) {
                 VStack(spacing: CheinSpace.side) {
                     Text(CheinCopy(zh: "我的邀请码", en: "My invite code").text(lang))
@@ -74,15 +75,14 @@ struct InvitePage: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 HStack(spacing: CheinSpace.side) {
                     CheinButton(CheinCopy(zh: "复制邀请码", en: "Copy invite code").text(lang), kind: .secondary) {
+                        shareCard = false
                         bus.say(CheinCopy(zh: "已复制邀请码 CY8816", en: "Copied invite code CY8816"), lang: lang)
                     }
                     CheinButton(CheinCopy(zh: "分享给好友", en: "Share with friends").text(lang)) {
-                        shareCard = false
                         bus.share()
                     }
                 }
             }
-            .l16SheetChrome()
         }
     }
 
@@ -140,18 +140,7 @@ struct InvitePage: View {
             bus.push("user-profile", lang: lang)
         } label: {
             HStack(spacing: CheinSpace.side) {
-                Text(person.mark)
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(CheinColor.success, in: Circle())
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "checkmark")
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .frame(width: CheinRadius.l, height: CheinRadius.l)
-                            .background(CheinColor.success, in: Circle())
-                    }
+                L16ScanMark(mark: person.mark)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(CheinCopy(zh: "+120 积分", en: "+120 pts").text(lang))
                         .font(.chein(.body, weight: .bold))
@@ -235,6 +224,54 @@ struct InvitePage: View {
                 return
             }
             more = true
+        }
+    }
+}
+
+private struct L16ScanMark: View {
+    let mark: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var beam: CGFloat = 0
+    @State private var checked = false
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Text(mark)
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.primaryText)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(CheinColor.success, in: Circle())
+            if !reduceMotion {
+                Capsule()
+                    .fill(CheinColor.success)
+                    .frame(width: CheinHit.minimum, height: CheinRadius.xs / 2)
+                    .offset(y: beam)
+            }
+        }
+        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        .overlay(alignment: .bottomTrailing) {
+            if checked || reduceMotion {
+                L16PopIn {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .frame(width: CheinRadius.l, height: CheinRadius.l)
+                        .background(CheinColor.success, in: Circle())
+                }
+            }
+        }
+        .onAppear {
+            guard !reduceMotion else {
+                checked = true
+                return
+            }
+            withAnimation(CheinMotion.push) { beam = CheinHit.minimum - CheinRadius.xs }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_400_000_000)
+                withAnimation(CheinMotion.push) { beam = 0 }
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                checked = true
+            }
         }
     }
 }

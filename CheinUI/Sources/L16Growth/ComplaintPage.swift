@@ -11,12 +11,11 @@ private struct ComplaintItem: Identifiable {
 }
 
 private enum ComplaintSheet: Identifiable {
-    case topic, type, history(ComplaintItem)
+    case topic, type
     var id: String {
         switch self {
         case .topic: "topic"
         case .type: "type"
-        case .history(let item): item.id
         }
     }
 }
@@ -32,6 +31,7 @@ struct ComplaintPage: View {
     @State private var contact = ""
     @State private var sheet: ComplaintSheet?
     @State private var didFinish = false
+    @State private var refreshing = false
     @State private var history: [ComplaintItem] = [
         ComplaintItem(
             id: "h1",
@@ -102,24 +102,13 @@ struct ComplaintPage: View {
                 historyBlock
             }
         }
-        .sheet(item: $sheet) { item in
+        .onChange(of: bus.sheetClear) { _, _ in sheet = nil }
+        .l16Sheet(item: $sheet) { item in
             switch item {
             case .topic:
                 picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheet = nil }
             case .type:
                 picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
-            case .history(let item):
-                L16Sheet(title: item.topic) {
-                    CheinButton(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang), kind: .secondary) {
-                        sheet = nil
-                        bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
-                    }
-                    CheinButton(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
-                        sheet = nil
-                        phase = "normal"
-                    }
-                }
-                .l16SheetChrome()
             }
         }
         .task(id: phase) {
@@ -166,8 +155,7 @@ struct ComplaintPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             if phase == "submitting" {
-                ProgressView()
-                    .tint(CheinColor.primaryText)
+                L16Spin()
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.primaryFill, in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
@@ -189,24 +177,43 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
-                Button {
-                    bus.say(CheinCopy(zh: "进展已刷新", en: "Progress refreshed"), lang: lang)
-                } label: {
-                    HStack(spacing: CheinRadius.xs) {
-                        Image(systemName: "arrow.clockwise")
-                        Text(CheinCopy(zh: "刷新进展", en: "Refresh progress").text(lang))
+                if refreshing {
+                    L16Spin()
+                } else {
+                    Button {
+                        refreshing = true
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 900_000_000)
+                            refreshing = false
+                            bus.say(CheinCopy(zh: "进展已刷新", en: "Progress refreshed"), lang: lang)
+                        }
+                    } label: {
+                        HStack(spacing: CheinRadius.xs) {
+                            Image(systemName: "arrow.clockwise")
+                            Text(CheinCopy(zh: "刷新进展", en: "Refresh progress").text(lang))
+                        }
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(minHeight: CheinHit.minimum)
                     }
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minHeight: CheinHit.minimum)
+                    .buttonStyle(L16Press())
                 }
-                .buttonStyle(L16Press())
             }
             .padding(.horizontal, CheinSpace.side)
             L16Group {
                 ForEach(history) { item in
                     Button {
-                        sheet = .history(item)
+                        bus.askMenu(L16MenuSpec(
+                            title: item.topic,
+                            items: [
+                                L16MenuItem(title: CheinCopy(zh: "复制处理说明", en: "Copy resolution note")) {
+                                    bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
+                                },
+                                L16MenuItem(title: CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining")) {
+                                    phase = "normal"
+                                },
+                            ]
+                        ))
                     } label: {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             HStack(alignment: .firstTextBaseline) {
@@ -262,6 +269,5 @@ struct ComplaintPage: View {
                 .buttonStyle(L16Press())
             }
         }
-        .l16SheetChrome()
     }
 }

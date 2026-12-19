@@ -65,7 +65,8 @@ struct AppealPage: View {
                 }
             }
         }
-        .sheet(isPresented: $showRep) {
+        .onChange(of: bus.sheetClear) { _, _ in showRep = false }
+        .l16Sheet(isPresented: $showRep) {
             L16Sheet(title: CheinCopy(zh: "账号信誉", en: "Account reputation")) {
                 L16Group {
                     repRow(symbol: "checkmark", title: CheinCopy(zh: "正常", en: "Normal"), detail: CheinCopy(zh: "可以组队和报名赛事", en: "Can team up and sign up for competitions"))
@@ -77,7 +78,6 @@ struct AppealPage: View {
                     .fixedSize(horizontal: false, vertical: true)
                 CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { showRep = false }
             }
-            .l16SheetChrome()
         }
     }
 

@@ -15,6 +15,7 @@ struct CollectionBookPage: View {
     let state: String
     let deck: String?
     @State private var phase: String
+    @State private var sealed = 0
 
     private let decks: [CollectionDeck] = [
         CollectionDeck(id: "seal", title: CheinCopy(zh: "印章", en: "Stamps"), names: [
@@ -65,6 +66,7 @@ struct CollectionBookPage: View {
                 }
             }
         }
+        .cheinHaptic(.heavy, trigger: sealed)
     }
 
     private func deckView(_ item: CollectionDeck) -> some View {
@@ -99,9 +101,10 @@ struct CollectionBookPage: View {
             if locked {
                 bus.say(CheinCopy(zh: "继续探索解锁", en: "Keep exploring to unlock"), lang: lang)
             } else if seal {
+                sealed += 1
                 bus.say(CheinCopy(zh: "\(name.zh) · 已盖印", en: "\(name.en) · Stamped"), lang: lang)
             } else {
-                bus.say(CheinCopy(zh: "已查看「\(name.zh)」", en: "Opened “\(name.en)”"), lang: lang)
+                bus.say(name, lang: lang)
             }
         } label: {
             ZStack(alignment: .bottomLeading) {

@@ -53,8 +53,8 @@ struct OrientScorePage: View {
     ]
 
     private let sessions: [ScoreSession] = [
-        ScoreSession(id: "s1", title: CheinCopy(zh: "外滩夜行 · 进行中", en: "Bund Night Walk · In progress"), when: CheinCopy(zh: "12月10日 19:32 开始", en: "Started Dec 10, 19:32")),
-        ScoreSession(id: "s0", title: CheinCopy(zh: "外滩夜行 · 已结束", en: "Bund Night Walk · Ended"), when: CheinCopy(zh: "12月6日 19:30 开始", en: "Started Dec 6, 19:30")),
+        ScoreSession(id: "s1", title: CheinCopy(zh: "外滩夜行 · 进行中", en: "Bund Night Walk · In progress"), when: CheinCopy(zh: "12月10日 19:32 开始", en: "Dec 10 19:32 Start")),
+        ScoreSession(id: "s0", title: CheinCopy(zh: "外滩夜行 · 已结束", en: "Bund Night Walk · Ended"), when: CheinCopy(zh: "12月6日 19:30 开始", en: "Dec 6 19:30 Start")),
     ]
 
     init(state: String) {
@@ -80,13 +80,16 @@ struct OrientScorePage: View {
                 L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分没有加载出来", en: "Couldn't load scores"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新读取", en: "Reload")) { reload() }
             case "choosing":
                 choosing
-            default:
+            case "normal", "settled", "pending":
                 scoreBody
+            default:
+                EmptyView()
             }
         }
         .overlay { L16Confetti(token: burst) }
         .cheinHaptic(.success, trigger: done)
-        .sheet(item: $sheet) { item in
+        .onChange(of: bus.sheetClear) { _, _ in sheet = nil }
+        .l16Sheet(item: $sheet, full: true) { item in
             switch item {
             case .review(let kind, let entry, let index):
                 reviewSheet(kind: kind, entry: entry, index: index)
@@ -129,8 +132,7 @@ struct OrientScorePage: View {
             appealCard
             disputeCard
             if refreshing {
-                ProgressView()
-                    .tint(CheinColor.textPrimary)
+                L16Spin()
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             } else {
                 L16Link(title: CheinCopy(zh: "刷新计分", en: "Refresh scoring").text(lang), centered: true) {
@@ -178,37 +180,9 @@ struct OrientScorePage: View {
             Text(CheinCopy(zh: "同步任务", en: "Sync tasks").text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
-            L16Wrap {
-                L16CompactButton(title: CheinCopy(zh: "查看结果", en: "View result").text(lang)) {
-                    guard !confirming else { return }
-                    confirming = true
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 900_000_000)
-                        confirming = false
-                        phase = "normal"
-                        done += 1
-                        bus.say(CheinCopy(zh: "已确认：同步完成", en: "Confirmed: Sync complete"), lang: lang)
-                    }
-                }
-                L16CompactButton(title: CheinCopy(zh: "请人工核对", en: "Please verify manually").text(lang)) {
-                bus.ask(L16DialogSpec(
-                    title: CheinCopy(zh: "提交历史操作人工核对", en: "Submit past actions for manual review"),
-                    message: CheinCopy(zh: "将本局历史待办交给计分审核人员核对。登记不会重放原操作，也不会解除原待办。", en: "Hands this round's historical to-dos to scoring reviewers for checking. Logging doesn't replay the original action or clear the original to-do."),
-                    confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
-                    onConfirm: { bus.say(CheinCopy(zh: "已登记人工核对", en: "Manual check logged"), lang: lang) }
-                ))
-                }
-                L16CompactButton(title: CheinCopy(zh: "继续同步", en: "Continue syncing").text(lang)) {
-                bus.ask(L16DialogSpec(
-                    title: CheinCopy(zh: "接着同步刚才的任务", en: "Next, sync the task you just did"),
-                    message: CheinCopy(zh: "已经算过的分不会重复计。确认结果前，先不能做新的操作。", en: "Points already counted won't be counted again. Until the result is confirmed, no new actions are available."),
-                    confirm: CheinCopy(zh: "继续同步", en: "Continue syncing"),
-                    onConfirm: {
-                        phase = "normal"
-                        bus.say(CheinCopy(zh: "同步完成", en: "Sync complete"), lang: lang)
-                    }
-                ))
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CheinSpace.side) { pendingActions }
+                VStack(alignment: .leading, spacing: CheinSpace.side) { pendingActions }
             }
         }
     }
@@ -282,8 +256,7 @@ struct OrientScorePage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if loadingBoard {
-                ProgressView()
-                    .tint(CheinColor.textPrimary)
+                L16Spin()
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             } else {
                 CheinButton(CheinCopy(zh: "看本场榜单", en: "View this round’s leaderboard").text(lang), kind: .secondary) {
@@ -432,26 +405,63 @@ struct OrientScorePage: View {
         let index = draftIndex
         let saved = text
         sheet = nil
-        bus.ask(L16DialogSpec(
-            title: kind == "DISPUTE"
-                ? CheinCopy(zh: "提交成绩争议", en: "Submit score dispute")
-                : CheinCopy(zh: "提交计分申诉", en: "Submit scoring appeal"),
-            message: CheinCopy(
-                zh: "提交后进入平台复核，提交成功不代表已采纳。\n\(saved)",
-                en: "This goes to platform review. Submitting does not mean it was accepted.\n\(saved)"
-            ),
-            confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
-            onConfirm: {
-                if kind == "DISPUTE" {
-                    dispute = saved
-                } else if let index {
-                    appealed.append(index)
-                } else {
-                    appealed.append(99)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 320_000_000)
+            bus.ask(L16DialogSpec(
+                title: kind == "DISPUTE"
+                    ? CheinCopy(zh: "提交成绩争议", en: "Submit score dispute")
+                    : CheinCopy(zh: "提交计分申诉", en: "Submit scoring appeal"),
+                message: CheinCopy(
+                    zh: "提交后进入平台复核，提交成功不代表已采纳。\n\(saved)",
+                    en: "This goes to platform review. Submitting does not mean it was accepted.\n\(saved)"
+                ),
+                confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
+                onConfirm: {
+                    if kind == "DISPUTE" {
+                        dispute = saved
+                    } else if let index {
+                        appealed.append(index)
+                    } else {
+                        appealed.append(99)
+                    }
+                    bus.say(CheinCopy(zh: "已提交，等待复核", en: "Submitted, awaiting re-review"), lang: lang)
                 }
-                bus.say(CheinCopy(zh: "已提交，等待复核", en: "Submitted, awaiting re-review"), lang: lang)
+            ))
+        }
+    }
+
+    @ViewBuilder
+    private var pendingActions: some View {
+        L16CompactButton(title: CheinCopy(zh: "查看结果", en: "View result").text(lang)) {
+            guard !confirming else { return }
+            confirming = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                confirming = false
+                phase = "normal"
+                done += 1
+                bus.say(CheinCopy(zh: "已确认：同步完成", en: "Confirmed: Sync complete"), lang: lang)
             }
-        ))
+        }
+        L16CompactButton(title: CheinCopy(zh: "请人工核对", en: "Please verify manually").text(lang)) {
+            bus.ask(L16DialogSpec(
+                title: CheinCopy(zh: "提交历史操作人工核对", en: "Submit past actions for manual review"),
+                message: CheinCopy(zh: "将本局历史待办交给计分审核人员核对。登记不会重放原操作，也不会解除原待办。", en: "Hands this round's historical to-dos to scoring reviewers for checking. Logging doesn't replay the original action or clear the original to-do."),
+                confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
+                onConfirm: { bus.say(CheinCopy(zh: "已登记人工核对", en: "Manual check logged"), lang: lang) }
+            ))
+        }
+        L16CompactButton(title: CheinCopy(zh: "继续同步", en: "Continue syncing").text(lang)) {
+            bus.ask(L16DialogSpec(
+                title: CheinCopy(zh: "接着同步刚才的任务", en: "Next, sync the task you just did"),
+                message: CheinCopy(zh: "已经算过的分不会重复计。确认结果前，先不能做新的操作。", en: "Points already counted won't be counted again. Until the result is confirmed, no new actions are available."),
+                confirm: CheinCopy(zh: "继续同步", en: "Continue syncing"),
+                onConfirm: {
+                    phase = "normal"
+                    bus.say(CheinCopy(zh: "同步完成", en: "Sync complete"), lang: lang)
+                }
+            ))
+        }
     }
 
     @ViewBuilder
@@ -496,7 +506,6 @@ struct OrientScorePage: View {
                 action: commitReview
             )
         }
-        .l16SheetChrome(full: true)
         .onAppear {
             draftKind = kind
             draftIndex = index

@@ -19,7 +19,10 @@ struct ReportPage: View {
     }
 
     private var title: CheinCopy {
-        CheinCopy(zh: "举报", en: "Report")
+        if let target, !target.isEmpty {
+            return CheinCopy(zh: "举报\(target)", en: "Report \(target)")
+        }
+        return CheinCopy(zh: "举报", en: "Report")
     }
 
     private var targetWord: CheinCopy {
@@ -311,25 +314,16 @@ struct ReportListPage: View {
     }
 }
 
-private enum AppealSheet: Identifiable {
-    case form, confirm, busy, ok
-    var id: String {
-        switch self {
-        case .form: "form"
-        case .confirm: "confirm"
-        case .busy: "busy"
-        case .ok: "ok"
-        }
-    }
-}
-
 struct ReportDetailPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
     let state: String
     let reportID: String?
     @State private var phase: String
-    @State private var sheet: AppealSheet?
+    @State private var showForm = false
+    @State private var showConfirm = false
+    @State private var showBusy = false
+    @State private var showOk = false
     @State private var draft = ""
     @State private var hint = ""
 
@@ -363,56 +357,61 @@ struct ReportDetailPage: View {
                 detail
             }
         }
-        .sheet(item: $sheet) { item in
-            switch item {
-            case .form:
-                L16Sheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), ready: ready, missing: missing, onConfirm: nextAppeal) {
-                    L16TextArea(placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang), text: $draft, limit: 300)
-                    if !hint.isEmpty {
-                        Text(hint)
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.destructive)
-                            .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: bus.sheetClear) { _, _ in
+            showForm = false
+            showConfirm = false
+            showBusy = false
+            showOk = false
+        }
+        .l16Sheet(isPresented: $showConfirm) {
+            L16Sheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission")) {
+                Text(CheinCopy(zh: "提交后举报会进入「申诉中」，申诉说明提交后不能修改。", en: "After submitting, the report moves to \"Appeal in progress.\" Appeal notes can't be edited once submitted.").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(draft)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                CheinButton(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary) { showForm = true }
+                CheinButton(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
+                    showBusy = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 1_100_000_000)
+                        showOk = true
                     }
-                    L16Submit(title: CheinCopy(zh: "下一步", en: "Next").text(lang), ready: ready, missing: missing, action: nextAppeal)
                 }
-                .l16SheetChrome(full: true)
-            case .confirm:
-                L16Sheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission")) {
-                    Text(CheinCopy(zh: "提交后举报会进入「申诉中」，申诉说明提交后不能修改。", en: "After submitting, the report moves to \"Appeal in progress.\" Appeal notes can't be edited once submitted.").text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
+            }
+        }
+        .l16Sheet(isPresented: $showBusy) {
+            L16Sheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
+                L16Status(spinning: true, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…"))
+            }
+        }
+        .l16Sheet(isPresented: $showOk) {
+            L16Sheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted")) {
+                L16Status(symbol: "checkmark.circle", title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress."), actionTitle: CheinCopy(zh: "知道了", en: "Got it")) {
+                    showForm = false
+                    showConfirm = false
+                    showBusy = false
+                    showOk = false
+                    phase = "appealing"
+                }
+            }
+        }
+        .l16Sheet(isPresented: $showForm, full: true) {
+            L16Sheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), ready: ready, missing: missing, onConfirm: nextAppeal) {
+                L16TextArea(placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang), text: $draft, limit: 300)
+                if !hint.isEmpty {
+                    Text(hint)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.destructive)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(draft)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(CheinSpace.side)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                    CheinButton(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary) { sheet = .form }
-                    CheinButton(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
-                        sheet = .busy
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 1_100_000_000)
-                            sheet = .ok
-                        }
-                    }
                 }
-                .l16SheetChrome(full: true)
-            case .busy:
-                L16Sheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
-                    L16Status(spinning: true, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…"))
-                }
-                .l16SheetChrome()
-            case .ok:
-                L16Sheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted")) {
-                    L16Status(symbol: "checkmark.circle", title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress."), actionTitle: CheinCopy(zh: "知道了", en: "Got it")) {
-                        sheet = nil
-                        phase = "appealing"
-                    }
-                }
-                .l16SheetChrome()
+                L16Submit(title: CheinCopy(zh: "下一步", en: "Next").text(lang), ready: ready, missing: missing, action: nextAppeal)
             }
         }
     }
@@ -479,7 +478,7 @@ struct ReportDetailPage: View {
                 timeline
             }
             if report.appealable && !appealing {
-                CheinButton(CheinCopy(zh: "提交申诉", en: "Submit appeal").text(lang), kind: .secondary) { sheet = .form }
+                CheinButton(CheinCopy(zh: "提交申诉", en: "Submit appeal").text(lang), kind: .secondary) { showForm = true }
                     .padding(.horizontal, CheinSpace.side)
             } else if appealing {
                 Text(CheinCopy(zh: "申诉已受理，复核结果会更新在这里", en: "Appeal accepted; review results will be updated here").text(lang))
@@ -543,6 +542,10 @@ struct ReportDetailPage: View {
         }
         hint = ""
         draft = text
-        sheet = .confirm
+        showForm = false
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 320_000_000)
+            showConfirm = true
+        }
     }
 }
