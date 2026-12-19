@@ -259,6 +259,7 @@ struct MessagingHistoryView: View {
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x3)
                     .padding(.bottom, SquarePostsMP.rpx(20))
+                    .background(CYDS.Tone.bg)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("messaging.history.hero")
             }
