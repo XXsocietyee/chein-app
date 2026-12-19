@@ -47,3 +47,10 @@ patterns, add packages via SPM only if licence-compatible and actively maintaine
 Mapping for us: creator 显形 settings → "在 AR 里试放" opens an Apple-Store-style AR | 3D viewer; player reveal uses the
 system coaching overlay + Best-Buy-style tap-to-select; in-app scan follows IKEA's intro → capture → processing →
 result/error cards (pop-up type E full-screen cover for capture, D tall sheet for the result).
+
+## iOS 27 additions (coordinator research, Dec 2026). Next steps, not in v1
+Gate anything iOS 27-only with `if #available(iOS 27, *)` and keep the iOS 26 path.
+- WWDC26 "Explore advances in RealityKit": https://developer.apple.com/videos/play/wwdc2026/279/ (GaussianSplatComponent, navigation mesh, soft shadows, LOD, thermal-state handling)
+- WWDC26 object tracking on iOS: https://developer.apple.com/videos/play/wwdc2026/283/ (Create ML reference objects: anchor a reveal to a real statue or sign, an upgrade for MARKER mode)
+- WWDC25 Background Assets, for per-city model packs: https://developer.apple.com/videos/play/wwdc2025/325
+- MetalSplatter (MIT), a Gaussian-splat fallback on iOS 26: https://github.com/scier/MetalSplatter

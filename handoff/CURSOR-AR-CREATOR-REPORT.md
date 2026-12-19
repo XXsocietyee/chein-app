@@ -99,3 +99,8 @@ After that, add `"usdz", "reality"` to `serverModelExtensions`. That is the only
 History:
 - Run 50374434998 failed once on `.transparent(opacity: 1)`, which needs a float literal. That is fixed.
 - Run 50371568022 never got a macOS runner (capacity).
+
+## Next steps (iOS 27, outside v1; refs in AR-REFERENCES.md)
+- **Object tracking (WWDC26 283)**: anchor a reveal to a real statue or sign through a Create ML reference object. This is the biggest upgrade for MARKER mode, and it needs a new `arMode` value plus a reference-object upload on the backend.
+- **RealityKit advances (WWDC26 279)**: thermal-state handling and LOD in the player (cheap once iOS 27 is the build SDK), soft shadows in place of `GroundingShadowComponent`, and Gaussian splats (with MetalSplatter as the iOS 26 fallback) for scanned places.
+- **Background Assets (WWDC25 325)**: per-city model packs instead of downloading each model separately.
