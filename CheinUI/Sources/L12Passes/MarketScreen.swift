@@ -240,39 +240,42 @@ struct MarketScreen: View {
 
     private var buyList: some View {
         VStack(spacing: CheinSpace.cardGap) {
-            Button {
-                session.open(CheinLink.to("market-membership"))
-            } label: {
-                HStack(alignment: .center, spacing: L12Metric.tight) {
-                    Text(L12Copy.pass.text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: true, vertical: true)
-                    Text(memberActive ? (feed?.memberLine.map(L12Live.copy) ?? L12Copy.memberLeft).text(lang) : L12Copy.memberPitch.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            // v1 sells no 通行证: the row stays only for an account that already holds one.
+            if selling || memberActive {
+                Button {
+                    session.open(CheinLink.to("market-membership"))
+                } label: {
+                    HStack(alignment: .center, spacing: L12Metric.tight) {
+                        Text(L12Copy.pass.text(lang))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: true, vertical: true)
+                        Text(memberActive ? (feed?.memberLine.map(L12Live.copy) ?? L12Copy.memberLeft).text(lang) : L12Copy.memberPitch.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.warning)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    }
+                    .padding(.leading, CheinSpace.side)
+                    .padding(.trailing, L12Metric.tight)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .background {
+                        LinearGradient(
+                            colors: [CheinColor.warning.opacity(0.32), CheinColor.surface],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    }
+                    .clipShape(CheinRadius.continuous(CheinRadius.m))
                 }
-                .padding(.leading, CheinSpace.side)
-                .padding(.trailing, L12Metric.tight)
-                .frame(minHeight: CheinSpace.rowHeight)
-                .background {
-                    LinearGradient(
-                        colors: [CheinColor.warning.opacity(0.32), CheinColor.surface],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                }
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .buttonStyle(L12PressStyle())
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityIdentifier("market.membership")
             }
-            .buttonStyle(L12PressStyle())
-            .padding(.horizontal, CheinSpace.side)
-            .accessibilityIdentifier("market.membership")
             ForEach(Array(products.enumerated()), id: \.element.id) { index, product in
                 Button {
                     session.open(CheinLink.to("market-pass"), params: ["id": product.id])
