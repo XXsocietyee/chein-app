@@ -43,32 +43,30 @@ import L04Passport
 
     // MARK: 漫游记录
 
-    /// The server history (`GET api/roam/passport/history`) is the account's record and survives a reinstall;
-    /// settled walks on this device that the server does not list yet (finish still syncing) are added to it.
+    /// The server history (`GET api/roam/passport/history`) is the account's record and survives a reinstall. As in the
+    /// mini-program, it lists only server walks: their distance, shops and time win, and this device's record of the same
+    /// walk adds its time stamp, zone, medals and stamps.
     func l04History() async -> CheinLoad<L04LiveHistory> {
         guard let session, session.account != nil else { return .failed(message: Self.signInText) }
         let reader = session.roamExperienceReader
         let local: Result<[RoamHistoryRecord], Error> = Result { try reader.history() }
         let server: Result<[RoamPassportHistoryFact], Error>? = await Self.serverHistory(session.roamPassportHistoryReader)
         let records: [RoamHistoryRecord] = (try? local.get()) ?? []
-        let facts: [RoamPassportHistoryFact]
+        var runs: [L04LiveRun]
         switch server {
-        case .success(let value)?:
-            facts = value
+        case .success(let facts)?:
+            runs = facts.map { Self.run($0, local: RoamPassportHistoryContract.localRecord(for: $0, in: records)) }
         case .failure(let error)?:
-            // An unread server history with nothing on this device is a read failure, not "no roams yet".
-            if records.isEmpty { return .failed(message: Self.describe(error)) }
-            facts = []
+            // An unread server history is a read failure, not "no roams yet".
+            return .failed(message: Self.describe(error))
         case nil:
             if case .failure(let error) = local { return .failed(message: Self.describe(error)) }
-            facts = []
+            runs = records.map(Self.run)
         }
         var inProgress = false
         if let status = try? reader.localWalkStatus() {
             inProgress = status == .unfinished || status == .finishPending
         }
-        var runs: [L04LiveRun] = records.map(Self.run)
-        runs += RoamPassportHistoryContract.serverOnly(facts, local: records).map(Self.run)
         runs.sort { $0.recordedAtMs > $1.recordedAtMs }
         return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress))
     }
@@ -100,12 +98,13 @@ import L04Passport
                           seconds: record.durSec, medals: medals, stamps: record.photos.count)
     }
 
-    private static func run(_ fact: RoamPassportHistoryFact) -> L04LiveRun {
+    private static func run(_ fact: RoamPassportHistoryFact, local: RoamHistoryRecord?) -> L04LiveRun {
         let seconds: Int? = fact.durationSeconds.map { clamp($0) }
-        return L04LiveRun(id: fact.id, zone: nil, recordedAtMs: fact.timestamp, kilometers: fact.distanceKM,
-                          shops: fact.shops.map { clamp($0) },
+        let medals: [String] = local.map { run($0).medals } ?? []
+        return L04LiveRun(id: local.map { String($0.ts) } ?? fact.id, zone: local?.meaningfulZone, recordedAtMs: local?.ts ?? fact.timestamp,
+                          kilometers: fact.distanceKM, shops: fact.shops.map { clamp($0) },
                           duration: seconds.map { String(format: "%02d:%02d", $0 / 60, $0 % 60) },
-                          seconds: seconds, medals: [], stamps: 0)
+                          seconds: seconds, medals: medals, stamps: local?.photos.count ?? 0)
     }
 
     // MARK: 月度回顾
