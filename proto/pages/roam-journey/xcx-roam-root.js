@@ -446,6 +446,8 @@
     const tb = document.getElementById('tabbar');
     const box = root.querySelector('.xcxr');
     const map = box && (box.classList.contains('is-map') || box.classList.contains('is-settle'));
+    const live = [...document.querySelectorAll('#stack > .screen')].filter((x) => !x.classList.contains('leave') && !x.classList.contains('out')).pop();
+    if (live !== root) return; // owner-1219f R4: only while the 漫游 root is the top screen (deep links push on top of it)
     if (tb) { tb.classList.add('mp-off'); tb.classList.toggle('hide', !!map); }
   }
   function bind(root) {

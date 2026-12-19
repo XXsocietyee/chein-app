@@ -178,7 +178,7 @@
   /* seal(glyph, { size, state: 'on'|'next'|'todo'|'gold', label }) — cinnabar square seal, glyph in the display face */
   R4.seal = (g, o) => {
     const opt = o || {}; const s = opt.size || 44; const st = opt.state || 'on';
-    return `<span class="r4-seal ${st}" style="--s:${s}px"${opt.label ? ` role="img" aria-label="${esc(opt.label)}"` : ' aria-hidden="true"'}><i class="r4s">${esc(g)}</i></span>`;
+    return `<span class="r4-seal ${st}" style="--s:${s}px"${opt.label ? ` role="img" aria-label="${esc(opt.label)}"` : ' aria-hidden="true"'}><i class="r4t">${esc(g)}</i></span>`;
   };
   /* row of stop seals with names under (team / route progress) */
   R4.sealRow = (stops, done, o) => {
@@ -196,13 +196,13 @@
   /* section header (title2 22 bold) + optional trailing link */
   R4.sec = (t, link) => `<div class="r4-sec"><h3>${esc(t)}</h3>${link ? `<button class="r4-more"${P.ui.attrs(link.on)}>${esc(link.t || '全部')}${P.icon('chev', 12)}</button>` : ''}</div>`;
   /* moment title in the A display face */
-  R4.moment = (t, kicker, sub) => `<div class="r4-moment">${kicker ? `<span class="r4-kick">${esc(kicker)}</span>` : ''}<h1 class="r4s">${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
+  R4.moment = (t, kicker, sub) => `<div class="r4-moment">${kicker ? `<span class="r4-kick">${esc(kicker)}</span>` : ''}<h1 class="r4t">${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
   /* status dot + word */
   R4.dot = (c, w) => `<span class="r4-dw"><i class="r4-dot" style="--c:${c}"></i>${esc(w)}</span>`;
   /* stamp moment: seals drop in sequence (stamp spring, 60 ms apart); Reduce Motion → no motion */
   R4.stampIn = (root) => {
     const rm = document.getElementById('phone').classList.contains('reduce-motion') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const seals = root.querySelectorAll('.r4-stamp .r4-seal.on, .r4-stamp-one');
+    const seals = root.querySelectorAll('.r4-stamp .r4-seal.on');
     if (rm) return;
     seals.forEach((s, i) => { s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; s.style.animationDelay = (0.18 + i * 0.06) + 's'; s.classList.add('r4-drop'); });
     if (seals.length) setTimeout(() => P.haptic && P.haptic('success'), 200 + seals.length * 60);
@@ -222,7 +222,7 @@ ${S}{background:var(--r4-paper);color:var(--r4-ink)}
 .screen.r4l>.amb{display:none}
 .phone.r4lt>.status{color:#1F1A15!important}.phone.r4lt>.status svg{color:#1F1A15;fill:currentColor}
 .phone.r4lt .island{background:#000}
-.r4s{}.r4-serif,.r4s-face,${S} .r4s,${O} .r4s{font-family:"R4 Serif","DD Serif","Noto Serif SC","Songti SC","STSong",serif;font-weight:900;letter-spacing:.01em}
+.r4t,.r4-serif{font-family:"R4 Serif","DD Serif","Noto Serif SC","Songti SC","STSong",serif;font-weight:900;letter-spacing:.01em}
 
 /* -- layout rhythm (NRC / Strava): 20 pt margins, 28–32 pt sections -- */
 ${S} .pad{padding-left:20px;padding-right:20px}
@@ -382,7 +382,7 @@ button.r4-row:active{background:var(--r4-fill)}
       return `<div class="r4-game" data-pf="game" data-mode="${g.mode}" role="button" tabindex="0" aria-label="${esc(g.title)}">
         <span class="r4-gimg" style="background-image:url(${g.img})"></span>
         <button class="r4-ginfo" type="button" data-pf="rules" data-mode="${g.mode}" aria-label="${esc(g.title)} · 规则">${I('info', 18)}</button>
-        <div class="r4-gbody"><div class="r4-ghd">${R4.seal(g.g, { size: 34, state: l ? 'on' : 'todo' })}<div style="min-width:0"><span class="r4-kick">${esc(g.tag)}</span><h2 class="r4s">${esc(g.title)}</h2></div></div>
+        <div class="r4-gbody"><div class="r4-ghd">${R4.seal(g.g, { size: 34, state: l ? 'on' : 'todo' })}<div style="min-width:0"><span class="r4-kick">${esc(g.tag)}</span><h2 class="r4t">${esc(g.title)}</h2></div></div>
           <p>${esc(g.line)}</p>
           <div class="r4-grow"><button type="button" class="r4-go${isAct ? ' on' : ''}" data-pf="game" data-mode="${g.mode}">${isAct ? I('play', 14) + '继续' : '开始'}</button>${l ? `<span>上次 · ${esc(l.title)}</span>` : ''}</div></div></div>`;
     };

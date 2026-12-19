@@ -38,7 +38,7 @@
     } else {
       const next = BOOK[EARNED];
       html += `<div class="r4-book">
-          <div class="r4-bookhd"><div><span class="r4-kick">上海 · 探索者</span><b class="r4s">城市护照</b></div><span class="r4-bookn"><b>${EARNED}</b> / ${BOOK.length}</span></div>
+          <div class="r4-bookhd"><div><span class="r4-kick">上海 · 探索者</span><b class="r4t">城市护照</b></div><span class="r4-bookn"><b>${EARNED}</b> / ${BOOK.length}</span></div>
           <div class="r4-bookgrid r4-stamp">${BOOK.map(([g, n, poi], i) => `<button class="r4-bk" type="button"${at(i < EARNED ? (poi ? { push: 'poi-detail', params: { id: poi } } : { toast: n + ' · 已盖印' }) : i === EARNED ? { push: 'roam-start' } : { toast: n + ' · 还没去过' })} aria-label="${esc(n + (i < EARNED ? ' · 已盖印' : i === EARNED ? ' · 下一枚' : ' · 未盖'))}">${R4.seal(g, { size: 42, state: i < EARNED ? 'on' : i === EARNED ? 'next' : 'todo' })}<em>${esc(n)}</em></button>`).join('')}</div>
           <button class="r4-booknext" type="button"${at({ push: 'roam-start' })}><span>下一枚 · ${esc(next[1])}</span><span class="r4-dw">1.2 km${I('chev', 12)}</span></button>
         </div>
@@ -208,6 +208,22 @@
     js.render = (ctx) => r0(ctx).replace(/<button[^>]*>\s*邀请\s*<\/button>/g, '').replace(/<a[^>]*>\s*邀请\s*<\/a>/g, '').replace(/(<span[^>]*class="[^"]*link[^"]*"[^>]*>)\s*邀请\s*(<\/span>)/g, '');
   }
 
+  /* ======================= journey-settle (结算): no step dots; the result is the seal ======================= */
+  const jsd = P.pages['journey-settle'];
+  if (jsd) {
+    const r0 = jsd.render;
+    jsd.render = (ctx) => r0(ctx).replace(/<div class="roam-journey-dots">(?:<i[^>]*><\/i>)*<\/div>/, '');
+  }
+  rebuild('journey-settle', ['normal'], () => `<i class="gp-rp" hidden></i>
+      <div class="r4-settle r4-stamp">${R4.seal('印', { size: 96, state: 'on', label: '已通关' }).replace('r4-seal on', 'r4-seal on r4-stamp-one')}</div>
+      ${R4.moment('外滩夜行 · 圣诞颂歌', '已通关 · 12月10日')}
+      <div style="height:22px"></div>
+      ${R4.stats([{ v: '905', l: '分数' }, { v: '6/6', l: '节点' }, { v: '3', u: '名', l: '本关', on: { state: 'rank' } }], { cols: 3, cls: 'big' })}
+      ${R4.list([{ t: '纪念票根', img: RJ.covers[0], s: '保存或分享', on: { state: 'share' } }, { t: '排行榜', ic: 'medal', v: '第 3 名', on: { state: 'rank' } }], { h: '本局' })}
+      <div style="height:120px"></div>
+      <div class="r4-cta"><button class="btn primary" data-state="rate">评价与分享</button><div class="row" style="justify-content:center;margin-top:6px"><button class="r4-more" data-back>完成</button></div></div>`);
+  if (jsd) { const b1 = jsd.bind; jsd.bind = (root, ctx) => { if (b1) b1(root, ctx); if (ctx.state === 'normal') R4.stampIn(root); }; }
+
   /* ======================= 漫游 tab · 护照 segment: same passport as roam-passport ======================= */
   const rr = P.pages.roam;
   if (rr) {
@@ -225,6 +241,11 @@
   /* ---------------- CSS for the rebuilt parts ---------------- */
   const css = `
 .r4-pp{padding-top:4px}
+.r4-settle{display:flex;justify-content:center;margin:18px 0 22px}
+/* 收集册 勋章 / 邮票 / 藏品 → segmented control (Picker .segmented) */
+.screen.r4s .roam-journey-ahseg{display:flex;background:var(--r4-seg);border-radius:10px;padding:2px;gap:0;min-width:228px;height:34px}
+.screen.r4s .roam-journey-ahchip{flex:1;height:30px;min-width:72px;border:0;border-radius:8px;background:none;color:var(--r4-ink);font:500 14px var(--sys);padding:0 12px}
+.screen.r4s .roam-journey-ahchip.on{background:var(--r4-thumb);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.18)}
 .r4-xpass{padding-top:8px!important}
 .r4-xpass .r4-book{margin-left:16px;margin-right:16px}
 .r4-book{margin:6px 20px 0;padding:20px 18px 6px;border-radius:26px;background:var(--r4-card);position:relative}
