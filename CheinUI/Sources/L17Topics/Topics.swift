@@ -397,10 +397,6 @@ struct L17TopicDetail: View {
         case "tdt-report-other":
             if liveMode { return reportTopic("其他") }
             session.go(CheinLink.to("report"))
-        case "tdp-wechat": session.report(L17Copy("已打开微信好友", "Opened WeChat"))
-        case "tdp-moments": session.report(L17Copy("已打开朋友圈", "Opened Moments"))
-        case "tdp-xhs": session.report(L17Copy("已打开小红书", "Opened Xiaohongshu"))
-        case "tdp-link": session.report(L17Copy("已复制链接", "Link copied"))
         default: break
         }
     }
@@ -567,16 +563,9 @@ struct L17TopicDetail: View {
                     code: posterCode,
                     live: liveMode,
                     onClose: { showsPoster = false },
-                    onShareTo: {
-                        session.present(.menu(L17Menu(id: "tdp-share", title: L17Copy("分享到", "Share to"), items: [
-                            L17MenuItem(id: "tdp-wechat", title: L17Copy("微信好友", "WeChat friends")),
-                            L17MenuItem(id: "tdp-moments", title: L17Copy("朋友圈", "Moments")),
-                            L17MenuItem(id: "tdp-xhs", title: L17Copy("小红书", "Xiaohongshu")),
-                            L17MenuItem(id: "tdp-link", title: L17Copy("复制链接", "Copy link"))
-                        ])))
-                    },
+                    onShareTo: { session.present(.share(shareText)) },
                     onPost: { session.go(CheinLink.to("post-compose")) },
-                    onSaved: { session.report(L17Copy("已保存到相册", "Saved to Photos")) }
+                    onSaved: { saved in session.report(saved ? CheinPhotoSave.saved : CheinPhotoSave.denied) }
                 )
             }
         }
