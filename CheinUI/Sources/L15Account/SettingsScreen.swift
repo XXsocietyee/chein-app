@@ -170,7 +170,10 @@ struct SettingsScreen: View {
                         .allowsHitTesting(false)
                 }
             }
-            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go(CheinLink.to("merchant-intro")) })
+            // The player app hides merchant onboarding (`L02MerchantAccess.hidden`): live would land on the home feed.
+            if L15SettingsSource.data == nil {
+                AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go(CheinLink.to("merchant-intro")) })
+            }
         }
     }
 
