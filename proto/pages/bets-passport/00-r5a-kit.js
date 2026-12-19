@@ -139,6 +139,7 @@
 #phone .r5a .c7-tl.card,#phone .r5a .c7-list,#phone .r5a .c7-stats{background:var(--card)}
 #phone .r5a .c7-avs{--rim:var(--card)!important}
 #phone .r5a .member-card,#phone .r5a .mn-card,#phone .r5a .imp-card,#phone .r5a .card{background:var(--card)!important;border-color:transparent!important}
+#phone .r5a .cta{background-image:linear-gradient(rgba(21,17,13,0),var(--paper) 40%)!important}
 #phone .r5a .banner{background:var(--card2);color:var(--ink)}
 /* sheets opened from R5 pages */
 #sheet.r5a-sheet{background:rgba(30,24,19,.92)!important;color:var(--ink)}
