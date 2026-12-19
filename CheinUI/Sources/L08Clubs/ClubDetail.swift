@@ -1679,7 +1679,7 @@ struct ClubDetailPage: View {
             .buttonStyle(L08PressStyle())
             .foregroundStyle(CheinColor.textPrimary)
             Spacer(minLength: CheinSpace.side)
-            if person.name.zh != "探索者" {
+            if !isViewer(person) {
                 Button {
                     session.ask(L08Dialog(
                         title: CheinCopy(zh: "举报 \(person.name.zh)？", en: "Report \(person.name.en)?"),
@@ -1687,7 +1687,7 @@ struct ClubDetailPage: View {
                         confirmTitle: CheinCopy(zh: "举报", en: "Report"),
                         cancelTitle: L08Strings.cancel,
                         destructive: false,
-                        onConfirm: { session.say(L08Strings.reported) }
+                        onConfirm: { reportMember(person) }
                     ))
                 } label: {
                     Text(CheinCopy(zh: "举报", en: "Report").text(lang))
@@ -1705,6 +1705,19 @@ struct ClubDetailPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.xs)
         .frame(minHeight: CheinSpace.rowHeight)
+    }
+
+    /// Live member rows carry no viewer id: the only provable self row is the owner row of the viewer's own club.
+    private func isViewer(_ person: L08Person) -> Bool {
+        live == nil ? person.name.zh == "探索者" : role.owner && person.role == "owner"
+    }
+
+    private func reportMember(_ person: L08Person) {
+        guard let liveData, let live else { return session.say(L08Strings.reported) }
+        Task { @MainActor in
+            let result: L08WriteResult = await liveData.reportMember(clubID: live.clubID, memberID: person.id)
+            if result == .done { session.say(L08Strings.reported) } else { sayWrite(result) }
+        }
     }
 
     private func locked(_ copy: CheinCopy) -> some View {
