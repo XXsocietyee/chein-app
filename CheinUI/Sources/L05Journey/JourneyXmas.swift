@@ -275,7 +275,6 @@ struct JourneyXmasCityPage: View {
                     full: true,
                     title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree codex"),
                     controls: .closeAndDone,
-                    behind: false,
                     onDismiss: { book = false }
                 ) {
                     L05XmsBookSheet(city: city, say: say)
