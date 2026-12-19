@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct AppealPage: View {
     @Environment(\.cheinLang) private var lang
@@ -21,7 +22,15 @@ struct AppealPage: View {
     }
 
     private var restricted: Bool { liveRestricted ?? (phase == "restricted") }
-    private var items: [L16AppealItem] { liveItems ?? (L16Live.data != nil ? [] : L16Library.appeals) }
+    private var items: [L16AppealItem] {
+        if let liveItems { return liveItems }
+        if L16Live.data != nil { return [] }
+        // v4 sample: the 到达申诉 row sits second, like the prototype.
+        guard L16V4Event.enabled else { return L16Library.appeals }
+        var rows = L16Library.appeals
+        rows.insert(L16V4Event.arrivalSample, at: min(1, rows.count))
+        return rows
+    }
 
     private func loadLive() async {
         guard state == "normal", let data = L16Live.data else { return }
@@ -179,7 +188,11 @@ struct AppealPage: View {
         let adopted = item.result?.zh == "已采纳"
         let subtitle = item.result == nil ? item.sub.text(lang) : "\(item.sub.text(lang)) · \(item.result?.text(lang) ?? "")"
         return Button {
-            bus.push(CheinLink.to("orient-score"), param: item.session, lang: lang)
+            if let push = item.push {
+                bus.push(CheinLink.to(push), state: item.pushState, lang: lang)
+            } else {
+                bus.push(CheinLink.to("orient-score"), param: item.session, lang: lang)
+            }
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {

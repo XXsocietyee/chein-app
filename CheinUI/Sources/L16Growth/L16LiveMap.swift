@@ -112,6 +112,9 @@ enum L16LiveMap {
         let title: CheinCopy
         if live.kindKey == "dispute" {
             title = CheinCopy(zh: "成绩争议", en: "Score dispute")
+        } else if L16V4Event.enabled, live.kindKey == "guard" || live.kindKey == "arrival" {
+            // v4: an arrival (play guard) appeal, once the list returns them.
+            title = live.node.map { CheinCopy(zh: "到达申诉 · 第 \($0) 站", en: "Arrival appeal · stop \($0)") } ?? CheinCopy(zh: "到达申诉", en: "Arrival appeal")
         } else if let node = live.node {
             title = CheinCopy(zh: "计分申诉 · 第 \(node) 个节点", en: "Score appeal · Node \(node)")
         } else {

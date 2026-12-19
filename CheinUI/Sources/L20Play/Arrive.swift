@@ -18,12 +18,13 @@ private struct VerificationCard<Content: View>: View {
 struct PlayArrivePage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    @State private var asksReverify = false
 
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: "到达核验", trailing: .scan, clear: true) {
             if session.state == "offline" {
                 offline
-            } else if let fix = Arrivals.all[session.state] {
+            } else if let fix = L20V4Arrive.fix(session.state) {
                 FidBArrivalMap(fix: fix)
                     .padding(.top, PlayMeasure.visitTop)
                 if let step = stepIndex {
@@ -37,6 +38,9 @@ struct PlayArrivePage: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(Text(L20Copy.s("到达进度").text(lang)))
+                }
+                if let appealStep = L20V4Arrive.step(session.state) {
+                    L20AppealSteps(step: appealStep, tone: L20V4Arrive.stepTone(session.state))
                 }
                 FidBTag(zh: fix.tag, tone: fix.tone)
                     .padding(.horizontal, CheinSpace.side)
@@ -85,6 +89,15 @@ struct PlayArrivePage: View {
         }
         .animation(CheinMotion.push, value: session.state)
         .task(id: session.state) { await countdown() }
+        .alert(L20Copy.both("重新现场核验", "Re-check on site").text(lang), isPresented: $asksReverify) {
+            Button(L20Copy.both("取消", "Cancel").text(lang), role: .cancel) {}
+            Button(L20Copy.both("确定", "OK").text(lang)) {
+                session.setState("passed")
+                session.report(L20Copy.both("已到达", "Arrived"), haptic: .success)
+            }
+        } message: {
+            Text(L20Copy.both("仅本次获取当前位置；仍执行原现场条件和速度距离守卫，不补发奖励。", "Your location is read once; the same on-site, speed and distance checks apply, and no rewards are re-issued.").text(lang))
+        }
     }
 
     private var stepIndex: Int? {
@@ -119,6 +132,19 @@ struct PlayArrivePage: View {
                 PButton("先不申诉", kind: .secondary) { session.back() }
             case "appeal-sent":
                 PButton("继续下一站") { session.open("play-session", state: "leg", outcome: "已继续下一站") }
+                if L20V4Arrive.enabled {
+                    PButton("查看我的申诉", en: "My appeals", kind: .secondary) { session.open("appeal") }
+                }
+            case "blocked":
+                PButton("申诉", en: "Appeal") { session.sheet = .appealReason }
+                PButton("扫码到达", kind: .secondary) { session.open("play-scan") }
+                PButton("先去下一站", en: "Go to the next stop", kind: .secondary) { session.open("play-session", state: "leg", outcome: "已继续下一站") }
+            case "reverify":
+                PButton("我已到达此站", en: "I am at this stop") { asksReverify = true }
+                PButton("查看我的申诉", en: "My appeals", kind: .secondary) { session.open("appeal") }
+            case "rejected":
+                PButton("扫码到达") { session.open("play-scan") }
+                PButton("查看我的申诉", en: "My appeals", kind: .secondary) { session.open("appeal") }
             case "pending":
                 PButton("稍后再看", kind: .secondary) { session.back() }
             case "passed":

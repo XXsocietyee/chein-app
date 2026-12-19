@@ -5,7 +5,7 @@ enum L20EN {
     static let table: [String: String] = {
         var map = L20I18N.hits
         for (key, value) in extra { map[key] = value }
-        for table in [L20ENFidA.extra, L20ENFidB.extra, L20ENFidC.extra, L20ENFidD.extra, L20ENFidE.extra, L20ENFid3.extra, L20ENFid4.extra, L20ENFid5.extra, L20ENPoiLive.extra, L20ENStatesPlay.extra] {
+        for table in [L20ENFidA.extra, L20ENFidB.extra, L20ENFidC.extra, L20ENFidD.extra, L20ENFidE.extra, L20ENFid3.extra, L20ENFid4.extra, L20ENFid5.extra, L20ENPoiLive.extra, L20ENStatesPlay.extra, L20ENV4Event.extra] {
             for (key, value) in table { map[key] = value }
         }
         return map
