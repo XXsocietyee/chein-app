@@ -27,6 +27,8 @@ struct L19Stage: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
 
     @AccessibilityFocusState private var handleFocused: Bool
     private var cardVisible: Bool { model.poster || model.seal != nil }
@@ -61,8 +63,17 @@ struct L19Stage: View {
                 }
             }
         } else {
+            // Pushed by another lane: the page draws its own back, so the bar's would be a second chevron.
             stage
+                .navigationBarBackButtonHidden(isPresented)
+                .onAppear { adoptLeave() }
+                .onChange(of: isPresented) { _, _ in adoptLeave() }
         }
+    }
+
+    private func adoptLeave() {
+        let dismiss = dismiss
+        model.leave = isPresented ? { dismiss() } : nil
     }
 
     private var back: (@MainActor @Sendable () -> Void)? {

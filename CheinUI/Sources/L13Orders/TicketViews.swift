@@ -1886,7 +1886,7 @@ struct L13TicketDetailView: View {
                 .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs)
                 CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
                     session.ticketID = ticket.id
-                    session.go(CheinLink.to("play-session"), params: ["id": ticket.id, "title": ticket.title.zh])
+                    session.go(CheinLink.to("play-session"), params: ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept })
                 }
                 .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary, haptic: .selection) {
