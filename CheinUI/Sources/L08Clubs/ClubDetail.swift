@@ -1089,7 +1089,7 @@ struct ClubDetailPage: View {
                             tint: CheinColor.textSecondary,
                             label: L08Strings.share
                         ) {
-                            session.showShare()
+                            session.showShare(shareLine)
                         }
                         Spacer(minLength: 0)
                     }
@@ -1429,7 +1429,7 @@ struct ClubDetailPage: View {
                 L08Text(copy: CheinCopy(zh: "成员 · \(memberCount)", en: "Members · \(memberCount)"), style: .subhead, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinSpace.side)
                 if role.manage {
-                    Button { session.showShare() } label: {
+                    Button { session.showShare(shareLine) } label: {
                         HStack(spacing: CheinRadius.xs / 2) {
                             Text(CheinCopy(zh: "邀请成员", en: "Invite members").text(lang))
                                 .font(.chein(.subhead, weight: .semibold))
@@ -1814,7 +1814,7 @@ struct ClubDetailPage: View {
     private var manageFirstUse: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: 0) {
-                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare() }
+                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare(shareLine) }
                 quick("ellipsis", L08Strings.settings, access: CheinCopy(zh: "打开俱乐部设置", en: "Open club settings")) { sheet = .settings }
             }
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -1854,7 +1854,7 @@ struct ClubDetailPage: View {
                 title: CheinCopy(zh: "还没有其他成员", en: "No other members yet"),
                 detail: CheinCopy(zh: "把俱乐部分享给朋友，邀请他们加入", en: "Share the club with friends and invite them to join"),
                 primary: CheinCopy(zh: "邀请成员", en: "Invite members"),
-                onPrimary: { session.showShare() }
+                onPrimary: { session.showShare(shareLine) }
             )
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
@@ -1894,7 +1894,7 @@ struct ClubDetailPage: View {
                 if perms.code {
                     quick("qrcode", CheinCopy(zh: "出示二维码", en: "Show QR code")) { go("club-group-code", params: clubParams) }
                 }
-                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare() }
+                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare(shareLine) }
                 if perms.finance {
                     quick("yensign.circle", CheinCopy(zh: "结算", en: "Checkout")) { go("club-settlement", params: clubParams) }
                 }
@@ -1991,7 +1991,7 @@ struct ClubDetailPage: View {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         L08Text(copy: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), style: .body, weight: .bold)
                         L08Text(copy: CheinCopy(zh: "12月20日 · 执行俱乐部期次", en: "Dec 20 · run a club session"), style: .footnote, color: CheinColor.textSecondary)
-                        Button { session.showShare() } label: {
+                        Button { session.showShare(shareLine) } label: {
                             Text(CheinCopy(zh: "带票分享", en: "Share with ticket").text(lang))
                                 .font(.chein(.footnote, weight: .semibold))
                                 .foregroundStyle(CheinColor.primaryText)
@@ -2370,10 +2370,21 @@ struct ClubDetailPage: View {
             .background { if case .createTheme = item { sheetFill(item).ignoresSafeArea() } }
     }
 
+    private var shareLine: CheinCopy {
+        CheinCopy(zh: "在城瘾搜索「\(club.name.zh)」加入俱乐部", en: "Search “\(club.name.en)” in Chein to join the club")
+    }
+
     /// Long-press lift menu on a club post (zz-ix `.th-post`): 分享 / 收藏 / 复制链接 / 不感兴趣 / 举报.
+    /// Live keeps only what reaches the server or the system: 分享 and 举报.
     private func postHoldItems(_ id: String) -> [L08DtMenuItem] {
-        [
-            L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare() },
+        if live != nil {
+            return [
+                L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare(shareLine) },
+                L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report"), symbol: "exclamationmark.triangle", destructive: true) { askReport(postID: id) }
+            ]
+        }
+        return [
+            L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare(shareLine) },
             L08DtMenuItem(title: CheinCopy(zh: "收藏", en: "Save"), symbol: "star", haptic: .light) {
                 session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"))
             },
@@ -2389,8 +2400,14 @@ struct ClubDetailPage: View {
 
     /// Long-press lift menu on a club event card (zz-ix default menu): 分享 / 收藏 / 复制链接 / 预览 / 不感兴趣.
     private func eventHoldItems(_ id: String) -> [L08DtMenuItem] {
-        [
-            L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare() },
+        if live != nil {
+            return [
+                L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare(shareLine) },
+                L08DtMenuItem(title: CheinCopy(zh: "预览", en: "Preview"), symbol: "eye") { go("activity-detail", params: ["id": id, "clubId": club.id]) }
+            ]
+        }
+        return [
+            L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare(shareLine) },
             L08DtMenuItem(title: CheinCopy(zh: "收藏", en: "Save"), symbol: "star", haptic: .light) {
                 session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"))
             },
@@ -3185,7 +3202,7 @@ struct ClubDetailPage: View {
                     saveViewerPhoto()
                 }
                 CheinButton(CheinCopy(zh: "转发", en: "Repost").text(lang), kind: .secondary) {
-                    session.showShare()
+                    session.showShare(shareLine)
                 }
             }
             CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary) { sheet = nil }

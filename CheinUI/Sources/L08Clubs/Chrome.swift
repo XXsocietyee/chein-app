@@ -90,7 +90,11 @@ final class L08Session: ObservableObject {
         self.dialog = dialog
     }
 
-    func showShare() {
+    /// Live share text for the system share sheet (links stay hidden while the share base URL is unset).
+    @Published var shareLine: CheinCopy?
+
+    func showShare(_ line: CheinCopy? = nil) {
+        shareLine = line
         sharePresented = true
     }
 
@@ -386,33 +390,47 @@ struct L08ShareSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    ForEach(items, id: \.0.zh) { item in
-                        Button {
-                            session.closeShare()
-                            session.say(item.2)
-                        } label: {
-                            VStack(spacing: CheinSpace.cardGap) {
-                                Image(systemName: item.1)
-                                    .font(.chein(.title3, weight: .semibold))
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .l08GlassIn()
-                                L08Text(copy: item.0, style: .caption, color: CheinColor.textSecondary)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(L08PressStyle())
-                        .foregroundStyle(CheinColor.textPrimary)
-                    }
+            if CheinData.resolve(L08ClubsData.self) != nil {
+                ShareLink(item: (session.shareLine ?? CheinCopy(zh: "在城瘾发现城市俱乐部", en: "Find city clubs in Chein")).text(lang)) {
+                    Label(CheinCopy(zh: "分享到…", en: "Share to…").text(lang), systemImage: "square.and.arrow.up")
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
+                .buttonStyle(.bordered)
                 .padding(.horizontal, CheinSpace.side)
+            } else {
+                prototypeTargets
             }
         }
         .padding(.vertical, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var prototypeTargets: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                ForEach(items, id: \.0.zh) { item in
+                    Button {
+                        session.closeShare()
+                        session.say(item.2)
+                    } label: {
+                        VStack(spacing: CheinSpace.cardGap) {
+                            Image(systemName: item.1)
+                                .font(.chein(.title3, weight: .semibold))
+                                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                .background(.ultraThinMaterial, in: Circle())
+                                .l08GlassIn()
+                            L08Text(copy: item.0, style: .caption, color: CheinColor.textSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L08PressStyle())
+                    .foregroundStyle(CheinColor.textPrimary)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
     }
 }
 
