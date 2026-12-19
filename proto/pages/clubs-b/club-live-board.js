@@ -72,13 +72,20 @@
   function list(ended) {
     const moving = TEAMS.filter((t) => t.st === 'moving' || t.st === 'arrived').length;
     const done = TEAMS.filter((t) => t.st === 'done').length;
-    const stats = `<div class="tsb-stats"><div><b>${moving}</b><span>${L('在路上', 'Out now')}</span></div><div><b>${done}</b><span>${L('已完成', 'Finished')}</span></div><div><b>16<small>/18</small></b><span>${L('到场', 'Checked in')}</span></div></div>`;
-    const cards = TEAMS.map((t) => `<button type="button" class="tsb-card" data-tsb-team="${t.id}" aria-label="${esc(T(t.name))}">
-        <span class="tsb-r1"><b>${esc(T(t.name))}</b><span class="tsb-time">${dur(t.mins)}</span></span>
-        <span class="tsb-r2">${dot(t.st, ended)}<span class="tsb-sep">·</span><span>${esc(ended && t.st !== 'done' ? stopName(Math.max(t.done - 1, 0)) : where(t))}</span></span>
-        <span class="tsb-r3">${bar(t)}<span class="tsb-n">${t.done}/${N}</span></span>
-        <span class="tsb-r4">${avStack(t, 4)}<span class="tsb-sub">${esc(ended ? L(`${t.mem.length} 人`, `${t.mem.length} people`) : t.st === 'notyet' ? L(`${t.mem.length} 人 · 未出发`, `${t.mem.length} people · not started`) : L(`${t.mem.length} 人 · 1 分钟前`, `${t.mem.length} people · 1 min ago`))}</span>${I('chev', 14)}</span>
-      </button>`).join('');
+    // §7 · affectui Stat Card + bencho Rolling counter
+    const stats = P.c7.stat([{ v: moving, l: L('在路上', 'Out now'), dot: '#0A84FF' }, { v: done, l: L('已完成', 'Finished'), dot: '#30D158' }, { v: 16, unit: '/18', l: L('到场', 'Checked in'), meter: 16 / 18 }], { cls: 'tsb-c7s' });
+    // §7 · affectui Running Now / Agent Fleet card, boardui Agent progress pill badge, bencho Progress ticks + Avatar group
+    const cards = TEAMS.map((t) => {
+      const live = !ended && (t.st === 'moving' || t.st === 'arrived');
+      const k = ended && t.st !== 'done' ? null : t.st;
+      const badge = P.c7.badge(k ? ST[k][1] : '#8E8E93', k ? T(ST[k][0]) : L('未完成', 'Unfinished'), { pill: true, live });
+      return `<button type="button" class="tsb-card${live ? ' live' : ''}" data-tsb-team="${t.id}" aria-label="${esc(T(t.name))}">
+        <span class="tsb-r1"><b>${esc(T(t.name))}</b>${badge}</span>
+        <span class="tsb-r2">${I('pin', 14)}<span>${esc(ended && t.st !== 'done' ? stopName(Math.max(t.done - 1, 0)) : where(t))}</span><span class="tsb-time"${live ? ` data-tsb-tick="${t.mins * 60 + ((t.mins * 7) % 60)}"` : ''}>${dur(t.mins)}</span></span>
+        <span class="tsb-r3">${P.c7.ticks(t.done, N, { cur: live ? t.at : -1, label: L(`完成 ${t.done} / ${N} 站`, `${t.done} of ${N} stops`) })}<span class="tsb-n">${t.done}/${N}</span></span>
+        <span class="tsb-r4">${P.c7.avatars(t.mem.map((m, mi) => avOf(t, mi)), { max: 4, size: 28 })}<span class="tsb-sub">${esc(ended ? L(`${t.mem.length} 人`, `${t.mem.length} people`) : t.st === 'notyet' ? L(`${t.mem.length} 人 · 未出发`, `${t.mem.length} people · not started`) : L(`${t.mem.length} 人 · 1 分钟前`, `${t.mem.length} people · 1 min ago`))}</span>${I('chev', 14)}</span>
+      </button>`;
+    }).join('');
     return `${stats}<div class="tsb-list">${cards}</div>`;
   }
 
@@ -100,31 +107,30 @@
       ? `<div class="tsb-hero off"><span>${I('lock', 22)}</span><b>${L('本场已结束，位置不再显示', 'Session ended — positions hidden')}</b></div>`
       : `<div class="tsb-hero">${mapSvg(t)}<span class="tsb-live"><i></i>${L('实时 · 14:32', 'Live · 14:32')}</span></div>`;
     const ok = correct(t);
-    const stats = `<div class="tsb-stats in"><div><b>${t.done}<small>/${N}</small></b><span>${L('站点', 'Stops')}</span></div><div><b>${t.mins ? hm(t.mins) : '—'}</b><span>${L('用时', 'Time')}</span></div><div><b>${ok}</b><span>${L('答对', 'Correct')}</span></div></div>`;
+    const stats = `<div class="tsb-ring">${P.c7.ring(t.done, N, { r: 30, sw: 8, color: t.st === 'done' ? '#30D158' : '#0A84FF' })}${P.c7.stat([{ v: t.mins ? hm(t.mins) : '—', l: L('用时', 'Time') }, { v: ok, l: L('答对', 'Correct') }], { cls: 'in' })}</div>`; // §7 · bencho Arc ring + affectui Stat Card
     const mem = t.mem.map((m, mi) => {
       const sub = ended ? L('本场已结束', 'Session ended') : m[3] < 0 ? L('未共享位置', 'Location off') : t.st === 'notyet' ? L(`${m[3]} 分钟前 · 集合点`, `${m[3]} min ago · meeting point`) : L(`${m[3]} 分钟前 · ${STOPS[t.at].n[0]}附近`, `${m[3]} min ago · near ${STOPS[t.at].n[1]}`);
       return `<button type="button" class="tsb-row" data-push="user-profile" data-params='{"id":"m${mi}"}' aria-label="${esc(T(m))}"><img class="tsb-av" src="${avOf(t, mi)}" alt=""><span class="tx"><b>${esc(T(m))}${m[2] ? `<em>${L('队长', 'Leader')}</em>` : ''}</b><span${m[3] < 0 && !ended ? ' class="warn"' : ''}>${esc(sub)}</span></span>${I('chev', 14)}</button>`;
     }).join('');
-    const stops = STOPS.map((s, si) => {
+    // §7 · affectui Workflow Run Timeline — one node per stop, each member's answer folded under its stop
+    const stops = P.c7.timeline(STOPS.map((s, si) => {
       const recs = t.mem.map((m, mi) => [m, mi, rec(t, mi, si)]);
       const answered = recs.filter((x) => x[2]);
       const right = answered.filter((x) => x[2].ok === true).length;
       const state = si < t.done ? 'done' : si === t.at && t.st !== 'notyet' && t.st !== 'done' ? 'cur' : 'todo';
-      const sub = state === 'done' ? (s.photo || s.free ? L(`${answered[0] ? answered[0][2].t : ''} · ${answered.length} 人已提交`, `${answered[0] ? answered[0][2].t : ''} · ${answered.length} sent`) : L(`${answered[0] ? answered[0][2].t : ''} · ${right}/${t.mem.length} 答对`, `${answered[0] ? answered[0][2].t : ''} · ${right}/${t.mem.length} correct`))
+      const sub = state === 'done' ? (s.photo || s.free ? L(`${answered.length} 人已提交`, `${answered.length} sent`) : L(`${right}/${t.mem.length} 答对`, `${right}/${t.mem.length} correct`))
         : state === 'cur' ? (t.st === 'arrived' ? L('正在答题', 'Answering now') : L('在路上 · 约 4 分钟', 'On the way · ~4 min')) : L('未到', 'Not reached');
       const ans = answered.length ? `<div class="tsb-ans">${recs.map(([m, mi, r]) => `<div class="tsb-arow"><img src="${avOf(t, mi)}" alt=""><b>${esc(T(m))}</b><span class="a">${esc(r ? r.ans : L('未答', '—'))}</span>${r ? (r.ok === true ? `<span class="ok">${I('check', 14)}</span>` : r.ok === false ? `<span class="bad">${I('xmark', 13)}</span>` : '<span class="nil"></span>') : '<span class="nil"></span>'}</div>`).join('')}${s.a ? `<p class="tsb-key">${L('答案', 'Answer')} · ${esc(T(s.a))}</p>` : ''}</div>` : '';
-      const no = state === 'done' ? I('check', 13) : si + 1;
-      const head = `<span class="tsb-no ${state}">${no}</span><span class="tx"><b>${esc(T(s.n))}</b><span>${esc(sub)}</span></span>`;
-      return ans ? `<details class="tsb-stop"${S.open === si ? ' open' : ''}><summary>${head}${I('chev', 14)}</summary>${ans}</details>` : `<div class="tsb-stop static"><div class="sm">${head}</div></div>`;
-    }).join('');
+      return { st: state === 'done' ? 'done' : state === 'cur' ? 'run' : 'todo', t: esc(T(s.n)), sub: esc(sub), meta: state === 'done' && answered[0] ? esc(answered[0][2].t) : '', body: ans || null, open: S.open === si };
+    }), { numbers: true });
     return {
       cover: true,
       html: `<div class="tsb-cv">${hero}<div class="tsb-panel">
         <div class="tsb-ph"><b>${esc(T(t.name))}</b><span>${dot(t.st, ended)}<span class="tsb-sep">·</span>${esc(ended && t.st !== 'done' ? stopName(Math.max(t.done - 1, 0)) : where(t))}</span></div>
         ${stats}
         <div class="tsb-lab">${L('成员', 'Members')}</div><div class="tsb-group">${mem}</div>
-        <div class="tsb-lab">${L('站点', 'Stops')}<button type="button" class="tsb-link" data-push="club-topic-story">${L('路线', 'Route')}</button></div><div class="tsb-group">${stops}</div>
-        <p class="tsb-cap">${I('lock', 12)}${L('仅本场导演和队长可见', 'Only this session’s director and leaders')}</p>
+        <div class="tsb-lab">${L('站点', 'Stops')}<button type="button" class="tsb-link" data-push="club-topic-story">${L('路线', 'Route')}</button></div>${stops}
+        <p class="tsb-cap" style="margin-top:28px">${I('lock', 12)}${L('仅本场导演和队长可见', 'Only this session’s director and leaders')}</p>
       </div></div>`,
     };
   }
@@ -147,13 +153,13 @@
       return `<div class="tsb">${head}${list(ended)}</div>`;
     },
     bind: (root, ctx) => {
-      // §7 number pop-in (transitions.dev · Number pop-in / bencho · Rolling counter): stat values count up once
-      root.querySelectorAll('.tsb-stats b').forEach((el) => { const t = el.firstChild; if (!t || t.nodeType !== 3 || !/^\d+$/.test(t.nodeValue)) return; const to = +t.nodeValue; const sp = document.createElement('span'); sp.textContent = '0'; t.replaceWith(sp); if (P.gp && P.gp.countUp) P.gp.countUp(sp, to, 700); else sp.textContent = String(to); });
+      // §7 · affectui Running Now: elapsed time ticks every second on live cards
+      const tk = setInterval(() => { if (!root.isConnected) { clearInterval(tk); return; } root.querySelectorAll('[data-tsb-tick]').forEach((el) => { const v = +el.dataset.tsbTick + 1; el.dataset.tsbTick = v; el.textContent = `${Math.floor(v / 3600)}:${String(Math.floor(v / 60) % 60).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; }); }, 1000);
       root.addEventListener('click', (e) => {
         const c = e.target.closest('[data-tsb-team]');
         if (!c) return;
         S.team = c.dataset.tsbTeam; S.open = -1; P.haptic && P.haptic('light');
-        P.openSheet('team', false, true);
+        P.c7.expandFrom(c, () => P.openSheet('team', false, true)); // §7 · transitions.dev Card resize
       });
       if (ctx.state === 'team') setTimeout(() => { if (root.isConnected) { S.team = 't2'; S.open = 3; P.openSheet('team', false, true); } }, 150);
     },
@@ -178,7 +184,16 @@
 .tsb-card{display:flex;flex-direction:column;gap:10px;width:100%;padding:18px;border:0;border-radius:22px;background:#1C1C1E;color:inherit;text-align:left;font:inherit;cursor:pointer;transition:transform .3s var(--spring)}
 .tsb-card:active{transform:scale(.98)}
 .tsb-r1{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.tsb-r1 b{font:600 17px var(--sysd);min-width:0}
+.tsb-r1 b{font:600 17px var(--sysd);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tsb-r1{align-items:center!important}
+.tsb-r2>svg{flex:0 0 auto;color:var(--ink3)}
+.tsb-r2 .tsb-time{margin-left:auto;flex:0 0 auto;font:600 15px var(--sysd);color:var(--ink)}
+.tsb-card.live{box-shadow:inset 0 0 0 .5px rgba(10,132,255,.25)}
+.tsb-ring{display:flex;align-items:center;gap:22px;margin:0 0 32px}
+.tsb-ring .c7-stats{flex:1;margin:0}
+.tsb-cv .c7-tl{margin-bottom:0}
+.tsb-cv .c7-tb .tsb-ans{padding:0}
+.tsb-c7s .c7-meter{margin-top:2px}
 .tsb-time{font:600 17px var(--sysd);font-variant-numeric:tabular-nums;color:var(--ink)}
 .tsb-r2{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink2);min-width:0;white-space:nowrap}
 .tsb-r2>span:last-child{overflow:hidden;text-overflow:ellipsis}

@@ -456,7 +456,10 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
   }
   function shopCard(x, o) {
     const ex = SHOP_X[x.id];
-    return `<div class="cdinv-shop${o.on ? ' is-on' : ''}${o.off ? ' is-off' : ''}"><button type="button" class="cdinv-ph" data-push="play-merchant" data-params='{"id":"${x.id}"}' aria-label="${esc(L(`查看${x.name[0]}`, `Open ${x.name[1]}`))}"><img src="${ex[0]}" alt=""></button><button type="button" class="cdinv-pick cdirect-pick"${o.off ? ' aria-disabled="true"' : B.cb('dirInvShop', x.id)} role="radio" aria-checked="${!!o.on}"><span class="tx"><b>${esc(T(x.name))}</b><span>★ ${ex[1]} · ${ex[2]} · ${esc(cat(x))}</span></span>${o.off ? `<span class="cdinv-nt"><i class="cdinv-dot" style="background:${o.note === L('已合作', 'Partner') ? '#30D158' : '#FF9F0A'}"></i>${esc(o.note)}</span>` : `<span class="cdinv-rd${o.on ? ' on' : ''}"></span>`}</button></div>`;
+    // §7 · kobra Product Cards — photo on top with rating chip, name, distance · category; select ring + check (radio);
+    // the ⓘ on the photo opens the merchant page (kobra Item → detail)
+    const partner = o.note === L('已合作', 'Partner');
+    return `<div class="cdinv-pc${o.on ? ' is-on' : ''}${o.off ? ' is-off' : ''}"><button type="button" class="cdinv-pick cdirect-pick"${o.off ? ' aria-disabled="true"' : B.cb('dirInvShop', x.id)} role="radio" aria-checked="${!!o.on}" aria-label="${esc(T(x.name))}"><span class="cdinv-img"><img src="${ex[0]}" alt=""><span class="cdinv-rt">★ ${ex[1]}</span><span class="cdinv-ck">${P.icon('check', 13)}</span></span><span class="tx"><b>${esc(T(x.name))}</b><span>${o.off ? P.c7.badge(partner ? '#30D158' : '#FF9F0A', o.note) : `${ex[2]} · ${esc(cat(x))}`}</span></span></button><button type="button" class="cdinv-info" data-push="play-merchant" data-params='{"id":"${x.id}"}' aria-label="${esc(L(`查看${x.name[0]}`, `Open ${x.name[1]}`))}">${P.icon('info', 14)}</button></div>`;
   }
   function inviteSheet() {
     const v = D.inv;
@@ -871,7 +874,24 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
 .cdinv-cap{margin:12px 0 0;font-size:14px;color:#8E8E93}
 .cdinv-lab{display:flex;align-items:center;justify-content:space-between;margin:28px 0 10px;font:600 20px var(--sysd)}
 .cdinv-lab span{display:flex;gap:8px}
-.cdinv-list{display:flex;flex-direction:column;gap:12px}
+.cdinv-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cdinv-pc{position:relative;border-radius:20px;background:#2C2C2E;overflow:hidden;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .2s,transform .3s var(--spring)}
+.cdinv-pc:active{transform:scale(.97)}
+.cdinv-pc.is-on{box-shadow:0 0 0 2px #F8F8F8}
+.cdinv-pc.is-off{opacity:.55}
+.cdinv-pc .cdinv-pick{display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%;min-height:0;padding:0}
+.cdinv-img{position:relative;display:block;flex:0 0 auto;height:0;padding-bottom:75%;overflow:hidden;background:#1C1C1E}
+.cdinv-img img{position:absolute;inset:0;width:100%;height:100%!important;min-height:0!important;object-fit:cover;display:block}
+.cdinv-list{align-items:start}
+.cdinv-rt{position:absolute;left:8px;bottom:8px;height:22px;padding:0 8px;border-radius:11px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font:600 12px/22px var(--sys);color:#fff}
+.cdinv-ck{position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.35);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7);color:transparent;transition:all .25s var(--spring)}
+.cdinv-pc.is-on .cdinv-ck{background:#F8F8F8;color:#000;box-shadow:none;transform:scale(1.08)}
+.cdinv-pc.is-off .cdinv-ck{display:none}
+.cdinv-pc .tx{padding:10px 12px 12px}
+.cdinv-pc .tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px!important}
+.cdinv-pc .tx>span{font-size:13px!important}
+.cdinv-info{position:absolute;left:6px;top:6px;width:30px;height:30px;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;cursor:pointer}
+.cdinv-info::after{content:"";position:absolute;inset:-7px}
 .cdinv-shop{display:flex;align-items:stretch;border-radius:20px;background:#2C2C2E;overflow:hidden;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .2s}
 .cdinv-shop.is-on{box-shadow:inset 0 0 0 2px #F8F8F8}
 .cdinv-shop.is-off{opacity:.5}

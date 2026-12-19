@@ -53,16 +53,17 @@
     { id: 's5', to: 'u5', session: 2, chapter: 2, st: 'expired', when: ['12月10日', 'Dec 10'] },
   ];
   const SENT_ST = { pending: [['待回复', 'Pending'], '#FF9F0A'], joined: [['已加入', 'Joined'], '#30D158'], declined: [['已婉拒', 'Declined'], '#8E8E93'], expired: [['已过期', 'Expired'], '#636366'], withdrawn: [['已撤回', 'Withdrawn'], '#636366'] };
-  const dot = (c, w) => `<span class="ivx-dot"><i style="background:${c}"></i>${esc(w)}</span>`;
+  const dot = (c, w) => P.c7.badge(c, w); // §7 · kobra Badge (dot + word)
   const when = (s) => `${T(SESSIONS[s].d)} ${SESSIONS[s].t}`;
 
   /* ---------- the invitation card (shared by the received card and the sender's preview) ---------- */
   function inviteBody(o) {
     const s = SESSIONS[o.session];
     const filled = TEAM.members.length + (o.joined ? 1 : 0);
-    const avs = TEAM.members.map((m) => `<img src="${AV(m)}" alt="">`).join('') + (o.joined ? `<img src="${AV('assets/avatar.jpg')}" alt="" class="me">` : '') + Array.from({ length: Math.max(0, TEAM.seats - filled) }, () => '<i></i>').join('');
+    // §7 · bencho Avatar group (empty seats dashed; spreads on press — transitions.dev Avatar group hover)
+    const avs = P.c7.avatars(TEAM.members.map(AV).concat(o.joined ? [AV('assets/avatar.jpg')] : []), { max: 4, size: 26, empty: Math.max(0, TEAM.seats - filled), rim: 'var(--sheet-bg,#1C1C1E)' });
     const club = CLUBS.c1;
-    return `<div class="ivx-from"><img class="ivx-big" src="${AV(o.from.av)}" alt=""><b>${esc(T(o.from.n))}</b><span>${L('邀请你加入', 'invited you to join')}</span></div>
+    return `<div class="ivx-from">${o.kicker ? `<span class="ivx-k">${esc(o.kicker)}</span>` : ''}<img class="ivx-big" src="${AV(o.from.av)}" alt=""><b>${esc(T(o.from.n))}</b><span>${L('邀请你加入', 'invited you to join')}</span></div>
       ${T(o.msg) ? `<div class="ivx-quote">${esc(T(o.msg))}</div>` : ''}
       <div class="ivx-team"${o.preview ? '' : ' data-push="team-detail"'} role="${o.preview ? 'img' : 'button'}"><img src="${TEAM.cover}" alt=""><div class="ivx-tt"><b>${esc(T(TEAM.name))}</b><span>${esc(T(TEAM.topic))}</span></div></div>
       <div class="ivx-facts"><div><span>${L('场次', 'Session')}</span><b>${esc(T(s.d))} ${s.t}</b></div><div><span>${L('章节', 'Chapter')}</span><b>${esc(T(CHAPTERS[o.chapter]))}</b></div><div><span>${L('队员', 'Team')}</span><b class="ivx-avs">${avs}<em>${filled}/${TEAM.seats}</em></b></div></div>
@@ -77,9 +78,10 @@
       ? `<button type="button" class="btn primary" data-push="team-detail">${L('查看队伍', 'View team')}</button>`
       : dead ? `<button type="button" class="btn secondary" disabled aria-disabled="true">${r.st === 'full' ? L('队伍已满', 'Team is full') : L('邀请已失效', 'Invitation expired')}</button>`
         : r.st === 'ticket' ? `<button type="button" class="btn primary" data-push="topic-detail">${L('去买这一场的票', 'Get a ticket for this session')}</button><button type="button" class="btn ivx-ghost" data-ivx="decline">${L('婉拒', 'Decline')}</button>`
-          : `<button type="button" class="btn primary" data-ivx="accept">${L('加入', 'Join')}</button><button type="button" class="btn ivx-ghost" data-ivx="decline">${L('婉拒', 'Decline')}</button>`;
+          // §7 · affectui Decision Card — two equal actions, primary trailing (iOS order)
+          : `<div class="ivx-pair"><button type="button" class="btn ivx-no" data-ivx="decline">${L('婉拒', 'Decline')}</button><button type="button" class="btn primary" data-ivx="accept">${L('加入', 'Join')}</button></div>`;
     const cap = joined ? L('你已加入 · 开局前可在队伍里退出', 'You’re in · you can leave before it starts') : r.st === 'ticket' ? L('加入前需要这一场的票', 'You need a ticket for this session') : T(r.exp);
-    return { pop: true, html: `<div class="ivx" data-ivx-card>${inviteBody({ from: r.from, msg: r.msg, session: r.session, chapter: r.chapter, joined })}<div class="ivx-acts">${acts}</div><p class="ivx-cap">${esc(cap)}</p></div>` };
+    return { pop: true, html: `<div class="ivx c7-pop" data-ivx-card>${inviteBody({ kicker: L(`组队邀请 · ${T(r.when)}`, `Team invite · ${T(r.when)}`), from: r.from, msg: r.msg, session: r.session, chapter: r.chapter, joined })}<div class="ivx-acts">${acts}</div><p class="ivx-cap">${esc(cap)}</p></div>` };
   };
 
   /* ---------- send flow (D, advances in place) ---------- */
@@ -167,7 +169,10 @@
     else if (a === 'accept') {
       const r = RECEIVED.find((x) => x.id === (P.__ivxR || 'r1')); if (r) r.st = 'joined';
       t.disabled = true; t.textContent = L('加入中…', 'Joining…');
-      setTimeout(() => { P.closeOverlays(); P.haptic && P.haptic('success'); P.toast(L(`已加入「${TEAM.name[0]}」`, `Joined ${TEAM.name[1]}`)); setTimeout(() => P.openSheet('teamInviteCard'), 320); }, 600);
+      // §7 · transitions.dev Success check — the card confirms in place before it closes
+      const card = t.closest('[data-ivx-card]');
+      setTimeout(() => { if (card) { card.insertAdjacentHTML('beforeend', `<div class="ivx-ok"><svg viewBox="0 0 52 52" width="64" height="64" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="#30D158"/><path d="M15 27l7 7 15-16" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${esc(L(`已加入「${TEAM.name[0]}」`, `Joined ${TEAM.name[1]}`))}</b></div>`); P.haptic && P.haptic('success'); } }, 450);
+      setTimeout(() => { P.closeOverlays(); P.haptic && P.haptic('success'); setTimeout(() => P.openSheet('teamInviteCard'), 320); }, 1300);
     }
     else if (a === 'decline') {
       const r = RECEIVED.find((x) => x.id === (P.__ivxR || 'r1')); if (r) r.st = 'declined';
@@ -211,13 +216,14 @@
       if (state === 'empty') return seg + ui.empty({ icon: 'people', title: L('还没有组队邀请', 'No invites yet'), action: { label: L('邀请队友', 'Invite teammates'), on: { sheet: 'teamInvite' } } });
       const rec = RECEIVED.map((r) => {
         const st = r.st === 'pending' ? dot('#0A84FF', L('新邀请', 'New')) : r.st === 'joined' ? dot('#30D158', L('已加入', 'Joined')) : r.st === 'declined' ? dot('#8E8E93', L('已婉拒', 'Declined')) : dot('#636366', L('已过期', 'Expired'));
-        return `<button type="button" class="ivl-row" data-ivx="open" data-id="${r.id}"><img src="${AV(r.from.av)}" alt=""><span class="tx"><b>${esc(L(`${r.from.n[0]} 邀请你加入`, `${r.from.n[1]} invited you`))}</b><span>${esc(`${T(TEAM.name)} · ${when(r.session)}`)}</span></span><span class="rt">${st}<small>${esc(T(r.when))}</small></span></button>`;
+        // §7 · kobra Item + Badge
+        return `<button type="button" class="c7-item ivl-it" data-ivx="open" data-id="${r.id}"><img class="c7-im" src="${AV(r.from.av)}" alt=""><span class="c7-it"><b>${esc(L(`${r.from.n[0]} 邀请你加入`, `${r.from.n[1]} invited you`))}</b><span><span class="c7-isub">${esc(`${T(TEAM.name)} · ${when(r.session)}`)}</span></span></span><span class="rt">${st}<small>${esc(T(r.when))}</small></span></button>`;
       }).join('');
       const sent = SENT.map((s) => {
         const x = personOf(s.to); const [w, c] = SENT_ST[s.st];
         return `<div class="ivl-row"><button type="button" class="ivl-av" data-ivs="profile" data-id="${x.id}" aria-label="${esc(T(x.n))}"><img src="${AV(x.av)}" alt=""></button><span class="tx"><b>${esc(T(x.n))}</b><span>${dot(c, T(w))}<em>·</em>${esc(`${when(s.session)}`)}</span></span>${s.st === 'pending' ? `<button type="button" class="ivl-wd" data-ivx="withdraw" data-id="${s.id}">${L('撤回', 'Withdraw')}</button>` : `<small class="ivl-t">${esc(T(s.when))}</small>`}</div>`;
       }).join('');
-      return `${seg}${ui.pane('ivl', 0, `<div class="ivl-list">${rec}</div>`, sel)}${ui.pane('ivl', 1, `<div class="ivl-list">${sent}</div>`, sel)}`;
+      return `${seg}${ui.pane('ivl', 0, `<div class="ivl-list c7-list">${rec}</div>`, sel)}${ui.pane('ivl', 1, `<div class="ivl-list">${sent}</div>`, sel)}`;
     },
     bind: (root, ctx) => {
       const s = ctx.state;
@@ -275,7 +281,20 @@
 .ivx-club{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0;border:0;background:none;color:inherit;font:500 15px var(--sys);cursor:pointer;text-align:left}
 .ivx-club img{width:28px;height:28px;border-radius:8px;object-fit:cover}
 .ivx-club span{flex:1}.ivx-club svg{color:#636366}
-.ivx-acts{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.ivx-acts{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.ivx-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ivx-pair .btn{height:52px;width:100%;margin:0}
+.ivx-no{background:rgba(255,255,255,.12);color:var(--ink)}
+.ivx-k{font:600 12px var(--sys);letter-spacing:.3px;color:var(--ink3);margin-bottom:12px}
+.ivx{position:relative}
+.ivx-ok{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(28,28,30,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:inherit;animation:c7-rise .3s both}
+.ivx-ok svg circle{transform-box:fill-box;transform-origin:center;animation:c7-pop .45s var(--spring)}
+.ivx-ok svg path{stroke-dasharray:40;stroke-dashoffset:40;animation:c7-draw .4s .2s ease-out forwards}
+.ivx-ok b{font:700 20px var(--sysd)}
+.ivl-it .c7-im{border-radius:50%}
+.ivl-it .rt{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ivl-it .rt small{font-size:13px;color:var(--ink3)}
+.ivx-avs .c7-avs{margin-right:0}
 .ivx-ghost{height:48px;width:100%;background:none;color:var(--ink2)}
 .ivx-cap{margin:6px 0 0;text-align:center;font-size:13px;color:var(--ink3,#8E8E93)}
 /* send flow */

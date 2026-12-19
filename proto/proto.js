@@ -838,7 +838,7 @@
     scrim.classList.add('on'); requestAnimationFrame(() => dialogEl.classList.add('on'));
   }
   let tt;
-  function toast(text) { toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), 1600); }
+  function toast(text) { if (P.c7 && P.c7.toast) { toastEl.textContent = text; P.c7.toast(text); return; } toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), 1600); }
   // A tap's toast says what HAPPENED, never repeats the button's label (final audit P0-7/8)
   const OUTCOME = { 复制链接: '已复制链接', 复制: '已复制', 保存图片: '已保存到相册', 微信好友: '已发送给微信好友', 朋友圈: '已分享到朋友圈', 生成海报: '海报已生成', 收藏: '已收藏', 不感兴趣: '将减少类似内容', 举报: null, 置顶: '已置顶', 静音: '已静音', 刷新票夹: '票夹已是最新', 拍照: '打开相机', 从相册选择: '打开相册', 扫一扫加入: '打开扫码' };
   P.outcomeFor = (label) => { if (label === '分享到…' || label === '分享') return { sheet: 'share' }; if (label === '举报') return { push: 'report' }; return { toast: OUTCOME[label] || (/^已/.test(label) ? label : '已' + label.replace(/^(去|立即)/, '')) }; };
@@ -850,7 +850,7 @@
     let done = false; const close = (u) => { if (done) return; done = true; el.classList.remove('on'); setTimeout(() => el.remove(), 300); if (u) undo && undo(); else commit && commit(); };
     el.querySelector('button').addEventListener('click', () => close(true)); setTimeout(() => close(false), 4000);
   };
-  P.toast = toast; P.openSheet = openSheet; P.openDialog = openDialog; P.openActionSheet = openActionSheet; P.closeOverlays = closeOverlays;
+  P.run = (d, el) => run(d, el || null); P.toast = toast; P.openSheet = openSheet; P.openDialog = openDialog; P.openActionSheet = openActionSheet; P.closeOverlays = closeOverlays;
 
   /* ---------------- declarative actions ---------------- */
   function parse(v) { if (v == null || v === '') return null; try { return JSON.parse(v); } catch (_) { return v; } }

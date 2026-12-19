@@ -802,11 +802,11 @@ html[lang="en"] .cyt-fill button{flex:0 0 auto!important;padding-left:8px!import
 .topic-template-pt-gi.grey{background:rgba(255,255,255,.1)!important;color:#C7C7CC!important}
 
 /* ---- one close control for every pop-up (owner 12-12, Revolut): a 40pt frosted-glass circle with a 17pt ✕ ---- */
-.sh-x,.tt-gx,.cover-x,.gameplay-sheetx,.ios-x,.mono9-x,.roam-journey-qrx,.roam-journey-camx,.sheet .x,.sheet [data-close][aria-label="关闭"],.sheet [data-close-own][aria-label="关闭"]{
+.sh-x,.tt-gx,.cover-x,.gameplay-sheetx,.ios-x,.mono9-x,.roam-journey-qrx,.roam-journey-camx,.sheet .x,.sheet [data-close][aria-label="关闭"],.sheet [data-close-own][aria-label="关闭"],.sheet [data-close][aria-label="Close"],.sheet [data-close-own][aria-label="Close"]{
   width:40px!important;height:40px!important;min-width:40px!important;border-radius:22px!important;padding:0!important;border:.5px solid rgba(255,255,255,.16)!important;
   background:rgba(120,120,128,.28)!important;backdrop-filter:blur(20px) saturate(170%)!important;-webkit-backdrop-filter:blur(20px) saturate(170%)!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.25)!important;color:#fff!important;display:grid!important;place-items:center!important;cursor:pointer}
-.sh-x svg,.tt-gx svg,.cover-x svg,.gameplay-sheetx svg,.ios-x svg,.mono9-x svg,.roam-journey-qrx svg,.roam-journey-camx svg,.sheet .x svg,.sheet [data-close][aria-label="关闭"] svg,.sheet [data-close-own][aria-label="关闭"] svg{width:17px!important;height:17px!important}
+.sh-x svg,.tt-gx svg,.cover-x svg,.gameplay-sheetx svg,.ios-x svg,.mono9-x svg,.roam-journey-qrx svg,.roam-journey-camx svg,.sheet .x svg,.sheet [data-close][aria-label="关闭"] svg,.sheet [data-close-own][aria-label="关闭"] svg,.sheet [data-close][aria-label="Close"] svg,.sheet [data-close-own][aria-label="Close"] svg{width:17px!important;height:17px!important}
 .sh-x:active,.tt-gx:active,.cover-x:active,.gameplay-sheetx:active{transform:scale(.92)}
 /* search results: round avatars, Threads-style */
 .dcx-res .dcav,.dcx-res img.dcav,.dcx-res>.av{width:40px!important;height:40px!important;border-radius:50%!important;flex:0 0 40px;object-fit:cover;display:grid;place-items:center;font:700 15px var(--sysd);color:#fff;align-self:flex-start}
