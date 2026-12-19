@@ -214,6 +214,20 @@ final class L13Session: ObservableObject {
         sheet = .map
     }
 
+    func openInMaps(_ address: String, amap: Bool) {
+        var parts = URLComponents(string: amap ? "iosamap://poi" : "https://maps.apple.com/")
+        parts?.queryItems = amap
+            ? [URLQueryItem(name: "sourceApplication", value: "chengyin"), URLQueryItem(name: "name", value: address)]
+            : [URLQueryItem(name: "q", value: address)]
+        guard let url = parts?.url else { return }
+        pulse(.light)
+        #if os(iOS)
+        UIApplication.shared.open(url) { [weak self] opened in
+            if !opened { self?.toast(L13Copy.amapMissing, haptic: .warning) }
+        }
+        #endif
+    }
+
     func copyOutcome(_ value: String, _ outcome: CheinCopy) {
         #if os(iOS)
         UIPasteboard.general.string = value

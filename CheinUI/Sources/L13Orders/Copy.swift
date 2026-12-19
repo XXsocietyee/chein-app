@@ -83,9 +83,8 @@ enum L13Copy {
     static let stay = CheinCopy(zh: "留在本页", en: "Stay on this page")
 
     static let appleMaps = CheinCopy(zh: "在苹果地图中打开", en: "Open in Apple Maps")
-    static let openingApple = CheinCopy(zh: "正在打开苹果地图", en: "Opening Apple Maps")
     static let amap = CheinCopy(zh: "在高德地图中打开", en: "Open in Amap")
-    static let openingAmap = CheinCopy(zh: "正在打开高德地图", en: "Opening Amap")
+    static let amapMissing = CheinCopy(zh: "未安装高德地图", en: "Amap is not installed")
     static let copyAddress = CheinCopy(zh: "复制地址", en: "Copy address")
     static let addressCopied = CheinCopy(zh: "地址已复制", en: "Address copied")
     static let liveSupport = CheinCopy(zh: "在线客服", en: "Live support")

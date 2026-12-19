@@ -2261,8 +2261,8 @@ struct L13CoverHost: View {
             ]
         case .map(let address):
             [
-                item(L13Copy.appleMaps) { session.toast(L13Copy.openingApple, haptic: .light) },
-                item(L13Copy.amap) { session.toast(L13Copy.openingAmap, haptic: .light) },
+                item(L13Copy.appleMaps) { session.openInMaps(address.text(lang), amap: false) },
+                item(L13Copy.amap) { session.openInMaps(address.text(lang), amap: true) },
                 item(L13Copy.copyAddress) { session.copyOutcome(address.text(lang), L13Copy.addressCopied) }
             ]
         default:

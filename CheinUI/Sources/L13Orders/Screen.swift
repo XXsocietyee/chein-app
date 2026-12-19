@@ -417,8 +417,8 @@ struct L13SheetHost: View {
             ]
         case .map:
             [
-                row(L13Copy.appleMaps) { session.toast(L13Copy.openingApple, haptic: .light) },
-                row(L13Copy.amap) { session.toast(L13Copy.openingAmap, haptic: .light) },
+                row(L13Copy.appleMaps) { session.openInMaps(session.text(session.mapAddress ?? L13Copy.meeting), amap: false) },
+                row(L13Copy.amap) { session.openInMaps(session.text(session.mapAddress ?? L13Copy.meeting), amap: true) },
                 row(L13Copy.copyAddress) {
                     session.copyOutcome(session.text(session.mapAddress ?? L13Copy.meeting), L13Copy.addressCopied)
                 }
