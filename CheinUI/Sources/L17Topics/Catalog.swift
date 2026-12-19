@@ -125,7 +125,7 @@ struct L17PageFrame: View {
         L17Host(session: $session) {
             L17TopicsPage(pageID: pageID, params: params, session: $session)
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(pageID == "topic-detail" ? .visible : .hidden, for: .navigationBar)
         .onChange(of: session.destination) { _, next in
             guard let next else { return }
             let params = session.destinationParams
@@ -183,7 +183,7 @@ struct L17TopicsPage: View {
         case "template-shelf":
             L17TemplateShelf(session: $session)
         case "topic-detail":
-            L17TopicDetail(session: $session)
+            NativeTopicDetail(session: $session)
         case "topic-tickets":
             L17TopicTickets(session: $session)
         case "my-templates":

@@ -138,7 +138,7 @@ struct AccountPageBody: View {
         case "address-edit":
             AddressEditScreen(state: route.state, params: route.params)
         case "settings":
-            SettingsScreen(state: route.state)
+            NativeSettingsScreen(state: route.state)
         case "about":
             AboutScreen(state: route.state)
         case "marketing":

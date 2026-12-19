@@ -7,7 +7,7 @@ import CheinAssets
 // Page chrome: proto.js navBar (plain back on a plain page, glass search + map on the right) and bindLargeTitle
 // (the `.lt` glides from the top-left into the centred nav title over the first 56 pt of scroll).
 
-struct L02TopicList: View {
+struct L02TopicListLegacy: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
