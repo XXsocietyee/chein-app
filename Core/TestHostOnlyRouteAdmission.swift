@@ -27,4 +27,12 @@ public enum TestHostOnlyRouteAdmission {
     public static func admits(_ path: String) -> Bool {
         testHostActive && paths.contains(path)
     }
+
+    /// Owner decision #15 (2026-12-19): community reads (feeds, post detail, comments, capabilities) open on the TEST host
+    /// for any viewer, as the MP reads them. GET with no body under `api/v1/community/` only; writes keep the player grant.
+    /// `relative` is the path below the API base, without a leading slash.
+    public static func admitsCommunityRead(relative: String, method: String?, body: Data?) -> Bool {
+        testHostActive && method == "GET" && (body?.isEmpty ?? true) && relative.hasPrefix("api/v1/community/")
+            && !relative.contains("..") && !relative.contains("//")
+    }
 }

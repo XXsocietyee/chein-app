@@ -79,8 +79,9 @@ enum L01FrameContract {
         #expect(actions.count == 3)
         guard actions.indices.contains(index) else { return }
         actions[index].action()
-        #expect(session.stack == ["post-compose"])
-        #expect(session.params["post-compose"] == params)
+        #expect(session.composePresented)
+        #expect(session.composeParams == params)
+        #expect(session.stack.isEmpty)
     }
 }
 
