@@ -104,14 +104,17 @@
     st.textContent = st.textContent.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => (skip.test(sel) ? m : `${sel}{${R4.warm(body, light)}}`));
   };
 
-  /* wrap a page: palette pass on render + sheets (unless the page is a game board) */
+  /* wrap a page: palette pass on render + sheets (unless the page is a game board). later patches by other lanes wrap on top of it. */
+  function hold(def, compose) {
+    const base = def.render; def.render = compose(() => base);
+    return (c) => { def.render = c(() => base); };
+  }
   R4.wrap = function (id) {
     const def = P.pages[id]; if (!def || def.__r4) return;
     def.__r4 = true;
     if (KEEP_PALETTE.has(id)) return;
     const light = LIGHT.has(id);
-    const r = def.render;
-    def.render = (ctx) => R4.warmHTML(r(ctx), light);
+    def.__r4set = hold(def, (b) => (ctx) => R4.warmHTML(b()(ctx), light));
     if (def.sheets) Object.keys(def.sheets).forEach((k) => {
       const f = def.sheets[k];
       def.sheets[k] = (ctx) => { const v = f(ctx); return typeof v === 'string' ? R4.warmHTML(v, light) : (v && v.html ? Object.assign({}, v, { html: R4.warmHTML(v.html, light) }) : v); };
@@ -121,8 +124,15 @@
   R4.rebuild = function (id, states, fn) {
     const def = P.pages[id]; if (!def) return;
     R4.wrap(id);
-    const prev = def.render; const set = states === '*' ? null : new Set(states);
-    def.render = (ctx) => (!set || set.has(ctx.state) ? fn(ctx, prev) : prev(ctx));
+    const light = LIGHT.has(id); const keep = KEEP_PALETTE.has(id);
+    const set = states === '*' ? null : new Set(states);
+    const pass = (b) => (ctx) => (keep ? b()(ctx) : R4.warmHTML(b()(ctx), light));
+    const prevs = def.__r4rb || []; prevs.push([set, fn]); def.__r4rb = prevs;
+    const compose = (b) => (ctx) => {
+      for (let i = prevs.length - 1; i >= 0; i--) { const [s, f] = prevs[i]; if (!s || s.has(ctx.state)) return f(ctx, pass(b)); }
+      return pass(b)(ctx);
+    };
+    if (def.__r4set) def.__r4set(compose); else def.__r4set = hold(def, compose);
   };
   R4.sheet = function (id, name, fn) { const def = P.pages[id]; if (!def) return; def.sheets = def.sheets || {}; def.sheets[name] = fn; };
 
@@ -173,7 +183,7 @@
   /* row of stop seals with names under (team / route progress) */
   R4.sealRow = (stops, done, o) => {
     const opt = o || {};
-    return `<div class="r4-sealrow${opt.small ? ' sm' : ''}" style="--n:${stops.length}" role="img" aria-label="${esc((opt.label || '进度') + ' ' + done + '/' + stops.length)}">${stops.map((t, i) => `<span class="r4-sr" style="--i:${i}">${R4.seal(String(t).replace(/^第.站\s*·\s*/, '').slice(0, 1), { size: opt.size || 30, state: i < done ? 'on' : i === done ? 'next' : 'todo' })}${opt.names === false ? '' : `<em>${esc(t)}</em>`}</span>`).join('')}</div>`;
+    return `<div class="r4-sealrow${opt.small ? ' sm' : ''}" style="--n:${stops.length}" role="img" aria-label="${esc((opt.label || '进度') + ' ' + done + '/' + stops.length)}">${stops.map((x, i) => { const t = Array.isArray(x) ? x[1] : x; const g = Array.isArray(x) ? x[0] : String(t).replace(/^第.站\s*·\s*/, '').slice(0, 1); return `<span class="r4-sr" style="--i:${i}">${R4.seal(g, { size: opt.size || 30, state: i < done ? 'on' : i === done ? 'next' : 'todo' })}${opt.names === false ? '' : `<em>${esc(t)}</em>`}</span>`; }).join('')}</div>`;
   };
   /* NRC stat grid: big value, unit, label (2–3 columns) */
   R4.stats = (items, o) => `<div class="r4-stats${o && o.cls ? ' ' + o.cls : ''}" style="--c:${(o && o.cols) || Math.min(3, items.length)}">${items.map((s) => `<div class="r4-st"${s.on ? P.ui.attrs(s.on) : ''}><b>${esc(s.v)}${s.u ? `<small>${esc(s.u)}</small>` : ''}</b><span>${esc(s.l)}</span></div>`).join('')}</div>`;
