@@ -8,6 +8,15 @@ struct L17OwnedSheets: View {
     @Binding var session: L17Session
 
     var body: some View {
+        if item.sampleOnly && L17Live.isLive {
+            L17SampleOnlySheet(session: $session)
+        } else {
+            sheet
+        }
+    }
+
+    @ViewBuilder
+    private var sheet: some View {
         switch item {
         case .audit(let id):
             L17AuditBody(projectID: id, session: $session)
@@ -128,10 +137,12 @@ struct L17AuditBody: View {
     }
 
     private var reason: CheinCopy {
-        project.reason ?? L17Data.project("pj4").reason ?? L17Copy("封面图包含第三方商标，请替换后重新提交", "The cover image contains a third-party trademark. Please replace it and resubmit")
+        if L17Live.isLive { return project.reason ?? L17ProjOps.liveRejectReason }
+        return project.reason ?? L17Data.project("pj4").reason ?? L17Copy("封面图包含第三方商标，请替换后重新提交", "The cover image contains a third-party trademark. Please replace it and resubmit")
     }
 
     private var rows: [L17ProjTimelineItem] {
+        if L17Live.isLive { return L17ProjOps.liveAuditRows(status: status, reason: reason) }
         if status == "未通过" {
             return [
                 L17ProjTimelineItem(tone: CheinColor.success, title: L17Copy("提交审核", "Submit for review"), detail: L17Copy("12月5日 18:20", "Dec 5, 18:20")),
@@ -160,7 +171,7 @@ struct L17AuditBody: View {
 
     var body: some View {
         let appealed = session.appealed.contains(projectID)
-        let canAppeal = status == "未通过" && !appealed
+        let canAppeal = status == "未通过" && !appealed && !L17Live.isLive
         let photos = session.appealPhotos[projectID] ?? 0
         var items = rows
         if appealed {

@@ -764,6 +764,8 @@ struct L17TdPoster: View {
     let symbol: String
     var picture: String? = nil
     let code: String
+    /// A live topic: the code is not a scannable link and the invite offer is a sample, so the QR row is hidden.
+    var live: Bool = false
     let onClose: () -> Void
     let onShareTo: () -> Void
     let onPost: () -> Void
@@ -875,33 +877,35 @@ struct L17TdPoster: View {
                     .frame(height: CheinSpace.rowHeight - 2)
                     .padding(.top, L17Metric.tight)
                     .accessibilityHidden(true)
-                HStack(alignment: .center, spacing: L17Metric.tight + 2) {
-                    L17TdQR(code: code, ink: style == 1 ? CheinColor.primaryFill : CheinColor.primaryText)
-                        .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
-                        .padding(4)
-                        .background(style == 1 ? CheinColor.surface : CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(code)
-                            .font(.chein(.subhead, weight: .bold))
-                            .fontDesign(.monospaced)
-                            .foregroundStyle(ink)
-                        L17Text(L17Copy("扫码查看主题，一起走一趟", "Scan to see the theme and walk it together"), style: .caption, color: ink.opacity(0.8))
-                        L17Text(L17Copy("探索者 邀请你 · 新人首单立减 10 元", "Explorer invited you · ¥10 off your first order"), style: .caption, color: ink.opacity(0.55))
+                if !live {
+                    HStack(alignment: .center, spacing: L17Metric.tight + 2) {
+                        L17TdQR(code: code, ink: style == 1 ? CheinColor.primaryFill : CheinColor.primaryText)
+                            .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+                            .padding(4)
+                            .background(style == 1 ? CheinColor.surface : CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(code)
+                                .font(.chein(.subhead, weight: .bold))
+                                .fontDesign(.monospaced)
+                                .foregroundStyle(ink)
+                            L17Text(L17Copy("扫码查看主题，一起走一趟", "Scan to see the theme and walk it together"), style: .caption, color: ink.opacity(0.8))
+                            L17Text(L17Copy("探索者 邀请你 · 新人首单立减 10 元", "Explorer invited you · ¥10 off your first order"), style: .caption, color: ink.opacity(0.55))
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, CheinRadius.s)
-                .overlay(alignment: .bottomTrailing) {
-                    Text("印")
-                        .font(.chein(.title2, weight: .black))
-                        .fontDesign(.serif)
-                        .foregroundStyle(CheinColor.sealInk)
-                        .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinSpace.titleToContent + CheinSpace.side)
-                        .overlay(CheinRadius.continuous(CheinRadius.xs).stroke(CheinColor.sealInk, lineWidth: 2))
-                        .rotationEffect(.degrees(-12))
-                        .opacity(0.85)
-                        .offset(x: 4, y: 4)
-                        .accessibilityHidden(true)
+                    .padding(.top, CheinRadius.s)
+                    .overlay(alignment: .bottomTrailing) {
+                        Text("印")
+                            .font(.chein(.title2, weight: .black))
+                            .fontDesign(.serif)
+                            .foregroundStyle(CheinColor.sealInk)
+                            .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinSpace.titleToContent + CheinSpace.side)
+                            .overlay(CheinRadius.continuous(CheinRadius.xs).stroke(CheinColor.sealInk, lineWidth: 2))
+                            .rotationEffect(.degrees(-12))
+                            .opacity(0.85)
+                            .offset(x: 4, y: 4)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
             .padding(.horizontal, CheinSpace.side + 2)
