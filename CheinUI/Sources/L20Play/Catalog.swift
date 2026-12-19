@@ -36,6 +36,9 @@ public enum L20Play {
         case "play-circle", "poi-challenge", "roam-history", "participation-list": return pageID
         case "play-recap": return "roam-history"
         case "fe-play", "free-explore": return "order-list"
+        // A real play starts from its ticket (开始游戏 carries the activity/topic scope); the hub's game cards and
+        // run are sample content.
+        case "play-hub": return CheinData.samplesAllowed ? nil : "ticket-wallet"
         default: return nil
         }
     }
@@ -46,6 +49,18 @@ public enum L20Play {
     static func nativeEntry(_ entry: String) -> AnyView? {
         guard CheinSessionPage.nativeWhenLive.contains(entry) else { return nil }
         return CheinRoute.view(entry)
+    }
+
+    /// Pages that only script their result on the phone (practice kits, sensor games, the arrival and photo-proof
+    /// walkthroughs): previews only. A real arrival goes through the L19 live run (server `/api/play/arrive`,
+    /// the scan-entry scanner and `/api/play/checkin`).
+    static let previewOnly: Set<String> = ["play-kit", "play-sensor", "play-arrive", "play-proof"]
+
+    /// play-scan without the live scanner and checkin can only pretend to read a code.
+    @MainActor
+    static func showsUnavailable(_ pageID: String) -> Bool {
+        guard !CheinData.samplesAllowed else { return false }
+        return previewOnly.contains(pageID) || (pageID == "play-scan" && CheinData.resolve(L20PlayData.self) == nil)
     }
 
     static func sensorState(_ state: String, hosted: Bool, completed: Bool) -> String {

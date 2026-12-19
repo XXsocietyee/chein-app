@@ -15,6 +15,7 @@ struct PublishActivityScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
+    @Environment(\.cheinMe) private var me
     @State private var live: String
     @State private var name: String
     @State private var place: String
@@ -62,6 +63,9 @@ struct PublishActivityScreen: View {
     @State private var liveCats: [L18PublishOption]?
     @State private var liveGames: [L18PublishOption]?
     @State private var livePeople: [L18PublishOption]?
+    /// Live 活动地点 search (`L18PublishData.l18SearchPlaces`): the typed query and its last result.
+    @State private var placeQuery = ""
+    @State private var placeResults: CheinLoad<[L18PublishPlace]>?
     /// Server reason under 暂时不能发布活动 (publish_precheck 403).
     @State private var denyReason: String?
     /// Server / local reason under 活动尚未发布.
@@ -632,7 +636,11 @@ struct PublishActivityScreen: View {
             L18Req(copy: CheinCopy(zh: "合作者", en: "Collaborators"), style: .subhead, color: CheinColor.textPrimary)
                 .padding(.horizontal, CheinRadius.xs / 4)
             VStack(spacing: 0) {
-                collabRow(name: CheinCopy(zh: "探索者", en: "Explorer"), avatar: L18PAData.meAvatar, remove: nil)
+                if liveData != nil {
+                    collabRow(name: myName, avatar: nil, photo: me?.avatarData, remove: nil)
+                } else {
+                    collabRow(name: CheinCopy(zh: "探索者", en: "Explorer"), avatar: L18PAData.meAvatar, remove: nil)
+                }
                 ForEach(collabs, id: \.self) { id in
                     VStack(spacing: 0) {
                         hairline
@@ -679,9 +687,15 @@ struct PublishActivityScreen: View {
     }
 
     /// `avatarEl(p, 'av')`: the person's picture, or a hue disc with their first letter (36 pt, r16).
-    private func collabRow(name: CheinCopy, avatar: String?, remove: (() -> Void)?) -> some View {
+    /// The signed-in host's own nickname (live); 我 when the profile has none.
+    private var myName: CheinCopy {
+        let nickname = me?.nickname ?? ""
+        return nickname.isEmpty ? CheinCopy(zh: "我", en: "Me") : CheinCopy(zh: nickname, en: nickname)
+    }
+
+    private func collabRow(name: CheinCopy, avatar: String?, photo: Data? = nil, remove: (() -> Void)?) -> some View {
         HStack(spacing: CheinRadius.s) {
-            L18PAAvatar(name: name, avatar: avatar, size: CheinSpace.hit - CheinRadius.xs, radius: CheinRadius.m, style: .footnote)
+            L18PAAvatar(name: name, avatar: avatar, photo: photo, size: CheinSpace.hit - CheinRadius.xs, radius: CheinRadius.m, style: .footnote)
             L18Label(copy: name, style: .subhead, weight: .medium)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let remove {
@@ -1050,46 +1064,111 @@ struct PublishActivityScreen: View {
         }
     }
 
-    /// `openChoice` — radio rows with a tick; picking closes the sheet.
+    /// `openChoice` — radio rows with a tick; picking closes the sheet. Live: rows come from the place search.
+    @ViewBuilder
     private var placeSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                L18SheetHeader(title: CheinCopy(zh: "选择活动地点", en: "Choose an event location"), onClose: { sheet = nil })
-                    .padding(.bottom, CheinRadius.s)
-                ForEach(L18PAData.places, id: \.key) { poi in
-                    let on = place == poi.key
-                    Button {
-                        selectTick += 1
-                        place = poi.key
-                        dirty = true
-                        errors["addr"] = nil
-                        sheet = nil
-                    } label: {
-                        HStack(spacing: CheinRadius.s) {
-                            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                                L18Label(copy: poi.title, style: .subhead, weight: .medium)
-                                L18Label(copy: poi.sub, style: .caption, color: CheinColor.textTertiary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "checkmark")
-                                .font(.chein(.body, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .opacity(on ? 1 : 0)
-                                .accessibilityHidden(true)
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.vertical, CheinRadius.s + 1)
-                        .frame(minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
+        if liveData != nil {
+            livePlaceSheet
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    L18SheetHeader(title: CheinCopy(zh: "选择活动地点", en: "Choose an event location"), onClose: { sheet = nil })
+                        .padding(.bottom, CheinRadius.s)
+                    ForEach(L18PAData.places, id: \.key) { poi in
+                        placeRow(key: poi.key, title: poi.title, sub: poi.sub)
                     }
-                    .buttonStyle(L18PARowPress())
-                    .padding(.horizontal, CheinRadius.xs)
-                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
+                .padding(.bottom, CheinSpace.side)
             }
-            .padding(.bottom, CheinSpace.side)
+            .l18Sheet(full: false)
         }
-        .l18Sheet(full: false)
+    }
+
+    private var livePlaceSheet: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            L18SheetHeader(title: CheinCopy(zh: "选择活动地点", en: "Choose an event location"), onClose: { sheet = nil })
+            TextField(CheinCopy(zh: "搜索地点名称或地址", en: "Search a place name or address").text(lang), text: $placeQuery)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.m))
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityLabel(Text(CheinCopy(zh: "搜索活动地点", en: "Search event locations").text(lang)))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    switch placeResults {
+                    case .loaded(let rows):
+                        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                            placeRow(key: row.name, title: CheinCopy(zh: row.name, en: row.name), sub: CheinCopy(zh: row.address, en: row.address))
+                        }
+                    case .loading:
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    case .empty:
+                        placeNote(CheinCopy(zh: "没有找到这个地点，换个关键词试试", en: "No place found. Try other words"))
+                    case .failed:
+                        placeNote(CheinCopy(zh: "地点搜索暂时用不了，请稍后再试", en: "Place search isn't available right now. Try again later"))
+                    case nil:
+                        placeNote(CheinCopy(zh: "输入地点名称或地址开始搜索", en: "Type a place name or address to search"))
+                    }
+                }
+                .padding(.bottom, CheinSpace.side)
+            }
+        }
+        .task(id: placeQuery) { await searchPlaces() }
+        .l18Sheet(full: true)
+    }
+
+    private func placeNote(_ copy: CheinCopy) -> some View {
+        L18Label(copy: copy, style: .subhead, color: CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+    }
+
+    private func placeRow(key: String, title: CheinCopy, sub: CheinCopy) -> some View {
+        let on = place == key
+        return Button {
+            selectTick += 1
+            place = key
+            dirty = true
+            errors["addr"] = nil
+            sheet = nil
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    L18Label(copy: title, style: .subhead, weight: .medium)
+                    L18Label(copy: sub, style: .caption, color: CheinColor.textTertiary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "checkmark")
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .opacity(on ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s + 1)
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L18PARowPress())
+        .padding(.horizontal, CheinRadius.xs)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// Debounced: each keystroke restarts the task, so only a settled query reaches the search.
+    private func searchPlaces() async {
+        let query = placeQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let data = liveData, !query.isEmpty else { placeResults = nil; return }
+        try? await Task.sleep(nanoseconds: 350_000_000)
+        guard !Task.isCancelled else { return }
+        placeResults = .loading
+        let result = await data.l18SearchPlaces(query)
+        guard !Task.isCancelled else { return }
+        placeResults = result
     }
 
     private var catSheet: some View {
@@ -2489,13 +2568,17 @@ fileprivate struct L18PAAvatar: View {
     @Environment(\.cheinLang) private var lang
     var name: CheinCopy
     var avatar: String?
+    /// The host-approved avatar thumbnail (live self row); wins over `avatar`.
+    var photo: Data? = nil
     var size: CGFloat
     var radius: CGFloat
     var style: CheinTextStyle
 
     var body: some View {
         Group {
-            if let avatar {
+            if let image = photo.flatMap(Self.image) {
+                image.resizable().scaledToFill()
+            } else if let avatar {
                 CheinPicture(avatar)
             } else {
                 Text(String(name.text(lang).prefix(1)))
@@ -2508,6 +2591,14 @@ fileprivate struct L18PAAvatar: View {
         .frame(width: size, height: size)
         .clipShape(CheinRadius.continuous(radius))
         .accessibilityHidden(true)
+    }
+
+    private static func image(_ data: Data) -> Image? {
+        #if canImport(UIKit)
+        return UIImage(data: data).map { Image(uiImage: $0) }
+        #else
+        return nil
+        #endif
     }
 }
 

@@ -771,7 +771,7 @@ struct L17TdPoster: View {
     let onClose: () -> Void
     let onShareTo: () -> Void
     let onPost: () -> Void
-    let onSaved: () -> Void
+    let onSaved: (Bool) -> Void
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -956,9 +956,9 @@ struct L17TdPoster: View {
     private func save() {
         saving = true
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 700_000_000)
+            let saved = await CheinPhotoSave.save(poster.environment(\.cheinLang, lang).frame(width: L17Metric.hero + CheinSpace.cta))
             saving = false
-            onSaved()
+            onSaved(saved)
         }
     }
 

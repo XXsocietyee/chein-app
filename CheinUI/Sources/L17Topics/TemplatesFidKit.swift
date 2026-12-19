@@ -318,8 +318,10 @@ struct L17TplCardMenu: ViewModifier {
                 Button(action: { session.report(L17Copy("已收藏，可在 我的 → 收藏 查看", "Saved. Find it in Me → Saved")) }) {
                     Label(L17Copy("收藏", "Save").text(lang), systemImage: "star")
                 }
-                Button(action: { session.report(L17Copy("已复制链接", "Link copied")) }) {
-                    Label(L17Copy("复制链接", "Copy link").text(lang), systemImage: "link")
+                if let link = CheinShareLink.link() {
+                    Button(action: { copy(link) }) {
+                        Label(L17Copy("复制链接", "Copy link").text(lang), systemImage: "link")
+                    }
                 }
                 Button(action: open) {
                     Label(L17Copy("预览", "Preview").text(lang), systemImage: "eye")
@@ -338,6 +340,12 @@ struct L17TplCardMenu: ViewModifier {
     @MainActor
     private func present(_ item: L17Presented) {
         session.present(item)
+    }
+
+    @MainActor
+    private func copy(_ link: String) {
+        CheinShareTargets.copy(link)
+        session.report(CheinShareTargets.copied)
     }
 }
 

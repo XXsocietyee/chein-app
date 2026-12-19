@@ -72,45 +72,7 @@ struct L11SheetHost: View {
     }
 
     private var share: some View {
-        let items: [(String, String, String, String)] = [
-            ("bubble.left", "微信好友", "WeChat friends", "已发送给微信好友"),
-            ("sparkles", "朋友圈", "Moments", "已分享到朋友圈"),
-            ("link", "复制链接", "Copy link", "已复制链接"),
-            ("photo", "生成海报", "Create poster", "海报已生成，长按可保存"),
-            ("square.and.arrow.down", "保存图片", "Save image", "已保存到相册")
-        ]
-        let outcomes = [
-            "Sent to WeChat friend",
-            "Shared to Moments",
-            "Link copied",
-            "Poster created. Long-press to save",
-            "Saved to Photos"
-        ]
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.side) {
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    Button {
-                        store.toast(t(item.3, outcomes[index]))
-                        closeSheet()
-                    } label: {
-                        VStack(spacing: CheinRadius.s) {
-                            Image(systemName: item.0)
-                                .font(.chein(.title3))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                            Text(t(item.1, item.2))
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(L11SheetsPressStyle())
-                }
-            }
-        }
+        L11ShareTargets(store: store)
     }
 
     private var review: some View {

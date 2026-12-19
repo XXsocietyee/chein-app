@@ -761,45 +761,17 @@ struct L17StageMenu: View {
 struct L17StageShare: View {
     let text: String
     @Binding var session: L17Session
-    @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
-
-    private var actions: [(String, CheinCopy, CheinCopy)] {
-        [
-            ("bubble.left", L17Copy("微信好友", "WeChat friends"), L17Copy("已发送给微信好友", "Sent to WeChat friend")),
-            ("sparkles", L17Copy("朋友圈", "Moments"), L17Copy("已分享到朋友圈", "Shared to Moments")),
-            ("link", L17Copy("复制链接", "Copy link"), L17Copy("已复制链接", "Link copied")),
-            ("photo", L17Copy("生成海报", "Create poster"), L17Copy("海报已生成，长按可保存", "Poster is ready. Press and hold to save it")),
-            ("arrow.down", L17Copy("保存图片", "Save image"), L17Copy("已保存到相册", "Saved to Photos"))
-        ]
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.inset) {
             L17Text(L17Copy("分享", "Share"), style: .body, weight: .bold, alignment: .center)
                 .frame(maxWidth: .infinity)
-            HStack(alignment: .top, spacing: L17Metric.tight) {
-                ForEach(actions.indices, id: \.self) { index in
-                    let action = actions[index]
-                    Button(action: {
-                        taps += 1
-                        session.dismissSheet()
-                        session.report(action.2)
-                    }) {
-                        VStack(spacing: L17Metric.tight) {
-                            L17Icon(name: action.0)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                            L17Text(action.1, style: .caption, alignment: .center)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(L17PressStyle())
-                    .accessibilityValue(action.1.zh == "复制链接" ? Text(text) : Text(""))
-                }
+            CheinShareTargets(title: text.components(separatedBy: "\n").first ?? text, text: text, link: CheinShareLink.link()) {
+                session.dismissSheet()
+                session.report(CheinShareTargets.copied)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(L17Metric.inset)
-        .cheinHaptic(.success, trigger: taps)
     }
 }

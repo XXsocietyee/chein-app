@@ -1,5 +1,6 @@
 import Foundation
 import CheinDesign
+import CheinRoute
 
 struct L17Node: Identifiable {
     let id: String
@@ -111,11 +112,15 @@ struct L17Topic: Identifiable {
 }
 
 enum L17Data {
+    /// Samples are for previews, CheinHost and tests only. With a live session (or in Release) an empty or unread
+    /// live list stays empty, so the page shows its empty state instead of prototype content.
+    static var showsSamples: Bool { CheinData.samplesAllowed }
+
     /// The live chapters of the page on screen (topic or theme detail), else the samples.
     static var chapters: [L17Chapter] {
         // The key is set only for a live topic / theme; one without chapters must not show the sample chapters.
         if let key = L17LiveCache.chaptersKey { return L17LiveCache.chapters[key] ?? [] }
-        return sampleChapters
+        return showsSamples ? sampleChapters : []
     }
 
     /// A live page (`chaptersKey` set) whose server sent no chapters: callers show none, not the samples.
@@ -169,7 +174,7 @@ enum L17Data {
         if L17LiveCache.hasProjects {
             return ["topic", "activity", "template"].flatMap { L17LiveCache.projects[$0] ?? [] }
         }
-        return sampleProjects
+        return showsSamples ? sampleProjects : []
     }
 
     static let sampleProjects: [L17Project] = [
@@ -188,8 +193,8 @@ enum L17Data {
     ]
 
     static var docs: [L17Doc] {
-        if let live = L17LiveCache.docs, !live.isEmpty { return live }
-        return sampleDocs
+        if let live = L17LiveCache.docs, !live.isEmpty || !showsSamples { return live }
+        return showsSamples ? sampleDocs : []
     }
 
     static let sampleDocs: [L17Doc] = [
@@ -233,8 +238,8 @@ enum L17Data {
     ]
 
     static var guideTemplates: [L17Game] {
-        if let live = L17LiveCache.guideTemplates, !live.isEmpty { return live }
-        return sampleGuideTemplates
+        if let live = L17LiveCache.guideTemplates, !live.isEmpty || !showsSamples { return live }
+        return showsSamples ? sampleGuideTemplates : []
     }
 
     static let sampleGuideTemplates: [L17Game] = [
@@ -255,8 +260,8 @@ enum L17Data {
     ]
 
     static var shelfGames: [L17Game] {
-        if let live = L17LiveCache.shelfGames, !live.isEmpty { return live }
-        return sampleShelfGames
+        if let live = L17LiveCache.shelfGames, !live.isEmpty || !showsSamples { return live }
+        return showsSamples ? sampleShelfGames : []
     }
 
     static let sampleShelfGames: [L17Game] = [
@@ -288,8 +293,8 @@ enum L17Data {
     ]
 
     static var themes: [L17Theme] {
-        if let live = L17LiveCache.themes, !live.isEmpty { return live }
-        return sampleThemes
+        if let live = L17LiveCache.themes, !live.isEmpty || !showsSamples { return live }
+        return showsSamples ? sampleThemes : []
     }
 
     static let sampleThemes: [L17Theme] = [
@@ -318,7 +323,7 @@ enum L17Data {
     /// Live catalog topics once a provider answered, else the samples.
     static var topics: [L17Topic] {
         let live: [L17Topic] = L17LiveCache.topicOrder.compactMap { L17LiveCache.topics[$0] }
-        return live.isEmpty ? sampleTopics : live
+        return live.isEmpty && showsSamples ? sampleTopics : live
     }
 
     static let sampleTopics: [L17Topic] = [
@@ -367,6 +372,7 @@ enum L17Data {
 
     static func project(_ id: String) -> L17Project {
         let pool = projects
+        // Not-found ids land on a sample only as a non-optional placeholder; live pages gate on their own read.
         return pool.first { $0.id == id } ?? pool.first ?? sampleProjects[0]
     }
 
@@ -379,7 +385,7 @@ enum L17Data {
 
     static func theme(_ id: String?) -> L17Theme {
         if let id, let found = themes.first(where: { $0.id == id }) { return found }
-        return themes[0]
+        return themes.first ?? sampleThemes[0]
     }
 
     static func topic(_ id: String?) -> L17Topic {
@@ -391,7 +397,7 @@ enum L17Data {
 
     /// Prototype `findTopicAny(undefined)` resolves to the first live topic.
     static var previewTheme: L17Theme {
-        let topic = topics[0]
+        let topic = topics.first ?? sampleTopics[0]
         return L17Theme(
             id: topic.id,
             key: topic.id,
@@ -400,7 +406,7 @@ enum L17Data {
             kind: topic.type,
             productType: 1,
             minutes: topic.hours * 60,
-            chapters: 3,
+            chapters: showsSamples ? 3 : chapters.count,
             games: topic.nodes,
             author: topic.author,
             official: true,
@@ -410,7 +416,7 @@ enum L17Data {
 
     static func doc(_ id: String?) -> L17Doc {
         if let id, let found = docs.first(where: { $0.id == id }) { return found }
-        return docs[0]
+        return docs.first ?? sampleDocs[0]
     }
 
     static func detail(of game: L17Game) -> L17GameDetail {
