@@ -442,7 +442,22 @@ struct L17TopicDetail: View {
 
     private var posterLine: CheinCopy {
         guard liveMode else { return L17Copy("上海 · 城市定向 · 3 章", "Shanghai · City orienteering · 3 chapters") }
-        return L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters")
+        return topicLine
+    }
+
+    /// 「城市 · 类型 · N 章」; a topic without chapters leaves the count out.
+    private var topicLine: CheinCopy {
+        let count = L17Data.chapters.count
+        guard count > 0 else { return L17Copy("\(topic.city.zh) · \(topic.type.zh)", "\(topic.city.en) · \(topic.type.en)") }
+        return L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(count) 章", "\(topic.city.en) · \(topic.type.en) · \(count) chapters")
+    }
+
+    /// A live topic whose route has no chapters yet.
+    @ViewBuilder private var noChapters: some View {
+        if L17Data.chapters.isEmpty {
+            L17Text(L17Copy("路线还在准备中，开放后会在这里出现", "The route is still being prepared. It will appear here once it opens"), style: .footnote, color: CheinColor.textSecondary)
+                .padding(.vertical, CheinRadius.s)
+        }
     }
 
     private var posterCode: String { "CY-\(topic.title.zh.count * 7919 % 100_000)" }
@@ -606,7 +621,7 @@ struct L17TopicDetail: View {
                     .padding(.top, inset + CheinHit.minimum + 4)
                 }
                 VStack(spacing: 4) {
-                    Text(L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters").text(lang))
+                    Text(topicLine.text(lang))
                         .font(.chein(.caption, weight: .semibold))
                         .tracking(1.5)
                         .foregroundStyle(CheinColor.textSecondary)
@@ -1058,6 +1073,7 @@ struct L17TopicDetail: View {
                     chapterRow(chapter)
                 }
             }
+            noChapters
             if !liveMode {
                 hairline.padding(.top, CheinSpace.side + 4)
                 heading(L17Copy("活动内容", "Event content"))
@@ -1506,7 +1522,9 @@ struct L17TopicDetail: View {
             VStack(spacing: 4) {
                 L17Text(topic.title, style: .title3, weight: .bold, alignment: .center)
                 L17Text(liveMode
-                    ? L17Copy("\(L17Data.chapters.count) 章 · 约 \(topic.hours) 小时", "\(L17Data.chapters.count) chapters · about \(topic.hours) hours")
+                    ? (L17Data.chapters.isEmpty
+                        ? L17Copy("约 \(topic.hours) 小时", "About \(topic.hours) hours")
+                        : L17Copy("\(L17Data.chapters.count) 章 · 约 \(topic.hours) 小时", "\(L17Data.chapters.count) chapters · about \(topic.hours) hours"))
                     : L17Copy("\(L17Data.chapters.count) 章 · 约 \(topic.hours) 小时 · 3.2 公里", "\(L17Data.chapters.count) chapters · about \(topic.hours) hours · 3.2 km"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
             }
             .frame(maxWidth: .infinity)
@@ -1531,6 +1549,7 @@ struct L17TopicDetail: View {
                     storyCard(index, chapter)
                 }
             }
+            noChapters
             if !liveMode {
                 heading(L17Copy("主要角色", "Main characters"))
                 HStack(alignment: .top) {
@@ -1906,7 +1925,7 @@ struct L17BuySheet: View {
                 .cheinHaptic(.selection, trigger: optionTaps)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach([L17Copy("3 章", "3 chapters"), L17Copy("约 4 小时", "About 4 hours"), L17Copy("3.2 公里", "3.2 km"), L17Copy("中途可暂停", "Pause anytime")], id: \.zh) { chip in
+                        ForEach(chips(topic), id: \.zh) { chip in
                             L17Text(chip, style: .caption, color: CheinColor.textSecondary)
                                 .padding(.horizontal, CheinRadius.xs + 1)
                                 .padding(.vertical, 4)
@@ -2089,6 +2108,16 @@ struct L17SessionSheet: View {
     }
 
     private var live: Bool { L17Live.isLive }
+
+    /// Live: only what the topic read carries (chapter count, hours); the distance and pause rule are sample copy.
+    private func chips(_ topic: L17Topic) -> [CheinCopy] {
+        guard live else { return [L17Copy("3 章", "3 chapters"), L17Copy("约 4 小时", "About 4 hours"), L17Copy("3.2 公里", "3.2 km"), L17Copy("中途可暂停", "Pause anytime")] }
+        var out: [CheinCopy] = []
+        let count = L17Data.chapters.count
+        if count > 0 { out.append(L17Copy("\(count) 章", "\(count) chapters")) }
+        if topic.hours > 0 { out.append(L17Copy("约 \(topic.hours) 小时", "About \(topic.hours) hours")) }
+        return out
+    }
 
     private func label(_ title: CheinCopy) -> some View {
         L17Text(title, style: .footnote, color: CheinColor.textTertiary)
