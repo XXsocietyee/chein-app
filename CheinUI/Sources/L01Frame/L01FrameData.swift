@@ -241,7 +241,8 @@ public protocol L01FrameData: AnyObject {
     func l01Month() async -> CheinLoad<L01LiveMonth>
     /// 主页: the signed-in player's public profile, growth numbers and the newest orders.
     func l01Profile() async -> CheinLoad<L01LiveProfile>
-    /// 漫游护照 pane: server passport totals plus the growth center's streak, level and EXP.
+    /// 漫游护照 pane: server totals (`GET api/roam/passport/summary`, so they survive a reinstall) plus the growth
+    /// center's streak, level and EXP.
     func l01Passport() async -> CheinLoad<L01LivePassport>
 }
 

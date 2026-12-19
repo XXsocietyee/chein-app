@@ -30,6 +30,11 @@ public enum RoamPassportHistoryContract {
         } catch let error as APIError { throw error }
         catch { throw APIError.malformedResponse }
     }
+    /// Server walks this device's settled history does not already hold (a native finish stores the session ID).
+    public static func serverOnly(_ facts: [RoamPassportHistoryFact], local: [RoamHistoryRecord]) -> [RoamPassportHistoryFact] {
+        let held: Set<String> = Set(local.compactMap { $0.serverSessionID.map(String.init) })
+        return facts.filter { !held.contains($0.sessionID) }
+    }
     public static func record(_ data: Data, sessionID: String) throws -> RoamPassportHistoryFact {
         guard isSessionID(sessionID) else { throw APIError.invalidRequest }
         do {
