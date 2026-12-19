@@ -58,6 +58,14 @@ final class ClubCommunityMixedCursorTests: XCTestCase {
         for row in [missing, unknown, ["itemType": "repost", "repostId": true]] {
             XCTAssertThrowsError(try ClubCommunityPostPage(clubID: 10, beforeID: nil, limit: 20, rows: [row]))
         }
+        var badReposter = repost(1, original: post(2)); badReposter["reposterMemberId"] = "7"
+        XCTAssertThrowsError(try ClubCommunityPostPage(clubID: 10, beforeID: nil, limit: 20, rows: [badReposter]))
+    }
+    func testRepostWithNullReposterKeepsThePage() throws {
+        var row = repost(3, original: post(2)); row["reposterMemberId"] = NSNull()
+        let page = try ClubCommunityPostPage(clubID: 10, beforeID: nil, limit: 20, rows: [post(4), row])
+        XCTAssertEqual(page.items.map(\.id), ["p4", "r3"])
+        XCTAssertNil(page.items[1].reposterMemberID)
     }
     func testConflictingOriginalProofRejectedAndOldCursorUnchanged() throws {
         var cursor = ClubCommunityReadCursor()

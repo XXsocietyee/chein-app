@@ -23,8 +23,9 @@ public struct ClubCommunityFeedItem: Equatable, Identifiable {
         if let kind = row["itemType"], !(kind is NSNull) {
             guard kind as? String == "repost", let nested = row["post"] as? [String: Any],
                   let repostID = Self.positiveID(row["repostId"]),
-                  let memberID = Self.positiveID(row["reposterMemberId"]),
+                  Self.optionalID(row["reposterMemberId"]),
                   Self.positiveID(nested["id"]) != nil, Self.positiveID(nested["clubId"]) != nil else { throw ClubCommunityFailure.invalid }
+            let memberID = Self.positiveID(row["reposterMemberId"])
             id = "r\(repostID)"; self.repostID = repostID; reposterMemberID = memberID
             post = try ClubCommunityPost(json: nested)
             reposterName = CCWire.text(row["reposterNick"]); repostTime = CCWire.text(row["repostTime"])
@@ -46,6 +47,10 @@ public struct ClubCommunityFeedItem: Equatable, Identifiable {
               number.doubleValue > 0, number.doubleValue <= 9_007_199_254_740_991,
               number.doubleValue.rounded(.towardZero) == number.doubleValue else { return nil }
         return number.intValue
+    }
+    /// TEST sends `reposterMemberId: null` on real reposts; a present value must still be a valid id.
+    private static func optionalID(_ raw: Any?) -> Bool {
+        raw == nil || raw is NSNull || positiveID(raw) != nil
     }
 }
 
