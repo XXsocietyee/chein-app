@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 
 public enum L16Growth {
     /// Page ids, titles, and states match the prototype registrations in
@@ -12,7 +13,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "orient-score",
             title: "本局计分",
-            states: ["normal", "settled", "choosing", "pending", "loading", "empty", "missing-param", "no-permission", "error", "board-empty", "board-error"]
+            states: ["normal", "settled", "choosing", "pending", "loading", "empty", "missing-param", "no-permission", "error", "board-empty", "board-error"] + (CheinFeature.v4Review1219 ? L16V4Event.scoreStates : [])
         ),
         CheinPageSpec(
             id: "badges",

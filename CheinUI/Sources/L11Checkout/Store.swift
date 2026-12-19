@@ -92,6 +92,8 @@ final class L11Store {
 
     var activityState = "normal"
     var officialState = "normal"
+    /// The official event id from the route (`id`), for the v4 live attendance read.
+    var officialEventID: String?
     var participantState = "normal"
     var successState = "normal"
     var checkoutState = "normal"
@@ -180,6 +182,7 @@ final class L11Store {
             applyActivity(state, id: params["id"] ?? "a1")
         case "official-detail":
             officialState = state
+            officialEventID = params["id"]
         case "checkout":
             // A topic SKU or session isn't an activity ticket. Never quote the default activity for it.
             guard params["topic"] == nil else { applyCheckout("missing-param"); return }

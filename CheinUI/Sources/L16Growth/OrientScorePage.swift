@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// proto/pages/member/growth.js · `orient-score` (/subpackageMember/orient-score/index).
 /// Score card, pending-sync card, settlement (sync / settle with confirm + confetti), the session board
@@ -68,7 +69,13 @@ struct OrientScorePage: View {
     }
 
     private var title: CheinCopy { CheinCopy(zh: "本局计分", en: "This round's scoring") }
-    private var settled: Bool { phase == "settled" || settledOnce }
+    private var settled: Bool { phase == "settled" || settledOnce || (L16V4Event.enabled && L16V4Event.scoreStates.contains(phase)) }
+    /// v4 disputed sample: the prototype's dispute line when the state opens straight on 争议.
+    private var shownDispute: String? {
+        if let dispute { return dispute }
+        guard L16V4Event.enabled, phase == "disputed" else { return nil }
+        return CheinCopy(zh: "名次计算有误，第 3 站照片任务未计分", en: "Rank looks wrong; stop 3 photo task not scored").text(lang)
+    }
 
     var body: some View {
         L16Page(title: title) {
@@ -161,6 +168,13 @@ struct OrientScorePage: View {
 
     private var scoreBody: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
+            if L16V4Event.enabled {
+                L16ResultChainCard(
+                    step: L16V4Event.chainStep(phase: phase, disputed: shownDispute != nil, settled: settled),
+                    select: { phase = $0 },
+                    openAppeals: { bus.push(CheinLink.to("appeal"), lang: lang) }
+                )
+            }
             totalCard
             if phase == "pending" {
                 pendingCard
@@ -464,7 +478,15 @@ struct OrientScorePage: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let dispute {
+            if L16V4Event.enabled, phase == "final" {
+                L16CharKV(
+                    name: CheinCopy(zh: "已有结论", en: "Decided").text(lang),
+                    value: CheinCopy(zh: "已采纳", en: "Accepted").text(lang),
+                    nameTone: CheinColor.textPrimary,
+                    valueTone: CheinColor.textSecondary,
+                    valueWeight: .regular
+                )
+            } else if let dispute = shownDispute {
                 L16Arrive {
                     L16CharKV(
                         name: CheinCopy(zh: "处理中", en: "Processing").text(lang),
