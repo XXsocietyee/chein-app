@@ -46,7 +46,6 @@ struct OfficialRoutesPage: View {
         .navigationTitle(L03Text.routes.text(lang))
         .l03LargeNav()
         .l03Back(isRoot: isRoot)
-        .l03EdgeBack(enabled: !isRoot)
         .task {
             // Loaded once per visit (MP onLoad): popping back from a route keeps the list.
             guard L03Wire.data != nil, liveRoutes == nil else { return }
@@ -272,7 +271,6 @@ struct OfficialRoutePage: View {
                 L03PopMenuBox(menu: menu) { self.menu = nil }
             }
         }
-        .l03EdgeBack(enabled: !isRoot)
         .safeAreaInset(edge: .bottom) {
             if shown == "normal", !nodes.isEmpty { alongButton }
         }

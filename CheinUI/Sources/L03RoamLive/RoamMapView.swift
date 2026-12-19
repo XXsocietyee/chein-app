@@ -124,6 +124,7 @@ struct RoamMapPage: View {
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
         .l03HideSystemBack()
+        .cheinSystemSwipeBack(isRoot ? nil : true)
         .overlay {
             L03SheetStack(items: stack, tall: { if case .list = $0 { return true }; return false }, onPop: popTop) { item in
                 sheetBody(item)
@@ -134,7 +135,6 @@ struct RoamMapPage: View {
                 L03ConfirmBox(confirm: confirm) { self.confirm = nil }
             }
         }
-        .l03EdgeBack(enabled: !isRoot)
         .cheinHaptic(.selection, trigger: segmentTaps)
         .cheinHaptic(.medium, trigger: startTaps)
         .task {

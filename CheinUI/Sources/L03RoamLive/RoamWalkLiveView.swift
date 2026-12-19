@@ -149,6 +149,7 @@ struct L03WalkLivePage: View {
         }
         .l03HideBar()
         .l03HideSystemBack()
+        .cheinSystemSwipeBack(isRoot ? nil : true)
         .sheet(isPresented: $placesShown) { placesSheet }
         .cheinHaptic(.heavy, trigger: stampTaps)
         .onAppear {

@@ -86,6 +86,7 @@ struct RoamSessionPage: View {
             }
         }
         .l03HideSystemBack()
+        .cheinSystemSwipeBack(isRoot ? nil : true)
         .l03Sheet(item: $sheet, tall: { $0.tall }, recessed: cover != nil) { sheetBody($0) }
         .l03Sheet(item: $cover, tall: { $0.tall }) { sheetBody($0) }
         .onAppear(perform: prepare)
