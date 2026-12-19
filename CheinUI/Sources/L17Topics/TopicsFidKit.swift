@@ -776,25 +776,23 @@ struct L17TdPoster: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var style = 0
-    @State private var shown = false
     @State private var art = false
     @State private var saving = false
     @State private var styleTaps = 0
-    @State private var drag: CGFloat = 0
 
     private let styles = [L17Copy("纸本", "On paper"), L17Copy("夜色", "Dusk"), L17Copy("印章", "Stamps")]
 
     var body: some View {
-        ZStack(alignment: .top) {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                CheinColor.ground.opacity(0.6)
-            }
-            .ignoresSafeArea()
+        CheinSheetHost(kind: .tall, onClose: onClose) {
             ScrollView {
                 VStack(spacing: CheinSpace.side) {
-                    L17Text(L17Copy("分享海报", "Share poster"), style: .body, weight: .bold, alignment: .center)
-                        .padding(.top, L17Metric.tight)
+                    HStack {
+                        L17Text(L17Copy("分享海报", "Share poster"), style: .title3, weight: .bold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        CheinRoundButton(systemName: "xmark", label: L17Copy("关闭", "Close").text(lang), action: onClose)
+                    }
+                    .padding(.top, L17Metric.inset)
                     poster
                         .scaleEffect(art ? 1 : 0.94)
                         .offset(y: art ? 0 : CheinSpace.titleToContent)
@@ -819,36 +817,13 @@ struct L17TdPoster: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side + 2)
-                .padding(.top, CheinHit.minimum + L17Metric.tight)
                 .padding(.bottom, CheinSpace.sectionTop)
             }
-            HStack {
-                CheinGlassClose(action: dismiss)
-                Spacer()
+            .background(CheinColor.ground)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : CheinMotion.pop.delay(0.08)) { art = true }
             }
-            .padding(.horizontal, L17Metric.stack)
-            .padding(.top, L17Metric.tight)
         }
-        .offset(y: shown ? max(0, drag) : CheinSpace.rowHeight * 14)
-        .gesture(
-            DragGesture(minimumDistance: CheinRadius.s)
-                .onChanged { value in
-                    if value.translation.height > 0 { drag = value.translation.height }
-                }
-                .onEnded { value in
-                    if value.predictedEndTranslation.height > CheinSpace.rowHeight * 4 {
-                        dismiss()
-                    } else {
-                        withAnimation(CheinMotion.sheet) { drag = 0 }
-                    }
-                }
-        )
-        .onAppear {
-            withAnimation(reduceMotion ? nil : CheinMotion.sheet) { shown = true }
-            withAnimation(reduceMotion ? nil : CheinMotion.pop.delay(0.08)) { art = true }
-        }
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { dismiss() }
     }
 
     private var paper: Color { style == 1 ? CheinColor.surface : CheinColor.primaryFill }
@@ -962,20 +937,8 @@ struct L17TdPoster: View {
         }
     }
 
-    private func dismiss() {
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
-            shown = false
-            drag = 0
-        } completion: {
-            onClose()
-        }
-    }
-
     private func dismissThenPost() {
-        let post = onPost
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { shown = false } completion: {
-            onClose()
-            post()
-        }
+        onClose()
+        onPost()
     }
 }
