@@ -113,11 +113,6 @@ struct PassportPage: View {
             }
             .allowsHitTesting(false)
         }
-        .overlay {
-            if session.path.isEmpty {
-                L04SheetBackdrop(level: session.sheetScrim) { session.shareOpen = false }
-            }
-        }
     }
 
     private var stats: some View {
