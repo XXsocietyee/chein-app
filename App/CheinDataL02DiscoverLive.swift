@@ -220,8 +220,15 @@ import L02Discover
             place: item.place ?? "",
             cover: item.imageURL,
             distance: distance,
-            beta: item.isBeta
+            beta: item.isBeta,
+            productType: item.productType,
+            stops: Self.stopCount(item)
         )
+    }
+
+    private static func stopCount(_ item: HomeFeedItem) -> Int? {
+        if case .topic(let topic) = item { return topic.locationCount }
+        return nil
     }
 
     private static func price(_ amount: Decimal?) -> Int? {

@@ -19,6 +19,8 @@ struct L02TopicList: View {
     @State private var liveNext = 1
     @State private var liveMore = false
     @State private var liveBusy = false
+    /// Server categories (`searchMapReader.categories()`), the full chip row after 全部.
+    @State private var liveChips: [String] = []
 
     private var current: String { liveState ?? state }
     private var source: [L02Topic] { liveTopics ?? L02Topics.all }
@@ -26,6 +28,7 @@ struct L02TopicList: View {
     /// Live rows carry server categories: the chips are 全部 plus the first categories on screen
     /// (only 全部 until the first page lands, never the sample categories).
     private var chipList: [CheinCopy] {
+        if !liveChips.isEmpty { return [chips[0]] + liveChips.map { L02Live.copy($0) } }
         guard let liveTopics else { return L02Live.data == nil ? chips : [chips[0]] }
         var seen: [String] = []
         for topic in liveTopics where !topic.tag.zh.isEmpty && !seen.contains(topic.tag.zh) {
@@ -46,7 +49,7 @@ struct L02TopicList: View {
         let list = chipList
         let tag = list[min(chip, list.count - 1)].zh
         if chip == 0 || tag == "全部" { return source }
-        return source.filter { $0.tag.zh == tag }
+        return source.filter { $0.tag.zh == tag || $0.meta.zh.components(separatedBy: " · ").contains(tag) }
     }
 
     private var showsList: Bool {
@@ -121,6 +124,14 @@ struct L02TopicList: View {
         }
         .l02Screen()
         .task { await loadLive(reset: true) }
+        .task { await loadChips() }
+    }
+
+    private func loadChips() async {
+        guard let data = L02Live.data else { return }
+        guard case .loaded(let entry) = await data.l02SearchEntry(), !Task.isCancelled else { return }
+        let names = entry.categories.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        withAnimation(CheinMotion.push) { liveChips = names }
     }
 
     /// Live pull-to-refresh: the 正在更新推荐主题… pill while the first page is read again.

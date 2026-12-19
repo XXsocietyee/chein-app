@@ -97,7 +97,8 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
         id = c.int("id") ?? 0
         guard id > 0 else { throw APIError.malformedResponse }
         name = c.text("name") ?? ""
-        imageURL = c.text("imgUrl") ?? c.text("picUrl")
+        // `imgUrl` / `imgArr` may be a comma-joined list; the card shows the first picture.
+        imageURL = c.images("imgUrl").first ?? c.images("imgArr").first ?? c.images("picUrl").first
         introduction = c.text("description") ?? c.text("subtitle") ?? c.text("introduction")
         minimumAmount = c.money("minAmout")
         startDate = c.text("startDate") ?? c.text("start_date")
@@ -489,8 +490,8 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
         name = c.text("name") ?? ""
         introduction = c.text("description") ?? c.text("subtitle") ?? c.text("introduction")
         subtitle = c.text("subtitle")
-        imageURL = c.text("imgUrl") ?? c.text("picUrl")
         images = c.images("imgArr")
+        imageURL = c.images("imgUrl").first ?? images.first ?? c.images("picUrl").first
         clubName = c.text("clubName")
         publishMode = c.text("publishMode")
         averageRating = c.number("averageRating")
