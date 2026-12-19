@@ -1483,7 +1483,7 @@ private struct L13TicketFace: View {
 struct L13TicketDetailView: View {
     /// Sample code cycle: 30 s; the v4 review build follows the brief (入场码 refreshes every 60 s, as 核销码每 60 秒刷新).
     /// Live codes always count down the server's own lifetime.
-    static var sampleCycle: Int { CheinFeature.v4Review1219 ? 60 : 30 }
+    nonisolated static var sampleCycle: Int { CheinFeature.v4Review1219 ? 60 : 30 }
     let state: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang

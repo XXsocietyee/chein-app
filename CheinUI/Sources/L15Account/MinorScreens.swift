@@ -657,7 +657,7 @@ struct GuardianAuthScreen: View {
                     .frame(maxWidth: .infinity)
                     .textSelection(.enabled)
                     .accessibilityLabel(Text(hub.text(C("邀请码", "Invite code")) + " " + (issued?.code ?? L15MinorSample.code)))
-                Text(hub.text(issued?.expiresAt.map { C("有效期至 \($0) · 只能用一次", "Valid until \($0) · single use") } ?? C("24 小时内有效 · 只能用一次", "Valid 24 hours · single use")))
+                Text(hub.text(expiryLine))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .frame(maxWidth: .infinity)
@@ -708,6 +708,13 @@ struct GuardianAuthScreen: View {
         }
     }
 
+    private var expiryLine: CheinCopy {
+        if let until = issued?.expiresAt {
+            return C("有效期至 \(until) · 只能用一次", "Valid until \(until) · single use")
+        }
+        return C("24 小时内有效 · 只能用一次", "Valid 24 hours · single use")
+    }
+
     @ViewBuilder private var guardianForm: some View {
         AccountField(title: C("孩子的称呼", "Child’s name"), text: $childName, hint: C("只在你和孩子的授权记录里显示", "Only shown on your and your child’s record"), limit: 12)
             .padding(.horizontal, CheinSpace.side)
@@ -753,7 +760,10 @@ struct GuardianAuthScreen: View {
             title: C("邀请码", "Invite code"),
             text: Binding(
                 get: { code },
-                set: { code = String($0.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(12)) }
+                set: { typed in
+                    let kept = typed.uppercased().filter { ch in ch.isASCII && (ch.isLetter || ch.isNumber) }
+                    code = String(kept.prefix(12))
+                }
             ),
             hint: bad ? C("邀请码无效或已过期，请让监护人重新生成", "This code is invalid or expired. Ask your guardian for a new one") : C("24 小时内有效", "Valid for 24 hours"),
             error: bad
