@@ -78,7 +78,7 @@ White primary buttons (`CheinButton`). Haptics only (`.success` on stamp, kit ha
 ## Checks
 
 - `python3 Tests/ContractChecks/check_no_nested_navigation_stack.py`: ok.
-- Contract ratchet (`tools/ci/contract_ratchet.py`): see the PR description for the number (baseline on `native/v4-1219`: 308).
+- Contract ratchet (`tools/ci/contract_ratchet.py`): 308 failing after this change = 308 on `native/v4-1219` before it (no new failures).
 - Swift compile: this container has no Swift toolchain; the `cheinui-compile` workflow on the PR is the compile check.
 
 ## Open questions
