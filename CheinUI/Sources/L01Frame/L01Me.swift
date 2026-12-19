@@ -130,7 +130,7 @@ struct MeRoot: View {
             }
         }
         .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : "")) }
-        .sheet(isPresented: $backdropSheet) {
+        .cheinSheet(isPresented: $backdropSheet, kind: .tall) {
             L01BUserBgSheet(shown: $backdropSheet)
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)

@@ -38,7 +38,7 @@ struct HomePage: View {
         }
         .overlay(alignment: .top) { topEdge }
         .onPreferenceChange(L01FeedKey.self) { session.noteFeed($0) }
-        .sheet(isPresented: $citySheet) {
+        .cheinSheet(isPresented: $citySheet, kind: .tall) {
             L01HomeCitySheet(isPresented: $citySheet)
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
@@ -446,18 +446,15 @@ struct L01HomeCitySheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ZStack {
-                    L01Text(CheinCopy(zh: "切换城市", en: "Switch city"))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    HStack {
-                        CheinGlassClose { isPresented = false }
-                        Spacer(minLength: 0)
-                    }
+                HStack {
+                    Spacer(minLength: 0)
+                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { isPresented = false }
                 }
-                .frame(minHeight: CheinHit.minimum)
-                .padding(.bottom, CheinSpace.side)
+                L01Text(CheinCopy(zh: "切换城市", en: "Switch city"))
+                    .font(.chein(.title1, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, CheinSpace.side)
                 Button { pick(loginHost.isPreview ? L01HomeCity.fallback : cityKey) } label: {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: loginHost.isPreview ? "location.fill" : "mappin")
@@ -500,10 +497,6 @@ struct L01HomeCitySheet: View {
             .padding(.bottom, CheinSpace.titleToContent)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(CheinRadius.sheet)
-        .presentationBackground(.ultraThinMaterial)
         .cheinHaptic(.selection, trigger: picks)
     }
 

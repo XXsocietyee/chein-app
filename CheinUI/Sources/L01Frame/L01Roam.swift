@@ -211,7 +211,7 @@ struct RoamPage: View {
         .onChange(of: state) { _, next in
             if next == "passport-error" { session.roamTab = 1 }
         }
-        .sheet(isPresented: $citySheet) {
+        .cheinSheet(isPresented: $citySheet, kind: .tall) {
             L01HomeCitySheet(isPresented: $citySheet)
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)

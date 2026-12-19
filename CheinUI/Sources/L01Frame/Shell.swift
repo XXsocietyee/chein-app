@@ -9,27 +9,11 @@ enum L01BackSwipe {
 }
 
 // proto/proto.js projects the release velocity 200 ms forward in points.
-enum L01SheetRelease {
-    case dismiss, expand, restore
-
-    static func action(_ offset: CGFloat, velocity: CGFloat, height: CGFloat) -> Self {
-        let projected = offset + velocity * 0.2
-        if projected > height * 0.45 { return .dismiss }
-        return projected < -40 ? .expand : .restore
-    }
-}
-
 struct L01ShellBody: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.l01Account) private var account
-    @State private var dragY: CGFloat = 0
-    @State private var sheetShown = false
-    @State private var sheetHeight: CGFloat = 1
-    // rv-grab: 10 pt above, 5 pt high and 14 pt to the badge.
-    private let accountHeaderHeight: CGFloat = 29
-    @State private var accountContentHeight: CGFloat = 440
     @State private var lift: L01ChanLift?
     @State private var backX: CGFloat = 0
     @State private var innerNavigation = false
@@ -80,17 +64,7 @@ struct L01ShellBody: View {
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: session.rootID == "post-feed" && session.plusVisible)
-        .overlay { sheetLayer }
-        .overlay {
-            if let ask = session.ask {
-                askOverlay(ask).transition(.scale)
-            }
-        }
-        .overlay {
-            if let menu = session.menu {
-                menuOverlay(menu).transition(.scale)
-            }
-        }
+        .modifier(L01SheetStack(depth: 0, kind: sheetKind) { AnyView(sheetBody($0)) })
         .overlay { if let undo = session.undo { undoBar(undo) } }
         .environment(\.l01Lift, $lift)
         .accessibilityHidden(lift != nil)
@@ -112,8 +86,6 @@ struct L01ShellBody: View {
         .animation(CheinMotion.pop, value: session.dockCollapsed)
         .animation(CheinMotion.glass, value: session.menuExpanded)
         .animation(CheinMotion.sheet, value: session.outcome?.zh)
-        .animation(CheinMotion.pop, value: session.menu?.id)
-        .animation(CheinMotion.pop, value: session.ask?.id)
         .animation(CheinMotion.pop, value: session.statusOpen)
         .animation(CheinMotion.sheet, value: session.undo?.id)
         .animation(CheinMotion.push, value: session.currentID)
@@ -131,39 +103,8 @@ struct L01ShellBody: View {
             guard !Task.isCancelled, session.shareEnds == ends else { return }
             session.stopSharing(CheinCopy(zh: "已共享满 1 小时，自动结束", en: "Sharing ended after 1 hour"))
         }
-        .onChange(of: session.sheet?.id) { old, new in
-            if new == nil {
-                session.sheetFull = false
-                session.coveredSheets.removeAll()
-                dragY = 0
-                sheetShown = false
-                session.sheetDismissing = false
-                return
-            }
-            let stacked = old != nil && session.coveredSheets.contains { $0.id == old }
-            if old == nil || stacked {
-                dragY = 0
-                sheetShown = false
-                DispatchQueue.main.async {
-                    guard session.sheet?.id == new, !session.sheetDismissing else { return }
-                    withAnimation(CheinMotion.sheet) { sheetShown = true }
-                }
-            }
-        }
-        .onChange(of: session.sheetDismissing) { _, on in
-            guard on else { return }
-            if reduceMotion {
-                dragY = 0
-                session.finishSheetDismiss()
-                return
-            }
-            let closing = session.sheet
-            withAnimation(CheinMotion.sheet) { dragY = max(sheetHeight, 1) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
-                guard session.sheetDismissing, session.sheet == closing else { return }
-                dragY = 0
-                session.finishSheetDismiss()
-            }
+        .onChange(of: session.sheet?.id) { _, new in
+            if new == nil { session.coveredSheets.removeAll() }
         }
     }
 
@@ -604,230 +545,41 @@ struct L01ShellBody: View {
         .transition(.move(edge: .bottom))
     }
 
-    private func askOverlay(_ ask: L01Ask) -> some View {
-        ZStack {
-            CheinColor.ground.opacity(0.72).ignoresSafeArea()
-                .onTapGesture { session.ask = nil }
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L01Text(ask.title)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                L01Text(ask.message)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                L01Button(
-                    title: ask.confirm,
-                    kind: .primary,
-                    haptic: ask.destructive ? .warning : .success
-                ) {
-                    session.ask = nil
-                    ask.action()
-                }
-                L01Button(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary, haptic: .light) {
-                    session.ask = nil
-                }
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
-        }
-    }
-
-    private func menuOverlay(_ menu: L01Menu) -> some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.ground.opacity(0.72).ignoresSafeArea()
-                .onTapGesture { session.menu = nil }
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Capsule().fill(CheinColor.textTertiary).frame(width: CheinSpace.cta, height: CheinRadius.xs)
-                    .frame(maxWidth: .infinity)
-                if let title = menu.title {
-                    L01Text(title)
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
-                if let message = menu.message {
-                    L01Text(message)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
-                }
-                ForEach(menu.items) { item in
-                    Button {
-                        session.menu = nil
-                        item.action()
-                    } label: {
-                        L01Text(item.title)
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
-                    }
-                    .buttonStyle(L01PressStyle())
-                }
-                L01Button(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary, haptic: .light) {
-                    session.menu = nil
-                }
-            }
-            .padding(CheinSpace.side)
-            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        }
-    }
-
-    private var sheetLayer: some View {
-        Group {
-            if session.sheet != nil {
-                GeometryReader { geo in
-                    let isAccount = session.currentID == "onb-account"
-                    let bottom = isAccount ? 10 - geo.safeAreaInsets.bottom : 0
-                    let height = max(geo.size.height - bottom, 1)
-                    let activeHeight = session.sheet.map { sheetLimit($0, available: height) } ?? height
-                    let progress = sheetShown ? max(0, 1 - max(0, dragY) / activeHeight) : 0
-                    let layers = session.coveredSheets + (session.sheet.map { [$0] } ?? [])
-                    ZStack(alignment: .bottom) {
-                        (isAccount ? Color.black : CheinColor.ground).opacity(0.72 * progress)
-                            .ignoresSafeArea()
-                            .onTapGesture { session.dismissSheet() }
-                        ForEach(Array(layers.enumerated()), id: \.element.id) { index, item in
-                            let top = index == layers.count - 1
-                            sheetCard(item, height: height, draggable: top, safeBottom: geo.safeAreaInsets.bottom)
-                                .padding(.bottom, bottom)
-                                .scaleEffect(top ? 1 : 0.92)
-                                .opacity(top ? 1 : 0.85)
-                                .offset(y: top ? (sheetShown ? dragY : height) : CheinRadius.xs)
-                                .allowsHitTesting(top)
-                                .animation(CheinMotion.sheet, value: top)
-                        }
-                    }
-                    .onAppear { sheetHeight = activeHeight }
-                    .onChange(of: activeHeight) { _, next in sheetHeight = next }
-                }
-            }
-        }
-    }
-
-    private func sheetIsTall(_ sheet: L01Sheet) -> Bool {
-        if session.sheetFull { return true }
+    /// invite / userBg / widgetEdit hold long content or a form: D. The rest are short cards: C.
+    private func sheetKind(_ sheet: L01Sheet) -> CheinPresentationKind {
         switch sheet {
-        case .invite, .userBg, .account, .widgetEdit: return true
-        default: return false
+        case .invite, .userBg, .widgetEdit: .tall
+        default: .medium
         }
-    }
-
-    private func sheetLimit(_ sheet: L01Sheet, available: CGFloat) -> CGFloat {
-        if case .account = sheet, !session.sheetFull {
-            return min(available, accountContentHeight + accountHeaderHeight)
-        }
-        return sheetIsTall(sheet) ? available : available * 0.72
-    }
-
-    @ViewBuilder
-    private func sheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool, safeBottom: CGFloat) -> some View {
-        if case .account(let key) = sheet {
-            VStack(spacing: 0) {
-                Color.clear.frame(height: accountHeaderHeight)
-                ScrollView {
-                    AccountSheet(trigger: key)
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, max(18, safeBottom - 10))
-                        .background {
-                            GeometryReader { proxy in
-                                Color.clear
-                                    .onAppear { accountContentHeight = proxy.size.height }
-                                    .onChange(of: proxy.size.height) { _, h in accountContentHeight = h }
-                            }
-                        }
-                }
-                .scrollBounceBehavior(.basedOnSize)
-            }
-            .frame(height: sheetLimit(sheet, available: height))
-            .background(Color(red: 44 / 255, green: 44 / 255, blue: 47 / 255))
-            .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-            .overlay(alignment: .top) {
-                // Extend the 44 pt target into the dismissible scrim, clear of the scrollable badge.
-                let extra = CheinHit.minimum - accountHeaderHeight
-                Capsule()
-                    .fill(CheinColor.textPrimary.opacity(0.22))
-                    .frame(width: 40, height: 5)
-                    .padding(.top, 10 + extra)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .top)
-                    .contentShape(Rectangle())
-                    .gesture(sheetDrag(limit: sheetHeight))
-                    .onTapGesture { session.dismissSheet() }
-                    .accessibilityElement()
-                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { session.dismissSheet() }
-                    .offset(y: -extra)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isModal)
-            .accessibilityAction(.escape) { session.dismissSheet() }
-            .padding(.horizontal, 10)
-            .allowsHitTesting(draggable)
-        } else {
-            standardSheetCard(sheet, height: height, draggable: draggable)
-        }
-    }
-
-    private func standardSheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool) -> some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinSpace.cta, height: CheinRadius.xs)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .gesture(sheetDrag(limit: sheetHeight))
-            sheetBody(sheet)
-        }
-        .frame(maxWidth: .infinity, maxHeight: sheetIsTall(sheet) ? height : height * 0.72, alignment: .bottom)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .allowsHitTesting(draggable)
-    }
-
-    private func sheetOffset(_ raw: CGFloat) -> CGFloat {
-        raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
-    }
-
-    private func sheetDrag(limit: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinSpace.side, coordinateSpace: .global)
-            .onChanged { value in
-                dragY = sheetOffset(value.translation.height)
-            }
-            .onEnded { value in
-                guard !session.sheetDismissing else { return }
-                let action = L01SheetRelease.action(sheetOffset(value.translation.height), velocity: value.velocity.height, height: limit)
-                if action == .dismiss {
-                    session.dismissSheet()
-                } else {
-                    withAnimation(CheinMotion.sheet) {
-                        if action == .expand { session.sheetFull = true }
-                        dragY = 0
-                    }
-                }
-            }
     }
 
     @ViewBuilder
     private func sheetBody(_ sheet: L01Sheet) -> some View {
+        if case .account(let key) = sheet {
+            ScrollView {
+                AccountSheet(trigger: key)
+                    .padding(.horizontal, 18)
+                    .padding(.top, CheinSpace.sectionTop)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            standardSheetBody(sheet)
+        }
+    }
+
+    private func standardSheetBody(_ sheet: L01Sheet) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
-                    if sheet == .server || sheet == .invite {
-                        Button { session.sheetFull.toggle() } label: {
-                            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        }
-                        .buttonStyle(L01PressStyle())
-                        .accessibilityLabel(Text(CheinCopy(zh: "调整弹层大小", en: "Resize popup").text(lang)))
-                    }
-                    Spacer()
-                    CheinGlassClose { session.dismissSheet() }
+                    if sheetKind(sheet) == .tall { Spacer() }
+                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { session.dismissSheet() }
+                    if sheetKind(sheet) != .tall { Spacer() }
                 }
-                .simultaneousGesture(sheetDrag(limit: sheetHeight))
                 switch sheet {
                 case .qr: qrSheet
                 case .share: shareSheet
                 case .impactCard: ImpactCardSheet()
-                case .account: EmptyView() // Handled by sheetCard.
+                case .account: EmptyView()
                 case .playerCode: playerCodeSheet
                 case .shareProfile: shareProfileSheet
                 case .widgetEdit: WidgetEditSheet()
@@ -840,7 +592,7 @@ struct L01ShellBody: View {
             }
             .padding(CheinSpace.side)
         }
-        .cheinGround(.content)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private var qrSheet: some View {
@@ -1372,5 +1124,72 @@ private struct L01PostLauncher: View {
     private func toggle(_ open: Bool) {
         if open { activations += 1 }
         withAnimation(reduce ? nil : CheinMotion.glass) { expanded = open }
+    }
+}
+
+/// The shell's pop-ups on the CheinDesign kit. Each sheet presents the one stacked on it, so the session's covered
+/// sheets are the iOS card stack; asks (A) and menus (B) present from the top-most layer.
+private struct L01SheetStack: ViewModifier {
+    let depth: Int
+    let kind: (L01Sheet) -> CheinPresentationKind
+    let sheet: (L01Sheet) -> AnyView
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(L01Popups(active: layers.count == depth))
+            .sheet(item: layer) { item in
+                sheet(item)
+                    .cheinPresentation(kind(item))
+                    .modifier(L01SheetStack(depth: depth + 1, kind: kind, sheet: sheet))
+                    .environmentObject(session)
+                    .environment(\.cheinLang, lang)
+            }
+    }
+
+    private var layers: [L01Sheet] {
+        session.coveredSheets + (session.sheet.map { [$0] } ?? [])
+    }
+
+    private var layer: Binding<L01Sheet?> {
+        Binding(
+            get: { layers.indices.contains(depth) ? layers[depth] : nil },
+            set: { if $0 == nil { session.popSheets(to: depth) } }
+        )
+    }
+}
+
+private struct L01Popups: ViewModifier {
+    let active: Bool
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        let ask = session.ask
+        let menu = session.menu
+        content
+            .cheinAlert(
+                ask?.title.text(lang) ?? "",
+                message: ask?.message.text(lang),
+                isPresented: Binding(get: { active && ask != nil }, set: { if !$0, session.ask?.id == ask?.id { session.ask = nil } }),
+                actions: ask.map { ask in
+                    [CheinPopupAction(ask.confirm.text(lang), role: ask.destructive ? .destructive : .standard) {
+                        session.ask = nil
+                        ask.action()
+                    }]
+                } ?? []
+            )
+            .cheinActions(
+                menu?.title?.text(lang),
+                message: menu?.message?.text(lang),
+                isPresented: Binding(get: { active && menu != nil }, set: { if !$0, session.menu?.id == menu?.id { session.menu = nil } }),
+                actions: (menu?.items ?? []).map { item in
+                    CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
+                        session.menu = nil
+                        item.action()
+                    }
+                }
+            )
     }
 }
