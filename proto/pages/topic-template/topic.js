@@ -14,6 +14,7 @@
   const yuan = (n) => '¥' + (Math.round(Number(n) * 100) / 100).toFixed(2).replace(/\.00$/, '');
   const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const topScreen = () => { const s = document.querySelectorAll('#stack .screen'); return s[s.length - 1]; };
+  const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
 
   P.icons['tp-bookmark'] = '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6.5 3.5h11v17L12 16.5l-5.5 4z"/>';
   P.icons['tp-bookmark-on'] = '<path fill="currentColor" d="M6.5 3.5h11v17L12 16.5l-5.5 4z"/>';
@@ -65,8 +66,10 @@
       { key: 'l3', name: '老码头咖啡', role: '商家', kind: 'merchant', id: 'm2', avatar: C('topic-fe-coffee') },
     ],
     teams: { need: 3, rows: [
-      { id: 'tm1', title: '周六下午 · 年份侦探队', sub: '集合点 思南公馆南门', count: '3/4', missing: 1 },
-      { id: 'tm2', title: '周日夜行 · 钟声小组', sub: '集合点 大世界正门', count: '2/4', missing: 2 },
+      // 12-19 v4: sub = 开始时间 · 集合点 (mini-program topic-motion buildTeams: 'M/D HH:mm · addressName'); need = Σ missing
+      { id: 'tm1', title: '周六下午 · 年份侦探队', en: 'Sat afternoon · Year Detectives', sub: '12/13 14:00 · 思南公馆南门', subEn: '12/13 14:00 · Sinan Mansions south gate', count: '3/4', missing: 1 },
+      { id: 'tm2', title: '周日夜行 · 钟声小组', en: 'Sun night walk · Bell Chimes', sub: '12/14 19:00 · 大世界正门', subEn: '12/14 19:00 · Great World main gate', count: '2/4', missing: 2 },
+      { id: 'tm3', title: '周日夜行 · 老码头四人组', en: 'Sun night walk · Old Dock Four', sub: '12/14 19:30 · 大世界正门', subEn: '12/14 19:30 · Great World main gate', count: '4/4', missing: 0 },
     ] },
     reviews: [
       { id: 'r1', who: '阿柚', when: '12月7日', rating: 5, verified: true, dims: ['路线 5', '谜题 5', '商家 4'], tags: ['适合拍照', '节奏刚好'], text: '第一次知道门牌上能读出这么多故事，走到外滩那一章真的有点感动。', photos: [C('topic-old-movie'), C('topic-shanghai-slice')] },
@@ -167,7 +170,8 @@
     .topic-template-tpd-mcard .row2{display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:12px;color:var(--ink3)}
     .topic-template-tpd-mcard .go{height:28px;padding:0 12px;border-radius:12px;background:#fff;color:#000;font:600 12px var(--sys);border:0;cursor:pointer}
     .topic-template-tpd-row{display:flex;align-items:center;gap:10px;padding:14px;border-radius:16px;background:var(--elev);margin-top:12px;cursor:pointer;font-size:15px}
-    .topic-template-tpd-row span{flex:1}.topic-template-tpd-row .chev{opacity:.5}
+    .topic-template-tpd-row span{flex:1}.topic-template-tpd-row .chev{opacity:.5}.topic-template-tpd-row.tp-prep-err{color:#FF6961}.topic-template-tpd-row.tp-prep-ok>svg:first-child{color:#30D158}
+    .topic-template-tpd-teams .tr[role=button]{cursor:pointer}.topic-template-tpd-teams .tr .chev{opacity:.4;flex:0 0 auto}.topic-template-tpd-teams .ft{cursor:pointer}
     .topic-template-tpd-chaps{display:flex;flex-direction:column;gap:10px}
     .topic-template-tpd-chap{display:flex;gap:12px;padding:10px;border-radius:16px;background:var(--elev);cursor:pointer;transition:background .2s}
     .topic-template-tpd-chap img{width:96px;height:72px;border-radius:12px;object-fit:cover;flex:0 0 auto}
@@ -549,6 +553,26 @@
   /* ======================================================================
      topic-detail · /pages/topic/index/index
      ====================================================================== */
+  /* 开局前准备 row (12-19 v4 · mini-program topic/index _loadPrep / _buildPrep). Bought topics only; the row text carries the state:
+     loading 正在加载… · error 开局前准备加载失败 · 轻点重试 · closed 开局前准备 · 夜间 20:00–06:00 开放 · left 还有 n 项未勾选 · done 已全部勾选.
+     Signed-out: the mini-program draws no row (setup needs login); the prototype shows a login row so the state can be reviewed. */
+  const PREP_STATES = ['prep-done', 'prep-night', 'prep-loading', 'prep-error', 'prep-refused'];
+  function prepInfo() {
+    const m = S.prepMode;
+    if (m === 'prep-loading') return { icon: 'clock', text: L('正在加载…', 'Loading…'), on: { toast: L('正在加载…', 'Loading…') }, busy: true };
+    if (m === 'prep-error') return { icon: 'warn', text: L('开局前准备加载失败 · 轻点重试', 'Couldn’t load pre-round prep · tap to retry'), on: { busy: '', 'busy-then': { state: 'applied' } }, err: true };
+    if (m === 'prep-night') return { icon: 'clock', text: L('开局前准备 · 夜间 20:00–06:00 开放', 'Pre-round prep · opens at night 20:00–06:00'), on: { sheet: 'prep' } };
+    const left = S.prep.filter((x) => !x).length;
+    return left ? { icon: 'info', text: L(`开局前准备 · 还有 ${left} 项未勾选`, `Pre-round prep · ${left} item${left > 1 ? 's' : ''} not ticked`), on: { sheet: 'prep' } }
+      : { icon: 'check', text: L('开局前准备 · 已全部勾选', 'Pre-round prep · all ticked'), on: { sheet: 'prep' }, ok: true };
+  }
+  function prepRow(state) {
+    if (state === 'signed-out') return `<div class="topic-template-tpd-row" role="button"${at({ push: 'login' })}>${I('clock', 20)}<span>${L('开局前准备 · 登录并购买后可查看', 'Pre-round prep · sign in and buy to see it')}</span>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
+    if (state !== 'applied') return '';
+    const p = prepInfo();
+    return `<div class="topic-template-tpd-row${p.err ? ' tp-prep-err' : ''}${p.ok ? ' tp-prep-ok' : ''}" role="button" aria-label="${esc(p.text)}" data-tp-preprow${at(p.on)}>${p.busy ? '<span class="spinner" style="width:20px;height:20px"></span>' : I(p.icon, 20)}<span data-tp-preptx>${esc(p.text)}</span>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
+  }
+
   function tdDetailPane(state, T) {
     const applied = state === 'applied';
     const soldOut = state === 'sold-out';
@@ -556,11 +580,15 @@
     const blocked = soldOut || ended;
     const chapters = D.chapters.map((c, i) => `<div class="topic-template-tpd-chap" data-ttact="tp-chap" role="button" aria-expanded="false"><img src="${TD.chapterImgs[i]}" alt=""><div style="flex:1;min-width:0"><b>${esc(c.title)}</b><div class="m">${c.nodes.length} 个节点 · ${c.nodes.length} 个玩法 · 约 ${c.nodes.reduce((a, n) => a + n.mins, 0)} 分钟</div><div class="x"><div>${esc(c.story)}</div></div></div></div>`).join('');
     const merchants = `<div class="topic-template-tpd-h">参与商家 · ${TD.merchants.length} 家</div><div class="topic-template-tpd-mc">${TD.merchants.map((m) => `<div class="topic-template-tpd-mcard" style="background-image:url(${m.img})"${at({ push: 'topic-merchant-info', params: { id: T.id, merchant: m.id } })}>${m.gift ? `<span class="gift">到店礼 · ${esc(m.gift)}</span>` : ''}<div class="in"><b>${esc(m.name)}</b><span class="perk">${esc(m.perk)}</span><span class="d">${esc(m.desc)}</span><div class="row2"><span>${esc(m.place)}</span><button class="go"${at({ push: 'topic-merchant-info', params: { id: T.id, merchant: m.id } })}>${applied ? '去核销' : '去看看'}</button></div></div></div>`).join('')}</div>`;
-    const prep = applied ? `<div class="topic-template-tpd-row" data-sheet="prep">${I('clock', 20)}<span>开局前准备 · 还有 ${S.prep.filter((x) => !x).length} 项未勾选</span>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>` : '';
+    const prep = prepRow(state);
     const sessions = `<div class="topic-template-tpd-h" style="margin-top:28px">场次</div><div class="topic-template-tpd-snote" style="margin:-6px 0 10px">本期可售 ${blocked ? 0 : 40} 张</div>${TD.sessions.map((s) => { const left = blocked ? 0 : s.remaining; return `<div class="topic-template-tpd-sess"${at(blocked ? { toast: ended ? '主题已截止' : '该场次已售罄' } : applied ? { push: 'ticket-wallet' } : state === 'signed-out' ? { push: 'login' } : { sheet: 'session' })}><div class="mn"><b>${esc(s.name)}</b><div class="t">${esc(s.time)}</div><div class="mt">集合点 · ${esc(s.meet)}</div><div class="mt">退改 · ${esc(s.refund)}</div></div><div class="sd"><div class="pr">${yuan(s.price)}</div><div class="lf${left ? '' : ' no'}">${left ? '余 ' + left + ' 席' : (ended ? '已截止' : '已售罄')}</div></div></div>`; }).join('')}<div class="topic-template-tpd-note">场次内自由顺序，不带队</div>`;
     const lineup = `<div class="topic-template-tpd-h">参与品牌</div><div class="topic-template-tpd-lineup">${TD.lineup.map((l) => `<div class="topic-template-tpd-lu" role="button" aria-label="查看${l.role}：${esc(l.name)}"${at(l.kind === 'club' ? { push: 'club-detail', params: { id: l.id } } : { push: 'topic-merchant-info', params: { id: T.id, merchant: l.id } })}><img src="${l.avatar}" alt=""><b>${esc(l.name)}</b><span>${l.role}</span></div>`).join('')}</div>`;
     const faces = ['assets/avatar.jpg', C('game-gather'), C('game-team-energy')];
-    const teams = `<div class="topic-template-tpd-h">组队</div><div class="topic-template-tpd-teams" role="button" aria-label="组队"${at(applied ? { push: 'my-teams' } : { toast: '购买后可在地图上组队' })}><div class="hd"><span>已组 ${TD.teams.rows.length} 支队伍</span><i>还差 ${TD.teams.need} 人</i></div>${TD.teams.rows.map((r) => `<div class="tr"><div class="fc">${faces.slice(0, 4 - r.missing).map((f) => `<img src="${f}" alt="">`).join('')}</div><div class="tx"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div><div class="cn">${r.count}<small>还差 ${r.missing} 人</small></div></div>`).join('')}${applied ? `<div class="ft">查看本场全部队伍 ${I('chev', 12)}</div>` : ''}</div>`;
+    // 12-19 v4 (owner's 10-27 prototype + mini-program topic-teams): 已组 N 支队伍 / 还差 N 人; per team 开始时间 · 集合点, n/m, 还差 n 人 (hidden when full).
+    // Bought: each team row → 队伍详情, footer 「查看本场全部队伍 ›」 → 我的队伍 · 本场招募. Not bought: whole card → toast (mini-program: 购买后才能在地图上组队).
+    const teamRow = (r) => `<div class="tr"${applied ? ` role="button" aria-label="${esc(L(r.title, r.en))} ${r.count}"${at({ push: 'team-detail', params: { id: r.id } })}` : ''}><div class="fc">${faces.slice(0, Math.min(3, 4 - r.missing)).map((f) => `<img src="${f}" alt="">`).join('')}</div><div class="tx"><b>${esc(L(r.title, r.en))}</b><span>${esc(L(r.sub, r.subEn))}</span></div><div class="cn">${r.count}${r.missing > 0 ? `<small>${L(`还差 ${r.missing} 人`, `${r.missing} more needed`)}</small>` : ''}</div>${applied ? I('chev', 12).replace('<svg', '<svg class="chev"') : ''}</div>`;
+    const need = TD.teams.rows.reduce((a, r) => a + r.missing, 0);
+    const teams = `<div class="topic-template-tpd-h">组队</div><div class="topic-template-tpd-teams"${applied ? '' : ` role="button" aria-label="组队"${at({ toast: L('购买后可在地图上组队', 'Buy a ticket to team up on the map') })}`}><div class="hd"><span>${L(`已组 ${TD.teams.rows.length} 支队伍`, `${TD.teams.rows.length} teams formed`)}</span>${need > 0 ? `<i>${L(`还差 ${need} 人`, `${need} more needed`)}</i>` : ''}</div>${TD.teams.rows.map(teamRow).join('')}${applied ? `<div class="ft" role="button"${at({ push: 'my-teams', params: { tab: 'recruit', scope: T.title + ' · 12月13日 14:00 场' }, pstate: 'open' })}>查看本场全部队伍 ${I('chev', 12)}</div>` : ''}</div>`;
     const reviewItem = (r) => `<div class="topic-template-tpd-rvi topic-template-insert"><div class="hd"><div><div class="n">${esc(r.who)}${r.verified ? '<span class="vf">已实走通关</span>' : ''}</div><div class="tm">${r.when}</div></div><div class="r">${stars(r.rating)}<button class="rep"${at({ asheet: { title: '举报评价', items: [{ t: '垃圾广告', toast: '已提交举报' }, { t: '不实内容', toast: '已提交举报' }, { t: '辱骂攻击', toast: '已提交举报' }, { t: '其他原因', push: 'report' }] } })}>举报</button></div></div>${r.dims.length || r.tags.length ? `<div class="dims">${r.dims.map((d) => `<span>${esc(d)}</span>`).join('')}${r.tags.map((d) => `<span class="tg">${esc(d)}</span>`).join('')}</div>` : ''}${r.spoiler ? `<div class="topic-template-tpd-spoil" data-ttact="tp-spoiler" role="button" aria-label="含剧透评价，点此展开查看"><div class="bl">${esc(r.text)}</div><div class="vl">含剧透 · 点击展开</div></div>` : `<div class="bd">${esc(r.text)}</div>`}${r.photos.length ? `<div class="topic-template-tpd-ph">${r.photos.map((p) => `<img src="${p}" alt="评价图片" role="button"${at({ sheet: 'photo' })} data-ttact="tp-photo" data-src="${p}">`).join('')}</div>` : ''}</div>`;
     const reviews = `<div class="topic-template-tpd-h">评价</div><div class="topic-template-tpd-rv"><div class="top"><div class="big">${T.rating.toFixed(1)}</div><div><div class="stars">${stars(5, 13)}</div><div class="cnt">基于${TD.reviews.length + TD.moreReviews.length + 17}条评论</div></div><button class="w"${at(state === 'signed-out' ? { push: 'login' } : { sheet: 'vote' })}>写评价</button></div><div class="topic-template-tpd-bars">${TD.bars.map((b) => `<div><span>${b.star}★</span><i><u style="width:${b.percent}%"></u></i><span>${b.count}</span></div>`).join('')}</div><div style="margin-top:6px" data-tp-reviews>${TD.reviews.map(reviewItem).join('').replace(/ topic-template-insert/g, '')}</div><button class="topic-template-tpd-more" data-ttact="tp-more-reviews">查看全部 ${TD.reviews.length + TD.moreReviews.length + 17} 条评价</button></div>`;
     TD._reviewItem = reviewItem;
@@ -606,7 +634,7 @@
 
   P.page({
     id: 'topic-detail', title: '主题详情', area: '主题', route: '/pages/topic/index/index',
-    states: ['normal', 'route', 'loading', 'error', 'missing-param', 'signed-out', 'sold-out', 'ended', 'applied', 'offline'],
+    states: ['normal', 'route', 'loading', 'error', 'missing-param', 'signed-out', 'sold-out', 'ended', 'applied', 'offline', 'prep-done', 'prep-night', 'prep-loading', 'prep-error', 'prep-refused'],
     refs: { normal: 'C23-topic-index-detail', route: 'C24-topic-index-route', 'missing-param': 'C25-topic-index-missing' },
     nav: ({ state, params }) => {
       if (state === 'error' || state === 'missing-param') return { title: '' };
@@ -626,6 +654,10 @@
       'login-hint': () => `<h4>登录后解锁</h4><div class="topic-template-tpd-sh"><p class="topic-template-tpd-snote" style="text-align:center;margin:0 0 16px">登录城瘾，购买后即可查看全部章节</p><button class="btn primary" data-push="login">登录</button></div>`,
     },
     render: ({ state, params }) => {
+      // 12-19 v4: prep-* states = 已购 (applied) with the 开局前准备 row / sheet in that state; ticks reset when the state changes
+      if (state !== S.prepSt) { S.prepSt = state; S.prep = state === 'prep-done' || state === 'prep-refused' ? [true, true, true] : state === 'applied' ? [true, false, false] : [false, false, false]; S.prepRefused = false; }
+      S.prepMode = PREP_STATES.includes(state) ? state : (state === 'applied' ? 'prep-left' : null);
+      if (PREP_STATES.includes(state)) state = 'applied';
       if (state === 'loading') return `<div class="topic-template-tpd-skel">${ui.skeleton('detail')}</div>`;
       if (state === 'error') return ui.error({ title: '主题详情加载失败', detail: '主题详情暂时无法加载，请稍后重试。', label: '重新加载' });
       if (state === 'missing-param') return `<div class="topic-template-tpd-missing"><span class="ic">${I('info', 30)}</span><b>链接已失效</b><button class="btn primary small" style="height:44px;padding:0 22px" data-back>返回</button></div>`;
@@ -782,11 +814,16 @@
 
   const PREP = ['已阅读安全须知，注意交通与人身安全', '手机电量充足，已开启定位', '已和同行伙伴确认集合点'];
   function prepSheet() {
-    const ready = S.prep.every(Boolean);
+    // 12-19 v4: mini-program prep sheet — 可玩时段 row (夜间 20:00–06:00 · 当前未开放 when closed), ticks, 开始游玩 (disabled until ready),
+    // 安全预检 refusal note 按平台规则，现在不能开始这个主题。 (未成年夜间等规则只在服务端判)
+    const closed = S.prepMode === 'prep-night';
+    const ready = !closed && S.prep.every(Boolean);
+    const win = closed ? L('夜间 20:00–06:00 · 当前未开放', 'Night 20:00–06:00 · not open now') : L('白天 06:00–20:00', 'Daytime 06:00–20:00');
     return `<h4>开局前准备</h4><div class="topic-template-tpd-sh topic-template-tpd-prepsh">
-      <div class="topic-template-tpd-kvrow" style="border-top:0"><span>可玩时段</span><span class="muted">白天 06:00–20:00</span></div>
+      <div class="topic-template-tpd-kvrow" style="border-top:0"><span>可玩时段</span><span class="muted"${closed ? ' style="color:#FF6961"' : ''}>${win}</span></div>
       ${PREP.map((t, i) => `<div class="topic-template-tpd-prep${S.prep[i] ? ' on' : ''}" role="checkbox" aria-checked="${S.prep[i]}" data-ttact="prep-tick" data-i="${i}"><i>${I('check', 12)}</i><span>${t}</span></div>`).join('')}
-      <div style="height:12px"></div><button class="btn primary" data-ttact="prep-start"${ready ? '' : ' disabled'}>开始游玩</button></div>`;
+      <div style="height:12px"></div><button class="btn primary" data-ttact="prep-start"${ready && !S.prepRefused ? '' : ' disabled'}>开始游玩</button>
+      <p class="topic-template-tpd-snote" data-tp-prepnote style="text-align:center;margin:10px 0 0${S.prepRefused ? '' : ';display:none'}">${L('按平台规则，现在不能开始这个主题。', 'Platform rules don’t allow starting this topic right now.')}</p></div>`;
   }
 
   /* Captured topic-tickets__ok.jpg / __open.jpg. The route is absent from app.json; the shots are the ground truth.
@@ -1167,8 +1204,24 @@
       case 'vote-add': { S.vote.photos.push(el.dataset.src); S.vote.justAdded = S.vote.photos.length - 1; sheet.querySelector('[data-tp="pics"]').innerHTML = votePics(); break; }
       case 'vote-del': { const tile = el.parentElement; tile.classList.add('topic-template-out'); S.vote.photos.splice(+el.dataset.i, 1); S.vote.justAdded = -1; setTimeout(() => { const p = sheet.querySelector('[data-tp="pics"]'); if (p) p.innerHTML = votePics(); }, reduced() ? 0 : 220); break; }
       case 'vote-submit': { el.classList.add('busy'); setTimeout(() => { S.vote = { star: -1, text: '', photos: [] }; P.closeOverlays(); P.toast('评价成功'); }, 900); break; }
-      case 'prep-tick': { const i = +el.dataset.i; S.prep[i] = !S.prep[i]; el.classList.toggle('on', S.prep[i]); el.setAttribute('aria-checked', String(S.prep[i])); const b = sheet.querySelector('[data-ttact="prep-start"]'); b.toggleAttribute('disabled', !S.prep.every(Boolean)); break; }
-      case 'prep-start': { closeThen(() => P.nav.push('play-session', { topic: topicOf(currentParams()).id })); break; }
+      case 'prep-tick': {
+        const i = +el.dataset.i; S.prep[i] = !S.prep[i]; el.classList.toggle('on', S.prep[i]); el.setAttribute('aria-checked', String(S.prep[i]));
+        const b = sheet.querySelector('[data-ttact="prep-start"]'); b.toggleAttribute('disabled', S.prepMode === 'prep-night' || S.prepRefused || !S.prep.every(Boolean));
+        // keep the page row in step (还有 n 项未勾选 ↔ 已全部勾选)
+        const sc = topScreen(); const row = sc && sc.querySelector('[data-tp-preprow]');
+        if (row && S.prepMode !== 'prep-night') { const p = prepInfo(); row.querySelector('[data-tp-preptx]').textContent = p.text; row.setAttribute('aria-label', p.text); row.classList.toggle('tp-prep-ok', !!p.ok); const ic = row.querySelector('svg'); if (ic) ic.outerHTML = I(p.icon, 20); }
+        break;
+      }
+      case 'prep-start': {
+        // 安全预检 (POST /api/orient/safety/check): refused → neutral note, stay on the sheet
+        el.classList.add('busy'); el.setAttribute('disabled', '');
+        setTimeout(() => {
+          el.classList.remove('busy');
+          if (S.prepSt === 'prep-refused') { S.prepRefused = true; const n = sheet.querySelector('[data-tp-prepnote]'); if (n) n.style.display = ''; return; }
+          el.removeAttribute('disabled'); closeThen(() => P.nav.push('play-session', { topic: topicOf(currentParams()).id }));
+        }, 700);
+        break;
+      }
       /* pricing */
       case 'pr-mode': break;
       case 'pr-recalc': { prUpdate(screen); P.toast('已按新成本重算最低价'); break; }
