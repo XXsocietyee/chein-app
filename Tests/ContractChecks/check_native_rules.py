@@ -100,8 +100,8 @@ RE = {
     "font_fixed": re.compile(r"(?:\.system\(\s*size\s*:|Font\.system\(\s*size\s*:|UIFont\.systemFont\(\s*ofSize\s*:|UIFont\(name:[^)]*size\s*:)"),
     "font_custom": re.compile(r"\.custom\(\s*[^,()]+,\s*(?:fixedSize\s*:|size\s*:)"),
     "relative_to": re.compile(r"relativeTo\s*:"),
-    "nav_hidden": re.compile(r"\.navigationBarHidden\(\s*true\s*\)|\.toolbar\(\s*\.hidden\s*,\s*for:\s*\.navigationBar|\.toolbarVisibility\(\s*\.hidden\s*,\s*for:\s*\.navigationBar"),
-    "back_hidden": re.compile(r"\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)"),
+    "nav_hidden": re.compile(r"\.navigationBarHidden\(\s*true\s*\)|\.toolbar\(\s*\.hidden\s*,\s*for:\s*\.navigationBar|\.toolbarVisibility\(\s*\.hidden\s*,\s*for:\s*\.navigationBar|\.cheinHidesSystemBar\b"),
+    "back_hidden": re.compile(r"\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|\.cheinHidesSystemBack\b"),
     "xmark": re.compile(r"\"xmark(?:\.circle(?:\.fill)?)?\""),
     "back_sym": re.compile(r"\"(?:chevron\.left|chevron\.backward|arrow\.left|arrow\.backward|chevron\.left\.circle(?:\.fill)?|chevron\.backward\.circle(?:\.fill)?)\""),
     "button_call": re.compile(r"\b\w*Button\w*\s*\(|\bButton\s*\{|\.onTapGesture"),
@@ -263,7 +263,7 @@ def scan_file(fs, is_token_file, results, exemptions):
             hit("fixed_font_size", i)
         if RE["nav_hidden"].search(code):
             hit("hidden_nav_bar", i)
-        if RE["back_hidden"].search(code) and "false" not in code.split("navigationBarBackButtonHidden", 1)[1][:12]:
+        if RE["back_hidden"].search(code) and ("navigationBarBackButtonHidden" not in code or "false" not in code.split("navigationBarBackButtonHidden", 1)[1][:12]):
             hit("back_button_hidden", i)
         if RE["xmark"].search(code):
             in_button = RE["button_call"].search(code) or fs.in_ctx(i, BUTTON_CTX) or RE["button_call"].search("\n".join(fs.code[max(0, i - 3):i]))
