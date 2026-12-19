@@ -125,7 +125,7 @@ struct L17PageFrame: View {
         L17Host(session: $session) {
             L17TopicsPage(pageID: pageID, params: params, session: $session)
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .cheinHidesSystemBar()
         .onChange(of: session.destination) { _, next in
             guard let next else { return }
             let params = session.destinationParams

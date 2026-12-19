@@ -150,9 +150,7 @@ struct OfficeHost<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !pushed.isEmpty) }
-        #if os(iOS)
-        .navigationBarBackButtonHidden(true)
-        #endif
+        .cheinHidesSystemBack()
         .overlay(alignment: .bottom) {
             if let notice {
                 OfficeText(copy: notice, style: .footnote, weight: .semibold)
