@@ -275,6 +275,8 @@ final class L19Session: ObservableObject {
     @Published var liveStop: L19LiveStopRef?
     /// The station whose command is in flight; one command at a time.
     @Published var liveBusy: Int?
+    /// What the last command of the open station came to, shown in its sheet (the page's banner sits under the sheet).
+    @Published var liveNotice: L19LiveNotice?
     /// A live provider is registered (the signed-in app).
     var liveRegistered: Bool { CheinData.resolve(L19GamesData.self) != nil }
     /// A creator's 本地试玩 of a theme: no real play behind it, nothing reaches the server.
@@ -818,6 +820,7 @@ final class L19Session: ObservableObject {
     }
 
     func openLiveStop(_ id: Int) {
+        liveNotice = nil
         liveStop = L19LiveStopRef(id: id)
         pulse()
     }
@@ -844,6 +847,11 @@ final class L19Session: ObservableObject {
         await liveCommand(stationID) { data, scope in await data.l19Scan(scope: scope, stationID: stationID, code: text) }
     }
 
+    func liveStationPage(_ id: Int) -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19StationPage(scope: scope, stationID: id)
+    }
+
     func liveScanner(onCode: @escaping (String) -> Void) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19Scanner(onCode: onCode)
     }
@@ -859,16 +867,22 @@ final class L19Session: ObservableObject {
             accept(read)
             let done = read.stations.first { $0.id == stationID }?.done == true
             if done, liveStop?.id == stationID { liveStop = nil }
+            liveNotice = done ? nil : L19LiveNotice(text: L19LiveCopy.confirmedArrived, failed: false)
             report(done ? L19LiveCopy.confirmedDone : L19LiveCopy.confirmedArrived, haptic: .success)
         case .rejected(let refusal, let read):
             if let read { accept(read) }
-            report(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected), haptic: .warning)
+            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected))
         case .pending(let read):
             if let read { accept(read) }
-            report(L19LiveCopy.pending, haptic: .warning)
+            notify(L19LiveCopy.pending)
         case .unavailable(let refusal):
-            report(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable), haptic: .warning)
+            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable))
         }
+    }
+
+    private func notify(_ copy: CheinCopy) {
+        liveNotice = L19LiveNotice(text: copy, failed: true)
+        report(copy, haptic: .warning)
     }
 
     /// Sign-up target for the live 未报名 mask: the real activity when the read named one.
@@ -1054,4 +1068,9 @@ enum L19Format {
         if lang == .en { return "\(count) \(L19Copy.playingLine.en)" }
         return "\(count) \(L19Copy.playingLine.zh)"
     }
+}
+
+struct L19LiveNotice: Equatable {
+    let text: CheinCopy
+    let failed: Bool
 }
