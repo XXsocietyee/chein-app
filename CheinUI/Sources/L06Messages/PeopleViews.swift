@@ -902,7 +902,7 @@ struct BlockedUsersView: View {
                         L06PeopleEmpty(
                             icon: "lock",
                             title: CheinCopy(zh: "黑名单是空的", en: "Blocked list is empty"),
-                            detail: CheinCopy(zh: "在用户主页或消息的长按菜单里可以拉黑", en: "Block people from the long-press menu on a profile or message")
+                            detail: CheinCopy(zh: "在用户主页或聊天右上角的 ⋯ 里可以拉黑", en: "Block people from their profile or the ⋯ menu at the top right of a chat")
                         )
                         .transition(.opacity)
                     } else {

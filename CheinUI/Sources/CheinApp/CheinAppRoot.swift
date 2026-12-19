@@ -224,7 +224,7 @@ private struct CheinSessionDestination: View {
             } else if CheinRoute.hasExit {
                 CheinBackButton { CheinRoute.exitRoute() }
             }
-            content
+            content.environment(\.cheinLocalBack, nil)
         }
     }
 }

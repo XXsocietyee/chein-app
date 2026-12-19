@@ -179,6 +179,10 @@ private struct L06RouteStack: View {
         }
     }
 
+    private func chatBack() {
+        session.friendProfileBack(local: localBack)?()
+    }
+
     // Render the prototype's missing state directly. FriendProfileView initializes a demo user before onAppear.
     private func missingProfile(_ title: CheinCopy) -> some View {
         let back = session.friendProfileBack(local: localBack)
@@ -231,7 +235,8 @@ private struct L06RouteStack: View {
             if let raw = route.params["conversation"], let conversationID = Int(raw), conversationID > 0,
                let data = L06Live.data {
                 if let chat = data.chatDestination(conversationID: conversationID) {
-                    chat
+                    // This stack has no navigation bar: the hosted chat draws its own back + safety controls.
+                    chat.environment(\.cheinLocalBack, { chatBack() })
                 } else {
                     unavailable(CheinCopy(zh: "消息", en: "Messages"), pageID: route.pageID)
                 }
