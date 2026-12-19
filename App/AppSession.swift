@@ -463,14 +463,11 @@ final class AppSession: ObservableObject {
         return NativeFriendRemovalFlow(item: item, service: service, journal: journal, ownerKey: ownerKey)
     }
 
-    /// `observeResponse` sees each raw `(body, status)` the blacklist transport returns, so a caller can tell an absent
-    /// route (404) from an ordinary read failure; the flow itself folds both into `.failed`.
-    func makeNativeBlacklistFlow(observeResponse: ((Data, Int) -> Void)? = nil) -> NativeBlacklistFlow {
+    func makeNativeBlacklistFlow(observeResponse: ((Data, Int) -> Void)? = nil) -> NativeBlacklistFlow { // sees raw (body, status)
         let context = currentRuntimeDependencyContext
         let viewerRevision = compositionViewerRevision
         let ownerKey = context.flatMap { value in
-            try? JSONSerialization.data(withJSONObject: [value.baseURL.absoluteString,
-                value.session.namespace, String(value.session.accountID)])
+            try? JSONSerialization.data(withJSONObject: [value.baseURL.absoluteString, value.session.namespace, String(value.session.accountID)])
         }.map { "blacklist:" + $0.base64EncodedString() } ?? "blacklist:unconfigured"
         let journal = OperationDefaultsJournal(defaults: composition.storage.defaults)
         guard let context, let approval = composition.nativeBlacklistApproval(context) else {
@@ -487,8 +484,7 @@ final class AppSession: ObservableObject {
                 let response = try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
                     stillApproved: { self.compositionViewerRevision == viewerRevision &&
                         self.currentRuntimeDependencyContext == context && self.composition.nativeBlacklistApproval(context) == approval })
-                observeResponse?(response.0, response.1)
-                return response
+                observeResponse?(response.0, response.1); return response
             }, current: { [weak self] in
                 guard let self, self.compositionViewerRevision == viewerRevision else { return nil }
                 return self.currentRuntimeDependencyContext
