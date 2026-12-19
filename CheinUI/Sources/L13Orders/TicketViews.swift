@@ -497,19 +497,6 @@ struct L13TicketWalletView: View {
         .ignoresSafeArea(.container, edges: typeSize.isAccessibilitySize ? [] : [.top, .bottom])
         .modifier(L13Chrome(title: L13Copy.tickets, showsHeading: false, clear: true, trailing: nil))
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { covers.append(L13Cover(body: .walletMenu)) } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L13PressStyle())
-                .foregroundStyle(CheinColor.textPrimary)
-                .accessibilityLabel(Text(L13Copy.more.text(lang)))
-            }
-        }
         .overlay { L13CoverHost(stack: $covers) }
         .onChange(of: current.locked, initial: true) { _, locked in
             if locked { flipped = false; qr = "idle" }

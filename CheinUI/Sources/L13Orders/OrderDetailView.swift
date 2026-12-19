@@ -228,7 +228,7 @@ struct L13OrderDetailView: View {
         .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
         .background {
             ZStack {
-                L13Cover(path: L13Pictures.order(order.id), url: order.coverURL)
+                L13CoverPicture(path: L13Pictures.order(order.id), url: order.coverURL)
                     .background(CheinColor.surface)
                 // `.ticketing-b-hero::after` scrim: .35 → .1 (35%) → .85 (88%) → ground.
                 LinearGradient(

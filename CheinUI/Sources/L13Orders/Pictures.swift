@@ -41,7 +41,7 @@ enum L13Pictures {
 }
 
 /// A live order's cover over the plain surface, or the prototype picture for a sample order.
-struct L13Cover: View {
+struct L13CoverPicture: View {
     let path: String
     let url: String?
 
@@ -91,7 +91,7 @@ struct L13Thumb: View {
     var url: String? = nil
 
     var body: some View {
-        L13Cover(path: path, url: url)
+        L13CoverPicture(path: path, url: url)
             .frame(width: width, height: height)
             .background(CheinColor.surface)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
