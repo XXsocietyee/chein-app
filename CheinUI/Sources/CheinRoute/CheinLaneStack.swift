@@ -1,5 +1,9 @@
 import CheinDesign
 import SwiftUI
+#if DEBUG && os(iOS)
+import os
+import UIKit
+#endif
 
 /// The one `NavigationStack` of a presentation (tab root, sheet, cover). SwiftUI traps
 /// (`AnyNavigationPath.Error.comparisonTypeMismatch` in `NavigationColumnState.boundPathChange`) when a
@@ -150,6 +154,9 @@ private struct CheinOwnedStack<Content: View>: View {
     var body: some View {
         NavigationStack(path: $host.path) {
             content(host)
+                #if DEBUG && os(iOS)
+                .background(CheinNestedStackProbe())
+                #endif
         }
         .environment(\.cheinStackHost, host)
     }
@@ -208,3 +215,24 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
         pushed = path
     }
 }
+
+#if DEBUG && os(iOS)
+/// Debug backstop: an owned stack's root must be the first page of its navigation controller.
+private struct CheinNestedStackProbe: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Probe { Probe() }
+    func updateUIViewController(_ controller: Probe, context: Context) {}
+
+    final class Probe: UIViewController {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            var page: UIViewController? = self
+            while let current = page, !(current.parent is UINavigationController) { page = current.parent }
+            guard let page, let navigation = page.parent as? UINavigationController,
+                  navigation.viewControllers.first !== page else { return }
+            Logger(subsystem: "CheinUI", category: "navigation").fault(
+                "A NavigationStack is nested inside another stack; host it with CheinLaneStack / CheinNavigationRoot and reset presentations with cheinOwnsNavigation()."
+            )
+        }
+    }
+}
+#endif
