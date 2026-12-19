@@ -4,8 +4,157 @@ Owner ask (12-18): "Incorporate all the new features and pages into the existing
 can make the necessary updates." Brief: `handoff/cloud-1218/PROTO-INTEGRATE.md` (branch `cloud/1218-briefs`).
 HTML prototype only; only `proto/` and `handoff/` changed.
 
-**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. It has every new page, its
+**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 2:** `#/whats-new-1218?state=owner-1219b` and § “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
+
+## 12-19 · owner review round 2 (what changed)
+
+Brief: scheduled task `cloud-1219 proto-review-2`. Branch `proto/integrated-1218`; only `proto/` and `handoff/` changed;
+pushed after every commit. Index of the changes: **`proto/index.html#/whats-new-1218?state=owner-1219b`** (section
+「12-19 负责人反馈 · 第二轮 · 已改」, one row per change with review links). Mini-program read on `XXsocietyee/chengyin`
+master (`8026a0c9`), folder `chengyinhub-xcx`, read-only.
+
+### R2-1. Recap video and every 9:16 / story export removed
+
+- Deleted `sc-clip` (`pages/scan-collectible/clip.js`: 9:16 回顾片 + 3:4 卡片) and its share sheet `sc-share`
+  (`scan-collectible/00-shared.js`). The three entries 「做一段回顾片」 are gone: `sc-find` collected / hidden (only
+  「看看我的收藏」 is left), `sc-find` already (「看看收藏」), `sc-item` dock (removed; bottom padding reduced).
+- `bp-share` (stamps, crew diary): the 9:16 · 快拍 / 3:4 · 帖子 picker is removed — one plain 3:4 image. Buttons
+  「分享 3:4 卡片」 → 「分享图片」 (`stamp-set` detail / found hidden stamp).
+- `game-recap` last page: the 9:16 / 3:4 export card, ratio picker, 保存图片 and 分享 are removed; the page ends with
+  「回到本局结果」 (back to `play-recap`, which keeps its pre-12-18 share poster) and 「再看一遍」.
+- `bc-share` (club event share): the 9:16 竖版 card and the 3:4 / 9:16 segmented control are removed — one 3:4 image.
+- **Interpretation, please confirm:** the owner said "keep a plain share image only where it already existed before
+  12-18". The stamp, diary and club-event pages are themselves 12-18 pages whose share sheet existed from their first
+  version; I kept them as a **plain 3:4 image** (no video, no story ratio) rather than deleting share from those pages.
+  If you want no share at all on 12-18 pages, it is a two-line change (remove the share buttons in `passport.js`,
+  `recaps.js` crew-diary nav, `zz-bets-clubs` `X.share` callers).
+
+### R2-2. 常客 / Local Legend removed
+
+`station-legend` (`pages/zz-bets-clubs/legend.js`) deleted with its poi-detail row (it was injected by that file, so
+`poi-detail` is back to its own layout), registry lines (`00-review-status.js`, `01-review-1218.js`), whats-new rows (EN
+line) and the two open questions (merchant perk; poi-detail hook string). `REFERENCES.md` rows removed.
+
+### R2-3. 活动导演台 · 商家 → D tall sheet + 邀请商家 (direct invitation)
+
+`pages/clubs-b/club-director.js`. Mini-program read first: `pages/topic/components/project-host/index.wxml` (招商 drawer,
+附近商家 layer, 邀约承接 layer), `pages/club/topic-detail/{index.wxml,director.js}`, `pages/coop/{list,invite-detail}`
+and `pages/coop/shared/utils/merchant-official-channel.js` (status words). Words used are theirs.
+- 商家 is now **type D** (`{ tall: true, title: '商家', sub: topic }`: large title, round ×, parent scales back, docked pill).
+  Content, top to bottom: 已招站点 2/4 · 待处理申请 · 还没人接 (the drawer's three cells); **站点** — every stop with
+  已承接 (merchant + contact) / 已邀请 (待对方确认) / an 「邀请商家」 pill; **收到的申请** with 确认; **定向邀请** —
+  the invitation log with its state: **已邀请** (sent time, "8月30日招商截止前没回复就过期", 撤回 → type-A alert
+  「撤回协作邀约？」), **已接受**, **已拒绝** ("对方已拒绝，可再邀其他商家。" + 再邀别人 while the stop is open),
+  **已过期** (再邀一次), **已撤回**; contact rule note; dock 「邀请商家」 with the 招商截止 note.
+- 「邀请商家」 opens the kit's **second card** (D, stacked): ① 选商家 — 附近商家 (or 为「站」找商家 when started from a
+  stop row), 招商码 / 发给好友, search (live filter, empty state 附近暂时没有可以邀约的商家), partner / already-invited
+  merchants disabled; ② 选站点 — only stops nobody takes and with no pending invitation; ③ **邀约承接** — merchant +
+  stop, 这一站的合作方式 (tier + terms, read-only: "商家只能接受或拒绝，不能换档"), 有效期 = 招商截止; dock
+  「发出邀约」 → 正在发出… → the card closes, the new row shows 已邀请 at the top and the stop turns 已邀请.
+  Started from a stop row the stop is preset (pick merchant → send).
+- Review states: `club-director?state=merchants` (sheet open), `merchant-invite` (second card, step 1),
+  `merchant-confirm` (step 3).
+- Difference from the mini-program: there the flow starts from the stop (站点 row → 招商 → 附近商家 → 邀约承接); the owner
+  asked for pick merchant → stop → send, so the dock button starts with the merchant and the stop rows keep the
+  mini-program order. The mini-program has no single "invitation log" on this drawer (statuses live in `pages/coop/list`);
+  the 定向邀请 list brings them into the sheet.
+
+### R2-4. Players can broadcast
+
+New `pages/gameplay/zz-team-broadcast.js`; row added on top of the old in-play tools sheet (`play-session.js`).
+- **Mini-program:** only the **leader** can broadcast — `pages/play/index.js` `leadBroadcast()` (cyModal 「队长广播」,
+  placeholder 「对全队说一句…」), server `ApiClubLeadController /broadcast` ("只有队长可以广播", 200 characters, content
+  check), shown to the team as 「队长：…」. The director's 定向广播 (`project-host` broadcastSheet / `club-director-broadcast-sheet`,
+  50 characters, 已发出 / 会收到 / 这次没发 / 今天还能发 n 条, only while the session runs) is unchanged here.
+- **No player broadcast exists in the mini-program**, so this is new, modelled on those two: **队伍广播** (type D):
+  发给 我的队伍 (5 人) / 本场全部 (4 队 18 人); 50 characters with a counter; quick phrases; 本场还能发 n 条 / 会收到 n 人;
+  limits **5 per player per session, 本场全部 at most once every 10 minutes**; after sending the mini-program's sent view
+  (已发出 n 人 · 会收到 · 这次没发 · 本场还能发 + the quote, 完成). A received broadcast is pinned on the play screen
+  (「广播 · 阿柚 · 二队」 + 回一句).
+- **Where:** the prototype's play screen is the owner's embedded game (`core/zz-games.js` replaces `play-session` /
+  `orient-world` with `games/world`, unchanged), so the mini-program's place (the tools sheet) is not reachable there.
+  The entry is a glass 「广播」 pill drawn by the prototype over the game, next to its back button (like 开始导航).
+  The tools-sheet row is also added for when the native play screen exists.
+- **Director control:** club-director 更多 → **现场 → 允许队员广播** (on by default). When off, the player pill is greyed
+  and opens a C sheet with the reason (state `play-session?state=broadcast-off`; toggling it in the director page
+  also turns the player pill off in the same browser session).
+- Review states: `play-session?state=broadcast` (compose open), `team-broadcast` (received broadcast pinned),
+  `broadcast-off`.
+
+### R2-5. New page · 队伍与答题 (`club-live-board`, director / leader)
+
+New `pages/clubs-b/club-live-board.js`; entries: club-director live tools 「队伍与答题」 (first button) and the 队伍进度
+sheet (new 现场看板 row). Registry `{kind:'new', status:'pending', date:'12-19', bet:'clubs'}` with a why box.
+- **队伍**: filter chips 全部 / 未出发 / 进行中 / 已到站 / 完成 with counts; per team: status pill, where it is
+  (在第 4 站 · 正在答题 / 去往第 3 站 · 约 4 分钟 / 在集合点 / 7 站全部完成), 7-segment progress (done / current),
+  members (leader tag, last answer time, location shared / 未共享位置), 在地图上看 / 看答题.
+- **地图**: the prototype's real-map approach — `GP.map` on the baked dark map `assets/gameplay/map-9914601-dark.jpg`
+  with the route's 7 stops, numbered team markers coloured by status, member dots for the selected team (players who
+  did not share are not drawn), 实时 · 每 15 秒更新 chip, team chips, a card for the selected team.
+- **答题**: stop chips; the question and the answer (host only); totals 已答 / 答对 / 答错 / 未到; per team, per member:
+  answer, 正确 / 错误 / 答错 · 可再答 / 已提交 (photo, free answer), time, 第 n 次. Tap a member → **D sheet**
+  「<name>」 with status + location and the full 答题记录 (wrong answers show the right one).
+- **Privacy (also in the why box and on the page):** positions only while the session runs, only for this session's
+  director and leaders, only for players who agreed before starting (行踪轨迹 is sensitive personal information under
+  PIPL — separate consent, can be turned off); none after the member leaves or the session ends (state `ended` shows a
+  locked map, status and answers stay). Answers: "答案只给主办方和这一站的接待方看" (topic-story wording).
+- States: `normal`, `map`, `answers`, `member`, `ended`, `loading`, `empty`, `error`, `no-permission`.
+- **Mini-program basis / gaps:** team status words from `topic-detail/director.js` teamView (PREPARING 未出发,
+  RUNNING 进行中, COMPLETED 已完成; the owner's 已到站 added), team progress n/m 节点 and the 队伍位置 n/m row in
+  `pages/play/index.wxml`; the done-stop card "你的答案 …，答案 …" in play; 查看答案 in `topic-story`. The mini-program has
+  **no per-member answer list and no live map of member positions** — both are new, designed from those pieces.
+
+### R2-6. Pop-ups, registry, index
+
+- Every new pop-up is on the A–F kit: 商家 D, 邀请商家 D (second card), 撤回 A, 队伍广播 D, 队员广播已关闭 C,
+  成员答题记录 D. Kit fix in `proto.js`: a D sheet with a subtitle showed "title+subtitle" run together in the collapsed
+  inline title; it now shows the title only.
+- Registry (`01-review-1218.js`, end of file): `club-live-board` new · pending · 12-19; `club-director`, `play-session`,
+  `sc-find`, `sc-item`, `game-recap`, `passport-sets`, `stamp-set`, `crew-diary`, `club-event`, `poi-detail` set to
+  pending · 12-19 with a 「12-19 第二轮」 note (club-director stays kind `new`, the others keep their kind).
+- `whats-new-1218`: new state `owner-1219b` and the round-2 section on top of `normal`; `club-live-board` appears in the
+  俱乐部 · 聚会 group (EN line added). English for every new string (`L()` in the new code, 7 entries in `i18n.js`).
+- `manifest.js` regenerated (133 modules).
+- Side effect: the 队伍进度 sheet (club-director `teams`) got one more row (现场看板 → 队伍与答题), so the kit's auto rule now opens it
+  as D instead of C (content taller than the medium detent).
+
+### R2 checks
+
+- `node vm.Script` on every edited / new JS: `proto.js`, `i18n.js`, `manifest.js`, `pages/core/{00-review-status,01-review-1218}.js`,
+  `pages/zzz-integrate-1218/whats-new.js`, `pages/clubs-b/{club-director,club-live-board}.js`,
+  `pages/gameplay/{play-session,zz-team-broadcast}.js`, `pages/scan-collectible/{00-shared,player}.js`,
+  `pages/bets-passport/{_shared,passport,recaps}.js`, `pages/zz-bets-clubs/00-shared.js` — all pass.
+- **Sweep** (headless Chromium, 402×874, `index.html?phone`, zh + en): every state of `club-director` (14), `club-live-board` (9),
+  `play-session` (9), `sc-find` (10), `sc-item` (5), `game-recap` (6), `passport-sets` (5), `stamp-set` (11), `crew-diary` (6),
+  `poi-detail` (10), `whats-new-1218` (10), `club-event` (7), `sc-collection` (6), plus 13 sheets opened on top (商家, 邀请商家,
+  更多, 队伍进度, 成员, 定向广播, 成员答题记录, 队伍广播, 队员广播已关闭, play tools, bp-share ×2, bc-share) = **121 checks × 2
+  languages = 242: 0 page errors, 0 wrong-page loads, 0 horizontal page scroll, last element reachable after scrolling, every D
+  sheet has the kit header (large title + round ×) and scales the parent back.** Notes: the only console errors are
+  `ERR_TUNNEL_CONNECTION_FAILED` on `play-session` (the embedded `games/world` asks cdnjs — pre-existing); C sheets report
+  scrollWidth 8 px wider than the sheet but have `overflow-x:hidden` (cannot be panned — kit behaviour from 12-19);
+  `passport-sets` 最近盖到 is an intended sideways scroller.
+- **Flows clicked** (zh + en, 0 errors): 商家 → 邀请商家 (stacked card) → search (filter, empty state) → pick 幸会咖啡 → 下一步 →
+  pick 第 4 站 → 下一步 → 上一步 → 下一步 → 发出邀约 → card closes, new 已邀请 row on top, stop 4 已邀请, toast; 撤回 → A alert
+  → 撤回 → 已撤回, sheet stays; 收到的申请 确认 → stop taken; 更多 → 允许队员广播 toggles; 现场工具 队伍与答题 pushes the page;
+  board: status filter, 在地图上看 (map tab, team selected), team chips, 看答题 (answers tab, team's last stop), stop chips,
+  member row → D sheet; play screen 广播 pill → 队伍广播 → 本场全部 → quick phrase → 发送 → 已发出 view → 完成 → reopen
+  (本场全部 locked for 10 minutes, 本场还能发 3 条); `broadcast-off` pill → C sheet with the reason.
+- Screenshots looked at (not pixel-compared): 商家 top / scrolled, 邀请商家 step 1 (en) / step 3, board 队伍 (en) / 地图 /
+  答题 / 成员 sheet (en), 队伍广播 (en), received broadcast pinned over the game.
+
+### R2 not verified / open
+
+- Real-device feel (spring, swipe on the stacked 邀请商家 card) only checked headless.
+- The play screen is the embedded game; the 「广播」 pill sits over it at top-left (64 px from the left, beside the back
+  button). On a real device it may overlap the game's own top bar — the native screen should put 队伍广播 in its 更多 sheet
+  (the row is already in the prototype's tools sheet).
+- `games/world` still requests a cdnjs script that this sandbox blocks (`ERR_TUNNEL_CONNECTION_FAILED` on every
+  `play-session` state) — pre-existing, not part of this change.
+- Player broadcast limits (50 characters, 5 per session, 10 minutes for the whole session) and the 已到站 status are this
+  design's choice — the mini-program has no player broadcast and no 已到站 team state. Please confirm or give numbers.
+- Server side not touched: the real API only allows the leader to broadcast (`ApiClubLeadController`), and there is no
+  per-member live position endpoint; both need backend work before the native build.
 
 ## 12-19 · owner review feedback (what changed)
 
@@ -190,7 +339,7 @@ Added in `proto/pages/zzz-integrate-1218/entries.js`. These are render wrappers;
 
 Serve with `cd proto && python3 -m http.server 8842`. Review mode (panel, banner, dashed entries): `index.html#/<id>?state=<s>`. Clean phone shot: `index.html?phone#/<id>?state=<s>`; add `&review=1` to keep the marks. English: add `?lang=en`.
 
-- Index: `http://127.0.0.1:8842/index.html#/whats-new-1218` (states: `normal`, `owner-1219`, `passport`, `recaps`, `collectible`, `clubs`, `ar`, `popups`, `questions`)
+- Index: `http://127.0.0.1:8842/index.html#/whats-new-1218` (states: `normal`, `owner-1219b`, `owner-1219`, `passport`, `recaps`, `collectible`, `clubs`, `ar`, `popups`, `questions`)
 
 ### 护照 2.0 · 季节印章 · Passport 2.0 · seasonal stamps (4)
 
@@ -216,7 +365,7 @@ Serve with `cd proto && python3 -m http.server 8842`. Review mode (panel, banner
 | `sc-find` 找到收藏品 | 到店在 AR 里找到并收下收藏品；仅 App | 仅 App | sc-collection / sc-item | [`coaching`](http://127.0.0.1:8842/index.html#/sc-find?state=coaching) · [`low-light`](http://127.0.0.1:8842/index.html#/sc-find?state=low-light) · [`placed`](http://127.0.0.1:8842/index.html#/sc-find?state=placed) · [`object`](http://127.0.0.1:8842/index.html#/sc-find?state=object) · [`consent`](http://127.0.0.1:8842/index.html#/sc-find?state=consent) · [`collected`](http://127.0.0.1:8842/index.html#/sc-find?state=collected) · [`hidden`](http://127.0.0.1:8842/index.html#/sc-find?state=hidden) · [`already`](http://127.0.0.1:8842/index.html#/sc-find?state=already) · [`not-here`](http://127.0.0.1:8842/index.html#/sc-find?state=not-here) · [`ended`](http://127.0.0.1:8842/index.html#/sc-find?state=ended) |
 | `sc-collection` 我的城市收藏 | 我的城市收藏：贴纸格子、未找到剪影、按区筛选；仅 App（放 收藏册 还是 我的 待定） | 仅 App（相邻 collection-book） | 我的 → 收集册下方 | [`normal`](http://127.0.0.1:8842/index.html#/sc-collection?state=normal) · [`district`](http://127.0.0.1:8842/index.html#/sc-collection?state=district) · [`empty`](http://127.0.0.1:8842/index.html#/sc-collection?state=empty) · [`loading`](http://127.0.0.1:8842/index.html#/sc-collection?state=loading) · [`error`](http://127.0.0.1:8842/index.html#/sc-collection?state=error) · [`signed-out`](http://127.0.0.1:8842/index.html#/sc-collection?state=signed-out) |
 | `sc-item` 收藏品 | 收藏品详情：店铺、地址、第几位收藏者、可删除找到记录；仅 App | 仅 App | sc-collection | [`normal`](http://127.0.0.1:8842/index.html#/sc-item?state=normal) · [`hidden`](http://127.0.0.1:8842/index.html#/sc-item?state=hidden) · [`limited`](http://127.0.0.1:8842/index.html#/sc-item?state=limited) · [`locked`](http://127.0.0.1:8842/index.html#/sc-item?state=locked) · [`locked-hidden`](http://127.0.0.1:8842/index.html#/sc-item?state=locked-hidden) |
-| `sc-clip` 回顾片 | 收下后的 9:16 回顾片和 3:4 卡片，系统分享；仅 App | 仅 App | sc-find 收下后 | [`making`](http://127.0.0.1:8842/index.html#/sc-clip?state=making) · [`video`](http://127.0.0.1:8842/index.html#/sc-clip?state=video) · [`card`](http://127.0.0.1:8842/index.html#/sc-clip?state=card) |
+| ~~`sc-clip` 回顾片~~ | **removed 12-19 (round 2)** — page, its share sheet and every 9:16 export deleted | | | |
 | `sc-make` 招牌收藏品 | 商家把招牌做成收藏品：扫描或导入模型 → 详情 → 预览 → 提审；仅 App | 仅 App | sc-merchant-home | [`intro`](http://127.0.0.1:8842/index.html#/sc-make?state=intro) · [`no-lidar`](http://127.0.0.1:8842/index.html#/sc-make?state=no-lidar) · [`ready`](http://127.0.0.1:8842/index.html#/sc-make?state=ready) · [`capturing`](http://127.0.0.1:8842/index.html#/sc-make?state=capturing) · [`low-light`](http://127.0.0.1:8842/index.html#/sc-make?state=low-light) · [`flip`](http://127.0.0.1:8842/index.html#/sc-make?state=flip) · [`processing`](http://127.0.0.1:8842/index.html#/sc-make?state=processing) · [`process-error`](http://127.0.0.1:8842/index.html#/sc-make?state=process-error) · [`import`](http://127.0.0.1:8842/index.html#/sc-make?state=import) · [`heavy`](http://127.0.0.1:8842/index.html#/sc-make?state=heavy) · [`blocked`](http://127.0.0.1:8842/index.html#/sc-make?state=blocked) · [`details`](http://127.0.0.1:8842/index.html#/sc-make?state=details) · [`rejected`](http://127.0.0.1:8842/index.html#/sc-make?state=rejected) · [`preview`](http://127.0.0.1:8842/index.html#/sc-make?state=preview) · [`submitted`](http://127.0.0.1:8842/index.html#/sc-make?state=submitted) |
 
 ### 俱乐部 · 聚会 · Club meetups (5)
@@ -226,7 +375,7 @@ Serve with `cd proto && python3 -m http.server 8842`. Review mode (panel, banner
 | `club-event` 活动邀请页 | 分享链接打开的一屏活动邀请页（对方可能不是成员）：我去 / 打开俱乐部；仅 App，成员看活动仍用主题详情 | 不替换（成员用 topic-detail 新增块） | club-detail → 分享出去的邀请页 | [`normal`](http://127.0.0.1:8842/index.html#/club-event?state=normal) · [`going`](http://127.0.0.1:8842/index.html#/club-event?state=going) · [`paid`](http://127.0.0.1:8842/index.html#/club-event?state=paid) · [`full`](http://127.0.0.1:8842/index.html#/club-event?state=full) · [`ended`](http://127.0.0.1:8842/index.html#/club-event?state=ended) · [`cancelled`](http://127.0.0.1:8842/index.html#/club-event?state=cancelled) · [`error`](http://127.0.0.1:8842/index.html#/club-event?state=error) |
 | `club-calendar` 俱乐部日历 | 订阅俱乐部日历（webcal），即将开始 / 往期，点一场进主题详情成员视图；仅 App | 仅 App | club-detail → 俱乐部日历；topic-detail 新增块 | [`normal`](http://127.0.0.1:8842/index.html#/club-calendar?state=normal) · [`subscribed`](http://127.0.0.1:8842/index.html#/club-calendar?state=subscribed) · [`empty`](http://127.0.0.1:8842/index.html#/club-calendar?state=empty) · [`loading`](http://127.0.0.1:8842/index.html#/club-calendar?state=loading) |
 | `meetup-checkin` 到场签到 | 集合点 200 米内签到 →「亲临现场」章和奖牌；扩展小程序俱乐部签到 | 小程序 club/checkin-detail | topic-detail 新增块（club-session） | [`normal`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=normal) · [`near`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=near) · [`checked`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=checked) · [`early`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=early) · [`no-location`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=no-location) · [`no-app`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=no-app) · [`leader`](http://127.0.0.1:8842/index.html#/meetup-checkin?state=leader) |
-| `station-legend` 常客 | 常客（近 90 天到访最多）榜单和可选商家福利；扩展站点详情（新增一行） | poi-detail | poi-detail 常客一行 | [`normal`](http://127.0.0.1:8842/index.html#/station-legend?state=normal) · [`legend`](http://127.0.0.1:8842/index.html#/station-legend?state=legend) · [`merchant`](http://127.0.0.1:8842/index.html#/station-legend?state=merchant) · [`place`](http://127.0.0.1:8842/index.html#/station-legend?state=place) · [`new`](http://127.0.0.1:8842/index.html#/station-legend?state=new) · [`none`](http://127.0.0.1:8842/index.html#/station-legend?state=none) · [`opted-out`](http://127.0.0.1:8842/index.html#/station-legend?state=opted-out) |
+| ~~`station-legend` 常客~~ | **removed 12-19 (round 2)** — page, poi-detail row, registry and questions deleted | | | |
 | `pickup-teams` 找队友 | 本场公开队伍 2–4 人（后端上限 4），实名后加入陌生人队伍；组队本身仍用原页面 | team-detail / team-join（不替换） | topic-detail 新增块（club-session） | [`normal`](http://127.0.0.1:8842/index.html#/pickup-teams?state=normal) · [`unverified`](http://127.0.0.1:8842/index.html#/pickup-teams?state=unverified) · [`joined`](http://127.0.0.1:8842/index.html#/pickup-teams?state=joined) · [`leader`](http://127.0.0.1:8842/index.html#/pickup-teams?state=leader) · [`all-full`](http://127.0.0.1:8842/index.html#/pickup-teams?state=all-full) · [`ended`](http://127.0.0.1:8842/index.html#/pickup-teams?state=ended) · [`no-ticket`](http://127.0.0.1:8842/index.html#/pickup-teams?state=no-ticket) |
 
 ### 显形 AR + 3D 导入 · AR reveal + 3D import (2)

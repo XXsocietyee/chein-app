@@ -9,6 +9,24 @@ still had its own sheets (更多, 出示团码, 商家: content cut off at the b
 This version audits **every** pop-up in the prototype again, converts each one to the kit primitive (container only,
 content unchanged) and removes the CSS / JS that bypassed the kit.
 
+## 12-19 round 2 (owner review 2) — new / changed pop-ups
+
+| id | page | type | note |
+|---|---|---|---|
+| `merchants` 商家 | club-director | C → **D** | owner: full height; 招商 summary, 站点, 收到的申请, 定向邀请 log, dock 邀请商家 |
+| `merchantInvite` 邀请商家 | club-director | **D** (second card, stacked on 商家) | 选商家 → 选站点 → 邀约承接 → 发出邀约 |
+| 撤回协作邀约？ | club-director | **A** | red 撤回 / 再想想; the 商家 sheet stays |
+| `teams` 队伍进度 | club-director | C → D (auto rule) | one more row (现场看板) made it taller than the medium detent |
+| `member` 成员答题记录 | club-live-board (new) | **D** | status + location + 答题记录 |
+| `teamBc` 队伍广播 | play-session / orient-world (global sheet) | **D** | compose (textarea) → 已发出 view |
+| `teamBcOff` 队伍广播（已关闭） | play-session | **C** | one info card + 知道了 |
+| `sc-share` | sc-clip | — | **removed** with the page |
+| `bp-share`, `bc-share` | stamps / diary, club event | C / D unchanged | 9:16 option removed, one 3:4 image |
+| `station-legend` sheets (explainer, opt-out, perk) | station-legend | — | **removed** with the page |
+
+Kit (`proto.js`): a D sheet with `sub` no longer shows title + subtitle run together in the collapsed inline title.
+Checked at 402×874 zh + en (see `PROTO-INTEGRATED-1218-REPORT.md` § R2 checks).
+
 ## How this was checked (12-19)
 
 - **Every page-defined sheet** (`sheets:` on all 133 page modules, plus every global `P.sheets[...]` a page opens with
