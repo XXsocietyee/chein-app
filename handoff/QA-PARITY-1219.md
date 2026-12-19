@@ -69,4 +69,5 @@ Every live value comes from an existing CheinData provider or Core reader. Where
 
 - `cheinui-compile.yml` on `5d9c60a94` (pages me … ticket-wallet): green —
   https://github.com/XXsocietyee/chein-app/actions/runs/50479285247
-- Final run on the branch head (all of the above + p0 merge): see the worker_done message.
+- Final run on code head c490774c7 (all of the above + p0 merge): green —
+  https://github.com/XXsocietyee/chein-app/actions/runs/50484356470 (later commits are this report only).
