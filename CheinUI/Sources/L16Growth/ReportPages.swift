@@ -1734,6 +1734,8 @@ struct ReportListPage: View {
         let all: [L16Report]
         if let liveReports {
             all = Array(liveReports.prefix(liveShown))
+        } else if L16Live.data != nil {
+            all = []
         } else {
             all = L16Library.reports + (more ? L16Library.moreReports : [])
         }

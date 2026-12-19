@@ -21,7 +21,7 @@ struct AppealPage: View {
     }
 
     private var restricted: Bool { liveRestricted ?? (phase == "restricted") }
-    private var items: [L16AppealItem] { liveItems ?? L16Library.appeals }
+    private var items: [L16AppealItem] { liveItems ?? (L16Live.data != nil ? [] : L16Library.appeals) }
 
     private func loadLive() async {
         guard state == "normal", let data = L16Live.data else { return }
