@@ -19,6 +19,12 @@ import FoundationNetworking
         XCTAssertNil(body["topicId"]); XCTAssertNil(body["quoteSign"]); XCTAssertNil(body["ticketId"])
         XCTAssertThrowsError(try JSONDecoder().decode(SelfPlayTopicID.self, from: Data("-1".utf8)))
     }
+    func testCreateRefusalKeepsTheServerMessage() {
+        XCTAssertEqual(TopicSelfPlayHTTPClient.refusal(Data("{\"code\":403,\"msg\":\"商家不能报名俱乐部活动\"}".utf8)), "商家不能报名俱乐部活动")
+        XCTAssertNil(TopicSelfPlayHTTPClient.refusal(Data("{\"code\":200,\"msg\":\"操作成功\",\"data\":{}}".utf8)))
+        XCTAssertNil(TopicSelfPlayHTTPClient.refusal(Data("{\"code\":500,\"msg\":\" \"}".utf8)))
+        XCTAssertNil(TopicSelfPlayHTTPClient.refusal(Data("<html>".utf8)))
+    }
     func testCancelReviewDoesNotConsentCreateOrJournal() async throws {
         let client = try Client(), journal = Journal(), flow = TopicSelfPlayFlow(topic: try Self.topic(), client: client, journal: journal)
         await flow.open(); fill(flow); XCTAssertTrue(flow.prepare()); flow.cancelReview()

@@ -159,6 +159,10 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { model.flow.leave(); dismiss() } } }
             .task { await model.flow.open() }
             .onDisappear { model.flow.leave() }
+            .alert(Text(verbatim: model.flow.serverMessage ?? ""), isPresented: Binding(get: { model.flow.serverMessage != nil },
+                                                                                      set: { if !$0 { model.flow.dismissServerMessage() } })) {
+                Button("cy.ds.gotIt", role: .cancel) {}
+            }
             .cySheet(item: Binding(get: { model.flow.paymentReview }, set: { if $0 == nil { model.flow.cancelPaymentReview() } })) { review in Group {
                 TopicSelfPlayPaymentReviewSheet(review: review, confirm: { consent in Task { await model.flow.confirmExistingPayment(review, consented: consent) } }, cancel: model.flow.cancelPaymentReview)
             }.cySheet() }

@@ -183,6 +183,7 @@ struct L17TopicDetail: View {
     @State private var pulse = false
     @State private var railIn = false
     @State private var selfPlay: L17SelfPlayPage?
+    @State private var selfPlayRefusal: CheinCopy?
 
     @State private var topicID: String
 
@@ -277,6 +278,9 @@ struct L17TopicDetail: View {
         }
         .task { await loadLive() }
         .sheet(item: $selfPlay, onDismiss: { Task { await loadLive() } }) { $0.page }
+        .alert(selfPlayRefusal?.text(lang) ?? "", isPresented: Binding(get: { selfPlayRefusal != nil }, set: { if !$0 { selfPlayRefusal = nil } })) {
+            Button(L17Copy("知道了", "Got it").text(lang), role: .cancel) {}
+        }
         .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
@@ -840,6 +844,10 @@ struct L17TopicDetail: View {
             return
         }
         guard let id = L17Live.serverID(topicID), let page = L17Live.provider?.l17SelfPlayPage(topicID: id) else {
+            if let id = L17Live.serverID(topicID), let refusal = L17Live.provider?.l17SelfPlayRefusal(topicID: id) {
+                selfPlayRefusal = refusal
+                return
+            }
             session.report(L17Copy("自助开玩暂未开放，请稍后再试", "Self-play isn't open yet. Try again later"))
             return
         }

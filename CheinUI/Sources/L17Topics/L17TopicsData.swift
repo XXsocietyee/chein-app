@@ -344,10 +344,13 @@ public struct L17LiveThemeDetail: Sendable {
     /// The app's free self-play sign-up for a topic `l17Topic` read; nil while it can't open (signed out, not
     /// free, not approved). It owns its navigation, so the lane presents it as a sheet.
     func l17SelfPlayPage(topicID: Int) -> AnyView?
+    /// Why this account can't sign up when `l17SelfPlayPage` is nil (the server's rule, e.g. merchants); nil when unknown.
+    func l17SelfPlayRefusal(topicID: Int) -> CheinCopy?
 }
 
 public extension L17TopicsData {
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
+    func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
 }
 
 // MARK: - Lane-side cache

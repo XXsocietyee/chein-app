@@ -277,6 +277,11 @@ extension L17TopicsLive {
         return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
     }
 
+    func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? {
+        guard session?.publishingSession?.role == "merchant" else { return nil }
+        return CheinCopy(zh: "商家不能报名俱乐部活动", en: "Merchant accounts can't sign up for club events")
+    }
+
     // MARK: templates
 
     func l17Game(id: Int) async -> CheinLoad<L17LiveGame> {
