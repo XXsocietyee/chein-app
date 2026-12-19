@@ -43,6 +43,17 @@ import XCTest
         XCTAssertEqual(topic.scope, .topic(9)); XCTAssertEqual(activity.scope, .activity(9))
         XCTAssertEqual(topic.registrationID, 41); XCTAssertEqual(activity.registrationID, 41)
     }
+    /// QA-060: TEST registration 992240, the ¥0 self-play pass (purchaseKind 2) the wallet's 开始游戏 must open.
+    func testSelfPlayPassOpensItsTopic() throws {
+        let row: [String: Any] = ["id": 992240, "ownerType": 1, "ownerId": 992001, "topicId": 992001, "purchaseKind": 2,
+                                  "registrationStatus": 2, "paymentStatus": 2, "verificationStatus": 0, "payableAmount": 0,
+                                  "usableState": "USABLE", "usableUntil": "2027-03-02 00:00:00", "clearState": "NOT_CLEARED",
+                                  "cmsTopic": ["id": 992001, "name": "外滩钟声", "productType": 1]]
+        let ticket = try JSONDecoder().decode(TicketWalletTicket.self, from: JSONSerialization.data(withJSONObject: row))
+        let entry = try XCTUnwrap(TicketWalletPlayEntry.entry(ticket: ticket, requestedID: 992240))
+        XCTAssertEqual(entry.scope, .topic(992001))
+        XCTAssertEqual(entry.scope.fields, ["topicId": "992001"])
+    }
     func testOnlyExactReadyRegistrationStatusIsEligible() throws {
         for status in [-1, 0, 1, 3, 4, 5, 99] {
             XCTAssertNil(TicketWalletPlayEntry.entry(ticket: try ticket(status: status, verification: 1), requestedID: 41))

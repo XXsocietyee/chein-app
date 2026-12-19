@@ -27,6 +27,8 @@ struct L19Stage: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
 
     private var cardVisible: Bool { model.poster || model.seal != nil }
     private var pageCovered: Bool { model.sheet != nil || model.dialog != nil || cardVisible }
@@ -52,8 +54,19 @@ struct L19Stage: View {
                 }
             }
         } else {
+            // Pushed by another lane: its root keeps the system back (pops to the pushing lane) and drops the lane's
+            // own; an in-lane step keeps the lane's back, which steps the lane, so the bar's would be a second one.
             stage
+                .environment(\.cheinSystemBack, isPresented && model.stack.isEmpty)
+                .navigationBarBackButtonHidden(isPresented && !model.stack.isEmpty)
+                .onAppear { adoptLeave() }
+                .onChange(of: isPresented) { _, _ in adoptLeave() }
         }
+    }
+
+    private func adoptLeave() {
+        let dismiss = dismiss
+        model.leave = isPresented ? { dismiss() } : nil
     }
 
     private var back: (@MainActor @Sendable () -> Void)? {

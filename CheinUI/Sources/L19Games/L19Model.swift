@@ -168,6 +168,8 @@ final class L19Session: ObservableObject {
     /// Params for a page another lane owns (prototype `data-params`), passed to `CheinRoutedPage`.
     @Published var routeParams: [String: String] = [:]
     @Published private(set) var stack: [L19Frame] = []
+    /// Set while the lane is a page another lane pushed: back at the lane's root pops that page, not the frame.
+    var leave: (() -> Void)?
     @Published var covered: [L19Sheet] = []
     @Published var sheet: L19Sheet? {
         didSet {
@@ -361,6 +363,7 @@ final class L19Session: ObservableObject {
         seal = nil
         shutSheets()
         guard let last = stack.popLast() else {
+            if let leave { leave(); return }
             if !CheinRoute.exitRoute(), !quietly { report(L19Copy.leftHere) }
             return
         }

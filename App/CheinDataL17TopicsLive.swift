@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import CheinRoute
 import L17Topics
 
@@ -21,6 +22,8 @@ import L17Topics
 /// No payout, no new endpoint.
 @MainActor final class L17TopicsLive: L17TopicsData {
     private weak var session: AppSession?
+    /// Topic details `l17Topic` read, by id; the self-play page starts from the same detail.
+    private var details: [Int: TopicDetail] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -261,11 +264,17 @@ extension L17TopicsLive {
         guard id > 0 else { return .empty }
         do {
             let detail: TopicDetail = try await reader.topicDetail(id: id)
+            details[id] = detail
             return .loaded(L17TopicsLiveFormat.topic(detail))
         } catch {
             if (error as? APIError) == .httpStatus(404) || (error as? TopicReadFailure) == .unavailable { return .empty }
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
+    }
+
+    func l17SelfPlayPage(topicID: Int) -> AnyView? {
+        guard let session, let detail = details[topicID], session.topicSelfPlayFlow(topic: detail) != nil else { return nil }
+        return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
     }
 
     // MARK: templates
@@ -507,7 +516,22 @@ enum L17TopicsLiveFormat {
                             soldOut: soldOut,
                             ended: ended(detail.saleEndAt ?? detail.endDate),
                             signedUp: detail.isSignUp,
-                            coverURL: detail.imageURL)
+                            coverURL: detail.imageURL,
+                            selfPlayPrice: selfPlayPrice(detail),
+                            tickets: detail.tickets.map { ticket in
+                                L17LiveTicket(id: ticket.id,
+                                              name: trimmed(ticket.name),
+                                              price: yuan(ticket.price),
+                                              time: [trimmed(ticket.startTime), trimmed(ticket.endTime)].filter { !$0.isEmpty }.joined(separator: " – "),
+                                              remaining: ticket.remaining,
+                                              soldOut: ticket.isSoldOut)
+                            })
+    }
+
+    /// Yuan; nil unless the topic has self-play with a known price.
+    static func selfPlayPrice(_ detail: TopicDetail) -> Int? {
+        guard detail.selfPlay == 1, let price = detail.selfPlayPrice else { return nil }
+        return yuan(price)
     }
 
     static func theme(_ detail: PublicTopicTemplateDetail) -> L17LiveThemeDetail {
