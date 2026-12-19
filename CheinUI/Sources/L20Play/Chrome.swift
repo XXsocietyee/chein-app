@@ -961,240 +961,80 @@ struct OutcomeToast: View {
     }
 }
 
-private struct PlaySheetDrag {
-    var changed: (CGFloat) -> Void
-    var ended: (CGFloat, CGFloat) -> Void
-    static let idle = PlaySheetDrag(changed: { _ in }, ended: { _, _ in })
-}
 
-private struct PlaySheetDragKey: EnvironmentKey {
-    static let defaultValue = PlaySheetDrag.idle
-}
 
-private extension EnvironmentValues {
-    var playSheetDrag: PlaySheetDrag {
-        get { self[PlaySheetDragKey.self] }
-        set { self[PlaySheetDragKey.self] = newValue }
-    }
-}
 
 struct SheetScaffold<Content: View>: View {
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.playSheetDrag) private var drag
     @EnvironmentObject private var session: L20Session
     let title: String
     var complete: Bool?
     var missing: String = ""
     var onConfirm: (() -> Void)?
     @ViewBuilder var content: () -> Content
-    @State private var glassIn = false
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(spacing: 0) {
-                CheinGlassClose { session.sheet = nil }
-                    .opacity(glassIn ? 1 : 0.6)
-                Spacer(minLength: 0)
-                Text(L20Copy.s(title).text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if let onConfirm, let complete {
-                    CheinFormConfirm(isComplete: complete, missing: L20Copy.s(missing).text(lang), action: onConfirm)
-                } else {
-                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                }
-            }
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-            .gesture(headerDrag)
-            .onAppear { withAnimation(CheinMotion.glass) { glassIn = true } }
+            L20SheetHeader(title: title, complete: complete, missing: missing, onConfirm: onConfirm) { session.sheet = nil }
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     content()
                 }
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground.ignoresSafeArea())
         .overlay(alignment: .bottom) { OutcomeToast() }
-    }
-
-    private var headerDrag: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs)
-            .onChanged { drag.changed($0.translation.height) }
-            .onEnded { drag.ended($0.predictedEndTranslation.height, $0.velocity.height) }
     }
 }
 
 struct PlaySheets: View {
     @EnvironmentObject private var session: L20Session
-    @State private var visible: L20Sheet?
-    @State private var buried: [L20Sheet] = []
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @State private var scrim: Double = 0
-    @State private var height: CGFloat = 1
-    @State private var closing = false
-    @State private var dismissTicks = 0
-    @State private var dragOrigin: CGFloat = 0
-    @State private var tracking = false
-    @State private var snapArmed = false
-    @State private var closeToken = 0
-    @State private var releaseVelocity: CGFloat = 0
+    @State private var layers: [L20Sheet] = []
 
     @ViewBuilder var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                if visible != nil || shown {
-                    Color.black.opacity(0.5 * scrim)
-                        .ignoresSafeArea()
-                        .onTapGesture { session.sheet = nil }
-                    if let under = buried.last {
-                        sheetCard(under)
-                            .scaleEffect(0.92)
-                            .offset(y: -CheinRadius.xs)
-                            .allowsHitTesting(false)
-                    }
-                    if let top = visible {
-                        sheetCard(top)
-                            .offset(y: shown ? drag : height)
-                    }
-                }
-            }
-            .onAppear {
-                height = geo.size.height
-                if visible == nil, session.sheet != nil { sync(session.sheet) }
-            }
-            .onChange(of: geo.size.height) { _, next in height = next }
-        }
-        .environment(\.playSheetDrag, PlaySheetDrag(changed: follow, ended: release))
-        .onChange(of: session.sheet) { _, next in sync(next) }
-        .animation(CheinMotion.sheet, value: buried.count)
-        .cheinHaptic(.light, trigger: dismissTicks)
+        PlaySheetLevel(layers: layers, depth: 0)
+            .onAppear { if layers.isEmpty, session.sheet != nil { sync(session.sheet) } }
+            .onChange(of: session.sheet) { _, next in sync(next) }
     }
 
-    private func sheetCard(_ item: L20Sheet) -> some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinSpace.sectionTop, height: CheinRadius.xs)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .gesture(grabber)
-                .opacity(shown ? 1 : 0.6)
-                .animation(CheinMotion.glass, value: shown)
-            L20SheetHost(sheet: item)
-        }
-        .background(CheinColor.ground)
-        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-        .padding(.top, CheinSpace.rowHeight)
-    }
-
-    private var grabber: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs)
-            .onChanged { follow($0.translation.height) }
-            .onEnded { release($0.predictedEndTranslation.height, $0.velocity.height) }
-    }
-
-    private func follow(_ y: CGFloat) {
-        guard visible != nil else { return }
-        if tracking == false {
-            tracking = true
-            dragOrigin = drag
-            closeToken += 1
-            closing = false
-            if shown == false {
-                var reveal = Transaction()
-                reveal.disablesAnimations = true
-                withTransaction(reveal) { shown = true }
-            }
-        }
-        let raw = dragOrigin + y
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            drag = L20Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-            scrim = max(0, 1 - max(0, drag) / max(height, 1))
-        }
-        let inZone = raw > height * 0.5
-        if inZone, snapArmed == false {
-            snapArmed = true
-            dismissTicks += 1
-        } else if inZone == false {
-            snapArmed = false
-        }
-    }
-
-    private func release(_ projected: CGFloat, _ velocity: CGFloat) {
-        guard visible != nil else { return }
-        let origin = tracking ? dragOrigin : drag
-        tracking = false
-        if origin + projected > height * 0.5 {
-            if snapArmed == false { dismissTicks += 1 }
-            snapArmed = false
-            releaseVelocity = velocity
-            session.sheet = nil
-        } else {
-            snapArmed = false
-            releaseVelocity = 0
-            let motion = velocity == 0 ? CheinMotion.sheet : L20Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-            withAnimation(motion) {
-                drag = 0
-                scrim = 1
-            }
-        }
-    }
-
+    /// `session.sheet` is the top sheet; clearing it closes only that one and uncovers the one below.
     private func sync(_ next: L20Sheet?) {
-        if closing {
-            closing = false
-            return
-        }
         if let next {
-            if let visible, visible != next {
-                buried.append(visible)
+            if let index = layers.firstIndex(of: next) {
+                layers = Array(layers.prefix(index + 1))
+            } else {
+                layers.append(next)
             }
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                visible = next
-                drag = height
-                shown = false
-            }
-            withAnimation(CheinMotion.sheet) {
-                shown = true
-                drag = 0
-                scrim = 1
-            }
-        } else if visible != nil {
-            closing = true
-            closeToken += 1
-            let token = closeToken
-            let velocity = releaseVelocity
-            releaseVelocity = 0
-            let motion = velocity == 0 ? CheinMotion.sheet : L20Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-            let dropping = buried.isEmpty
-            withAnimation(motion, completionCriteria: .logicallyComplete) {
-                drag = height
-                shown = !dropping
-                if dropping { scrim = 0 }
-            } completion: {
-                guard token == closeToken else { return }
-                if let prev = buried.popLast() {
-                    visible = prev
-                    drag = 0
-                    scrim = 1
-                    session.sheet = prev
-                } else {
-                    visible = nil
-                    drag = 0
-                    shown = false
+        } else if !layers.isEmpty {
+            layers.removeLast()
+            if let prev = layers.last { session.sheet = prev }
+        }
+    }
+}
+
+/// One play sheet as a native sheet (D), presenting the next from inside it.
+private struct PlaySheetLevel: View {
+    @EnvironmentObject private var session: L20Session
+    let layers: [L20Sheet]
+    let depth: Int
+
+    @ViewBuilder var body: some View {
+        if depth < layers.count {
+            let sheet = layers[depth]
+            let next = PlaySheetLevel(layers: layers, depth: depth + 1)
+            if sheet == .reserveActions {
+                ReserveActionsSheet()
+                    .id("\(depth)-\(sheet.id)")
+                    .overlay { next }
+            } else {
+                CheinSheetHost(kind: .tall, onClose: { if depth == layers.count - 1 { session.sheet = nil } }) {
+                    L20SheetHost(sheet: sheet)
+                        .environmentObject(session)
+                        .overlay { next.environmentObject(session) }
                 }
-                closing = false
+                .id("\(depth)-\(sheet.id)")
             }
         }
     }
@@ -1259,36 +1099,16 @@ struct DialogCard: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     let dialog: L20Dialog
-    @State private var shown = false
 
     @ViewBuilder var body: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
-                .opacity(shown ? 1 : 0)
-                .onTapGesture { session.dialog = nil }
-            VStack(spacing: CheinSpace.cardGap) {
-                Txt(title, style: .title3, weight: .bold, align: .center)
-                    .frame(maxWidth: .infinity)
-                if let message {
-                    Txt(message, role: .secondary, align: .center)
-                        .frame(maxWidth: .infinity)
-                }
-                if destructive {
-                    DangerButton(zh: confirm) { session.perform(dialog) }
-                } else {
-                    PButton(confirm, haptic: .light) { session.perform(dialog) }
-                }
-                PButton("取消", kind: .secondary, haptic: .light) { session.dialog = nil }
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(CheinSpace.side)
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
+        CheinAlertHost(
+            L20Copy.s(title).text(lang),
+            message: message.map { L20Copy.s($0).text(lang) },
+            actions: [CheinPopupAction(L20Copy.s(confirm).text(lang), role: destructive ? .destructive : .standard) { session.perform(dialog) }],
+            cancel: L20Copy.s("取消").text(lang),
+            onClose: { session.dialog = nil }
+        )
+        .id(dialog.id)
     }
 
     private var title: String {
@@ -1394,10 +1214,6 @@ struct L20SheetHost: View {
             case .reserveActions: ReserveActionsSheet()
             }
         }
-        #if os(iOS)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        #endif
     }
 }
 
@@ -1414,8 +1230,8 @@ struct L20Router: View {
                 page
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .offset(x: swipe)
-                    .allowsHitTesting(!showsHero && session.dialog == nil)
-                    .accessibilityHidden(showsHero || session.dialog != nil)
+                    .allowsHitTesting(!showsHero)
+                    .accessibilityHidden(showsHero)
                 if showsHero {
                     FEHero()
                 }
@@ -1425,7 +1241,6 @@ struct L20Router: View {
                 }
                 if let dialog = session.dialog {
                     DialogCard(dialog: dialog)
-                        .transition(.opacity)
                 }
                 OutcomeToast()
             }
