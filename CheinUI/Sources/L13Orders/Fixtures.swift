@@ -136,10 +136,36 @@ public struct L13OrderFacts: Sendable {
     var signupDate: String?
     var redeemedAt: String?
     var validUntil: String?
+    /// Live only (v4 review): the order read's invoice fields (`invoiceStatus`, `invoiceNo`, `invoiceApplicationId`).
+    var invoice: L13OrderInvoice?
 
-    public init(paidAt: String?, registrant: String?, phone: String?, signupDate: String?, redeemedAt: String?, validUntil: String?) {
+    public init(paidAt: String?, registrant: String?, phone: String?, signupDate: String?, redeemedAt: String?, validUntil: String?,
+                invoice: L13OrderInvoice? = nil) {
         self.paidAt = paidAt; self.registrant = registrant; self.phone = phone
         self.signupDate = signupDate; self.redeemedAt = redeemedAt; self.validUntil = validUntil
+        self.invoice = invoice
+    }
+}
+
+/// 发票 block on 订单详情 (mini-program scene-member-order-detail invoiceRow): 未申请 / 开具中 / 已开具 / 退款核对中 / 暂不可申请.
+public enum L13OrderInvoiceState: Sendable, Equatable {
+    case notApplied
+    case issuing
+    case issued
+    case paused
+    /// 暂不可申请: the invoicing entity is not activated.
+    case blocked
+}
+
+public struct L13OrderInvoice: Sendable, Equatable {
+    let state: L13OrderInvoiceState
+    let number: String?
+    let applicationID: String?
+
+    public init(state: L13OrderInvoiceState, number: String?, applicationID: String?) {
+        self.state = state
+        self.number = number
+        self.applicationID = applicationID
     }
 }
 
