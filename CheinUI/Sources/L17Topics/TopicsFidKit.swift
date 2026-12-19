@@ -98,7 +98,15 @@ struct L17TdArt: View {
     var body: some View {
         ZStack {
             CheinColor.secondaryFill
-            if let path = L17Pic.usable(picture) {
+            if let picture, picture.hasPrefix("https://"), let url = URL(string: picture) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else if case .failure = phase, showsSymbol {
+                        L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
+                    }
+                }
+            } else if let path = L17Pic.usable(picture) {
                 CheinPicture(path)
             } else if showsSymbol {
                 L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
@@ -495,7 +503,7 @@ struct L17TdWelcomeDeck: View {
 
     private func card(_ chapter: L17Chapter) -> some View {
         let p = parts(chapter.title)
-        let mins = chapter.nodes.reduce(0) { $0 + $1.minutes }
+        let mins = chapter.minutes
         return ZStack {
             L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", picture: chapter.cover)
             VStack(spacing: 4) {
@@ -621,7 +629,7 @@ struct L17TdChapterFlip: View {
 
     private var backFace: some View {
         let p = L17TdSplit.title(chapter.title)
-        let mins = chapter.nodes.reduce(0) { $0 + $1.minutes }
+        let mins = chapter.minutes
         return VStack(spacing: 0) {
             ZStack(alignment: .bottomLeading) {
                 L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", picture: chapter.cover)

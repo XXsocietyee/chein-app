@@ -1201,7 +1201,7 @@ struct L17TopicDetail: View {
 
     private func chapterRow(_ chapter: L17Chapter) -> some View {
         let isOpen = openChapters.contains(chapter.id)
-        let mins = chapter.nodes.reduce(0) { $0 + $1.minutes }
+        let mins = chapter.minutes
         return Button(action: {
             withAnimation(reduceMotion ? nil : CheinMotion.push) {
                 if isOpen { openChapters.remove(chapter.id) } else { openChapters.insert(chapter.id) }

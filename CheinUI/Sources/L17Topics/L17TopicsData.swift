@@ -230,12 +230,18 @@ public struct L17LiveChapter: Sendable, Identifiable {
     public let title: String
     public let story: String
     public let stops: [L17LiveStop]
+    /// Server chapter time (`totalTime`) in minutes; nil when not sent.
+    public let minutes: Int?
+    /// First chapter picture (`imgArr`); nil when none.
+    public let coverURL: String?
 
-    public init(id: Int, title: String, story: String, stops: [L17LiveStop]) {
+    public init(id: Int, title: String, story: String, stops: [L17LiveStop], minutes: Int? = nil, coverURL: String? = nil) {
         self.id = id
         self.title = title
         self.story = story
         self.stops = stops
+        self.minutes = minutes
+        self.coverURL = coverURL
     }
 }
 
@@ -259,8 +265,11 @@ public struct L17LiveTopic: Sendable, Identifiable {
     public let soldOut: Bool
     public let ended: Bool
     public let signedUp: Bool
+    /// Server cover (`imgUrl` / `imgArr`); nil when none.
+    public let coverURL: String?
 
-    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool) {
+    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool, coverURL: String? = nil) {
+        self.coverURL = coverURL
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -336,6 +345,10 @@ enum L17LiveCache {
     /// Chapters by owner key (topic `live-<id>`, theme id). `L17Data.chapters` reads `chaptersKey`'s entry.
     static var chapters: [String: [L17Chapter]] = [:]
     static var chaptersKey: String?
+    /// Server picture URLs by lane id (topic `live-<id>`, chapter `live-<id>-ch<id>`).
+    static var covers: [String: String] = [:]
+    /// Server chapter minutes by chapter lane id.
+    static var chapterMinutes: [String: Int] = [:]
     /// Server ids of shelf / guide games and themes whose lane id is a curated sample id.
     static var gameServerIDs: [String: Int] = [:]
     /// Themes read from the public topic template detail, by lane id.
@@ -456,10 +469,23 @@ enum L17LiveCache {
             sold: live.sold,
             rating: live.rating,
             author: copy(live.author),
-            city: copy(live.place),
+            city: copy(city(live.place)),
             symbol: free ? "point.topleft.down.to.point.bottomright.curvepath" : "flag",
             look: L17Copy("城市", "City")
         )
+    }
+
+    /// `上海市黄浦区外滩钟楼广场` → `上海` (the topic sends only an address); text without a city stays as sent.
+    static func city(_ address: String) -> String {
+        var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let province = text.range(of: "省"), text.distance(from: text.startIndex, to: province.lowerBound) <= 4 {
+            text = String(text[province.upperBound...])
+        }
+        if let mark = text.range(of: "市") {
+            let name = String(text[text.startIndex..<mark.lowerBound])
+            if (2...4).contains(name.count) { return name }
+        }
+        return address.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Stores a live topic (and its chapters / state) in the lane cache; returns the lane topic.
@@ -467,6 +493,12 @@ enum L17LiveCache {
     static func remember(_ live: L17LiveTopic) -> L17Topic {
         let mapped = topic(live)
         L17LiveCache.topics[mapped.id] = mapped
+        if let url = live.coverURL, !url.isEmpty { L17LiveCache.covers[mapped.id] = url }
+        for chapter in live.chapters {
+            let key = "\(mapped.id)-ch\(chapter.id)"
+            if let url = chapter.coverURL, !url.isEmpty { L17LiveCache.covers[key] = url }
+            if let minutes = chapter.minutes, minutes > 0 { L17LiveCache.chapterMinutes[key] = minutes }
+        }
         let liveChapters: [L17Chapter] = chapters(live.chapters, prefix: mapped.id)
         if !liveChapters.isEmpty {
             L17LiveCache.chapters[mapped.id] = liveChapters

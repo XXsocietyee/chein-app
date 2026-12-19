@@ -465,7 +465,8 @@ enum L17TopicsLiveFormat {
                             chapters: [],
                             soldOut: false,
                             ended: false,
-                            signedUp: false)
+                            signedUp: false,
+                            coverURL: row.imageURL)
     }
 
     static func topic(_ detail: TopicDetail) -> L17LiveTopic {
@@ -483,7 +484,9 @@ enum L17TopicsLiveFormat {
                                        game: trimmed(node.template?.title),
                                        minutes: duration > 300 ? duration / 60 : max(duration, 0),
                                        nodeID: node.id)
-                }
+                },
+                minutes: chapter.totalTimeSeconds.flatMap { $0 > 0 ? Int((Double($0) / 60).rounded()) : nil },
+                coverURL: chapter.imageSources.first { $0.hasPrefix("https://") }
             )
         }
         let visibleStops: Int = detail.chapters.reduce(0) { $0 + $1.nodes.count }
@@ -503,7 +506,8 @@ enum L17TopicsLiveFormat {
                             chapters: chapters,
                             soldOut: soldOut,
                             ended: ended(detail.saleEndAt ?? detail.endDate),
-                            signedUp: detail.isSignUp)
+                            signedUp: detail.isSignUp,
+                            coverURL: detail.imageURL)
     }
 
     static func theme(_ detail: PublicTopicTemplateDetail) -> L17LiveThemeDetail {

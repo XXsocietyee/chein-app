@@ -138,7 +138,7 @@ extension L17Project {
 }
 
 extension L17Topic {
-    var cover: String? { L17Pic.topic(id) }
+    var cover: String? { L17LiveCache.covers[id] ?? L17Pic.topic(id) }
 }
 
 extension L17Game {
@@ -154,7 +154,15 @@ extension L17Node {
 }
 
 extension L17Chapter {
-    var cover: String { L17Pic.chapter(id) }
+    /// A live chapter shows its own picture, else its topic's cover, never sample art.
+    var cover: String? {
+        if let url = L17LiveCache.covers[id] { return url }
+        guard id.hasPrefix("live-"), let cut = id.range(of: "-ch") else { return L17Pic.chapter(id) }
+        return L17LiveCache.covers[String(id[id.startIndex..<cut.lowerBound])]
+    }
+
+    /// Server chapter time when sent, else the sum of its stops.
+    var minutes: Int { L17LiveCache.chapterMinutes[id] ?? nodes.reduce(0) { $0 + $1.minutes } }
 }
 
 extension L17Character {
