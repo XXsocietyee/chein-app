@@ -176,3 +176,22 @@
     },
   });
 })(window.Proto);
+
+/* whats-new owner-1219f rows for lane N */
+(function (P) {
+  if (!P.wn1219f) return;
+  P.wn1219f.add('N', [
+    ['每个页面都有真实的上级页面', 'Every page has its real parent',
+      '一张父页面表（P.parents，247 页）。深链、审阅面板、whats-new 都按真实路径建栈：例如队伍详情 = 俱乐部 → 俱乐部详情 → 队伍 → 队伍详情，返回逐级回到上级，只有标签页根没有返回。已用 Playwright 验证全部页面（中 / 英）。',
+      'One parent table (P.parents, 247 pages). Deep links, the review panel and whats-new build the real stack: team detail = Clubs → club → Teams → team detail, and Back walks up one level at a time; only tab roots have no Back. Verified for every page with Playwright (zh + en).',
+      [['team-detail', 'normal'], ['club-live-board', 'normal'], ['invoice-title-edit', 'normal'], ['dc-role-edit', 'normal']]],
+    ['流程图：整个 App 的地图', 'App map: where every screen lives',
+      '七个标签为列，每个页面挂在进入它的页面下，标出推入 / 弹层 / 全屏和入口；点任一节点会一步步推入真实路径。流程页列出邀请（收 / 发）、报名开玩、发帖、发布、导演台、商家邀请、漫游、护照。',
+      'The seven tabs as columns, every page under the page that opens it, marked push / sheet / full screen with its entry; tap a node to play its path step by step. Flows: invitation received / sent, sign up and play, post, publish, director, merchant invitation, roam, passport.',
+      [['flow-map', 'normal'], ['flow-map', 'flows']]],
+    ['弹层在父页之上打开', 'Pop-ups open over their parent',
+      '链接可带 ?sheet=：先建好父页的真实栈，再把弹层盖在上面（例如 我的队伍 · 收到的邀请）。重定向页（入场码 → 票夹、发布入口 → 发布）不再留下空白页或跳回首页。',
+      'Links can carry ?sheet=: the parent’s real stack is built first and the pop-up opens over it (e.g. My teams · received invitation). Redirect stubs (entry code → wallet, publish entry → Publish) no longer leave a blank page or jump home.',
+      [['my-teams', 'invite-open'], ['team-detail', 'invite-send']]],
+  ]);
+})(window.Proto);
