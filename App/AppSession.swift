@@ -463,7 +463,9 @@ final class AppSession: ObservableObject {
         return NativeFriendRemovalFlow(item: item, service: service, journal: journal, ownerKey: ownerKey)
     }
 
-    func makeNativeBlacklistFlow() -> NativeBlacklistFlow {
+    /// `observeResponse` sees each raw `(body, status)` the blacklist transport returns, so a caller can tell an absent
+    /// route (404) from an ordinary read failure; the flow itself folds both into `.failed`.
+    func makeNativeBlacklistFlow(observeResponse: ((Data, Int) -> Void)? = nil) -> NativeBlacklistFlow {
         let context = currentRuntimeDependencyContext
         let viewerRevision = compositionViewerRevision
         let ownerKey = context.flatMap { value in
@@ -482,9 +484,11 @@ final class AppSession: ObservableObject {
             }, transport: NativeBlacklistDispatchTransport { [weak self] request in
                 guard let self, self.compositionViewerRevision == viewerRevision,
                       self.currentRuntimeDependencyContext == context else { throw NativeBlacklistFailure.notSent }
-                return try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
+                let response = try await self.compositionTransport.sendNativeBlacklist(request, context: context, approval: approval,
                     stillApproved: { self.compositionViewerRevision == viewerRevision &&
                         self.currentRuntimeDependencyContext == context && self.composition.nativeBlacklistApproval(context) == approval })
+                observeResponse?(response.0, response.1)
+                return response
             }, current: { [weak self] in
                 guard let self, self.compositionViewerRevision == viewerRevision else { return nil }
                 return self.currentRuntimeDependencyContext
