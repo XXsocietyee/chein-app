@@ -163,8 +163,10 @@
       if (state === 'loading') return head + rep + ui.skeleton('list');
       if (state === 'error') return head + rep + ui.error({ title: '申诉记录加载失败' });
       if (state === 'empty') return head + rep + ui.empty({ icon: 'm-shield', title: '还没有申诉记录', detail: '对计分或成绩有异议时，可以在本局计分页申诉' });
-      const row = (a) => `<div class="member-row" data-push="${a.push || 'orient-score'}"${A(a.push ? { pstate: a.pstate } : { params: { session: a.session } })}><div class="main"><div class="between"><b>${esc(a.en && P.lang() === 'en' ? a.en[0] : a.title)}</b>${a.decided ? M.tag('已有结论', a.result === '已采纳' ? 'green' : '') : M.tag('处理中', 'orange')}</div><span>${esc(a.en && P.lang() === 'en' ? a.en[1] : a.sub)}${a.result ? ' · ' + a.result : ''}</span></div>${I('chev', 14)}</div>`;
-      return `${head}${rep}${ui.seg(['全部', '处理中', '已有结论'], 0, 'apl')}<div style="height:14px"></div>${[0, 1, 2].map((i) => { const rows = M.appeals.filter((a) => i === 0 || (i === 1 ? !a.decided : a.decided)); return ui.pane('apl', i, rows.length ? `<div class="group">${rows.map(row).join('')}</div><div class="member-end">已经到底了</div>` : ui.empty({ icon: 'tray', title: i === 2 ? '还没有已有结论的申诉' : '没有处理中的申诉' })); }).join('')}`;
+      // §7 · kobra Item + Badge (dot + word) — status before the one-line subtitle, hairline dividers
+      const row = (a) => P.c7.item({ on: Object.assign({ push: a.push || 'orient-score' }, a.push ? { pstate: a.pstate } : { params: { session: a.session } }), title: a.en && P.lang() === 'en' ? a.en[0] : a.title,
+        badge: a.decided ? [a.result === '已采纳' ? '#30D158' : '#8E8E93', a.result || '已有结论'] : ['#FF9F0A', '处理中'], sub: a.en && P.lang() === 'en' ? a.en[1] : a.sub });
+      return `${head}${rep}${ui.seg(['全部', '处理中', '已有结论'], 0, 'apl')}<div style="height:14px"></div>${[0, 1, 2].map((i) => { const rows = M.appeals.filter((a) => i === 0 || (i === 1 ? !a.decided : a.decided)); return ui.pane('apl', i, rows.length ? `<div class="c7-list" style="margin:0 16px">${rows.map(row).join('')}</div><div class="member-end">已经到底了</div>` : ui.empty({ icon: 'tray', title: i === 2 ? '还没有已有结论的申诉' : '没有处理中的申诉' })); }).join('')}`;
     },
   });
 

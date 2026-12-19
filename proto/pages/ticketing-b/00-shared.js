@@ -107,6 +107,8 @@
 
   /* ---------- deterministic fake QR (finder patterns + seeded modules + centre logo) ---------- */
   B.qr = function (seed, size, dark) {
+    // §7 · kobra QR Code (dot ripple) — round modules ripple in from the centre whenever a code is drawn or refreshed
+    if (P.c7 && P.c7.qr && !dark) return P.c7.qr(seed, { size, cls: 'ticketing-b-qrsvg', bg: '#fff', label: '动态二维码' });
     const N = 29; let s = 0;
     for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);

@@ -37,6 +37,10 @@
 .mt-list{background:#161618;border-radius:22px;padding:4px 0}
 .mt-row{display:flex;gap:14px;align-items:center;padding:14px 16px;min-height:72px;box-sizing:border-box}
 .mt-row+.mt-row{border-top:.5px solid rgba(255,255,255,.08)}
+.mt-it .c7-im{width:56px;height:56px;border-radius:14px}
+.mt-list.c7-list>.c7-item+.c7-item::before{left:86px}
+.mt-list.c7-list{padding:0}
+.mt-it{cursor:pointer!important}
 .mt-row img{width:56px;height:56px;border-radius:14px;object-fit:cover;flex:none}
 .mt-row .tx{flex:1;min-width:0}
 .mt-row b{display:block;color:#fff;font-weight:600;font-size:16px;font-family:inherit;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -73,17 +77,17 @@
     return { title: it.title, items };
   }
 
-  const rowHtml = (kind, i, cover, title, status, note) => `<div class="mt-row tap" data-mtopen="${kind}" data-i="${i}">
-      <img src="${cover}" alt=""><div class="tx"><b>${esc(title)}</b><div class="meta">${chip(status)}<span class="t">${esc(note)}</span></div></div>
-      <button class="mt-more" aria-label="管理" data-mtmenu="${kind}" data-i="${i}">${I('ellipsis', 16)}</button></div>`;
+  // §7 · kobra Item (56 pt media, title, one-line subtitle) + Badge (dot + word); affectui Card hairlines inset past the media
+  const rowHtml = (kind, i, cover, title, status, note) => P.c7.item({ cls: 'mt-it tap', data: ` data-mtopen="${kind}" data-i="${i}"`, media: cover, title, badge: CHIP[status] ? [CHIP[status][1], CHIP[status][0]] : null, sub: note, chev: false,
+    trail: `<button class="mt-more" aria-label="管理" data-mtmenu="${kind}" data-i="${i}">${I('ellipsis', 16)}</button>` });
 
   function list(state) {
-    if (state === 'normal') return S.mine.length ? `<div class="mt-list">${S.mine.map((it, i) => { const gm = g(it.id); return rowHtml('mine', i, gm.cover, gm.title, it.status, it.note); }).join('')}</div>
+    if (state === 'normal') return S.mine.length ? `<div class="mt-list c7-list">${S.mine.map((it, i) => { const gm = g(it.id); return rowHtml('mine', i, gm.cover, gm.title, it.status, it.note); }).join('')}</div>
         <div class="mt-foot"><button class="btn secondary" style="background:#3A3A3C;color:#fff" data-push="publish-template">${I('plus', 16)} 发布玩法模板</button></div>`
       : ui.empty({ icon: 'sparkle', title: '还没有发布过玩法模板', detail: '发布后显示在这里', action: { label: '发布玩法模板', on: { push: 'publish-template' } } });
-    if (state === 'favorites') return S.fav.length ? `<div class="mt-list">${S.fav.map((it, i) => { const gm = g(it.id); return rowHtml('fav', i, gm.cover, gm.title, '', `${gm.cat} · ${gm.sub}`); }).join('')}</div>`
+    if (state === 'favorites') return S.fav.length ? `<div class="mt-list c7-list">${S.fav.map((it, i) => { const gm = g(it.id); return rowHtml('fav', i, gm.cover, gm.title, '', `${gm.cat} · ${gm.sub}`); }).join('')}</div>`
       : ui.empty({ icon: 'heart', title: '还没有收藏的模板', detail: '收藏的模板显示在这里', action: { label: '去逛逛', on: { back: true } } });
-    return S.imported.length ? `<div class="mt-list">${S.imported.map((it, i) => rowHtml('imported', i, it.cover, it.title, it.status, `${it.cat} · ${it.note}`)).join('')}</div>
+    return S.imported.length ? `<div class="mt-list c7-list">${S.imported.map((it, i) => rowHtml('imported', i, it.cover, it.title, it.status, `${it.cat} · ${it.note}`)).join('')}</div>
         <div class="mt-foot"><button class="btn secondary" style="background:#3A3A3C;color:#fff" data-push="game-import">${I('plus', 16)} 导入游戏</button></div>`
       : ui.empty({ icon: 'play', title: '还没有导入的游戏', detail: '导入网页小游戏，做成玩法', action: { label: '导入游戏', on: { push: 'game-import' } } });
   }
@@ -97,7 +101,7 @@
       if (state === 'error') return ui.error({ title: '我的模板没有加载出来', detail: '检查网络后重试', label: '重试' });
       const counts = [S.mine.length, S.fav.length, S.imported.length];
       const head = `<div class="mt"><div class="lt">我的模板</div>${seg(state === 'empty' || state === 'loading' ? 'normal' : state, state === 'empty' ? [0, 0, 0] : counts)}`;
-      if (state === 'loading') return `${head}<div class="mt-list">${'<div class="mt-row"><div class="sk" style="width:56px;height:56px;border-radius:14px"></div><div class="tx"><div class="sk" style="height:16px;width:60%"></div><div class="sk" style="height:12px;width:40%;margin-top:8px"></div></div></div>'.repeat(4)}</div></div>`;
+      if (state === 'loading') return `${head}<div class="mt-list c7-list">${'<div class="mt-row"><div class="sk" style="width:56px;height:56px;border-radius:14px"></div><div class="tx"><div class="sk" style="height:16px;width:60%"></div><div class="sk" style="height:12px;width:40%;margin-top:8px"></div></div></div>'.repeat(4)}</div></div>`;
       if (state === 'empty') return `${head}${ui.empty({ icon: 'sparkle', title: '还没有发布过玩法模板', detail: '发布后显示在这里', action: { label: '发布玩法模板', on: { push: 'publish-template' } } })}</div>`;
       return `${head}${list(state)}</div>`;
     },

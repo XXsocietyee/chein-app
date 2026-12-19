@@ -84,7 +84,7 @@
       return `<div class="c7-ts ${s.st || 'todo'}${last}${nx}"${s.on ? P.ui.attrs(s.on) : ''}><div class="sm">${head}${s.on ? ic('chev', 13) : ''}</div></div>`;
     }).join('')}</div>`;
   };
-  c7.steps = (steps, cur) => `<div class="c7-steps" style="--n:${steps.length};--cur:${cur}">${steps.map((t, i) => `<div class="${i < cur ? 'done' : i === cur ? 'cur' : ''}"><i>${i < cur ? ic('check', 11) : ''}</i><span>${esc(t)}</span></div>`).join('')}<span class="c7-steps-rail"><span></span></span></div>`;
+  c7.steps = (steps, cur, o) => `<div class="c7-steps" style="--n:${steps.length};--cur:${cur}${o && o.tone ? `;--tone:${o.tone}` : ''}">${steps.map((t, i) => `<div class="${i < cur ? 'done' : i === cur ? 'cur' : ''}"><i>${i < cur ? ic('check', 11) : ''}</i><span>${esc(t)}</span></div>`).join('')}<span class="c7-steps-rail"><span></span></span></div>`;
 
   /* ---------- tickets / codes ---------- */
   function rng(seed) { let s = 0; for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -97,7 +97,7 @@
       if (r() < 0.47) { const d = Math.hypot(x - N / 2, y - N / 2); dots += `<circle cx="${(x + 0.5) * cell}" cy="${(y + 0.5) * cell}" r="${cell * 0.42}" style="--d:${(d * 22) | 0}ms"/>`; }
     }
     const eye = (fx, fy) => `<rect x="${fx * cell + cell * 0.5}" y="${fy * cell + cell * 0.5}" width="${cell * 6}" height="${cell * 6}" rx="${cell * 1.8}" fill="none" stroke="#000" stroke-width="${cell}"/><rect x="${fx * cell + cell * 2}" y="${fy * cell + cell * 2}" width="${cell * 3}" height="${cell * 3}" rx="${cell}" fill="#000"/>`;
-    return `<svg class="c7-qr" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" role="img" aria-label="${esc(opt.label || '二维码')}"><g fill="#000">${dots}</g>${eye(0, 0)}${eye(N - 7, 0)}${eye(0, N - 7)}</svg>`;
+    return `<svg class="c7-qr${opt.cls ? ' ' + opt.cls : ''}" viewBox="${opt.bg ? -cell : 0} ${opt.bg ? -cell : 0} ${opt.bg ? px + cell * 2 : px} ${opt.bg ? px + cell * 2 : px}" width="${px}" height="${px}" role="img" aria-label="${esc(opt.label || '二维码')}">${opt.bg ? `<rect x="${-cell}" y="${-cell}" width="${px + cell * 2}" height="${px + cell * 2}" fill="${opt.bg}"/>` : ''}<g fill="#000">${dots}</g>${eye(0, 0)}${eye(N - 7, 0)}${eye(0, N - 7)}</svg>`;
   };
   // o: { kicker, title, sub, rows: [[k, v]], stub: html | { code, caption }, tone, on }
   c7.ticket = (o) => {
@@ -151,8 +151,8 @@
   };
 
   /* ---------- toast stack ---------- */
-  const ERR = /失败|无法|不能|错误|不对|不正确|已满|已过期|已失效|已结束|未通过|不可|请先|先给|先选|先填|超出|太短|太长|最多|至少|未完成|页面未完成|未定义|网络已断开|failed|can’t|can't|couldn|invalid|expired|full|first/i;
-  const OK = /^已|成功|完成|已发送|已保存|^done|^sent|^saved|^joined|^updated|^copied|^added/i;
+  const ERR = /失败|无法|不能|错误|不对|不正确|已满|已过期|已失效|已结束|未通过|不可|请先|先给|先选|先填|超出|太短|太长|最多|至少|未完成|页面未完成|未定义|网络已断开|\bfailed\b|can’t|can't|couldn|\binvalid\b|\bexpired\b|\bis full\b|\bfirst\b/i;
+  const OK = /^已|成功|完成|已发送|已保存|^done|^sent|^saved|^joined|^updated|^copied|^added|^declined|^withdrawn|^removed|^submitted|^checked in|^paused|^opening|^appeal submitted|invitations? sent/i;
   function stackEl() {
     const phone = document.getElementById('phone'); if (!phone) return null;
     let s = phone.querySelector(':scope > .c7-toasts');
@@ -288,12 +288,14 @@
 @keyframes c7-fold{from{opacity:0;transform:translateY(-6px)}}
 /* horizontal tracker */
 .c7-steps{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);margin:0 0 24px}
-.c7-steps>div{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--ink3);text-align:center}
-.c7-steps>div i{width:22px;height:22px;border-radius:50%;background:#2C2C2E;display:grid;place-items:center;color:#000;box-shadow:0 0 0 4px var(--bg,#000)}
-.c7-steps>div.done i{background:#30D158}
-.c7-steps>div.cur i{background:#0A84FF;box-shadow:0 0 0 4px var(--bg,#000),0 0 0 7px rgba(10,132,255,.3)}
-.c7-steps>div.cur,.c7-steps>div.done{color:var(--ink)}
-.c7-steps>div.cur span{font-weight:600}
+.c7-steps>div,.c7-steps>button{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--ink3);text-align:center}
+.c7-steps>button.cur,.c7-steps>button.done{color:var(--ink)!important}
+.c7-steps>button:not(.cur):not(.done){color:var(--ink3)!important}
+.c7-steps>div i,.c7-steps>button i{width:22px;height:22px;border-radius:50%;background:#2C2C2E;display:grid;place-items:center;color:#000;box-shadow:0 0 0 4px var(--bg,#000)}
+.c7-steps>.done i{background:#30D158}
+.c7-steps>.cur i{background:var(--tone,#0A84FF);box-shadow:0 0 0 4px var(--bg,#000),0 0 0 7px color-mix(in srgb,var(--tone,#0A84FF) 30%,transparent)}
+.c7-steps>.cur,.c7-steps>.done{color:var(--ink)}
+.c7-steps>.cur span{font-weight:600}
 .c7-steps-rail{position:absolute;left:calc(50%/var(--n));right:calc(50%/var(--n));top:10px;height:2px;background:#3A3A3C}
 .c7-steps-rail span{display:block;height:100%;width:calc(var(--cur)/(var(--n) - 1)*100%);background:#30D158;animation:c7-grow .8s cubic-bezier(.2,.9,.25,1) both}
 /* Ticket */
@@ -322,6 +324,7 @@
 .c7-item{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;box-sizing:border-box;position:relative;cursor:pointer;transition:background .2s}
 .c7-item:active{background:rgba(255,255,255,.05)}
 div.c7-item{cursor:default}
+.c7-item[hidden]{display:none!important}
 .c7-list>.c7-item+.c7-item::before{content:"";position:absolute;top:0;right:0;left:74px;height:.5px;background:rgba(255,255,255,.1)}
 .c7-list>.c7-item:not(:has(.c7-im))+.c7-item::before{left:16px}
 .c7-im{width:44px;height:44px;border-radius:12px;object-fit:cover;flex:0 0 auto;background:#2C2C2E}
@@ -359,6 +362,8 @@ div.c7-item{cursor:default}
 .c7-oin{position:absolute;inset:0;opacity:0;border:0;width:100%;font-size:16px;caret-color:transparent}
 @keyframes c7-caret{50%{opacity:0}}
 @keyframes c7-pop{0%{transform:scale(.9)}60%{transform:scale(1.06)}}
+
+.c7-shake{animation:c7-shake .4s}
 @keyframes c7-shake{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
 /* Hold to confirm */
 .c7-hold{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:54px;border:0;border-radius:27px;background:#1C1C1E;color:var(--ink);font:600 17px var(--sys);overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:none;transition:transform .3s var(--spring)}

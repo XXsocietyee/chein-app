@@ -37,6 +37,7 @@
 .mn-row{display:flex;justify-content:space-between;gap:12px;font-size:15px}
 .mn-row span:first-child{color:var(--ink2);flex:0 0 auto}.mn-row span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
 .mn-code{font:700 40px/1.1 var(--sysd);letter-spacing:8px;text-align:center;margin:6px 0 2px}
+.mn-code-c7{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:4px 0 10px}.mn-otp{margin:8px 20px 0}.mn-otp-h{margin:12px 0 0;font-size:13px;color:var(--ink3);text-align:center}.mn-otp-h.err{color:#FF453A}
 .mn-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font:600 13px var(--sys);background:rgba(48,209,88,.16);color:#30D158}
 .mn-pill.wait{background:rgba(255,159,10,.16);color:#FFB340}.mn-pill.off{background:rgba(142,142,147,.2);color:#AEAEB2}
 .mn-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:15px}
@@ -157,16 +158,17 @@
           <div class="group-title">${L('孩子确认后，你授权', 'Once confirmed, you authorise')}</div><div class="mn-card">${authList()}</div>${ruleNote()}<div class="mn-pad-dock"></div>
           <div class="dock-legal"><button class="btn primary" data-mn-gen data-busy data-busy-then='${J({ state: 'guardian-code' })}'${ok ? '' : ' disabled aria-disabled="true"'}>${L('生成邀请码', 'Create invite code')}</button></div>`;
       }
-      if (state === 'guardian-code') return `${head(L('邀请码', 'Invite code'), L('把邀请码发给孩子，在孩子的城瘾：未成年模式 → 输入邀请码。', 'Send the code to your child. On their CHEIN: Minor mode → Enter invite code.'))}
-        <div class="mn-card"><div class="mn-code" aria-label="${esc(L('邀请码', 'Invite code'))}">${MN.code}</div><div class="tiny faint" style="text-align:center">${L('24 小时内有效 · 只能用一次', 'Valid 24 hours · single use')}</div>
+      if (state === 'guardian-code') return `${head(L('邀请码', 'Invite code'), L('发给孩子，在未成年模式里输入', 'Your child enters it in Minor mode'))}
+        <div class="mn-card"><div class="mn-code-c7" aria-label="${esc(L('邀请码', 'Invite code'))}">${String(MN.code).split('').map((c) => `<span class="c7-oc fill">${c}</span>`).join('')}</div><div class="tiny faint" style="text-align:center">${L('24 小时内有效 · 只能用一次', 'Valid 24 hours · single use')}</div>
           <div class="mn-row"><span>${L('孩子', 'Child')}</span><span>${esc(L(MN.childName, 'Xiaoyou'))} · ${fmt(MN.child)}</span></div><div class="mn-row"><span>${L('状态', 'Status')}</span><span><span class="mn-pill wait">${L('等待孩子确认', 'Waiting for your child')}</span></span></div></div>
         <div class="group">${ui.cell({ icon: 'share', title: L('发给孩子', 'Send to your child'), on: { asheet: { title: L('发给孩子', 'Send to your child'), items: [{ t: L('发给微信好友', 'Send to a WeChat friend'), toast: L('已打开微信', 'WeChat opened') }, { t: L('复制邀请码', 'Copy code'), toast: L('已复制', 'Copied') }] } } })}${ui.cell({ icon: 'clock', title: L('重新生成', 'Create a new code'), sub: L('旧的邀请码会失效', 'The old code stops working'), on: { toast: L('已重新生成', 'New code created') } })}${ui.cell({ icon: 'ok', title: L('孩子已确认', 'Child confirmed'), on: { state: 'guardian-active' } })}</div><div style="height:40px"></div>`;
       if (state === 'guardian-active') return `${head(L('授权记录', 'Authorisation record'))}${record('guardian')}<div class="mn-pad-dock"></div>
         <div class="dock-legal"><button class="btn danger" data-dialog='${J({ title: L('撤销监护授权？', 'Revoke the authorisation?'), msg: L('撤销后孩子报名活动需要重新授权；已报名的活动和订单不受影响。', 'Your child will need a new authorisation to sign up. Existing sign-ups and orders are not affected.'), ok: L('撤销', 'Revoke'), danger: true, then: { state: 'revoked' } })}'>${L('撤销授权', 'Revoke')}</button></div>`;
       if (state === 'child-enter' || state === 'code-invalid') {
         const bad = state === 'code-invalid';
-        return `${head(L('输入邀请码', 'Enter invite code'), L('监护人在自己的城瘾里生成邀请码后发给你。', 'Your guardian creates the code in their own CHEIN and sends it to you.'))}
-          <div class="field${bad ? ' err' : ''}"><label>${L('邀请码', 'Invite code')}</label><input data-mn-code maxlength="6" autocapitalize="characters" placeholder="${esc(L('6 位邀请码', '6-character code'))}" value="${bad ? 'K7Q2M0' : ''}" aria-label="${esc(L('邀请码', 'Invite code'))}"><div class="hint">${bad ? L('邀请码无效或已过期，请让监护人重新生成', 'This code is invalid or expired. Ask your guardian for a new one') : L('24 小时内有效', 'Valid for 24 hours')}</div></div>
+        // §7 · kobra Input OTP / affectui OTP Input — six cells, caret on the active cell, shake + red on an invalid code
+        return `${head(L('输入邀请码', 'Enter invite code'), L('监护人发给你的 6 位码', 'The 6-character code from your guardian'))}
+          <div class="mn-otp">${P.c7.otp(6, { mode: 'text', value: bad ? 'K7Q2M0' : '', error: bad, label: L('邀请码', 'Invite code') })}<p class="mn-otp-h${bad ? ' err' : ''}">${bad ? L('邀请码无效或已过期', 'Invalid or expired code') : L('24 小时内有效', 'Valid for 24 hours')}</p></div>
           <div class="mn-pad-dock"></div><div class="dock-legal"><button class="btn primary" data-busy data-busy-then='${J({ state: 'child-confirm' })}'>${L('下一步', 'Next')}</button><button class="link small" data-state="code-invalid">${L('邀请码不对', 'Wrong code')}</button></div>`;
       }
       if (state === 'child-confirm') return `${head(L('确认监护授权', 'Confirm the authorisation'), L('确认后，这位监护人为你报名活动授权。', 'Once you confirm, this guardian authorises your event sign-ups.'))}

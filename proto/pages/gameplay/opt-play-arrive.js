@@ -110,8 +110,8 @@
         <p class="op-p" style="margin:0">${L('24 小时内给出结论。', 'You get a decision within 24 hours.')} ${L('结果会显示在「我的申诉」。', 'The result shows in My appeals.')}</p>
         <div class="op-card" style="padding:10px 14px"><div class="op-row"><span>${L('站点', 'Stop')}</span><b>${esc(STATION.name)}</b></div><div class="op-row"><span>${L('拦下原因', 'Blocked for')}</span><b>${L('移动速度异常', 'Unusual movement speed')}</b></div><div class="op-row"><span>${L('时间', 'Time')}</span><b>20:14</b></div></div>
         <div><div class="small muted" style="margin-bottom:2px">${L('申诉原因', 'Reason')}</div><div class="opr-chips" role="radiogroup" aria-label="${L('申诉原因', 'Reason')}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${reasons.map((t, i) => `<button class="chip${R.r === i ? ' on' : ''}" role="radio" aria-checked="${R.r === i}" data-opr-chip="${i}" style="white-space:normal;text-align:left">${esc(t)}</button>`).join('')}</div></div>
-        <div class="field" style="margin:0"><label>${L('补充说明', 'Details')}</label><textarea id="opr-t" maxlength="500" placeholder="${L('请填写申诉理由（1–500 字）', 'Describe what happened (1–500 characters)')}">${esc(R.t)}</textarea><div class="hint" id="opr-h" aria-live="polite">${L('提交成功不代表已采纳。', 'Submitting does not mean it is accepted.')}</div></div>
-        <button class="btn primary" data-opr-submit>${L('提交申诉', 'Submit appeal')}</button><button class="btn secondary" data-close>${L('取消', 'Cancel')}</button></div>`; },
+        <div class="c7-field" style="margin:0"><label for="opr-t">${L('补充说明', 'Details')}</label><div class="c7-box"><textarea id="opr-t" class="c7-in" rows="4" maxlength="500" placeholder="${L('当时发生了什么', 'What happened')}">${esc(R.t)}</textarea></div><div class="c7-help"><span id="opr-h" aria-live="polite">${L('提交成功不代表已采纳', 'Submitting isn’t acceptance')}</span><span class="c7-cnt">${R.t.length}/500</span></div></div><!-- §7 · kobra Textarea / affectui Form Field -->
+        <button class="btn primary" data-opr-submit>${L('提交申诉', 'Submit appeal')}</button></div>`; },
       opWhy: () => `<h4>为什么还不能到达</h4><div class="pad gap12">
         <div class="op-card"><div class="op-row"><span>开局判定</span><b>300 米内，精度放宽最多 200 米</b></div><div class="op-row"><span>站点提示</span><b>50 米内点亮「我已到达」</b></div><div class="op-row"><span>定位精度</span><b>超过 200 米视为定位不准</b></div></div>
         <p class="op-p">端上只做预检，最终以服务器为准。走近一点，或在开阔处重新定位；实在不行就扫现场的码。</p><button class="btn secondary" data-close>知道了</button></div>`,
@@ -135,7 +135,8 @@
       }[state] || '';
       const steps = ['approaching', 'in-range', 'passed'].indexOf(state);
       const ast = ['blocked', 'appeal-sent', 'reverify', 'rejected'].includes(state) ? { blocked: 0, 'appeal-sent': 2, reverify: 3, rejected: 2 }[state] : -1;
-      const apSteps = ast < 0 ? '' : `<div class="opr-steps" aria-label="${L('申诉进度', 'Appeal progress')}" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${[L('被拦下', 'Blocked'), L('申诉', 'Appeal'), L('复核', 'Review'), L('原局重验', 'Re-check')].map((t, i) => `<div style="text-align:center"><span style="display:block;height:4px;border-radius:2px;background:${i < ast ? '#30D158' : i === ast ? ({ blocked: '#FF453A', 'appeal-sent': '#FF9F0A', reverify: '#30D158', rejected: '#FF453A' })[state] : 'rgba(255,255,255,.16)'}"></span><span class="tiny${i <= ast ? '' : ' faint'}" style="display:block;margin-top:4px">${t}</span></div>`).join('')}</div>`;
+      // §7 · bencho Progress tracker (horizontal)
+      const apSteps = ast < 0 ? '' : `<div class="opr-steps" aria-label="${L('申诉进度', 'Appeal progress')}">${P.c7.steps([L('被拦下', 'Blocked'), L('申诉', 'Appeal'), L('复核', 'Review'), L('原局重验', 'Re-check')], ast, { tone: ({ blocked: '#FF453A', 'appeal-sent': '#FF9F0A', reverify: '#30D158', rejected: '#FF453A' })[state] })}</div>`;
       const bar = {
         approaching: `<button class="btn primary" disabled>我已到达 · 走近后点亮</button><button class="btn secondary" data-gp="tn-open" data-tn="station">开始导航</button><button class="btn secondary" data-sheet="opWhy">为什么还不能到达</button>`,
         'in-range': `<button class="btn primary" data-op-arrive>按住盖印 · 我已到达</button><button class="btn secondary" data-push="play-scan">扫现场的码</button>`,
@@ -171,8 +172,8 @@
       const s = e.target.closest('[data-opr-submit]'); if (!s) return;
       const R = OP.apr || (OP.apr = { r: -1, t: '' }); const ta = document.getElementById('opr-t'); const h = document.getElementById('opr-h');
       R.t = ta ? ta.value.trim() : '';
-      if (R.r < 0) { h.textContent = L('请选择申诉原因', 'Pick a reason'); h.style.color = '#FF6961'; return; }
-      if (!R.t) { h.textContent = L('请填写申诉理由', 'Please write your reason'); h.style.color = '#FF6961'; ta.focus(); return; }
+      if (R.r < 0) { h.textContent = L('请选择申诉原因', 'Pick a reason'); h.style.color = '#FF6961'; const g = document.querySelector('.opr-chips'); if (g) { g.classList.remove('c7-shake'); void g.offsetWidth; g.classList.add('c7-shake'); } return; }
+      if (!R.t) { h.textContent = L('请填写申诉理由', 'Please write your reason'); h.closest('.c7-field').classList.add('err'); ta.focus(); return; }
       s.classList.add('busy'); s.textContent = '';
       setTimeout(() => { P.closeOverlays(); P.nav.setState('appeal-sent'); P.toast(L('申诉已提交，等待处理', 'Appeal submitted')); }, 700);
     });

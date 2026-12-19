@@ -203,20 +203,12 @@
   const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
   const CK = { seed: 7, left: 30, timer: 0 };
   const CK_STATES = ['checkin-soon', 'checkin-open', 'checkin-code', 'checked-in', 'checkin-closed', 'contact-host'];
-  function qrSvg(seed) {
-    const n = 21; let x = seed * 9301 + 49297; const rnd = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; };
-    const fin = (r, c) => { const f = (a, b) => r >= a && r < a + 7 && c >= b && c < b + 7; return f(0, 0) || f(0, 14) || f(14, 0); };
-    const finOn = (r, c) => { const rr = r % 14 === r ? r : r - 14, cc = c % 14 === c ? c : c - 14; const d = Math.max(Math.abs(rr - 3), Math.abs(cc - 3)); return d !== 2; };
-    let cells = '';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const on = fin(r, c) ? finOn(r, c) : rnd() > 0.52; if (on) cells += `<rect x="${c}" y="${r}" width="1" height="1"/>`; }
-    return `<svg viewBox="-1 -1 23 23" width="196" height="196" role="img" aria-label="${L('我的签到码', 'My check-in code')}" style="display:block;background:#fff;border-radius:14px;fill:#111">${cells}</svg>`;
-  }
+  // §7 · kobra QR Code — dot modules ripple in from the centre on every refresh
+  function qrSvg(seed) { return `<span class="c7-qr-wrap">${P.c7.qr('ck' + seed, { size: 172, label: L('我的签到码', 'My check-in code') })}</span>`; }
+  // §7 · bencho Progress tracker (horizontal): done ✓, current ring, rail fills to the current step
   function flowStrip(step) {
     const steps = [L('报名', 'Sign up'), L('签到', 'Check in'), L('开局', 'Start'), L('联系主办', 'Contact host')];
-    return `<div class="ticketing-a-sec" style="margin-top:14px"><div role="list" aria-label="${L('活动流程', 'Event steps')}" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${steps.map((t, i) => {
-      const st = i < step ? 'done' : i === step ? 'cur' : '';
-      return `<span role="listitem" style="display:inline-flex;align-items:center;gap:5px;font:600 13px var(--sys);color:${st ? 'var(--ink)' : 'var(--ink3)'}"><i style="width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--sys);font-style:normal;background:${st === 'done' ? 'var(--green,#30D158)' : st === 'cur' ? '#fff' : 'var(--line)'};color:${st ? '#111' : 'var(--ink3)'}">${st === 'done' ? I('check', 12) : i + 1}</i>${t}</span>${i < 3 ? `<span aria-hidden="true" style="color:var(--ink3)">›</span>` : ''}`;
-    }).join('')}</div></div>`;
+    return `<div class="ticketing-a-sec" style="margin-top:18px" role="list" aria-label="${L('活动流程', 'Event steps')}">${P.c7.steps(steps, step)}</div>`;
   }
   function checkinBlock(state) {
     const done = state === 'checked-in';
@@ -239,13 +231,13 @@
         <div class="tiny faint" style="margin-top:8px">${L('签到仅记录到场，不影响计时、成绩或奖励。', 'Check-in only records that you were there. It never changes timing, score or rewards.')}</div></div>`;
   }
   const ckSheets = {
-    'od-code': () => ({ medium: true, html: `<h4>${L('我的签到码', 'My check-in code')}</h4><div class="pad" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding-bottom:20px">
-        <div data-od-qr>${qrSvg(CK.seed)}</div>
-        <b style="font:700 22px var(--sysd)">${L('号码布 A-128', 'Bib A-128')}</b>
-        <span class="tiny faint" data-od-left aria-live="polite">${L(`每 30 秒自动刷新 · ${CK.left} 秒`, `Refreshes every 30 s · ${CK.left} s`)}</span>
-        <span class="small muted" style="text-align:center">${L('签到仅记录到场，不影响计时、成绩或奖励。截图无效，请出示本页。', 'Check-in only records attendance; timing, score and rewards never change. Screenshots do not work — show this screen.')}</span>
-        <button class="link" data-od-ck="rotate">${L('更换签到码', 'Change check-in code')}</button>
-        <button class="link tiny faint" data-od-ck="sim">${L('刷新签到状态', 'Refresh check-in')}</button></div>` }),
+    // §7 · bencho Ticket — event facts on top, perforation, code stub; the countdown is a draining meter
+    'od-code': () => ({ medium: true, html: `<h4>${L('我的签到码', 'My check-in code')}</h4><div class="pad od-tk" style="padding-bottom:22px">
+        ${P.c7.ticket({ kicker: L('到场签到', 'Check-in'), title: L('号码布 A-128', 'Bib A-128'), sub: L('12月20日 周六 · 老码头广场', 'Sat, Dec 20 · Old Dock Square'),
+          rows: [[L('签到时间', 'Window'), '18:30–19:30'], [L('集合', 'Meet'), '19:00']],
+          stub: `<div class="c7-tk-code"><div data-od-qr>${qrSvg(CK.seed)}</div><span class="od-cd"><i style="--t:${CK.left}"></i></span><span data-od-left aria-live="polite">${L(`每 30 秒自动刷新 · ${CK.left} 秒`, `Refreshes every 30 s · ${CK.left} s`)}</span></div>` })}
+        <p class="od-tk-cap">${L('签到仅记录到场 · 截图无效', 'Records attendance only · screenshots don’t work')}</p>
+        <div class="od-tk-acts"><button class="btn line" data-od-ck="rotate">${L('更换签到码', 'Change code')}</button><button class="btn line" data-od-ck="sim">${L('刷新签到状态', 'Refresh status')}</button></div></div>` }),
   };
   function ckRefresh(manual) {
     CK.seed += 1; CK.left = 30;
@@ -257,7 +249,9 @@
     if (!el) { clearInterval(CK.timer); CK.timer = 0; return; }
     CK.left -= 1; if (CK.left <= 0) ckRefresh(false);
     el.textContent = L(`每 30 秒自动刷新 · ${CK.left} 秒`, `Refreshes every 30 s · ${CK.left} s`);
+    const cd = document.querySelector('.sheet .od-cd i'); if (cd) cd.style.setProperty('--t', CK.left);
   }
+  if (!document.getElementById('od-tk-css')) { const st = document.createElement('style'); st.id = 'od-tk-css'; st.textContent = `.od-tk .c7-tk{--cut:178px;background:#2C2C2E}.od-tk .c7-tk-perf{border-color:rgba(255,255,255,.18)}.od-cd{width:172px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:4px}.od-cd i{display:block;height:100%;width:calc(var(--t)/30*100%);background:#30D158;border-radius:2px;transition:width 1s linear}.od-tk-cap{margin:14px 0 0;text-align:center;font-size:13px;color:var(--ink3)}.od-tk-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.od-tk-acts .btn{height:46px;margin:0;font-size:15px}`; document.head.appendChild(st); }
   function openCode() { CK.left = 30; P.openSheet('od-code'); clearInterval(CK.timer); CK.timer = setInterval(ckTick, 1000); }
   function callHost() {
     P.openDialog({ title: '', msg: L('拨打「城瘾官方」的电话？', 'Call 「Chengyin official」?'), ok: L('拨打', 'Call'), then: { toast: L('正在打开拨号；平台无法判断接听或救援是否受理', 'Opening the dialler; the platform cannot tell whether the call is answered or help accepted') } });

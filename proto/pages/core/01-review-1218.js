@@ -155,4 +155,28 @@
     r.status = 'pending'; r.date = '12-19';
     r.note = (r.note ? r.note + '。' : '') + R3[id];
   });
+  // owner-1219e · §7 component catalog — parts rebuilt from the source components the owner named (report § owner-1219e)
+  const R7 = {
+    'club-live-board': '12-19 §7：队伍卡按 affectui Running Now / Agent Fleet + boardui 分段进度 + bencho 头像组；卡片放大到全屏（transitions.dev Card resize）；全屏里弧形进度环、Stat Card、站点 Workflow Run Timeline',
+    'team-invites': '12-19 §7：邀请卡按 affectui Decision Card / bencho Access request，婉拒 / 加入并排，加入后对勾；列表 kobra Item + Badge',
+    'club-director': '12-19 §7：邀请商家改 kobra Product Cards 两列网格（评分角标、选中对勾、ⓘ 进商家页）',
+    'team-detail': '12-19 §7：三格数字改 affectui Stat Card + 滚动数字',
+    'my-templates': '12-19 §7：列表行改 kobra Item + Badge',
+    'official-detail': '12-19 §7：我的签到码改 bencho Ticket + kobra 圆点二维码（波纹出现）；活动流程改 bencho Progress tracker',
+    'order-detail': '12-19 §7：订单进度改 affectui Workflow Run Timeline',
+    'appeal': '12-19 §7：申诉列表改 kobra Item + Badge（圆点 + 字）',
+    'guardian-auth': '12-19 §7：邀请码输入改 kobra Input OTP；生成的邀请码按 6 格显示',
+    'invoice-title-edit': '12-19 §7：表单改 kobra Form Field（标签在上、聚焦圈、字数、出错抖动）',
+    'invoice-list': '12-19 §7：发票列表改 kobra Item + Badge，金额靠右',
+    'orient-score': '12-19 §7：成绩流程改 bencho Progress tracker',
+    'play-arrive': '12-19 §7：申诉进度改 bencho Progress tracker（颜色随状态）；申诉说明改 kobra Textarea',
+    'ticket-wallet': '12-19 §7：入场码改 kobra 圆点二维码（波纹出现）',
+    'play-session': '12-19 §7：长按结束改 bencho Hold to delete 细节（按下缩小、红色渐变填充）',
+  };
+  Object.keys(R7).forEach((id) => {
+    const r = R[id] || (R[id] = { kind: 'redesign', note: '' });
+    if (r.kind !== 'new') r.kind = 'redesign';
+    r.status = 'pending'; r.date = '12-19';
+    r.note = (r.note ? r.note + '。' : '') + R7[id];
+  });
 })(window.Proto);

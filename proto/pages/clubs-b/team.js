@@ -156,7 +156,7 @@
       // seats
       // 12-19d: seats as tappable people (name under each avatar, 队长 as a caption, not an overlay badge); counts as a 3-column stat grid; expiry as one caption
       html += `<div class="clubs-b-card tdx-seats"><div class="tdx-row">${members.map((m, i) => `<button type="button" class="tdx-seat clubs-b-ins" style="animation-delay:${i * 70}ms" data-push="user-profile" data-params='{"name":"${esc(m.name)}"}'><img class="avatar" src="${m.avatar}" width="52" height="52" alt=""><b>${esc(m.name)}</b><small>${m.role === 1 ? '队长' : '队员'}</small></button>`).join('')}${Array.from({ length: open }, (_, i) => `<button type="button" class="tdx-seat clubs-b-ins" style="animation-delay:${(members.length + i) * 70}ms" data-sheet="teamInvite" aria-label="邀请队友补位"><span class="tdx-open">${I('plus', 20)}</span><b>空位</b><small>邀请</small></button>`).join('')}</div>
-        <div class="tdx-stats">${[['持有效票', members.length], ['待审申请', TM.applicants.length], ['还可加入', open]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div><p class="tdx-cap">${I('clock', 12)}邀请 3 天后失效</p></div>`;
+        ${P.c7.stat([{ v: members.length, l: '持有效票' }, { v: TM.applicants.length, l: '待审申请' }, { v: open, l: '还可加入', meter: members.length / 4 }], { cls: 'tdx-c7' })}<!-- §7 · affectui Stat Card + bencho Rolling counter --><p class="tdx-cap">${I('clock', 12)}邀请 3 天后失效</p></div>`;
       // invite pill
       if (joined && status === 0) {
         html += TM.pill
@@ -387,6 +387,8 @@
 .tdx-seat b{font:600 14px var(--sys);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tdx-seat small{font-size:12px;color:var(--ink3);line-height:1}
 .tdx-seat:first-child small{color:#FFD60A}
+.tdx-c7.c7-stats{margin:20px 0 0;padding-top:16px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.tdx-c7 .c7-sv{font-size:26px}
 .tdx-stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px;padding-top:16px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
 .tdx-stats div{display:flex;flex-direction:column;gap:2px}
 .tdx-stats b{font:700 22px var(--sysd);font-variant-numeric:tabular-nums}

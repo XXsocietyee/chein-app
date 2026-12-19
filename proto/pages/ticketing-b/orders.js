@@ -272,7 +272,7 @@
           <div class="xm-od-notice"><span class="k">本次路线已结束</span></div>
           ${sec('订单明细')}${card(row('订单号', esc(o.no)))}
           ${sec('费用明细')}${card(row('票价', B.money0(0) + ' × 1') + row('合计', B.money0(0), { total: true }))}
-          ${sec('订单进度')}<div class="xm-od-tl" aria-label="订单进度">${step('订单已创建', '2026-12-17 23:12')}${step('免费报名成功', '2026-12-17 23:12')}</div>
+          ${sec('订单进度')}${P.c7.timeline([{ st: 'done', t: '订单已创建', meta: '12-17 23:12' }, { st: 'done', t: '免费报名成功', meta: '12-17 23:12' }])}<!-- §7 · affectui Workflow Run Timeline -->
           ${sec('报名信息')}${card(row('报名时间', '2026-12-17 23:12') + row('支付方式', '无需支付（免费报名）'))}
           ${sec('凭证与有效期')}${card(row('可玩至', '1 月 3 日'))}
           ${card(`<h5>报名与客服</h5><div class="xm-od-refund">退款履约窗缺失，需人工核实，请联系客服<div class="sub">本单未收取费用。如需咨询报名安排，请联系客服。</div><div class="org">主理人：城瘾Hub</div></div>`, true)}
@@ -330,7 +330,8 @@
         h += card(`<h5>和队友一起出发</h5><p class="xm-od-desc">组队与否不影响活动举行，也不改变订单与退款规则。</p>${started ? '<p class="xm-od-desc">场次已开始，只能建仅邀请队伍。</p>' : `<div class="xm-od-linkrow"><span>仅邀请可加入</span><button class="toggle${DT.invite ? ' on' : ''}" data-tb="od-invite" aria-label="仅邀请可加入" aria-pressed="${DT.invite}"></button></div>`}<div class="xm-od-linkrow"><button data-tb="od-team" aria-label="叫上队友"><span>叫上队友</span><span>›</span></button></div>`, true);
       }
       const steps = odTimeline(key, { free: isFree, scan, verified, city, pass });
-      h += sec('订单进度') + `<div class="xm-od-tl" aria-label="订单进度">${steps.map((s) => `<div class="st ${s.state}"><span class="dot"></span><div><div class="tt">${esc(s.label)}</div>${s.time ? `<div class="tm">${esc(s.time)}</div>` : ''}</div></div>`).join('')}</div>`;
+      // §7 · affectui Workflow Run Timeline / bencho Progress tracker: done ✓, current spinner, pending hollow
+      h += sec('订单进度') + P.c7.timeline(steps.map((x) => ({ st: x.state === 'done' ? 'done' : x.state === 'current' ? 'run' : 'todo', t: esc(x.label), meta: x.time ? esc(String(x.time).replace(/^\d{4}-/, '')) : '' })));
       const consentOn = paid && !['refunding', 'refunded', 'cancelled', 'expired'].includes(key);
       if (consentOn) {
         const failed = state === 'consent-failed';

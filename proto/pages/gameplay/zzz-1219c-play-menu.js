@@ -165,7 +165,8 @@
 .pm-fab{position:absolute;left:16px;bottom:34px;z-index:6;display:inline-flex;align-items:center;gap:6px;width:auto!important;height:44px;padding:0 16px;border-radius:22px;background:rgba(20,20,24,.6);color:#fff;font:600 14px var(--sys)}
 .pm-call,.pm-hold{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pm-hold{position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-.pm-holdbar{position:absolute;inset:0;background:rgba(255,69,58,.28);transform:scaleX(0);transform-origin:left center;pointer-events:none}
+.pm-hold{transition:transform .3s var(--spring)}.pm-hold.holding{transform:scale(.98)}/* §7 · bencho Hold to delete: red fill grows under the row while held */
+.pm-holdbar{position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,69,58,.2),rgba(255,69,58,.42));transform:scaleX(0);transform-origin:left center;pointer-events:none}
 .pm-hold.holding .tx span{color:#FF6961}
 .pm-hold>*:not(.pm-holdbar){position:relative}
 .pm-pos{padding-bottom:8px}
