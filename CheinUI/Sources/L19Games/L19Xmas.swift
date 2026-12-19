@@ -419,7 +419,7 @@ struct L19XmasHunt: View {
         }
         .overlay {
             if cardOn {
-                L19MotionSheet(title: L19Copy.card.text(lang), sunk: shareOn, onDismiss: { cardOn = false; shareOn = false }) {
+                L19MotionSheet(title: L19Copy.card.text(lang), onDismiss: { cardOn = false; shareOn = false }) {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Knit(title: L19Copy.merry.text(lang))
                             .frame(height: 240)
@@ -433,16 +433,11 @@ struct L19XmasHunt: View {
                             }
                         }
                     }
+                } above: {
+                    if shareOn { shareSheet }
                 }
-                .transition(.move(edge: .bottom))
-            }
-        }
-        .overlay {
-            if shareOn {
-                L19MotionSheet(title: L19Copy.share.text(lang), onDismiss: { shareOn = false }) {
-                    L19ShareBoard { shareOn = false }
-                }
-                .transition(.move(edge: .bottom))
+            } else if shareOn {
+                shareSheet
             }
         }
         .overlay {
@@ -453,6 +448,12 @@ struct L19XmasHunt: View {
                 }
                 .transition(.opacity)
             }
+        }
+    }
+
+    private var shareSheet: some View {
+        L19MotionSheet(title: L19Copy.share.text(lang), onDismiss: { shareOn = false }) {
+            L19ShareBoard { shareOn = false }
         }
     }
 
@@ -474,7 +475,7 @@ struct L19XmasHunt: View {
             ZStack(alignment: .top) {
                 mapLayer
                     .ignoresSafeArea(.container, edges: .vertical)
-                    .accessibilityHidden(model.state == "book" || model.state == "flip")
+                    .accessibilityHidden(model.state == "flip")
                 VStack(spacing: 0) {
                     L19XmasHUD(title: cityTitle, back: { model.back(quietly: true) })
                     // Fit short sheets to their content and scroll only past the CSS 62% limit.
@@ -498,8 +499,8 @@ struct L19XmasHunt: View {
                     }
                     .animation(reduceMotion ? nil : CheinMotion.push, value: model.state)
                 }
-                .accessibilityHidden(model.state == "book" || model.state == "flip")
-                if model.state == "book" { book.modifier(L19Rise()).ignoresSafeArea(.container, edges: .vertical) }
+                .accessibilityHidden(model.state == "flip")
+                if model.state == "book" { book }
                 if model.state == "flip" { flip.ignoresSafeArea(.container, edges: .vertical) }
             }
         }
@@ -822,20 +823,11 @@ struct L19XmasHunt: View {
     }
 
     private var book: some View {
-        ZStack {
-            // rgba(5,8,20,.6) scrim; the card is rgba(30,40,80,.92) over a 20 pt blur, 28 pt corners, 18 pt padding
-            L19LookColor.rgb(5, 8, 20, 0.6).ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { closeBook() }
-            ViewThatFits(in: .vertical) {
-                bookCard.fixedSize(horizontal: false, vertical: true)
-                ScrollView { bookCard }
-            }
-            .padding(CheinSpace.side + 2)
-            .background(L19XmasInk.book, in: CheinRadius.continuous(CheinRadius.l))
-            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
-            .padding(CheinSpace.side + 4)
-            .accessibilityAction(.escape) { closeBook() }
+        CheinSheetHost(kind: .medium, onClose: closeBook) {
+            ScrollView { bookCard }
+                .padding(CheinSpace.side + 2)
+                .background(L19XmasInk.book.ignoresSafeArea())
+                .environmentObject(model)
         }
     }
 

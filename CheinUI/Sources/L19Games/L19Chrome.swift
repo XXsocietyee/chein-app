@@ -368,36 +368,19 @@ struct L19OutcomeBanner: View {
 struct L19DialogCard: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
-    @State private var on = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let dialog = model.dialog {
-            ZStack {
-                CheinColor.settingsGround.opacity(on ? 0.55 : 0)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.dismissDialog() }
-                L19Card {
-                    L19Text(text: dialog.title.text(lang), style: .title3, weight: .semibold)
-                    L19Text(text: dialog.message.text(lang), style: .body, color: CheinColor.textSecondary)
-                    CheinButton(dialog.confirm.text(lang), haptic: .light) {
-                        model.confirmDialog()
-                    }
-                    if !dialog.cancel.zh.isEmpty || !dialog.cancel.en.isEmpty {
-                        CheinButton(dialog.cancel.text(lang), kind: .secondary) {
-                            model.cancelDialog()
-                        }
-                    }
-                }
-                .padding(CheinSpace.side)
-                .scaleEffect(on ? 1 : 0.92)
-                .opacity(on ? 1 : 0)
-            }
-            .onAppear {
-                if reduceMotion { on = true }
-                else { withAnimation(CheinMotion.pop) { on = true } }
-            }
+            let hasCancel = !dialog.cancel.zh.isEmpty || !dialog.cancel.en.isEmpty
+            CheinAlertHost(
+                dialog.title.text(lang),
+                message: dialog.message.text(lang),
+                actions: [CheinPopupAction(dialog.confirm.text(lang)) { model.confirmDialog() }],
+                cancel: hasCancel ? dialog.cancel.text(lang) : nil,
+                showsCancel: hasCancel,
+                onClose: { if hasCancel { model.cancelDialog() } else { model.dismissDialog() } }
+            )
+            .id(dialog.id)
         }
     }
 }
@@ -629,11 +612,11 @@ struct L19NodeKit: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
-                    CheinGlassClose {
+                    Spacer(minLength: 0)
+                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) {
                         model.sheet = nil
                         model.report(CheinCopy(zh: "先收起", en: "Put that away"))
                     }
-                    Spacer(minLength: 0)
                 }
                 L19Text(
                     text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(stop.name.text(lang))",
@@ -936,11 +919,11 @@ struct L19AheadStop: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 HStack {
-                    CheinGlassClose {
+                    Spacer(minLength: 0)
+                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) {
                         model.sheet = nil
                         model.report(CheinCopy(zh: "先收起", en: "Put that away"))
                     }
-                    Spacer(minLength: 0)
                 }
                 if let stop = model.currentStop {
                     L19Text(text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(L19Copy.ahead.text(lang))", style: .title3, weight: .bold)
@@ -1007,25 +990,23 @@ struct L19SealCard: View {
 
     var body: some View {
         if let seal = model.seal {
-            ZStack {
-                CheinColor.settingsGround.opacity(on ? 0.62 : 0)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.hideSeal() }
-                VStack(spacing: CheinSpace.side) {
-                    Text(L19Copy.sealGlyph.text(lang))
-                        .font(.chein(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                        .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
-                        .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
-                    L19Text(text: L19Copy.sealTitle.text(lang), style: .title3, weight: .bold, color: CheinColor.textPrimary, align: .center)
-                    L19Text(text: seal.sub.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
-                    L19Text(text: L19Copy.sealBrand.text(lang), style: .caption, weight: .semibold, color: CheinColor.textPrimary, align: .center)
-                }
-                .padding(CheinSpace.side)
-                .scaleEffect(on ? 1 : 1.08)
-                .opacity(on ? 1 : 0)
+            VStack(spacing: CheinSpace.side) {
+                Text(L19Copy.sealGlyph.text(lang))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryFill)
+                    .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
+                L19Text(text: L19Copy.sealTitle.text(lang), style: .title3, weight: .bold, color: CheinColor.textPrimary, align: .center)
+                L19Text(text: seal.sub.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                L19Text(text: L19Copy.sealBrand.text(lang), style: .caption, weight: .semibold, color: CheinColor.textPrimary, align: .center)
             }
+            .padding(CheinSpace.side)
+            .scaleEffect(on ? 1 : 1.08)
+            .opacity(on ? 1 : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(CheinColor.ground.ignoresSafeArea())
+            .contentShape(Rectangle())
+            .onTapGesture { model.hideSeal() }
             .onAppear {
                 if reduceMotion { on = true }
                 else { withAnimation(CheinMotion.pop) { on = true } }
@@ -1039,22 +1020,25 @@ struct L19SealCard: View {
 struct L19PosterCard: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
-    @State private var on = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if model.poster {
-            ZStack {
-                CheinColor.settingsGround.opacity(on ? 0.55 : 0)
-                    .ignoresSafeArea()
-                    .onTapGesture { model.poster = false }
+            CheinSheetHost(kind: .medium, onClose: { model.poster = false }) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L19Text(text: L19Copy.posterReady.text(lang), style: .title3, weight: .bold)
+                    HStack {
+                        L19Text(text: L19Copy.posterReady.text(lang), style: .title3, weight: .bold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { model.poster = false }
+                    }
                     L19Hold(
                         hold: { model.saveImage() },
                         tap: {
                             model.poster = false
-                            model.sheet = .playShare
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 350_000_000)
+                                model.sheet = .playShare
+                            }
                         }
                     ) {
                         L19Photo(name: L19Media.map)
@@ -1065,14 +1049,9 @@ struct L19PosterCard: View {
                     .accessibilityLabel(Text(L19Copy.posterReady.text(lang)))
                 }
                 .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
-                .padding(CheinSpace.side)
-                .scaleEffect(on ? 1 : 0.92)
-                .opacity(on ? 1 : 0)
-            }
-            .onAppear {
-                if reduceMotion { on = true }
-                else { withAnimation(CheinMotion.pop) { on = true } }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(CheinColor.ground)
+                .environmentObject(model)
             }
         }
     }
