@@ -125,15 +125,11 @@ import XCTest
     func testRowsUseServerNamesThenRememberedNames() throws {
         let page = try decode(NativeBlacklistPage.self, firstPage)
         let members = CheinServerBlocklist.members(page.items, viewer: 1, names: ["4": "旧名字"])
-        XCTAssertEqual(members, [
-            CheinBlockedMember(id: 2, name: "昵称"),
-            CheinBlockedMember(id: 4, name: "旧名字"),
-            CheinBlockedMember(id: 3, name: "")
-        ])
+        XCTAssertEqual(members.map { "\($0.id):\($0.name)" }, ["2:昵称", "4:旧名字", "3:"])
         let hostile = [NativeBlacklistItem(blockID: 9, peerID: 1, nickname: "self"),
                        NativeBlacklistItem(blockID: 8, peerID: 2, nickname: " a "),
                        NativeBlacklistItem(blockID: 7, peerID: 2, nickname: "dup")]
-        XCTAssertEqual(CheinServerBlocklist.members(hostile, viewer: 1, names: [:]), [CheinBlockedMember(id: 2, name: "a")])
+        XCTAssertEqual(CheinServerBlocklist.members(hostile, viewer: 1, names: [:]).map { "\($0.id):\($0.name)" }, ["2:a"])
     }
 
     private func receipt(outcome: String, reason: String?, viewer: Int = 1) -> String {
