@@ -1248,37 +1248,9 @@ struct SealCeremony: View {
 }
 
 struct ShareSheet: View {
-    @Environment(\.cheinLang) private var lang
-    @EnvironmentObject private var session: L20Session
-
-    private let items: [(String, String, String)] = [
-        ("bubble.left", "微信好友", "已发送给微信好友"),
-        ("sparkles", "朋友圈", "已分享到朋友圈"),
-        ("link", "复制链接", "已复制链接"),
-        ("photo", "生成海报", "海报已生成，长按可保存"),
-        ("square.and.arrow.down", "保存图片", "已保存到相册")
-    ]
-
     @ViewBuilder var body: some View {
         SheetScaffold(title: "分享") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    ForEach(items, id: \.1) { icon, label, result in
-                        Tap(action: { session.report(result, haptic: .success) }, haptic: .light) {
-                            VStack(spacing: CheinSpace.cardGap) {
-                                Image(systemName: icon)
-                                    .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                Txt(label, style: .caption, role: .secondary, align: .center)
-                                    .frame(minWidth: CheinHit.minimum)
-                            }
-                        }
-                        .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
-                    }
-                }
-            }
+            L20ShareActions()
         }
     }
 }
@@ -1594,7 +1566,7 @@ struct PosterSheet: View {
                     }
                 }
             }
-            PButton("保存到相册", kind: .secondary, haptic: .light) { session.report("已保存到相册", haptic: .success) }
+            PButton("保存到相册", kind: .secondary, haptic: .light) { L20ShareSave.card(session, lang: lang) }
             PButton("分享到…", kind: .secondary) { session.sheet = .share }
             PButton("发到帖文", kind: .primary) {
                 session.sheet = nil

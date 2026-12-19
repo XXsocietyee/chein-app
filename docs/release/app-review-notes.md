@@ -1,35 +1,54 @@
 # App Review notes: Chein / 城瘾 1.0 (iPhone)
 
-Paste into App Store Connect → App Review Information → Notes. Owner decisions 2026-11-29: iPhone only; redeem codes grant event seats only. Owner decision 2026-12-01 ("v1 without IAP"): this version has no in-app purchase and no in-app payment of any kind; it replaces the 2026-11-29 payment notes (see docs/parity-g9/noiap.md). 2026-12-17: the unused audio background mode is not declared.
+Paste the "Notes" section into App Store Connect → App Review Information → Notes. Everything below describes what the Release build on `crit/safety` (from `native/launch-1217`) does when signed in against a live backend. Each claim names the screen a reviewer can open. Where a screen is not live in this build, the note says so instead of describing it.
 
-## What the app is
-Chein is a real-world city exploration and events app. Players join in-person walks, city orienteering rounds and club events at physical venues in their city. The app guides them on site (map, check-ins, photos, scoring) and connects them with local clubs.
+Owner decisions this rests on: iPhone only (2026-11-29); v1 has no in-app purchase or in-app payment (2026-12-01, `docs/parity-g9/noiap.md`); the audio background mode is not declared (2026-12-17); v1 is for adults only (K02, 2026-12-18).
 
-## Purchases and payments (Guidelines 3.1.1 / 3.1.3)
-- **This version has no in-app purchases and takes no payment of any kind.** There is no StoreKit, WeChat Pay, Alipay, Stripe or Apple Pay flow, for digital or physical items. No screen shows a buy, pay, renew, gift-purchase, top-up or tip button, and no screen tells the user to buy somewhere else.
-- **Digital content is used only by accounts that already own it.** A signed-in player sees and uses the tickets, passes and routes their account already holds: the ticket wallet and entry QR code, joining a team with an owned ticket, playing owned routes, their pass status and library, and their order history (read-only).
-- **Free events** can be registered for in the app. A paid-only event shows its details (and its listed price as information) with no sign-up button.
-- **Redeem codes** come from partner channels (schools, venues) and only create event registrations (seats at in-person events). They never unlock digital content.
-- **No withdrawals, payouts or tips.** There is no withdrawal, bank-card, payout or settlement screen, and no host tipping.
-- A host may cancel their own event; registrations are refunded by the backend to the original payment. That is a refund, not a payment taken in the app.
+## Notes (paste)
 
-## Background modes (2.5.4)
-- **Location (background):** only while the player has started a roam walk or a city orienteering round and the blue location indicator is visible. It records the walked route and on-site check-ins. It stops when the walk ends. Demo: Roam tab → Start roaming → lock the screen and walk; the route keeps recording.
-- **Audio:** this build does not declare the audio background mode. Nothing keeps playing after the screen locks. Voice messages and play-task clips play only while the app is open.
+**What the app is.** Chein is a real-world city exploration and events app. Players join in-person walks, city orienteering rounds and club events at physical venues. On site the app shows the map, check-ins, photos and scores, and it connects players with local clubs.
 
-## Account and safety
-- Sign in with Apple or phone number (China +86, US +1). WeChat sign-in is not in this version. Account deletion: Me → Settings → Delete account (账号注销), next to the user agreement and About.
-- User-generated content: every post, comment, profile, club post and chat has Report and Block. Reports are reviewed by our trust team; blocked users disappear from feeds and chats. Players can contact us in Me → Settings → About → Contact (customer service number), and see their reports in Settings → My reports.
-- Age rating: 18+ (matches the privacy policy).
+**Adults only.** Chein 1.0 is for people 18 and older. The first time the sign-in page opens on a device, a system alert asks "Are you 18 or older?" (你已年满 18 周岁吗？). Choosing "I'm under 18" (未满 18 周岁) closes sign-in and shows that Chein is currently for people 18 and older. The in-app legal text says the same in its "Rules for minors" section (未成年人规则).
 
-## Demo account
-- Phone and verification code: entered in App Store Connect → App Review Information → Sign-in (not in this public repo).
-- Backend: set `APP_REVIEW_PHONE` (the 11-digit number) and `APP_REVIEW_CODE` (6+ digits) on the production server (hengyin f91e408af). That number then receives no SMS and accepts only that code.
-- The account is already registered for one upcoming ticketed event and is a member of one club, so the reviewer can see the ticket wallet, club home and an event check-in. Its ticket was issued to the account before review; nothing is bought in the app.
+**Sign in.** Phone number with an SMS code (+86 in China, +1 in the US) or Sign in with Apple. WeChat sign-in is not in this version.
 
-## Notes for the reviewer
-- The app targets mainland China and the United States, in Simplified Chinese and English (it follows the phone's language).
-- Merchant tools are not in this version.
+**Purchases and payments (3.1.1 / 3.1.3).** This version has no in-app purchase and takes no payment of any kind. No screen shows a buy, pay, renew, top-up or tip button, and no screen sends the user to buy elsewhere. A signed-in player uses only what the account already holds: the ticket wallet and entry QR code, owned routes, pass status and read-only order history. Free events can be registered for in the app. A paid-only event shows its details and listed price as information, with no sign-up button. Redeem codes from partners (schools, venues) only create seats at in-person events and never unlock digital content. There are no withdrawal, payout or tipping screens.
+
+**Background location (2.5.4).** The only background mode is location. It is used only while the player has started a roam walk, with the blue location indicator visible. It records the walked route and check-ins, and it stops when the walk ends, the player pauses it or signs out. Location permission is "While Using the App"; the app never asks for "Always". To try it: Roam tab → Start roaming → lock the screen and walk. The app does not share a player's location with other people in this version.
+
+**User-generated content: report and block (1.2).**
+- Square (广场): every post and comment has ⋯ → 举报 (Report). The post menu also has 拉黑作者 (Block author), and tapping an author shows 拉黑 (Block).
+- Post detail: Report on the post and on each comment, and 屏蔽 (Block) on the author.
+- Clubs: on a club page, hold a post or use its ⋯ menu to report it or block its author. The club's own ⋯ menu reports the club, and each club event can be reported.
+- Topics: a topic's ⋯ menu → 举报 offers report reasons.
+- Chat: ⋯ in a conversation has 举报这条消息 (Report this message), 举报对方 (Report them), 拉黑 / 解除拉黑 (Block / Unblock) and 隐藏会话 (Hide chat).
+
+Reports go to our trust team with a reason and are reviewed against the community guidelines. Players can follow their reports in Messages → ⋯ → 我的举报 (My reports). Blocking takes effect on the server and on this phone. The blocked person's posts and comments disappear from Square and post detail right away, their club posts disappear from club pages, and they can no longer message the player. Messages → ⋯ → 黑名单 (Blocked) lists the people blocked on this phone and lets the player unblock them.
+
+**Account deletion (5.1.1(v)).** Me → Settings → 账号注销 (Delete account). The player confirms with an SMS code (or Apple for Apple accounts). The request can be withdrawn during the cooling-off period on the same screen.
+
+**Contact.** Me → Settings → About → Contact us (联系我们): live support chat and a support phone number (9:00–21:00).
+
+**Markets and languages.** Mainland China and the United States, in Simplified Chinese and English (the app follows the phone's language). Merchant tools are not in this version.
+
+## Demo account (not pasted publicly)
+
+- Phone and code go in App Store Connect → App Review Information → Sign-in, not in this repo.
+- Backend: set `APP_REVIEW_PHONE` (11 digits) and `APP_REVIEW_CODE` (6+ digits) on the production server (hengyin f91e408af). That number then gets no SMS and accepts only that code.
+- Before review, register the account for one upcoming event and add it to one club. The reviewer then sees the ticket wallet, a club home and an event check-in. The ticket is issued to the account before review; nothing is bought in the app.
+- The age alert appears once on the reviewer's device. Choose "I'm 18 or older".
+
+## Things this note deliberately does not claim
+
+These items are true of the code today. Change the paste text above only after the build changes.
+
+- **Blocked list is per phone.** The backend has no route that lists blocked members, so 黑名单 shows only the people blocked from this phone. Blocks made on another device still apply on the server (feeds, search and chat are filtered there) but are not listed. See `handoff/CRIT-SAFETY-REPORT.md`.
+- **Other members' profiles are not available in this build.** Tapping an author opens a page that says the player couldn't be found (`friend-profile` is not live). There is no profile content to report; the author can still be reported and blocked from the post, comment, club post or chat. The native profile screens already have Report and Block wired to the live endpoints for when they go live, and they say "not available yet" when they have no real member ID.
+- **Topic reviews** on a live topic are sample content in this build, so reporting a review says it isn't available yet. Reporting the topic itself works.
+- **Club post comments** are not shown for live clubs in this build, so there is nothing to report there.
+- **The age question is asked on the device**, once, before sign-in. The backend has no age-policy flag yet (`agePolicy=adults` is not implemented server-side), so the client always asks.
+- Core contains StoreKit code (`Core/WorkshopStoreKitLauncher.swift`) that nothing references. No screen can start a purchase.
 
 ## Push notifications (server settings, not in git)
+
 `apns.enabled=true`, `apns.keyId=ZJ6LZYB3KY`, `apns.teamId=9VHY8N755R`, `apns.keyPath=<server path to AuthKey_ZJ6LZYB3KY.p8>`, bundle `com.chengyinhub.chengyinApp`. Seller: Shanghai Chengyin Technology Co., Ltd.

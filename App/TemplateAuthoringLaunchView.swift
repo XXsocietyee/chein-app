@@ -53,6 +53,7 @@ extension AppSession {
                     imageSelectionApproved: { session.retainedImagePickerHost.nativeSelectionEnabled })
                     .environment(\.templateCoverSource, .init(makeService: { session.makeActivityCoverService() }, session: { session.publishingSession }))
                     .environment(\.rewardCouponSource, .session(session))
+                    .environment(\.templateScanMediaSource, session.makeTemplateScanMediaSource())
                     .id(visit)
             }
         .cyCreatorAuthoringRoot()

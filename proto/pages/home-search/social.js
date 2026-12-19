@@ -49,14 +49,15 @@
       if (state === 'closed') return gone('社区暂未开放', '返回上一页');
       if (state === 'unavailable') return gone('这条帖文暂不可用', '返回上一页');
       const p = postFor(params, state); const own = state === 'owner';
+      const block = { t: '拉黑作者', destructive: true, dialog: { title: '拉黑 ' + p.who + '？', msg: '拉黑后不再显示 TA 的帖文和评论，TA 也不能给你发消息。', ok: '拉黑', danger: true, then: { toast: '已拉黑 ' + p.who } } };
       const more = own
         ? { asheet: { title: '帖文操作', items: [{ t: '编辑', sheet: 'edit', full: '' }, { t: '删除', destructive: true, dialog: { title: '删除这条帖文？', msg: '删除后其他人将看不到它，评论也会一起移除。', ok: '删除', danger: true, then: { state: 'unavailable' } } }] } }
-        : { asheet: { title: '帖文操作', items: [{ t: '分享', sheet: 'share' }, { t: '举报', sheet: 'report' }] } };
+        : { asheet: { title: '帖文操作', items: [{ t: '分享', sheet: 'share' }, { t: '举报', sheet: 'report' }, block] } };
       const cmts = state === 'comments-empty' ? P.ui.empty({ icon: 'bubble', title: '还没有评论', detail: '来说第一句吧' })
         : state === 'comments-error' ? `<div class="state-box" style="margin:20px 16px"><b>评论加载失败</b><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`
           : COMMENTS.map((c) => comment(c, false)).join('');
       const busy = state === 'submitting';
-      return `<div class="${K}ph"><img class="av" src="${p.avatar}" alt=""${a({ asheet: { title: p.who, items: [{ t: '查看主页', push: 'friend-profile', params: { name: p.who } }, { t: '发私信', push: 'im-chat', params: { name: p.who } }, { t: '关注', toast: '已关注 ' + p.who }] } })} aria-label="打开用户主页"><div class="md"><b>${esc(p.who)}</b><span>${esc(p.when)}</span></div>${own ? '' : `<button class="${K}gz" data-toggle="已关注" aria-label="关注：${esc(p.who)}"><span>关注</span></button>`}<button class="glass-btn"${a(more)} aria-label="更多操作">${I('ellipsis', 20)}</button></div>
+      return `<div class="${K}ph"><img class="av" src="${p.avatar}" alt=""${a({ asheet: { title: p.who, items: [{ t: '查看主页', push: 'friend-profile', params: { name: p.who } }, { t: '发私信', push: 'im-chat', params: { name: p.who } }, { t: '关注', toast: '已关注 ' + p.who }, Object.assign({}, block, { t: '拉黑' })] } })} aria-label="打开用户主页"><div class="md"><b>${esc(p.who)}</b><span>${esc(p.when)}</span></div>${own ? '' : `<button class="${K}gz" data-toggle="已关注" aria-label="关注：${esc(p.who)}"><span>关注</span></button>`}<button class="glass-btn"${a(more)} aria-label="更多操作">${I('ellipsis', 20)}</button></div>
         <div class="${K}pb"><div class="${K}pt">${esc(p.text)}</div>
           ${p.pics.length ? `<div class="${K}media">${p.pics.map((src, i) => `<img src="${src}" alt="帖文图片 ${i + 1}" data-hs="sqView" data-i="${i}" data-pics='${esc(JSON.stringify(p.pics))}'>`).join('')}</div>` : ''}
           ${state === 'long-value' ? `<div class="${K}playcard"${a({ push: 'topic-detail', params: { id: 't2' } })}><div class="im"><img src="assets/shanghai-slice.jpg" alt=""></div><div class="bd"><div><b>苏州河胶片计划</b><div class="small muted">已完成 · 4 个节点 · 9.4 km</div></div><button class="btn small secondary"${a({ push: 'template-detail', params: { id: 't2' } })}>用这个模板</button><button class="btn small" style="background:#F8F8F8;color:#000"${a({ push: 'roam-start', params: { id: 't2' } })}>去玩</button></div></div>` : ''}

@@ -68,6 +68,7 @@ public struct L18PublishScreen: View {
     public var state: String
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.isPresented) private var isPresented
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.dismiss) private var dismiss
 
     private let params: [String: String]
@@ -88,10 +89,17 @@ public struct L18PublishScreen: View {
 
     @ViewBuilder private var page: some View {
         switch pageID {
-        case "publish-template":
-            PublishTemplateScreen(state: state)
-        case "template-editor":
-            TemplateEditorScreen(state: state)
+        case "publish-template", "template-editor":
+            if let sessionPage, CheinData.resolve(L18PublishData.self) != nil,
+               let path = CheinSessionPage.path(for: "publish-template") {
+                // The native editor's 保存草稿 / 发布玩法 have no write; the app's authoring flow posts
+                // /api/template/draft and /api/template/publish.
+                sessionPage(path).id(path)
+            } else if pageID == "publish-template" {
+                PublishTemplateScreen(state: state)
+            } else {
+                TemplateEditorScreen(state: state)
+            }
         case "publish-activity":
             PublishActivityScreen(state: state)
         case "publish-topic":

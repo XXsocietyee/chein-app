@@ -353,6 +353,8 @@ struct L19Stage: View {
             Group {
                 if model.livePlayGated {
                     L19LivePlayGate()
+                } else if model.liveRun {
+                    L19LivePlay()
                 } else {
                     L19GameShell()
                 }

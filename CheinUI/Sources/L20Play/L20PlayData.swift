@@ -1,11 +1,14 @@
 import Foundation
 import CheinRoute
+import SwiftUI
 
 // Live data for the L20Play pages that used to open an old app screen when signed in.
 //
 // - poi-challenge: `GET /api/city/nodes/{poiId}` (place, photo rule, quiz A–D, completed, badge),
 //   the scoped photo upload, and `POST /api/city/nodes/{id}/complete`. The app maps the Core roam
 //   reader / ChallengePOI writer into these lane types (`App/CheinDataL20PlayLive.swift`).
+// - play-scan: the scan-entry camera scanner, and the station code sent through the same journaled
+//   `/api/play/checkin` the L19 live run uses (L05). The page never marks a station itself.
 // - play-circle needs no data: the retired 商圈探索 link only reads its own `topicId` query.
 //
 // When nothing is registered (previews, CheinHost, tests) the pages keep their prototype sample data.
@@ -102,8 +105,24 @@ public enum L20PoiSubmitResult: Sendable, Equatable {
     case unavailable
 }
 
+/// Result of the in-play 扫码到达 (`/api/play/checkin` through the play runtime's journal).
+public enum L20PlayScanResult: Sendable, Equatable {
+    /// The server's receipt and readback confirm this station.
+    case confirmed
+    /// A settled refusal (another station's code, not this run); `message` is the server's words, may be empty.
+    case refused(message: String)
+    /// Sent, outcome unknown; it is settled from its receipt and never sent twice.
+    case pending
+    /// Nothing was sent: no station context, no write grant, or the station cannot take a code now.
+    case unavailable
+}
+
 @MainActor
 public protocol L20PlayData: AnyObject {
+    /// The camera scanner scan-entry uses; nil when the camera is not available in this build.
+    func l20Scanner(onCode: @escaping (String) -> Void) -> AnyView?
+    /// play-scan opened for one station (`activityId` or `topicId`, plus `nodeId`): sends the code it read.
+    func l20PlayScan(activityID: Int?, topicID: Int?, nodeID: Int, code: String) async -> L20PlayScanResult
     /// True when a player account is signed in.
     var l20SignedIn: Bool { get }
     /// `.loaded` — the node; `.empty` — no such place / cannot open (a retry would not change it);

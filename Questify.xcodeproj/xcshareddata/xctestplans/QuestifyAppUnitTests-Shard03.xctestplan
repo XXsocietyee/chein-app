@@ -636,6 +636,7 @@
         "TemplateRewardMedalClearTests",
         "TemplateRuleStepModelTests",
         "TemplateSampleBrowserViewTests",
+        "TemplateScanModelPipelineTests",
         "TemplateScanResponseEditorTests",
         "TemplateSensorDraftLifecycleTests",
         "TemplateStoryEditorLifecycleTests",

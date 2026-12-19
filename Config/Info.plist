@@ -13,6 +13,7 @@
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>QuestifyAppLinkDomain</key><string>$(QUESTIFY_APP_LINK_DOMAIN)</string>
     <key>QuestifyICPFiling</key><string>$(QUESTIFY_ICP_FILING)</string>
+    <key>QuestifyShareBaseURL</key><string>$(QUESTIFY_SHARE_BASE_URL)</string>
     <key>QuestifyWithdrawSupportWeChatID</key><string>$(QUESTIFY_WITHDRAW_SUPPORT_WECHAT_ID)</string>
     <key>CYStampImageOrigins</key><string>$(QUESTIFY_IMAGE_ORIGINS)</string>
     <key>CYWeatherKitEnabled</key><string>$(CY_WEATHERKIT_ENABLED)</string>
@@ -21,6 +22,16 @@
         <dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>chein</string><key>CFBundleURLSchemes</key><array><string>chein</string></array></dict>
         <dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>alipay-return</string><key>CFBundleURLSchemes</key><array><string>$(QUESTIFY_ALIPAY_RETURN_URL_SCHEME)</string></array></dict>
     </array>
+    <key>CFBundleDocumentTypes</key><array>
+        <dict><key>CFBundleTypeName</key><string>3D model</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key><array><string>com.pixar.universal-scene-description-mobile</string><string>com.apple.reality</string><string>org.khronos.glb</string></array></dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key><array>
+        <dict><key>UTTypeIdentifier</key><string>org.khronos.glb</string><key>UTTypeDescription</key><string>glTF Binary</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.3d-content</string></array>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>glb</string></array><key>public.mime-type</key><array><string>model/gltf-binary</string></array></dict></dict>
+    </array>
+    <key>LSSupportsOpeningDocumentsInPlace</key><false/>
     <key>LSApplicationQueriesSchemes</key><array><string>weixin</string><string>weixinULAPI</string><string>weixinURLParamsAPI</string><string>alipay</string><string>alipays</string><string>iosamap</string><string>baidumap</string></array>
     <key>NSPhotoLibraryAddUsageDescription</key><string>Save your first stamp photo, a walk card, a medal card, a city stamp slip, or a club game code to Photos when you choose to save it to Photos.</string>
     <key>NSSupportsLiveActivities</key><true/>

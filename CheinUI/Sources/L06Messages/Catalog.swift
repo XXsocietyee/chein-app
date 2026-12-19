@@ -166,6 +166,7 @@ private struct L06RouteStack: View {
     /// Pages that read the app's live data (L06MessagesData) instead of scripted samples:
     /// the 消息 list, and a chat opened from it by a real conversation id.
     private static func liveWired(_ route: L06Route) -> Bool {
+        if route.pageID == "blocked-users" { return CheinSafety.data != nil }
         guard L06Live.data != nil else { return false }
         switch route.pageID {
         case "im-list":

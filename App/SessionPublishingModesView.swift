@@ -92,6 +92,7 @@ private struct SessionPublishingRootChrome: ViewModifier {
         imageSelectionApproved: { session.retainedImagePickerHost.nativeSelectionEnabled })
         .environment(\.templateCoverSource, .init(makeService: { session.makeActivityCoverService() }, session: { session.publishingSession }))
         .environment(\.rewardCouponSource, .session(session))
+        .environment(\.templateScanMediaSource, session.makeTemplateScanMediaSource())
         .id(session.templateAuthoringViewIdentity))
 }
 
