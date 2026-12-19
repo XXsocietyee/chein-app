@@ -132,7 +132,6 @@ final class L01Session: ObservableObject {
     @Published var sheet: L01Sheet?
     /// Sheets sitting under the top one. The top one scales these to 0.92.
     @Published var coveredSheets: [L01Sheet] = []
-    @Published var sheetDismissing = false
     /// The page on screen was opened from a card, so it zooms and the page behind scales.
     @Published var cardOrigin = false
     /// Set when a hold wins, so the button's tap does not also run.
@@ -169,7 +168,6 @@ final class L01Session: ObservableObject {
     @Published var mutedDirects: Set<String> = []
     @Published var unmutedDirects: Set<String> = []
     @Published var showAllChannels = true
-    @Published var sheetFull = false
     @Published var channelFromClub = false
     @Published var hiddenInbox: Set<String> = []
     @Published var readInbox: Set<String> = []
@@ -366,7 +364,6 @@ final class L01Session: ObservableObject {
     }
 
     func presentSheet(_ next: L01Sheet) {
-        sheetDismissing = false
         if sheet == next { return }
         if let current = sheet {
             coveredSheets.removeAll { $0 == next }
@@ -375,23 +372,22 @@ final class L01Session: ObservableObject {
         sheet = next
     }
 
-    /// Starts the sheet-dismiss motion. The shell finishes the pop when the sheet is off screen.
+    /// Pops the top sheet; the one it covered comes back.
     func dismissSheet() {
-        guard sheet != nil, !sheetDismissing else { return }
-        sheetDismissing = true
+        guard sheet != nil else { return }
+        sheet = coveredSheets.popLast()
     }
 
-    func finishSheetDismiss() {
-        sheetDismissing = false
-        if let previous = coveredSheets.popLast() {
-            sheet = previous
-        } else {
-            sheet = nil
-        }
+    /// The native sheet at `depth` was swiped away: drop it and every sheet stacked on it.
+    func popSheets(to depth: Int) {
+        var layers = coveredSheets + (sheet.map { [$0] } ?? [])
+        guard layers.count > depth else { return }
+        layers.removeLast(layers.count - depth)
+        sheet = layers.popLast()
+        coveredSheets = layers
     }
 
     func closeSheets() {
-        sheetDismissing = false
         coveredSheets.removeAll()
         sheet = nil
     }

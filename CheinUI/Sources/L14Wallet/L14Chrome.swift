@@ -891,40 +891,18 @@ struct L14DialogLayer: View {
 
     var body: some View {
         if let dialog = session.dialog {
-            ZStack {
-                CheinColor.ground.opacity(0.72)
-                    .ignoresSafeArea()
-                    .onTapGesture { session.closeDialog() }
-                VStack(spacing: CheinSpace.side) {
-                    if isDanger(dialog) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.chein(.title2))
-                            .symbolRenderingMode(.monochrome)
-                            .foregroundStyle(CheinColor.warning)
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            CheinAlertHost(
+                title(dialog),
+                message: message(dialog),
+                actions: [
+                    CheinPopupAction(confirmTitle(dialog), role: isDanger(dialog) ? .destructive : .standard) {
+                        session.dialog = nil
+                        confirm(dialog)
                     }
-                    Text(title(dialog))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let message = message(dialog) {
-                        Text(message)
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    dialogConfirm(dialog)
-                    CheinButton(cancelTitle(dialog), kind: .secondary) { session.closeDialog() }
-                }
-                .padding(.top, CheinSpace.sectionTop)
-                .padding(.horizontal, CheinSpace.titleToContent - 2)
-                .padding(.bottom, CheinSpace.titleToContent - 2)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(.horizontal, CheinSpace.side + 2)
-            }
-            .transition(.scale(scale: 1.08).combined(with: .opacity))
+                ],
+                cancel: cancelTitle(dialog),
+                onClose: { session.dialog = nil }
+            )
         }
     }
 
@@ -965,19 +943,6 @@ struct L14DialogLayer: View {
         case .callSupport: false
         default: true
         }
-    }
-
-    private func dialogConfirm(_ dialog: L14Dialog) -> some View {
-        Button { confirm(dialog) } label: {
-            Text(confirmTitle(dialog))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(isDanger(dialog) ? CheinColor.destructive : CheinColor.primaryText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.primaryFill, in: Capsule())
-        }
-        .buttonStyle(L14Press())
     }
 
     private func confirm(_ dialog: L14Dialog) {

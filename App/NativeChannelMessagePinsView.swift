@@ -91,7 +91,7 @@ import SwiftUI
             }
         }
         .refreshable { await coordinator.pins.reload() }
-        .cyDialogSheet(copy.text("p23.confirm.title"),
+        .confirmationDialog(copy.text("p23.confirm.title"),
                             isPresented: Binding(get: { pinSelection != nil }, set: { shown in if !shown { pinSelection = nil } }),
                             titleVisibility: .visible, presenting: pinSelection) { selection in
             // confirmRemoval re-checks canStart and the current selection, so a stale tap only reports the change.

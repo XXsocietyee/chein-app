@@ -189,7 +189,7 @@ private struct ModUpgradeUnavailable: View {
         .privacySensitive()
         .onAppear { Task { await controller.recover() } }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await controller.recover() } } }
-        .confirmationDialog(upgradeString("confirmQuestion", locale: locale), isPresented: Binding(
+        .alert(upgradeString("confirmQuestion", locale: locale), isPresented: Binding(
             get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
             if let reviewed = confirming {
                 Button { controller.confirm(reviewed, confirmedByBuyer: true); confirming = nil } label: { upgradeText("confirm") }

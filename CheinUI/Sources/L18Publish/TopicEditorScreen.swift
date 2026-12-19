@@ -187,26 +187,21 @@ struct TopicEditorScreen: View {
                 if showsBar { bottomBar }
             }
             .animation(CheinMotion.push, value: live)
-            .accessibilityHidden(share != nil || sheet != nil)
             if live == "submitting" {
                 publishingMask
                     .transition(.opacity)
             }
-            if share != nil || sheet != nil {
-                L18MotionSheet(pop: false, showsBehind: coverBehind, onDismiss: dismissCover) {
-                    if share != nil, let kind = sheet {
-                        sheetBody(kind)
-                    } else if let kind = sheetBehind {
-                        sheetBody(kind)
-                    }
-                } front: {
-                    if let message = share {
-                        L18ShareSheet(message: message)
-                    } else if let kind = sheet {
-                        sheetBody(kind)
-                    }
+            L18MotionSheet(
+                layers: coverLayers,
+                id: { $0.sheet?.rawValue ?? "share" },
+                kind: { $0.sheet == nil ? .medium : .tall },
+                onDismiss: dismissCover
+            ) { layer in
+                if let kind = layer.sheet {
+                    sheetBody(kind)
+                } else if let message = layer.share {
+                    L18ShareSheet(message: message)
                 }
-                .zIndex(3)
             }
             if let menu {
                 menuSheet(menu)
@@ -4398,9 +4393,12 @@ struct TopicEditorScreen: View {
 
     // MARK: sheet layering
 
-    private var coverBehind: Bool {
-        if share != nil { return sheet != nil }
-        return sheetBehind != nil
+    private var coverLayers: [(sheet: Sheet?, share: CheinCopy?)] {
+        var layers: [(sheet: Sheet?, share: CheinCopy?)] = []
+        if share == nil, let sheetBehind, sheet != nil { layers.append((sheetBehind, nil)) }
+        if let sheet { layers.append((sheet, nil)) }
+        if let share { layers.append((nil, share)) }
+        return layers
     }
 
     private func dismissCover() {
@@ -5417,89 +5415,28 @@ struct L18SwipeBack: ViewModifier {
     }
 }
 
-struct L18MotionSheet<Front: View, Behind: View>: View {
-    var pop: Bool
-    var showsBehind: Bool
+/// Native sheets (D, or C for `kind`), each presented from inside the one below.
+struct L18MotionSheet<Layer, Front: View>: View {
+    let layers: [Layer]
+    var depth = 0
+    let id: (Layer) -> String
+    let kind: (Layer) -> CheinPresentationKind
     var onDismiss: () -> Void
-    @ViewBuilder var behind: () -> Behind
-    @ViewBuilder var front: () -> Front
-    @State private var drag: CGFloat = 0
-    @State private var tracking = false
-    @State private var shown = false
-    @State private var closing = false
+    @ViewBuilder var front: (Layer) -> Front
 
     var body: some View {
-        GeometryReader { geo in
-            let height = max(geo.size.height, 1)
-            let fade = max(0, 1 - max(0, drag) / height)
-            ZStack(alignment: .bottom) {
-                Color.black.opacity(0.5 * (shown ? fade : 0))
-                    .ignoresSafeArea()
-                    .onTapGesture { close(height) }
-                if showsBehind {
-                    behind()
-                        .scaleEffect(0.92)
-                        .offset(y: 8)
-                        .opacity(0.8)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-                VStack(spacing: 0) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: 36, height: 5)
-                        .padding(.top, 8)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .opacity(shown ? 1 : 0.6)
-                        .animation(CheinMotion.glass, value: shown)
-                        .accessibilityLabel(Text("调整高度"))
-                    front()
-                }
-                .frame(maxWidth: .infinity, maxHeight: pop ? nil : .infinity, alignment: .top)
-                .background(CheinColor.ground.ignoresSafeArea())
-                .offset(y: shown ? drag : height)
-                .simultaneousGesture(dragGesture(height))
+        if depth < layers.count {
+            let layer = layers[depth]
+            CheinSheetHost(kind: kind(layer), onClose: { if depth == layers.count - 1 { onDismiss() } }) {
+                front(layer)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(CheinColor.ground.ignoresSafeArea())
+                    .overlay {
+                        L18MotionSheet(layers: layers, depth: depth + 1, id: id, kind: kind, onDismiss: onDismiss, front: front)
+                    }
             }
-            .animation(tracking ? nil : (pop ? CheinMotion.pop : CheinMotion.sheet), value: drag)
-            .animation(pop ? CheinMotion.pop : CheinMotion.sheet, value: shown)
-            .animation(CheinMotion.sheet, value: showsBehind)
+            .id(id(layer))
         }
-        .task { shown = true }
-        .task(id: closing) {
-            guard closing else { return }
-            try? await Task.sleep(nanoseconds: 320_000_000)
-            onDismiss()
-        }
-    }
-
-    private func dragGesture(_ height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 6).onChanged { value in
-            guard !closing else { return }
-            if !tracking && value.startLocation.y >= 96 { return }
-            tracking = true
-            let raw = value.translation.height
-            drag = raw < 0 ? raw / 3 : raw
-        }.onEnded { value in
-            guard tracking, !closing else {
-                tracking = false
-                return
-            }
-            tracking = false
-            if value.predictedEndTranslation.height > height * 0.5 {
-                close(height)
-            } else {
-                drag = 0
-            }
-        }
-    }
-
-    private func close(_ height: CGFloat) {
-        guard !closing else { return }
-        closing = true
-        tracking = false
-        drag = height
-        shown = false
     }
 }
 

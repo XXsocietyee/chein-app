@@ -47,40 +47,13 @@
     },
   });
 
+  /* 漫游 root is replaced by pages/roam-journey/xcx-roam-root.js (mini-program pages/roam/index).
+     Register here so the tab keeps its place in the review list; that file overwrites render/states before boot. */
   P.page({
     id: 'roam', title: '漫游', area: '核心', route: '/pages/roam/index',
-    bind: (root, ctx) => {
-      if (P.roamPassportBind) P.roamPassportBind(root, { state: ctx.state === 'signed-out' ? 'guest' : 'normal' });
-      // AUDIT-5 P1-16: the map pins live only in the open map window above 附近活动 — never over the section header or cards
-      const pinsL = root.querySelector('.roam-pins'); const win = root.querySelector('.roam-mapwin');
-      const fitPins = () => { if (!pinsL || !win || !win.offsetHeight) return; let y = 0; for (let n = win; n && n !== root; n = n.offsetParent) y += n.offsetTop; pinsL.style.top = y + 'px'; pinsL.style.height = win.offsetHeight + 'px'; pinsL.style.overflow = 'hidden'; };
-      fitPins(); requestAnimationFrame(fitPins); setTimeout(fitPins, 300);
-      // 漫游护照 is a fixed dark page: no 继续游戏 over it (owner 12-12)
-      const tb = document.getElementById('tabbar');
-      root.querySelectorAll('[data-pane="roamseg"] button').forEach((b, i) => b.addEventListener('click', () => { if (tb) tb.classList.toggle('mp-off', i === 1); root.classList.toggle('pp-on', i === 1); })); // 漫游护照 sits on plain black, like the mini-program
-    },
-    states: ['normal', 'loading', 'error', 'no-permission', 'empty', 'signed-out', 'recover', 'denied', 'passport-error'],
-    refs: { normal: 'B01-roam-intro', 'no-permission': 'B03-roam-noperm', empty: 'B04-roam-notrack' },
-    bg: 'map:assets/gameplay/map-9914601-dark.jpg',
-    nav: { title: '', right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
-    render: ({ state }) => {
-      const pins = /signed-out|no-permission|loading|error/.test(state) ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:50%"></span>${[[22, 30, 'flag', 'activity-detail'], [80, 24, 'camera', 'activity-detail'], [68, 70, 'star', 'activity-detail'], [32, 72, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
-      if (state === 'signed-out') return `<div class="lt">漫游</div>${ui.signedOut({ detail: '登录后开始漫游，点亮你走过的城市' })}`;
-      if (state === 'denied') return `<div class="lt">漫游</div><div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前内容无法查看</b></div>`;
-      if (state === 'no-permission') return `<div class="lt">漫游</div>${ui.noPermission({ title: '需要定位才能开始漫游', detail: '请开启定位后重试', action: { label: '去设置', on: { dialog: { title: '允许城瘾使用你的位置？', msg: '用于显示附近路线和点亮城市地图', ok: '允许', then: { state: 'normal' } } } } })}`;
-      // state gap (create area): the roam root loads nearby routes and the passport — a first open waits, a dropped network fails
-      if (state === 'loading') return `<div class="roam-c"><div class="lt">漫游</div>${ui.skeleton('cards')}</div>`;
-      if (state === 'error') return `<div class="roam-c"><div class="lt">漫游</div>${ui.error({ detail: '附近路线没有加载出来，检查网络后重试' })}</div>`;
-      const perm = state === 'recover' ? `<div class="banner err">${I('warn', 16)}<span style="flex:1"><b>上次漫游需要确认</b><div class="small">本机漫游记录暂时无法读取，请重试确认</div></span><button class="link" data-busy data-busy-then='{"state":"normal"}'>确认漫游记录</button></div>` : '';
-      const tickets = state === 'empty'
-        ? ui.empty({ icon: 'route', title: '还没有漫游路线', detail: '从附近活动或主题里选一条，开始你的第一次漫游', action: { label: '去看看主题', on: { push: 'topic-list' } } })
-        : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" style="--tc:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}" data-push="play-hub" data-params='{"id":"${t.id}"}'><div class="stub">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
-      const passSel = state === 'passport-error' ? 1 : 0;
-      return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs" style="display:flex;align-items:center;justify-content:space-between">${ui.seg(['开始漫游', '漫游护照'], passSel, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets, passSel)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'passport-error' ? 'error' : 'normal' }) : '', passSel)}
-        ${ui.pane('roamseg', 0, `<div class="roam-mapwin" style="height:176px"></div>
-        <div class="sec"><h3>附近活动</h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
-        <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div><div class="roam-endpad" aria-hidden="true"></div>`, passSel)}</div>`;
-    },
+    states: ['normal'],
+    nav: false, large: false,
+    render: () => '',
   });
 
   /* 俱乐部 — clubs only. Posts are a separate page (post-feed) per owner review 12-11. */

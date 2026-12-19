@@ -100,7 +100,7 @@ import SwiftUI
         .cySheet(item: model.confirmationBinding(confirmation)) { captured in Group {
             ApprovedReleasePublicationConfirmationView(original: captured, cancel: model.cancel, confirm: model.confirm)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         }
         .onDisappear { original.publisher?.close(); original.flow.close() }

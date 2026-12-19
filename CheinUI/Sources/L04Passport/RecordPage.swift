@@ -16,7 +16,6 @@ struct RecordPage: View {
     @State private var pinID: String?
     @State private var showDirections = false
     @State private var castTick = 0
-    @State private var localScrim: CGFloat = 0
 
     init(state: String, params: [String: String] = [:]) {
         self.state = state
@@ -366,51 +365,22 @@ struct RecordPage: View {
         .l04Shimmer()
     }
 
+    /// The card and pin sheets (C); directions opens from the pin sheet.
     private var recordSheets: some View {
-        let shareOn = session.shareOpen
-        let pinOn = pinID != nil
-        return ZStack(alignment: .bottom) {
-            L04SheetBackdrop(level: shareOn ? session.sheetScrim : localScrim) { closeTop() }
-            L04Panel(
-                isPresented: $showCard,
-                covered: shareOn,
-                reportsScrim: showCard && pinOn == false && showDirections == false && shareOn == false,
-                onLevel: { localScrim = $0 }
-            ) {
-                footprintSheet
-            }
-            L04Panel(
-                isPresented: pinPresented,
-                covered: showDirections || shareOn,
-                reportsScrim: pinOn && showDirections == false && shareOn == false,
-                onLevel: { localScrim = $0 }
-            ) {
-                pinBody
-            }
-            L04Panel(
-                isPresented: $showDirections,
-                pop: true,
-                reportsScrim: showDirections && shareOn == false,
-                onLevel: { localScrim = $0 }
-            ) {
-                if let place = L04Data.places.first(where: { $0.id == pinID }) {
-                    directions(place)
+        Color.clear
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .l04Sheet(isPresented: $showCard) { footprintSheet }
+            .background {
+                Color.clear.l04Sheet(isPresented: pinPresented) {
+                    pinBody.l04Sheet(isPresented: $showDirections) {
+                        if let place = L04Data.places.first(where: { $0.id == pinID }) {
+                            directions(place)
+                        }
+                    }
                 }
             }
-        }
-        .allowsHitTesting(showCard || pinOn || showDirections || shareOn || localScrim > 0.05)
-    }
-
-    private func closeTop() {
-        if session.shareOpen {
-            session.shareOpen = false
-        } else if showDirections {
-            showDirections = false
-        } else if pinID != nil {
-            pinID = nil
-        } else {
-            showCard = false
-        }
     }
 
     private var footprintSheet: some View {

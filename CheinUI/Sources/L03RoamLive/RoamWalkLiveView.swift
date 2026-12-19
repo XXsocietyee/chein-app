@@ -464,7 +464,7 @@ struct L03WalkLivePage: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
         }
-        .presentationDetents([.medium, .large])
+        .cheinPresentation(.tall)
     }
 
     private func placeRow(_ place: L03WalkPlace) -> some View {

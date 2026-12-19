@@ -25,7 +25,6 @@ struct L16HitButton<Label: View>: View {
     }
 }
 
-/// Sheet title matches prototype `h4`: centered, no close button. The grabber and this title drag the sheet.
 struct L16HeadedSheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
@@ -34,14 +33,12 @@ struct L16HeadedSheet<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Text(title.text(lang))
-                .font(.chein(.title3, weight: .semibold))
+                .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .l16HeaderDrag()
-                .padding(.top, CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, CheinSpace.side)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
@@ -55,426 +52,84 @@ struct L16HeadedSheet<Content: View>: View {
     }
 }
 
-@MainActor
-final class L16SheetMotion: ObservableObject {
-    @Published var offset: CGFloat = 0
-    @Published var dragging = false
-    @Published var releaseID = 0
-    @Published var snapTick = 0
-    var releaseValue: CGFloat = 0
-    var releaseVelocity: CGFloat = 0
-    var releaseCrossed = false
-    var travel: CGFloat = 1
-    var screen: CGFloat = 1
-    private var origin: CGFloat = 0
-    private var snapArmed = false
-
-    func follow(_ value: DragGesture.Value) {
-        if !dragging {
-            dragging = true
-            origin = offset
-        }
-        offset = origin + value.translation.height
-        let span = travel > 1 ? travel : screen * 0.5
-        let inZone = offset > span * 0.45
-        if inZone, snapArmed == false {
-            snapArmed = true
-            snapTick += 1
-        } else if inZone == false {
-            snapArmed = false
-        }
-    }
-
-    func release(_ value: DragGesture.Value) {
-        guard dragging else { return }
-        dragging = false
-        releaseValue = origin + value.predictedEndTranslation.height
-        releaseVelocity = value.velocity.height
-        releaseCrossed = snapArmed
-        snapArmed = false
-        releaseID += 1
-    }
-}
-
-private struct L16SheetMotionKey: EnvironmentKey {
-    static let defaultValue: L16SheetMotion? = nil
-}
-
-extension EnvironmentValues {
-    var l16SheetMotion: L16SheetMotion? {
-        get { self[L16SheetMotionKey.self] }
-        set { self[L16SheetMotionKey.self] = newValue }
-    }
-}
-
-private struct L16HeaderDrag: ViewModifier {
-    @Environment(\.l16SheetMotion) private var motion
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if let motion {
-            content.gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { motion.follow($0) }
-                    .onEnded { motion.release($0) }
-            )
-        } else {
-            content
-        }
-    }
-}
-
-private struct L16WidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 1
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-/// A row or tile settles in the way `member-in` does.
-private struct L16Settle: ViewModifier {
-    @State private var on = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : CheinRadius.xs)
-            .scaleEffect(on ? 1 : 0.98)
-            .animation(CheinMotion.push, value: on)
-            .onAppear { on = true }
-    }
-}
-
-/// Edge swipe follows the finger, then finishes or cancels with the swipe-back springs.
-private struct L16EdgeBack: ViewModifier {
-    @EnvironmentObject private var bus: L16Bus
-    var enabled: Bool
-    @State private var drag: CGFloat = 0
-    @State private var dragOrigin: CGFloat = 0
-    @State private var tracking = false
-    @State private var width: CGFloat = 1
-    @State private var finishPulse = 0
-    @State private var cancelPulse = 0
-    @State private var snapArmed = false
-    @State private var crossed = false
-    @State private var resetTask: Task<Void, Never>?
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: drag)
-            .background {
-                GeometryReader { proxy in
-                    Color.clear.preference(key: L16WidthKey.self, value: max(proxy.size.width, 1))
-                }
-            }
-            .onPreferenceChange(L16WidthKey.self) { width = max($0, 1) }
-            .simultaneousGesture(edge)
-            .preference(key: CheinInnerNavigation.self, value: enabled)
-            .cheinHaptic(.light, trigger: finishPulse)
-            .cheinHaptic(.selection, trigger: cancelPulse)
-    }
-
-    private var edge: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
-            .onChanged { value in
-                guard enabled else { return }
-                if !tracking {
-                    guard value.startLocation.x < CheinSpace.titleToContent else { return }
-                    guard value.translation.width > CheinRadius.xs else { return }
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    tracking = true
-                    dragOrigin = drag
-                    resetTask?.cancel()
-                }
-                let raw = dragOrigin + value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = raw < 0 ? raw / 3 : raw
-                }
-                let inZone = raw > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    crossed = true
-                    finishPulse += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard tracking else { return }
-                tracking = false
-                let projected = dragOrigin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > width * 0.5 {
-                    if crossed == false { finishPulse += 1 }
-                    crossed = false
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L16Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) { drag = width }
-                    // Pop while the page is still sliding out, so it never snaps back on screen before leaving.
-                    bus.pop()
-                    resetTask = Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 720_000_000)
-                        guard Task.isCancelled == false else { return }
-                        drag = 0
-                    }
-                } else {
-                    if crossed == false { cancelPulse += 1 }
-                    crossed = false
-                    snapArmed = false
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L16Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { drag = 0 }
-                }
-            }
-    }
-}
-
 extension View {
     func l16Settle() -> some View { modifier(L16Settle()) }
     func l16EdgeBack(enabled: Bool = true) -> some View { modifier(L16EdgeBack(enabled: enabled)) }
-    func l16HeaderDrag() -> some View { modifier(L16HeaderDrag()) }
 }
 
 /// Bottom sheet. Present and dismiss with `CheinMotion.sheet` (a menu uses `CheinMotion.pop`).
 /// The grabber and header follow the finger. Past about half the sheet height it dismisses; otherwise it snaps back.
 /// The scrim fades with the drag. A sheet under another scales to 0.92. Glass fades in with `CheinMotion.glass`.
+/// Native sheet (C, or D when `full`). Bumping `dismissSignal` closes it; any close calls `onDismiss`.
 struct L16MotionSheet<Content: View>: View {
     var full: Bool = false
-    var recessed: Bool = false
-    var menu: Bool = false
     var dismissSignal: Int = 0
+    var isDirty: Bool = false
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
     @EnvironmentObject private var covers: L16Covers
-    @State private var counted = false
-    @StateObject private var motion = L16SheetMotion()
-    @State private var presented = false
-    @State private var popped = false
-    @State private var glassOn = false
-    @State private var closed = false
-    @State private var dismissTask: Task<Void, Never>?
-
-    private var curve: Animation { menu ? CheinMotion.pop : CheinMotion.sheet }
+    @EnvironmentObject private var bus: L16Bus
+    @State private var level: Int?
 
     var body: some View {
-        GeometryReader { geo in
-            let screen = max(geo.size.height, 1)
-            let y = presented ? rubber(motion.offset) : screen
-            let limit = motion.travel > 1 ? motion.travel : screen * 0.5
-            let scrim = presented ? max(0, 1 - max(0, y) / max(limit, 1)) : 0
-            ZStack(alignment: .bottom) {
-                if !recessed {
-                    Color.black.opacity((menu ? 0.72 : 0.45) * scrim)
-                        .ignoresSafeArea()
-                        .contentShape(Rectangle())
-                        .onTapGesture { dismiss() }
+        CheinSheetHost(kind: full ? .tall : .medium, isDirty: .constant(isDirty), onClose: onDismiss) {
+            L16MotionCloser(signal: dismissSignal) { content() }
+                .overlay { L16ShareLayer(level: (level ?? covers.depth) + 1) }
+                .environmentObject(covers)
+                .environmentObject(bus)
+                .onAppear {
+                    guard level == nil else { return }
+                    level = covers.depth
+                    covers.depth += 1
                 }
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    card(height: full ? max(screen - CheinSpace.sectionTop - CheinSpace.side, 1) : screen * 0.62)
-                        .padding(.horizontal, full ? 0 : CheinRadius.xs)
-                        .padding(.bottom, full ? 0 : CheinRadius.xs)
-                        .scaleEffect(recessed ? 0.92 : (menu && !popped ? 0.6 : 1), anchor: .bottom)
-                        .opacity(menu && !popped ? 0 : 1)
-                        .brightness(recessed ? -0.2 : 0)
-                        .offset(y: y + (recessed ? CheinRadius.xs : 0))
-                        .allowsHitTesting(!recessed)
+                .onDisappear {
+                    guard level != nil else { return }
+                    covers.depth = max(0, covers.depth - 1)
+                    level = nil
                 }
-            }
-            .animation(motion.dragging ? nil : curve, value: presented)
-            .animation(motion.dragging ? nil : curve, value: motion.offset)
-            .animation(motion.dragging ? nil : curve, value: popped)
-            .animation(CheinMotion.sheet, value: recessed)
-            .onAppear {
-                motion.screen = screen
-                withAnimation(curve) {
-                    presented = true
-                    popped = true
-                }
-                withAnimation(CheinMotion.glass) { glassOn = true }
-            }
-            .onChange(of: geo.size.height) { _, height in
-                motion.screen = max(height, 1)
-            }
-        }
-        .ignoresSafeArea(edges: .bottom)
-        .cheinHaptic(.light, trigger: motion.snapTick)
-        // Each mounted layer blocks page swipes until its exit animation finishes.
-        .onAppear {
-            guard !counted else { return }
-            covers.depth += 1
-            counted = true
-        }
-        .onDisappear {
-            guard counted else { return }
-            covers.depth = max(0, covers.depth - 1)
-            counted = false
-        }
-        .onChange(of: motion.dragging) { _, isDragging in
-            guard isDragging else { return }
-            dismissTask?.cancel()
-            if closed {
-                closed = false
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    presented = true
-                    popped = true
-                }
-            }
-        }
-        .onChange(of: motion.releaseID) { _, _ in
-            let projected = motion.releaseValue
-            let velocity = motion.releaseVelocity
-            let travel = motion.travel > 1 ? motion.travel : motion.screen * 0.5
-            if projected > travel * 0.45 {
-                dismiss(tick: !motion.releaseCrossed, velocity: velocity)
-            } else {
-                let animation = velocity == 0 ? curve : L16Feel.spring(response: menu ? 0.36 : 0.33, dampingFraction: menu ? 0.78 : 1, velocity: velocity)
-                withAnimation(animation) { motion.offset = 0 }
-            }
-        }
-        .onChange(of: dismissSignal) { _, signal in
-            guard signal > 0 else { return }
-            dismiss()
         }
     }
+}
 
-    private func card(height: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textPrimary.opacity(0.3))
-                .frame(width: CheinSpace.hit, height: CheinRadius.xs / 2)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .l16HeaderDrag()
-            content()
-        }
-        .frame(maxWidth: .infinity, maxHeight: height, alignment: .top)
-        .frame(height: menu ? nil : height, alignment: .top)
-        .background {
-            ZStack {
-                CheinColor.surface.opacity(0.66)
-                Rectangle().fill(.ultraThinMaterial).opacity(glassOn ? 1 : 0)
+private struct L16MotionCloser<Content: View>: View {
+    let signal: Int
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        content()
+            .onChange(of: signal) { _, next in
+                if next > 0 { dismiss() }
             }
-            .ignoresSafeArea(edges: .bottom)
-        }
-        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-        .background {
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { motion.travel = proxy.size.height }
-                    .onChange(of: proxy.size.height) { _, height in motion.travel = height }
+    }
+}
+
+/// `items` as native sheets, each presented from inside the one below.
+struct L16MotionStack<Item: Identifiable, Content: View>: View {
+    let items: [Item]
+    var depth = 0
+    let full: (Item) -> Bool
+    let signal: (Item) -> Int
+    var dirty: (Item) -> Bool = { _ in false }
+    let onDismiss: () -> Void
+    @ViewBuilder let content: (Item) -> Content
+
+    var body: some View {
+        if depth < items.count {
+            let item = items[depth]
+            L16MotionSheet(full: full(item), dismissSignal: signal(item), isDirty: dirty(item), onDismiss: onDismiss) {
+                content(item)
+                    .overlay {
+                        L16MotionStack(items: items, depth: depth + 1, full: full, signal: signal, dirty: dirty, onDismiss: onDismiss, content: content)
+                    }
             }
-        }
-        .environment(\.l16SheetMotion, motion)
-    }
-
-    private func rubber(_ raw: CGFloat) -> CGFloat {
-        guard raw < 0 else { return raw }
-        return -CGFloat(pow(Double(-raw), 0.7))
-    }
-
-    private func dismiss(tick: Bool = true, velocity: CGFloat = 0) {
-        guard !closed else { return }
-        dismissTask?.cancel()
-        closed = true
-        if tick { motion.snapTick += 1 }
-        let animation = velocity == 0 ? curve : L16Feel.spring(response: menu ? 0.36 : 0.33, dampingFraction: menu ? 0.78 : 1, velocity: velocity)
-        withAnimation(animation) {
-            presented = false
-            popped = false
-            motion.offset = 0
-        }
-        let wait: UInt64 = menu ? 360_000_000 : 330_000_000
-        dismissTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: wait)
-            guard Task.isCancelled == false else { return }
-            onDismiss()
+            .id(item.id)
         }
     }
 }
 
 /// Centered dialog. Opens and closes with `CheinMotion.pop`.
-struct L16MotionDialog: View {
-    @Environment(\.cheinLang) private var lang
-    let title: CheinCopy
-    let message: CheinCopy
-    let confirm: CheinCopy
-    var destructive = false
-    var onConfirm: () -> Void
-    var onDismiss: () -> Void
-    @State private var on = false
-    @State private var closed = false
-    @State private var taps = 0
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(on ? 0.72 : 0)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { close() }
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if destructive {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.warning)
-                        .frame(maxWidth: .infinity)
-                }
-                Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                Text(message.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                if destructive {
-                    Button {
-                        taps += 1
-                        onConfirm()
-                        close()
-                    } label: {
-                        Text(confirm.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.destructive, in: Capsule())
-                    }
-                    .buttonStyle(L16Press())
-                    .cheinHaptic(.light, trigger: taps)
-                } else {
-                    CheinButton(confirm.text(lang)) {
-                        onConfirm()
-                        close()
-                    }
-                }
-                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { close() }
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
-            .scaleEffect(on ? 1 : 1.08)
-            .opacity(on ? 1 : 0)
-        }
-        .animation(CheinMotion.pop, value: on)
-        .onAppear { withAnimation(CheinMotion.pop) { on = true } }
-    }
-
-    private func close() {
-        guard !closed else { return }
-        closed = true
-        withAnimation(CheinMotion.pop) { on = false }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 360_000_000)
-            onDismiss()
-        }
-    }
-}
 
 /// Share sheet rows from the prototype share surface.
 struct L16ShareCover: View {
@@ -1183,14 +838,12 @@ fileprivate struct L16RepSheet<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .center, spacing: CheinRadius.xs) {
-                CheinGlassClose(action: close)
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 Text(title.text(lang))
-                    .font(.chein(.title3, weight: .semibold))
+                    .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 if let ok {
                     Button {
@@ -1208,14 +861,10 @@ fileprivate struct L16RepSheet<Content: View>: View {
                     .buttonStyle(L16RepCirclePress())
                     .cheinHaptic(okHaptic, trigger: okTaps)
                     .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
-                } else {
-                    Color.clear
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .accessibilityHidden(true)
                 }
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
             }
-            .contentShape(Rectangle())
-            .l16HeaderDrag()
+            .padding(.top, CheinSpace.side)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
@@ -1966,17 +1615,14 @@ struct ReportDetailPage: View {
         .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.warning, trigger: warn)
         .overlay {
-            ZStack {
-                ForEach(Array(covers.enumerated()), id: \.element.id) { index, item in
-                    L16MotionSheet(
-                        full: item == .form,
-                        recessed: index < covers.count - 1,
-                        dismissSignal: item == closeTarget ? dismissSignal : 0,
-                        onDismiss: { closedCover() }
-                    ) {
-                        appealCover(item)
-                    }
-                }
+            L16MotionStack(
+                items: covers,
+                full: { $0 == .form },
+                signal: { $0 == closeTarget ? dismissSignal : 0 },
+                dirty: { $0 == .form && !draft.isEmpty && covers.last == .form },
+                onDismiss: { closedCover() }
+            ) { item in
+                appealCover(item)
             }
         }
     }

@@ -211,22 +211,23 @@ struct L19AuditOverlay: View {
     }
 
     private var auditSheet: some View {
-        ZStack(alignment: .bottom) {
-            Color.black.opacity(0.45)
-                .ignoresSafeArea()
-                .onTapGesture { model.show("normal") }
-            VStack(alignment: .leading, spacing: 12) {
-                Text(sheetTitle.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                sheetBody
+        CheinSheetHost(kind: .medium, onClose: { model.show("normal") }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(sheetTitle.text(lang))
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { model.show("normal") }
+                    }
+                    sheetBody
+                }
+                .padding(20)
             }
-            .padding(20)
-            .frame(maxWidth: .infinity)
-            .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .padding(.horizontal, 8)
-            .padding(.bottom, 8)
+            .background(CheinColor.ground)
+            .environmentObject(model)
         }
     }
 

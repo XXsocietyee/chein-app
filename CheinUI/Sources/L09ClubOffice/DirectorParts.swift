@@ -384,7 +384,7 @@ struct L09DirTextArea: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: 70, alignment: .topLeading)
                 .padding(CheinRadius.s)
-                .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
+                .cheinFieldBackground(CheinRadius.continuous(CheinRadius.s))
                 .accessibilityLabel(Text(placeholder.text(lang)))
                 .onChange(of: text) { _, new in
                     if new.count > limit { text = String(new.prefix(limit)) }

@@ -322,390 +322,59 @@ struct L08ClubFormsPressStyle: ButtonStyle {
     }
 }
 
+/// A pop-up sheet on the CheinDesign kit, hosted from an overlay: C (medium ↔ large), or D when `full`, `cover`
+/// or titled (`dismissTitle`: large title and the round × top right). A sheet opened from this one is placed in its
+/// content so it stacks as the iOS card stack.
 struct L08DragSheet<Content: View>: View {
     var presented: Bool
-    var buried: Bool = false
     var full: Bool = false
     var cover: Bool = false
     var dismissTitle: CheinCopy? = nil
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.cheinLang) private var lang
-    @State private var visible = false
-    @State private var offset: CGFloat = 800
-    @State private var dragging = false
-    @State private var closing = false
-    @State private var sheetHeight: CGFloat = 400
-    @State private var dismisses = 0
-    @State private var generation = 0
-    @State private var snapArmed = false
-    @State private var closeTask: Task<Void, Never>?
-
     var body: some View {
-        GeometryReader { geo in
-            let travel = max(sheetHeight, 1)
-            let progress = min(1, max(0, offset) / travel)
-            let scrim = (visible ? 0.45 : 0) * (1 - progress)
-            ZStack(alignment: .bottom) {
-                CheinColor.settingsGround.opacity(buried ? 0 : scrim)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { requestClose(travel) }
-                sheet(in: geo)
-                    .offset(y: (visible ? offset : geo.size.height) + (buried ? -CheinRadius.xs : 0))
-                    .scaleEffect(buried ? 0.92 : 1, anchor: .bottom)
-                    .animation(dragging ? nil : CheinMotion.sheet, value: offset)
-                    .animation(CheinMotion.sheet, value: visible)
-                    .animation(CheinMotion.sheet, value: buried)
+        Color.clear
+            .allowsHitTesting(false)
+            .sheet(isPresented: Binding(get: { presented }, set: { if !$0 { onDismiss() } })) {
+                sheet
+                    .cheinPresentation(full || cover || dismissTitle != nil ? .tall : .medium)
             }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting((visible || presented) && !buried)
-        .cheinHaptic(.light, trigger: dismisses)
-        .transaction { transaction in
-            if dismissTitle != nil && reduceMotion {
-                transaction.animation = nil
-                transaction.disablesAnimations = true
-            }
-        }
-        .onAppear { sync(presented) }
-        .onChange(of: presented) { _, show in sync(show) }
     }
 
-    @ViewBuilder private func sheet(in geo: GeometryProxy) -> some View {
+    @ViewBuilder private var sheet: some View {
         if let dismissTitle {
-            if visible || presented {
-                dismissibleSheet(dismissTitle, in: geo)
-            }
+            L08TitledSheet(title: dismissTitle, onClose: onDismiss, content: content)
         } else {
-            standardSheet(in: geo)
-        }
-    }
-
-    private func dismissibleSheet(_ title: CheinCopy, in geo: GeometryProxy) -> some View {
-        let height = max(1, geo.size.height - 54)
-        let shape = UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet)
-        return VStack(spacing: 0) {
-            VStack(spacing: 20) {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: 36, height: 5)
-                    .padding(.top, 9)
-                L08Text(copy: title, style: .body, weight: .semibold)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 64)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .padding(.bottom, CheinSpace.side)
-            .contentShape(Rectangle())
-            .gesture(drag)
-            .overlay(alignment: .topLeading) {
-                Button { requestClose(height) } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: 39, height: 39)
-                        .background(CheinColor.secondaryFill, in: Circle())
-                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16)))
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L08ClubFormsPressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
-                .padding(.leading, 11)
-                .padding(.top, 38)
-            }
             content()
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: height, alignment: .top)
-        .onAppear { sheetHeight = height }
-        .onChange(of: height) { _, next in sheetHeight = next }
-        .background(CheinColor.surface.opacity(0.8), in: shape)
-        .background(.ultraThinMaterial, in: shape)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(CheinColor.textPrimary.opacity(0.12)).allowsHitTesting(false))
-        .accessibilityElement(children: visible && !buried ? .contain : .ignore)
-        .accessibilityAddTraits(visible && !buried ? .isModal : [])
-        .accessibilityAction(.escape) { requestClose(height) }
-        .accessibilityHidden(!visible || buried)
-    }
-
-    private func standardSheet(in geo: GeometryProxy) -> some View {
-        let limit = cover ? geo.size.height : (full ? geo.size.height - CheinSpace.rowHeight : geo.size.height * 0.62)
-        return VStack(spacing: 0) {
-            if !cover {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.sectionTop + CheinSpace.cardGap, height: CheinRadius.xs / 2)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                    .gesture(drag)
-                    .accessibilityLabel(Text("调整高度"))
-            }
-            content()
-                .overlay(alignment: .top) {
-                    if !cover {
-                        Color.clear
-                            .frame(height: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                            .gesture(drag)
-                    }
-                }
-        }
-        .frame(maxWidth: .infinity, maxHeight: limit, alignment: .top)
-        .background(
-            GeometryReader { inner in
-                Color.clear.preference(key: L08SheetHeightKey.self, value: inner.size.height)
-            }
-        )
-        .onPreferenceChange(L08SheetHeightKey.self) { sheetHeight = $0 }
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-        .padding(.horizontal, cover ? 0 : CheinRadius.xs)
-        .padding(.bottom, cover ? 0 : CheinRadius.xs)
-    }
-
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .global)
-            .onChanged { value in
-                guard !buried else { return }
-                closeTask?.cancel()
-                closing = false
-                visible = true
-                dragging = true
-                let raw = value.translation.height
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    offset = raw < 0 ? -pow(-raw, 0.7) : raw
-                }
-                let travel = max(sheetHeight, 1)
-                let inZone = raw > travel * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    dismisses += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard dragging else { return }
-                dragging = false
-                let travel = max(sheetHeight, 1)
-                let projected = value.predictedEndTranslation.height
-                if projected > travel * 0.5 {
-                    requestClose(travel, velocity: value.velocity.height, tick: snapArmed == false)
-                } else {
-                    snapArmed = false
-                    withAnimation(L08Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
-                        offset = 0
-                    }
-                }
-            }
-    }
-
-    private func sync(_ show: Bool) {
-        if show {
-            generation += 1
-            closing = false
-            offset = 800
-            withAnimation(CheinMotion.sheet) {
-                visible = true
-                offset = 0
-            }
-        } else if visible {
-            withAnimation(CheinMotion.sheet) {
-                visible = false
-                offset = max(sheetHeight, 1)
-            }
-        }
-    }
-
-    private func requestClose(_ travel: CGFloat, velocity: CGFloat = 0, tick: Bool = true) {
-        guard visible, !buried else { return }
-        closeTask?.cancel()
-        closing = true
-        if tick { dismisses += 1 }
-        snapArmed = false
-        let ticket = generation
-        withAnimation(L08Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: velocity)) {
-            visible = false
-            offset = travel
-        }
-        closeTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(340))
-            guard Task.isCancelled == false, ticket == generation else { return }
-            closing = false
-            onDismiss()
-        }
     }
 }
 
-struct L08SheetHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
-/// The prototype's alert dialog (`P.openDialog`): a centered #1C1C1F card with 38 pt corners, a warn glyph for
-/// destructive asks, centered title + message, and the two pills side by side — the white confirm pill first
-/// (red label when destructive), the grey cancel pill second. It scales in from 1.08 on the spring.
-struct L08PopCard: View {
-    @Environment(\.cheinLang) private var lang
-    let dialog: L08Dialog
-    var onConfirmStart: (() -> Void)? = nil
-    var onClose: () -> Void
-    @State private var shown = false
-    @State private var closing = false
-    @State private var confirms = 0
-    @State private var cancels = 0
-
-    var body: some View {
-        ZStack {
-            CheinColor.settingsGround.opacity(shown ? 0.45 : 0)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { close(confirm: false) }
-            card
-                .padding(.horizontal, 18)
-                .scaleEffect(shown ? 1 : 1.08)
-                .opacity(shown ? 1 : 0)
-        }
-        .animation(CheinMotion.pop, value: shown)
-        .cheinHaptic(.light, trigger: confirms)
-        .cheinHaptic(.light, trigger: cancels)
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-        .accessibilityAddTraits(.isModal)
-    }
-
-    private var card: some View {
-        VStack(spacing: 0) {
-            if dialog.destructive {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.chein(.title1, weight: .regular))
-                    .foregroundStyle(CheinColor.destructive)
-                    .frame(width: 40, height: 40)
-                    .padding(.top, 4)
-                    .padding(.bottom, 14)
-                    .accessibilityHidden(true)
-            }
-            L08Text(copy: dialog.title, style: .title3, weight: .bold)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, dialog.message == nil ? 22 : 10)
-            if let message = dialog.message {
-                L08Text(copy: message, style: .subhead, color: CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 4)
-                    .padding(.bottom, 22)
-            }
-            HStack(spacing: 10) {
-                pill(dialog.confirmTitle, fill: CheinColor.primaryFill, ink: dialog.destructive ? CheinColor.destructive : CheinColor.primaryText) {
-                    confirms += 1
-                    close(confirm: true)
-                }
-                if let cancel = dialog.cancelTitle {
-                    pill(cancel, fill: CheinColor.secondaryFill, ink: CheinColor.textPrimary) {
-                        cancels += 1
-                        close(confirm: false)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 30)
-        .padding(.horizontal, 22)
-        .padding(.bottom, 22)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-        .overlay(
-            CheinRadius.continuous(CheinRadius.sheet)
-                .strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5)
-        )
-    }
-
-    private func pill(_ title: CheinCopy, fill: Color, ink: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title.text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinRadius.s)
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .background(fill, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(L08FmDialogPressStyle())
-    }
-
-    private func close(confirm: Bool) {
-        guard !closing else { return }
-        closing = true
-        withAnimation(CheinMotion.pop) { shown = false }
-        if confirm { onConfirmStart?() }
-        let action = dialog.onConfirm
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(360))
-            onClose()
-            if confirm { action() }
-        }
-    }
-}
-
-/// `.rv-btn:active{transform:scale(.97);filter:brightness(1.1)}`.
-struct L08FmDialogPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .brightness(configuration.isPressed ? 0.1 : 0)
-            .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
-struct L08PopMenu<Content: View>: View {
-    var presented: Bool
-    var onDismiss: () -> Void
+private struct L08TitledSheet<Content: View>: View {
+    let title: CheinCopy
+    let onClose: () -> Void
     @ViewBuilder var content: () -> Content
-    @State private var shown = false
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.settingsGround.opacity(shown ? 0.45 : 0)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { dismiss() }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Spacer(minLength: 0)
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
+            }
+            .padding(.horizontal, CheinRadius.xs)
+            .padding(.top, CheinRadius.xs)
+            L08Text(copy: title, style: .title1, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                .accessibilityAddTraits(.isHeader)
             content()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(CheinSpace.side)
-                .scaleEffect(shown ? 1 : 0.6, anchor: .bottom)
-                .opacity(shown ? 1 : 0)
-                .offset(y: shown ? 0 : CheinSpace.rowHeight * 4)
         }
-        .ignoresSafeArea()
-        .allowsHitTesting(shown || presented)
-        .animation(CheinMotion.pop, value: shown)
-        .onAppear { if presented { withAnimation(CheinMotion.pop) { shown = true } } }
-        .onChange(of: presented) { _, show in
-            withAnimation(CheinMotion.pop) { shown = show }
-        }
-    }
-
-    private func dismiss() {
-        withAnimation(CheinMotion.pop) { shown = false }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(360))
-            onDismiss()
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
+
 
 /// Every L08 page is already wrapped in `L08SwipeBack` (Chrome.swift), which owns the interactive edge swipe.
 /// A second edge gesture here recognised alongside it, so one swipe popped two pages. Kept as a no-op so existing
@@ -1255,12 +924,33 @@ struct L08FmPhotoStrip: View {
 extension View {
     func l08EdgeBack() -> some View { modifier(L08EdgeBack()) }
 
+    /// A — the system alert for an `L08Dialog`.
     func l08Pop(_ dialog: Binding<L08Dialog?>, onConfirmStart: (() -> Void)? = nil) -> some View {
-        overlay {
-            if let value = dialog.wrappedValue {
-                L08PopCard(dialog: value, onConfirmStart: onConfirmStart) { dialog.wrappedValue = nil }
-            }
-        }
+        modifier(L08Alert(dialog: dialog, onConfirmStart: onConfirmStart))
+    }
+}
+
+struct L08Alert: ViewModifier {
+    @Binding var dialog: L08Dialog?
+    var onConfirmStart: (() -> Void)? = nil
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        let value = dialog
+        content.cheinAlert(
+            value?.title.text(lang) ?? "",
+            message: value?.message?.text(lang),
+            isPresented: Binding(get: { value != nil }, set: { if !$0, dialog?.id == value?.id { dialog = nil } }),
+            actions: value.map { value in
+                [CheinPopupAction(value.confirmTitle.text(lang), role: value.destructive ? .destructive : .standard) {
+                    dialog = nil
+                    onConfirmStart?()
+                    value.onConfirm()
+                }]
+            } ?? [],
+            cancel: value?.cancelTitle?.text(lang),
+            showsCancel: value?.cancelTitle != nil
+        )
     }
 }
 

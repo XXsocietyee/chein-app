@@ -983,9 +983,12 @@ private struct L17CreateTheme: View {
     }
 
     var body: some View {
+        form.cheinDirtyGuard(.constant(!draft.name.isEmpty))
+    }
+
+    private var form: some View {
         VStack(spacing: L17Metric.stack) {
             HStack {
-                CheinGlassClose(action: onCancel)
                 Spacer()
                 Button(L17Copy("创建", "Create").text(lang), action: create)
                     .font(.chein(.subhead, weight: .semibold))
@@ -994,8 +997,10 @@ private struct L17CreateTheme: View {
                     .background(CheinColor.textPrimary.opacity(0.4), in: Capsule())
                     .opacity(draft.name.isEmpty ? 0.55 : 1)
                     .buttonStyle(L17PressStyle())
+                CheinRoundButton(systemName: "xmark", label: L17Copy("关闭", "Close").text(lang), action: onCancel)
             }
             .padding(.horizontal, L17Metric.inset)
+            .padding(.top, L17Metric.inset)
             GeometryReader { area in
                 ScrollView {
                     VStack(spacing: L17Metric.inset) {

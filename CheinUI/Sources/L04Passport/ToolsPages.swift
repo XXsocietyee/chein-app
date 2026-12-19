@@ -622,13 +622,15 @@ struct GoalsPage: View {
 
     @ViewBuilder private var cancelLayer: some View {
         if askCancel {
-            ZStack {
-                CheinColor.ground.opacity(0.45)
-                    .ignoresSafeArea()
-                    .onTapGesture { askCancel = false }
-                cancelDialog
-            }
-            .transition(.scale(scale: 0.6).combined(with: .opacity))
+            L04Confirm(
+                title: L04Copy.cancelGoalTitle,
+                message: L04Copy.cancelGoalBody,
+                confirm: L04Copy.cancelGoal,
+                cancel: L04Copy.notNow,
+                destructive: true,
+                onConfirm: cancelGoal,
+                onCancel: { askCancel = false }
+            )
         }
     }
 
@@ -890,41 +892,19 @@ struct GoalsPage: View {
         .accessibilityLabel(Text(L04Copy.newGoal.text(lang)))
     }
 
-    private var cancelDialog: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Text(L04Copy.cancelGoalTitle.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l04Wrap()
-            Text(L04Copy.cancelGoalBody.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap()
-            L04Hit(haptic: .light) {
-                askCancel = false
-                if let data = liveData, let goal = selectedGoal {
-                    let id = goal.id
-                    Task { @MainActor in
-                        let result: L04LiveWrite = await data.l04CancelGoal(id: id)
-                        if result == .done { withAnimation(CheinMotion.push) { mode = "normal" } }
-                        liveWrite(result, done: L04Copy.goalCancelled)
-                    }
-                    return
-                }
-                withAnimation(CheinMotion.push) { mode = "normal" }
-                session.say(L04Copy.goalCancelled)
-            } label: {
-                Text(L04Copy.cancelGoal.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.destructive, in: Capsule())
+    private func cancelGoal() {
+        askCancel = false
+        if let data = liveData, let goal = selectedGoal {
+            let id = goal.id
+            Task { @MainActor in
+                let result: L04LiveWrite = await data.l04CancelGoal(id: id)
+                if result == .done { withAnimation(CheinMotion.push) { mode = "normal" } }
+                liveWrite(result, done: L04Copy.goalCancelled)
             }
-            CheinButton(L04Copy.notNow.text(lang), kind: .secondary) { askCancel = false }
+            return
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(CheinSpace.side)
+        withAnimation(CheinMotion.push) { mode = "normal" }
+        session.say(L04Copy.goalCancelled)
     }
 
     private func beginCreate() {
@@ -1687,7 +1667,6 @@ struct L04DateSheet: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap(.center)
                     .frame(maxWidth: .infinity)
-                    .l04HeaderDrag()
                 CheinFormConfirm(isComplete: true, missing: "") {
                     onSave(formatted)
                     closeSheet()
@@ -1944,32 +1923,12 @@ struct L04SpinButton: View {
     }
 }
 
-struct L04SheetDragAction {
-    var move: (CGFloat) -> Void
-    var end: (CGFloat, CGFloat, CGFloat) -> Void
-}
-
-struct L04SheetDragKey: EnvironmentKey {
-    static let defaultValue: L04SheetDragAction? = nil
-}
-
 private struct L04SheetCloseKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
 
-private struct L04SheetHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
 
 extension EnvironmentValues {
-    var l04SheetDrag: L04SheetDragAction? {
-        get { self[L04SheetDragKey.self] }
-        set { self[L04SheetDragKey.self] = newValue }
-    }
-
     var l04SheetClose: () -> Void {
         get { self[L04SheetCloseKey.self] }
         set { self[L04SheetCloseKey.self] = newValue }
@@ -1977,142 +1936,19 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func l04HeaderDrag() -> some View {
-        modifier(L04HeaderDrag())
-    }
-
     func l04SwipeBack(back: @escaping () -> Void) -> some View {
         modifier(L04SwipeBack(back: back))
     }
 }
 
-private struct L04HeaderDrag: ViewModifier {
-    @Environment(\.l04SheetDrag) private var drag
-
-    func body(content: Content) -> some View {
-        content.gesture(
-            DragGesture(minimumDistance: 6)
-                .onChanged { value in drag?.move(value.translation.height) }
-                .onEnded { value in
-                    drag?.end(value.translation.height, value.predictedEndTranslation.height, value.velocity.height)
-                }
-        )
-    }
-}
-
 struct L04MotionSheet<Content: View>: View {
     let onDismiss: () -> Void
-    var tucked: Bool = false
     @ViewBuilder var content: () -> Content
-    @State private var on = false
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var height: CGFloat = 360
-    @State private var dismissTick = 0
-    @State private var releaseV: CGFloat = 0
-    @State private var snapIn = false
-    @State private var snapGave = false
-    @State private var dismissTask: Task<Void, Never>?
 
     var body: some View {
-        GeometryReader { geo in
-            let travel = max(height, 1)
-            ZStack(alignment: .bottom) {
-                CheinColor.ground.opacity(0.55 * scrim)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { close(travel) }
-                VStack(spacing: 0) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.sectionTop + CheinSpace.side, height: CheinRadius.xs / 2)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .l04HeaderDrag()
-                    content()
-                }
-                .background(CheinColor.ground)
-                .clipShape(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: CheinRadius.sheet,
-                        bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 0,
-                        topTrailingRadius: CheinRadius.sheet
-                    )
-                )
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: L04SheetHeightKey.self, value: proxy.size.height)
-                    }
-                }
-                .scaleEffect(tucked ? 0.92 : 1, anchor: .bottom)
-                .offset(y: (on ? 0 : geo.size.height) + drag)
-            }
-            .animation(dragging ? nil : sheetMotion, value: drag)
-            .animation(dragging ? nil : sheetMotion, value: on)
-            .animation(CheinMotion.sheet, value: tucked)
-            .environment(\.l04SheetDrag, L04SheetDragAction(
-                move: { value in
-                    dismissTask?.cancel()
-                    let cap = max(travel, 1)
-                    let inside = value > cap * 0.45
-                    if inside && !snapIn {
-                        snapIn = true
-                        snapGave = true
-                        dismissTick += 1
-                    } else if !inside {
-                        snapIn = false
-                    }
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        dragging = true
-                        on = true
-                        drag = L04Feel.resist(value, range: 0...cap)
-                    }
-                },
-                end: { value, predicted, velocity in
-                    dragging = false
-                    snapIn = false
-                    releaseV = velocity
-                    if predicted > travel * 0.45 || value > travel * 0.45 {
-                        let tick = !snapGave
-                        snapGave = false
-                        close(travel, velocity: velocity, tick: tick)
-                    } else {
-                        snapGave = false
-                        drag = 0
-                    }
-                }
-            ))
-            .environment(\.l04SheetClose, { close(travel) })
-            .onPreferenceChange(L04SheetHeightKey.self) { height = $0 }
-            .onAppear { withAnimation(CheinMotion.sheet) { on = true } }
-        }
-        .ignoresSafeArea(edges: .bottom)
-        .cheinHaptic(.light, trigger: dismissTick)
-    }
-
-    private var scrim: CGFloat {
-        guard on else { return 0 }
-        return max(0, 1 - max(0, drag) / max(height, 1))
-    }
-
-    private var sheetMotion: Animation {
-        releaseV == 0 ? CheinMotion.sheet : L04Feel.spring(response: 0.33, dampingFraction: 1, velocity: releaseV)
-    }
-
-    private func close(_ travel: CGFloat, velocity: CGFloat = 0, tick: Bool = true) {
-        dismissTask?.cancel()
-        if tick { dismissTick += 1 }
-        dragging = false
-        releaseV = velocity
-        drag = travel
-        on = false
-        dismissTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(360))
-            guard !Task.isCancelled else { return }
-            onDismiss()
+        CheinSheetHost(onClose: onDismiss) {
+            content()
+                .environment(\.l04SheetClose, onDismiss)
         }
     }
 }
@@ -2128,7 +1964,6 @@ struct L04ShareSurface: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap(.center)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .l04HeaderDrag()
             Text(L04Copy.exportJSONL.text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)

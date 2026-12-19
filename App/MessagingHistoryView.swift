@@ -1048,12 +1048,11 @@ private struct MessagingBubble: View {
             }
             .accessibilityLabel(Text("im.chat.more"))
             .accessibilityIdentifier("im.chat.more")
-            .cyDialogSheet(Text("im.reportPeer.noPeerMessage"), isPresented: $peerReportClosed) {
-                Button("d7.channelChat.ok", role: .cancel) {}
-            }
+            .cyToast(message: Binding(get: { peerReportClosed ? "im.reportPeer.noPeerMessage" : nil },
+                                      set: { if $0 == nil { peerReportClosed = false } }))
             .cySheet(isPresented: $showPeerReport) {
                 CommunityMemberReportSheet(memberID: peerReportMemberID)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
         }

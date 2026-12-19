@@ -67,7 +67,7 @@ import SwiftUI
                         Button { presentsVideo = true } label: { IMVideoCardLabel(reference: ref) }
                             .buttonStyle(.cyPressable)
                             .accessibilityIdentifier("channel.video.open")
-                            .cySheet(isPresented: $presentsVideo) {
+                            .cyFullScreenCover(isPresented: $presentsVideo) {
                                 NavigationStack {
                                     IMVideoPlaybackView(message: snapshot.message, owner: videoOwner, current: isCurrent)
                                         .toolbar {
@@ -77,8 +77,6 @@ import SwiftUI
                                             }
                                         }
                                 }
-                                .presentationDetents([.large])
-                                .presentationDragIndicator(.visible)
                                 .preferredColorScheme(.dark)
                             }
                     } else { note("video.unavailable") }

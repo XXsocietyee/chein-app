@@ -67,7 +67,7 @@ struct WorkbenchScreen: View {
             }
         }
         .task(id: liveRun) { await loadLive() }
-        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+        .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             signInSheet
         }
         .task(id: state) {

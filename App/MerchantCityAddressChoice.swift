@@ -74,7 +74,7 @@ import UIKit
                         _ = owner.confirm(place, original: shown, current: current, apply: apply)
                     }
                 }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
             }
     }
 }

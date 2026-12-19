@@ -65,7 +65,8 @@ final class L04Session: ObservableObject {
     @Published var toastTick = 0
     @Published var shareOpen = false
     /// How far the top sheet's scrim has faded, from 1 (rest) to 0 (dragged away).
-    @Published var sheetScrim: CGFloat = 0
+    /// How many native sheets are stacked; the topmost one hosts the share sheet.
+    @Published var sheetLevel = 0
     @Published var overlayTick = 0
     @Published var sealTick = 0
     @Published var successTick = 0
@@ -92,7 +93,6 @@ final class L04Session: ObservableObject {
     /// Closes every presented surface, matching a tap whose outcome leaves the overlay.
     func dismissOverlays() {
         shareOpen = false
-        sheetScrim = 0
         overlayTick += 1
     }
 
@@ -168,187 +168,66 @@ struct L04Chip: View {
     }
 }
 
-/// Dims the page behind every sheet. Sheets themselves sit above this dim.
-struct L04SheetBackdrop: View {
-    var level: CGFloat
-    var onTap: () -> Void
-
-    var body: some View {
-        CheinColor.settingsGround
-            .opacity(0.45 * min(1, max(0, level)))
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture { if level > 0.2 { onTap() } }
-            .allowsHitTesting(level > 0.05)
+extension View {
+    /// A C (`.medium`) or D (`.tall`) system sheet; the top sheet also hosts the passport share sheet.
+    func l04Sheet<Sheet: View>(
+        isPresented: Binding<Bool>,
+        kind: CheinPresentationKind = .medium,
+        @ViewBuilder content: @escaping () -> Sheet
+    ) -> some View {
+        modifier(L04SheetModifier(isPresented: isPresented, kind: kind, sheet: content))
     }
 }
 
-/// A bottom sheet. It presents and dismisses with CheinMotion.sheet (or .pop for a small menu).
-/// Dragging the grabber or the header follows the finger. Past half the height it dismisses; otherwise it snaps back.
-struct L04Panel<Content: View>: View {
+private struct L04SheetModifier<Sheet: View>: ViewModifier {
     @Binding var isPresented: Bool
-    var covered: Bool = false
-    var pop: Bool = false
-    var reportsScrim: Bool = true
-    var onLevel: (CGFloat) -> Void = { _ in }
-    @ViewBuilder var content: () -> Content
+    let kind: CheinPresentationKind
+    let sheet: () -> Sheet
+    @EnvironmentObject private var session: L04Session
+    @Environment(\.l04SheetLevel) private var level
 
-    @Environment(\.cheinLang) private var lang
-    @State private var rendered = false
-    @State private var offset: CGFloat = 0
-    @State private var glass = false
-    @State private var height: CGFloat = 1
-    @State private var dragging = false
-    @State private var flickTick = 0
-    @State private var flickIn = false
-    @State private var flickGave = false
-    @State private var releaseV: CGFloat = 0
-    @State private var dismissTask: Task<Void, Never>?
-    @State private var holdOpen = false
-
-    private var motion: Animation { pop ? CheinMotion.pop : CheinMotion.sheet }
-
-    private func releaseMotion(_ velocity: CGFloat) -> Animation {
-        if velocity == 0 { return motion }
-        return L04Feel.spring(response: pop ? 0.36 : 0.33, dampingFraction: pop ? 0.78 : 1, velocity: velocity)
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
+            sheet()
+                .cheinPresentation(kind)
+                .environment(\.l04SheetClose, { isPresented = false })
+                .overlay { L04ShareLayer(session: session, level: level + 1) }
+                .environment(\.l04SheetLevel, level + 1)
+                .onAppear { session.sheetLevel = level + 1 }
+                .onDisappear { session.sheetLevel = level }
+                .environmentObject(session)
+        }
     }
+}
 
-    private var scrimAmount: CGFloat {
-        let travel = max(height, 1)
-        return min(1, max(0, 1 - max(0, offset) / travel))
+private struct L04SheetLevelKey: EnvironmentKey {
+    static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    var l04SheetLevel: Int {
+        get { self[L04SheetLevelKey.self] }
+        set { self[L04SheetLevelKey.self] = newValue }
     }
+}
+
+/// The share sheet (C), presented by whichever layer is on top.
+struct L04ShareLayer: View {
+    @ObservedObject var session: L04Session
+    let level: Int
 
     var body: some View {
-        Group {
-            if rendered {
-                VStack(spacing: 0) {
-                    Capsule()
-                        .fill(CheinColor.textPrimary.opacity(0.3))
-                        .frame(width: CheinSpace.titleToContent + CheinRadius.m, height: CheinRadius.xs / 2)
-                        .padding(.top, CheinRadius.s)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .accessibilityLabel(L04Copy.adjustHeight.text(lang))
-                    content()
+        if session.sheetLevel == level {
+            Color.clear
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .sheet(isPresented: $session.shareOpen) {
+                    L04ShareSheet()
+                        .cheinPresentation(.medium)
+                        .environmentObject(session)
                 }
-                .background {
-                    CheinRadius.continuous(CheinRadius.sheet)
-                        .fill(.ultraThinMaterial)
-                        .opacity(glass ? 1 : 0)
-                        .animation(CheinMotion.glass, value: glass)
-                }
-                .background(CheinColor.surface.opacity(0.66), in: CheinRadius.continuous(CheinRadius.sheet))
-                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-                .padding(.horizontal, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.xs)
-                .background(heightReader)
-                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
-                .offset(y: covered ? -CheinSpace.side : 0)
-                .offset(y: offset)
-                .allowsHitTesting(covered == false)
-                .animation(CheinMotion.sheet, value: covered)
-                .gesture(drag)
-                .onChange(of: offset) { _, _ in publish() }
-                .onChange(of: reportsScrim) { _, _ in publish() }
-            }
         }
-        .cheinHaptic(.light, trigger: flickTick)
-        .onAppear { if isPresented { present() } }
-        .onChange(of: isPresented) { _, show in
-            if show {
-                if holdOpen {
-                    holdOpen = false
-                    return
-                }
-                present()
-            } else {
-                dismiss()
-            }
-        }
-    }
-
-    private var heightReader: some View {
-        GeometryReader { proxy in
-            Color.clear.preference(key: L04HeightKey.self, value: proxy.size.height)
-        }
-        .onPreferenceChange(L04HeightKey.self) { height = max($0, 1) }
-    }
-
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                guard value.startLocation.y < CheinSpace.fieldHeight + CheinHit.minimum else { return }
-                dismissTask?.cancel()
-                let raw = value.translation.height
-                let cap = max(height, 1)
-                let inside = raw > cap * 0.45
-                if inside && !flickIn {
-                    flickIn = true
-                    flickGave = true
-                    flickTick += 1
-                } else if !inside {
-                    flickIn = false
-                }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    dragging = true
-                    offset = L04Feel.resist(raw, range: 0...cap)
-                }
-            }
-            .onEnded { value in
-                guard dragging else { return }
-                dragging = false
-                flickIn = false
-                // A throw projected past 45 % closes. The light tick lands on entering that zone.
-                let projected = value.predictedEndTranslation.height
-                let velocity = value.velocity.height
-                if projected > height * 0.45 {
-                    releaseV = velocity
-                    if !flickGave { flickTick += 1 }
-                    flickGave = false
-                    if isPresented {
-                        isPresented = false
-                    } else {
-                        dismiss()
-                    }
-                } else {
-                    flickGave = false
-                    if isPresented == false {
-                        holdOpen = true
-                        isPresented = true
-                    }
-                    withAnimation(releaseMotion(velocity)) { offset = 0 }
-                }
-            }
-    }
-
-    private func present() {
-        dismissTask?.cancel()
-        offset = CheinSpace.rowHeight * 16
-        glass = false
-        rendered = true
-        releaseV = 0
-        Task { @MainActor in
-            withAnimation(motion) { offset = 0 }
-            withAnimation(CheinMotion.glass) { glass = true }
-        }
-    }
-
-    private func dismiss() {
-        let velocity = releaseV
-        releaseV = 0
-        withAnimation(releaseMotion(velocity)) { offset = height + CheinSpace.rowHeight }
-        withAnimation(CheinMotion.glass) { glass = false }
-        dismissTask?.cancel()
-        dismissTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(380))
-            guard !Task.isCancelled else { return }
-            if isPresented == false { rendered = false }
-        }
-    }
-
-    private func publish() {
-        onLevel(reportsScrim && rendered ? scrimAmount : 0)
     }
 }
 
@@ -374,7 +253,6 @@ struct L04Host: View {
     @State private var goGave = false
 
     private var topID: String { session.path.last?.pageID ?? pageID }
-    private var pageDrawsScrim: Bool { topID == "roam-passport" || topID == "roam-record" }
 
     var body: some View {
         GeometryReader { geo in
@@ -412,16 +290,7 @@ struct L04Host: View {
         .overlay(alignment: .bottom) { toast }
         .overlay { if sealOn { L04Seal().transition(.opacity) } }
         .animation(CheinMotion.pop, value: sealOn)
-        .overlay {
-            if session.shareOpen && pageDrawsScrim == false {
-                L04SheetBackdrop(level: session.sheetScrim) { session.shareOpen = false }
-            }
-        }
-        .overlay(alignment: .bottom) {
-            L04Panel(isPresented: $session.shareOpen, onLevel: { session.sheetScrim = $0 }) {
-                L04ShareSheet()
-            }
-        }
+        .overlay { L04ShareLayer(session: session, level: 0) }
         .onChange(of: session.toastTick) { _, tick in
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1600))
@@ -810,39 +679,13 @@ struct L04Confirm: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ZStack {
-            CheinColor.ground.opacity(0.45)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { onCancel() }
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l04Wrap()
-                if let message {
-                    Text(message.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l04Wrap()
-                }
-                if destructive {
-                    L04Hit(haptic: .light) { onConfirm() } label: {
-                        Text(confirm.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.destructive, in: Capsule())
-                    }
-                } else {
-                    CheinButton(confirm.text(lang), action: onConfirm)
-                }
-                CheinButton(cancel.text(lang), kind: .secondary, action: onCancel)
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
-        }
+        CheinAlertHost(
+            title.text(lang),
+            message: message?.text(lang),
+            actions: [CheinPopupAction(confirm.text(lang), role: destructive ? .destructive : .standard, action: onConfirm)],
+            cancel: cancel.text(lang),
+            onClose: onCancel
+        )
     }
 }
 

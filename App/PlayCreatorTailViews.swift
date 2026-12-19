@@ -48,20 +48,18 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
                 }
             }
         }
-        .cySheet(isPresented: $confirmUnlock) {
+        .cyConfirmAlert(isPresented: $confirmUnlock) {
             CYConfirmSheet(title: tailText("lead.unlock.confirm.title"), message: tailText("lead.unlock.confirm.body"),
                            confirmTitle: tailText("lead.unlock.confirm.action"), confirmIdentifier: "playx.lead.unlock.confirm") {
                 Task { await model.unlockChapter(context: context) }
             }
-            .cySheet(detents: [.medium])
         }
-        .cySheet(item: $releasing) { request in
+        .cyConfirmAlert(item: $releasing) { request in
             CYConfirmSheet(title: tailText("lead.release.confirm.title"),
                            message: String(format: tailText("lead.release.confirm.body"), memberName(request), stationName(request)),
                            confirmTitle: tailText("lead.release.confirm.action"), confirmIdentifier: "playx.lead.release.confirm") {
                 Task { await model.releaseStation(request, context: context) }
             }
-            .cySheet(detents: [.medium])
         }
     }
 

@@ -255,20 +255,22 @@ struct L13PublishedCouponsView: View {
     @ViewBuilder
     private var sheetLayer: some View {
         if let coupon = openCoupon {
-            ZStack(alignment: .bottom) {
-                CheinColor.primaryText.opacity(0.72)
-                    .ignoresSafeArea()
-                    .onTapGesture { openID = nil }
+            CheinSheetHost(kind: .medium, onClose: { openID = nil }) {
                 detailSheet(coupon)
             }
+            .id(coupon.id)
         }
     }
 
     private func detailSheet(_ coupon: L13PublishedCoupon) -> some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
-                L13Text(copy: L13Copy.couponDetails, style: .title3, weight: .bold, alignment: .center)
-                    .frame(maxWidth: .infinity)
+                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                    L13Text(copy: L13Copy.couponDetails, style: .title3, weight: .bold)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    CheinRoundButton(systemName: "xmark", label: L13Copy.close.text(lang)) { openID = nil }
+                }
                 Image(systemName: "gift")
                     .font(.chein(.title2, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -300,10 +302,6 @@ struct L13PublishedCouponsView: View {
             }
             .padding(CheinSpace.side)
         }
-        .frame(maxHeight: 560)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
     }
 
     private func fact(_ label: CheinCopy, _ value: String) -> some View {

@@ -55,28 +55,36 @@ struct TeamCreateView: View {
             .padding(.bottom, 18)
         }
         .overlay {
-            ZStack {
-                if let item = sheet {
-                    L10SheetChrome(covered: showsPoster, onDismiss: {
-                        sheet = nil
-                        showsPoster = false
-                        showsPosterShare = false
-                    }) {
-                        sheetView(item)
-                    }
+            if let item = sheet {
+                L10SheetChrome(onDismiss: {
+                    sheet = nil
+                    showsPoster = false
+                    showsPosterShare = false
+                }) {
+                    sheetView(item)
+                } above: {
+                    posterLayers
                 }
-                if showsPoster {
-                    L10SheetChrome(kind: .cover, covered: showsPosterShare, onDismiss: {
-                        showsPoster = false
-                        showsPosterShare = false
-                    }) {
-                        L10PosterSheet(onLeave: {
-                            sheet = nil
-                            showsPoster = false
-                            showsPosterShare = false
-                        }, showsShare: $showsPosterShare)
-                    }
-                }
+            } else {
+                posterLayers
+            }
+        }
+        .task(id: phase) { await advanceIfNeeded() }
+    }
+
+    @ViewBuilder
+    private var posterLayers: some View {
+        if showsPoster {
+            L10SheetChrome(kind: .cover, onDismiss: {
+                showsPoster = false
+                showsPosterShare = false
+            }) {
+                L10PosterSheet(onLeave: {
+                    sheet = nil
+                    showsPoster = false
+                    showsPosterShare = false
+                }, showsShare: $showsPosterShare)
+            } above: {
                 if showsPosterShare {
                     L10SheetChrome(onDismiss: { showsPosterShare = false }) {
                         L10PosterShareSheet()
@@ -84,7 +92,6 @@ struct TeamCreateView: View {
                 }
             }
         }
-        .task(id: phase) { await advanceIfNeeded() }
     }
 
     private var teamFooter: AnyView? {

@@ -350,11 +350,6 @@ struct L09SettlementSheetBody<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinHit.minimum, height: CheinRadius.xs / 2)
-                .frame(maxWidth: .infinity)
-                .accessibilityHidden(true)
             OfficeText(copy: title, style: .body, weight: .semibold, alignment: .center)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)

@@ -131,7 +131,7 @@ import UIKit
                             }
                         }
                     }
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
                 }
             }

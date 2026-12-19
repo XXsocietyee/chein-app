@@ -61,39 +61,36 @@ struct TeamDetailView: View {
                 }
             }
         }
-        .allowsHitTesting(sheets.isEmpty && !showsPoster)
-        .accessibilityHidden(!sheets.isEmpty || showsPoster)
         .overlay {
-            ZStack {
-                ForEach(Array(sheets.enumerated()), id: \.element.id) { index, item in
-                    L10SheetChrome(
-                        kind: item.opensFull ? .cover : .sheet,
-                        covered: index < sheets.count - 1 || showsPoster,
-                        onDismiss: { dismissSheet(item) }
-                    ) {
-                        sheetBody(item)
-                    }
-                }
-                if showsPoster {
-                    L10SheetChrome(kind: .cover, covered: showsPosterShare, onDismiss: {
-                        showsPoster = false
-                        showsPosterShare = false
-                    }) {
-                        L10PosterSheet(onLeave: {
-                            sheets = []
-                            showsPoster = false
-                            showsPosterShare = false
-                        }, showsShare: $showsPosterShare)
-                    }
-                }
+            L10SheetStack(items: sheets, kind: { $0.opensFull ? .cover : .sheet }, onDismiss: dismissSheet) { item in
+                sheetBody(item)
+            } above: {
+                posterLayers
+            }
+        }
+        .task(id: phase) { await refreshIfNeeded() }
+    }
+
+    @ViewBuilder
+    private var posterLayers: some View {
+        if showsPoster {
+            L10SheetChrome(kind: .cover, onDismiss: {
+                showsPoster = false
+                showsPosterShare = false
+            }) {
+                L10PosterSheet(onLeave: {
+                    sheets = []
+                    showsPoster = false
+                    showsPosterShare = false
+                }, showsShare: $showsPosterShare)
+            } above: {
                 if showsPosterShare {
-                    L10SheetChrome(covered: false, onDismiss: { showsPosterShare = false }) {
+                    L10SheetChrome(onDismiss: { showsPosterShare = false }) {
                         L10PosterShareSheet()
                     }
                 }
             }
         }
-        .task(id: phase) { await refreshIfNeeded() }
     }
 
     private var showsShare: Bool {
@@ -941,7 +938,7 @@ struct TeamDetailView: View {
 
     private var reportSheet: some View {
         VStack(spacing: CheinSpace.side) {
-            L10SheetTitle(title: CheinCopy(zh: "举报队伍", en: "Report team"), centered: true)
+            L10SheetTitle(title: CheinCopy(zh: "举报队伍", en: "Report team"))
             ViewThatFits(in: .vertical) {
                 reportActions.fixedSize(horizontal: false, vertical: true)
                 ScrollView { reportActions }

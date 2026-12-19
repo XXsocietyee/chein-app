@@ -2143,7 +2143,7 @@ struct ClubGovernanceReadView: View {
                     }
                 }
                 // CLB-r10-nat-topic-detail-04: system detents for the quick sheet.
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
     }
@@ -2583,7 +2583,7 @@ struct ClubGovernanceReadView: View {
         NavigationStack {
             ClubOperatingRulesView()
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
     /// CLB-topic-detail-07 (MP topic-detail wxml:684-700): 选择场次, one row per session (when over who); a pick closes
@@ -2632,7 +2632,7 @@ struct ClubGovernanceReadView: View {
             .navigationTitle(Text("club.topic.sessionPicker.title"))
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
     /// CLB-topic-detail-05 (MP `goLedger` js:870-873): 台账 / 核销记录 open the club's 报名名册 focused on this topic.

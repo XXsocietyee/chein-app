@@ -324,41 +324,30 @@ struct DiscordEventPage: View {
 
 struct DiscordDecisionOverlay: View {
     @EnvironmentObject private var session: DiscordSession
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        if session.sheet == .eventMenu || session.sheet == .repeats {
-            DiscordFingerSheet(
-                present: CheinMotion.pop,
-                settle: CheinMotion.pop,
-                identity: session.sheet?.rawValue ?? "",
-                onDismiss: {
-                    session.sheet = nil
-                    if let next = session.queuedDialog {
-                        session.queuedDialog = nil
-                        session.dialog = next
-                    }
-                }
-            ) {
-                VStack(spacing: CheinRadius.s) {
-                    DiscordGrabber()
-                    if session.sheet == .repeats {
-                        DiscordDragHeader {
-                            DiscordText(copy: CheinCopy(zh: "重复", en: "Repeat"), style: .title3, weight: .bold, alignment: .center)
-                                .frame(maxWidth: .infinity)
-                        }
-                        ForEach(DiscordData.repeats.indices, id: \.self) { index in
-                            DiscordDecisionButton(title: DiscordData.repeats[index]) {
-                                session.chooseRepeat(index)
-                            }
-                        }
-                    } else {
-                        DiscordDecisionButton(title: CheinCopy(zh: "编辑活动", en: "Edit event")) {
-                            session.show(CheinCopy(zh: "打开编辑", en: "Open editor"))
-                        }
-                        DiscordDecisionButton(title: CheinCopy(zh: "复制活动链接", en: "Copy event link")) {
-                            session.show(CheinCopy(zh: "已复制", en: "Copied"))
-                        }
-                        DiscordDecisionButton(title: CheinCopy(zh: "取消本次活动", en: "Cancel this event"), role: .destructive) {
+        if session.sheet == .repeats {
+            CheinActionsHost(
+                CheinCopy(zh: "重复", en: "Repeat").text(lang),
+                actions: DiscordData.repeats.indices.map { index in
+                    CheinPopupAction(DiscordData.repeats[index].text(lang)) { choose { session.chooseRepeat(index) } }
+                },
+                cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                onClose: close
+            )
+        } else if session.sheet == .eventMenu {
+            CheinActionsHost(
+                nil,
+                actions: [
+                    CheinPopupAction(CheinCopy(zh: "编辑活动", en: "Edit event").text(lang)) {
+                        choose { session.show(CheinCopy(zh: "打开编辑", en: "Open editor")) }
+                    },
+                    CheinPopupAction(CheinCopy(zh: "复制活动链接", en: "Copy event link").text(lang)) {
+                        choose { session.show(CheinCopy(zh: "已复制", en: "Copied")) }
+                    },
+                    CheinPopupAction(CheinCopy(zh: "取消本次活动", en: "Cancel this event").text(lang), role: .destructive) {
+                        choose {
                             session.queuedDialog = DiscordDialog(
                                 title: CheinCopy(zh: "取消本次活动？", en: "Cancel this event?"),
                                 message: CheinCopy(zh: "已感兴趣的成员会收到通知。", en: "Members who marked interest will be notified."),
@@ -368,68 +357,27 @@ struct DiscordDecisionOverlay: View {
                             )
                         }
                     }
-                    DiscordDecisionButton(title: CheinCopy(zh: "取消", en: "Cancel"), role: .cancel) {}
-                }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(.horizontal, CheinRadius.s)
-                .padding(.bottom, CheinSpace.side)
-            }
+                ],
+                cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                onClose: close
+            )
+        }
+    }
+
+    private func choose(_ action: () -> Void) {
+        action()
+        close()
+    }
+
+    private func close() {
+        session.sheet = nil
+        if let next = session.queuedDialog {
+            session.queuedDialog = nil
+            session.dialog = next
         }
     }
 }
 
-private struct DiscordDecisionButton: View {
-    let title: CheinCopy
-    var role: Role = .regular
-    let action: () -> Void
-
-    enum Role { case regular, destructive, cancel }
-
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.discordSheetDrag) private var drag
-    @EnvironmentObject private var session: DiscordSession
-    @State private var taps = 0
-
-    var body: some View {
-        Button {
-            taps += 1
-            action()
-            if let drag {
-                drag.finish()
-            } else {
-                session.sheet = nil
-            }
-        } label: {
-            Text(title.text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .padding(.horizontal, CheinSpace.side)
-                .background(fill, in: Capsule())
-        }
-        .buttonStyle(DiscordPress())
-        .cheinHaptic(role == .destructive ? .warning : .selection, trigger: taps)
-    }
-
-    private var ink: Color {
-        switch role {
-        case .regular: CheinColor.textPrimary
-        case .destructive: CheinColor.destructive
-        case .cancel: CheinColor.textSecondary
-        }
-    }
-
-    private var fill: Color {
-        switch role {
-        case .regular, .destructive: CheinColor.secondaryFill
-        case .cancel: CheinColor.textPrimary.opacity(0.07)
-        }
-    }
-}
 
 struct DiscordInviteCard: View {
     let event: DiscordEvent

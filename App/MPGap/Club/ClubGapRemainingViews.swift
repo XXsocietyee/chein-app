@@ -56,7 +56,7 @@ struct ClubGapPlayRecordPickerRow: View {
                         }
                     }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
     }

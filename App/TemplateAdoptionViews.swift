@@ -132,14 +132,22 @@ struct TemplateLocationTodosSection: View {
                 }
             }
         }
-        .confirmationDialog(
-            PlayerCapabilityCopy.text("绑定到哪个节点", "Choose a stop for this place", locale),
-            isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),
-            titleVisibility: .visible,
-            presenting: picking
-        ) { row in
-            ForEach(bindableNodes.indices, id: \.self) { index in
-                Button(bindableNodes[index].label) { Task { await bind(row, nodeID: bindableNodes[index].id) } }
+        .sheet(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } })) {
+            if let row = picking {
+                NavigationStack {
+                    List(bindableNodes.indices, id: \.self) { index in
+                        Button(bindableNodes[index].label) { Task { await bind(row, nodeID: bindableNodes[index].id) } }
+                    }
+                    .navigationTitle(Text(verbatim: PlayerCapabilityCopy.text("绑定到哪个节点", "Choose a stop for this place", locale)))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(PlayerCapabilityCopy.text("取消", "Cancel", locale)) { picking = nil }
+                        }
+                    }
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
             }
         }
     }

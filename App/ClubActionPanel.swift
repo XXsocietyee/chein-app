@@ -181,11 +181,8 @@ struct ClubActionPanel: View {
         } message: { value in
             Text(verbatim: confirmationBody(value))
         }
-        .cyDialogSheet(Text("club.quit.alt"), isPresented: $showsQuitAltHint) {
-            Button("club.quit.altOK", role: .cancel) {}
-        } message: {
-            Text("club.quit.altHint")
-        }
+        .cyToast(message: Binding(get: { showsQuitAltHint ? "club.quit.altHint" : nil },
+                                  set: { if $0 == nil { showsQuitAltHint = false } }))
     }
     /// The action's own name ("Leave club"), as the UI tests read the dialog; the club is named in the message.
     private func confirmationTitle(_ value: ClubActionConfirmation) -> String {

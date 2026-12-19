@@ -3207,41 +3207,13 @@ struct L17CharacterCard: View {
     let onClose: () -> Void
     let onRoute: () -> Void
     @Environment(\.cheinLang) private var lang
-    @State private var open = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            CheinColor.ground.opacity(open ? 0.5 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { close(nil) }
-                .accessibilityHidden(true)
-            ViewThatFits(in: .vertical) {
-                card
-                ScrollView { card }
-            }
-            .frame(maxWidth: L17Metric.hero + CheinSpace.rowHeight + CheinSpace.sectionTop)
-            .background {
-                ZStack {
-                    Rectangle().fill(.ultraThinMaterial)
-                    CheinColor.surface.opacity(0.9)
-                }
-            }
-            .clipShape(CheinRadius.continuous(CheinSpace.sectionTop + 2))
-            .overlay(CheinRadius.continuous(CheinSpace.sectionTop + 2).stroke(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: CheinColor.ground.opacity(0.55), radius: CheinSpace.sectionTop, y: CheinSpace.sectionTop)
-            .padding(CheinSpace.titleToContent)
-            .scaleEffect(open ? 1 : 0.82)
-            .offset(y: open ? 0 : CheinSpace.titleToContent)
-            .opacity(open ? 1 : 0)
+        CheinSheetHost(kind: .medium, onClose: onClose) {
+            ScrollView { card }
+                .background(CheinColor.surface)
+                .accessibilityLabel(Text(character.name.text(lang)))
         }
-        .onAppear {
-            withAnimation(reduceMotion ? nil : CheinMotion.pop) { open = true }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityLabel(Text(character.name.text(lang)))
-        .accessibilityAction(.escape) { close(nil) }
     }
 
     private var card: some View {
@@ -3252,7 +3224,7 @@ struct L17CharacterCard: View {
                     .overlay {
                         LinearGradient(colors: [CheinColor.surface.opacity(0), CheinColor.surface.opacity(0.95)], startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom)
                     }
-                CheinGlassClose { close(nil) }
+                CheinRoundButton(systemName: "xmark", label: L17Copy("关闭", "Close").text(lang), action: { close(nil) })
                     .padding(CheinRadius.s)
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -3299,8 +3271,6 @@ struct L17CharacterCard: View {
     }
 
     private func close(_ then: (() -> Void)?) {
-        withAnimation(reduceMotion ? nil : CheinMotion.glass) { open = false } completion: {
-            if let then { then() } else { onClose() }
-        }
+        if let then { then() } else { onClose() }
     }
 }

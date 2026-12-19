@@ -370,7 +370,7 @@ public struct PlayToolsAndLeadSheetView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("playTools.sheet")
         .cyModal(isPresented: broadcastAsk, onDismiss: { broadcastAsk = false }) {

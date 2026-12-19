@@ -143,7 +143,7 @@ import SwiftUI
             await model.loadDetail(applicationID)
         }
         .refreshable { await model.loadDetail(applicationID) }
-        .cySheet(isPresented: $confirmsCancel) {
+        .memberConfirmAlert(isPresented: $confirmsCancel) {
             MemberInvoiceWithdrawConfirmSheet(confirmIdentifier: "invoice.withdraw.confirm") {
                 confirmsCancel = false
                 Task { if await model.cancel(applicationID) { await model.loadDetail(applicationID) } }

@@ -188,7 +188,7 @@ import SwiftUI
                         }
                     }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .cySheet(isPresented: $creating) {

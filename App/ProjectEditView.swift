@@ -399,7 +399,7 @@ import UIKit
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
-            .cySheet(item: $coverCropDraft) { draft in
+            .cyFullScreenCover(item: $coverCropDraft) { draft in
                 ScrollView {
                     TemplateImageCropView(
                         draft: draft,
@@ -414,8 +414,6 @@ import UIKit
                     .padding(.vertical, CYDS.Space.x4)
                 }
                 .background(CYDS.Tone.bg.ignoresSafeArea())
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
             }
     }
@@ -624,26 +622,26 @@ import UIKit
         }
         .cySheet(item: submissionBinding(presentedSubmission: presentedSubmission, submissionIncarnation: submissionIncarnation)) { receipt in
             submissionResult(receipt: receipt, submissionIncarnation: submissionIncarnation)
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
         }
         .cySheet(item: ownedCover.binding(coverPresentation)) { original in
             OwnedTopicCoverAuthorView(original: original, mayChange: { ownedCover.mayChange(original.opening) },
                 selected: { ownedCover.acceptedSelection($0); reviewRequest.retire(); approvedRelease.retire() }, close: { ownedCover.close(original) }, picker: ownedCoverPicker?())
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
         }
         .cySheet(item: approvedRelease.binding(releasePresentation)) { original in
             if approvedRelease.isPresented(original) {
                 ApprovedReleasePreparationView(original: original) { approvedRelease.close(original) }
-                    .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                    .presentationDetents([.large]).presentationDragIndicator(.visible)
                     .cyCreatorAuthoringRoot()
             }
         }
         .cySheet(item: reviewRequest.binding(reviewRequestPresentation)) { original in
             Group {
                 if reviewRequest.isPresented(original) { ApprovedTopicReviewRequestView(original: original) { reviewRequest.close(original) } }
-            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            }.presentationDetents([.large]).presentationDragIndicator(.visible)
             .cyCreatorAuthoringRoot()
         }
         .modifier(ProjectEditStarterPresentation(model: model, controller: starter))

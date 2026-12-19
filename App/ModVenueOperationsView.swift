@@ -278,11 +278,12 @@ import CoreImage.CIFilterBuiltins
         .onChange(of: model.issued) { _, _ in codeReceived = Date() }
         .onChange(of: scene) { _, value in if value != .active { suspend() } }
         .onDisappear { suspend() }
-        .confirmationDialog(t("撤回本版本将阻止后续运行推进；历史回执保留。", "Revoke this version and block future advancement; historical receipts remain."), isPresented: $revoking, titleVisibility: .visible) {
+        .alert(t("撤回本版本将阻止后续运行推进；历史回执保留。", "Revoke this version and block future advancement; historical receipts remain."), isPresented: $revoking) {
             Button(t("明确撤回", "Confirm revocation"), role: .destructive) {
                 guard let original = revocation else { return }; revocation = nil
                 run { await model.confirm(original) }
             }.disabled(revocation.map { !model.canConfirm($0) } ?? true)
+            Button(t("取消", "Cancel"), role: .cancel) {}
         }
         .cySheet(isPresented: $reviewing) {
             Group {
@@ -328,7 +329,7 @@ import CoreImage.CIFilterBuiltins
                     .toolbar { Button(t("返回修改", "Back to edit")) { clearReview() } }
                 }.privacySensitive()
             }
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
     }
 

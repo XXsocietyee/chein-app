@@ -162,8 +162,8 @@ import SwiftUI
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { generation += 1; if let review { service?.cancel(review) }; review = nil; busy = false }
         }
-        .confirmationDialog(reviewQuestion(review), isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }),
-                            titleVisibility: .visible, presenting: review) { snapshot in
+        .alert(reviewQuestion(review), isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }),
+                            presenting: review) { snapshot in
             Button(LocalizedStringKey(snapshot.action == .remove ? "publishModes.remove" : snapshot.baseline?.online == true ? "publishModes.takeOffline" : "publishModes.putOnline"),
                    role: snapshot.action == .remove ? .destructive : nil) { Task { await submit(snapshot) } }
                 .disabled(service?.mutationsConfigured != true || busy)

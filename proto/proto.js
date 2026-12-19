@@ -79,6 +79,18 @@
     return `<div class="state-box"><span class="ico">${P.icon(icon, 26)}</span><b>${esc(title)}</b>${detail ? `<p>${esc(detail)}</p>` : ''}${action ? `<button class="btn ${action.primary === false ? 'secondary' : 'primary'}"${attrs(action.on || { state: 'normal' })}>${esc(action.label)}</button>` : ''}${extra || ''}</div>`;
   }
   P.ui.empty = (o) => stateBox(o.icon || 'tray', o.title || '这里还没有内容', o.detail, o.action);
+  /* cy-empty kind=empty: the two-layer illustration, not the tray glyph. */
+  P.ui.artEmpty = (o) => {
+    const lg = !o || o.lg !== false;
+    const fill = !!(o && o.fill);
+    return `<div class="cy-empty${lg ? ' cy-empty--lg' : ''}${fill ? ' cy-empty--fill' : ''}"><div class="cy-empty-art" aria-hidden="true"><img class="cy-empty-art__bg" src="assets/empty/empty_state_bg.svg" alt=""><img class="cy-empty-art__figure" src="assets/empty/empty_state_figure.svg" alt=""></div><b class="cy-empty-title">${esc((o && o.title) || '')}</b>${o && o.detail ? `<p class="cy-empty-sub">${esc(o.detail)}</p>` : ''}</div>`;
+  };
+  if (typeof document !== 'undefined' && !document.getElementById('cy-empty-art')) {
+    const st = document.createElement('style');
+    st.id = 'cy-empty-art';
+    st.textContent = `.cy-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 16px;text-align:center}.cy-empty--fill{flex:1;min-height:280px}.cy-empty-art{position:relative;width:180px;height:173px;margin-bottom:12px}.cy-empty--lg .cy-empty-art{width:260px;height:250px}.cy-empty-art__bg,.cy-empty-art__figure{position:absolute;object-fit:contain}.cy-empty-art__bg{left:0;top:0;width:100%;height:100%}.cy-empty-art__figure{left:21.17%;top:14%;width:57.8%;height:72%}.cy-empty-title{font:600 16px/1.4 var(--sys);color:var(--ink)}.cy-empty--lg .cy-empty-title{font-size:18px}.cy-empty-sub{margin:6px 0 0;font-size:13px;color:var(--ink3)}`;
+    document.head.appendChild(st);
+  }
   P.ui.error = (o) => stateBox((o && o.icon) || 'warn', (o && o.title) || '加载失败', (o && o.detail) || '网络开小差了，请稍后重试', { label: (o && o.label) || '重试', on: (o && o.on) || { busy: '', 'busy-then': { state: 'normal' } } });
   P.ui.signedOut = (o) => stateBox('person', (o && o.title) || '登录后查看', (o && o.detail) || '登录城瘾，同步你的票夹、俱乐部和城市印记', { label: '登录', on: { push: 'login' } });
   P.ui.noPermission = (o) => stateBox('lock', (o && o.title) || '暂无权限', (o && o.detail) || '这个页面只对成员开放', (o && o.action) || { label: '返回', on: { back: '' } });

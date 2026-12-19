@@ -22,9 +22,9 @@ struct MerchantBundleReservationsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .cyDomainScreen(.merchant)
             .task(id: reader.scope) { await load(pull: false) }
-            .confirmationDialog(Text("merchant.bundleReservations.noShow.confirmTitle"),
+            .alert(Text("merchant.bundleReservations.noShow.confirmTitle"),
                                 isPresented: Binding(get: { pendingNoShow != nil }, set: { if !$0 { pendingNoShow = nil } }),
-                                titleVisibility: .visible, presenting: pendingNoShow) { row in
+                                presenting: pendingNoShow) { row in
                 Button("merchant.bundleReservations.noShow.confirm", role: .destructive) { Task { await markNoShow(row) } }
                 Button("merchant.bundleReservations.noShow.cancel", role: .cancel) { pendingNoShow = nil }
             } message: { row in

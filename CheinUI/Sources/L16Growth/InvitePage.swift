@@ -177,12 +177,12 @@ struct InvitePage: View {
                     }
                 }
             }
-        }
-        .l16Sheet(isPresented: $shareOpen) {
-            L16Sheet(title: CheinCopy(zh: "分享", en: "Share")) {
-                L16ShareCover {
-                    shareOpen = false
-                    shareCard = false
+            .l16Sheet(isPresented: $shareOpen) {
+                L16Sheet(title: CheinCopy(zh: "分享", en: "Share")) {
+                    L16ShareCover {
+                        shareOpen = false
+                        shareCard = false
+                    }
                 }
             }
         }

@@ -10,16 +10,13 @@ struct L19SheetHost: View {
         ZStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    ZStack {
-                        L19Text(text: title, style: .title3, weight: .bold, align: .center)
-                            .padding(.horizontal, CheinHit.minimum)
-                            .allowsHitTesting(false)
-                        HStack(spacing: CheinSpace.side) {
-                            CheinGlassClose {
-                                model.sheet = nil
-                                model.report(CheinCopy(zh: "先收起", en: "Put that away"))
-                            }
-                            Spacer(minLength: CheinSpace.side)
+                    HStack(spacing: CheinSpace.side) {
+                        L19Text(text: title, style: .title3, weight: .bold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) {
+                            model.sheet = nil
+                            model.report(CheinCopy(zh: "先收起", en: "Put that away"))
                         }
                     }
                     .frame(minHeight: CheinHit.minimum)
@@ -28,7 +25,6 @@ struct L19SheetHost: View {
                 .padding(CheinSpace.side)
             }
             .cheinGround(.content)
-            if model.dialog != nil { L19DialogCard() }
             if model.sheet != nil { L19OutcomeBanner() }
         }
     }
@@ -696,133 +692,42 @@ struct L19ShareBoard: View {
     }
 }
 
-private struct L19PanelHeight: PreferenceKey {
-    static var defaultValue: CGFloat = 1
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
+
+/// Native sheet (C) with the kit header; `above` is presented from inside it.
+struct L19MotionSheet<Content: View, Above: View>: View {
+    let title: String
+    let onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+    @ViewBuilder var above: () -> Above
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinSheetHost(kind: .medium, onClose: onDismiss) {
+            ScrollView {
+                VStack(spacing: CheinSpace.side) {
+                    HStack(spacing: CheinSpace.side) {
+                        Text(title)
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onDismiss)
+                    }
+                    .padding(.top, CheinSpace.side)
+                    content()
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+            }
+            .overlay { above() }
+        }
     }
 }
 
-struct L19MotionSheet<Content: View>: View {
-    let title: String
-    var sunk: Bool = false
-    let onDismiss: () -> Void
-    @ViewBuilder var content: () -> Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drag: CGFloat = 0
-    @State private var dragOrigin: CGFloat = 0
-    @State private var tracking = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var shown = false
-    @State private var glass = false
-    @State private var panelHeight: CGFloat = 1
-
-    var body: some View {
-        GeometryReader { geo in
-            let travel = max(panelHeight, 1)
-            let fade = max(0, 1 - max(0, drag) / travel)
-            ZStack(alignment: .bottom) {
-                CheinColor.ground.opacity(0.55 * (shown ? fade : 0))
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { close(travel) }
-                panel(travel)
-                    .scaleEffect(sunk ? 0.92 : 1, anchor: .bottom)
-                    .offset(y: (shown ? 0 : geo.size.height) + max(drag, drag < 0 ? drag / 3 : 0))
-            }
-        }
-        .onAppear {
-            withAnimation(reduceMotion ? nil : CheinMotion.sheet) { shown = true }
-            withAnimation(reduceMotion ? nil : CheinMotion.glass) { glass = true }
-        }
-        .animation(reduceMotion ? nil : CheinMotion.sheet, value: sunk)
-        .cheinHaptic(.light, trigger: snapTick)
-    }
-
-    private func panel(_ travel: CGFloat) -> some View {
-        VStack(spacing: CheinSpace.side) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.side / 4)
-                .padding(.top, CheinSpace.side / 2)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .gesture(pull(travel))
-            ZStack {
-                Text(title)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinHit.minimum)
-                    .allowsHitTesting(false)
-                HStack {
-                    CheinGlassClose { close(travel) }
-                    Spacer(minLength: 0)
-                }
-            }
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-            .simultaneousGesture(pull(travel))
-            content()
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
-        .frame(maxWidth: .infinity)
-        .background {
-            CheinRadius.continuous(CheinRadius.sheet)
-                .fill(.ultraThinMaterial)
-                .opacity(glass ? 1 : 0)
-        }
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(key: L19PanelHeight.self, value: proxy.size.height)
-            }
-        )
-        .onPreferenceChange(L19PanelHeight.self) { panelHeight = $0 }
-    }
-
-    private func pull(_ travel: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs)
-            .onChanged { value in
-                if tracking == false {
-                    tracking = true
-                    dragOrigin = drag
-                }
-                let raw = dragOrigin + value.translation.height
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { drag = raw }
-                let inZone = raw > travel * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    snapTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                let origin = tracking ? dragOrigin : drag
-                tracking = false
-                let projected = origin + value.predictedEndTranslation.height
-                let velocity = value.velocity.height
-                let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L19Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
-                if projected > travel * 0.5 {
-                    if snapArmed == false { snapTick += 1 }
-                    snapArmed = false
-                    withAnimation(motion) { drag = travel }
-                    onDismiss()
-                } else {
-                    snapArmed = false
-                    withAnimation(motion) { drag = 0 }
-                }
-            }
-    }
-
-    private func close(_ travel: CGFloat) {
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
-        onDismiss()
+extension L19MotionSheet where Above == EmptyView {
+    init(title: String, onDismiss: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title: title, onDismiss: onDismiss, content: content, above: { EmptyView() })
     }
 }
 

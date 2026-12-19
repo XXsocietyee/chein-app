@@ -336,96 +336,20 @@ struct L02SNActionSheet: View {
     let rows: [L02SNSheetRow]
     let onClose: () -> Void
     @Environment(\.cheinLang) private var lang
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-
-    private var solo: Bool { rows.count == 1 }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.ground.opacity(shown ? 0.72 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { close(nil) }
-                .accessibilityLabel(Text(L02Copy.close.text(lang)))
-                .accessibilityAddTraits(.isButton)
-            card
-                .padding(CheinRadius.xs)
-                .offset(y: shown ? max(0, drag) : CheinSpace.rowHeight * 8)
-                .gesture(pull)
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-    }
-
-    private var card: some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinSpace.sectionTop + CheinRadius.s, height: CheinRadius.xs / 2 + 1)
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.s)
-                .accessibilityHidden(true)
-            if let title {
-                Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .l02Wrap()
-                    .padding(.bottom, CheinRadius.xs)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            if let message, !message.zh.isEmpty {
-                Text(message.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .l02Wrap()
-                    .padding(.bottom, CheinSpace.side)
-            }
-            VStack(spacing: CheinRadius.s) {
-                ForEach(rows) { row in
-                    L02SNPill(
-                        title: row.title.text(lang),
-                        kind: row.destructive ? .danger : (solo ? .primary : .grey),
-                        haptic: row.destructive ? .warning : .medium
-                    ) { close(row.action) }
+        CheinActionsHost(
+            title?.text(lang),
+            message: message?.text(lang),
+            actions: rows.map { row in
+                CheinPopupAction(row.title.text(lang), role: row.destructive ? .destructive : .standard) {
+                    onClose()
+                    row.action()
                 }
-                L02SNPill(title: L02Copy.cancel.text(lang), kind: .ghost, haptic: .light) { close(nil) }
-            }
-            .padding(.top, title == nil ? 0 : CheinRadius.xs)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
-        .frame(maxWidth: .infinity)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-    }
-
-    private var pull: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs)
-            .onChanged { value in
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                let raw = value.translation.height
-                withTransaction(tx) { drag = raw < 0 ? raw / 3 : raw }
-            }
-            .onEnded { value in
-                if value.predictedEndTranslation.height > CheinSpace.rowHeight * 2 {
-                    close(nil)
-                } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
-                }
-            }
-    }
-
-    private func close(_ then: (() -> Void)?) {
-        withAnimation(CheinMotion.sheet) {
-            shown = false
-            drag = 0
-        }
-        Task {
-            try? await Task.sleep(nanoseconds: L02Timing.beat / 2)
-            onClose()
-            then?()
-        }
+            },
+            cancel: L02Copy.cancel.text(lang),
+            onClose: onClose
+        )
     }
 }
 
@@ -441,59 +365,22 @@ struct L02SNDialog: View {
     var onCancel: () -> Void = {}
     let onClose: () -> Void
     @Environment(\.cheinLang) private var lang
-    @State private var shown = false
 
     var body: some View {
-        ZStack {
-            CheinColor.ground.opacity(shown ? 0.72 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { finish(onCancel) }
-            VStack(spacing: 0) {
-                Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .l02Wrap()
-                    .padding(.bottom, CheinRadius.xs)
-                    .accessibilityAddTraits(.isHeader)
-                if let message {
-                    Text(message.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .l02Wrap()
-                        .padding(.bottom, CheinSpace.titleToContent)
-                }
-                VStack(spacing: CheinRadius.s) {
-                    L02SNPill(title: ok.text(lang), kind: danger ? .danger : .primary, haptic: danger ? .warning : .medium) {
-                        finish(onOK)
-                    }
-                    if let cancel {
-                        L02SNPill(title: cancel.text(lang), kind: .grey, haptic: .light) { finish(onCancel) }
-                    }
-                }
+        CheinAlertHost(
+            title.text(lang),
+            message: message?.text(lang),
+            actions: [CheinPopupAction(ok.text(lang), role: danger ? .destructive : .standard) {
+                onClose()
+                onOK()
+            }],
+            cancel: cancel?.text(lang),
+            showsCancel: cancel != nil,
+            onClose: {
+                onClose()
+                onCancel()
             }
-            .padding(.top, CheinSpace.sectionTop)
-            .padding([.horizontal, .bottom], CheinSpace.side + CheinRadius.xs / 2)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .overlay(CheinRadius.continuous(CheinRadius.sheet).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-            .padding(.horizontal, CheinSpace.side)
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { finish(onCancel) }
-    }
-
-    private func finish(_ then: @escaping () -> Void) {
-        withAnimation(CheinMotion.glass) { shown = false }
-        Task {
-            try? await Task.sleep(nanoseconds: L02Timing.beat / 2)
-            onClose()
-            then()
-        }
+        )
     }
 }
 

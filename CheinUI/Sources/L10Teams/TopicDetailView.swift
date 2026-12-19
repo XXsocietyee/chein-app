@@ -85,9 +85,7 @@ struct TopicDetailView: View {
                 .padding(.trailing, CheinRadius.xs)
         }
         .overlay {
-            TopicDeck(items: $pile, sunk: dialog != nil, full: { $0.full }, onRelease: { gone in
-                session.feel(gone ? .light : .selection)
-            }) { item in
+            TopicDeck(items: $pile, full: { $0.full }) { item in
                 sheetBody(item)
             }
         }
@@ -1775,85 +1773,14 @@ private struct TopicActionCard: View {
     let onCancel: () -> Void
 
     @Environment(\.cheinLang) private var lang
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
 
     var body: some View {
-        GeometryReader { geo in
-            let fade = max(0, 1 - max(drag, 0) / max(geo.size.height * 0.5, 1))
-            ZStack(alignment: .bottom) {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .opacity(fade)
-                    .ignoresSafeArea()
-                    .onTapGesture(perform: onCancel)
-                VStack(spacing: CheinRadius.s) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.side + CheinRadius.s, height: CheinRadius.xs / 2)
-                        .padding(.top, CheinRadius.s)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .gesture(pull(geo.size.height))
-                        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
-                    L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-                        .frame(maxWidth: .infinity)
-                    ForEach(rows.indices, id: \.self) { index in
-                        CheinButton(rows[index].text(lang), kind: .secondary) { onRow(index) }
-                    }
-                    Button(action: onCancel) {
-                        L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(L10Press())
-                }
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(CheinRadius.s)
-                .offset(y: drag)
-                .gesture(pull(geo.size.height))
-            }
-        }
-        .animation(dragging ? nil : CheinMotion.sheet, value: drag)
-        .animation(CheinMotion.glass, value: dragging)
-        .cheinHaptic(.selection, trigger: snapTick)
-        .accessibilityAddTraits(.isModal)
-    }
-
-    private func pull(_ height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 1).onChanged { value in
-            dragging = true
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                drag = L10Feel.resist(value.translation.height, range: 0...CGFloat.greatestFiniteMagnitude)
-            }
-            let inZone = value.translation.height > height * 0.5
-            if inZone, snapArmed == false {
-                snapArmed = true
-                snapTick += 1
-            } else if inZone == false {
-                snapArmed = false
-            }
-        }.onEnded { value in
-            dragging = false
-            let projected = value.predictedEndTranslation.height
-            if projected > height * 0.5 {
-                if snapArmed == false { snapTick += 1 }
-                snapArmed = false
-                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
-                    drag = height
-                }
-                onCancel()
-            } else {
-                snapArmed = false
-                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
-                    drag = 0
-                }
-            }
-        }
+        CheinActionsHost(
+            title.text(lang),
+            actions: rows.indices.map { index in CheinPopupAction(rows[index].text(lang)) { onRow(index) } },
+            cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+            onClose: onCancel
+        )
     }
 }
 
@@ -1912,25 +1839,10 @@ struct TopicCloseKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
 
-struct TopicDragHandlers {
-    var changed: (CGFloat) -> Void
-    /// Translation, predicted end, and velocity of the vertical drag.
-    var ended: (CGFloat, CGFloat, CGFloat) -> Void
-}
-
-struct TopicDragKey: EnvironmentKey {
-    static let defaultValue = TopicDragHandlers(changed: { _ in }, ended: { _, _, _ in })
-}
-
 extension EnvironmentValues {
     var topicClose: () -> Void {
         get { self[TopicCloseKey.self] }
         set { self[TopicCloseKey.self] = newValue }
-    }
-
-    var topicDrag: TopicDragHandlers {
-        get { self[TopicDragKey.self] }
-        set { self[TopicDragKey.self] = newValue }
     }
 }
 
@@ -1939,44 +1851,17 @@ struct TopicSheetTitle: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.topicClose) private var topicClose
-    @Environment(\.topicDrag) private var topicDrag
 
     var body: some View {
-        VStack(spacing: CheinRadius.xs) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinSpace.side + CheinRadius.s, height: CheinRadius.xs / 2)
-                .padding(.top, CheinRadius.s)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .gesture(pull)
-                .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                L10Text(copy: title, style: .title3, weight: .bold)
-                Spacer(minLength: CheinRadius.xs)
-                Button(action: topicClose) {
-                    Image(systemName: "xmark")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                .buttonStyle(L10Press())
-                .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .contentShape(Rectangle())
-            .gesture(pull)
+        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+            L10Text(copy: title, style: .title3, weight: .bold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: topicClose)
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
         .animation(CheinMotion.glass, value: title.zh)
-    }
-
-    private var pull: some Gesture {
-        DragGesture(minimumDistance: 1).onChanged { value in
-            topicDrag.changed(value.translation.height)
-        }.onEnded { value in
-            topicDrag.ended(value.translation.height, value.predictedEndTranslation.height, value.velocity.height)
-        }
     }
 }
 
@@ -2048,121 +1933,36 @@ struct TopicShareBody: View {
     }
 }
 
+/// A pile of native sheets, each presented from the one below.
 struct TopicDeck<Item: Identifiable, Content: View>: View {
     @Binding var items: [Item]
-    var sunk: Bool
+    var depth = 0
     var full: (Item) -> Bool
-    var onRelease: (Bool) -> Void
     @ViewBuilder var content: (Item) -> Content
 
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    /// Prototype sheet drag: flicking a half sheet up past 40 pt raises it to the large detent.
-    @State private var raised = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var settleTask: Task<Void, Never>?
+    var body: some View {
+        if depth < items.count {
+            let item = items[depth]
+            CheinSheetHost(kind: full(item) ? .tall : .medium, onClose: { close(from: item.id) }) {
+                TopicDeckCloser { content(item) }
+                    .overlay { TopicDeck(items: $items, depth: depth + 1, full: full, content: content) }
+            }
+            .id(item.id)
+        }
+    }
+
+    private func close(from id: Item.ID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items.removeSubrange(index...)
+    }
+}
+
+private struct TopicDeckCloser<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        GeometryReader { geo in
-            let height = max(geo.size.height, 1)
-            let fade = max(0, 1 - max(drag, 0) / height)
-            ZStack(alignment: .bottom) {
-                if !items.isEmpty {
-                    CheinColor.ground.opacity(0.55 * fade)
-                        .background(Material.ultraThin)
-                        .ignoresSafeArea()
-                        .onTapGesture { dismissTop(height) }
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        let top = index == items.count - 1
-                        let behind = !top || sunk
-                        panel(item, height: height, top: top)
-                            .scaleEffect(behind ? 0.92 : 1)
-                            .offset(y: top ? drag : CGFloat(items.count - 1 - index) * 8)
-                            .allowsHitTesting(top && !sunk)
-                    }
-                }
-            }
-            .environment(\.topicClose, { dismissTop(height) })
-            .environment(\.topicDrag, TopicDragHandlers(
-                changed: { value in
-                    settleTask?.cancel()
-                    dragging = true
-                    var transaction = Transaction()
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) {
-                        drag = L10Feel.resist(value, range: -40...CGFloat.greatestFiniteMagnitude)
-                    }
-                    let inZone = value > height * 0.5
-                    if inZone, snapArmed == false {
-                        snapArmed = true
-                        snapTick += 1
-                    } else if inZone == false {
-                        snapArmed = false
-                    }
-                },
-                ended: { _, predicted, velocity in
-                    dragging = false
-                    let spring = L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: velocity)
-                    if predicted > height * 0.5 {
-                        if snapArmed == false { snapTick += 1 }
-                        snapArmed = false
-                        withAnimation(spring) { drag = height }
-                        onRelease(true)
-                        let snapshot = items.count
-                        settleTask?.cancel()
-                        settleTask = Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 280_000_000)
-                            guard Task.isCancelled == false else { return }
-                            drag = 0
-                            if items.count == snapshot, !items.isEmpty { items.removeLast() }
-                        }
-                    } else {
-                        snapArmed = false
-                        withAnimation(spring) {
-                            drag = 0
-                            if predicted < -(CheinSpace.titleToContent + CheinRadius.m), let last = items.last, !full(last) { raised = true }
-                        }
-                        onRelease(false)
-                    }
-                }
-            ))
-        }
-        .cheinHaptic(.selection, trigger: snapTick)
-        .animation(dragging ? nil : CheinMotion.sheet, value: drag)
-        .animation(CheinMotion.sheet, value: items.count)
-        .animation(CheinMotion.sheet, value: sunk)
-        .animation(CheinMotion.glass, value: items.isEmpty)
-        .animation(CheinMotion.sheet, value: raised)
-        .onChange(of: items.count) { _, _ in raised = false }
-        .ignoresSafeArea()
-        .allowsHitTesting(!items.isEmpty)
-    }
-
-    private func panel(_ item: Item, height: CGFloat, top: Bool) -> some View {
-        content(item)
-            .frame(maxWidth: .infinity, maxHeight: full(item) || (top && raised) ? height : height * 0.62, alignment: .top)
-            .background(Material.ultraThin)
-            .background(CheinColor.ground.opacity(0.94))
-            .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-            .onAppear {
-                guard top, drag == 0 else { return }
-                drag = height * 0.2
-                withAnimation(CheinMotion.sheet) { drag = 0 }
-            }
-    }
-
-    private func dismissTop(_ height: CGFloat) {
-        settleTask?.cancel()
-        withAnimation(CheinMotion.sheet) { drag = height }
-        onRelease(true)
-        let snapshot = items.count
-        settleTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 280_000_000)
-            guard Task.isCancelled == false else { return }
-            drag = 0
-            if items.count == snapshot, !items.isEmpty { items.removeLast() }
-        }
+        content().environment(\.topicClose, { dismiss() })
     }
 }
 

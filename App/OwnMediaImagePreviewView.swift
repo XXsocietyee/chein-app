@@ -147,11 +147,9 @@ private struct OwnMediaImagePreviewViewIdentity: Hashable {
     }
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
-            .cySheet(item: binding, onDismiss: { model.close(offered) }) { item in Group {
+            .cyFullScreenCover(item: binding, onDismiss: { model.close(offered) }) { item in Group {
                 OwnMediaImagePreviewSheet(model: model, offered: item.id)
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
             }
     }
 }

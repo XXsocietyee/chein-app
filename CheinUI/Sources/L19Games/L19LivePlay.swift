@@ -127,7 +127,7 @@ struct L19LiveStopSheet: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 HStack {
                     Spacer()
-                    CheinGlassClose { model.liveStop = nil }
+                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { model.liveStop = nil }
                 }
                 if let station = model.liveStation(stationID) {
                     L19Text(text: station.name, style: .title3, weight: .bold)

@@ -1139,116 +1139,52 @@ struct LaneSheetCard<Content: View>: View {
     var missing: String = ""
     var onConfirm: (() -> Void)?
     @ViewBuilder var content: () -> Content
-    @State private var drag: CGFloat = 0
-    @State private var dragOrigin: CGFloat = 0
-    @State private var tracking = false
-    @State private var snapArmed = false
-    @State private var glass = false
-    @State private var dismisses = 0
 
     @ViewBuilder var body: some View {
-        GeometryReader { geo in
-            let panel = max(geo.size.height * 0.92, 1)
-            let fade = max(0, 1 - max(0, drag) / panel)
-            ZStack(alignment: .bottom) {
-                CheinColor.ground.opacity(0.55 * fade)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { shut() }
-                VStack(spacing: 0) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.sectionTop + CheinSpace.side, height: CheinRadius.xs / 2)
-                        .padding(.top, CheinSpace.cardGap)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .gesture(pull(panel))
-                        .accessibilityLabel(Text(L20Copy.s("调整高度").text(lang)))
-                    HStack(spacing: 0) {
-                        CheinGlassClose { shut() }
-                        Spacer(minLength: 0)
-                        Text(L20Copy.s(title).text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .contentShape(Rectangle())
-                            .gesture(pull(panel))
-                        Spacer(minLength: 0)
-                        if let onConfirm, let complete {
-                            CheinFormConfirm(isComplete: complete, missing: L20Copy.s(missing).text(lang), action: onConfirm)
-                        } else {
-                            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        }
-                    }
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                            content()
-                        }
-                    }
+        VStack(spacing: CheinSpace.cardGap) {
+            L20SheetHeader(title: title, complete: complete, missing: missing, onConfirm: onConfirm, onClose: shut)
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    content()
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-                .frame(maxWidth: .infinity)
-                .frame(maxHeight: panel, alignment: .top)
-                .background {
-                    CheinRadius.continuous(CheinRadius.sheet)
-                        .fill(.ultraThinMaterial)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                        .opacity(glass ? 1 : 0)
-                }
-                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-                .offset(y: max(0, drag))
-                .animation(tracking ? nil : CheinMotion.sheet, value: drag)
             }
-            .animation(CheinMotion.glass, value: glass)
         }
-        .ignoresSafeArea(edges: .bottom)
-        .cheinHaptic(.light, trigger: dismisses)
-        .onAppear { glass = true }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground.ignoresSafeArea())
         .overlay(alignment: .bottom) { OutcomeToast() }
     }
 
     private func shut() {
         laneClose(session, laneNav)
     }
+}
 
-    private func pull(_ panel: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                if tracking == false {
-                    tracking = true
-                    dragOrigin = drag
-                }
-                let raw = dragOrigin + value.translation.height
-                let next: CGFloat = raw < 0 ? raw / 3 : raw
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { drag = next }
-                let inZone = raw > panel * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    dismisses += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
+/// Kit sheet header: large title on the left, the form ✓ when there is one, round × top-right.
+struct L20SheetHeader: View {
+    @Environment(\.cheinLang) private var lang
+    let title: String
+    var complete: Bool?
+    var missing: String = ""
+    var onConfirm: (() -> Void)?
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: CheinSpace.cardGap) {
+            Text(L20Copy.s(title).text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            if let onConfirm, let complete {
+                CheinFormConfirm(isComplete: complete, missing: L20Copy.s(missing).text(lang), action: onConfirm)
             }
-            .onEnded { value in
-                let origin = tracking ? dragOrigin : drag
-                tracking = false
-                let projected = origin + value.predictedEndTranslation.height
-                let velocity = value.velocity.height
-                let motion = velocity == 0 ? CheinMotion.sheet : L20Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-                if projected > panel * 0.5 {
-                    if snapArmed == false { dismisses += 1 }
-                    snapArmed = false
-                    withAnimation(motion) { drag = panel }
-                    shut()
-                } else {
-                    snapArmed = false
-                    withAnimation(motion) { drag = 0 }
-                }
-            }
+            CheinRoundButton(systemName: "xmark", label: L20Copy.both("关闭", "Close").text(lang), action: onClose)
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .padding(.top, CheinSpace.side)
     }
 }
 
@@ -1258,46 +1194,16 @@ struct LaneMenu: View {
     @EnvironmentObject private var session: L20Session
     let title: String
     let items: [(String, Bool, () -> Void)]
-    @State private var shown = false
 
     @ViewBuilder var body: some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.ground.opacity(shown ? 0.45 : 0)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { laneClose(session, laneNav) }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L20Copy.s(title).text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    Button(action: item.2) {
-                        Text(L20Copy.s(item.0).text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(item.1 ? CheinColor.destructive : CheinColor.textPrimary)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                            .padding(.horizontal, CheinSpace.side)
-                    }
-                    .buttonStyle(LanePressStyle())
-                }
-            }
-            .background {
-                CheinRadius.continuous(CheinRadius.card)
-                    .fill(.ultraThinMaterial)
-                    .opacity(shown ? 1 : 0)
-            }
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
-            .padding(CheinSpace.side)
-            .scaleEffect(shown ? 1 : 0.86, anchor: .bottom)
-            .opacity(shown ? 1 : 0)
-        }
-        .animation(CheinMotion.pop, value: shown)
-        .animation(CheinMotion.glass, value: shown)
-        .onAppear { shown = true }
+        CheinActionsHost(
+            L20Copy.s(title).text(lang),
+            actions: items.filter { $0.0 != "取消" }.map { item in
+                CheinPopupAction(L20Copy.s(item.0).text(lang), role: item.1 ? .destructive : .standard, action: item.2)
+            },
+            cancel: L20Copy.s("取消").text(lang),
+            onClose: { laneClose(session, laneNav) }
+        )
     }
 }
 
@@ -1308,23 +1214,11 @@ struct LaneLayer: View {
     var active = true
 
     @ViewBuilder var body: some View {
-        ZStack {
+        Group {
             if active {
-                ForEach(Array(board.lane.enumerated()), id: \.offset) { index, sheet in
-                    if owned.contains(sheet) {
-                        face(sheet)
-                            .scaleEffect(index + 1 == board.lane.count ? 1 : 0.92)
-                            .brightness(index + 1 == board.lane.count ? 0 : -0.2)
-                            .offset(y: index + 1 == board.lane.count ? 0 : CheinRadius.xs)
-                            .zIndex(Double(index))
-                            .allowsHitTesting(index + 1 == board.lane.count)
-                            .transition(sheet == .reserveActions ? .scale : .move(edge: .bottom))
-                    }
-                }
+                LaneLevel(layers: board.lane.filter { owned.contains($0) }, depth: 0)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(CheinMotion.sheet, value: board.lane.count)
         .environment(\.laneNav, LaneNav(
             dismiss: {
                 guard !board.lane.isEmpty else { return }
@@ -1341,10 +1235,42 @@ struct LaneLayer: View {
         .onDisappear {
             board.lane.removeAll { owned.contains($0) }
         }
-        .allowsHitTesting(active && board.lane.contains { owned.contains($0) })
     }
+}
 
-    @ViewBuilder private func face(_ sheet: L20Sheet) -> some View {
+/// One lane sheet as a native pop-up (the reserve menu → B, others → D), presenting the next from inside it.
+private struct LaneLevel: View {
+    @ObservedObject private var board = LaneBoard.shared
+    @EnvironmentObject private var session: L20Session
+    @Environment(\.laneNav) private var laneNav
+    let layers: [L20Sheet]
+    let depth: Int
+
+    @ViewBuilder var body: some View {
+        if depth < layers.count {
+            let sheet = layers[depth]
+            let next = LaneLevel(layers: layers, depth: depth + 1)
+            if sheet == .reserveActions {
+                ReserveActionsSheet()
+                    .id("\(depth)-\(sheet.id)")
+                    .overlay { next }
+            } else {
+                CheinSheetHost(kind: .tall, onClose: { if depth == layers.count - 1 { laneNav?.dismiss() } }) {
+                    LaneFace(sheet: sheet)
+                        .environmentObject(session)
+                        .environment(\.laneNav, laneNav)
+                        .overlay { next.environmentObject(session).environment(\.laneNav, laneNav) }
+                }
+                .id("\(depth)-\(sheet.id)")
+            }
+        }
+    }
+}
+
+private struct LaneFace: View {
+    let sheet: L20Sheet
+
+    @ViewBuilder var body: some View {
         switch sheet {
         case .feTools: FEToolsSheet()
         case .feRules: FERulesSheet()

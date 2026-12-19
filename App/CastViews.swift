@@ -261,7 +261,7 @@ struct CastRememberedLines: View {
             .navigationTitle(Text(verbatim: member.name))
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("cast.card")
     }

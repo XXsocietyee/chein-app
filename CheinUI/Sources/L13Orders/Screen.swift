@@ -180,78 +180,32 @@ struct L13Overlay: View {
     var body: some View {
         ZStack {
             if let dialog = session.dialog {
-                CheinColor.primaryText.opacity(0.72).ignoresSafeArea()
-                    .onTapGesture { session.dialog = nil }
-                VStack(spacing: CheinSpace.side) {
-                    if dialog.destructive {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.chein(.title2, weight: .semibold))
-                            .foregroundStyle(CheinColor.warning)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    }
-                    L13Text(copy: dialog.title, style: .title3, weight: .bold, alignment: .center)
-                        .frame(maxWidth: .infinity)
-                    L13Text(copy: dialog.message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                        .frame(maxWidth: .infinity)
-                    Button(action: session.confirmDialog) {
-                        Text(dialog.confirm.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(dialog.destructive ? CheinColor.destructive : CheinColor.primaryText)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.primaryFill, in: Capsule())
-                    }
-                    .buttonStyle(L13PressButtonStyle())
-                    Button {
+                CheinAlertHost(
+                    dialog.title.text(lang),
+                    message: dialog.message.text(lang),
+                    actions: [
+                        CheinPopupAction(dialog.confirm.text(lang), role: dialog.destructive ? .destructive : .standard, action: session.confirmDialog)
+                    ],
+                    cancel: dialog.cancel.text(lang),
+                    onClose: {
                         session.dialog = nil
                         session.pulse(.selection)
-                    } label: {
-                        Text(dialog.cancel.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(L13PressButtonStyle())
-                }
-                .padding(CheinSpace.side)
-                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(CheinSpace.side)
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                )
+                .id(dialog.title.zh)
             }
             if let hold = session.holdMenu {
-                CheinColor.primaryText.opacity(0.45).ignoresSafeArea()
-                    .onTapGesture { session.closeHold() }
-                VStack(spacing: 0) {
-                    ForEach(hold) { item in
-                        Button {
+                CheinActionsHost(
+                    nil,
+                    actions: hold.map { item in
+                        CheinPopupAction(item.title.text(lang)) {
                             session.closeHold()
                             item.run()
-                        } label: {
-                            HStack(spacing: CheinSpace.side) {
-                                Text(item.title.text(lang))
-                                    .font(.chein(.body))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: CheinSpace.side)
-                                Image(systemName: item.symbol)
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            }
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinSpace.fieldHeight)
                         }
-                        .buttonStyle(L13PressButtonStyle())
-                    }
-                }
-                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
-                .padding(CheinSpace.side)
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    },
+                    cancel: L13Copy.cancel.text(lang),
+                    onClose: session.closeHold
+                )
             }
             VStack {
                 if let toast = session.toastText {
@@ -294,8 +248,6 @@ struct L13Overlay: View {
             .animation(CheinMotion.pop, value: session.toastText)
             .animation(CheinMotion.pop, value: session.undo?.message)
         }
-        .animation(CheinMotion.pop, value: session.dialog?.title.zh)
-        .animation(CheinMotion.pop, value: session.holdMenu?.count)
     }
 }
 
@@ -324,145 +276,50 @@ struct L13PushSettle: ViewModifier {
     }
 }
 
+/// `session.sheetStack` as native presentations, each from inside the one below. Menus are action sheets.
 struct L13SheetStack: View {
+    var depth = 0
     @EnvironmentObject private var session: L13Session
 
     var body: some View {
-        GeometryReader { geo in
-            let stack = session.sheetStack
-            ZStack(alignment: .bottom) {
-                if !stack.isEmpty {
-                    CheinColor.primaryText
-                        .opacity(0.45 * (1 - min(1, max(0, session.sheetDrag) / max(geo.size.height, 1))))
-                        .ignoresSafeArea()
-                        .onTapGesture { session.sheet = nil }
-                }
-                ForEach(Array(stack.enumerated()), id: \.element.id) { index, layer in
-                    let top = index == stack.count - 1
-                    L13SheetCard(layer: layer, top: top, height: geo.size.height)
-                        .scaleEffect(top ? 1 : 0.92)
-                        .offset(y: top ? 0 : CheinRadius.xs)
-                        .zIndex(Double(index))
-                        .transition(layer.kind.isMenu ? .scale(scale: 0.6).combined(with: .opacity) : .move(edge: .bottom))
+        let stack = session.sheetStack
+        if depth < stack.count {
+            let layer = stack[depth]
+            Group {
+                if layer.kind.isMenu {
+                    L13SheetHost(kind: layer.kind)
+                } else {
+                    CheinSheetHost(kind: .medium, onClose: { close(from: layer.id) }) {
+                        L13SheetCard(layer: layer)
+                            .overlay { L13SheetStack(depth: depth + 1) }
+                            .environmentObject(session)
+                    }
                 }
             }
-            .animation(CheinMotion.sheet, value: stack.filter { !$0.kind.isMenu }.map(\.id))
-            .animation(CheinMotion.pop, value: stack.filter(\.kind.isMenu).map(\.id))
+            .id(layer.id)
         }
-        .ignoresSafeArea(edges: .bottom)
+    }
+
+    private func close(from id: UUID) {
+        guard let index = session.sheetStack.firstIndex(where: { $0.id == id }) else { return }
+        session.sheetStack.removeSubrange(index...)
     }
 }
 
 struct L13SheetCard: View {
     let layer: L13Presented
-    let top: Bool
-    let height: CGFloat
     @EnvironmentObject private var session: L13Session
-    @State private var drag: CGFloat = 0
-    @State private var glass = false
-    @State private var dragOrigin: CGFloat?
-    @State private var inZone = false
-    @State private var feltZone = false
-    @State private var settle: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                L13SheetTitle(kind: layer.kind)
+                CheinRoundButton(systemName: "xmark", label: L13Copy.close.text(session.lang)) { session.sheet = nil }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
             L13SheetHost(kind: layer.kind)
         }
-        .background {
-            RoundedRectangle(cornerRadius: CheinRadius.sheet, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .opacity(glass ? 1 : 0)
-        }
-        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-        .padding(.horizontal, layer.kind.isMenu ? CheinSpace.side : 0)
-        .padding(.bottom, layer.kind.isMenu ? CheinSpace.side : 0)
-        .offset(y: top ? drag : 0)
-        .onAppear {
-            withAnimation(CheinMotion.glass) { glass = true }
-        }
-    }
-
-    private var header: some View {
-        VStack(spacing: CheinRadius.s) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinRadius.l + CheinRadius.s, height: CheinRadius.xs / 2 + 1)
-                .padding(.top, CheinRadius.s)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: CheinHit.minimum)
-                .accessibilityLabel(Text(L13Copy.adjustHeight.text(session.lang)))
-            if layer.kind == .map || !layer.kind.isMenu {
-                L13SheetTitle(kind: layer.kind)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if !layer.kind.isMenu {
-                CheinGlassClose { session.sheet = nil }
-                    .padding(.trailing, CheinRadius.s)
-            }
-        }
-        .contentShape(Rectangle())
-        .gesture(top && !layer.kind.isMenu ? dragGesture : nil)
-    }
-
-    private var dragGesture: some Gesture {
-        DragGesture()
-            .onChanged { value in
-                settle?.cancel()
-                settle = nil
-                if dragOrigin == nil { dragOrigin = drag }
-                let raw = (dragOrigin ?? 0) + value.translation.height
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L13Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                    session.sheetDrag = max(0, drag)
-                }
-                let inside = drag > height * 0.45
-                if inside {
-                    if inZone == false {
-                        inZone = true
-                        feltZone = true
-                        session.pulse(.light)
-                    }
-                } else {
-                    inZone = false
-                }
-            }
-            .onEnded { value in
-                let origin = dragOrigin ?? 0
-                dragOrigin = nil
-                let projected = origin + value.predictedEndTranslation.height
-                let velocity = value.velocity.height
-                let motion = velocity == 0 ? CheinMotion.sheet : L13Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-                if projected > height * 0.45 {
-                    if feltZone == false { session.pulse(.light) }
-                    withAnimation(motion) {
-                        drag = height
-                        session.sheetDrag = height
-                    }
-                    settle = Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(340))
-                        guard !Task.isCancelled else { return }
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            drag = 0
-                            session.sheetDrag = 0
-                            session.sheet = nil
-                        }
-                    }
-                } else {
-                    withAnimation(motion) {
-                        drag = 0
-                        session.sheetDrag = 0
-                    }
-                }
-                inZone = false
-                feltZone = false
-            }
     }
 }
 
@@ -471,10 +328,9 @@ struct L13SheetTitle: View {
     @EnvironmentObject private var session: L13Session
 
     var body: some View {
-        L13Text(copy: title, style: .title3, weight: .semibold, alignment: .center)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, CheinHit.minimum)
-            .padding(.bottom, CheinRadius.s)
+        L13Text(copy: title, style: .title3, weight: .bold)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var title: CheinCopy {
@@ -503,52 +359,49 @@ struct L13SheetHost: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                content
-                if kind.isMenu {
-                    Button {
-                        session.sheet = nil
-                    } label: {
-                        Text(L13Copy.cancel.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight)
-                    }
-                    .buttonStyle(L13PressButtonStyle())
+        if kind.isMenu {
+            CheinActionsHost(
+                kind == .map ? session.text(session.mapAddress ?? L13Copy.meeting) : nil,
+                actions: menuRows.map { item in CheinPopupAction(item.title.text(lang), action: item.run) },
+                cancel: L13Copy.cancel.text(lang),
+                onClose: { session.sheet = nil }
+            )
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    content
                 }
+                .padding(CheinSpace.side)
             }
-            .padding(CheinSpace.side)
         }
     }
 
-    @ViewBuilder
-    private var content: some View {
+    private var menuRows: [L13SheetRow] {
         switch kind {
         case .orderListMenu:
-            menu([
+            [
                 row(L13Copy.invoices) { session.go("invoice-list") },
                 row(L13Copy.coupons) { session.go("coupon-wallet") },
                 row(L13Copy.tickets) { session.go("ticket-wallet") },
                 row(L13Copy.contact) { session.sheet = .customerService }
-            ])
+            ]
         case .orderDetailMenu:
-            menu([
+            [
                 row(L13Copy.copyOrder) {
                     session.copyOutcome(session.order().number, L13Copy.orderCopied)
                 },
                 row(L13Copy.viewTickets) { session.go("ticket-wallet") },
                 row(L13Copy.contact) { session.sheet = .customerService }
-            ])
+            ]
         case .ticketWalletMenu:
-            menu([
+            [
                 row(L13Copy.orders) { session.go("order-list") },
                 row(L13Copy.coupons) { session.go("coupon-wallet") },
                 row(L13Copy.invoices) { session.go("invoice-list") },
                 row(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
-            ])
+            ]
         case .ticketDetailMenu:
-            menu([
+            [
                 row(L13Copy.viewOrder) {
                     let ticket = session.currentTicket
                     session.orderID = ticket.orderID
@@ -556,22 +409,30 @@ struct L13SheetHost: View {
                 },
                 row(L13Copy.requestTicketRefund) { confirmTicketRefund() },
                 row(L13Copy.contact) { session.sheet = .customerService }
-            ])
+            ]
         case .couponWalletMenu:
-            menu([
+            [
                 row(L13Copy.couponPrefs) { session.go("settings") },
                 row(L13Copy.couponHelp) { session.sheet = .couponRules }
-            ])
-        case .customerService:
-            serviceRows
+            ]
         case .map:
-            menu([
+            [
                 row(L13Copy.appleMaps) { session.toast(L13Copy.openingApple, haptic: .light) },
                 row(L13Copy.amap) { session.toast(L13Copy.openingAmap, haptic: .light) },
                 row(L13Copy.copyAddress) {
                     session.copyOutcome(session.text(session.mapAddress ?? L13Copy.meeting), L13Copy.addressCopied)
                 }
-            ])
+            ]
+        default:
+            []
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch kind {
+        case .customerService:
+            serviceRows
         case .share:
             menu([
                 row(L13Copy.wechatFriend) { session.toast(L13Copy.sentWechat, haptic: .success) },
@@ -615,6 +476,8 @@ struct L13SheetHost: View {
             squadInvite
         case .seatClaim:
             seatClaim
+        default:
+            EmptyView()
         }
     }
 

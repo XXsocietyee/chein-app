@@ -116,7 +116,7 @@ import SwiftUI
                     showingSheet = false
                     await onCancelled()
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
         }

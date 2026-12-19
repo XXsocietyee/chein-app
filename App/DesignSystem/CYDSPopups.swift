@@ -1106,9 +1106,8 @@ enum CYCardSheetMetrics {
 }
 
 extension View {
-    /// Presents a floating card over the whole screen (see `CYCardSheetMetrics`). Closing: drag down, tap the
-    /// backdrop, the VoiceOver escape gesture, or the caller setting `isPresented` to false. `expandable` lets the
-    /// card grow into a full page by dragging it up (and back), or by the VoiceOver action.
+    /// Presents the card as a native medium sheet (A–F kind C); `expandable` lets it drag up to large. Closing: drag
+    /// down, the VoiceOver escape gesture, or the caller setting `isPresented` to false.
     func cyCardSheet<Card: View>(
         isPresented: Binding<Bool>,
         expandable: Bool = false,
@@ -1119,7 +1118,6 @@ extension View {
     }
 }
 
-/// A transparent full-screen cover shown with no system animation; the card inside animates itself.
 private struct CYCardSheetPresenter<Card: View>: ViewModifier {
     @Binding var isPresented: Bool
     let expandable: Bool
@@ -1127,35 +1125,18 @@ private struct CYCardSheetPresenter<Card: View>: ViewModifier {
     let card: () -> Card
 
     @Environment(\.cyThemeLook) private var look
-    @State private var coverShown = false
 
+    /// A–F rule: the card is a native medium sheet (C) — `expandable` drags up to large — never a translucent
+    /// full-screen cover faking a sheet.
     func body(content: Content) -> some View {
-        content
-            .onChange(of: isPresented, initial: true) { _, presented in
-                if presented, !coverShown {
-                    withoutSystemAnimation { coverShown = true }
-                }
-            }
-            .fullScreenCover(isPresented: $coverShown, onDismiss: {
-                if isPresented { isPresented = false }
-                onDismiss?()
-            }) {
-                CYCardSheetHost(
-                    isPresented: $isPresented,
-                    expandable: expandable,
-                    onGone: { withoutSystemAnimation { coverShown = false } },
-                    card: card
-                )
-                .presentationBackground(.clear)
+        content.sheet(isPresented: $isPresented, onDismiss: onDismiss) {
+            card()
+                .presentationDetents(expandable ? [.medium, .large] : [.medium])
+                .presentationDragIndicator(.visible)
                 .modifier(CYSheetSchemeScope(look: look))
-            }
+        }
     }
 
-    private func withoutSystemAnimation(_ change: () -> Void) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction, change)
-    }
 }
 
 /// Backdrop and card. The card rises from the bottom edge on the release spring, sits at its content's height,

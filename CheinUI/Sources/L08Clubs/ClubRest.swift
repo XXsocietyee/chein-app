@@ -892,10 +892,7 @@ struct ClubBadgesPage: View {
         }
         .sheet(item: $sheet) { item in
             badgeSheet(item)
-                .presentationDetents(item.id == "create" ? Set([PresentationDetent.medium, PresentationDetent.large]) : Set([PresentationDetent.large]))
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(CheinRadius.sheet)
-                .presentationBackground(CheinColor.ground)
+                .cheinPresentation(.tall)
                 .interactiveDismissDisabled(creating || granting != nil)
         }
     }
@@ -1031,9 +1028,7 @@ struct ClubBadgesPage: View {
 
     private var createSheet: some View {
         VStack(spacing: 0) {
-            L08RsSheetHead(title: CheinCopy(zh: "创建勋章", en: "Create badge"), onClose: { sheet = nil }, ready: createReady) {
-                createBadge()
-            }
+            L08RsSheetHead(title: CheinCopy(zh: "创建勋章", en: "Create badge"), onClose: { sheet = nil })
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L08RsField(
@@ -1061,7 +1056,6 @@ struct ClubBadgesPage: View {
                         )
                         .padding(.horizontal, -CheinSpace.side)
                     }
-                    createButton
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side)
@@ -1069,8 +1063,12 @@ struct ClubBadgesPage: View {
                 .animation(CheinMotion.push, value: nameError)
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                createButton
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.side)
+            }
         }
-        .background(CheinColor.ground)
     }
 
     /// The sheet's `btn primary` 创建: spins for 900 ms (`A.busy`).
@@ -1119,7 +1117,6 @@ struct ClubBadgesPage: View {
                 .padding(.bottom, CheinSpace.side)
             }
         }
-        .background(CheinColor.ground)
     }
 
     private var grantPeople: [L08Person] { data == nil ? L08Data.people : liveMembers }
@@ -1412,10 +1409,7 @@ struct ClubEnrollPage: View {
                     checkin(registration: registrationID(reg), redeemed: true)
                 }
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(CheinRadius.sheet)
-            .presentationBackground(CheinColor.ground)
+            .cheinPresentation(.tall)
         }
         .task {
             guard data != nil, !liveStarted else { return }

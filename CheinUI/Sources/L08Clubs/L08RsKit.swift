@@ -544,7 +544,6 @@ struct L08RsRosterSearch: View {
         }
         .scrollDismissesKeyboard(.interactively)
         }
-        .background(CheinColor.ground)
         .onAppear { focused = true }
     }
 }
@@ -730,183 +729,25 @@ struct L08RsOffline: View {
     }
 }
 
-/// One row of the Revolut action card.
-struct L08RsActionItem: Identifiable {
-    let title: CheinCopy
-    var destructive: Bool = false
-    var id: String { title.zh }
-}
-
-/// `P.openActionSheet` (proto.js): a card that rises from the bottom edge over a dark scrim, with a grab bar,
-/// a 20 pt title, full-width 54 pt pills and a ghost 取消. Drag down or tap the scrim to close.
-struct L08RsActionCard: View {
-    @Environment(\.cheinLang) private var lang
-    let presented: Bool
-    var title: CheinCopy?
-    var message: CheinCopy?
-    let items: [L08RsActionItem]
-    var cancel: CheinCopy = L08Strings.cancel
-    let onPick: (L08RsActionItem) -> Void
-    let onCancel: () -> Void
-    @State private var drag: CGFloat = 0
-    @State private var picks = 0
-    @State private var warns = 0
-    @State private var closes = 0
-    @State private var snapArmed = false
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            if presented {
-                CheinColor.settingsGround.opacity(0.72)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { close() }
-                    .transition(.opacity)
-                card
-                    .offset(y: drag)
-                    .gesture(pull)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .accessibilityAddTraits(.isModal)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .animation(CheinMotion.sheet, value: presented)
-        .cheinHaptic(.selection, trigger: picks)
-        .cheinHaptic(.light, trigger: warns)
-        .cheinHaptic(.light, trigger: closes)
-        .onChange(of: presented) { _, _ in drag = 0 }
-    }
-
-    private var card: some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinRadius.l + CheinRadius.s, height: CheinRadius.xs / 2 + 1)
-                .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
-            if let title {
-                L08Text(copy: title, style: .title3, weight: .bold)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, CheinRadius.xs * 0.75)
-                    .padding(.bottom, CheinRadius.xs)
-            }
-            if let message {
-                L08Text(copy: message, style: .subhead, color: CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, CheinSpace.side)
-            }
-            VStack(spacing: CheinRadius.s - CheinRadius.xs / 4) {
-                ForEach(items) { item in
-                    pill(item.title, color: item.destructive ? CheinColor.destructive : CheinColor.textPrimary, fill: CheinColor.secondaryFill) {
-                        if item.destructive { warns += 1 } else { picks += 1 }
-                        onPick(item)
-                    }
-                }
-                pill(cancel, color: CheinColor.textSecondary, fill: CheinColor.surface) { close() }
-            }
-            .padding(.top, title == nil ? 0 : CheinRadius.xs + CheinRadius.xs / 4)
-        }
-        .padding(.top, CheinRadius.s - CheinRadius.xs / 4)
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
-        .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
-        .frame(maxWidth: .infinity)
-        .background(CheinColor.surface.opacity(0.98), in: CheinRadius.continuous(CheinRadius.sheet))
-        .overlay(CheinRadius.continuous(CheinRadius.sheet).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-        .padding(.horizontal, CheinRadius.s - CheinRadius.xs / 4)
-        .padding(.bottom, CheinRadius.s - CheinRadius.xs / 4)
-    }
-
-    private func pill(_ copy: CheinCopy, color: Color, fill: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(copy.text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(color)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 2)
-                .background(fill, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(L08RsPress(scale: 0.97))
-    }
-
-    private var pull: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs)
-            .onChanged { value in
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L08Feel.resist(value.translation.height, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = value.translation.height > CheinSpace.rowHeight * 2
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    closes += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                if value.predictedEndTranslation.height > CheinSpace.rowHeight * 2 {
-                    close(tick: snapArmed == false)
-                } else {
-                    snapArmed = false
-                    withAnimation(L08Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
-                        drag = 0
-                    }
-                }
-            }
-    }
-
-    private func close(tick: Bool = true) {
-        if tick { closes += 1 }
-        snapArmed = false
-        onCancel()
-    }
-}
-
-/// `.ios-sh`: glass ✕ on the left, 17 pt title, and a ✓ on the right that stays dim until `ready`.
-/// An early ✓ tap still calls `onOK` so the page can say what is missing.
+/// Rule D header: large title on the left, round × on the right.
 struct L08RsSheetHead: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
     let onClose: () -> Void
-    var ready: Bool = true
-    var onOK: (() -> Void)?
-    @State private var oks = 0
 
     var body: some View {
-        HStack(spacing: CheinRadius.xs) {
-            CheinGlassClose(action: onClose)
+        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
             Text(title.text(lang))
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.title1, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            if let onOK {
-                Button {
-                    oks += 1
-                    onOK()
-                } label: {
-                    Image(systemName: "checkmark")
-                        .font(.chein(.subhead, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Circle())
-                        .opacity(ready ? 1 : 0.35)
-                }
-                .buttonStyle(L08RsPress(scale: 0.88))
-                .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
-                .cheinHaptic(.light, trigger: oks)
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            }
+            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
         }
-        .padding(.horizontal, CheinRadius.s)
-        .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
     }
 }
 
@@ -926,7 +767,8 @@ struct L08RsField: View {
             L08Text(copy: label, style: .footnote, weight: .medium, color: CheinColor.textTertiary)
                 .padding(.horizontal, CheinRadius.xs / 2)
             input
-                .background(error == nil ? CheinColor.surface : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
+                .background(error == nil ? Color.clear : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
+                .cheinFieldBackground(CheinRadius.continuous(CheinRadius.card))
                 .animation(CheinMotion.press, value: error == nil)
                 .onChange(of: text) { _, value in
                     if value.count > limit { text = String(value.prefix(limit)) }

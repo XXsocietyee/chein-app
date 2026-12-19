@@ -103,16 +103,13 @@ struct POIDetailPage: View {
                 sheetBody(item)
                     .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(.isModal)
-            }
-        }
-        .overlay {
-            if let menu {
-                L03PopMenuBox(menu: menu) { self.menu = nil }
-            }
-        }
-        .overlay {
-            if let confirm {
-                L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+            } above: {
+                if let menu {
+                    L03PopMenuBox(menu: menu) { self.menu = nil }
+                }
+                if let confirm {
+                    L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+                }
             }
         }
         .overlay(alignment: .bottom) { L03UndoBar().padding(.bottom, CheinSpace.cta) }
@@ -513,7 +510,6 @@ struct POIDetailPage: View {
         case .featured:
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: L03Text.blend.text(lang)) { sheet = nil }
-                    .l03HeaderDrag()
                 L03Photo(path: L03Data.covers[2])
                 Text(L03Text.limited.text(lang))
                     .font(.chein(.body))
@@ -534,7 +530,6 @@ struct POIDetailPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: L03Text.coffeeTitle.text(lang)) { sheet = nil }
-                    .l03HeaderDrag()
                 VStack(alignment: .leading, spacing: L03Measure.tight) {
                     Text(CheinCopy(zh: "① 拍一张窗边那盆龟背竹", en: "① Photograph the monstera by the window").text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -605,7 +600,6 @@ struct POIDetailPage: View {
     private var reviewSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: L03Text.rate.text(lang)) { sheet = nil }
-                .l03HeaderDrag()
             HStack {
                 ForEach(1...5, id: \.self) { index in
                     Button {

@@ -95,7 +95,7 @@ struct PhoneCountryField<Field: Hashable>: View {
             ) { picked in
                 country = picked.id
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .onChange(of: text) { _, value in

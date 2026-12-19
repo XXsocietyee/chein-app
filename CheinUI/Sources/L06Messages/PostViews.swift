@@ -77,8 +77,8 @@ struct PostDetailView: View {
         .onAppear(perform: load)
         .l06EdgeBack()
         .overlay {
-            L06DragSheet(isPresented: replyPresented, recessed: motionMenu != nil || motionDialog != nil) { replySheet }
-            L06DragSheet(isPresented: $showShare, recessed: motionMenu != nil || motionDialog != nil) { L06ShareSurface { showShare = false } }
+            L06DragSheet(isPresented: replyPresented) { replySheet }
+            L06DragSheet(isPresented: $showShare) { L06ShareSurface { showShare = false } }
             if showViewer {
                 L06PostViewer(count: viewerCount, index: $viewerIndex, close: { showViewer = false }, forward: { stageShare() }, more: { viewerMore() }, paths: viewerPaths)
                     .transition(.opacity)
@@ -1536,10 +1536,10 @@ struct PostComposeView: View {
         }
         .l06EdgeBack()
         .overlay {
-            L06DragSheet(isPresented: composePresented, recessed: motionMenu != nil || motionDialog != nil) {
+            L06DragSheet(isPresented: composePresented) {
                 if let sheet { composeSheet(sheet) }
             }
-            L06DragSheet(isPresented: $showShare, recessed: motionMenu != nil || motionDialog != nil) { L06ShareSurface { showShare = false } }
+            L06DragSheet(isPresented: $showShare) { L06ShareSurface { showShare = false } }
             if showViewer {
                 L06PostViewer(count: pics.count, index: $viewerIndex, close: { showViewer = false }, forward: {
                     showShare = true

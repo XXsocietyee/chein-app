@@ -129,7 +129,7 @@ struct IMConversationReadAllButtonToken: Equatable {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .privacySensitive()
         .accessibilityIdentifier("im.readAll.reviewSheet")

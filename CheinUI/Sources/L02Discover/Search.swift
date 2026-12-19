@@ -1209,36 +1209,36 @@ struct L02FilterSheet: View {
     private let categoryEnglish = ["咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstores", "文创": "Creative goods", "酒吧": "Bars", "展览": "Exhibitions"]
 
     var body: some View {
-        ZStack {
-            L02Cover(title: L02Copy.filter.l02(lang), covered: picking != nil || showCategories, onClose: onClose) {
-                VStack(alignment: .leading, spacing: 0) {
-                    if map { merchantBlock }
-                    heading(CheinCopy(zh: "日期", en: "Date"))
-                    group {
-                        dateRow("1", L02Copy.today.l02(lang), last: false)
-                        dateRow("2", L02Copy.tomorrow.l02(lang), last: false)
-                        dateRow("3", L02Copy.pickDate.l02(lang), last: true)
-                    }
-                    if draft.date == "3" {
-                        dateRange
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-                    heading(L02Copy.price)
-                    priceBlock
-                    heading(CheinCopy(zh: "排序", en: "Sort"))
-                    group {
-                        option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
-                            draft.recent.toggle()
-                        }
-                    }
-                    actions
+        L02Cover(title: L02Copy.filter.l02(lang), onClose: onClose) {
+            VStack(alignment: .leading, spacing: 0) {
+                if map { merchantBlock }
+                heading(CheinCopy(zh: "日期", en: "Date"))
+                group {
+                    dateRow("1", L02Copy.today.l02(lang), last: false)
+                    dateRow("2", L02Copy.tomorrow.l02(lang), last: false)
+                    dateRow("3", L02Copy.pickDate.l02(lang), last: true)
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-                .animation(CheinMotion.push, value: draft.date)
+                if draft.date == "3" {
+                    dateRange
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                heading(L02Copy.price)
+                priceBlock
+                heading(CheinCopy(zh: "排序", en: "Sort"))
+                group {
+                    option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
+                        draft.recent.toggle()
+                    }
+                }
+                actions
             }
-            if picking != nil { datePicker.zIndex(2) }
-            if showCategories { categoryPicker.zIndex(2) }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+            .animation(CheinMotion.push, value: draft.date)
+            .overlay {
+                if picking != nil { datePicker }
+                if showCategories { categoryPicker }
+            }
         }
         .cheinHaptic(.selection, trigger: picks)
         .onAppear {
@@ -1726,14 +1726,6 @@ struct L02SearchPressStyle: ButtonStyle {
 }
 
 extension View {
-    func l02Sheet(sunk: Bool = false, onDismiss: @escaping () -> Void) -> some View {
-        modifier(L02SheetMotion(sunk: sunk, onDismiss: onDismiss))
-    }
-
-    func l02Pop(onDismiss: @escaping () -> Void) -> some View {
-        modifier(L02PopScrim(onDismiss: onDismiss))
-    }
-
     func l02EdgeBack(_ pop: @escaping () -> Void) -> some View {
         modifier(L02EdgeBack(pop: pop))
     }
@@ -1752,95 +1744,6 @@ extension View {
 
     func l02Hold(onTap: @escaping () -> Void, onHold: @escaping () -> Void) -> some View {
         modifier(L02HoldTap(onTap: onTap, onHold: onHold))
-    }
-}
-
-@MainActor
-private struct L02SheetMotion: @preconcurrency ViewModifier {
-    var sunk: Bool
-    let onDismiss: () -> Void
-    @State private var drag: CGFloat = 0
-    @State private var tracking = false
-
-    func body(content: Content) -> some View {
-        GeometryReader { geo in
-            let height = max(geo.size.height, 1)
-            ZStack(alignment: .bottom) {
-                Color.black.opacity(Double(0.5 * max(CGFloat(0), CGFloat(1) - max(CGFloat(0), drag) / height)))
-                    .ignoresSafeArea()
-                    .onTapGesture { dismiss(height) }
-                VStack(spacing: CheinSpace.cardGap) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.sectionTop, height: 5)
-                        .padding(.top, CheinSpace.cardGap)
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
-                        .gesture(pull(height))
-                    content
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                }
-                .background(CheinColor.ground)
-                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-                .scaleEffect(sunk ? 0.92 : 1)
-                .offset(y: max(0, drag))
-                .overlay(alignment: .top) {
-                    Color.clear
-                        .frame(height: CheinHit.minimum)
-                        .padding(.horizontal, CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .gesture(pull(height))
-                        .padding(.top, CheinSpace.sectionTop)
-                }
-            }
-            .animation(tracking ? nil : CheinMotion.sheet, value: drag)
-            .animation(CheinMotion.sheet, value: sunk)
-        }
-        .ignoresSafeArea()
-    }
-
-    private func pull(_ height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                tracking = true
-                let raw = value.translation.height
-                if raw < 0 {
-                    drag = -CGFloat(pow(Double(-raw), 0.7))
-                } else {
-                    drag = raw
-                }
-            }
-            .onEnded { value in
-                tracking = false
-                if value.translation.height > height * 0.5 {
-                    dismiss(height)
-                } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
-                }
-            }
-    }
-
-    private func dismiss(_ height: CGFloat) {
-        tracking = false
-        withAnimation(CheinMotion.sheet) { drag = height }
-        Task {
-            try? await Task.sleep(nanoseconds: 360_000_000)
-            onDismiss()
-        }
-    }
-}
-
-@MainActor
-private struct L02PopScrim: @preconcurrency ViewModifier {
-    let onDismiss: () -> Void
-
-    func body(content: Content) -> some View {
-        ZStack {
-            Color.black.opacity(0.5)
-                .ignoresSafeArea()
-                .onTapGesture { onDismiss() }
-            content
-        }
     }
 }
 

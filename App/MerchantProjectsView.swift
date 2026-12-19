@@ -205,7 +205,7 @@ struct MerchantProjectsView<Reader: MerchantReading>: View {
         // Rebuild only its owner, never the loaded list or selected tab.
         .id(presentation.presentationIdentity)
         }
-        .cySheet(item: $opsProject) { project in
+        .cyOptionSheetDialog(item: $opsProject) { project in
             let isTopic = project.bizType == "topic"
             let moneyOpen = MerchantCloseCopy.isReviewedMoneyOpen(host: playGapAPIHost)
             let options: [CYOptionSheetItem<String>] = [

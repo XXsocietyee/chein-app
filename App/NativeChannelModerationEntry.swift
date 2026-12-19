@@ -116,7 +116,7 @@ import SwiftUI
                 .scrollContentBackground(.hidden)
                 .cyLiquidCanvas()
                 .refreshable { await flow.refresh() }
-                .cyDialogSheet(appLocalized("d7.channelModeration.retryTitle", locale: locale), isPresented: $retryConfirmation, titleVisibility: .visible) {
+                .confirmationDialog(appLocalized("d7.channelModeration.retryTitle", locale: locale), isPresented: $retryConfirmation, titleVisibility: .visible) {
                     Button(appLocalized("d7.channelModeration.retry", locale: locale), role: .destructive) {
                         Task { await flow.retryOriginal() }
                     }

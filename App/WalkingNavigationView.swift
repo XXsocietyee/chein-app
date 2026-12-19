@@ -68,7 +68,7 @@ import Observation
                 if let model { WalkingStepsDetail(model: model) }
             }
             .dynamicTypeSize(typeSize)
-            .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .task(id: scenePhase) {

@@ -79,21 +79,11 @@ private struct DiscordPreviewRoot: View {
     private var systemSheet: Binding<DiscordSheet?> {
         Binding(
             get: {
-                switch session.sheet {
-                case .invite, .setup:
-                    return session.sheet
-                default:
-                    return nil
-                }
+                session.sheet == .share ? .share : nil
             },
             set: { newValue in
                 if newValue == nil {
-                    switch session.sheet {
-                    case .invite, .setup:
-                        session.sheet = nil
-                    default:
-                        break
-                    }
+                    if session.sheet == .share { session.sheet = nil }
                 } else {
                     session.sheet = newValue
                 }
@@ -101,7 +91,9 @@ private struct DiscordPreviewRoot: View {
         )
     }
 
-    private var shareOpen: Bool { session.sheet == .share }
+    private func rootSheet(_ kind: DiscordSheet) -> Binding<Bool> {
+        Binding(get: { session.sheet == kind }, set: { if !$0, session.sheet == kind { session.sheet = nil } })
+    }
 
     var body: some View {
         CheinLaneStack(path: session.binding(\.path)) {
@@ -112,17 +104,8 @@ private struct DiscordPreviewRoot: View {
         } chrome: { page in
             page
                 .overlay {
-                    if shareOpen {
-                        DiscordFingerSheet(
-                            present: CheinMotion.sheet,
-                            settle: CheinMotion.sheet,
-                            behind: session.sheetBehind,
-                            identity: session.sheet?.id ?? "",
-                            onDismiss: { session.sheet = nil }
-                        ) {
-                            DiscordShareSheet()
-                        }
-                    }
+                    DiscordInviteSheet(presented: rootSheet(.invite))
+                    DiscordSetupSheet(presented: rootSheet(.setup))
                 }
                 .overlay { DiscordDecisionOverlay() }
                 .overlay { DiscordDialogCard() }
@@ -241,10 +224,8 @@ struct DiscordSheetHost: View {
             DiscordShareSheet()
         case .eventMenu, .repeats:
             EmptyView()
-        case .invite:
-            DiscordInviteSheet()
-        case .setup:
-            DiscordSetupSheet()
+        case .invite, .setup:
+            EmptyView()
         }
     }
 }

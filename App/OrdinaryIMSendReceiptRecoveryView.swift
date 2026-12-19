@@ -30,7 +30,7 @@ import SwiftUI
                     .disabled(!canRetry).accessibilityIdentifier("ordinary.receipt.reviewRetry")
             }
         }
-        .cySheet(isPresented: $showingConfirmation, onDismiss: { reviewedID = nil }) {
+        .cyConfirmAlert(isPresented: $showingConfirmation, onDismiss: { reviewedID = nil }) {
             CYConfirmSheet(
                 title: String(localized: LocalizedStringResource("ordinary.receipt.confirmTitle", table: "OrdinaryIMSendReceipt", locale: locale)),
                 message: String(localized: LocalizedStringResource("ordinary.receipt.confirmHint", table: "OrdinaryIMSendReceipt", locale: locale)),
@@ -41,7 +41,6 @@ import SwiftUI
                 guard canRetry, state == .notFound, let reviewedID, reviewedID == clientMessageID else { return }
                 self.reviewedID = nil; resend(reviewedID)
             }
-            .cyDomainSheet(detents: [.peek, .half])
         }
         .onChange(of: clientMessageID) { _, _ in clear() }
         .onChange(of: canRetry) { _, allowed in if !allowed { clear() } }

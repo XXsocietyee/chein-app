@@ -27,7 +27,7 @@ public struct OrientScoreLeaderboardSheetView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) }
                 }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 
     @ViewBuilder private var boardContent: some View {
@@ -108,7 +108,7 @@ public struct OrientScoreAppealSheetView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) }
                 }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 

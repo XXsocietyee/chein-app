@@ -246,7 +246,7 @@ public struct ClubChannelMessagingView: View {
         }
         .cySheet(item: $activeChannelTool) { tool in
             channelToolSheet(for: tool)
-                .presentationDetents(tool == .search ? [.large] : [.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .themeDomain(.player)
         }
@@ -260,7 +260,7 @@ public struct ClubChannelMessagingView: View {
         .cySheet(isPresented: Binding(get: { peerReportMemberID != nil }, set: { if !$0 { peerReportMemberID = nil } })) {
             if let peerReportMemberID {
                 CommunityMemberReportSheet(memberID: peerReportMemberID)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
         }
@@ -1912,7 +1912,7 @@ struct ChannelMessageModerationPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .cyDialogSheet(
+            .confirmationDialog(
                 appLocalized("im.chat.more.report", locale: locale),
                 isPresented: reportShown,
                 titleVisibility: .visible,
