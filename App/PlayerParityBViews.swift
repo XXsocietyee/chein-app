@@ -30,7 +30,10 @@ extension AppSession {
         let client = AnalyticsEventClient(accountID: account, store: AnalyticsDefaultsQueueStore(), isCurrent: { [weak self] in
             guard let now = self?.currentRuntimeDependencyContext else { return false }
             return now.session.epoch == epoch && now.session.accountID == account
-        }, post: { await service.postAnalyticsBatch($0) })
+        }, post: { [weak self] events in
+            let attribution = await self?.analyticsBatchAttribution() ?? [:]
+            return await service.postAnalyticsBatch(events, attribution: attribution)
+        })
         AnalyticsEventClientCache.client = (key, client)
         return client
     }

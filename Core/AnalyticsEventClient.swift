@@ -91,6 +91,24 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         sessionID = "s_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     }
 
+    /// The `/api/analytics/events/batch` body: `{events}` plus only the known batch attribution keys, so an event
+    /// list can never be overwritten and no other field leaks in.
+    public static let attributionKeys: Set<String> = ["platform", "appVersion", "region", "entryChannel", "testBuild"]
+    public static func batchBody(_ events: [AnalyticsQueuedEvent], attribution: [String: PlayWireValue]) -> [String: PlayWireValue] {
+        var body = attribution.filter { attributionKeys.contains($0.key) }
+        body["events"] = .array(events.map(\.wire))
+        return body
+    }
+
+    /// Batch fields from the same checked facts the diagnostics upload sends (`platform`, `appVersion`, `region`,
+    /// `testBuild`). No `entryChannel`: the app has no channel source yet.
+    public static func attribution(_ facts: MetricKitDiagnosticsUpload.AppFacts) -> [String: PlayWireValue] {
+        var fields: [String: PlayWireValue] = ["platform": .string("ios"), "testBuild": .bool(facts.testBuild)]
+        if let version = facts.appVersion { fields["appVersion"] = .string(version) }
+        if let region = facts.region { fields["region"] = .string(region) }
+        return fields
+    }
+
     /// `sanitizeProperties`: drop sensitive keys, nulls, long or contact-like strings, and credential/secret patterns.
     public static func sanitize(_ properties: [String: PlayWireValue]) -> [String: PlayWireValue] {
         let sensitive = "(phone|mobile|bank|card|identity|idcard|realname|name|email|address|location|latitude|longitude|openid|unionid|session|token|secret|password|passwd|authorization|bearer|cookie|credential|private_?key|api_?key|access_?key|passcode|otp|keyword|content|comment|message|reply|input|output|text|title|description)"

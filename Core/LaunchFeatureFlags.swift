@@ -19,9 +19,11 @@ public struct LaunchFeatureFlags: Equatable {
                                    "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "pickupTeams",
                                    // Draft backend lanes (chengyin #425, #435); all default off.
                                    "collectibles", "arRevealFields",
-                                   // Share links (ShareLinkRuntime): the lane switch, B06 attribution (it also reads clubRsvp,
-                                   // recapStories and passportSets above).
-                                   "shareLinks", "platformMetrics"]
+                                   // Share links (ShareLinkRuntime): the lane switch (it also reads clubRsvp, recapStories
+                                   // and passportSets above).
+                                   "shareLinks",
+                                   // be-platform: chengyin #423 (MetricKit upload) and #416 (analytics batch attribution).
+                                   "appDiagnostics", "platformMetrics"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }
