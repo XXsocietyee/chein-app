@@ -7,6 +7,52 @@
   const esc = P.esc;
   const A = ui.attrs;
   const S = M.store;
+  const R = P.r5;
+  const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
+  // R5 owner-1219f (direction A): local parts for this file
+  if (!document.getElementById('r5-growth-css')) {
+    const st = document.createElement('style'); st.id = 'r5-growth-css';
+    st.textContent = `
+.g5-big{display:flex;align-items:baseline;gap:6px;padding:4px 20px 0}
+.g5-big b{font:800 88px/1 var(--sysd);letter-spacing:-2px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.g5-big small{font:600 17px var(--sys);color:var(--ink2)}
+.g5-kick{display:flex;align-items:center;gap:8px;padding:0 20px;font:600 13px var(--sys);color:var(--accent)}
+.g5-kick button{all:unset;cursor:pointer}
+.g5-meter{display:flex;flex-direction:column;gap:10px;padding:16px 18px;position:relative}
+.g5-meter+.g5-meter::before{content:"";position:absolute;top:0;left:18px;right:0;border-top:.5px solid var(--line)}
+.g5-meter .h{display:flex;justify-content:space-between;font-size:17px}.g5-meter .h b{font-weight:600}.g5-meter .h span{color:var(--ink2);font-variant-numeric:tabular-nums}
+.g5-bar{height:6px;border-radius:3px;background:rgba(242,235,223,.1);overflow:hidden}.g5-bar i{display:block;height:100%;border-radius:3px;background:var(--accent);transform-origin:left;animation:g5grow .8s var(--ease) both}
+@keyframes g5grow{from{transform:scaleX(0)}}
+.g5-delta{font:700 17px var(--sysd);font-variant-numeric:tabular-nums}.g5-delta.up{color:var(--jade)}.g5-delta.dn{color:#FF8A7F}
+.g5-mini{all:unset;cursor:pointer;font:600 14px var(--sys);color:var(--accent);padding:10px 0 10px 8px}
+.g5-mini.off{color:var(--ink3);cursor:default}
+.g5-acts{display:flex;justify-content:center;gap:28px;margin:22px 20px 0}
+.g5-acts button{all:unset;cursor:pointer;color:var(--ink2);font-size:15px;min-height:44px}
+.g5-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 8px;padding:6px 20px 0}
+.g5-medal{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;min-width:0}
+.g5-medal b{font:600 15px var(--sys);color:var(--ink);margin-top:4px}.g5-medal span{font-size:12px;color:var(--ink2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g5-medal.locked b{color:var(--ink2)}
+.g5-medal:active .r5-seal{transform:scale(.94) rotate(var(--r))}
+.g5-prog{display:flex;align-items:center;gap:18px;padding:18px 20px 4px}
+.g5-prog .t b{display:block;font:700 30px var(--sysd);font-variant-numeric:tabular-nums}.g5-prog .t span{color:var(--ink2);font-size:15px}
+.g5-res{display:flex;flex-direction:column;align-items:center;gap:10px;padding:4px 20px 18px;text-align:center}
+.g5-pod{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end;gap:8px;padding:22px 20px 6px}
+.g5-pod button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0}
+.g5-pod .av{width:var(--s);height:var(--s);border-radius:50%;display:grid;place-items:center;color:#fff;font:700 calc(var(--s) * .38) var(--sysd);position:relative}
+.g5-pod .av .r5-seal{position:absolute;right:-4px;bottom:-4px}
+.g5-pod b{font:600 15px var(--sys);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g5-pod span{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.g5-no{width:26px;text-align:center;font:700 17px var(--sysd);color:var(--ink2);flex:0 0 auto;font-variant-numeric:tabular-nums}
+.g5-av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 17px var(--sysd);flex:0 0 auto}
+.g5-me{margin-top:12px}.g5-me .r5-item{box-shadow:inset 0 0 0 1.5px rgba(255,111,97,.45);border-radius:26px}
+.g5-lbbar{display:flex;flex-direction:column;gap:10px}
+.g5-person{display:flex;align-items:center;gap:14px;padding:4px 20px 0}
+.g5-person img{width:56px;height:56px;border-radius:50%;object-fit:cover}
+.g5-person b{font:700 20px var(--sysd)}.g5-person span{display:block;color:var(--ink2);font-size:14px}
+.r5a .member-chipsel button{background:var(--card);color:var(--ink2);border:0}.r5a .member-chipsel button.on{background:var(--ink);color:#1F1A15}
+.r5a .member-in,.r5a .member-ta,.r5a-sheet .member-in,.r5a-sheet .member-ta{background:var(--card);border:0;border-radius:14px}
+`;
+    document.head.appendChild(st);
+  }
 
   /* ============ character · /subpackageMember/character/index ============ */
   const ATTRS = [
@@ -19,24 +65,32 @@
     states: ['normal', 'running', 'template', 'loading', 'missing-param', 'signed-out', 'session-changed', 'no-permission', 'unavailable', 'upgrade', 'error'],
     refs: { 'missing-param': 'D12a-character-missing' },
     nav: { title: '', right: [{ icon: 'info', label: '说明', on: { sheet: 'charHelp' } }] },
+    // class H: system frame + Form; content = attribute meters (affectui · Usage Meter / bencho · Progress ticks → ProgressView / Gauge)
     sheets: {
-      charHelp: () => `<h4>角色卡是什么</h4><div class="pad"><p class="muted" style="margin-top:0">部分主题会给你一张角色卡。属性会随你在城市里的选择变化，影响能解锁的支线与结局。</p><button class="btn primary" data-close>知道了</button></div>`,
-      attr: () => { const a = ATTRS.find((x) => x.k === M.attrK) || ATTRS[0]; return `<h4>${a.label}</h4><div class="pad"><div class="member-kv"><span class="muted">当前</span><span>${a.v} / ${a.max}</span></div><div class="member-kv"><span class="muted">保留范围</span><span>${a.scope}</span></div><p class="muted">${a.desc}</p><button class="btn primary" data-close>知道了</button></div>`; },
+      charHelp: () => `<h4>${L('角色卡', 'Character card')}</h4>${R.list([
+        { icon: 'm-bolt', tint: '#1F6E5A', title: L('属性随你的选择变化', 'Attributes change with your choices') },
+        { icon: 'flag', tint: '#B8281F', title: L('影响支线与结局', 'They unlock branches and endings') },
+      ], { cls: 'plain' })}<div style="height:24px"></div>`,
+      attr: () => { const a = ATTRS.find((x) => x.k === M.attrK) || ATTRS[0]; return `<h4>${a.label}</h4>${R.stats([{ v: String(a.v), unit: '/ ' + a.max, l: L('当前', 'Now'), raw: true }])}<div class="r5-gap" style="height:16px"></div>${R.kv([[L('保留范围', 'Kept'), a.scope], [L('作用', 'Effect'), a.desc]])}<div style="height:24px"></div>`; },
     },
     render: ({ state }) => {
-      const head = '<div class="lt">我的角色卡</div>';
-      const box = { loading: () => `<div class="state-box"><span class="member-spin"></span><b>正在读取角色卡</b></div>`, 'missing-param': () => ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } }), 'signed-out': () => ui.signedOut({ title: '登录后查看本人角色卡', detail: ' ' }).replace('>登录<', '>微信登录<'), 'session-changed': () => ui.noPermission({ title: '登录状态已变更', detail: ' ', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), 'no-permission': () => ui.noPermission({ title: '无权查看角色卡', detail: '只能查看自己参与的主题', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), unavailable: () => ui.empty({ icon: 'lock', title: '暂时无法查看该主题', detail: '主题已下架或暂停' }), upgrade: () => ui.empty({ icon: 'warn', title: '请更新小程序' }), error: () => ui.error({ title: '角色卡暂时无法读取', label: '重新加载' }) };
+      const head = `<div class="lt">${L('我的角色卡', 'My character')}</div>`;
+      const retry = { label: L('重新加载', 'Reload'), on: { busy: '', 'busy-then': { state: 'normal' } } };
+      const box = { loading: () => ui.skeleton('detail'), 'missing-param': () => ui.empty({ icon: 'warn', title: L('链接已失效', 'Link expired'), action: { label: L('返回', 'Back'), on: { back: '' } } }), 'signed-out': () => ui.signedOut({ title: L('登录后查看角色卡', 'Sign in to see your card'), detail: ' ' }).replace('>登录<', `>${L('微信登录', 'Sign in with WeChat')}<`), 'session-changed': () => ui.noPermission({ title: L('登录状态已变更', 'Signed-in account changed'), detail: ' ', action: retry }), 'no-permission': () => ui.noPermission({ title: L('无权查看角色卡', 'You can’t view this card'), detail: L('只能查看自己参与的主题', 'Only topics you played'), action: retry }), unavailable: () => ui.empty({ icon: 'lock', title: L('主题已下架', 'Topic unavailable') }), upgrade: () => ui.empty({ icon: 'warn', title: L('请更新到最新版本', 'Update the app') }), error: () => ui.error({ title: L('角色卡没有加载出来', 'Couldn’t load the card'), label: L('重新加载', 'Reload') }) };
       if (box[state]) return head + box[state]();
       const tpl = state === 'template', run = state === 'running';
-      const attr = (a) => { const v = tpl ? (a.type === 'stars' ? 1 : a.type === 'bar' ? 100 : 0) : a.v; const pct = Math.round((v - a.min) / (a.max - a.min) * 100);
-        return `<div class="member-card" data-mact="attr" data-k="${a.k}" style="cursor:pointer"><div class="between"><span class="row" style="gap:8px"><span style="color:${a.color}">${I(a.icon, 20)}</span><b style="font:700 17px var(--sysd)">${a.label}</b></span><b class="num" style="font:800 20px var(--cond)">${v}</b></div>${a.type === 'bar' ? `<div class="member-meter"><i style="width:${pct}%;background:${a.color}"></i></div>` : ''}${a.type === 'stars' ? `<div class="member-stars">${Array.from({ length: a.max }, (_, i) => `<span class="${i < v ? 'on' : ''}">${I('star', 20)}</span>`).join('')}</div>` : ''}<div class="member-meta"><span>${a.scope}</span><span>范围 ${a.min}–${a.max}</span></div>${a.level && !tpl ? `<div class="small muted" style="margin-top:6px">${a.level}</div>` : ''}</div>`; };
-      return `${head}<div class="member-card"><div class="between"><h4 style="margin:0">${tpl ? '角色模板' : '本人角色卡'}</h4>${M.tag(run ? '本局进行中' : tpl ? '尚未建卡' : '已建立', run ? 'green' : '')}</div><p style="margin:8px 0 0">${tpl ? '以下为角色模板的初始属性，尚未创建角色' : run ? '属性定义已随本局冻结' : '属性以当前已保存的记录为准'}</p>${tpl ? '<div style="height:12px"></div><button class="btn primary" data-push="play-session">开始游戏并建卡</button>' : ''}</div>
-        ${ATTRS.map(attr).join('')}
-        ${tpl ? '' : `<div class="member-card"><div class="between"><b style="font:700 17px var(--sysd)">动量</b><b class="num">${run ? 4 : 2} / 6</b></div><div class="member-meter"><i style="width:${run ? 66 : 33}%;background:var(--purple)"></i></div>
-          <div class="between small" style="margin-top:12px"><span>午夜钟声</span><span class="num">${run ? 3 : 1} / 4</span></div><div class="member-meter"><i style="width:${run ? 75 : 25}%;background:var(--orange)"></i></div>
-          <div class="between" style="margin-top:14px"><b>老城区的眼睛</b>${M.tag('侧面', '')}</div><p class="small" style="margin:4px 0 0">你记得每一条弄堂的近路。</p>
-          <div class="between" style="margin-top:14px"><b>欠了船夫一个人情</b>${M.tag('本局特质', '')}</div><p class="small" style="margin:4px 0 0">在码头相关节点可以免费过关一次。</p></div>`}
-        <div class="pad"><button class="btn secondary" data-busy data-busy-then='{"toast":"角色卡已刷新"}'>${I('m-refresh', 16)}刷新角色卡</button></div><div style="height:40px"></div>`;
+      const val = (a) => (tpl ? (a.type === 'stars' ? 1 : a.type === 'bar' ? 100 : 0) : a.v);
+      const status = run ? R.badge(R.tone.run, L('本局进行中', 'In play')) : tpl ? R.badge(R.tone.off, L('尚未建卡', 'Not created')) : R.badge(R.tone.ok, L('已建立', 'Created'));
+      const hero = `<div class="g5-kick"><button data-push="topic-detail">${L('外滩夜行计划', 'Bund Night Walk')}</button></div><div style="padding:2px 20px 0">${status}</div>
+        ${R.stats(ATTRS.map((a) => ({ v: String(val(a)), unit: '/' + a.max, l: a.label, raw: true, on: { mact: 'attr', k: a.k } })), { cols: 3 })}`;
+      const meters = `<div class="r5-gt">${L('属性', 'Attributes')}</div><div class="r5-list">${ATTRS.map((a) => { const v = val(a); const pct = Math.round((v - a.min) / (a.max - a.min) * 100);
+        return `<button class="r5-item g5-meter" style="display:flex;align-items:stretch" data-mact="attr" data-k="${a.k}"><span class="h"><b>${a.label}</b><span>${v} / ${a.max}</span></span>${a.type === 'stars' ? P.c7.ticks(v, a.max, { label: `${v}/${a.max}` }) : `<span class="g5-bar"><i style="width:${pct}%"></i></span>`}<span class="r5-badge" style="--c:${a.color}"><i></i>${a.scope}</span></button>`; }).join('')}</div>`;
+      const story = tpl ? '' : `<div class="r5-gt">${L('本局', 'This run')}</div><div class="r5-list">
+          <div class="g5-meter"><span class="h"><b>${L('动量', 'Momentum')}</b><span>${run ? 4 : 2} / 6</span></span>${P.c7.ticks(run ? 4 : 2, 6)}</div>
+          <div class="g5-meter"><span class="h"><b>${L('午夜钟声', 'Midnight bell')}</b><span>${run ? 3 : 1} / 4</span></span>${P.c7.ticks(run ? 3 : 1, 4)}</div></div>
+        ${R.list([{ seal: '眼', title: L('老城区的眼睛', 'Eyes of the old town'), sub: L('侧面 · 记得每条弄堂的近路', 'Trait · knows every shortcut') }, { seal: '船', title: L('欠了船夫一个人情', 'A favour from the boatman'), sub: L('本局特质 · 码头节点免费过关一次', 'Run trait · one free pass at the docks') }], { title: L('特质', 'Traits') })}`;
+      return `${head}${hero}${tpl ? R.cta(L('开始游戏并建卡', 'Play and create card'), { push: 'play-session' }) : ''}${meters}${story}
+        <div class="g5-acts"><button data-busy data-busy-then='{"toast":"角色卡已刷新"}'>${L('刷新角色卡', 'Refresh card')}</button></div><div style="height:60px"></div>`;
     },
   });
   M.act.attr = (el) => { M.attrK = el.dataset.k; P.openSheet('attr'); };
@@ -44,30 +98,56 @@
   /* ============ orient-score · /subpackageMember/orient-score/index ============ */
   P.page({
     id: 'orient-score', title: '本局计分', area: '我的', route: '/subpackageMember/orient-score/index',
-    states: ['normal', 'settled', 'choosing', 'pending', 'loading', 'empty', 'missing-param', 'no-permission', 'error', 'board-empty', 'board-error'],
+    states: ['normal', 'settled', 'public', 'disputed', 'final', 'choosing', 'pending', 'loading', 'empty', 'missing-param', 'no-permission', 'error', 'board-empty', 'board-error'],
     nav: { title: '' },
     sheets: {
-      review: () => { const f = M.osForm || {}; return `<h4>${f.kind === 'DISPUTE' ? '成绩争议' : '计分申诉'}</h4><div class="pad">${f.entry ? '<div class="small muted" style="margin-bottom:10px">申诉这一条计分：' + esc(f.entry) + '</div>' : ''}${f.kind === 'APPEAL' && !f.entry ? '<label class="small muted">漏记任务的节点编号 *</label><input class="member-in" id="m-os-node" inputmode="numeric" maxlength="19" placeholder="例如 3" style="margin:6px 0 12px">' : ''}<label class="small muted">理由 *</label><textarea class="member-ta" id="m-os-r" maxlength="500" placeholder="说明你的理由" data-mcount="m-os-c" style="margin-top:6px"></textarea><div class="member-count" id="m-os-c">0/500</div><div class="member-hint err" id="m-os-h"></div><div style="height:10px"></div><button class="btn primary" data-mact="osSubmit">提交</button></div>`; },
+      review: () => { const f = M.osForm || {}; return `<h4>${f.kind === 'DISPUTE' ? '成绩争议' : '计分申诉'}</h4><div class="pad">${f.entry ? R.kv([[L('计分', 'Entry'), esc(f.entry)]], { plain: true }) + '<div style="height:10px"></div>' : ''}${f.kind === 'APPEAL' && !f.entry ? '<label class="small muted">漏记任务的节点编号 *</label><input class="member-in" id="m-os-node" inputmode="numeric" maxlength="19" placeholder="例如 3" style="margin:6px 0 12px">' : ''}<label class="small muted">理由 *</label><textarea class="member-ta" id="m-os-r" maxlength="500" placeholder="说明你的理由" data-mcount="m-os-c" style="margin-top:6px"></textarea><div class="member-count" id="m-os-c">0/500</div><div class="member-hint err" id="m-os-h"></div><div style="height:10px"></div><button class="btn primary" data-mact="osSubmit">提交</button></div>`; },
     },
+    // class H: NRC activity detail — one big number, breakdown grid, result chain as a timeline (affectui · Workflow Run
+    // Timeline → List rows with state symbols), board rows 68 pt with tappable people (kobra · Item → NavigationLink rows)
     render: ({ state }) => {
-      const head = '<div class="lt">本局计分</div>';
-      if (state === 'loading') return head + `<div class="state-box"><span class="member-spin"></span><b>计分加载中</b></div>`;
-      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '请登录本人账号查看对局', detail: ' ', action: { label: '重新读取', on: { busy: '', 'busy-then': { state: 'normal' } } } });
-      if (state === 'empty') return head + ui.empty({ icon: 'flag', title: '没有可查看的本人对局', detail: '完成一局定向后再来看看' });
-      if (state === 'error') return head + ui.error({ title: '计分没有加载出来', label: '重新读取' });
-      if (state === 'choosing') return `${head}<div class="member-card"><h4>选择要查看的本人对局</h4>${[['外滩夜行 · 进行中', '12月10日 19:32 开始', 's1'], ['外滩夜行 · 已结束', '12月6日 19:30 开始', 's0']].map(([p, t, id]) => `<div class="member-kv" style="align-items:center"><span><b style="display:block">${p}</b><span class="tiny faint" style="font-weight:400">${t}</span></span><button class="btn secondary small" data-state="normal" data-mact="osPick" data-id="${id}">查看此局计分</button></div>`).join('')}</div>`;
+      const head = `<div class="lt">${L('本局计分', 'Score')}</div>`;
+      const retry = { label: L('重新读取', 'Reload'), on: { busy: '', 'busy-then': { state: 'normal' } } };
+      if (state === 'loading') return head + ui.skeleton('detail');
+      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: L('链接已失效', 'Link expired'), action: { label: L('返回', 'Back'), on: { back: '' } } });
+      if (state === 'no-permission') return head + ui.noPermission({ title: L('请登录本人账号', 'Sign in with your own account'), detail: ' ', action: retry });
+      if (state === 'empty') return head + R.empty({ seal: '局', title: L('还没有对局', 'No runs yet'), sub: L('完成一局定向后再来', 'Finish a run first'), action: { t: L('去漫游', 'Explore'), on: { tab: 'roam' } } });
+      if (state === 'error') return head + ui.error({ title: L('计分没有加载出来', 'Couldn’t load the score'), label: L('重新读取', 'Reload') });
+      if (state === 'choosing') return `${head}${R.list([['外滩夜行 · 进行中', 'Bund Night Walk · in play', '12月10日 19:32', 'Dec 10, 19:32', 's1', 'run'], ['外滩夜行 · 已结束', 'Bund Night Walk · ended', '12月6日 19:30', 'Dec 6, 19:30', 's0', 'ok']].map(([zh, en, t, te, id, tone]) => ({ seal: '局', title: L(zh, en), badge: [tone, tone === 'run' ? L('进行中', 'In play') : L('已结束', 'Ended')], sub: L(t, te), on: { state: 'normal', mact: 'osPick', id } })), { title: L('选择对局', 'Choose a run') })}`;
+      // 12-19 v4 results chain: 结算 → 公示 → 争议 → 我的申诉 (公示期内名次写「暂列」)
+      const chainState = state === 'final' ? 'final' : state === 'disputed' || S.osDispute ? 'disputed' : state === 'public' || state === 'settled' || S.osSettled ? 'public' : 'settle';
+      if (state === 'public' || state === 'disputed' || state === 'final') S.osSettled = true;
       const settled = state === 'settled' || S.osSettled;
+      const cur = { settle: 0, public: 1, disputed: 2, final: 3 }[chainState];
+      const stOf = (i) => (i < cur || chainState === 'final' ? 'done' : i === cur ? 'run' : 'todo');
+      const chain = `${R.sec(L('成绩流程', 'Result'), cur ? { t: L('我的申诉', 'My appeals'), on: { push: 'appeal' } } : null)}${R.tl([
+        { st: stOf(0), g: '算', t: L('结算', 'Settle'), sub: chainState === 'settle' ? L('还有 1 项任务在审核', '1 task still in review') : '', meta: settled ? '12-10 21:05' : '' },
+        { st: stOf(1), g: '示', t: L('公示', 'Public notice'), sub: chainState === 'public' ? L('暂列第 2 名', 'Provisional rank 2') : '', meta: L('截止 12-13 21:05', 'until 12-13 21:05') },
+        { st: chainState === 'disputed' ? 'run' : chainState === 'final' ? 'done' : 'todo', g: '议', t: L('争议', 'Dispute'), sub: chainState === 'disputed' ? L('复核中，名次暂列', 'In review · rank provisional') : chainState === 'final' ? L('已采纳 · 补记 +10', 'Accepted · +10 added') : '' },
+        { st: chainState === 'final' ? 'done' : 'todo', g: '终', t: L('最终名次', 'Final rank'), sub: chainState === 'final' ? L('第 2 名', 'Rank 2') : '' },
+      ])}`;
       const appeals = (S.osAppeals || []);
-      const tl = [['到点打卡', '+20', 20, '第 1 个节点 · 老码头', '19:41'], ['谜题解答', '+30', 50, '第 2 个节点 · 外白渡桥', '20:02'], ['照片任务', '+15', 65, '第 3 个节点 · 邮政大楼', '20:25'], ['超时', '-5', 60, '第 3 个节点 · 超出建议时间', '20:31']];
-      return `${head}<div class="member-card"><div class="small muted">本局计分 · ${settled ? '已结束' : '进行中'}</div><div class="member-score">60</div>${[['打卡', 20], ['解谜', 30], ['任务', 15], ['时间', -5]].map(([k, v]) => `<div class="member-kv"><span>${k}</span><span>${v > 0 ? '+' : ''}${v}</span></div>`).join('')}</div>
-        ${state === 'pending' ? `<div class="member-card"><p style="color:var(--ink)">上一步还在确认中</p><div class="tiny faint" style="margin-bottom:10px">同步任务</div><div class="row"><button class="btn secondary small" data-busy data-busy-then='{"state":"normal","toast":"已确认：同步完成"}'>查看结果</button><button class="btn secondary small" data-dialog='{"title":"提交历史操作人工核对","msg":"将本局历史待办交给计分审核人员核对。登记不会重放原操作，也不会解除原待办。","ok":"确认提交","then":{"toast":"已登记人工核对"}}'>请人工核对</button><button class="btn secondary small" data-dialog='{"title":"接着同步刚才的任务","msg":"已经算过的分不会重复计。确认结果前，先不能做新的操作。","ok":"继续同步","then":{"state":"normal","toast":"同步完成"}}'>继续同步</button></div></div>` : ''}
-        <div class="member-card"><h4>结算结果</h4>${settled ? '<p style="color:var(--ink);margin-bottom:2px">本局已结算 · 60</p><p style="margin-bottom:2px">积分 60 · 探索值 120</p><div class="tiny faint">2026-12-10 21:05</div>' : `<p>本局还没结算</p><div class="gap8"><button class="btn secondary" data-dialog='${esc(JSON.stringify({ title: '同步已通过任务', msg: '将本局已通过任务同步入账，已结算的对局不再入账。', ok: '确认提交', then: { state: 'pending' } }))}'>同步已通过任务</button><div class="tiny faint">还有 1 项任务在审核</div><button class="btn primary" data-dialog='${esc(JSON.stringify({ title: '结算本局成绩', msg: '按本局已记录的成绩结算，积分与探索值以结算结果为准。', ok: '确认提交', then: { mact: 'osSettle' } }))}'>结算本局</button></div>`}</div>
-        <div class="member-card"><h4>本场榜单</h4>${state === 'board-error' ? '<p class="small" style="margin:0 0 10px">榜单没加载出来，再点一次试试</p><button class="btn secondary" data-mact="osBoard">再点一次</button>' : state === 'board-empty' ? '<p class="small" style="margin:0">本场暂无成绩</p>' : M.osBoard ? [['1', '参赛玩家', 88, '1:12:04'], ['2', '本人', 60, '1:31:40', 1], ['3', '参赛玩家', 52, '1:40:11']].map(([r, n, s, t, me]) => `<div class="member-kv"${me ? ' style="color:var(--green)"' : ''}><span>${r} · ${n}</span><span>${s} · ${t}</span></div>`).join('') + '<div class="small" style="margin-top:8px">本人名次 2 · 60 · 1:31:40</div>' : '<button class="btn secondary" data-mact="osBoard">看本场榜单</button>'}</div>
-        <div class="member-card"><h4>计分时间线</h4>${tl.map(([d, delta, run, why, at], i) => `<div style="padding:10px 0;border-top:.5px solid var(--line)"><div class="between"><b>${d}</b><b class="num" style="color:${delta[0] === '-' ? '#FF6961' : 'var(--green)'}">${delta}</b></div><div class="tiny faint">累计 ${run} · ${why} · ${at}</div>${appeals.includes(i) ? '<span class="tiny" style="color:var(--orange)">申诉处理中</span>' : `<button class="link small" data-mact="osAppeal" data-i="${i}" data-entry="${esc(d + ' ' + delta)}">申诉这一条</button>`}</div>`).join('')}<button class="btn secondary" style="margin-top:8px" data-mact="osAppeal">申诉漏记任务</button></div>
-        <div class="member-card"><h4>计分申诉</h4>${appeals.length ? appeals.map(() => '<div class="member-kv"><span>处理中</span><span class="small muted" style="font-weight:400">已提交，等待复核</span></div>').join('') : '<p class="small" style="margin:0">暂无计分申诉</p>'}</div>
-        <div class="member-card"><h4>成绩争议</h4><div class="tiny faint">争议提交截止时间：2026-12-13 21:05</div>${S.osDispute ? '<div class="member-kv"><span>处理中</span><span class="small muted" style="font-weight:400">' + esc(S.osDispute) + '</span></div>' : '<p class="small" style="margin:6px 0 10px">暂无成绩争议</p><button class="btn secondary" data-mact="osDispute">提出成绩争议</button>'}</div>
-        <div class="pad gap8"><button class="link" data-busy data-busy-then='{"toast":"计分已刷新"}' style="text-align:center">刷新计分</button><button class="link" data-state="choosing" style="text-align:center">选择其他对局</button></div><div style="height:40px"></div>`;
+      const tl = [['到点打卡', 'Check-in', '+20', '老码头', 'Old Pier', '19:41'], ['谜题解答', 'Puzzle', '+30', '外白渡桥', 'Garden Bridge', '20:02'], ['照片任务', 'Photo task', '+15', '邮政大楼', 'Post Office', '20:25'], ['超时', 'Over time', '-5', '第 3 站', 'Stop 3', '20:31']];
+      const hero = `<div class="g5-kick"><button data-push="topic-detail">${L('外滩夜行 · 12月10日', 'Bund Night Walk · Dec 10')}</button></div>
+        <div class="g5-big"><b>${P.c7.roll('60')}</b><small>${L('分', 'pts')}</small></div><div style="padding:6px 20px 0">${settled ? R.badge(R.tone.ok, chainState === 'final' ? L('最终', 'Final') : L('已结算 · 暂列第 2', 'Settled · provisional 2nd')) : R.badge(R.tone.run, L('进行中', 'In play'))}</div>
+        ${R.stats([{ v: '+20', l: L('打卡', 'Check-in'), raw: true }, { v: '+30', l: L('解谜', 'Puzzles'), raw: true }, { v: '+15', l: L('任务', 'Tasks'), raw: true }, { v: '−5', l: L('时间', 'Time'), raw: true }], { cols: 4 })}`;
+      const pending = state === 'pending' ? `<div class="r5-gt">${L('同步任务', 'Sync')}</div>${R.list([
+        { icon: 'clock', tint: '#7A5E0E', title: L('上一步还在确认中', 'Last step still confirming'), badge: ['wait', L('确认中', 'Confirming')] },
+        { icon: 'check', tint: '#1F6E5A', title: L('查看结果', 'Check result'), on: { busy: '', 'busy-then': { state: 'normal', toast: '已确认：同步完成' } } },
+        { icon: 'm-refresh', tint: '#4A3F35', title: L('继续同步', 'Continue sync'), on: { dialog: { title: '接着同步刚才的任务', msg: '已经算过的分不会重复计。', ok: '继续同步', then: { state: 'normal', toast: '同步完成' } } } },
+        { icon: 'person', tint: '#4A3F35', title: L('请人工核对', 'Ask for a manual check'), on: { dialog: { title: '提交人工核对', msg: '交给计分审核人员核对，不会重放原操作。', ok: '确认提交', then: { toast: '已登记人工核对' } } } },
+      ])}` : '';
+      const result = settled ? `${R.sec(L('结算', 'Settlement'))}${R.kv([[L('积分', 'Points'), '+60'], [L('探索值', 'Explore'), '+120'], [L('结算时间', 'Settled'), '2026-12-10 21:05']])}` : '';
+      const board = `${R.sec(L('本场榜单', 'Leaderboard'), { t: L('完整榜单', 'Full board'), on: { push: 'leaderboard' } })}${state === 'board-error' ? R.empty({ icon: 'wifioff', title: L('榜单没加载出来', 'Couldn’t load the board'), action: { t: L('重试', 'Retry'), on: { mact: 'osBoard' } } }) : state === 'board-empty' ? R.empty({ icon: 'm-trophy', title: L('本场暂无成绩', 'No results yet') }) : M.osBoard ? `<div class="r5-list">${[['1', '城市漫游者', 'City Rover', '城', '#5B7BE8', 88, '1:12:04'], ['2', '我', 'Me', '我', '#B8281F', 60, '1:31:40', 1], ['3', '街巷观察员', 'Lane Watcher', '街', '#3FA27A', 52, '1:40:11']].map(([r, n, ne, g, c, sc, t, me]) => `<button class="r5-item"${me ? ' style="background:rgba(255,111,97,.08)"' : ''} data-push="${me ? 'user-profile' : 'user-profile'}"${A({ params: { id: me ? 'self' : 'u' + r } })}><span class="g5-no">${r}</span><span class="g5-av" style="background:${c}">${L(g, ne[0])}</span><span class="r5-it"><b>${L(n, ne)}</b><span class="r5-is">${t}</span></span><span class="r5-iv">${sc}</span>${I('chev', 13).replace('<svg', '<svg class="r5-chev"')}</button>`).join('')}</div><div class="r5-gf">${chainState === 'final' ? L('最终名次', 'Final rank') : L('公示期内名次为暂列', 'Ranks are provisional during notice')}</div>` : `<div class="r5-list">${R.item({ icon: 'm-trophy', tint: '#7A5E0E', title: L('看本场榜单', 'See this run’s board'), on: { mact: 'osBoard' } })}</div>`}`;
+      const timeline = `${R.sec(L('计分明细', 'Score log'), { t: L('申诉漏记', 'Missing task'), on: { mact: 'osAppeal' } })}<div class="r5-list">${tl.map(([d, de, delta, w, we, at], i) => `<div class="r5-item"><span class="g5-delta ${delta[0] === '-' ? 'dn' : 'up'}" style="width:40px">${delta.replace('-', '−')}</span><span class="r5-it"><b>${L(d, de)}</b><span class="r5-is">${L(w, we)} · ${at}</span></span>${appeals.includes(i) ? R.badge(R.tone.wait, L('申诉中', 'Appealing')) : `<button class="g5-mini" data-mact="osAppeal" data-i="${i}" data-entry="${esc(d + ' ' + delta)}">${L('申诉', 'Appeal')}</button>`}</div>`).join('')}</div>`;
+      const disputeRow = chainState === 'final' ? { icon: 'flag', tint: '#1F6E5A', title: L('成绩争议', 'Result dispute'), badge: ['ok', L('已采纳', 'Accepted')], on: { push: 'appeal' } }
+        : !settled ? { icon: 'flag', tint: '#4A3F35', title: L('成绩争议', 'Result dispute'), sub: L('公示期内可提出', 'During public notice') }
+          : S.osDispute || state === 'disputed' ? { icon: 'flag', tint: '#7A5E0E', title: L('成绩争议', 'Result dispute'), badge: ['wait', L('处理中', 'In review')], sub: S.osDispute || L('第 3 站照片任务未计分', 'Stop 3 photo not scored'), on: { push: 'appeal' } }
+            : { icon: 'flag', tint: '#B8281F', title: L('提出成绩争议', 'Dispute the result'), sub: L('截止 12-13 21:05', 'Until 12-13 21:05'), on: { mact: 'osDispute' } };
+      const reviews = `<div class="r5-gt">${L('申诉与争议', 'Appeals and disputes')}</div><div class="r5-list">${R.item({ icon: 'warn', tint: appeals.length ? '#7A5E0E' : '#4A3F35', title: L('计分申诉', 'Score appeals'), badge: appeals.length ? ['wait', L(`${appeals.length} 条处理中`, `${appeals.length} in review`)] : null, sub: appeals.length ? '' : L('暂无', 'None'), on: appeals.length ? { push: 'appeal' } : null })}${R.item(disputeRow)}</div>`;
+      const settle = settled ? '' : R.cta(L('结算本局', 'Settle this run'), { dialog: { title: '结算本局成绩', msg: '按已记录的成绩结算。', ok: '确认提交', then: { mact: 'osSettle' } } }, { two: true, second: { t: L('同步任务', 'Sync tasks'), on: { dialog: { title: '同步已通过任务', msg: '已结算的对局不再入账。', ok: '确认提交', then: { state: 'pending' } } } } });
+      return `${head}${hero}${pending}${chain}${result}${board}${timeline}${reviews}
+        <div class="g5-acts"><button data-busy data-busy-then='{"toast":"计分已刷新"}'>${L('刷新', 'Refresh')}</button><button data-state="choosing">${L('其他对局', 'Other runs')}</button></div>${settle}<div style="height:${settled ? 60 : 20}px"></div>`;
     },
   });
   Object.assign(M.act, {
@@ -85,31 +165,37 @@
       setTimeout(() => P.openDialog({ title: M.osForm.kind === 'DISPUTE' ? '提交成绩争议' : '提交计分申诉', msg: '提交后进入平台复核，提交成功不代表已采纳。\n' + r, ok: '确认提交', then: { mact: 'osCommit', toast: '已提交，等待复核' } }), 320);
       M.osReason = r;
     },
-    osCommit: () => { if (M.osForm.kind === 'DISPUTE') S.osDispute = M.osReason; else S.osAppeals = (S.osAppeals || []).concat([M.osForm.i != null && M.osForm.i !== undefined ? +M.osForm.i : 99]); setTimeout(() => M.rerender(), 40); },
+    osCommit: () => { if (M.osForm.kind === 'DISPUTE') { S.osDispute = M.osReason; if (M.appeals && !M.appeals.some((a) => a.id === 'pd')) M.appeals.unshift({ id: 'pd', title: '成绩争议', en: ['Result dispute', 'Bund Night Walk · Dec 10'], sub: '外滩夜行 · 12月10日', decided: false, session: 's1' }); setTimeout(() => P.nav.setState('disputed'), 40); return; } else S.osAppeals = (S.osAppeals || []).concat([M.osForm.i != null && M.osForm.i !== undefined ? +M.osForm.i : 99]); setTimeout(() => M.rerender(), 40); },
   });
 
+  const RAR = { '普通': ['off', 'Common'], '稀有': ['info', 'Rare'], '史诗': ['wait', 'Epic'], '限定': ['run', 'Limited'] };
+  const rarB = (r) => R.badge(R.tone[(RAR[r] || RAR['普通'])[0]], L(r, (RAR[r] || RAR['普通'])[1]));
+  const sealOf = (b, z, i) => R.seal(b.g, { z, rot: [-5, 3, -2, 6][(i || 0) % 4], off: !!b.locked, gold: !b.locked && b.rar !== '普通', drop: !b.locked, i });
   /* ============ badges · /subpackageP3/pages/badge-wall/index/index ============ */
   P.page({
     id: 'badges', title: '收集册', area: '我的', route: '/subpackageP3/pages/badge-wall/index/index',
     states: ['normal', 'empty', 'loading', 'error', 'partial', 'signed-out'],
     refs: { normal: 'B66-badge-wall-webgl-real', empty: 'B67-badge-wall-empty' },
     nav: { title: '', clear: true, right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
+    // class H: seal art grid (A signature: every badge is a seal; rare+ in gold), stamp-drop motion (transitions.dev ·
+    // Number pop-in → seal drop, DESIGN-DIRECTION §6 "stamp" spring); progress = one ring (bencho · Arc ring → Gauge)
     sheets: {
-      badge: () => { const b = M.curBadge || M.badges[0].items[0]; return `<div class="member-res"><div class="member-medal${b.locked ? ' locked' : ''}" style="animation:member-pop .5s var(--spring)"><div class="m" style="width:120px;height:120px;border-radius:34px"><div class="g" style="background:${b.c};width:80px;height:80px;font-size:34px">${b.g}</div></div></div><b style="margin-top:6px">${esc(b.n)}</b><span class="chip ${b.rar === '稀有' ? 'blue' : b.rar === '史诗' ? 'orange' : b.rar === '限定' ? 'red' : ''}">${b.rar}</span><p>${esc(b.desc)}</p></div><div class="group">${ui.cell({ title: '获得时间', value: b.locked ? '未点亮' : b.t, chev: false })}${ui.cell({ title: b.locked ? '如何点亮' : '获得条件', value: b.cond, chev: false })}</div><div class="pad gap8" style="margin-top:14px">${b.locked ? '<button class="btn primary" data-close data-tab="roam">去点亮</button>' : `<button class="btn primary" data-close data-push="badge-3d"${A({ params: { n: b.n } })}>查看 3D 徽章 ${I('chev', 14)}</button><button class="btn secondary" data-sheet="share">分享徽章</button>`}</div>`; },
+      badge: () => { const b = M.curBadge || M.badges[0].items[0]; return `<div class="g5-res">${sealOf(b, 112, 0)}<h1 class="r5-moment" style="font-size:28px;margin-top:8px">${esc(b.n)}</h1>${rarB(b.rar)}<p class="r5-sub">${esc(b.desc)}</p></div>${R.kv([[L('获得时间', 'Earned'), b.locked ? L('未点亮', 'Locked') : b.t], [b.locked ? L('如何点亮', 'How to earn') : L('获得条件', 'Condition'), esc(b.cond)]])}<div class="pad gap8" style="margin-top:18px">${b.locked ? `<button class="btn primary" data-close data-tab="roam">${L('去点亮', 'Go earn it')}</button>` : `<button class="btn primary" data-close data-push="badge-3d"${A({ params: { n: b.n } })}>${L('查看 3D 徽章', 'View in 3D')}</button><button class="btn secondary" data-sheet="share">${L('分享', 'Share')}</button>`}</div><div style="height:20px"></div>`; },
     },
     render: ({ state }) => {
-      const head = `<div class="lt">收集册</div>${ui.seg(['勋章', '邮票', '藏品'], 0, 'alb')}`;
-      if (state === 'signed-out') return head + ui.error({ icon: 'person', title: '登录后查看我的勋章', detail: ' ', label: '登录', on: { push: 'login' } });
+      const head = `<div class="lt">${L('收集册', 'Collection')}</div>${ui.seg([L('勋章', 'Badges'), L('邮票', 'Stamps'), L('藏品', 'Items')], 0, 'alb')}`;
+      if (state === 'signed-out') return head + ui.error({ icon: 'person', title: L('登录后查看勋章', 'Sign in to see your badges'), detail: ' ', label: L('登录', 'Sign in'), on: { push: 'login' } });
       const medal = (() => {
-        if (state === 'loading') return `<div style="height:16px"></div>${ui.skeleton('list')}<div class="tiny faint" style="text-align:center">正在加载勋章</div>`;
-        if (state === 'error') return ui.error({ title: '勋章数据没有到达' });
-        if (state === 'partial') return ui.error({ title: '部分勋章数据未到达，当前结果不完整' });
-        if (state === 'empty') return `<div style="height:10px"></div>${M.ring(0, 0)}${ui.empty({ icon: 'star', title: '还没有点亮勋章', detail: '完成第一次打卡就能点亮「开始在场」', action: { label: '去探索', on: { tab: 'roam' } } })}`;
+        if (state === 'loading') return `<div style="height:20px"></div><div class="g5-grid">${'<div class="g5-medal"><div class="sk" style="width:72px;height:72px;border-radius:10px"></div><div class="sk" style="width:56px;height:14px"></div></div>'.repeat(6)}</div>`;
+        if (state === 'error') return ui.error({ title: L('勋章没有加载出来', 'Couldn’t load badges') });
+        if (state === 'partial') return ui.error({ title: L('部分勋章没有加载出来', 'Some badges didn’t load') });
+        if (state === 'empty') return R.empty({ seal: '场', title: L('还没有勋章', 'No badges yet'), sub: L('第一次打卡点亮「开始在场」', 'Your first check-in earns one'), action: { t: L('去探索', 'Explore'), on: { tab: 'roam' } } });
         const all = M.badges.flatMap((g) => g.items); const n = all.filter((b) => !b.locked).length;
         let idx = 0;
-        return `${M.ring(n, all.length)}${M.badges.map((g) => `<div class="member-gtitle">${g.group}</div><div class="member-bgrid">${g.items.map((b) => `<div class="member-medal${b.locked ? ' locked' : ''}" data-mact="badge" data-n="${esc(b.n)}" style="animation-delay:${(idx++) * 40}ms"><div class="m"><div class="g" translate="no" data-no-tr style="background:${b.c}">${b.locked ? I('lock', 22) : b.g}</div></div><b>${esc(b.n)}</b><span>${b.locked ? esc(b.cond) : esc(b.t)}</span></div>`).join('')}</div>`).join('')}<div style="height:40px"></div>`;
+        return `<div class="g5-prog">${P.c7.ring(n, all.length, { color: '#FF6F61', r: 30, sw: 7, label: String(n) })}<span class="t"><b>${n} / ${all.length}</b><span>${L('已点亮', 'earned')}</span></span></div>
+          ${M.badges.map((g) => `${R.sec(L(g.group, { 城市探索: 'City', 社交与俱乐部: 'Social and clubs', 节日限定: 'Seasonal' }[g.group] || g.group))}<div class="g5-grid">${g.items.map((b) => `<button class="g5-medal${b.locked ? ' locked' : ''}" data-mact="badge" data-n="${esc(b.n)}" aria-label="${esc(b.n)}">${sealOf(b, 72, idx++)}<b>${esc(b.n)}</b><span>${b.locked ? esc(b.cond) : esc(b.t)}</span></button>`).join('')}</div>`).join('')}<div style="height:60px"></div>`;
       })();
-      return `${head}${ui.pane('alb', 0, medal)}${ui.pane('alb', 1, `<div style="height:16px"></div><div class="member-card" data-push="city-stamp" style="cursor:pointer"><h4>城市邮票 · 6 枚</h4><p>上海 4 · 杭州 1 · 苏州 1</p><button class="btn secondary small">打开邮票册 ${I('chev', 12)}</button></div>`)}${ui.pane('alb', 2, `<div style="height:16px"></div><div class="member-card" data-push="roam-passport" style="cursor:pointer"><h4>藏品 · 3 件</h4><p>旧码头铜钥匙 · 胶片盒 · 夜行灯</p><button class="btn secondary small">查看藏品 ${I('chev', 12)}</button></div>`)}`;
+      return `${head}${ui.pane('alb', 0, medal)}${ui.pane('alb', 1, `<div class="r5-gap"></div>${R.list([{ seal: '邮', title: L('城市邮票', 'City stamps'), sub: L('6 枚 · 上海 4 · 杭州 1 · 苏州 1', '6 · Shanghai 4 · Hangzhou 1 · Suzhou 1'), on: { push: 'city-stamp' } }])}`)}${ui.pane('alb', 2, `<div class="r5-gap"></div>${R.list([{ seal: '藏', title: L('藏品', 'Items'), sub: L('3 件 · 铜钥匙 · 胶片盒 · 夜行灯', '3 · brass key · film tin · night lamp'), on: { push: 'roam-passport' } }])}`)}`;
     },
   });
   M.act.badge = (el) => { M.curBadge = M.badges.flatMap((g) => g.items).find((b) => b.n === el.dataset.n); P.openSheet('badge'); };
@@ -119,13 +205,14 @@
     id: 'badge-3d', title: '徽章', area: '我的', route: '/subpackageP3/pages/badge-3d/index',
     states: ['normal', 'loading', 'fallback', 'missing-param'],
     nav: { title: '徽章', right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
+    // class C (3D collectible, RealityKit in native) inside system chrome: name in the A display face, two actions
     render: ({ state, params }) => {
-      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: L('链接已失效', 'Link expired'), action: { label: L('返回', 'Back'), on: { back: '' } } });
       const b = M.badges.flatMap((g) => g.items).find((x) => x.n === params.n) || M.badges[0].items[2];
-      const status = state === 'loading' ? '正在准备 3D 徽章…' : state === 'fallback' ? '静态预览' : '拖动可以转动徽章';
+      const status = state === 'loading' ? L('正在准备', 'Preparing…') : state === 'fallback' ? L('静态预览', 'Still preview') : L('拖动转动', 'Drag to turn');
       return `<div class="member-3d${state === 'fallback' ? ' fallback' : ''}" data-b3d>${state === 'loading' ? '<span class="member-spin"></span>' : `<div class="coin"><div class="face" translate="no" data-no-tr>${b.g}</div><div class="face back">${esc(b.n)}<br>${esc(b.t || '')}</div></div>`}</div>
-        <div style="text-align:center"><b style="font:700 24px var(--sysd)">${esc(b.n)}</b><div class="small muted" style="margin-top:4px">${esc(b.rar)} · ${esc(b.t || '未点亮')}</div><div class="tiny faint" style="margin-top:14px">${status}</div></div>
-        <div class="pad row" style="margin-top:26px"><button class="btn secondary" data-mact="b3dFlip">翻面</button><button class="btn primary" data-sheet="share">分享</button></div>`;
+        <div class="g5-res"><h1 class="r5-moment">${esc(b.n)}</h1><span>${rarB(b.rar)} <span class="r5-badge" style="--c:transparent">${esc(b.t || L('未点亮', 'Locked'))}</span></span><span class="r5-gf" style="margin:4px 0 0">${status}</span></div>
+        <div class="r5-cta two" style="position:static;background:none"><button class="btn secondary" data-mact="b3dFlip">${L('翻面', 'Flip')}</button><button class="btn primary" data-sheet="share">${L('分享', 'Share')}</button></div>`;
     },
     bind: (root, { state }) => {
       const st = root.querySelector('[data-b3d]'); const coin = st && st.querySelector('.coin'); if (!coin) return;
@@ -155,17 +242,19 @@
     states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
     refs: {},
     nav: { title: '' },
+    // class H: NRC profile summary — one big number (score), stats grid, board row, badges (empty = ContentUnavailableView)
     render: ({ state }) => {
-      const head = '<div class="lt">成长中心</div>';
-      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看成长记录', detail: ' ' });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看成长记录', detail: ' ', action: { label: '刷新', on: { busy: '', 'busy-then': { state: 'normal' } } } });
-      const score = state === 'loading' ? '<span class="gc-sk" aria-label="正在加载积分"></span>' : `<b class="gc-score">${state === 'error' ? '—' : '0'}</b><small>积分</small>`;
-      const card = `<div class="gc-card"><div class="gc-person"><img src="assets/avatar.jpg" alt=""></div><div class="gc-line">${score}</div></div><button class="gc-rank" data-push="leaderboard"><span class="${state === 'loading' || state === 'error' ? 'muted' : ''}">总积分榜</span><em>查看榜单 ${I('chev', 14)}</em></button>`;
-      const footHead = '<div class="gc-sec"><h3>我的足迹</h3></div>';
-      const badgeHead = '<div class="gc-sec"><h3>我的徽章</h3></div>';
-      if (state === 'loading') return `${head}${card}${footHead}<div class="gc-box" aria-label="正在加载足迹">${GC_STATS.map(() => '<div class="gc-row"><i></i><i></i></div>').join('')}</div>${badgeHead}<div class="gc-box"><div class="gc-bsk" aria-label="正在加载徽章"></div></div>`;
-      if (state === 'error') return `${head}${card}${footHead}<div class="gc-box">${GC_STATS.map((k) => `<div class="gc-row"><span>${k}</span><b>—</b></div>`).join('')}</div>${badgeHead}<div class="gc-empty"><div class="hd">成长数据没有加载出来</div><button class="btn primary" data-busy data-busy-then='{"state":"error"}'>重试</button></div>`;
-      return `${head}${card}${badgeHead}<div class="gc-empty"><div class="hd">${I('star', 20)}还没有点亮任何徽章</div><button class="btn primary" data-tab="home">去探索</button></div>`;
+      const head = `<div class="lt">${L('成长中心', 'Growth')}</div>`;
+      if (state === 'signed-out') return head + ui.signedOut({ title: L('登录后查看成长记录', 'Sign in to see your growth'), detail: ' ' });
+      if (state === 'no-permission') return head + ui.noPermission({ title: L('当前身份不能查看', 'Not available for this account'), detail: ' ', action: { label: L('刷新', 'Refresh'), on: { busy: '', 'busy-then': { state: 'normal' } } } });
+      const ld = state === 'loading', er = state === 'error';
+      const big = ld ? '<div class="sk" style="width:120px;height:80px;margin:4px 20px 0"></div>' : `<div class="g5-big"><b>${er ? '—' : P.c7.roll('0')}</b><small>${L('积分', 'points')}</small></div>`;
+      const person = `<button class="g5-person" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;padding:0 20px" data-push="user-profile"${A({ params: { id: 'self' } })}><img src="assets/avatar.jpg" alt=""><span><b>${L('阿柚', 'Ayou')}</b><span>${L('新玩家', 'New player')}</span></span></button>`;
+      const stats = ld ? `<div class="r5-stats" style="--cols:4">${GC_STATS.map(() => '<div class="r5-stat"><div class="sk" style="height:30px;width:40px"></div><div class="sk" style="height:12px;width:48px;margin-top:6px"></div></div>').join('')}</div>`
+        : R.stats([{ v: er ? '—' : '0', l: L('探索值', 'Explore'), raw: true }, { v: er ? '—' : '0', l: L('徽章', 'Badges'), raw: true, on: { push: 'badges' } }, { v: er ? '—' : '0', l: L('完成主题', 'Topics'), raw: true }, { v: er ? '—' : '0', unit: 'km', l: L('累计距离', 'Distance'), raw: true }], { cols: 4 });
+      const board = `<div class="r5-gap"></div>${R.list([{ icon: 'm-trophy', tint: '#7A5E0E', title: L('总积分榜', 'Points board'), sub: ld || er ? '' : L('完成一局即可上榜', 'Finish a run to join'), on: { push: 'leaderboard' } }])}`;
+      const badges = `${R.sec(L('我的徽章', 'My badges'), { t: L('收集册', 'Collection'), on: { push: 'badges' } })}${ld ? '<div class="pad"><div class="sk" style="height:120px;border-radius:26px"></div></div>' : er ? R.empty({ icon: 'wifioff', title: L('成长数据没有加载出来', 'Couldn’t load your growth'), action: { t: L('重试', 'Retry'), on: { busy: '', 'busy-then': { state: 'error' } } } }) : R.empty({ seal: '场', title: L('还没有点亮徽章', 'No badges yet'), action: { t: L('去探索', 'Explore'), on: { tab: 'home' } } })}`;
+      return `${head}${person}${big}${stats}${board}${badges}<div style="height:60px"></div>`;
     },
   });
 
@@ -175,21 +264,27 @@
     states: ['normal', 'total', 'loading', 'empty', 'error', 'error-net', 'error-incomplete', 'no-permission'],
     refs: { normal: 'B71-leaderboard-week', total: 'B72-leaderboard-all', empty: 'B74-leaderboard-empty', error: 'B75-leaderboard-error' },
     nav: { title: '' },
+    // class H: Picker(.segmented) 周榜/总榜 + filter chips (kobra · Filter Chips → Toggle .button), podium of three
+    // (affectui · Stat Card), rows 68 pt → NavigationLink to the person (kobra · Item), my row pinned
     render: ({ state }) => {
       const total = state === 'total';
-      const head = `<div class="lt">完整排行榜</div><div class="row" style="margin:0 16px"><div class="seg" style="margin:0;flex:0 0 140px" data-seg><span class="thumb"></span><button class="${total ? '' : 'sel'}" data-state="normal">周榜</button><button class="${total ? 'sel' : ''}" data-state="total">总榜</button></div><span style="flex:1"></span><div class="chips" style="padding:0"><button class="${M.lbExp ? '' : 'sel'}" data-mact="lbMetric" data-v="0">积分榜</button><button class="${M.lbExp ? 'sel' : ''}" data-mact="lbMetric" data-v="1">成长榜</button></div></div>`;
-      if (state === 'loading') return head + `<div class="pad" style="margin-top:20px"><div class="sk" style="height:150px"></div></div>${ui.skeleton('list')}`;
-      if (state === 'empty') return head + ui.empty({ icon: 'm-trophy', title: '这张榜还没有人上榜', detail: '完成一次城市探索即可累计' + (M.lbExp ? 'EXP' : '积分'), action: { label: '去探索', on: { tab: 'roam' } } });
-      if (state === 'error') return head + ui.error({ title: '排行榜加载失败', detail: ' ', label: '重新加载' });
-      if (state === 'error-net') return head + ui.error({ title: '排行榜加载失败', detail: '网络异常，请检查连接后重试', label: '重新加载' });
-      if (state === 'error-incomplete') return head + ui.error({ title: '排行榜加载失败', detail: '排行榜加载没有完成，请重试', label: '重新加载' });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前内容无法查看', detail: ' ', action: { label: '返回', on: { back: '' } } });
-      const B = M.board[total ? 'total' : 'week']; const unit = M.lbExp ? 'EXP' : '积分';
+      const head = `<div class="lt">${L('排行榜', 'Leaderboard')}</div><div class="g5-lbbar"><div class="seg" data-seg><span class="thumb"></span><button class="${total ? '' : 'sel'}" data-state="normal">${L('周榜', 'Week')}</button><button class="${total ? 'sel' : ''}" data-state="total">${L('总榜', 'All time')}</button></div><div class="chips"><button class="${M.lbExp ? '' : 'sel'}" data-mact="lbMetric" data-v="0">${L('积分', 'Points')}</button><button class="${M.lbExp ? 'sel' : ''}" data-mact="lbMetric" data-v="1">${L('成长', 'Growth')}</button></div></div>`;
+      const reload = L('重新加载', 'Reload');
+      if (state === 'loading') return head + `<div class="g5-pod">${'<div style="display:flex;flex-direction:column;align-items:center;gap:8px"><div class="sk" style="width:64px;height:64px;border-radius:50%"></div><div class="sk" style="width:60px;height:12px"></div></div>'.repeat(3)}</div>${ui.skeleton('list')}`;
+      if (state === 'empty') return head + R.empty({ icon: 'm-trophy', title: L('还没有人上榜', 'No one here yet'), sub: L('完成一次探索即可上榜', 'Finish a run to join'), action: { t: L('去探索', 'Explore'), on: { tab: 'roam' } } });
+      if (state === 'error') return head + ui.error({ title: L('排行榜没有加载出来', 'Couldn’t load the board'), detail: ' ', label: reload });
+      if (state === 'error-net') return head + ui.error({ title: L('网络异常', 'No connection'), detail: L('检查网络后重试', 'Check your connection'), label: reload });
+      if (state === 'error-incomplete') return head + ui.error({ title: L('排行榜没有加载完', 'Board didn’t finish loading'), detail: ' ', label: reload });
+      if (state === 'no-permission') return head + ui.noPermission({ title: L('当前内容无法查看', 'Not available'), detail: ' ', action: { label: L('返回', 'Back'), on: { back: '' } } });
+      const B = M.board[total ? 'total' : 'week']; const unit = M.lbExp ? 'EXP' : L('分', 'pts');
+      const EN = { 城市漫游者: 'City Rover', 街巷观察员: 'Lane Watcher', 黄昏骑行者: 'Dusk Rider', 河岸记录者: 'Riverbank Notes', 夜行地图册: 'Night Atlas', 一颗橙: 'An Orange', 阿柚: 'Ayou' };
+      const nm = (n) => L(n, EN[n] || n); const gl = (r) => L(r[1], (EN[r[0]] || r[0])[0]);
       const rows = B.point.map((r) => [r[0], r[1], r[2], M.lbExp ? Math.round(r[3] * 1.7) : r[3]]);
       const fmt = (n) => n.toLocaleString('en-US');
-      const pod = [rows[1], rows[0], rows[2]].map((r, i) => { const rk = [2, 1, 3][i]; const sz = rk === 1 ? 74 : 58; return `<div class="p" data-push="user-profile"${A({ params: { id: 'u' + (rk + 2) } })}>${rk === 1 ? `<span style="color:#E8C55A">${I('star', 18)}</span>` : ''}<div class="av" style="width:${sz}px;height:${sz}px;background:${r[2]}">${r[1]}<i>${rk}</i></div><b>${esc(r[0])}</b><span>${fmt(r[3])} ${unit}</span></div>`; }).join('');
-      return `${head}<div class="member-podium">${pod}</div>${rows.slice(3).map((r, i) => `<div class="member-rank" style="animation-delay:${i * 50}ms" data-push="user-profile"${A({ params: { id: 'u5' } })}><span class="no">${i + 4}</span><span class="av" style="background:${r[2]}">${r[1]}</span><span class="nm">${esc(r[0])}</span><span class="sc">${fmt(r[3])} ${unit}</span></div>`).join('')}
-        <div class="member-rank me" data-push="growth"><span class="no">${B.me[0]}</span><span class="av" style="background:#E8A23A">我</span><span class="nm">我 <span class="chip orange" style="margin-left:4px">我</span></span><span class="sc" style="color:#FFB340">${fmt(M.lbExp ? Math.round(B.me[1] * 1.7) : B.me[1])} ${unit}</span></div><div style="height:30px"></div>`;
+      const pod = [rows[1], rows[0], rows[2]].map((r, i) => { const rk = [2, 1, 3][i]; const sz = rk === 1 ? 84 : 64; return `<button data-push="user-profile"${A({ params: { id: 'u' + (rk + 2) } })}><span class="av" style="--s:${sz}px;background:${r[2]}">${gl(r)}${R.seal(String(rk), { z: rk === 1 ? 28 : 24, rot: -6, gold: rk === 1 })}</span><b>${esc(nm(r[0]))}</b><span>${fmt(r[3])} ${unit}</span></button>`; }).join('');
+      const row = (no, r, on, me) => `<button class="r5-item" data-push="${on}"${A({ params: { id: me ? 'self' : 'u5' } })}><span class="g5-no"${me ? ' style="color:var(--accent)"' : ''}>${no}</span><span class="g5-av" style="background:${r[2]}">${me ? L('我', 'Me') : gl(r)}</span><span class="r5-it"><b>${me ? L('我', 'Me') : esc(nm(r[0]))}</b></span><span class="r5-iv">${fmt(r[3])} ${unit}</span>${I('chev', 13).replace('<svg', '<svg class="r5-chev"')}</button>`;
+      return `${head}<div class="g5-pod">${pod}</div><div class="r5-gap" style="height:16px"></div><div class="r5-list">${rows.slice(3).map((r, i) => row(i + 4, r, 'user-profile')).join('')}</div>
+        <div class="r5-list g5-me">${row(B.me[0], ['', '', '#B8281F', M.lbExp ? Math.round(B.me[1] * 1.7) : B.me[1]], 'growth', true)}</div><div style="height:60px"></div>`;
     },
   });
   M.act.lbMetric = (el) => { M.lbExp = el.dataset.v === '1'; M.rerender(); };
@@ -203,24 +298,30 @@
     refs: { 'missing-param': 'F300-video-bounty-missing-param', error: 'F300-video-bounty-missing-param' },
     nav: { title: '', right: [{ icon: 'info', label: '规则', on: { sheet: 'vbRules' } }] },
     sheets: {
-      vbRules: () => `<h4>视频悬赏规则</h4><div class="pad"><p class="muted" style="margin-top:0">拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。</p><button class="btn primary" data-close>知道了</button></div>`,
+      vbRules: () => `<h4>${L('规则', 'Rules')}</h4>${R.list([
+        { icon: 'm-video', tint: '#B8281F', title: L('公开发布主题路线短视频', 'Post a public short of the route') },
+        { icon: 'm-link', tint: '#4A3F35', title: L('提交视频页链接', 'Submit the video page link') },
+        { icon: 'm-trophy', tint: '#7A5E0E', title: L('按统计窗口内有效播放计', 'Paid on valid plays in the window') },
+        { icon: 'm-dice', tint: '#1F6E5A', title: L('多平台同一视频填同一分组', 'Same video on several platforms: same group') },
+      ], { cls: 'plain' })}<div style="height:24px"></div>`,
       vbAppeal: () => `<h4>申诉</h4><div class="pad"><textarea class="member-ta" id="m-vb-appeal" maxlength="200" placeholder="说明理由" aria-label="说明理由"></textarea><div class="member-hint err" id="m-vb-appeal-h" hidden>请填写申诉说明</div><div style="height:12px"></div><button class="btn primary" data-mact="vbAppealSend">提交</button></div>`,
     },
     render: ({ state }) => {
-      const head = '<div class="lt">视频悬赏</div>';
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后投稿并查看应计奖励' });
+      // hidden in v1 (OWNER-DECISIONS-1219 #8); kept reachable for review, light A restyle only
+      const head = `<div class="lt">${L('视频悬赏', 'Video bounty')}</div>`;
+      if (state === 'signed-out') return head + ui.signedOut({ detail: L('登录后投稿', 'Sign in to submit') });
       if (!S.bounty.subs) S.bounty.subs = SUBS0.slice();
       const campaign = state !== 'missing-param';
-      const form = campaign ? `<div class="member-card"><div class="between"><h4 style="margin:0">外滩夜行 · 12 月视频征集</h4>${M.tag('进行中', 'green')}</div><p class="small" style="margin:6px 0 12px">每 1,000 有效播放 ¥8 · 单条上限 ¥400</p>
+      const form = campaign ? `<div class="r5-card"><div class="between"><b style="font:600 17px var(--sys)">外滩夜行 · 12 月视频征集</b>${R.badge(R.tone.ok, L('进行中', 'Open'))}</div>${R.stats([{ v: '¥8', l: L('每千次有效播放', 'per 1,000 plays'), raw: true }, { v: '¥400', l: L('单条上限', 'cap per video'), raw: true }], { cols: 2 })}<div style="height:14px"></div>
           <div class="member-chipsel" style="padding:0;margin-bottom:12px">${PLATFORMS.map(([k, l]) => `<button class="${S.bounty.platform === k ? 'on' : ''}" data-mact="vbPlat" data-v="${k}">${l}</button>`).join('')}</div>
           <input class="member-in" id="m-vb-url" placeholder="视频页链接" maxlength="512" data-minput="vbUrl" inputmode="url" value=""><div class="member-hint${state === 'invalid' || state === 'submit-error' ? ' err' : ''}" id="m-vb-h">${state === 'invalid' ? '请填写视频链接' : state === 'submit-error' ? '结果待确认，请刷新' : '只支持 https 公开链接'}</div>
           <input class="member-in" id="m-vb-g" placeholder="原视频分组（选填）" maxlength="64" style="margin-top:10px">
           <div style="height:12px"></div><button class="btn primary${state === 'submitting' ? ' busy' : ''}" id="m-vb-ok" disabled data-mact="vbSubmit">${state === 'submitting' ? '' : '提交投稿'}</button></div>` : '';
       const subs = state === 'loading' ? ui.skeleton('list') : state === 'error' ? ui.error({ title: '读取失败' }) : state === 'empty' || !S.bounty.subs.length ? ui.empty({ icon: 'm-video', title: '还没有投稿' })
-        : `<div class="group">${S.bounty.subs.map((s) => `<div class="member-row" style="cursor:default"><div class="main"><b>${esc(s.p)} · ${esc(s.st)}</b><span style="word-break:break-all"><button class="link small" data-toast="已复制链接">${esc(s.url)}</button></span>${s.win ? `<span>${esc(s.win)}</span>` : ''}${s.note ? `<span>${esc(s.note)}</span>` : ''}</div><div class="gap8">${s.appeal ? `<button class="btn secondary small" data-mact="vbAppealOpen" data-id="${esc(s.id)}">申诉</button>` : ''}${s.cancel ? `<button class="btn danger small" style="height:34px;width:auto;padding:0 14px" data-dialog='${esc(JSON.stringify({ title: '取消投稿', msg: '取消后这条投稿不再参与悬赏', danger: true, ok: '取消投稿', cancel: '保留', then: { mact: 'vbCancel', id: s.id, toast: '已取消' } }))}'>取消投稿</button>` : ''}</div></div>`).join('')}</div>`;
+        : `<div class="group">${S.bounty.subs.map((s) => `<div class="member-row" style="cursor:default"><div class="main"><b>${esc(s.p)} <span style="margin-left:6px">${R.badge(R.tone[{ 已通过: 'ok', 未通过: 'bad', 审核中: 'wait', 已提交: 'wait', 申诉中: 'wait', 已取消: 'off' }[s.st] || 'off'], s.st)}</span></b><span style="word-break:break-all"><button class="link small" data-toast="已复制链接">${esc(s.url)}</button></span>${s.win ? `<span>${esc(s.win)}</span>` : ''}${s.note ? `<span>${esc(s.note)}</span>` : ''}</div><div class="gap8">${s.appeal ? `<button class="btn secondary small" data-mact="vbAppealOpen" data-id="${esc(s.id)}">申诉</button>` : ''}${s.cancel ? `<button class="btn danger small" style="height:34px;width:auto;padding:0 14px" data-dialog='${esc(JSON.stringify({ title: '取消投稿', msg: '取消后这条投稿不再参与悬赏', danger: true, ok: '取消投稿', cancel: '保留', then: { mact: 'vbCancel', id: s.id, toast: '已取消' } }))}'>取消投稿</button>` : ''}</div></div>`).join('')}</div>`;
       const acc = state === 'loading' ? ui.skeleton('list') : state === 'error' ? ui.error({ title: '读取失败' }) : state === 'empty' ? ui.empty({ icon: 'tray', title: '还没有应计记录' })
         : `<div class="group">${[['¥96.00', '12,040', '12,040', '已入账'], ['¥18.40', '2,300', '5,120', '统计中']].map(([a, v, g, s]) => `<div class="member-row" data-push="points-history"><div class="main"><b>${a}</b><span>有效播放 ${v} · 同组合计 ${g}</span></div><span class="small muted">${s}</span></div>`).join('')}</div>`;
-      return `${head}${form}${ui.seg(['我的投稿', '播放与应计'], 0, 'vb')}<div style="height:14px"></div>${ui.pane('vb', 0, subs)}${ui.pane('vb', 1, acc)}<div style="height:40px"></div>`;
+      return `${head}${form}<div class="r5-gap"></div>${ui.seg([L('我的投稿', 'My videos'), L('播放与应计', 'Plays and earnings')], 0, 'vb')}<div style="height:14px"></div>${ui.pane('vb', 0, subs)}${ui.pane('vb', 1, acc)}<div style="height:40px"></div>`;
     },
     bind: (root, { state }) => {
       if (state === 'submitting') setTimeout(() => { if (root.isConnected) { S.bounty.subs.unshift({ id: 'v' + Date.now(), p: (PLATFORMS.find((p) => p[0] === S.bounty.platform) || PLATFORMS[0])[1], st: '已提交', url: M.vbUrl || 'https://www.tiktok.com/@me/video/1', cancel: true }); P.nav.setState('normal'); P.toast('投稿已提交，等待审核'); } }, 1100);
@@ -256,4 +357,9 @@
       setTimeout(() => M.rerender(), 40);
     },
   });
+  const IDS = ['character', 'orient-score', 'badges', 'badge-3d', 'growth', 'leaderboard', 'video-bounty'];
+  // seal glyphs are content (DESIGN-DIRECTION §4), never machine-translated
+  const noTr = (h) => (typeof h === 'string' ? h.replace(/<span class="r5-seal/g, '<span translate="no" data-no-tr class="r5-seal') : h);
+  IDS.forEach((id) => { const d = P.pages[id]; if (!d) return; const r = d.render; d.render = (c) => noTr(r(c));
+    Object.keys(d.sheets || {}).forEach((k) => { const f = d.sheets[k]; d.sheets[k] = (c) => { const x = f(c); return x && x.html ? Object.assign({}, x, { html: noTr(x.html) }) : noTr(x); }; }); });
 })(window.Proto);

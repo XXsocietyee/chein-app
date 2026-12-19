@@ -415,7 +415,7 @@
     if (state === 'pace' || state === 'pace-far' || state === 'pace-done' || state === 'pace-err' || state === 'pace-sources') over = pace(state);
     if (state === 'more') over = sheet('更多', `<button class="xcx-drow" data-state="multi"><span class="tx">附近正在走的人</span>${I('chev', 14)}</button><button class="xcx-drow" data-state="rules"><span class="tx">玩法说明</span>${I('chev', 14)}</button><button class="xcx-drow" data-state="settings"><span class="tx">设置</span>${I('chev', 14)}</button>`, 'map');
     if (state === 'settings') over = sheet('设置', `<div class="xcx-drow"><span class="tx">迷雾</span>${sw(true)}</div><div class="xcx-drow"><span class="tx">地图样式</span><span class="xcx-kinds"><b>白</b><b class="on">黑</b><b>纸本</b><b>2077</b></span></div><div class="xcx-drow"><span class="tx">减少动态效果</span>${sw(false)}</div><div class="xcx-drow"><span class="tx">附近的人位置分享</span>${sw(true)}</div><button class="xcx-drow" data-toast="去系统设置"><span class="tx">位置权限</span><span>开</span>${I('chev', 14)}</button><button class="xcx-drow" data-toast="去系统设置"><span class="tx">后台持续定位</span><span>关</span>${I('chev', 14)}</button><button class="xcx-drow" data-toast="去系统设置"><span class="tx">到点提醒</span><span>开</span>${I('chev', 14)}</button><button class="xcx-drow" data-state="clear"><span class="tx">清空本机缓存</span>${I('chev', 14)}</button>`, 'more');
-    if (state === 'clear') over = sheet('清空本机缓存', `<p>会清掉这台手机上的迷雾、足迹、漫游记录，以及还没结束那次漫游的找回记录；分享出去的足迹链接也会失效。已上传到城瘾的记录不受影响。</p><div style="display:flex;gap:10px">${btn('先不清', { state: 'settings' }, 'xcx-pri')}${btn('清空', { busy: '', 'busy-then': { state: 'map', toast: '已清空本机缓存' } }, 'xcx-pri')}</div>`, 'settings');
+    if (state === 'clear') over = sheet('清空本机缓存', `<p>清掉本机的迷雾、足迹和漫游记录 · 已上传的记录保留</p><div style="display:flex;gap:10px">${btn('先不清', { state: 'settings' }, 'xcx-pri')}${btn('清空', { busy: '', 'busy-then': { state: 'map', toast: '已清空本机缓存' } }, 'xcx-pri')}</div>`, 'settings');
     if (state === 'rules') over = sheet('怎么玩', `<p>走近就点亮，别的都不用管</p><div class="xcx-team"><div class="tx"><b>走近店铺 55 米</b><span>这家店自动点亮，周围的雾跟着开一圈</span></div></div><div class="xcx-team"><div class="tx"><b>点亮过的地方能拍照</b><span>照片和一句话投进信箱，换一张别人留的</span></div></div><div class="xcx-team"><div class="tx"><b>别人点亮的地盘贴他自己的颜色</b><span>你的是绿的，同一片区能看见谁在走</span></div></div><p class="xcx-hint">关掉定位就不记录，已经记下的不会丢。</p>`, 'map');
     if (state === 'topic') over = sheet('外滩夜行', `<span class="k">自由探索</span><p>沿外滩把没走过的一段走完。</p><div class="xcx-stats3" style="margin:12px 0"><div><b>4</b><span>个点</span></div><div><b>2.1</b><span>公里</span></div><div><b>1h</b><span>预计</span></div></div>${btn('查看详情', { push: 'topic-detail' })}`, 'map');
     if (state === 'checkin') over = sheet('外滩源 1 号', `<p style="color:#a8a8a8">打完卡，这里还能做两件事</p><button class="xcx-drow" data-push="p3-stamp-camera"><span class="tx">城市贴纸</span>${I('chev', 14)}</button><button class="xcx-drow" data-push="city-stamp"><span class="tx">今日城市签</span>${I('chev', 14)}</button>`, 'map');
@@ -446,6 +446,8 @@
     const tb = document.getElementById('tabbar');
     const box = root.querySelector('.xcxr');
     const map = box && (box.classList.contains('is-map') || box.classList.contains('is-settle'));
+    const live = [...document.querySelectorAll('#stack > .screen')].filter((x) => !x.classList.contains('leave') && !x.classList.contains('out')).pop();
+    if (live !== root) return; // owner-1219f R4: only while the 漫游 root is the top screen (deep links push on top of it)
     if (tb) { tb.classList.add('mp-off'); tb.classList.toggle('hide', !!map); }
   }
   function bind(root) {

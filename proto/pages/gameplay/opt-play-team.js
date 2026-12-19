@@ -95,8 +95,9 @@
     states: ['list', 'compass', 'shake', 'quiet', 'steps', 'facedown', 'tilt', 'done', 'denied'],
     nav: ({ state }) => ({ title: state === 'list' || state === 'denied' ? '体感小游戏' : (KITS.find((k) => k[0] === state) || ['', '完成'])[1] }),
     render: ({ state }) => {
-      if (state === 'denied') return `<div style="padding-top:60px">${ui.empty({ icon: 'lock', title: '动作与健身权限未开启', detail: '指南针、摇一摇和数步数要读手机的传感器。可以去设置里打开，也可以先用手动操作玩', action: { label: '改用手动操作', on: { state: 'list' } } })}</div>`;
-      if (state === 'list') return `<div class="pad gap12"><p class="op-p">有的站要用手机本身来解：方向、晃动、声音、步数。原生 App 会读真实的传感器，这里用按钮和拖动模拟。</p><div class="sk-kits">${KITS.map(([k, t, d]) => `<button class="${KS.done.has(k) ? 'done' : ''}" data-state="${k}">${t}<small>${d}</small></button>`).join('')}</div></div>`;
+      if (state !== 'denied' && state !== 'done' && state !== 'list' && !KITS.find((k) => k[0] === state)) state = 'list';
+      if (state === 'denied') return `<div style="padding-top:60px">${ui.empty({ icon: 'lock', title: '动作与健身权限未开启', detail: '需要运动与方向权限 · 也可以手动玩', action: { label: '改用手动操作', on: { state: 'list' } } })}</div>`;
+      if (state === 'list') return `<div class="pad gap12"><p class="op-p">用手机解题：方向、晃动、声音、步数</p><div class="sk-kits">${KITS.map(([k, t, d]) => `<button class="${KS.done.has(k) ? 'done' : ''}" data-state="${k}">${t}<small>${d}</small></button>`).join('')}</div></div>`;
       if (state === 'done') return `<div class="pad gap12" style="text-align:center;padding-top:60px"><div style="font-size:64px" aria-hidden="true">✓</div><div class="op-h">这一关过了</div><p class="op-p">线索已放进本局线索。</p><div class="op-bar"><button class="btn primary" data-state="list">再玩一个</button><button class="btn secondary" data-push="play-session" data-pstate="story">回到故事</button></div></div>`;
       const kit = KITS.find((k) => k[0] === state);
       const head = `<div class="op-card"><b>${kit[1]}</b><p class="op-p" style="margin-top:4px">${kit[2]}</p></div>`;
@@ -104,9 +105,9 @@
         compass: `<div class="sk-stage"><div class="sk-dial" data-sk-dial style="transform:rotate(130deg)" role="slider" aria-label="当前朝向" aria-valuemin="0" aria-valuemax="359" aria-valuenow="130" tabindex="0">${['北', '东', '南', '西'].map((d, i) => `<span style="transform:translate(-50%,-50%) rotate(${i * 90}deg) translateY(-104px) rotate(${-i * 90}deg)">${d}</span>`).join('')}<span class="sk-target" style="top:auto;bottom:10px">钟楼</span></div><div class="sk-needle" aria-hidden="true"></div></div><div class="op-card" role="status" data-sk-read>朝向 230° · 离目标还差 130°</div><div class="between"><button class="btn secondary" style="width:48%" data-sk-turn="-30">向左转</button><button class="btn secondary" style="width:48%" data-sk-turn="30">向右转</button></div>`,
         shake: `<div class="sk-stage"><div class="sk-ball" data-sk-ball aria-hidden="true"></div></div><div class="sk-meter" role="progressbar" aria-label="摇晃进度" aria-valuenow="0"><i data-sk-m style="width:0%"></i></div><button class="btn primary" data-sk-shake>摇（连点）</button>`,
         quiet: `<div class="sk-stage"><div class="sk-wave" data-sk-wave aria-hidden="true">${Array.from({ length: 16 }).map(() => '<i style="height:20px"></i>').join('')}</div></div><div class="op-card" role="status" data-sk-q>保持安静 · 10</div><button class="btn primary" data-sk-hold>按住保持安静</button>`,
-        steps: `<div class="sk-stage"><div><div class="sk-steps" data-sk-n role="status" aria-live="polite">0</div><div class="muted" style="text-align:center">/ 120 步</div></div></div><button class="btn primary" data-sk-walk>走几步（模拟）</button>`,
-        facedown: `<div class="sk-stage" style="perspective:800px"><div class="sk-phone" data-sk-phone aria-hidden="true">${I('phone', 40)}</div></div><div class="op-card" role="status" data-sk-f>把手机扣下 · 15 秒</div><button class="btn primary" data-sk-down>扣下手机（模拟）</button>`,
-        tilt: `<div class="sk-stage" style="perspective:900px"><div class="sk-card" data-sk-card style="background-image:url(assets/fe-night.jpg)"><div class="back">印</div></div></div><button class="btn primary" data-sk-flip>翻转手机（模拟）</button>`,
+        steps: `<div class="sk-stage"><div><div class="sk-steps" data-sk-n role="status" aria-live="polite">0</div><div class="muted" style="text-align:center">/ 120 步</div></div></div><button class="btn primary" data-sk-walk>走几步</button>`,
+        facedown: `<div class="sk-stage" style="perspective:800px"><div class="sk-phone" data-sk-phone aria-hidden="true">${I('phone', 40)}</div></div><div class="op-card" role="status" data-sk-f>把手机扣下 · 15 秒</div><button class="btn primary" data-sk-down>扣下手机</button>`,
+        tilt: `<div class="sk-stage" style="perspective:900px"><div class="sk-card" data-sk-card style="background-image:url(assets/fe-night.jpg)"><div class="back">印</div></div></div><button class="btn primary" data-sk-flip>翻转手机</button>`,
       }[state];
       return `<div class="pad gap12">${head}${stage}</div>`;
     },

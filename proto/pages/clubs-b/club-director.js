@@ -31,39 +31,38 @@
     const st = document.createElement('style');
     st.id = 'cdirect-style';
     st.textContent = `
-.screen[data-page="club-director"]{background:#0A0A0B;color:#F8F8F8}
 .screen[data-page="club-director"]>.amb{display:none}
-.cdirect{--ink:#F8F8F8;--ink2:#B7B7B7;--ink3:#919191;--ink4:#868686;--card:#1C1C1E;--raised:#2A2A2C;--stat:#3B3B3D;--btn:#4D4D4D;--ok:#12B886;--warn:#D58300;--bad:#E5484D}
-.cdirect-sheet,.dialog.cdirect-t2{--ink:#F8F8F8;--ink2:#B7B7B7;--ink3:#919191;--ink4:#868686;--card:#1C1C1E;--raised:#2A2A2C;--stat:#3B3B3D;--btn:#4D4D4D;--ok:#12B886;--warn:#D58300;--bad:#E5484D}
+.cdirect{--ink4:var(--ink3);--card:var(--r3-card);--stat:var(--r3-card);--btn:var(--r3-card);--ok:var(--green);--warn:var(--orange);--bad:var(--red)}
+.cdirect-sheet{--ink4:var(--ink3);--card:var(--r3-card);--stat:var(--r3-card);--btn:rgba(120,120,128,.14);--ok:var(--green);--warn:var(--orange);--bad:var(--red)}
 /* H3-H6 · hero */
-.cdirect-hero{position:relative;margin-top:-46px;height:241px;background:linear-gradient(180deg,#181521 0%,#252033 55%,#0F0D15 100%)}
+.cdirect-hero{position:relative;margin-top:-106px;height:300px;background:linear-gradient(180deg,rgba(0,0,0,.34) 0%,rgba(0,0,0,0) 38%,rgba(0,0,0,0) 62%,var(--bg) 100%),url(${COVER}) center 40%/cover no-repeat}
 .cdirect-headrow{display:flex;align-items:flex-start;justify-content:space-between;margin-top:-42px;padding:0 16px;position:relative}
-.cdirect-cover{box-sizing:border-box;width:64px;height:64px;border:3px solid #0A0A0B;border-radius:15px;background:#2A2A2C center/cover no-repeat}
-.cdirect-status{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;background:rgba(0,0,0,.6);font:600 12px/1 var(--sys);color:var(--ink)}
+.cdirect-cover{box-sizing:border-box;width:64px;height:64px;border:3px solid var(--bg);border-radius:15px;background:var(--raised) center/cover no-repeat;box-shadow:0 6px 18px rgba(31,26,21,.18)}
+.cdirect-status{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;background:var(--r3-card);box-shadow:0 2px 8px rgba(31,26,21,.10);font:600 13px/1 var(--sys);color:var(--ink)}
 .cdirect-status i{width:6px;height:6px;border-radius:50%;background:var(--ok)}
 .cdirect-status.is-end i{background:var(--ink3)}
-.cdirect-name{margin:13px 16px 0;font:700 22px/30px var(--sysd);letter-spacing:.2px;color:var(--ink)}
-.cdirect-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:3px 16px 0;color:var(--ink3);font:400 13px/18px var(--sys)}
+.cdirect-name{margin:16px 20px 0;font:900 28px/36px "NotoSerifSC-Black","Songti SC","STSong","Noto Serif CJK SC",serif;letter-spacing:.2px;color:var(--ink)}
+.cdirect-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 20px 0;color:var(--ink2);font:400 14px/20px var(--sys)}
 .cdirect-meta span{display:inline-flex;align-items:center;gap:6px}
 .cdirect-meta svg{flex:0 0 auto}
-.cdirect-tags{display:flex;flex-wrap:wrap;gap:8px;margin:16px 16px 0}
-.cdirect-tag{box-sizing:border-box;display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:13px;border:1px solid #343435;color:var(--ink3);font:400 13px/1 var(--sys)}
-.cdirect-rounds{display:grid;grid-template-columns:repeat(4,90px);justify-content:center;margin:41px 0 0}
+.cdirect-tags{display:flex;flex-wrap:wrap;gap:8px;margin:14px 20px 0}
+.cdirect-tag{box-sizing:border-box;display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:13px;border:1px solid var(--line);color:var(--ink2);font:400 13px/1 var(--sys)}
+.cdirect-rounds{display:grid;grid-template-columns:repeat(4,1fr);margin:28px 20px 0}
 .cdirect-round{display:flex;flex-direction:column;align-items:center;gap:9px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;font:inherit}
-.cdirect-round .ic{width:52px;height:52px;border-radius:50%;background:var(--btn);display:grid;place-items:center;transition:transform .18s var(--ease)}
+.cdirect-round .ic{width:56px;height:56px;border-radius:50%;background:var(--r3-card);box-shadow:0 1px 3px rgba(31,26,21,.10),0 0 0 .5px rgba(31,26,21,.06);display:grid;place-items:center;transition:transform .18s var(--ease)}
 .cdirect-round:active .ic{transform:scale(.94)}
 .cdirect-round em{font:400 13px/18px var(--sys);font-style:normal;color:var(--ink)}
 /* sections */
-.cdirect-body{padding:13px 16px 152px}
-.cdirect-sec{display:flex;align-items:center;justify-content:space-between;height:26px;margin:22px 0 12px}
-.cdirect-sec b{font:700 18px/26px var(--sysd);color:var(--ink)}
-.cdirect-jump{display:inline-flex;align-items:center;gap:3px;margin-right:20px;border:0;background:none;color:var(--ink3);font:400 13px/1 var(--sys);cursor:pointer;padding:0}
-.cdirect-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
-.cdirect-stat{box-sizing:border-box;min-height:84px;padding:17px 14px 12px;border-radius:12px;background:var(--stat)}
-.cdirect-stat b{display:block;font:700 28px/32px var(--sysd);font-variant-numeric:tabular-nums;color:var(--ink)}
-.cdirect-stat span{display:block;margin-top:4px;font:400 12px/18px var(--sys);color:var(--ink2)}
-.cdirect-theme{display:flex;gap:12px;box-sizing:border-box;width:100%;height:116px;padding:10px;border:0;border-radius:14px;background:var(--card);color:inherit;text-align:left;cursor:pointer;font:inherit}
-.cdirect-theme .cv{width:96px;height:96px;border-radius:10px;background:#2A2A2C center/cover no-repeat;flex:0 0 auto}
+.cdirect-body{padding:4px 20px 152px}
+.cdirect-sec{display:flex;align-items:center;justify-content:space-between;height:28px;margin:32px 0 12px}
+.cdirect-sec b{font:700 22px/28px var(--sysd);color:var(--ink)}
+.cdirect-jump{display:inline-flex;align-items:center;gap:3px;margin-right:0;border:0;background:none;color:var(--ink2);font:500 15px/1 var(--sys);cursor:pointer;padding:0}
+.cdirect-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:18px 0;border-radius:20px;background:var(--r3-card)}
+.cdirect-stat{box-sizing:border-box;padding:0 16px;position:relative}.cdirect-stat+.cdirect-stat{box-shadow:inset .5px 0 0 var(--line)}
+.cdirect-stat b{display:block;font:800 36px/40px var(--sysd);letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.cdirect-stat span{display:block;margin-top:4px;font:400 13px/18px var(--sys);color:var(--ink3)}
+.cdirect-theme{display:flex;gap:12px;box-sizing:border-box;width:100%;height:auto;min-height:116px;padding:12px;border:0;border-radius:20px;background:var(--card);color:inherit;text-align:left;cursor:pointer;font:inherit}
+.cdirect-theme .cv{width:92px;height:92px;border-radius:12px;background:var(--raised) center/cover no-repeat;flex:0 0 auto}
 .cdirect-theme .tx{min-width:0;padding-top:0}
 .cdirect-theme .tx b{display:block;font:700 16px/22px var(--sys);color:var(--ink)}
 .cdirect-theme .tx>span{display:block;margin-top:1px;font:400 12px/17px var(--sys);color:var(--ink2)}
@@ -71,7 +70,7 @@
 .cdirect-soft{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:11px;background:var(--raised);color:var(--ink);font:500 11px/1 var(--sys)}
 .cdirect-soft.ok{color:var(--ok)}
 .cdirect-open{display:inline-flex;align-items:center;gap:3px;margin-top:6px;color:var(--ink);font:600 13px/18px var(--sys)}
-.cdirect-next{padding:19px 20px 44px 20px;border-radius:18px;background:var(--card)}
+.cdirect-next{padding:20px;border-radius:20px;background:var(--card)}
 .cdirect-slot{display:flex;align-items:flex-start;gap:12px}
 .cdirect-slot+.cdirect-slot{margin-top:22px}
 .cdirect-slot i{width:8px;height:8px;margin:7px 0 0 0;border-radius:50%;background:var(--ink);flex:0 0 auto}
@@ -80,80 +79,68 @@
 .cdirect-slot .tx span{display:block;font:400 13px/20px var(--sys);color:var(--ink3)}
 .cdirect-slot .tx span+span{font-size:12px;line-height:21px;color:var(--ink4)}
 .cdirect-kind{flex:0 0 auto;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;background:var(--btn);color:var(--ink);font:400 12px/1 var(--sys)}
-.cdirect-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.cdirect-tools{margin-top:0}
+/* R3 */.cdirect-trow{min-height:56px}.cdirect-tic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--r3-accent);color:#fff;flex:0 0 auto}.cdirect-trow+.cdirect-trow::before{left:58px!important}
 .cdirect-tool{height:32px;padding:0 14px;border:0;border-radius:16px;background:var(--card);color:var(--ink2);font:400 13px/1 var(--sys);cursor:pointer}
 /* fixed bottom bar */
-.cdirect-foot{position:sticky;bottom:0;z-index:15;padding:0 16px 31px;background:#0A0A0B;border-top:1px solid #1D1D1E}
+.cdirect-foot{position:sticky;bottom:0;z-index:15;padding:18px 20px 31px;background:linear-gradient(rgba(245,240,230,0),var(--bg) 26px)}
 .cdirect-rules{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:43px;padding:0;border:0;background:none;color:var(--ink4);font:400 13px/1 var(--sys);cursor:pointer}
-.cdirect-pill{display:flex;align-items:center;justify-content:center;width:100%;height:55px;padding:0 16px;border:0;border-radius:28px;background:#F8F8F8;color:#0A0A0A;font:600 16px/1 var(--sys);cursor:pointer;transition:transform .18s var(--ease)}
+.cdirect-pill{display:flex;align-items:center;justify-content:center;width:100%;height:55px;padding:0 16px;border:0;border-radius:28px;background:var(--r3-pri-bg);color:var(--r3-pri-fg);font:600 17px/1 var(--sys);cursor:pointer;transition:transform .18s var(--ease)}
 .cdirect-pill:active{transform:scale(.98)}
 .cdirect-pill.sm{height:48px;border-radius:24px}
 .cdirect-pill.is-off{opacity:.4;pointer-events:none}
 /* D1 / D9 / E1 pages */
-.cdirect-page{padding:0 16px 40px}
-.cdirect-kicker{margin:22px 0 0}
-.cdirect-kicker b{display:block;font:700 16px/22px var(--sysd);color:var(--ink)}
+.cdirect-page{padding:0 20px 40px}
+.cdirect-kicker{margin:30px 0 0}
+.cdirect-kicker b{display:block;font:700 22px/28px var(--sysd);color:var(--ink)}
 .cdirect-kicker span{display:block;margin-top:12px;font:400 12px/17px var(--sys);color:var(--ink3)}
 .cdirect-kicker+.cdirect-card,.cdirect-kicker+.cdirect-metrics{margin-top:10px}
 .cdirect-kicker:not(:has(span))+.cdirect-card{margin-top:16px}
 /* inset cards and rows (pages + sheets) */
-.cdirect-card{border-radius:14px;background:var(--card);overflow:hidden}
-.cdirect-sheet .cdirect-card{background:var(--raised)}
-.cdirect-row{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
-.cdirect-row.two{min-height:61px;padding-top:8px;padding-bottom:8px}
+.cdirect-card{border-radius:20px;background:var(--card);overflow:hidden}
+.cdirect-sheet .cdirect-card{background:var(--r3-card)}
+.cdirect-row{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 16px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.cdirect-row.two{min-height:68px;padding-top:8px;padding-bottom:8px}
 .cdirect-row.h48{min-height:48px}
 .cdirect-row.h50{min-height:50px}
 div.cdirect-row{cursor:default}
-.cdirect-row.is-on{background:rgba(255,255,255,.05)}
-.cdirect-row+.cdirect-row::before{content:"";position:absolute;left:14px;right:14px;top:0;height:1px;background:#3A3A3C}
+.cdirect-row.is-on{background:var(--r3-press)}
+.cdirect-row+.cdirect-row::before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:var(--line)}
 .cdirect-row .tx{flex:1;min-width:0}
-.cdirect-row .tx b{display:block;font:400 15px/21px var(--sys);color:var(--ink)}
-.cdirect-row .tx span{display:block;margin-top:1px;font:400 12px/17px var(--sys);color:var(--ink3)}
-.cdirect-row .v{flex:0 0 auto;font:400 15px/21px var(--sys);font-variant-numeric:tabular-nums;color:var(--ink3)}
+.cdirect-row .tx b{display:block;font:400 16px/22px var(--sys);color:var(--ink)}
+.cdirect-row .tx span{display:block;margin-top:2px;font:400 14px/19px var(--sys);color:var(--ink3)}
+.cdirect-row .v{flex:0 0 auto;font:400 16px/21px var(--sys);font-variant-numeric:tabular-nums;color:var(--ink3)}
 .cdirect-row .v.hi{color:var(--ink)}
 .cdirect-row .v.ok{color:var(--ok)}
 .cdirect-row .v.warn{color:var(--warn)}
 .cdirect-row .v.bad{color:var(--bad)}
+.cdirect-row.is-danger .tx b{color:var(--bad)}
 .cdirect-row .v.plus{font-size:17px;color:var(--ink)}
-.cdirect-row .chev{flex:0 0 auto;color:#898989;margin-right:-4px}
+.cdirect-row .chev{flex:0 0 auto;color:var(--ink3);opacity:.6;margin-right:-4px}
 .cdirect-warn{margin:12px 0 0;text-align:center;font:400 12px/17px var(--sys);color:var(--warn)}
 .cdirect-cap{margin:22px 0 0;font:400 12px/18px var(--sys);color:var(--ink3)}
-.cdirect-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
-.cdirect-metrics div{box-sizing:border-box;min-height:78px;padding:17px 14px 10px;border-radius:14px;background:var(--stat)}
-.cdirect-metrics b{display:block;font:700 24px/28px var(--sysd);font-variant-numeric:tabular-nums}
+.cdirect-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:18px 0;border-radius:20px;background:var(--r3-card)}
+.cdirect-metrics div{box-sizing:border-box;padding:0 16px}.cdirect-metrics div+div{box-shadow:inset .5px 0 0 var(--line)}
+.cdirect-metrics b{display:block;font:800 34px/40px var(--sysd);letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .cdirect-metrics span{display:block;margin-top:5px;font:400 12px/17px var(--sys);color:var(--ink2)}
 .cdirect-page .cdirect-pill{margin-top:24px}
-/* T1 bottom sheets (00 rules: title left + ✕ right, glass rgba(28,28,30,.82) + blur 12, z 800) */
-.sheet:has(.cdirect-sheet),.sheet.full:has(.cdirect-sheet),.sheet.large:has(.cdirect-sheet){left:0;right:0;bottom:0;top:auto;max-height:calc(100% - 60px);padding:0;border:0;border-radius:24px 24px 0 0;background:rgba(28,28,30,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:none}
-.sheet:has(.cdirect-sheet.tall){top:60px}
-.sheet:has(.cdirect-sheet.layer){top:94px;background:#171719}
-.sheet:has(.cdirect-sheet)>.grab{position:sticky;top:0;margin:0;padding:10px 0 0;height:14px;box-sizing:content-box}
-.sheet:has(.cdirect-sheet)>.grab::before{left:0;right:0;top:0;height:24px;background:#171719;backdrop-filter:none;-webkit-backdrop-filter:none;-webkit-mask-image:none;mask-image:none}
-.sheet:has(.cdirect-sheet)>.grab::after{width:40px;height:4px;border-radius:2px;background:#4D4D4D}
-.cdirect-sheet{position:relative;padding:0 0 28px;color:var(--ink)}
-.cdirect-sh{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;padding:0 5px 0 16px}
-.cdirect-sh h4{margin:0!important;text-align:left;font:700 20px/28px var(--sysd)!important;color:var(--ink)}
-.cdirect-sh .lead{display:flex;align-items:center;gap:2px;margin-left:-8px}
-.cdirect-x{width:44px;height:44px;border:0;border-radius:22px;display:grid;place-items:center;background:none;color:#CECECE;cursor:pointer;flex:0 0 auto;padding:0}
-.sheet .cdirect-sh .cdirect-x[aria-label]{width:44px!important;height:44px!important;min-width:44px!important;border:0!important;border-radius:22px!important;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;color:#CECECE!important;animation:none}
-.sheet .cdirect-sh .cdirect-x[aria-label] svg{width:16px!important;height:16px!important}
-.sheet .cdirect-sheet.layer .cdirect-sh .cdirect-x[aria-label] svg{width:20px!important;height:20px!important}
-.cdirect-bk{width:28px;height:44px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+/* sheet content (12-19: the container is the kit's — C medium / D tall sheet, A alert; no own header, × or geometry) */
+.cdirect-sheet{position:relative;padding:0 0 12px;color:var(--ink)}
+.cdirect-sheet>.cdirect-lab:first-child{margin-top:4px}
 .cdirect-pad{padding:0 16px}
 .cdirect-gap{height:17px}
 .cdirect-lab{display:block;margin:18px 16px 10px;font:400 12px/16px var(--sys);color:var(--ink3)}
-.cdirect-sh+.cdirect-lab{margin-top:18px}
 .cdirect-chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
 .cdirect-chip{height:34px;padding:0 15px;border:0;border-radius:17px;background:var(--btn);color:var(--ink);font:400 14px/1 var(--sys);cursor:pointer}
-.cdirect-chip.is-on{background:#F8F8F8;color:#0A0A0A;font-weight:600}
+.cdirect-chip.is-on{background:var(--r3-pri-bg);color:var(--r3-pri-fg);font-weight:600}
 .cdirect-chips.fill{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.cdirect-chips.fill .cdirect-chip{padding:0;background:var(--raised);color:var(--ink3);font-size:15px}
-.cdirect-chips.fill .cdirect-chip.is-on{background:#F8F8F8;color:#0A0A0A}
+.cdirect-chips.fill .cdirect-chip{padding:0;background:rgba(120,120,128,.14);color:var(--ink2);font-size:15px}
+.cdirect-chips.fill .cdirect-chip.is-on{background:var(--r3-pri-bg);color:var(--r3-pri-fg)}
 .cdirect-sheet .cdirect-pill{margin-top:20px}
 .cdirect-foot2{margin:10px 16px 0;text-align:center;font:400 11px/16px var(--sys);color:var(--ink3)}
 .cdirect-foot2.warn{color:var(--warn)}
 .cdirect-note{margin:14px 16px 0;font:400 12px/18px var(--sys);color:var(--ink3)}
-.cdirect-band{height:8px;margin-top:22px;background:#141416}
+.cdirect-band{height:1px;margin:24px 16px 0;background:var(--line)}
 /* C1 成员 / C2 商家 */
 .cdirect-counts{display:flex;gap:0;padding:0 16px;font:400 13px/18px var(--sys);color:var(--ink3)}
 .cdirect-counts span{min-width:70px;padding-right:8px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap}
@@ -162,14 +149,14 @@ div.cdirect-row{cursor:default}
 .cdirect-counts .ok{color:var(--ok)}
 .cdirect-mem{display:flex;align-items:center;gap:16px;padding:0 16px}
 .cdirect-mem .in{flex:1;min-width:0;display:flex;align-items:flex-start;gap:12px;padding:14px 0}
-.cdirect-mem+.cdirect-mem .in{box-shadow:inset 0 1px 0 #3A3A3C}
-.cdirect-av{width:44px;height:44px;border-radius:50%;background:#141416;display:grid;place-items:center;font:400 15px/1 var(--sys);color:var(--ink3);flex:0 0 auto}
+.cdirect-mem+.cdirect-mem .in{box-shadow:inset 0 .5px 0 var(--line)}
+.cdirect-av{width:44px;height:44px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font:400 15px/1 var(--sys);color:var(--ink3);flex:0 0 auto}
 .cdirect-mem .tx{flex:1;min-width:0}
 .cdirect-mem .tx b{display:block;font:700 16px/22px var(--sys);color:var(--ink)}
 .cdirect-mem .tx span{display:block;font:400 14px/21px var(--sys);color:var(--ink)}
 .cdirect-mem .tx span.dim{font-size:13px;color:var(--ink3)}
 .cdirect-phone{display:inline-flex!important;align-items:center;gap:6px}
-.cdirect-copy{width:22px;height:22px;border:0;background:transparent;color:#8A8A8A;display:inline-grid;place-items:center;cursor:pointer;padding:0}
+.cdirect-copy{width:22px;height:22px;border:0;background:transparent;color:var(--ink3);display:inline-grid;place-items:center;cursor:pointer;padding:0}
 .cdirect-st{text-align:right;flex:0 0 auto}
 .cdirect-st b{display:block;font:500 14px/20px var(--sys)}
 .cdirect-st span{display:block;margin-top:4px;font:400 13px/18px var(--sys);color:var(--ink3)}
@@ -179,7 +166,7 @@ div.cdirect-row{cursor:default}
 .cdirect-entry .tx{flex:1}
 .cdirect-entry b{display:block;font:700 16px/22px var(--sys)}
 .cdirect-entry span{display:block;margin-top:2px;font:400 13px/18px var(--sys);color:var(--ink3)}
-.cdirect-entry .chev{color:#898989}
+.cdirect-entry .chev{color:var(--ink3)}
 /* C3 更多 */
 .cdirect-list{padding:0 16px}
 .cdirect-list .cdirect-row{padding:10px 0;min-height:64px}
@@ -189,22 +176,20 @@ div.cdirect-row{cursor:default}
 .cdirect-list .cdirect-lab{margin:18px 0 0}
 .cdirect-list .cdirect-row.tog{min-height:60px}
 .cdirect-list .cdirect-lab+.cdirect-row::before{display:none}
-.cdirect-tog{width:52px;height:30px;border:0;border-radius:15px;background:#3A3A3C;position:relative;cursor:pointer;flex:0 0 auto;padding:0;transition:background .25s}
-.cdirect-tog::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#F8F8F8;transition:transform .3s var(--spring)}
-.cdirect-tog.on{background:#22C55E}
+.cdirect-tog{width:52px;height:30px;border:0;border-radius:15px;background:rgba(120,120,128,.22);position:relative;cursor:pointer;flex:0 0 auto;padding:0;transition:background .25s}
+.cdirect-tog::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 0 0 .5px rgba(0,0,0,.04);transition:transform .3s var(--spring)}
+.cdirect-tog.on{background:#34C759}
 .cdirect-tog.on::after{transform:translateX(22px)}
 .cdirect-end{display:block;width:100%;padding:22px 16px 0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
 .cdirect-end b{display:block;font:700 16px/22px var(--sys);color:var(--bad)}
 .cdirect-end span{display:block;margin-top:4px;font:400 13px/18px var(--sys);color:var(--ink2)}
 /* J6 团码 */
-.cdirect-qrcard{margin:0 16px;padding:28px 0 22px;border-radius:16px;background:var(--raised);text-align:center}
-.cdirect-qr{display:block;width:200px;height:200px;margin:0 auto;border-radius:16px;background:#F8F8F8}
+.cdirect-qrcard{margin:0 16px;padding:28px 0 22px;border-radius:20px;background:var(--r3-card);text-align:center}
+.cdirect-qr{display:block;width:200px;height:200px;margin:0 auto;border-radius:16px;background:#fff}
 .cdirect-qr-t{display:block;margin-top:14px;font:700 16px/22px var(--sys)}
 .cdirect-qr-m{margin:9px 0 0;font:400 13px/18px var(--sys);color:var(--ink2)}
 /* D7 / two-layer broadcast */
-.cdirect-input{box-sizing:border-box;display:block;width:calc(100% - 32px);margin:0 16px;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--raised);color:var(--ink2);font:400 14px/44px var(--sys);outline:none}
-.cdirect-sheet.layer{min-height:calc(874px - 94px - 34px);display:flex;flex-direction:column;padding-bottom:34px;box-sizing:border-box}
-.cdirect-sheet.layer .cdirect-spacer{flex:1;min-height:24px}
+.cdirect-input{box-sizing:border-box;display:block;width:calc(100% - 32px);margin:0 16px;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--r3-card);color:var(--ink);font:400 16px/44px var(--sys);outline:none}
 .cdirect-sheet.layer .cdirect-chips{margin-top:2px}
 /* J8 rules */
 .cdirect-rule .cdirect-card{margin:0 16px;border-radius:16px}
@@ -215,26 +200,44 @@ div.cdirect-row{cursor:default}
 .cdirect-rule .cdirect-row.bad .tx b{color:var(--bad)}
 .cdirect-intro{margin:-6px 16px 0;font:400 13px/18px var(--sys);color:var(--ink2)}
 .cdirect-sk{padding:16px}
-.cdirect-sk i{display:block;height:64px;margin:0 0 10px;border-radius:14px;background:#1C1C1E}
+.cdirect-sk i{display:block;height:68px;margin:0 0 12px;border-radius:20px;background:var(--raised)}
+/* 12-19 round 2: 商家 D sheet + 邀请商家 */
+.cdirect-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 16px}
+.cdirect-sum div{padding:14px 10px 12px;border-radius:16px;background:var(--r3-card);text-align:center}
+.cdirect-sum b{display:block;font:700 22px/26px var(--sysd);font-variant-numeric:tabular-nums}
+.cdirect-sum span{display:block;margin-top:4px;font:400 12px/16px var(--sys);color:var(--ink3)}
+.cdirect-mini{flex:0 0 auto;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--r3-pri-bg);color:var(--r3-pri-fg);font:600 13px/30px var(--sys);white-space:nowrap;cursor:pointer}
+.cdirect-st .cdirect-mini{margin-top:6px}
+.cdirect-inv .tx span.dim{line-height:18px}
+.cdirect-inv .cdirect-st{max-width:40%}
+.cdirect-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 16px;margin:16px 0 12px}
+.cdirect-acts b{flex:1 1 100%;min-width:0;font:600 15px/21px var(--sys)}
+.cdirect-acts .cdirect-mini{background:var(--btn);color:var(--ink);font-weight:500}
+button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.cdirect-pick .in{align-items:center}
+.cdirect-pick.is-on{background:var(--r3-press)}
+.cdirect-pick.is-off{opacity:.5;cursor:default}
+.cdirect-pick .tx b,.cdirect-pick .tx span{display:block}
+.cdirect-row.is-dim{opacity:.5;cursor:default}
+.cdirect-to{display:flex;align-items:center;gap:12px;padding:14px}
+.cdirect-to .tx b{display:block;font:700 16px/22px var(--sys)}.cdirect-to .tx span{display:block;font:400 13px/18px var(--sys);color:var(--ink3)}
+.cdirect-tier{flex:0 0 auto;padding:3px 10px;border-radius:10px;background:rgba(18,184,134,.16);color:var(--ok);font:600 12px/18px var(--sys)}
+/* R3 12-19f: sheets over the four merchant (light) pages of this worker — the core .sheet.tall/.full rules paint
+   #1C1C1E with !important, so they are overridden here with the same weight (light paper sheet, light grabber/×/dock). */
+.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) :is(.sheet.tall,.sheet.full){background:#F7F2E9!important;border-top-color:rgba(31,26,21,.08)!important;color:var(--ink)}
+.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet.tall.collapsed>.tall-hd{background:rgba(247,242,233,.92);box-shadow:0 .5px 0 rgba(31,26,21,.1)}
+.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet.tall .tall-hd .tall-grab{background:rgba(31,26,21,.22)!important}
+.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet.tall .tall-hd :is(.sh-x,.tall-lead){background:rgba(120,120,128,.14)!important;color:var(--ink)!important}
+.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet.tall:not(.has-dock)>.dock-legal{background:linear-gradient(rgba(247,242,233,0),rgba(247,242,233,.96) 22px)}
+.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet .tall-sub{color:var(--ink3)}
+.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet .legal-pin{color:var(--ink3)}
+.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .state-box .ico{background:linear-gradient(160deg,#FFFDF8,#EEE7DA)!important;color:var(--ink2);box-shadow:inset 0 0 0 .5px rgba(31,26,21,.10),0 8px 24px rgba(31,26,21,.10)!important}
+.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .state-box .ico::before,.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .state-box .ico::after{border-color:rgba(31,26,21,.07)}
+.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .sk{background:#EAE3D6!important}.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.6) 50%,transparent)}
+.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .cta{background:linear-gradient(rgba(245,240,230,0),var(--bg) 36%)}
 /* T2 centred confirm (00 rules: no top bar, no ✕, 311 wide, r18, #4D4D4D, z 900) */
-.dialog.cdirect-t2{width:311px!important;left:50%!important;right:auto!important;box-sizing:border-box;background:#4D4D4D!important;border:0!important;border-radius:18px!important;padding:24px 20px 24px!important;text-align:left;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.dialog.cdirect-t2.on{transform:translate(-50%,-50%) scale(1)}
-.dialog.cdirect-t2:not(.on){transform:translate(-50%,-50%) scale(1.08)}
-.dialog.cdirect-t2 b{font:700 17px/24px var(--sysd)!important;margin:0!important;color:var(--ink)}
-.dialog.cdirect-t2 p{margin:8px 0 0!important;color:var(--ink2);font-size:13px!important;line-height:17px!important}
-.dialog.cdirect-t2 .acts{display:grid!important;grid-template-columns:1fr 1fr;gap:11px!important;margin-top:24px}
-.cdirect-t2btn{height:44px;border:0;border-radius:22px;background:#252527;color:#fff;font:400 15px/1 var(--sys);cursor:pointer}
-.cdirect-t2btn.danger{background:var(--bad)}
 `;
     document.head.appendChild(st);
-  }
-
-  const dialogEl = document.getElementById('dialog');
-  if (dialogEl && !dialogEl.dataset.cdirectWatch) {
-    dialogEl.dataset.cdirectWatch = '1';
-    new MutationObserver(() => {
-      if (!dialogEl.classList.contains('on')) dialogEl.classList.remove('cdirect-t2');
-    }).observe(dialogEl, { attributes: true, attributeFilter: ['class'] });
   }
 
   P.stateNames = P.stateNames || {};
@@ -247,7 +250,7 @@ div.cdirect-row{cursor:default}
   if (!P.stateNames.network) P.stateNames.network = '网络失败';
 
   const ALIAS = {
-    live: 'running', normal: 'running', paused: 'running', unknown: 'running',
+    live: 'running', normal: 'running', merchants: 'running', 'merchant-invite': 'running', 'merchant-confirm': 'running', paused: 'running', unknown: 'running',
     'not-started': 'confirmed', offline: 'network', 'no-permission': 'error',
   };
   const alias = (state) => ALIAS[state] || state || 'running';
@@ -275,7 +278,7 @@ div.cdirect-row{cursor:default}
     mode: 'pause',
     board: true,
     cancelled: false,
-    tog: { merchant: true, pin: true, members: false },
+    tog: { merchant: true, pin: true, members: false, playerBc: true },
   };
 
   function row(o) {
@@ -297,17 +300,19 @@ div.cdirect-row{cursor:default}
   function pill(label, attr, dis, sm) {
     return `<button type="button" class="cdirect-pill${sm ? ' sm' : ''}${dis ? ' is-off' : ''}"${dis ? ' disabled aria-disabled="true"' : ''}${attr || ''}>${esc(label)}</button>`;
   }
-  /* T1 header: title left + ✕ right. o.back adds the ‹ (one step back) of the T3/T4 layer. */
+  /* 12-19 (owner: pop-ups must look the same everywhere): the container is the kit's. D tall sheets pass the title
+     to P.openSheet (large title, round × top right, parent scales back, pinned dock); C medium sheets start with
+     <h4> like every other medium sheet. The broadcast opened from 成员 stacks as the kit's second card. The content
+     stays inside .cdirect-sheet so replaceSheet() can repaint it in place. */
   function sheet(title, body, o) {
     const opt = o || {};
-    const kind = opt.tall ? ' tall' : (opt.layer ? ' layer' : '');
-    const lead = opt.layer
-      ? `<div class="lead"><button type="button" class="cdirect-bk" data-close aria-label="返回上一步">${G.back(18)}</button><h4>${esc(title)}</h4></div>`
-      : `<h4>${esc(title)}</h4>`;
-    const x = opt.noX ? '' : opt.layer
-      ? `<button type="button" class="cdirect-x"${B.cb('dirCloseAll')} aria-label="关闭">${G.x(20)}</button>`
-      : `<button type="button" class="cdirect-x" data-close aria-label="关闭">${G.x(16)}</button>`;
-    return `<div class="cdirect-sheet${kind}" data-close-own><div class="cdirect-sh">${lead}${x}</div>${body}</div>`;
+    const inner = `<div class="cdirect-sheet${opt.layer ? ' layer' : ''}">${body}</div>`;
+    if (opt.tall) return { tall: true, title, sub: opt.sub, html: inner };
+    return { html: `<h4>${esc(title)}</h4>${inner}` };
+  }
+  /* primary action in the kit's pinned bottom dock: grey note above the white pill */
+  function dock(label, attr, dis, note, warn) {
+    return `<div class="dock-legal">${note ? `<p class="legal-pin${warn ? ' warn' : ''}">${esc(note)}</p>` : ''}<button type="button" class="btn primary"${dis ? ' disabled aria-disabled="true"' : ''}${attr || ''}>${esc(label)}</button></div>`;
   }
   function readFields() {
     const root = document.getElementById('sheet');
@@ -319,22 +324,24 @@ div.cdirect-row{cursor:default}
     readFields();
     const el = document.getElementById('sheet');
     if (!el || !el.classList.contains('on')) { P.openSheet(name, !!layer); return; }
-    const y = el.scrollTop;
+    const y = (el.querySelector('.dock-scroll') || el).scrollTop;
     const res = P.pages['club-director'].sheets[name]({});
     const html = typeof res === 'string' ? res : res.html;
     const cur = el.querySelector('.cdirect-sheet');
     if (!cur) { P.openSheet(name, !!layer); return; }
     const tmp = document.createElement('div');
     tmp.innerHTML = html;
-    cur.replaceWith(tmp.firstElementChild);
-    el.scrollTop = y;
+    const next = tmp.querySelector('.cdirect-sheet');
+    cur.replaceWith(next);
+    const sc = el.querySelector('.dock-scroll') || el;
+    // the dock of the repainted content replaces the pinned one
+    const d0 = el.querySelector(':scope > .dock-legal'); const d1 = next.querySelector('.dock-legal');
+    if (d1) { if (d0) d0.replaceWith(d1); else el.appendChild(d1); }
+    sc.scrollTop = y;
   }
+  /* destructive confirms: type A centred alert (P.openDialog), the OK button runs B.fn[cfg.cb] */
   function t2(cfg) {
-    const scrim = document.getElementById('scrim');
-    dialogEl.innerHTML = `<b>${esc(cfg.title)}</b><p>${esc(cfg.msg)}</p><div class="acts"><button type="button" class="cdirect-t2btn" data-close>${esc(cfg.cancel)}</button><button type="button" class="cdirect-t2btn danger"${B.cb(cfg.cb)}>${esc(cfg.ok)}</button></div>`;
-    scrim.classList.add('on');
-    dialogEl.classList.add('cdirect-t2', 'on');
-    P.haptic('warning');
+    P.openDialog({ title: cfg.title, msg: cfg.msg, ok: cfg.ok, cancel: cfg.cancel, danger: true, alert: true, then: { cb: cfg.cb } });
   }
   function later(fn) {
     P.closeOverlays();
@@ -374,31 +381,135 @@ div.cdirect-row{cursor:default}
   function membersSheet() {
     const list = MEMBERS.filter((m) => D.mem === 'all' || m.tag === D.mem);
     const rows = list.map((m) => `<div class="cdirect-mem"><span class="cdirect-av">${esc(m.initial)}</span><div class="in"><div class="tx"><b>${esc(m.name)}</b><span>${esc(m.when)}</span><span class="cdirect-phone">${esc(m.phone)}<button type="button" class="cdirect-copy"${B.cb('dirCopy', m.phone)} aria-label="复制手机号">${G.copy(15)}</button></span></div><div class="cdirect-st"><b class="${m.tone}">${esc(m.status)}</b>${m.time ? `<span>${esc(m.time)}</span>` : ''}</div></div></div>`).join('');
-    return sheet('成员', `<div class="cdirect-counts"><span>已售 3</span><span class="warn">待核销 1</span><span class="ok">已核销 1</span></div><div style="height:16px"></div>${chips(FILTERS, D.mem, 'dirMem', true)}<div style="height:14px"></div>${rows || `<p class="cdirect-note">这个筛选下还没有成员</p>`}<p class="cdirect-note" style="margin-top:22px">手机号按岗位权限下发;没有权限时这一格由服务端给替代说明。</p><div class="cdirect-band"></div><button type="button" class="cdirect-entry"${B.cb('dirBcLayer')}><div class="tx"><b>定向广播</b><span>选队伍发一条现场通知。进去后先选范围再发送。</span></div><span class="chev">${G.chev(16)}</span></button>`);
+    return sheet('成员', `<div class="cdirect-counts"><span>已售 3</span><span class="warn">待核销 1</span><span class="ok">已核销 1</span></div><div style="height:16px"></div>${chips(FILTERS, D.mem, 'dirMem', true)}<div style="height:14px"></div>${rows || `<p class="cdirect-note">这个筛选下还没有成员</p>`}<div class="cdirect-band"></div><button type="button" class="cdirect-entry"${B.cb('dirBcLayer')}><div class="tx"><b>定向广播</b><span>选队伍发一条现场通知。进去后先选范围再发送。</span></div><span class="chev">${G.chev(16)}</span></button>`, { tall: true });
   }
 
-  /* C2 商家 */
+  /* C2 商家 — 12-19 round 2 (owner: "the merchants interface must be a full-height D sheet and must let me send a direct
+     invitation to a merchant"). Flow and words from the mini-program 招商 drawer, not invented:
+     pages/topic/components/project-host/index.wxml — summary 已招站点 / 待处理申请 / 还没人接; 站点 rows with 档位 + 招商;
+     收到的申请 → 确认; layer 附近商家 (为「站」找商家, 招商码, 发给好友, rows 邀约承接, empty 附近暂时没有可以邀约的商家);
+     layer 邀约承接 (这一站的合作方式 read-only — "商家只能接受或拒绝，不能换档", foot 发出邀约 / 正在发出…).
+     Invite statuses: pages/coop (status 0 待确认 / 1 已接受 / 2 已拒绝 "对方已拒绝，可再邀其他商家。" + 再邀别人 /
+     3 撤回 "撤回协作邀约" / 5 已过期) and director.js STATION_STATUS_TEXT (INVITED 已邀请, ACCEPTED 已接受).
+     The owner's order is kept: pick merchant → stop → send (the mini-program starts from the stop; starting from a stop
+     row here presets the stop). */
+  const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
+  const STOPS = [
+    { id: 's1', no: 1, name: ['老巷口咖啡', 'Old Lane Café'], tier: ['权益', 'Perk'], terms: ['到店玩家饮品 9 折，每人 1 次', '10% off drinks for players, once each'], taker: ['拾光咖啡', 'Shiguang Coffee'], contact: '陈姐 · 138****5621' },
+    { id: 's2', no: 2, name: ['老码头补给站', 'Old Wharf supply stop'], tier: ['计酬', 'Paid'], terms: ['每核销 1 位玩家 ¥8', '¥8 per verified player'], taker: ['老码头补给站', 'Old Wharf supply stop'], contact: '阿强 · 186****2210' },
+    { id: 's3', no: 3, name: ['钟楼下', 'Under the clock tower'], tier: ['权益', 'Perk'], terms: ['到店玩家送一杯热饮', 'A free hot drink for players'], taker: null },
+    { id: 's4', no: 4, name: ['苏河湾', 'Suhe Bay'], tier: ['引流', 'Traffic'], terms: ['不结算，只把玩家带到店里', 'No payout — players are sent to the shop'], taker: null },
+  ];
+  const SHOPS = [
+    { id: 'm0', i: '拾', name: ['拾光咖啡', 'Shiguang Coffee'], sub: ['咖啡 · 已承接第 1 站', 'Café · already takes stop 1'], partner: true },
+    { id: 'm1', i: '街', name: ['街角酒馆', 'Corner Tavern'], sub: ['酒馆 · 离第 3 站 80 米', 'Bar · 80 m from stop 3'] },
+    { id: 'm2', i: '夜', name: ['夜泊小馆', 'Night Mooring Bistro'], sub: ['餐馆 · 离第 4 站 150 米', 'Bistro · 150 m from stop 4'] },
+    { id: 'm3', i: '渡', name: ['渡口书店', 'Ferry Bookshop'], sub: ['书店 · 离第 4 站 220 米', 'Bookshop · 220 m from stop 4'] },
+    { id: 'm4', i: '幸', name: ['幸会咖啡', 'Xinghui Coffee'], sub: ['咖啡 · 离第 3 站 300 米', 'Café · 300 m from stop 3'] },
+    { id: 'm5', i: '苏', name: ['苏河面馆', 'Suhe Noodles'], sub: ['面馆 · 离第 4 站 90 米', 'Noodles · 90 m from stop 4'] },
+  ];
+  // newest first; st: invited (0 待确认) · accepted (1) · declined (2) · withdrawn (3) · expired (5)
+  const INV = [
+    { id: 'i1', m: 'm1', stop: 's3', st: 'invited', when: ['今天 10:12 发出', 'Sent today 10:12'] },
+    { id: 'i2', m: 'm2', stop: 's4', st: 'declined', when: ['昨天 21:40 回复', 'Replied yesterday 21:40'] },
+    { id: 'i3', m: 'm3', stop: 's4', st: 'expired', when: ['8月28日 发出', 'Sent Aug 28'] },
+    { id: 'i0', m: 'm0', stop: 's1', st: 'accepted', when: ['8月20日 接受', 'Accepted Aug 20'] },
+  ];
+  const INV_ST = {
+    invited: [['已邀请', 'Invited'], 'warn'], accepted: [['已接受', 'Accepted'], 'ok'], declined: [['已拒绝', 'Declined'], ''],
+    withdrawn: [['已撤回', 'Withdrawn'], ''], expired: [['已过期', 'Expired'], ''],
+  };
+  const DEADLINE = ['8月30日', 'Aug 30'];
+  const T = (pair) => L(pair[0], pair[1]);
+  const shopOf = (id) => SHOPS.find((x) => x.id === id);
+  const stopOf = (id) => STOPS.find((x) => x.id === id);
+  const stopLabel = (s) => L(`第 ${s.no} 站 · ${s.name[0]}`, `Stop ${s.no} · ${s.name[1]}`);
+  const pendingInv = (stopId) => INV.find((v) => v.stop === stopId && v.st === 'invited');
+  const stopState = (s) => (s.taker ? 'taken' : pendingInv(s.id) ? 'invited' : 'open');
+  D.apply = { m: 'm5', stop: 's4' }; // 收到的申请 (one, the mini-program confirms it in the drawer)
+  D.inv = { step: 1, m: null, stop: null, fromStop: false, q: '', sending: false };
+  const mini = (label, cb, arg, aria) => `<button type="button" class="cdirect-mini"${B.cb(cb, arg)}${aria ? ` aria-label="${esc(aria)}"` : ''}>${esc(label)}</button>`;
   function merchantsSheet() {
-    const a = `<div class="cdirect-mem"><span class="cdirect-av">拾</span><div class="in"><div class="tx"><b>拾光咖啡</b><span>第 1 站 · 老巷口咖啡</span><span class="cdirect-phone">陈姐 · 138****5621<button type="button" class="cdirect-copy"${B.cb('dirCopy', '138****5621')} aria-label="复制手机号">${G.copy(15)}</button></span></div></div></div>`;
-    const b = `<div class="cdirect-mem"><span class="cdirect-av">街</span><div class="in"><div class="tx"><b>街角酒馆</b><span>第 3 站 · 钟楼下</span><span class="dim">未确认，暂无联系方式</span></div></div></div>`;
-    return sheet('商家', `${a}${b}<p class="cdirect-note" style="margin-top:28px">联系方式在商家接受合作后才下发;未确认的商家不展示手机号。</p>`);
+    const taken = STOPS.filter((s) => s.taker).length;
+    const open = STOPS.filter((s) => stopState(s) === 'open').length;
+    const sum = `<div class="cdirect-sum" role="group" aria-label="${esc(L('招商概况', 'Recruiting summary'))}"><div><b>${taken}/${STOPS.length}</b><span>${L('已招站点', 'Stops taken')}</span></div><div><b>${D.apply ? 1 : 0}</b><span>${L('待处理申请', 'Applications')}</span></div><div><b>${open}</b><span>${L('还没人接', 'Still open')}</span></div></div>`;
+    const stops = card(STOPS.map((s) => {
+      const k = stopState(s); const iv = pendingInv(s.id);
+      const sub = k === 'taken' ? `${T(s.taker)} · ${s.contact}` : k === 'invited' ? L(`已邀请 ${shopOf(iv.m).name[0]}，待对方确认`, `Invited ${shopOf(iv.m).name[1]}, waiting for a reply`) : `${T(s.tier)} · ${T(s.terms)}`;
+      const right = k === 'taken' ? `<span class="v ok">${L('已承接', 'Taken')}</span>` : k === 'invited' ? `<span class="v warn">${L('已邀请', 'Invited')}</span>` : mini(L('邀请商家', 'Invite'), 'dirInvStart', s.id, L(`为第 ${s.no} 站邀请商家`, `Invite a merchant for stop ${s.no}`));
+      return row({ title: stopLabel(s), sub, right, cls: 'two' });
+    }));
+    const ap = D.apply ? card([row({ title: T(shopOf(D.apply.m).name), sub: L(`申请 ${stopLabel(stopOf(D.apply.stop))}`, `Applied for ${stopLabel(stopOf(D.apply.stop))}`), right: mini(L('确认', 'Confirm'), 'dirApplyOk', null, L(`确认 ${shopOf(D.apply.m).name[0]}`, `Confirm ${shopOf(D.apply.m).name[1]}`)), cls: 'two' })]) : '';
+    const invRows = INV.map((v) => {
+      const sh = shopOf(v.m); const st = stopOf(v.stop); const [lab0, tone] = INV_ST[v.st];
+      let sub = `${stopLabel(st)} · ${T(v.when)}`;
+      let act = '';
+      if (v.st === 'invited') { sub += L(` · ${DEADLINE[0]}前回复`, ` · reply by ${DEADLINE[1]}`); act = mini(L('撤回', 'Withdraw'), 'dirInvWithdraw', v.id, L('撤回协作邀约', 'Withdraw the invitation')); }
+      if (v.st === 'declined') { sub = `${stopLabel(st)} · ${L('对方已拒绝', 'Declined')}`; if (stopState(st) === 'open') act = mini(L('再邀别人', 'Invite another'), 'dirInvStart', st.id, L('为这一站再邀其他商家', 'Invite another merchant for this stop')); }
+      if (v.st === 'expired') { sub = `${stopLabel(st)} · ${L('未回复', 'No reply')}`; if (stopState(st) === 'open') act = mini(L('再邀一次', 'Invite again'), 'dirInvAgain', v.id, L(`再邀一次 ${sh.name[0]}`, `Invite ${sh.name[1]} again`)); }
+      if (v.st === 'withdrawn') sub = `${stopLabel(st)} · ${L('你已撤回', 'You withdrew it')}`;
+      return `<div class="cdirect-mem cdirect-inv"><span class="cdirect-av">${esc(sh.i)}</span><div class="in"><div class="tx"><b>${esc(T(sh.name))}</b><span class="dim">${esc(sub)}</span></div><div class="cdirect-st"><b class="${tone}">${esc(T(lab0))}</b>${act}</div></div></div>`;
+    }).join('');
+    return sheet(L('商家', 'Merchants'), `${sum}${lab(L('站点', 'Stops'))}<div class="cdirect-pad">${stops}</div>${ap ? lab(L('收到的申请', 'Applications received')) + `<div class="cdirect-pad">${ap}</div>` : ''}${lab(L('定向邀请', 'Direct invitations'))}${invRows}${dock(L('邀请商家', 'Invite a merchant'), B.cb('dirInvStart'), false, L(`招商截止 ${DEADLINE[0]}`, `Recruiting closes ${DEADLINE[1]}`))}`, { tall: true, sub: TITLE });
+  }
+  /* 邀请商家 — 12-19 owner round 3 (DESIGN-STANDARD-1219 §4): two steps that advance in place inside one D sheet.
+     × top-right always; back chevron top-left on step 2; no step pills, no bottom 上一步. Step 1 merchant cards (photo,
+     name, rating · distance, tappable → merchant detail). Step 2 stop, terms as key-value rows, personal message, send.
+     References: Strava find-friends list, Airbnb / Dianping shop cards, NRC settings rows. */
+  const SHOP_X = { m0: ['assets/home-search/shop.jpg', '4.9', '120 m'], m1: ['assets/home-search/mer1.jpg', '4.7', '80 m'], m2: ['assets/midlife-day.jpg', '4.6', '150 m'], m3: ['assets/shanghai-slice.jpg', '4.8', '220 m'], m4: ['assets/home-search/friends.jpg', '4.5', '300 m'], m5: ['assets/flavor-tour.jpg', '4.7', '90 m'] };
+  const cat = (x) => T(x.sub).split(' · ')[0];
+  function invHead(title, back) {
+    return `<div class="cdinv-hd"><span class="cdinv-lead"><button type="button" class="cdinv-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>${back ? `<button type="button" class="cdinv-b"${B.cb('dirInvBack')} aria-label="${esc(L('返回', 'Back'))}">${G.back(18)}</button>` : ''}</span><b>${esc(title)}</b><span></span></div>`;
+  }
+  function shopCard(x, o) {
+    const ex = SHOP_X[x.id];
+    // §7 · kobra Product Cards — photo on top with rating chip, name, distance · category; select ring + check (radio);
+    // the ⓘ on the photo opens the merchant page (kobra Item → detail)
+    const partner = o.note === L('已合作', 'Partner');
+    return `<div class="cdinv-pc${o.on ? ' is-on' : ''}${o.off ? ' is-off' : ''}"><button type="button" class="cdinv-pick cdirect-pick"${o.off ? ' aria-disabled="true"' : B.cb('dirInvShop', x.id)} role="radio" aria-checked="${!!o.on}" aria-label="${esc(T(x.name))}"><span class="cdinv-img"><img src="${ex[0]}" alt=""><span class="cdinv-rt">★ ${ex[1]}</span><span class="cdinv-ck">${P.icon('check', 13)}</span></span><span class="tx"><b>${esc(T(x.name))}</b><span>${o.off ? P.c7.badge(partner ? 'var(--green)' : 'var(--orange)', o.note) : `${ex[2]} · ${esc(cat(x))}`}</span></span></button><button type="button" class="cdinv-info" data-push="play-merchant" data-params='{"id":"${x.id}"}' aria-label="${esc(L(`查看${x.name[0]}`, `Open ${x.name[1]}`))}">${P.icon('info', 14)}</button></div>`;
+  }
+  function inviteSheet() {
+    const v = D.inv;
+    if (v.step === 3) v.step = 2;
+    let body = ''; let foot = '';
+    if (v.step === 1) {
+      const rows = SHOPS.map((x) => {
+        const dup = v.stop && INV.some((iv) => iv.m === x.id && iv.stop === v.stop && iv.st === 'invited');
+        return shopCard(x, { on: v.m === x.id, off: x.partner || dup, note: x.partner ? L('已合作', 'Partner') : dup ? L('已邀请', 'Invited') : '' });
+      }).join('');
+      const forStop = v.stop ? L(`为${stopLabel(stopOf(v.stop))}找商家`, `For ${stopLabel(stopOf(v.stop))}`) : '';
+      body = `${invHead(L('邀请商家', 'Invite a merchant'))}<div class="cdinv-q">${P.icon('search', 16)}<input type="search" data-no-dirty data-cdirect-shopq value="${esc(v.q || '')}" placeholder="${esc(L('搜索商家', 'Search merchants'))}" aria-label="${esc(L('搜索商家', 'Search merchants'))}"></div>${forStop ? `<p class="cdinv-cap">${esc(forStop)}</p>` : ''}<div class="cdinv-lab">${L('附近商家', 'Nearby')}<span>${mini(L('招商码', 'Code'), 'dirInvQr')}${mini(L('分享', 'Share'), 'dirInvShare')}</span></div><div class="cdinv-list" role="radiogroup" aria-label="${esc(L('附近商家', 'Nearby merchants'))}">${rows}</div>`;
+      foot = dock(L('下一步', 'Next'), B.cb('dirInvNext'), !v.m);
+    } else {
+      const sh = shopOf(v.m); const ex = SHOP_X[sh.id];
+      const st = v.stop ? stopOf(v.stop) : null;
+      const stops = STOPS.map((s) => {
+        const k = stopState(s); const on = v.stop === s.id;
+        if (k !== 'open') return `<div class="cdinv-opt is-off"><span class="tx"><b>${esc(stopLabel(s))}</b><span><i class="cdinv-dot" style="background:${k === 'taken' ? 'var(--green)' : 'var(--orange)'}"></i>${esc(k === 'taken' ? L(`${s.taker[0]} 已承接`, `${s.taker[1]} has it`) : L('已邀请 · 待回复', 'Invited · pending'))}</span></span></div>`;
+        return `<button type="button" class="cdinv-opt" role="radio" aria-checked="${on}"${B.cb('dirInvStop', s.id)}><span class="tx"><b>${esc(stopLabel(s))}</b><span>${esc(T(s.tier))}</span></span><span class="cdinv-rd${on ? ' on' : ''}"></span></button>`;
+      }).join('');
+      const terms = st ? `<div class="cdinv-lab">${L('条款', 'Terms')}</div><div class="cdinv-kv"><div><span>${L('合作方式', 'Type')}</span><b>${esc(T(st.tier))}</b></div><div><span>${L('玩家权益', 'Player perk')}</span><b>${esc(T(st.terms))}</b></div><div><span>${L('有效期至', 'Valid until')}</span><b>${esc(T(DEADLINE))}</b></div></div>` : '';
+      body = `${invHead(L('邀约设置', 'Invitation'), true)}<button type="button" class="cdinv-to" data-push="play-merchant" data-params='{"id":"${sh.id}"}'><img src="${ex[0]}" alt=""><span class="tx"><b>${esc(T(sh.name))}</b><span>★ ${ex[1]} · ${ex[2]} · ${esc(cat(sh))}</span></span>${G.chev(14)}</button><div class="cdinv-lab">${L('站点', 'Stop')}</div><div class="cdinv-g" role="radiogroup">${stops}</div>${terms}<div class="cdinv-lab">${L('留言', 'Message')}</div><div class="cdinv-msg"><textarea data-cdirect-msg maxlength="50" rows="2" placeholder="${esc(L('说一句话（可选）', 'Add a note (optional)'))}" aria-label="${esc(L('留言', 'Message'))}">${esc(v.msg || '')}</textarea><span data-cdirect-cnt>${(v.msg || '').length}/50</span></div>`;
+      foot = dock(v.sending ? L('正在发出…', 'Sending…') : L('发出邀约', 'Send invitation'), B.cb('dirInvSend'), v.sending || !v.stop);
+    }
+    return { tall: true, html: `<div class="cdirect-sheet layer cdinv"><span hidden data-cdirect-inv></span>${body}${foot}</div>` };
   }
 
   /* C3 更多 */
   function moreSheet() {
-    const tog = (key, title, sub) => `<div class="cdirect-row two tog"><div class="tx"><b>${esc(title)}</b><span>${esc(sub)}</span></div><button type="button" role="switch" aria-checked="${D.tog[key]}" class="cdirect-tog${D.tog[key] ? ' on' : ''}"${B.cb('dirTog', key)} aria-label="${esc(title)}"></button></div>`;
-    return { html: sheet('更多', `<div style="height:38px"></div><div class="cdirect-list">${[
-      row({ title: '编辑主题内容', sub: '名称、封面、剧情、日期、票价都在编辑主题页改。', chev: true, cb: 'dirEdit' }),
-      row({ title: '剧情与玩法', sub: '看这条路线有几章几站、玩法配没配。', chev: true, cb: 'dirStory' }),
-      row({ title: '核销台账', sub: '按团看报名与核销，能清退退款。', chev: true, cb: 'dirLedger' }),
-      row({ title: '场次管理', sub: '加日期、改未来场次、取消本场。', chev: true, cb: 'dirSeries' }),
-      row({ title: '退出与暂停规则', sub: '玩家退出、队长移交、暂停与退款的判据。', chev: true, cb: 'dirRules' }),
-    ].join('')}${lab('开放商家对接')}${tog('merchant', '开放商家承接', '关掉后本主题不再出现在商家的可承接列表里。')}${lab('在俱乐部页的展示')}${tog('pin', '置顶在俱乐部主页', '俱乐部页「活动」tab 里排在最前。')}${tog('members', '只对成员可见', '开启后非成员看不到这条主题。')}</div><div class="cdirect-band"></div><button type="button" class="cdirect-end"${B.cb('dirEndTheme')}><b>结束主题</b><span>停止售卖，未核销的票原价退回。不可撤回。</span></button><p class="cdirect-note" style="margin-top:14px">只是想让它不再露出的话，下架就够了 —— 下架在编辑主题页。</p>`, { tall: true }), full: true };
+    const tog = (key, title, sub) => `<div class="cdirect-row${sub ? ' two' : ''} tog"><div class="tx"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div><button type="button" role="switch" aria-checked="${D.tog[key]}" class="cdirect-tog${D.tog[key] ? ' on' : ''}"${B.cb('dirTog', key)} aria-label="${esc(title)}"></button></div>`;
+    return sheet('更多', `<div class="cdirect-list">${[
+      row({ title: '编辑主题内容', chev: true, cb: 'dirEdit' }),
+      row({ title: '剧情与玩法', value: '3 章 · 7 站', chev: true, cb: 'dirStory' }),
+      row({ title: '核销台账', chev: true, cb: 'dirLedger' }),
+      row({ title: '场次管理', value: '6 场', chev: true, cb: 'dirSeries' }),
+      row({ title: '退出与暂停规则', chev: true, cb: 'dirRules' }),
+    ].join('')}${lab('开放商家对接')}${tog('merchant', '开放商家承接', '')}${lab('现场')}${tog('playerBc', '允许队员广播', '')}${lab('在俱乐部页的展示')}${tog('pin', '置顶在俱乐部主页', '')}${tog('members', '只对成员可见', '')}</div><div class="cdirect-band"></div><button type="button" class="cdirect-end"${B.cb('dirEndTheme')}><b>结束主题</b><span>未核销的票原价退回</span></button>`, { tall: true });
   }
 
   /* J6 出示团码 */
   function codeSheet() {
-    return sheet('出示团码', `<div class="cdirect-gap"></div><div class="cdirect-qrcard">${qrSvg()}<b class="cdirect-qr-t">${esc(TITLE)}</b><p class="cdirect-qr-m">8月31日 周六 14:00 · 12 人</p></div><p class="cdirect-foot2" style="margin-top:22px;font-size:12px">团码只登记当前场次,不能跨场次使用。商家扫码后按人数核销。</p>`);
+    return sheet('出示团码', `<div class="cdirect-gap"></div><div class="cdirect-qrcard">${qrSvg()}<b class="cdirect-qr-t">${esc(TITLE)}</b><p class="cdirect-qr-m">8月31日 周六 14:00 · 12 人</p></div><p class="cdirect-foot2" style="margin-top:22px;font-size:13px">仅限本场</p>`);
   }
 
   /* D7 定向广播 (T1) and its two-layer form (opened from C1) share the body */
@@ -425,15 +536,15 @@ div.cdirect-row{cursor:default}
     const count = prev.n + ' 人' + (prev.teams ? ' · ' + prev.teams + ' 队' : '');
     const head = layer ? '' : lab('范围');
     const tail = layer
-      ? `<div class="cdirect-spacer"></div><div class="cdirect-pad">${pill('发送', B.cb('dirBcSend'), !ready, true)}</div>`
-      : `<div class="cdirect-pad">${pill('确认发送', B.cb('dirBcSend'), !ready, true)}</div><p class="cdirect-foot2">接收范围待确认时不能发送;已送达按站内回执计。</p>`;
+      ? dock('发送', B.cb('dirBcSend'), !ready)
+      : dock('确认发送', B.cb('dirBcSend'), !ready);
     return `${head}${layer ? '<div style="height:4px"></div>' : ''}${chips(scopes, D.scope, 'dirBcScope')}<div class="cdirect-pad" style="margin-top:12px">${list}</div>${lab('内容')}<input class="cdirect-input" data-cdirect-bc maxlength="80" aria-label="广播内容" value="${esc(D.bc)}"><div class="cdirect-pad" style="margin-top:12px">${card([row({ title: '发送前预览', value: count, cls: 'h50' })])}</div>${tail}`;
   }
   function broadcastSheet() {
-    return { html: sheet('定向广播', bcBody(false)), pop: false };
+    return sheet('定向广播', bcBody(false), { tall: true });
   }
   function broadcastLayer() {
-    return { html: sheet('定向广播', bcBody(true), { layer: true }), full: true };
+    return sheet('定向广播', bcBody(true), { tall: true, layer: true });
   }
 
   /* D4 章节控制 */
@@ -441,8 +552,8 @@ div.cdirect-row{cursor:default}
     return sheet('章节控制', `<div class="cdirect-gap"></div><div class="cdirect-pad">${card([
       row({ title: '第一章 · 苏州河的回声', sub: '3 站 · 12 人在场', value: '已开放', tone: 'ok' }),
       row({ title: '第二章 · 霓虹拾光', sub: '4 站 · 未开放', value: '解锁', tone: 'hi' }),
-      row({ title: '第三章 · 苏河湾夜话', sub: '未招商,当前没有可解锁的内容', value: '无站点' }),
-    ])}${pill('确认解锁章节', B.cb('dirUnlock'), false, true)}</div><p class="cdirect-foot2 warn">解锁后玩家立即可进入该章节的站点,不可撤回。</p>`);
+      row({ title: '第三章 · 苏河湾夜话', sub: '未招商', value: '无站点' }),
+    ])}</div>${dock('确认解锁章节', B.cb('dirUnlock'), false, '解锁后不可撤回', true)}`);
   }
 
   /* D5 队伍进度 */
@@ -455,7 +566,7 @@ div.cdirect-row{cursor:default}
     ])}</div>${lab('队伍协作')}<div class="cdirect-pad">${card([
       row({ title: '同队待分配成员', value: '0 人', cls: 'h48' }),
       row({ title: '回执待同步', value: '1 条', tone: 'warn', cls: 'h48' }),
-    ])}</div>`);
+    ])}</div>${lab('现场看板')}<div class="cdirect-pad">${card([row({ title: '队伍状态', chev: true, cb: 'dirLive' })])}</div>`);
   }
 
   /* D6 角色分配 */
@@ -467,8 +578,8 @@ div.cdirect-row{cursor:default}
       row({ title: '周屿', sub: '三队 · 未接受', value: '待分配', tone: 'warn', sel: D.who === 'zhou', cb: 'dirWho', arg: 'zhou' }),
       row({ title: '阿KEN', sub: '二队 · 已确认', value: '向导', tone: 'hi', sel: D.who === 'ken', cb: 'dirWho', arg: 'ken' }),
     ])}</div>${lab('分配固定角色')}${chips(ROLE_CHIPS, D.role, 'dirRole')}${lab('角色接管')}<div class="cdirect-pad">${card([
-      row({ title: '把「三队 · 向导」接管给我', sub: '来源角色待确认时不可接管', value: '接管', tone: 'hi', cb: 'dirTake' }),
-    ])}${pill('确认分配', B.cb('dirRoleOk'), false, true)}</div>`);
+      row({ title: '接管「三队 · 向导」', value: '接管', tone: 'hi', cb: 'dirTake' }),
+    ])}</div>${dock('确认分配', B.cb('dirRoleOk'))}`);
   }
 
   /* D8 现场事件 */
@@ -478,42 +589,40 @@ div.cdirect-row{cursor:default}
       row({ title: '商家暂停', sub: '幸会咖啡 · 临时排队,预计 15 分钟', value: '处理', tone: 'warn' }),
       row({ title: '商家兜底', sub: '老码头补给站 · 物料缺失,改为兜底完成', value: '处理', tone: 'warn' }),
       row({ title: '任务驳回', sub: '三队第 2 站照片不符,已驳回待重交', value: '处理', tone: 'bad' }),
-    ])}</div>${lab('处理方式')}${chips(modes, D.mode, 'dirMode')}<div class="cdirect-pad">${pill('确认处理', B.cb('dirIncidentOk'), false, true)}</div><p class="cdirect-foot2">暂停只影响本站,不改变已发放的权益与已完成的提交。</p>`);
+    ])}</div>${lab('处理方式')}${chips(modes, D.mode, 'dirMode')}${dock('确认处理', B.cb('dirIncidentOk'))}`);
   }
 
   /* J8 退出与暂停规则 */
   const RULES = [
     ['退出俱乐部', [
-      ['主理人不能直接退出', '要先转让主理人或解散俱乐部。（“主理人不能直接退出；请先在成员治理中转让主理人，或解散俱乐部”）'],
-      ['退出会一并终止会籍', '回包给出四个数：已取消期数 / 被拦下的账单 / 待审条数 / 不可退条数，以及打款是否已完成。'],
-      ['群聊清理与退出同事务', '清理没成功就整体回滚，不会出现「退了但群还在」。（“退出失败，群聊权限清理未完成”）', 'warn'],
+      ['主理人不能直接退出', '先转让主理人或解散俱乐部'],
+      ['退出即终止会籍', '未开始的场次随之取消'],
+      ['群聊一并退出', '清理失败时退出不生效', 'warn'],
     ]],
     ['退出队伍', [
-      ['最后一人退出 = 队伍解散', '同时关闭队伍群聊。'],
-      ['队长退出会自动移交', '移交给最早加入的其他在队成员，并通知他“你已成为队长”。'],
-      ['不在队里就退不了', '（“你不在该队伍中”）'],
+      ['最后一人退出', '队伍解散，群聊关闭'],
+      ['队长退出', '自动移交给最早加入的队员'],
     ]],
-    ['退出以后的钱（RefundPolicy 是唯一真源）', [
-      ['已核销不退', '（“已核销报名不可退款”）。探店日是唯一例外，转人工：（“已核销订单需人工处理”）', 'bad'],
-      ['过了时点不退', '经典定向按集合时间、自由定向按主题有效期、活动按开始时间，各自一句话。'],
-      ['进了履约窗不退', '（“已进入履约窗，不可退款”）'],
-      ['算不出来 ≠ 不该退', '退款截止时间缺失时转人工——系统没资格自己决定。（“退款截止时间缺失，需人工处理”）', 'warn'],
+    ['退款', [
+      ['已核销不退', '探店日转人工处理', 'bad'],
+      ['过了截止时间不退', '以集合 / 开始时间为准'],
+      ['进入履约窗不退', ''],
+      ['截止时间缺失', '转人工处理', 'warn'],
     ]],
     ['暂停一个站点', [
-      ['原因和预计恢复时间都必填', '（“请选择暂停原因” / “请选择预计恢复时间”）'],
-      ['必须绑一个已批准的备用方案', '不能直接指定备用站点。（“备用站点必须由已批准方案解析”）'],
-      ['暂停期间这一站停摆', '玩家提交不了（“站点暂停中”），商家也核验不了（“站点暂停中，不能核验”）。'],
-      ['暂停只影响本站', '不改变已发放的权益，也不动已经完成的提交。'],
-      ['「兜底完成」是自动的', '站点暂停并绑好方案后，玩家走到备用站点时由服务端记为兜底完成——没有这个按钮。', 'warn'],
-      ['恢复要过两个服务窗', '活动服务窗和站点服务窗都得在窗内才恢复得了。'],
+      ['原因和恢复时间必填', ''],
+      ['需绑定已批准的备用方案', ''],
+      ['暂停期间本站停摆', '玩家不能提交，商家不能核验'],
+      ['只影响本站', '已发权益和已完成提交不变'],
+      ['兜底完成自动记录', '玩家到达备用站点即记为完成', 'warn'],
     ]],
     ['取消一整场', [
-      ['会下架本场、处理退款并终止候补', '取消原因 2–255 字必填，会随通知一起发给已报名的人。', 'bad'],
+      ['下架、退款、终止候补', '原因 2–255 字，随通知发出', 'bad'],
     ]],
   ];
   function rulesSheet() {
     const body = RULES.map(([h, rows]) => `<div class="cdirect-rule">${lab(h)}<div class="cdirect-card">${rows.map(([t, d, tone]) => row({ title: t, sub: d, cls: tone || '' })).join('')}</div></div>`).join('');
-    return { html: sheet('退出与暂停规则', `<p class="cdirect-intro">这一页写的都是系统真正在执行的判据，不是倡议。括号里是代码里的原话。</p>${body}<p class="cdirect-note" style="margin-top:22px">以上每一条都能在代码里指到具体判据；改文案前先改判据，否则这一页会变成许愿。</p>`, { tall: true, noX: true }), full: true };
+    return sheet('退出与暂停规则', `${body}`, { tall: true });
   }
 
   /* H3 / H4 / H5 / H6 */
@@ -533,8 +642,9 @@ div.cdirect-row{cursor:default}
   }
   /* mini-program ctd-tools row: the only entry to D4 / D5 / D6 / D8 (no Figma frame shows one; see report) */
   function tools() {
-    const b = (label, name) => `<button type="button" class="cdirect-tool" data-sheet="${name}">${esc(label)}</button>`;
-    return `<div class="cdirect-tools" aria-label="现场工具">${b('手动解锁章节', 'chapter')}${b('队伍进度', 'teams')}${b('角色分配', 'roles')}${b('现场事件', 'incident')}${b('定向广播', 'broadcast')}</div>`;
+    // R3 12-19f: one inset-grouped list (NATIVE-RULES §2 "List rows with chevrons"), not a chip row
+    const r = (title, value, attr, icon) => `<button type="button" class="cdirect-row cdirect-trow"${attr}><span class="cdirect-tic">${icon}</span><div class="tx"><b>${esc(title)}</b></div>${value ? `<span class="v">${esc(value)}</span>` : ''}<span class="chev">${G.chev(16)}</span></button>`;
+    return `<div class="cdirect-sec"><b>现场</b></div><div class="cdirect-card" aria-label="现场工具">${r('队伍状态', '4 队', ' data-push="club-live-board"', G.people(18))}${r('队伍进度', '3 / 4 完成', ' data-sheet="teams"', G.clock(18))}${r('手动解锁章节', '第二章', ' data-sheet="chapter"', G.code(18))}${r('角色分配', '2 人待分配', ' data-sheet="roles"', G.pencil(18))}${r('现场事件', '3', ' data-sheet="incident"', G.info(18))}${r('定向广播', '', ' data-sheet="broadcast"', G.cup(18))}</div>`;
   }
   function activity(kind) {
     const ended = kind === 'ended';
@@ -550,53 +660,53 @@ div.cdirect-row{cursor:default}
 
   /* D1 准备总览 */
   function prepPage() {
-    return `<div class="cdirect cdirect-page">${kicker('站点准备', '每个站点的商家与物料是否就位')}${card([
+    return `<div class="cdirect cdirect-page">${kicker('站点准备')}${card([
       row({ title: '第 1 站 幸会咖啡', value: '已准备', tone: 'ok' }),
       row({ title: '第 2 站 老码头补给站', value: '已准备', tone: 'ok' }),
       row({ title: '第 3 站 旧钟楼', value: '未准备', tone: 'warn' }),
-    ])}${kicker('队伍与角色', '开局后玩家将按当前角色和节点状态进入活动')}${card([
+    ])}${kicker('队伍与角色')}${card([
       row({ title: '已组队', value: '4 队 / 18 人', on: { sheet: 'teams' }, aria: '查看队伍进度' }),
       row({ title: '角色已分配', value: '16 人', on: { sheet: 'roles' }, aria: '角色分配' }),
       row({ title: '待分配', value: '2 人', tone: 'warn', on: { sheet: 'roles' }, aria: '角色分配' }),
       row({ title: '成员待同步', value: '0 人' }),
-    ])}${pill('开始活动', B.cb('dirStart'), false, true)}<p class="cdirect-warn">还有 1 个站点未准备。准备未完成,暂时不能开局。</p></div>`;
+    ])}${pill('开始活动', B.cb('dirStart'), false, true)}<p class="cdirect-warn">还有 1 个站点未准备</p></div>`;
   }
 
   /* D9 活动复盘 */
   function recapPage() {
-    return `<div class="cdirect cdirect-page">${kicker('活动漏斗', '复盘由服务端生成,缺失指标不显示为零')}<div class="cdirect-metrics"><div><b>24</b><span>付费</span></div><div><b>18</b><span>到场</span></div><div><b>16</b><span>提交</span></div></div>${kicker('完成情况')}${card([
+    return `<div class="cdirect cdirect-page">${kicker('活动漏斗')}<div class="cdirect-metrics"><div><b>24</b><span>付费</span></div><div><b>18</b><span>到场</span></div><div><b>16</b><span>提交</span></div></div>${kicker('完成情况')}${card([
       row({ title: '完成队伍 / 可统计队伍', value: '3 / 4' }),
       row({ title: '正常完成', value: '2 队', tone: 'ok' }),
       row({ title: '兜底完成', value: '1 队', tone: 'warn' }),
       row({ title: '未完成', sub: '三队第 3 站未提交', value: '1 队' }),
     ])}${kicker('榜单')}${card([
-      row({ title: '榜单对外可见性', sub: '确认对玩家显示当前榜单?', value: D.board ? '显示榜单' : '不显示榜单', tone: D.board ? 'ok' : '', cb: 'dirBoard' }),
+      row({ title: '对玩家显示榜单', value: D.board ? '显示榜单' : '不显示榜单', tone: D.board ? 'ok' : '', cb: 'dirBoard' }),
       row({ title: '榜单状态', value: D.board ? '已生效' : '未生效' }),
-    ])}<p class="cdirect-cap">复盘尚未生成时不会把缺失指标显示为零;导出功能当前版本未开放。</p></div>`;
+    ])}</div>`;
   }
 
   /* E1 场次系列 */
   function seriesPage() {
-    return `<div class="cdirect cdirect-page">${kicker('日期清单', '编辑只影响未来且无报名、无结算事实的场次')}${card([
+    return `<div class="cdirect cdirect-page">${kicker('日期清单')}${card([
       row({ title: '8月29日 周四 18:30', sub: '12 人已报名 · 不可编辑', value: '已锁定' }),
       row({ title: '8月31日 周六 14:00', sub: '3 人已报名', value: '编辑', tone: 'hi', cb: 'dirEditDate' }),
       row({ title: '9月5日 周四 18:30', sub: '未开售', value: '编辑', tone: 'hi', cb: 'dirEditDate' }),
       row({ title: '9月7日 周六 14:00', sub: '已退款 4 单', value: '本场已取消', tone: 'bad' }),
-      row({ title: '添加日期', sub: '按重复方式批量生成', value: '+', tone: 'plus', cb: 'dirAddDate' }),
+      row({ title: '添加日期', value: '+', tone: 'plus', cb: 'dirAddDate' }),
     ])}${kicker('重复方式')}${card([
       row({ title: '首次日期', value: '8月29日' }),
       row({ title: '重复', value: '每周四、周六' }),
       row({ title: '场次数', value: '6 场' }),
       row({ title: '默认负责人', value: '林岸' }),
-    ])}${kicker('容量与候补', '容量可选;满员后按活动 + 票种先进先出')}${card([
+    ])}${kicker('容量与候补')}${card([
       row({ title: '容量', value: '24 人 / 场' }),
       row({ title: '满员后开启候补', value: '已开', tone: 'ok' }),
-      row({ title: '候补认领窗口', sub: '超时自动顺延给下一位', value: '30 分钟' }),
+      row({ title: '候补认领窗口', value: '30 分钟' }),
     ])}${kicker('本场管理')}${card([
       row({ title: '本场名册', value: '12 人' }),
       D.cancelled
-        ? row({ title: '取消本场', sub: '会下架本场、处理退款并终止候补', value: '已取消', tone: 'bad' })
-        : row({ title: '取消本场', sub: '会下架本场、处理退款并终止候补', cb: 'dirCancel' }),
+        ? row({ title: '取消本场', value: '已取消', tone: 'bad' })
+        : row({ title: '取消本场', cls: 'is-danger', cb: 'dirCancel' }),
     ])}</div>`;
   }
 
@@ -605,7 +715,7 @@ div.cdirect-row{cursor:default}
     title: '活动导演台',
     area: '俱乐部 · 主理人',
     route: '/pages/club/topic-detail/index (导演台)',
-    states: ['running', 'confirmed', 'selfrun', 'ended', 'preparing', 'recap', 'series', 'loading', 'error', 'network', 'empty'],
+    states: ['running', 'confirmed', 'selfrun', 'ended', 'preparing', 'recap', 'series', 'loading', 'error', 'network', 'empty', 'merchants', 'merchant-invite', 'merchant-confirm'],
     nav: (ctx) => {
       const key = alias(ctx.state);
       if (key === 'preparing') return { title: '准备总览' };
@@ -617,6 +727,7 @@ div.cdirect-row{cursor:default}
     sheets: {
       members: membersSheet,
       merchants: merchantsSheet,
+      merchantInvite: inviteSheet,
       more: moreSheet,
       code: codeSheet,
       rules: rulesSheet,
@@ -632,12 +743,23 @@ div.cdirect-row{cursor:default}
       if (key === 'loading') return `<div class="cdirect-sk" role="status" aria-label="正在加载"><i></i><i></i><i></i><i></i></div>`;
       if (key === 'error') return ui.error({ title: '导演台读取失败', detail: '活动导演台暂时无法打开', label: '重新加载', on: { state: 'running' } });
       if (key === 'network') return ui.error({ title: '网络连接失败', detail: '活动导演台暂时无法打开', label: '重新连接', on: { state: 'running' } });
-      if (key === 'empty') return ui.empty({ title: '还没有可管理的活动局', detail: '先从俱乐部管理区开一场，再进入导演台。' });
+      if (key === 'empty') return ui.empty({ title: '还没有活动', detail: '在俱乐部管理里开一场', action: { label: '俱乐部管理', on: { push: 'club-workbench' } } });
       if (key === 'preparing') return prepPage();
       if (key === 'recap') return recapPage();
       if (key === 'series') return seriesPage();
       if (key === 'confirmed' || key === 'ended' || key === 'selfrun') return activity(key);
       return activity('running');
+    },
+    // 12-19 round 2 review states: open the 商家 D sheet / the 邀请商家 second card at step 1 / step 3
+    bind: (root, ctx) => {
+      const st = ctx.state;
+      if (st !== 'merchants' && st !== 'merchant-invite' && st !== 'merchant-confirm') return;
+      setTimeout(() => {
+        if (!root.isConnected) return;
+        P.openSheet('merchants');
+        if (st === 'merchant-invite') setTimeout(() => B.fn.dirInvStart(), 380);
+        if (st === 'merchant-confirm') setTimeout(() => { D.inv = { step: 2, m: 'm4', stop: 's4', fromStop: false, q: '', sending: false, msg: '周末客流大，想请你们承接终点站。' }; P.openSheet('merchantInvite', true); }, 380);
+      }, 120);
     },
   });
 
@@ -656,12 +778,47 @@ div.cdirect-row{cursor:default}
     P.haptic('success');
     P.toast('已发送给 ' + prev.n + ' 人');
   };
-  B.fn.dirTog = (key) => { D.tog[key] = !D.tog[key]; P.haptic('selection'); replaceSheet('more'); };
-  B.fn.dirEdit = () => P.toast('名称、封面、剧情、日期、票价都在编辑主题页改。');
+  /* 商家 · 邀请商家 (12-19 round 2) */
+  const invOpen = () => { const el = document.getElementById('sheet'); return !!(el && el.classList.contains('on') && el.querySelector('.cdirect-sheet.layer [data-cdirect-inv]')); };
+  const invPaint = () => (invOpen() ? replaceSheet('merchantInvite') : P.openSheet('merchantInvite', true));
+  B.fn.dirInvStart = (stopId) => { D.inv = { step: 1, m: null, stop: stopId || null, fromStop: !!stopId, q: '', sending: false }; P.openSheet('merchantInvite', true); };
+  B.fn.dirInvAgain = (id) => { const v = INV.find((x) => x.id === id); if (!v) return; D.inv = { step: 2, m: v.m, stop: v.stop, fromStop: true, q: '', sending: false }; P.openSheet('merchantInvite', true); };
+  B.fn.dirInvShop = (id) => { D.inv.m = id; P.haptic('selection'); invPaint(); };
+  B.fn.dirInvStop = (id) => { D.inv.stop = id; P.haptic('selection'); invPaint(); };
+  B.fn.dirInvNext = () => { const v = D.inv; if (v.step === 1 && v.m) { v.step = 2; invPaint(); const sc = document.querySelector('#sheet .dock-scroll'); if (sc) sc.scrollTop = 0; } };
+  B.fn.dirInvBack = () => { const v = D.inv; v.step = 1; if (!v.fromStop) v.stop = null; invPaint(); };
+  document.addEventListener('input', (e) => { const m = e.target.closest && e.target.closest('[data-cdirect-msg]'); if (!m) return; D.inv.msg = m.value.slice(0, 50); const c = document.querySelector('#sheet [data-cdirect-cnt]'); if (c) c.textContent = `${D.inv.msg.length}/50`; });
+  B.fn.dirInvQr = () => P.toast(L('已打开这一站的招商码', 'Showing this stop’s recruit code'));
+  B.fn.dirInvShare = () => P.toast(L('已打开分享，把位置卡发给好友', 'Share opened — send the location card'));
+  B.fn.dirInvSend = () => {
+    const v = D.inv; if (v.sending || !v.m || !v.stop) return;
+    v.sending = true; invPaint();
+    setTimeout(() => {
+      INV.unshift({ id: 'i' + Date.now(), m: v.m, stop: v.stop, st: 'invited', when: ['刚刚发出', 'Sent just now'] });
+      v.sending = false;
+      P.haptic('success');
+      P.closeTop();
+      setTimeout(() => { replaceSheet('merchants'); P.toast(L('已发出邀约，等对方确认', 'Invitation sent — waiting for the merchant')); }, 330);
+    }, 650);
+  };
+  B.fn.dirInvWithdraw = (id) => { D.withdraw = id; P.openDialog({ title: L('撤回协作邀约？', 'Withdraw the invitation?'), msg: L('对方会收到撤回通知。撤回后这一站可以再邀其他商家。', 'The merchant is told it was withdrawn. You can then invite another merchant for this stop.'), ok: L('撤回', 'Withdraw'), cancel: L('再想想', 'Not now'), danger: true, alert: true, then: { cb: 'dirInvWithdrawOk' } }); };
+  B.fn.dirInvWithdrawOk = () => { const v = INV.find((x) => x.id === D.withdraw); if (v) { v.st = 'withdrawn'; v.when = ['刚刚撤回', 'Withdrawn just now']; } if (document.querySelector('#dialog.on, .dialog.on')) P.closeTop(); setTimeout(() => { replaceSheet('merchants'); P.toast(L('已撤回邀约', 'Invitation withdrawn')); }, 120); };
+  B.fn.dirApplyOk = () => { const a = D.apply; if (!a) return; const st = stopOf(a.stop); st.taker = shopOf(a.m).name; st.contact = '老苏 · 139****7730'; D.apply = null; P.haptic('success'); replaceSheet('merchants'); P.toast(L(`已确认 ${shopOf(a.m).name[0]} 承接${stopLabel(st)}`, `${shopOf(a.m).name[1]} now takes ${stopLabel(st)}`)); };
+  document.addEventListener('input', (e) => {
+    const q = e.target.closest && e.target.closest('[data-cdirect-shopq]'); if (!q) return;
+    D.inv.q = q.value; const k = q.value.trim().toLowerCase(); let n = 0;
+    q.closest('.cdirect-sheet').querySelectorAll('.cdirect-pick').forEach((b) => { const hit = !k || b.textContent.toLowerCase().includes(k); b.hidden = !hit; if (hit) n++; });
+    let em = q.closest('.cdirect-sheet').querySelector('[data-cdirect-noshop]');
+    if (!n && !em) { em = document.createElement('p'); em.className = 'cdirect-note'; em.dataset.cdirectNoshop = ''; em.style.textAlign = 'center'; em.textContent = L('附近暂时没有可以邀约的商家', 'No merchants nearby to invite right now'); q.parentNode.querySelector('[role="radiogroup"]').appendChild(em); }
+    if (em) em.hidden = n > 0;
+  });
+  B.fn.dirTog = (key) => { D.tog[key] = !D.tog[key]; if (key === 'playerBc') P.teamBcAllowed = D.tog[key]; P.haptic('selection'); replaceSheet('more'); };
+  B.fn.dirEdit = () => later(() => P.nav.push('club-topic-detail'));
+  B.fn.dirLive = () => later(() => P.nav.push('club-live-board'));
   B.fn.dirStory = () => later(() => P.nav.push('club-topic-story'));
   B.fn.dirLedger = () => later(() => P.nav.push('club-checkin'));
-  B.fn.dirEditDate = () => P.toast('编辑只影响未来且无报名、无结算事实的场次');
-  B.fn.dirAddDate = () => P.toast('按重复方式批量生成');
+  B.fn.dirEditDate = () => P.toast('已打开场次编辑');
+  B.fn.dirAddDate = () => P.toast('已按重复方式添加 2 场');
   B.fn.dirSeries = () => later(() => P.nav.setState('series'));
   B.fn.dirRules = () => later(() => P.openSheet('rules', true));
   B.fn.dirEndTheme = () => t2({
@@ -674,13 +831,13 @@ div.cdirect-row{cursor:default}
   B.fn.dirEndThemeOk = () => { P.closeOverlays(); P.haptic('success'); P.toast('主题已结束'); };
   B.fn.dirEnd = () => t2({
     title: '确认结束活动?',
-    msg: '结束后将停止玩家继续提交,并等待服务端生成复盘。',
+    msg: '玩家将不能再提交，复盘随后生成。',
     cancel: '再想想',
     ok: '结束活动',
     cb: 'dirEndOk',
   });
   B.fn.dirEndOk = () => { P.closeOverlays(); P.haptic('success'); P.nav.setState('ended'); };
-  B.fn.dirStart = () => P.toast('还有 1 个站点未准备。准备未完成,暂时不能开局。');
+  B.fn.dirStart = () => P.openDialog({ title: '还有 1 个站点未准备', msg: '第 3 站 旧钟楼', ok: '去看看', alert: true, then: { sheet: 'merchants' } });
   B.fn.dirWho = (id) => { D.who = id; replaceSheet('roles'); };
   B.fn.dirRole = (id) => { D.role = id; replaceSheet('roles'); };
   B.fn.dirRoleOk = () => {
@@ -708,4 +865,87 @@ div.cdirect-row{cursor:default}
   });
   B.fn.dirCancelOk = () => { D.cancelled = true; P.closeOverlays(); P.haptic('warning'); B.rr('series'); };
   B.fn.dirBoard = () => { D.board = !D.board; B.rr('recap'); };
+
+  /* 12-19d 邀请商家 */
+  const stInv = document.createElement('style');
+  stInv.textContent = `
+.cdinv{padding:0 20px 24px!important;text-align:left}
+.cdinv-hd{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:88px 1fr 88px;align-items:center;height:64px;margin:0 -20px 8px;padding:8px 16px 0;background:transparent}
+.cdinv-hd b{text-align:center;font:600 17px var(--sysd)}
+.cdinv-lead{display:flex;gap:8px}
+.cdinv-x{width:40px;height:40px;min-width:40px;border-radius:22px;padding:0;border:.5px solid var(--glass-edge);background:var(--glass);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);box-shadow:0 2px 10px rgba(31,26,21,.10);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.cdinv-b{width:40px;height:40px;border-radius:20px;border:.5px solid var(--glass-edge);background:var(--glass);box-shadow:0 2px 10px rgba(31,26,21,.10);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.cdinv-q{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:rgba(118,118,128,.12);color:var(--ink3)}
+.cdinv-q input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:400 17px var(--sys);outline:none}
+.cdinv-cap{margin:12px 0 0;font-size:14px;color:var(--ink3)}
+.cdinv-lab{display:flex;align-items:center;justify-content:space-between;margin:28px 0 10px;font:600 20px var(--sysd)}
+.cdinv-lab span{display:flex;gap:8px}
+.cdinv-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cdinv-pc{position:relative;border-radius:20px;background:var(--r3-card);overflow:hidden;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .2s,transform .3s var(--spring)}
+.cdinv-pc:active{transform:scale(.97)}
+.cdinv-pc.is-on{box-shadow:0 0 0 2px var(--ink)}
+.cdinv-pc.is-off{opacity:.55}
+.cdinv-pc .cdinv-pick{display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%;min-height:0;padding:0}
+.cdinv-img{position:relative;display:block;flex:0 0 auto;height:0;padding-bottom:75%;overflow:hidden;background:var(--raised)}
+.cdinv-img img{position:absolute;inset:0;width:100%;height:100%!important;min-height:0!important;object-fit:cover;display:block}
+.cdinv-list{align-items:start}
+.cdinv-rt{position:absolute;left:8px;bottom:8px;height:22px;padding:0 8px;border-radius:11px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font:600 12px/22px var(--sys);color:#fff}
+.cdinv-ck{position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.35);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7);color:transparent;transition:all .25s var(--spring)}
+.cdinv-pc.is-on .cdinv-ck{background:var(--r3-pri-bg);color:var(--r3-pri-fg);box-shadow:none;transform:scale(1.08)}
+.cdinv-pc.is-off .cdinv-ck{display:none}
+.cdinv-pc .tx{padding:10px 12px 12px}
+.cdinv-pc .tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px!important}
+.cdinv-pc .tx>span{font-size:13px!important}
+.cdinv-info{position:absolute;left:6px;top:6px;width:30px;height:30px;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;cursor:pointer}
+.cdinv-info::after{content:"";position:absolute;inset:-7px}
+.cdinv-shop{display:flex;align-items:stretch;border-radius:20px;background:var(--r3-card);overflow:hidden;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .2s}
+.cdinv-shop.is-on{box-shadow:inset 0 0 0 2px var(--ink)}
+.cdinv-shop.is-off{opacity:.5}
+.cdinv-ph{flex:0 0 88px;padding:0;border:0;background:var(--raised);cursor:pointer}
+.cdinv-ph img{width:88px;height:100%;min-height:80px;object-fit:cover;display:block}
+.cdinv-pick{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:80px;padding:12px 16px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.cdinv-pick .tx,.cdinv-opt .tx,.cdinv-to .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.cdinv-pick .tx b,.cdinv-opt .tx b,.cdinv-to .tx b{font:600 16px var(--sys)}
+.cdinv-pick .tx span,.cdinv-opt .tx span,.cdinv-to .tx span{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdinv-nt{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink3)}
+.cdinv-ph img{height:80px!important;min-height:0!important}
+.cdinv-rd{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink3);box-sizing:border-box}
+.cdinv-rd.on{border:7px solid var(--ink)}
+.cdinv-to{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;border:0;border-radius:20px;background:var(--r3-card);color:inherit;text-align:left;font:inherit;cursor:pointer}
+.cdinv-to img{width:52px;height:52px;border-radius:14px;object-fit:cover}
+.cdinv-to>svg{color:var(--ink3);flex:0 0 auto}
+.cdinv-g{border-radius:20px;background:var(--r3-card);overflow:hidden}
+.cdinv-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 16px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;box-sizing:border-box}
+.cdinv-opt+.cdinv-opt{box-shadow:inset 0 .5px 0 var(--line)}
+.cdinv-opt.is-off{cursor:default}.cdinv-opt.is-off .tx b{color:var(--ink3)}
+.cdinv-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;font-style:normal}
+.cdinv-kv{border-radius:20px;background:var(--r3-card);padding:0 16px}
+.cdinv-kv div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px}
+.cdinv-kv div+div{box-shadow:inset 0 .5px 0 var(--line)}
+.cdinv-kv span{font-size:15px;color:var(--ink3);flex:0 0 auto}
+.cdinv-kv b{font:500 15px var(--sys);text-align:right}
+.cdinv-msg{position:relative;border-radius:20px;background:var(--r3-card);padding:14px 16px 28px}
+.cdinv-msg textarea{width:100%;border:0;background:none;color:var(--ink);font:400 16px/1.4 var(--sys);resize:none;outline:none;min-height:46px}
+.cdinv-msg span{position:absolute;right:16px;bottom:10px;font-size:13px;color:var(--ink3);font-variant-numeric:tabular-nums}
+`;
+  document.head.appendChild(stInv);
+
+  /* R3 12-19f: English for the strings this pass added */
+  Object.assign(window.__EN = window.__EN || {}, {
+    '队伍状态': 'Team status', '4 队': '4 teams', '3 / 4 完成': '3 / 4 done', '2 人待分配': '2 unassigned', '还有 1 个站点未准备': '1 stop isn’t ready',
+    '在俱乐部管理里开一场': 'Start one from club management', '解锁后不可撤回': 'Can’t be undone', '未招商': 'No merchant yet', '接管「三队 · 向导」': 'Take over Team 3 · Guide',
+    '仅限本场': 'This session only', '未核销的票原价退回': 'Unused tickets are refunded in full', '对玩家显示榜单': 'Show leaderboard to players',
+    '已打开场次编辑': 'Editing session', '已按重复方式添加 2 场': 'Added 2 sessions', '玩家将不能再提交，复盘随后生成。': 'Players can’t submit any more. The recap follows.',
+    '3 章 · 7 站': '3 chapters · 7 stops', '暂无场次': 'No sessions', '外白渡桥商家未确认': 'Garden Bridge merchant not confirmed', '3 队': '3 teams',
+    '结束后不能再核销或调整队伍，不可撤销。': 'No more check-ins or team changes. Can’t be undone.', '仅主办方与接待方可见': 'Only hosts and stop partners see this',
+    '先转让主理人或解散俱乐部': 'Transfer ownership or dissolve the club first', '退出即终止会籍': 'Leaving ends the membership', '未开始的场次随之取消': 'Upcoming sessions are cancelled',
+    '群聊一并退出': 'Group chats are left too', '清理失败时退出不生效': 'If that fails, you stay in', '最后一人退出': 'Last member leaves', '队伍解散，群聊关闭': 'Team disbands, chat closes',
+    '队长退出': 'Leader leaves', '自动移交给最早加入的队员': 'Passes to the earliest member', '探店日转人工处理': 'Shop days go to support',
+    '过了截止时间不退': 'No refund after the cut-off', '以集合 / 开始时间为准': 'Meeting or start time applies', '进入履约窗不退': 'No refund inside the service window',
+    '截止时间缺失': 'Cut-off missing', '转人工处理': 'Sent to support', '原因和恢复时间必填': 'Reason and resume time required',
+    '需绑定已批准的备用方案': 'Needs an approved backup plan', '暂停期间本站停摆': 'The stop is closed while paused', '玩家不能提交，商家不能核验': 'No submissions, no check-ins',
+    '只影响本站': 'Only this stop', '已发权益和已完成提交不变': 'Perks and submissions stay', '兜底完成自动记录': 'Backup completion is automatic',
+    '玩家到达备用站点即记为完成': 'Reaching the backup stop counts', '下架、退款、终止候补': 'Unlist, refund, end the waitlist', '原因 2–255 字，随通知发出': 'Reason (2–255 chars) goes out with the notice',
+    '仅导演和队长可见': 'Directors and leaders only', '队伍进度': 'Team progress', '现场': 'Live',
+  });
 })(window.Proto);

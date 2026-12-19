@@ -25,6 +25,7 @@
 .xm-iv-rec b{font:600 14px var(--sys)}
 .xm-iv-rec span{color:#C7C7C7;font-size:12px}
 .xm-iv-rec button{align-self:flex-start;margin-top:6px;padding:0;border:0;background:none;color:#F8F8F8;font:600 14px var(--sys);cursor:pointer}
+.xm-iv-list{margin:0 0 24px}.xm-iv-it .c7-im.ic{color:var(--ink)}
 .xm-iv-card{margin:0 0 24px;padding:12px;border-radius:16px;background:#1C1C1E;border:1px solid rgba(255,255,255,.08);cursor:pointer}
 .xm-iv-top{display:flex;align-items:center;justify-content:space-between;height:40px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.08);font-size:12px}
 .xm-iv-top .k{color:#C7C7C7;font-weight:500}
@@ -48,17 +49,16 @@
   const TABS = [['全部', null], ['处理中', ['ing', 'paused']], ['已开具', ['issued']], ['已驳回', ['rejected']], ['已撤回', ['cancelled']]];
   const ivChips = (sel) => `<div class="chips" data-iv-tabs>${TABS.map((t, i) => `<button type="button" class="${i === sel ? 'sel' : ''}" data-p="${i}">${esc(t[0])}</button>`).join('')}</div>`;
   const ivFoot = '<div class="ticketing-b-foot"><button class="btn secondary" data-push="invoice-titles">管理抬头</button><button class="btn primary" data-push="invoice-apply">申请开票</button></div>';
+  // §7 · kobra Item + Badge (dot + word): 抬头 as the title, status · 单位/个人 · date as one line, amount trailing;
+  // withdraw stays on the detail page (one action per row). affectui Card: hairline dividers, 72 pt rows.
+  const IVC = { ing: '#FF9F0A', paused: '#FF9F0A', issued: '#30D158', rejected: '#FF453A', cancelled: '#8E8E93' };
   function invCard(inv) {
     const t = title(inv.title);
     const personal = t.type !== 'COMPANY';
-    return `<div class="xm-iv-card" data-iv="${inv.id}" data-key="${inv.key}"${A({ push: 'invoice-detail', params: { id: inv.id } })}>
-      <div class="xm-iv-top"><span class="k">发票申请</span><span class="xm-iv-st ${inv.key}">${B.invoiceStatus[inv.key]}</span></div>
-      <div class="xm-iv-mode"><span class="xm-iv-tag${personal ? ' green' : ''}">${personal ? '个人' : '单位'}</span><span class="xm-iv-no">${esc(t.masked || '个人抬头')}</span></div>
-      <div class="xm-iv-name">${esc(t.name)}</div>
-      <div class="xm-iv-ln">${I('clock', 12)}申请于 ${esc(inv.created)}</div>
-      <div class="xm-iv-ln">${I('tb-doc', 12)}${esc(inv.issuer)} · ${inv.orders.length} 笔订单</div>
-      <div class="xm-iv-bot"><span class="xm-iv-amt">开票金额：<b>${B.money0(inv.total)}</b></span><span class="xm-iv-acts">${inv.status === 'SUBMITTED' ? `<button type="button" class="ghost"${A({ dialog: withdrawDialog(inv) })}>撤回申请</button>` : ''}<button type="button" class="go"${A({ push: 'invoice-detail', params: { id: inv.id } })}>查看详情</button></span></div></div>`;
+    return P.c7.item({ cls: 'xm-iv-it', data: ` data-iv="${inv.id}" data-key="${inv.key}"`, on: { push: 'invoice-detail', params: { id: inv.id } }, icon: 'tb-doc', tint: personal ? 'rgba(48,209,88,.16)' : 'rgba(10,132,255,.16)',
+      title: t.name, badge: [IVC[inv.key] || '#8E8E93', B.invoiceStatus[inv.key]], sub: `${personal ? '个人' : '单位'} · ${inv.created}`, value: B.money0(inv.total) });
   }
+
   const ivRecovery = (state) => (state === 'unknown'
     ? '<div class="xm-iv-rec"><b>上次的开票申请结果未确认</b><span>确认前请勿重复提交</span><button type="button" data-busy data-busy-then=\'{"state":"normal"}\'>查询结果</button></div>'
     : state === 'notfound'
@@ -75,7 +75,7 @@
       if (state === 'error') return ui.error({ title: '发票记录加载失败', detail: ' ', label: '重试' });
       if (state === 'empty') return ui.empty({ title: '还没有发票申请' }) + ivFoot;
       if (state === 'filter-empty') return `<div class="xm-iv">${ivChips(1)}${ui.empty({ title: '当前筛选暂无发票申请' })}</div>${ivFoot}`;
-      return `<div class="xm-iv">${ivChips(0)}${ivRecovery(state)}<div data-ivlist>${B.invoices.map(invCard).join('')}</div><div data-ivempty hidden></div></div>${ivFoot}`;
+      return `<div class="xm-iv">${ivChips(0)}${ivRecovery(state)}<div data-ivlist class="c7-list xm-iv-list">${B.invoices.map(invCard).join('')}</div><div data-ivempty hidden></div></div>${ivFoot}`;
     },
     bind: (root) => {
       const tabs = root.querySelector('[data-iv-tabs]');
@@ -113,7 +113,7 @@
   }
   const GROUPS = [
     { id: 'g1', name: '外滩夜行俱乐部', rows: [{ id: 'o1', name: '外滩夜行 · 成人票', amount: 126 }] },
-    { id: 'g2', name: '城瘾官方', rows: [{ id: 'o5', name: '中年的一天 · 成人票', amount: 39 }, { id: 'o3x', name: '街头寻味猎人 · 单人通行证', amount: 39 }, { id: 'o10', name: '城市相机 · 胶片包', amount: 25 }] },
+    { id: 'g2', name: '城瘾官方', rows: [{ id: 'o5', name: '中年的一天 · 成人票', amount: 39 }, { id: 'o3x', name: '街头寻味猎人 · 单人票', amount: 39 }, { id: 'o10', name: '城市相机 · 胶片包', amount: 25 }] },
     { id: 'g3', name: '', blocked: true, rows: [{ id: 'o4', name: '高温末日逃生 · 成人票', amount: 59 }] },
   ];
   const AP = { title: 'h1', sel: {}, issuer: null };
@@ -335,11 +335,13 @@
         : state === 'failed'
           ? '<div class="xm-iv-rec"><b>发票抬头未保存</b><span>请重新填写完整税号，不能使用掩码</span><button type="button" data-tb="te-save">重试</button></div>'
           : '<div class="xm-iv-rec" data-te-err hidden><b>发票抬头未保存</b><span></span><button type="button" data-tb="te-save">重试</button></div>';
+      if (!document.getElementById('xm-te-c7')) { const st = document.createElement('style'); st.id = 'xm-te-c7'; st.textContent = '.xm-te .c7-field{margin:0 0 20px}.xm-te{padding:8px 20px 0}.xm-te-def{border-radius:14px;background:#1C1C1E;padding:0 16px;min-height:56px}'; document.head.appendChild(st); }
       return `<div class="xm-te">
-        <div class="xm-te-li"><div class="k">抬头类型<i>*</i></div><div class="v">${ui.seg(['单位', '个人'], company ? 0 : 1)}</div></div>
-        <div class="xm-te-li"><div class="k">抬头名称<i>*</i></div><div class="v"><input data-te="name" type="text" maxlength="100" placeholder="输入抬头名称" value="${esc(TE.name)}"${lock ? ' disabled' : ''}></div></div>
-        <div class="xm-te-li" data-taxf${company ? '' : ' hidden'}><div class="k">税号<i>*</i></div><div class="v"><input data-te="tax" type="text" maxlength="20" placeholder="${editing ? '重新填写完整税号' : '输入税号'}" value="${esc(TE.tax)}"${lock ? ' disabled' : ''}></div></div>
-        <div class="xm-te-li"><div class="k">设为默认</div><div class="v" style="display:flex;justify-content:flex-end"><button type="button" class="toggle${TE.def ? ' on' : ''}" data-tb="te-def" aria-label="设为默认" aria-pressed="${TE.def}"${lock ? ' disabled' : ''}></button></div></div>
+        <!-- §7 · kobra Form / Input, affectui Form Field: label above, filled field with focus ring, helper line; type = iOS segmented control -->
+        <div class="c7-field"><label>抬头类型<i>*</i></label>${ui.seg(['单位', '个人'], company ? 0 : 1)}</div>
+        <div class="c7-field"><label for="te-name">抬头名称<i>*</i></label><div class="c7-box"><input id="te-name" class="c7-in" data-te="name" type="text" maxlength="100" placeholder="${company ? '与营业执照一致' : '个人姓名'}" value="${esc(TE.name)}"${lock ? ' disabled' : ''}></div><div class="c7-help"><span></span><span class="c7-cnt">${TE.name.length}/100</span></div></div>
+        <div class="c7-field" data-taxf${company ? '' : ' hidden'}><label for="te-tax">税号<i>*</i></label><div class="c7-box"><input id="te-tax" class="c7-in" data-te="tax" type="text" maxlength="20" autocapitalize="characters" placeholder="${editing ? '重新填写完整税号' : '15–20 位'}" value="${esc(TE.tax)}"${lock ? ' disabled' : ''}></div><div class="c7-help"><span>${editing ? '已保存的税号不显示，请重新填写' : '统一社会信用代码'}</span><span class="c7-cnt">${TE.tax.length}/20</span></div></div>
+        <div class="xm-te-li xm-te-def"><div class="k">设为默认</div><div class="v" style="display:flex;justify-content:flex-end"><button type="button" class="toggle${TE.def ? ' on' : ''}" data-tb="te-def" aria-label="设为默认" aria-pressed="${TE.def}"${lock ? ' disabled' : ''}></button></div></div>
         ${err}</div>
         <div class="ticketing-b-foot"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-tb="te-save"${lock ? ' disabled' : ''}>${state === 'submitting' ? '' : '保存'}</button></div>`;
     },
@@ -385,8 +387,8 @@
       B.act('te-def', (el) => { if (el.disabled) return; TE.def = !TE.def; el.classList.toggle('on', TE.def); el.setAttribute('aria-pressed', String(TE.def)); });
       B.act('te-save', () => {
         if (ctx.state === 'unknown') return;
-        if (!nameOk()) { showErr('请填写有效的抬头名称（最多100字）'); return; }
-        if (!taxOk()) { showErr('请重新填写完整税号，不能使用掩码'); return; }
+        if (!nameOk()) { const f = root.querySelector('#te-name'); if (f) f.closest('.c7-field').classList.add('err'); showErr('请填写有效的抬头名称（最多100字）'); return; }
+        if (!taxOk()) { const f = root.querySelector('#te-tax'); if (f) f.closest('.c7-field').classList.add('err'); showErr('请重新填写完整税号，不能使用掩码'); return; }
         P.nav.setState('submitting');
       });
       B.act('te-query', () => teBack());

@@ -49,11 +49,11 @@
     render: (ctx) => {
       const { state, params } = ctx;
       if (state === 'loading') return ui.skeleton('detail').replace('height:260px;border-radius:0', 'height:60px;border-radius:28px;margin:0 16px;width:70%');
-      if (state === 'error') return `${ui.error({ title: '动态加载失败' })}<div class="pad"><button class="btn secondary" data-back>返回上一页</button></div>`;
-      if (state === 'gone') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
-      if (state === 'missing') return ui.empty({ icon: 'warn', title: '没有找到这条帖文', action: { label: '返回上一页', on: { back: '' } } });
-      if (state === 'closed') return ui.empty({ icon: 'lock', title: '社区暂未开放', action: { label: '返回上一页', on: { back: '' } } });
-      if (state === 'empty') return ui.empty({ icon: 'tray', title: '这条帖文暂不可用', action: { label: '返回上一页', on: { back: '' } } });
+      if (state === 'error') return `${ui.error({ title: '动态加载失败' })}`;
+      if (state === 'gone') return ui.empty({ icon: 'warn', title: '链接已失效' });
+      if (state === 'missing') return ui.empty({ icon: 'warn', title: '没有找到这条帖文' });
+      if (state === 'closed') return ui.empty({ icon: 'lock', title: '社区暂未开放' });
+      if (state === 'empty') return ui.empty({ icon: 'tray', title: '这条帖文暂不可用' });
       const pid = params.id || 'hub1';
       const d = CH.postData(pid);
       const p = d.post;
@@ -164,7 +164,7 @@
       if (state === 'signed-out') return `<div class="channel-cmp-bar"><button class="l" data-back>取消</button><b>新建帖文</b><span style="min-width:60px"></span></div>${ui.signedOut({ detail: '登录后分享你的城市故事' })}`;
       if (state === 'success' || state === 'review') {
         const rev = state === 'review';
-        return `<div class="channel-cmp-bar"><span style="min-width:60px"></span><b>${rev ? '已提交' : '已发布'}</b><button class="l" style="text-align:right" data-tab="clubs">完成</button></div><div class="channel-done"><span class="ok"${rev ? ' style="background:rgba(255,159,10,.18);color:var(--orange)"' : ''}>${I(rev ? 'clock' : 'check', 40)}</span><b>${rev ? '内容审核中' : '帖文已发布'}</b><p>${rev ? '包含图片的帖文需要审核，通常 10 分钟内完成，通过后会出现在广场。' : '已出现在俱乐部 · 帖文的最上面'}</p><div class="gap8" style="width:100%;margin-top:16px"><button class="btn primary" ${CH.act('gotoFeed')}>去广场看看</button><button class="btn secondary" ${CH.act('cmpAgain')}>再发一条</button></div></div>`;
+        return `<div class="channel-cmp-bar"><span style="min-width:60px"></span><b>${rev ? '已提交' : '已发布'}</b><button class="l" style="text-align:right" data-tab="clubs">完成</button></div><div class="channel-done"><span class="ok"${rev ? ' style="background:rgba(255,159,10,.18);color:var(--orange)"' : ''}>${I(rev ? 'clock' : 'check', 40)}</span><b>${rev ? '内容审核中' : '帖文已发布'}</b><p>${rev ? '通常 10 分钟内完成' : '已出现在俱乐部帖文最上面'}</p><div class="gap8" style="width:100%;margin-top:16px"><button class="btn primary" ${CH.act('gotoFeed')}>去广场看看</button><button class="btn secondary" ${CH.act('cmpAgain')}>再发一条</button></div></div>`;
       }
       const editId = params.edit || (state === 'edit' ? 'p1' : null);
       const c = CH.compose;
@@ -175,7 +175,7 @@
       return `<div class="channel-cmp-bar"><button class="l" ${CH.act('cmpCancel', !!editId)}>取消</button><b>${editId ? '编辑帖文' : '新建帖文'}</b><span style="min-width:60px;text-align:right">${editId ? '' : `<button class="glass-btn" data-sheet="drafts" aria-label="草稿箱">${I('draft', 20)}</button>`}</span></div>
         ${state === 'failed' ? `<div class="banner err" style="margin-top:12px">${I('warn', 16)}发布失败：网络开小差了 <button class="link" style="margin-left:auto" ${CH.act('cmpPublish', editId)}>重试</button></div>` : ''}
         <div class="channel-editor"><div class="channel-rail"><img src="${P.data.me.avatar}" alt=""><i></i></div><div class="channel-ecol"><b>${esc(P.data.me.name)}</b><textarea data-cmp-text maxlength="8000" placeholder="有什么新鲜好玩的分享吗？" aria-label="帖文内容">${esc(text)}</textarea>
-        ${editId ? '<div class="tiny faint">编辑时只能修改正文，图片、地点和关联活动保持不变</div>' : `<div class="channel-pics" data-cmp-pics>${picsHtml(c)}</div><div class="channel-chips" data-cmp-chips>${chipsHtml(c)}</div>
+        ${editId ? '<div class="tiny faint">只能修改正文</div>' : `<div class="channel-pics" data-cmp-pics>${picsHtml(c)}</div><div class="channel-chips" data-cmp-chips>${chipsHtml(c)}</div>
         <div class="channel-tools"><button ${CH.act('cmpAddPic')} aria-label="添加图片">${I('image', 23)}</button><button ${CH.act('cmpPlace')} aria-label="添加地点">${I('pin', 23)}</button><button data-sheet="activity" aria-label="选择活动">${I('flag', 23)}</button><button data-sheet="topic" aria-label="添加话题">${I('hash', 23)}</button><button data-sheet="club" aria-label="发到俱乐部">${I('people', 23)}</button></div>`}</div></div>
         <div style="height:160px"></div>
         <div class="channel-cmp-foot"><img src="${P.data.me.avatar}" alt=""><span class="cnt" data-cmp-count>${text.length}/8000</span>${editId ? '' : `<button class="vis" ${CH.act('cmpVis')} aria-label="谁可以看">${I(c.vis === 3 ? 'lock' : 'globe', 14)}<span data-vis>${VIS[c.vis]}</span></button>`}<button class="channel-pub${can ? '' : ' off'}${busy ? ' busy' : ''}" data-pub ${CH.act('cmpPublish', editId)} aria-label="${editId ? '保存' : '发布'}">${busy ? '' : editId ? '保存' : '发布'}</button></div>`;
@@ -263,4 +263,5 @@
     P.toast('已发布到 帖文');
   };
   CH.acts.cmpAgain = () => { CH.compose = blank(); P.nav.setState('normal'); };
+  Object.assign(window.__EN || {}, { '通常 10 分钟内完成': 'Usually within 10 minutes', '已出现在俱乐部帖文最上面': 'Now at the top of the club feed', '只能修改正文': 'Only the text can be edited' });
 })(window.Proto);

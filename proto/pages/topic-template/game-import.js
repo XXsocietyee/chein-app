@@ -186,7 +186,8 @@
 
   /* pop-ups: same pattern as the mini-program 选择玩法 sheet — 退出 · title · 完成, category tags scroll sideways
      (icon before each label), the chosen category's options listed below (icon + name + note + check). */
-  const head = (title, can, done) => `<div class="hd"><button data-close>退出</button><b>${title}</b><button class="done" data-giact="${done}"${can ? '' : ' disabled'}>完成</button></div>`;
+  // 12-19 pop-up audit: the kit's C header (round × left, centred title, blue ✓ right) instead of 退出 / 完成 text buttons
+  const head = (title, can, done) => `<div class="ios-sh"><button class="ios-x" data-close aria-label="关闭">${I('xmark', 16)}</button><h4>${title}</h4><button class="ios-ok" data-giact="${done}"${can ? '' : ' disabled'} aria-label="完成">${I('check', 16)}</button></div>`;
   const nav = (groups, tab, act) => `<div class="gi-nav" role="tablist">${groups.map((g, i) => `<button role="tab" aria-selected="${i === tab}" class="${i === tab ? 'on' : ''}" data-giact="${act}" data-i="${i}">${I(g.ic, 15)}${g.t}</button>`).join('')}</div>`;
   const opt = (on, ic, name, sub, attrs) => `<button class="gi-opt${on ? ' on' : ''}" role="radio" aria-checked="${on}" ${attrs}><span class="ti">${I(ic, 20)}</span><span class="tx"><b>${name}</b>${sub ? `<span class="s">${sub}</span>` : ''}</span><span class="ck">${on ? I('check', 12) : ''}</span></button>`;
   const SHEETS = {

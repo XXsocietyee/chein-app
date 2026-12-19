@@ -45,7 +45,7 @@
 .th2-post:last-child{border-bottom:0}
 .th2-av{position:relative;width:36px;height:36px;flex:0 0 36px;cursor:pointer}
 .th2-av img,.th2-av .lav{width:36px;height:36px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 13px var(--sysd);color:#fff;background:var(--raised)}
-.th2-fl{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;padding:0;border:0;background:#F3F3F3;color:#000;display:grid;place-items:center;box-shadow:0 0 0 2.5px #101012;cursor:pointer;transition:transform .45s var(--el,cubic-bezier(.34,1.36,.5,1)),background .2s,color .2s}
+.th2-fl{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;padding:0;border:0;background:#F3F3F3;color:#000;display:grid;place-items:center;box-shadow:0 0 0 2.5px var(--bg);cursor:pointer;transition:transform .45s var(--el,cubic-bezier(.34,1.36,.5,1)),background .2s,color .2s}
 .th2-fl svg{width:10px;height:10px}
 .th2-fl.on{background:#0A84FF;color:#fff;transform:rotate(360deg)}
 .th2-body{flex:1;min-width:0}
@@ -141,7 +141,7 @@
 .th2-replybar{position:sticky;bottom:14px;z-index:25;margin:12px 12px 0;display:flex;align-items:center;gap:8px;height:48px;padding:0 6px 0 8px;border-radius:22px;background:rgba(38,38,42,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .th2-replybar img{width:28px;height:28px;border-radius:50%;object-fit:cover}
 /* AUDIT-5 P1-21: bottom scroll-edge band behind the floating reply composer (blur + fade, mirrors the top bar) */
-.screen[data-page="post-detail"]::after{content:"";display:block;position:sticky;bottom:0;height:110px;margin-top:-110px;z-index:24;pointer-events:none;background:linear-gradient(to top,rgba(14,14,17,.92),rgba(14,14,17,.6) 50%,rgba(14,14,17,0));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(to top,#000 45%,transparent);mask-image:linear-gradient(to top,#000 45%,transparent)}
+.screen[data-page="post-detail"]:has(.th2-replybar,.th2-cbar):not(:has(.channel-cbar))::after{content:"";display:block;position:sticky;bottom:0;height:110px;margin-top:-110px;z-index:24;pointer-events:none;background:linear-gradient(to top,rgba(21,17,13,.92),rgba(21,17,13,.6) 50%,rgba(21,17,13,0));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(to top,#000 45%,transparent);mask-image:linear-gradient(to top,#000 45%,transparent)}
 .th2-replybar input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:15px var(--sys)}
 .th2-replybar input::placeholder{color:var(--ink3)}
 .th2-replybar button{width:34px;height:34px;border:0;background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer;border-radius:16px;padding:0}
@@ -196,7 +196,6 @@
     { id: 'th-a', who: 'chein.official', ver: true, topic: '城市夜行', when: '23小时', face: 'assets/member/logo.webp', text: '外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', cov('topic-old-movie')], likes: 2935, comments: 50, reposts: 136, shares: 476 },
     { id: 'th-b', who: 'ayou.film', topic: '苏州河胶片计划', when: '17小时', face: FACES[1], text: 'The morning after', imgs: ['assets/city-camera.jpg'], likes: 1483, comments: 15, reposts: 31, shares: 19 },
     { id: 'th-c', who: 'lin.walks', when: '4小时', play: { kind: 'topic', title: '异常事务局：不存在的坐标', sub: '城市定向 · 3 章 · 约 3 小时', img: cov('topic-anomaly-coordinate'), id: 't5' }, face: FACES[2], text: '研究了半个小时终于把「异常事务局」第二关解开了！提示：看路牌的背面。', imgs: [], likes: 1197, comments: 45, reposts: 3, shares: 18 },
-    { id: 'th-d', who: 'chein.market', ver: true, when: '赞助内容', ad: true, face: 'assets/member/logo.webp', text: '城市通行证上线：一张卡解锁 130+ 条城市路线和限定印章。', link: { img: cov('topic-treasure-hunter'), host: '打开应用', title: '城瘾通行证 · 130+ 路线' }, likes: 20, comments: 0, reposts: 0, shares: 0 },
     { id: 'th-e', who: 'mo.hunts', topic: '街头寻味猎人', when: '1天', play: { kind: 'template', title: '招牌菜猜猜看', sub: '玩法模板 · 拍照 + 答题 · 已被改编 38 次', img: cov('game-signature-dish'), id: 'g-dish' }, face: FACES[0], text: '南翔小笼窗口排了 20 分钟，值。下一站去吃葱油拌面 🍜', imgs: ['assets/flavor-tour.jpg', cov('game-signature-dish'), cov('topic-fe-tea')], likes: 4843, comments: 31, reposts: 325, shares: 240 },
   ];
   T.recs = [
@@ -272,7 +271,7 @@
       else if (k === 'share') P.openSheet('share');
       else if (k === 'more') P.openActionSheet({ items: [{ t: '保存', toast: '已保存' }, { t: '复制链接', toast: '链接已复制' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '屏蔽', toast: '已屏蔽' }, { t: '举报', destructive: true, toast: '已提交举报' }] });
       else if (k === 'follow') { const on = t.classList.toggle('on'); t.innerHTML = sv(on ? 'check' : 'plus'); P.toast(on ? '已关注' : '已取消关注'); }
-      else if (k === 'link') P.toast('打开应用：城瘾通行证');
+      else if (k === 'link') P.toast('已打开链接');
       else if (k === 'rec-x') { const c = t.closest('.th2-card'); c.classList.add('out'); setTimeout(() => c.remove(), 380); }
       else if (k === 'rec-follow') { const on = t.classList.toggle('on'); t.textContent = on ? '已关注' : '关注'; }
       else if (k === 'media') {
@@ -304,7 +303,6 @@
       render: ({ state }) => {
         if (state === 'signed-out') return ui.signedOut({ title: '登录后查看帖文', detail: '登录后查看和发布帖文' });
         const fab = `<div class="th2-fabwrap"><button class="th2-fab" ${at({ push: 'post-compose' })} aria-label="发帖">${sv('plus', 24)}</button></div>`;
-        const store = `<div class="card" data-push="market" style="margin:12px 16px;padding:14px 16px;display:flex;gap:12px;align-items:center"><div style="flex:1"><b>上海通票</b><div class="small muted">5 个主题</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">外滩夜行档案</span><span class="chip">城市相机</span><span class="chip">高温末日逃生</span></div></div><div style="text-align:right"><b>¥99.00</b><div class="tiny" style="margin-top:4px">获取通票</div></div></div>`;
         if (state === 'loading') return fab + T.composeRow() + ui.skeleton('list');
         // state gap (create area): the feed request can fail — keep compose reachable, one retry
         if (state === 'error') return fab + T.composeRow() + ui.error({ title: '动态加载失败', detail: '动态加载失败，请重试' });
@@ -315,7 +313,7 @@
         const ordered = fresh.concat([rest.find((p) => p.id === 'th-a')].filter(Boolean), rest.filter((p) => p.id !== 'th-a'));
         const html = ordered.map((p, i) => T.post(p) + (i === 1 ? T.recsHtml() : '')).join('');
         const refreshing = state === 'refreshing' ? '<div class="banner" style="margin:12px 16px">正在更新帖文</div>' : '';
-        return `${fab}${refreshing}${store}${T.composeRow()}${html}<div style="height:24px"></div>`;
+        return `${fab}${refreshing}${T.composeRow()}${html}<div style="height:24px"></div>`;
       },
       bind: (root, ctx) => {
         T.bind(root);
@@ -431,7 +429,7 @@
           <div class="th2-ed"><div class="th2-rail"><img src="${P.data.me.avatar}" alt=""><i></i><img class="sm" src="${P.data.me.avatar}" alt=""></div>
             <div class="th2-ecol"><div class="who">${esc(P.data.me.name)}${editId ? '' : `<span class="sep" style="color:var(--ink3);display:inline-flex">${sv('chev', 13)}</span><button class="${topicLbl ? 'set' : ''}" data-sheet="topic">${esc(topicLbl || '社群或话题')}</button>`}</div>
               <textarea data-cmp-text maxlength="8000" placeholder="有什么新鲜事？" aria-label="帖文内容">${esc(text)}</textarea>
-              ${editId ? '<div class="tiny faint">编辑时只能修改正文</div>' : `<div class="channel-pics" data-cmp-pics>${pics}</div><div class="channel-chips" data-cmp-chips>${chips}</div>
+              ${editId ? '<div class="tiny faint">只能修改正文</div>' : `<div class="channel-pics" data-cmp-pics>${pics}</div><div class="channel-chips" data-cmp-chips>${chips}</div>
               <div class="th2-tools"><button ${CH.act('cmpAddPic')} aria-label="图片">${sv('image')}</button><button ${CH.act('cmpAddPic')} aria-label="贴纸">${sv('sticker')}</button><button data-toast="搜索 GIF" aria-label="GIF">${sv('gif')}</button><button data-toast="添加音乐" aria-label="音乐">${sv('music')}</button><button ${CH.act('cmpPlace')} aria-label="更多">${sv('more')}</button></div>`}
             </div></div>
           ${editId ? '' : '<div class="th2-add" data-toast="已添加一段帖文">添加到帖文</div>'}

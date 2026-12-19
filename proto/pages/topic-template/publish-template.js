@@ -497,6 +497,9 @@
   function repaintSheet() {
     const w = document.querySelector('#sheet.on [data-pt-sheet]');
     if (w && SHEETS[w.dataset.ptSheet]) w.outerHTML = SHEETS[w.dataset.ptSheet]();
+    // 12-19: a tall sheet already carries the kit's header (proto.js adoptHeader); drop the repainted copy of the own one
+    const sh = document.getElementById('sheet');
+    if (sh && sh.classList.contains('tall') && sh.querySelector('.tall-hd')) sh.querySelectorAll('[data-pt-sheet] > .topic-template-pt-eh').forEach((h) => h.remove());
   }
   const SHEETS = { choice: choiceSheet };
 
@@ -1387,19 +1390,19 @@
     if (state === 'load-error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '活动加载失败', detail: '活动加载失败，请重试' })}</div>`;
     if (state === 'error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '暂时无法确认身份', detail: '身份校验失败，请重试' })}</div>`;
     if (state === 'signed-out') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="topic-template-pa-gate"><b>登录后发布活动</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
-    if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="topic-template-pa-fill"><div class="topic-template-pa-gate lg"><b>暂时不能发布活动</b><span class="sub">发布单场活动需要俱乐部主理人身份。</span><button class="btn primary" data-back>返回</button></div></div></div>`;
+    if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="topic-template-pa-fill"><div class="topic-template-pa-gate lg"><b>暂时不能发布活动</b><span class="sub">发布单场活动需要俱乐部主理人身份。</span><button class="btn primary" data-push="club-apply">申请成为主理人</button></div></div></div>`;
     if (state === 'success' || state === 'updated') {
       const updated = state === 'updated' || AC.editing;
       const meta = (AC.start ? fmtT(AC.start) + ' · ' : '') + AC.tickets.length + ' 个票种';
-      return `<div class="topic-template-pa"><div class="lt">${updated ? '编辑活动' : '发布活动'}</div><div class="${C}res"><div class="big ok">${I('check', 40)}</div><h2>${updated ? '活动已更新' : '活动已发布'}</h2><p>${updated ? '保存成功，活动已进入项目列表。' : '发布成功，活动已进入项目列表。'}</p><p class="small muted">${esc(meta)}</p></div></div>`;
+      return `<div class="topic-template-pa"><div class="lt">${updated ? '编辑活动' : '发布活动'}</div><div class="${C}res"><div class="big ok">${I('check', 40)}</div><h2>${updated ? '活动已更新' : '活动已发布'}</h2><p class="small muted">${esc(meta)}</p><div class="topic-template-pa-done"><button class="btn primary" data-push="my-projects">查看项目</button><button class="btn secondary" data-tab="home">完成</button></div></div></div>`;
     }
     const step = state === 'step2' ? 1 : state === 'step3' || state === 'identity' || state === 'submitting' || state === 'failed' || state === 'editing' || state === 'net-fail' ? 2 : 0;
     const busy = state === 'submitting';
     const canGo = !Object.keys(stepErrors(step)).length;
     return `<div class="topic-template-pa${busy ? ' is-busy' : ''}"><div class="lt">${pageTitle}</div>
-      <div class="topic-template-pa-dots" role="tablist">${STEPS.map((s, i) => `<button class="topic-template-pa-dot ${i === step ? 'cur' : i < step ? 'done' : ''}" role="tab" aria-selected="${i === step}"${act('acgo', { i })}><i></i>${s.title}</button>`).join('')}</div>
+      <p class="topic-template-pa-cap" aria-label="第 ${step + 1} 步，共 ${STEPS.length} 步">${step + 1} / ${STEPS.length} · ${STEPS[step].title}</p>
       <div style="${busy ? 'opacity:.5;pointer-events:none' : ''}">${activityForm(step, state)}</div>
-      <div class="topic-template-bar topic-template-pa-bar">${step === 0 ? `<button class="btn secondary"${act('accancel')}>取消</button>` : `<button class="btn secondary"${busy ? ' disabled' : ''}${act('acgo', { i: step - 1 })}>上一步</button>`}
+      <div class="topic-template-bar topic-template-pa-bar">
         ${step < 2 ? `<button class="btn primary${canGo ? '' : ' is-off'}"${act('acgo', { i: step + 1 })}>下一步</button>` : `<button class="btn primary${busy ? ' busy' : ''}${canGo ? '' : ' is-off'}"${act('acsubmit')}>${AC.editing ? '保存' : '发布'}</button>`}</div></div>`;
   }
   const curStep = () => { const s = screenOf('publish-activity'); const st = s ? s.dataset.ptState : 'normal'; return st === 'step2' ? 1 : (st === 'step3' || st === 'failed' || st === 'submitting') ? 2 : 0; };
@@ -1528,7 +1531,7 @@
     id: 'publish-activity', title: '发布活动', area: '发布', route: '/pages/publish/activity/index',
     states: ['normal', 'step2', 'step3', 'identity', 'no-permission', 'submitting', 'success', 'updated', 'failed', 'net-fail', 'checking', 'loading', 'load-error', 'error', 'signed-out', 'editing', 'tpl-loading', 'tpl-error', 'tpl-empty', 'collab-error', 'collab-empty', 'collab-more'],
     refs: { normal: 'B53-pubactivity-init', 'no-permission': 'B53-pubactivity-init' },
-    nav: ({ state }) => ({ title: '', left: `<button class="glass-btn" aria-label="返回"${['normal', 'step2', 'step3', 'failed', 'editing', 'net-fail'].includes(state) ? act('accancel') : ' data-back'}>${I('back', 21)}</button>` }),
+    nav: ({ state }) => ({ title: '', left: `<button class="glass-btn" aria-label="返回"${state === 'step2' ? act('acgo', { i: 0 }) : ['step3', 'failed', 'editing', 'net-fail'].includes(state) ? act('acgo', { i: 1 }) : state === 'normal' ? act('accancel') : ' data-back'}>${I('back', 21)}</button>` }),
     sheets: { choice: () => SHEETS.choice(), accats: () => SHEETS.accats(), actpl: () => SHEETS.actpl(), collab: () => SHEETS.collab(), time: () => SHEETS.time() },
     render: ({ state, params }) => {
       if (params && params.clubId) {
@@ -1568,4 +1571,19 @@
       setTimeout(() => { if (root.isConnected && !root.classList.contains('leave')) P.nav.switchTab('home'); }, 0);
     },
   });
+
+  (function () { const st = document.createElement('style'); st.textContent = `
+/* 12-19d: the light mini-program skin never reached the page (dark backdrop behind it), leaving black labels on black — use the app's dark tokens */
+.phone:has(.stack>.screen[data-page="publish-activity"]:last-child) .status{color:#fff!important}
+.screen[data-page="publish-activity"]{color:var(--ink)!important}
+.screen[data-page="publish-activity"] .lt{color:var(--ink)!important}
+.screen[data-page="publish-activity"] .nav .glass-btn{color:#fff!important}
+.screen[data-page="publish-activity"] .topic-template-pa-f>label{color:var(--ink)!important;font:600 15px var(--sys)!important}
+.screen[data-page="publish-activity"] .topic-template-pa-c{background:#1C1C1E!important;border:0!important;border-radius:16px!important}
+.screen[data-page="publish-activity"] .topic-template-pa-c input,.screen[data-page="publish-activity"] .topic-template-pa-c textarea,.screen[data-page="publish-activity"] .topic-template-pa-c .v{color:var(--ink)!important}
+.screen[data-page="publish-activity"] .topic-template-bar{background:rgba(0,0,0,.6)!important;border-top:.5px solid rgba(255,255,255,.1)!important;backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important}
+.screen[data-page="publish-activity"] .topic-template-pa-bar .btn.primary{height:52px!important;background:#F8F8F8!important;color:#0A0A0A!important}
+.screen[data-page="publish-activity"] .topic-template-pa-bar .btn.primary.is-off{background:rgba(255,255,255,.12)!important;color:#8E8E93!important}
+`; document.head.appendChild(st); })();
+  (function () { const st = document.createElement('style'); st.textContent = '.topic-template-pa-cap{margin:0 20px 16px;font:500 14px var(--sys);color:var(--ink3)}.topic-template-pa-done{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:28px}'; document.head.appendChild(st); })();
 })(window.Proto);

@@ -427,7 +427,7 @@
 
   const REPORT_REASONS = ['色情低俗', '违法违规', '侵犯版权或抄袭', '虚假宣传', '引人不适', '其他'];
   const sheetReport = () => { LIVE.tpl.reason = ''; return `<h4>选择举报原因</h4><div class="topic-template-pv">${REPORT_REASONS.map((r) => `<button class="opt2" data-ttact="rp-reason" data-k="${r}">${r}</button>`).join('')}<button class="btn primary dim" data-ttact="rp-submit" style="margin-top:6px">提交举报</button></div>`; };
-  const sheetViewer = () => { const v = LIVE.tpl.viewer || {}; return `<div class="topic-template-viewer"><img src="${v.img || ''}" alt="${esc(v.cap || '')}" data-close><p>${esc(v.cap || '')}</p><div class="pad" style="margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button></div></div>`; };
+  const sheetViewer = () => { const v = LIVE.tpl.viewer || {}; return { cover: true, html: `<div class="topic-template-viewer"><img src="${v.img || ''}" alt="${esc(v.cap || '')}" data-close><p>${esc(v.cap || '')}</p><div class="pad" style="margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button></div></div>` }; }; // E cover: photo viewer (12-19 audit)
 
   /* ================================================================== 玩法模板详情 */
   P.page({
@@ -443,14 +443,14 @@
         if (d.method === 3) body = `<h5>${esc(d.question)}</h5>${d.options.map((o, i) => `<button class="opt2" data-ttact="pv-opt" data-k="${'ABCD'[i]}">${'ABCD'[i]}.${esc(o)}</button>`).join('')}<button class="btn primary dim" data-ttact="pv-done" style="margin-top:14px">完成预览</button>`;
         else if (d.method === 1) body = `<h5>${esc(d.question)}</h5><input data-ttact="pv-input" placeholder="输入预览答案" aria-label="预览答案"><button class="btn primary dim" data-ttact="pv-done" style="margin-top:22px">完成预览</button>`;
         else body = `<div class="tips">该玩法验证方式为「${esc(d.methodStr)}」，请报名参与活动后体验。</div><button class="btn secondary" data-close>知道了</button>`;
-        return `<div class="between" style="padding:0 16px 10px"><span style="width:34px"></span><h4 style="margin:0">节点交互预览</h4><button class="glass-btn" style="min-width:34px;height:34px;padding:0" data-close aria-label="关闭">${I('xmark', 16)}</button></div><div class="topic-template-pv">${body}</div>`;
+        return `<div class="between" style="padding:0 16px 10px"><button class="glass-btn" style="min-width:34px;height:34px;padding:0" data-close aria-label="关闭">${I('xmark', 16)}</button><h4 style="margin:0">节点交互预览</h4><span style="width:34px"></span></div><div class="topic-template-pv">${body}</div>`;
       },
       report: sheetReport,
       viewer: sheetViewer,
       reviews: (ctx) => {
         const g = findTpl(ctx.params.id); const d = detailOf(g);
         const rv = [['阿柚', '店员接暗号的时候自己先笑场了，整桌人都很放松。'], ['城市漫步者', `「${g.title}」十几分钟就能玩完，适合等餐时来一局。`], ['小鹿', '规则一看就懂，下次带朋友再来。']];
-        return `<h4>评价 · ${d.rating}</h4><div class="between" style="margin:0 16px 12px"><div class="topic-template-xb-stars">${star5(+d.rating)}</div><span class="small muted">${d.comments} 条来自真实玩家</span></div>${rv.map(([n, t]) => `<div class="topic-template-rv"><b>${n}</b><p>${t}</p></div>`).join('')}<div class="pad" style="margin-top:6px"><button class="btn secondary" data-close>关闭</button></div>`;
+        return `<h4>评价 · ${d.rating}</h4><div class="between" style="margin:0 16px 12px"><div class="topic-template-xb-stars">${star5(+d.rating)}</div><span class="small muted">${d.comments} 条来自真实玩家</span></div>${rv.map(([n, t]) => `<div class="topic-template-rv"><b>${n}</b><p>${t}</p></div>`).join('')}<div class="pad" style="margin-top:6px"></div>`;
       },
     },
     render: ({ state, params }) => {

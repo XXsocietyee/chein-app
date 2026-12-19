@@ -312,6 +312,7 @@
     .topic-template-fabu-ib.sm{width:26px;height:26px}
     .topic-template-fabu-pv{padding-bottom:20px}
     .topic-template-fabu-pvtop{display:flex;justify-content:space-between;align-items:center;padding:0 16px 10px}
+    .sheet.cover .topic-template-fabu-pvtop{padding-top:56px;min-height:44px}
     .topic-template-fabu-pvtop .btn{height:38px;width:auto;padding:0 18px;font-size:13px}
     .topic-template-fabu-pvhero{height:300px;margin:0 0 14px;position:relative;background:var(--raised) center/cover;display:grid;place-items:center;color:var(--ink3)}
     .topic-template-fabu-pvhero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.88))}
@@ -592,7 +593,7 @@
     const lk = S.look;
     const minPrice = S.tickets.length ? Math.min.apply(null, S.tickets.map((t) => t.price)) : 0;
     return `<div class="topic-template-fabu-pv">
-      <div class="topic-template-fabu-pvtop"><button class="glass-btn" data-close aria-label="退出预览，回到配置">${I('xmark', 18)}</button><span class="small faint">玩家看到的样子</span><button class="btn primary"${act('publish')}${iss.length ? ' aria-disabled="true" style="opacity:.55"' : ''}>${mode === 'edit' ? '保存修改' : '发布'}</button></div>
+      <div class="topic-template-fabu-pvtop"><span style="width:44px"></span><span class="small faint">玩家看到的样子</span><button class="btn primary"${act('publish')}${iss.length ? ' aria-disabled="true" style="opacity:.55"' : ''}>${mode === 'edit' ? '保存修改' : '发布'}</button></div>
       <div class="topic-template-fabu-pvhero" style="${S.coverV ? `background-image:url(${S.coverV})` : ''}">${S.coverV ? '' : I('fabu-photo', 40)}<div class="c"><b>${esc(S.name || '未命名主题')}</b><div class="m"><span class="topic-template-pill">${S.mode === 2 ? '自由探索' : '城市定向'}</span>${S.cats.map((k) => `<span class="topic-template-pill">${esc(catName(k))}</span>`).join('')}${S.chapters.length ? `<span class="topic-template-pill">${S.chapters.reduce((n, c) => n + c.nodes.length, 0)} 个节点</span>` : ''}</div></div></div>
       ${iss.length ? `<div class="topic-template-fabu-issues">${iss.map((x) => `<div class="topic-template-fabu-issue"${act('goissue', { k: x.k })} role="button" aria-label="${esc(x.label)}，去修改"><span class="s">*</span><span class="t">${esc(x.label)}<small>${esc(x.where)}</small></span><span class="g">去修改</span>${I('chev', 12)}</div>`).join('')}</div>` : ''}
       ${S.desc ? `<div class="topic-template-fabu-pvdesc">${esc(S.desc)}</div>` : ''}
@@ -864,7 +865,7 @@
           <div class="topic-template-fabu-cal">${(P.lang() === 'en' ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['日', '一', '二', '三', '四', '五', '六']).map((w) => `<span>${w}</span>`).join('')}${cells.join('')}</div></div>
           ${e.target === 'recruit' ? '' : `<div class="topic-template-fabu-sbox"><label>时间 <span class="tiny faint">${String(e.hh).padStart(2, '0')}:${String(e.mm).padStart(2, '0')}</span></label><div class="topic-template-fabu-wheel">${Array.from({ length: 16 }, (_, i) => i + 7).map((h) => `<button class="${e.hh === h ? 'on' : ''}"${act('date-hh', { v: h })}>${String(h).padStart(2, '0')}时</button>`).join('')}</div><div class="topic-template-fabu-wheel" style="margin-top:8px">${[0, 15, 30, 45].map((mm) => `<button class="${e.mm === mm ? 'on' : ''}"${act('date-mm', { v: mm })}>${String(mm).padStart(2, '0')}分</button>`).join('')}</div></div>`}`;
       },
-      preview: (ctx) => ({ full: true, html: previewHtml(SS(ctx), mode) }),
+      preview: (ctx) => ({ cover: true, html: previewHtml(SS(ctx), mode) }), // E cover: player-view preview of the publish flow (12-19 audit; × is the cover's)
       story: (ctx) => ({ full: true, html: storyHtml(SS(ctx), Math.min(EDIT.story, SS(ctx).chapters.length - 1), false) }),
       imgpick: () => {
         const pk = EDIT.pick || { src: 'album', sel: null };
@@ -1277,7 +1278,7 @@
   const PICK_SRC = [['album', '相册'], ['camera', '拍照'], ['library', '图库']];
   Object.assign(ACTIONS, {
     'img-pick'(d) { EDIT.pick = { ci: +d.ci, src: 'album', sel: null }; P.openSheet('imgpick'); },
-    'img-src'(d) { EDIT.pick.src = d.v; if (d.v === 'camera') { P.toast('相机已打开（原型）'); EDIT.pick.sel = (EDIT.pick.sel == null ? 0 : EDIT.pick.sel); } resheet('imgpick'); },
+    'img-src'(d) { EDIT.pick.src = d.v; if (d.v === 'camera') { P.toast('相机已打开'); EDIT.pick.sel = (EDIT.pick.sel == null ? 0 : EDIT.pick.sel); } resheet('imgpick'); },
     'img-sel'(d) { EDIT.pick.sel = EDIT.pick.sel === +d.i ? null : +d.i; resheet('imgpick'); },
     'img-ok'(d, S) {
       const pk = EDIT.pick; if (!pk || pk.sel == null) { P.toast('先选一张图片'); return; }
