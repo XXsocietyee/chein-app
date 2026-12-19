@@ -1,0 +1,9 @@
+# QA UI polish — 2026-12-19
+
+Lane `qa-ui-polish`, branch `qa/ui-polish-1219` (from `origin/fix/debug-default-test-host`).
+Source: `~/Desktop/Questify-2026-v2/QA/TEST-STATUS.md` issue log, open P2/P3 UX / states / copy / l10n / a11y rows.
+Compile check only via `gh workflow run cheinui-compile.yml --ref qa/ui-polish-1219` (no local xcodebuild, no sims).
+
+| Issue | Commit | Change | How to verify |
+|---|---|---|---|
+| QA-009 | see `git log --grep QA-009` | L01 shell toast (`session.outcome`) and L17 toast (`session.notice`) now clear themselves after `CheinUndo.window / 2` (2 s) via `.task(id:)`; both toasts ignore hit testing so they never block the button under them. | Sign in → 获取验证码: 验证码已发送 disappears after ~2 s. Topic ⋯ → 举报 → reason: 举报已提交 disappears; 立即报名 → 选择场次 → 下一步 · 去结算 tappable while a toast shows. |

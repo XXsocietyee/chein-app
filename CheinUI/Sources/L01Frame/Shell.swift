@@ -56,8 +56,14 @@ struct L01ShellBody: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
                     .padding(.bottom, session.hidesDock ? CheinSpace.side : CheinSpace.rowHeight * 2)
+                    .allowsHitTesting(false)
                     .accessibilityAddTraits(.isStaticText)
             }
+        }
+        .task(id: session.outcome?.zh) {
+            guard session.outcome != nil,
+                  (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
+            session.outcome = nil
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !session.hidesDock { dock }
