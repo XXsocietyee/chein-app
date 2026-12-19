@@ -940,6 +940,12 @@ enum ReviewedPlayerReadRoute {
     static let playSensors: Set<PlayKitSensorKind> = [.acceleration, .soundPeak, .heading]
     /// fix-1128b #22: bare hosts (what `PlayKitCameraAssets.approvedURL` compares) of the approved upload-result origins.
     /// An origin with a non-443 port is dropped because kit artwork only loads from the default https port.
+    /// 显形 plays in AR (owner 12-18). Models and marker photos come from the same reviewed upload origins as the
+    /// artwork; AR stays display only and never counts as arriving.
+    static func playSpatialApproval(apiBase: URL) -> PlayKitSpatialApproval {
+        let hosts = playArtworkHosts(apiBase: apiBase)
+        return PlayKitSpatialApproval(modes: [.plane, .marker], artworkHosts: hosts, modelHosts: hosts)
+    }
     static func playArtworkHosts(apiBase: URL, extra: String? = Bundle.main.object(forInfoDictionaryKey: "CYStampImageOrigins") as? String) -> Set<String> {
         let origins = RetainedImageOrigin.configured(apiBase: apiBase, extra: extra)
         return Set(origins.compactMap { origin -> String? in
@@ -1788,6 +1794,7 @@ enum ReviewedPlayerReadRoute {
         let configuration = RuntimeDependencyConfiguration(market: .china, endpoints: endpoints, play: Self.playCapabilities,
             publisherReads: true, devices: Self.playDevices, sensors: Self.playSensors,
             artworkHosts: Self.playArtworkHosts(apiBase: context.baseURL), shopNPCWrites: true, playReadApprovalID: UUID())
+            .withSpatial(Self.playSpatialApproval(apiBase: context.baseURL))
         playConfigurationByContext[key] = configuration
         return configuration
     }

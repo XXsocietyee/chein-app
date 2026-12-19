@@ -12,6 +12,8 @@ import SwiftUI
     func body(content: Content) -> some View {
         content
             .onOpenURL { url in
+                // "Open in 城瘾" for a .usdz / .glb / .reality: held for the 显形 station's 3D model row.
+                if TemplateScanIncomingModel.shared.receive(url) { return }
                 session.receiveNativeURL(url)
                 takeEntry()
             }
