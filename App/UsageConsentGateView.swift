@@ -231,7 +231,7 @@ private struct UsageConsentLaunchGate: ViewModifier {
                 })
                 }
                 .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .presentationDragIndicator(.hidden)
             }
     }
 }
@@ -265,7 +265,7 @@ struct UsageConsentSignInRequirement: View {
             }, onDecline: { policy.decline(); granted = false; presented = false })
             }
             .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .presentationDragIndicator(.hidden)
         }
     }
 }
