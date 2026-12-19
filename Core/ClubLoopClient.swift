@@ -43,9 +43,11 @@ public struct ClubLoopMessage: Equatable, Sendable {
         case .offline: return .init(zh: "网络不太好，请稍后重试", en: "Connection problem. Try again shortly")
         case .unknown: return .init(zh: "结果还没确认，请刷新查看", en: "Not confirmed yet. Refresh to check")
         case .malformed: return .init(zh: "服务暂时不可用", en: "Service unavailable right now")
-        case .rejected(_, let reason, _, let facts):
-            return reason.flatMap { Self.reasons[$0] }.map { $0(facts) }
-                ?? .init(zh: "操作没有成功，请稍后重试", en: "That didn't work. Try again later")
+        case .rejected(_, let reason, let message, let facts):
+            if let mapped = reason.flatMap({ Self.reasons[$0] }) { return mapped(facts) }
+            let generic = ClubLoopMessage(zh: "操作没有成功，请稍后重试", en: "That didn't work. Try again later")
+            guard let message = message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty else { return generic }
+            return ClubLoopMessage(zh: message, en: generic.en)
         }
     }
 
