@@ -9,7 +9,7 @@ class ReferenceMapLayoutContracts(unittest.TestCase):
     def read(self, path): return (ROOT/path).read_text()
     def test_walking_reuses_native_map_and_inset_and_one_sheet(self):
         value = self.read('App/WalkingNavigationView.swift')
-        for token in ['.safeAreaInset(edge: .bottom', '.cySheet(isPresented: $showsSteps', 'NavigationStack', '.presentationDetents(typeSize.isAccessibilitySize ? [.large]', 'if model?.route == nil { showsSteps = false }', 'model?.synchronize()', 'model?.setForeground(value == .active)', 'model?.pause()']:
+        for token in ['.safeAreaInset(edge: .bottom', '.cySheet(isPresented: $showsSteps', 'NavigationStack', '.presentationDetents([.large])', 'if model?.route == nil { showsSteps = false }', 'model?.synchronize()', 'model?.setForeground(value == .active)', 'model?.pause()']:
             self.assertIn(token, value)
         self.assertEqual(value.count('.cySheet('), 1)
         for forbidden in ['DragGesture', 'UserAnnotation', 'requestWhenInUseAuthorization', 'startUpdatingLocation', 'ActivityKit', 'URLSession']:

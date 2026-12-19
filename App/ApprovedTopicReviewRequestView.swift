@@ -97,7 +97,7 @@ import SwiftUI
                 ApprovedTopicReviewConfirmationView(original: captured, confirm: { model.confirm(captured) }, cancel: { model.cancel(captured) })
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         }
         .onDisappear { original.flow.close() }

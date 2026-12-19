@@ -156,7 +156,7 @@ struct AISafetyPrecheckPresenter: ViewModifier {
         content
             .sheet(item: $gate.report) { report in
                 AISafetyPrecheckReportSheet(report: report)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
             .sensoryFeedback(.warning, trigger: gate.report?.id, condition: CYHapticTransition.becameSet)

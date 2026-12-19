@@ -35,7 +35,7 @@ struct CYSquareActivityPicker: View {
             }
         }
         .background(CYDomainPalette(.player).sheetGlass.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .cyPlayerSheetGlass()
         .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: phase)
         .task(id: attempt) { await load() }

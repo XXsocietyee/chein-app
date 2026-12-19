@@ -70,7 +70,7 @@ import SwiftUI
                 }.cyGroupedSurface().nativeChannelScreen().navigationTitle(Text("message.edit", tableName: "NativeChannelMessage")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { closeEditRecall() } } }
             }.privacySensitive().onDisappear { editRecallGeneration += 1 }
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .cySheet(isPresented: $recalling) {
             NavigationStack {
@@ -92,11 +92,11 @@ import SwiftUI
                 }.cyGroupedSurface().nativeChannelScreen().navigationTitle(Text("message.recall", tableName: "NativeChannelMessage")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { closeEditRecall() } } }
             }.privacySensitive().onDisappear { editRecallGeneration += 1; reason = "" }
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .cySheet(isPresented: $revisions) {
             NavigationStack { NativeChannelMessageRevisionView(client: coordinator.client, messageID: snapshot.id) }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .cyDialogSheet(Text(verbatim: appLocalized("d7.channelMessage.pinTitle", locale: locale)),
                             isPresented: Binding(get: { pinSelection != nil }, set: { if !$0 { pinSelection = nil } }),

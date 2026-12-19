@@ -20,14 +20,12 @@ import UIKit
                     .accessibilityValue(Text("carousel.position \(index + 1) \(min(urls.count, 9))"))
                     .accessibilityIdentifier("image.retained.reviewPhoto.\(index)")
             }
-        }.cySheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) { Group {
+        }.cyFullScreenCover(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) { Group {
             NavigationStack {
                 if let selected { RetainedPublicImageTile(raw: selected, reader: reader).padding() }
                 Button("image.retained.close") { selected = nil }
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
         }.onDisappear { selected = nil }
     }
 }

@@ -92,13 +92,14 @@ import SwiftUI
                 }
             }
         } header: { Text("projectNodePhotos.title", tableName: "ProjectNodePhotoRemoval") }
-        .confirmationDialog(
+        .alert(
             String(localized: LocalizedStringResource("projectNodePhotos.confirmTitle", table: "ProjectNodePhotoRemoval", locale: locale)),
-            isPresented: controller.binding(original), titleVisibility: .visible, presenting: original
+            isPresented: controller.binding(original), presenting: original
         ) { original in
             Button(String(localized: LocalizedStringResource("projectNodePhotos.confirm", table: "ProjectNodePhotoRemoval", locale: locale)), role: .destructive) {
                 controller.apply(original)
             }
+            Button("action.cancel", role: .cancel) {}
         } message: { original in
             Text(verbatim: String(localized: LocalizedStringResource("projectNodePhotos.scope", table: "ProjectNodePhotoRemoval", locale: locale)))
         }

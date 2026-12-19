@@ -61,13 +61,19 @@ struct MarketScreen: View {
         .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .task { await loadLive(quiet: false) }
+        .cheinActions(
+            L12Copy.nightPass.text(lang),
+            isPresented: Binding(get: { sheet == .giftMenu }, set: { if !$0 && sheet == .giftMenu { sheet = nil } }),
+            actions: [
+                CheinPopupAction(L12Copy.resend.text(lang)) { sheet = .share },
+                CheinPopupAction(L12Copy.revoke.text(lang), role: .destructive) {
+                    sheet = nil
+                    dialog = .revoke
+                },
+            ],
+            cancel: L12Copy.cancel.text(lang)
+        )
         .overlay {
-            if sheet == .giftMenu || sheet == .share {
-                L12MenuLayer(recessed: sheet == .share, showsScrim: sheet != .share, onDismiss: { sheet = nil }) {
-                    giftMenu
-                }
-                .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
-            }
             if sheet == .share {
                 L12DragSheet(onDismiss: { sheet = .giftMenu }) { dismiss in
                     L12ShareSheet(dismiss: dismiss)
@@ -75,7 +81,6 @@ struct MarketScreen: View {
                 .transition(.move(edge: .bottom))
             }
         }
-        .animation(CheinMotion.pop, value: sheet == .giftMenu)
         .animation(CheinMotion.sheet, value: sheet == .share)
         .cheinHaptic(.success, trigger: settled)
         .overlay {
@@ -487,45 +492,6 @@ struct MarketScreen: View {
                 }
             }
         }
-    }
-
-    private var giftMenu: some View {
-        VStack(spacing: CheinSpace.side) {
-            Text(L12Copy.nightPass.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-            CheinButton(L12Copy.resend.text(lang), kind: .secondary) {
-                sheet = .share
-            }
-            Button {
-                sheet = nil
-                dialog = .revoke
-            } label: {
-                Text(L12Copy.revoke.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.destructive)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Capsule())
-            }
-            .buttonStyle(L12PressStyle())
-            Button {
-                sheet = nil
-            } label: {
-                Text(L12Copy.cancel.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill.opacity(0.35), in: Capsule())
-            }
-            .buttonStyle(L12PressStyle())
-        }
-        .padding(CheinSpace.side)
-        .l12Sheet(false)
     }
 
     private func retry() {

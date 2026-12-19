@@ -247,7 +247,7 @@ import UniformTypeIdentifiers
                 Group {
                     ProjectStoryAudioAuthorView(original: original, picker: model.storyAudioPicker?(), apply: { storyAudios.apply($0) }, close: { storyAudios.close(original) })
                 }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
             }
             .cySheet(item: storyTemplates.binding(templateOpening)) { original in
                 Group {

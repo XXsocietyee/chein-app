@@ -138,7 +138,7 @@ import SwiftUI
                     Task { await controller.confirmInstall(receipt) }
                 }
             }
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .cySheet(item: $factReview) { facts in
             Group {
@@ -147,7 +147,7 @@ import SwiftUI
                     Task { await controller.confirmFacts(facts) }
                 }
             }
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .cyDialogSheet(installationString("cancelQuestion", locale: locale), isPresented: $showCancellation, titleVisibility: .visible) {
             Button(role: .destructive) {

@@ -211,14 +211,12 @@ import SwiftUI
 
     private var commandFormSheets: some View {
         commandFormBase
-        .cySheet(isPresented: Binding(get: { consequenceReview != nil }, set: { if !$0 { consequenceReview = nil } })) {
-            if let kind = ClubGovernanceConsequence(route.operation) {
+        .clubConsequenceAlert(isPresented: Binding(get: { consequenceReview != nil }, set: { if !$0 { consequenceReview = nil } })) {
+            ClubGovernanceConsequence(route.operation).map { kind in
                 kind.sheet(locale: locale, name: consequenceObjectName, alternative: transferInsteadAction) {
                     guard let pending = consequenceReview, pending.id == review?.id else { consequenceReview = nil; return }
                     consequenceReview = nil; consequenceAccepted = pending.id; Task { await confirm(pending) }
                 }
-                .cySheet() // §7 tier 2: detents + grabber on the consequence sheet.
-
             }
         }
         .toolbar { ToolbarItem(placement: .cancellationAction) {

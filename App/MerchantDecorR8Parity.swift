@@ -213,7 +213,7 @@ struct MerchantDecorGalleryCount: View {
                 model.edit(.profile(value))
                 return true
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .themeDomain(.merchant)
         }
     }

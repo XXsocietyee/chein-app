@@ -66,14 +66,13 @@ import UIKit
                 }
             }
         }
-        .cySheet(item: $selection, onDismiss: {
+        .cyFullScreenCover(item: $selection, onDismiss: {
             initialImage = nil
             if current { focusedImage = returnFocus }
             returnFocus = nil
         }) { selected in
             if let initialImage {
                 ClubPostImagePreview(selection: selected, initialImage: initialImage, post: post, model: model)
-                    .presentationDetents([.large]).presentationDragIndicator(.visible)
                     .presentationCompactAdaptation(.sheet)
             }
         }

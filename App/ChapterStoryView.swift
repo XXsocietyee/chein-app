@@ -806,7 +806,7 @@ import UIKit
                         ToolbarItem(placement: .confirmationAction) { Button("action.done") { showsStoryTasks = false } }
                     }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
         }

@@ -51,9 +51,9 @@ struct MerchantTeamDangerConfirmModifier: ViewModifier {
     let onConfirm: (MerchantBusinessMutation) -> Void
 
     func body(content: Content) -> some View {
-        content.confirmationDialog(pending?.titleKey ?? "", isPresented: Binding(
+        content.alert(pending?.titleKey ?? "", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
-        ), titleVisibility: .visible, presenting: pending) { danger in
+        ), presenting: pending) { danger in
             Button(danger.confirmKey, role: .destructive) {
                 pending = nil
                 if let mutation = danger.mutation() { onConfirm(mutation) }

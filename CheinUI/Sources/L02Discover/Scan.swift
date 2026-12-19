@@ -50,7 +50,7 @@ struct L02ScanEntry: View {
         .cheinHaptic(.success, trigger: okTick)
         .cheinHaptic(.error, trigger: badTick)
         .cheinHaptic(.light, trigger: toolTick)
-        .sheet(isPresented: $liveScanner, onDismiss: openLiveScanned) {
+        .cheinCover(isPresented: $liveScanner, showsClose: false, onDismiss: openLiveScanned) {
             if let data = L02SocialLive.data {
                 data.scanner { raw in
                     liveScanned = raw
@@ -58,7 +58,7 @@ struct L02ScanEntry: View {
                 }
             }
         }
-        .sheet(item: $liveLanding) { landing in
+        .cheinSheet(item: $liveLanding, kind: .tall) { landing in
             landing.view
         }
     }

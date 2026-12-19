@@ -727,19 +727,7 @@ struct L17Detent: ViewModifier {
     var full: Bool
 
     func body(content: Content) -> some View {
-        #if os(iOS)
-        if full {
-            content
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-        } else {
-            content
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        #else
-        content
-        #endif
+        content.cheinPresentation(full ? .tall : .medium)
     }
 }
 

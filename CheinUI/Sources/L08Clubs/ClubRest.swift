@@ -892,10 +892,7 @@ struct ClubBadgesPage: View {
         }
         .sheet(item: $sheet) { item in
             badgeSheet(item)
-                .presentationDetents(item.id == "create" ? Set([PresentationDetent.medium, PresentationDetent.large]) : Set([PresentationDetent.large]))
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(CheinRadius.sheet)
-                .presentationBackground(CheinColor.ground)
+                .cheinPresentation(.tall)
                 .interactiveDismissDisabled(creating || granting != nil)
         }
     }
@@ -1412,10 +1409,7 @@ struct ClubEnrollPage: View {
                     checkin(registration: registrationID(reg), redeemed: true)
                 }
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(CheinRadius.sheet)
-            .presentationBackground(CheinColor.ground)
+            .cheinPresentation(.tall)
         }
         .task {
             guard data != nil, !liveStarted else { return }

@@ -1,0 +1,21 @@
+# 活动导演台 — owner's Figma (file ui22uHhyEunUJPuZNGZ5uf, page 1, section ① 管理员视角), exported 12-17
+Ground truth for `club-director`. Frame → file:
+- H3 活动详情 · 已确认未开始 (1:853) → H3-confirmed-notstarted.png
+- H4 活动详情 · 进行中 (1:923) → H4-running.png   ← main screen
+- H5 活动详情 · 已结束 (1:1005) → H5-ended.png
+- H6 活动详情 · 进行中 · 自发布 (1:1087) → H6-running-selfpublish.png
+- D1 活动详情 · 准备中(准备总览) (1:2464) → D1-prep-overview.png
+- D2 结束活动 · T2 居中确认 (1:2669) → D2-end-confirm.png
+- D4 章节控制 · 手动解锁(弹窗) (1:2681) → D4-chapter-unlock-sheet.png
+- D5 队伍进度(弹窗) (1:2716) → D5-team-progress-sheet.png
+- D6 角色分配 · 接管(弹窗) (1:2765) → D6-role-takeover-sheet.png
+- D7 定向广播(弹窗) (1:2819) → D7-broadcast-sheet.png
+- D8 现场事件(弹窗) (1:2869) → D8-incident-sheet.png
+- D9 活动复盘 · 已结束 (1:3021) → D9-recap-ended.png
+- E1 场次系列管理 (1:2914) → E1-series-manage.png
+- E2 取消本场 · T2 居中确认 (1:3009) → E2-cancel-confirm.png
+- 定向广播 · 双层全屏叠层 (1:6590) → broadcast-two-layer.png
+- J8 退出与暂停规则(弹窗) (1:5896) → J8-exit-pause-rules.png
+- J6 出示团码(弹窗) (1:3335) → J6-group-code-sheet.png
+- C1 成员 / C2 商家 / C3 更多 (弹窗) (1:6481 / 1:6527 / 1:6546) → C1/C2/C3-*.png  (the four round buttons on H4)
+- 00 流程与弹层规则 · 读我 (1:3425) → 00-flow-and-sheet-rules-README.png  (read first: flow + sheet rules)

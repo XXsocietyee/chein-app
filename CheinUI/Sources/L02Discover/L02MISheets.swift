@@ -51,11 +51,7 @@ extension View {
     /// Shared presentation for the merchant sheets: glass, sheet radius, medium ↔ large.
     /// proto openSheet: a sheet holding a form field (`<input>`) never opens at half height — it opens full (`full`).
     func l02miSheetChrome(full: Bool = false) -> some View {
-        self
-            .presentationDetents(full ? [.large] : [.medium, .large])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(CheinRadius.sheet)
-            .presentationBackground(.ultraThinMaterial)
+        cheinPresentation(full ? .tall : .medium)
     }
 }
 
@@ -125,7 +121,7 @@ struct L02MIIndustrySheet: View {
             try? await Task.sleep(nanoseconds: L02Timing.beat * 3)
             note = nil
         }
-        .l02miSheetChrome()
+        .l02miSheetChrome(full: true)
     }
 
     private func toggle(_ key: String) {
@@ -241,7 +237,7 @@ struct L02MIHoursSheet: View {
                 .environment(\.locale, Locale(identifier: "en_GB"))
                 .tint(CheinColor.accent)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta - CheinRadius.xs / 2)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .cheinFieldBackground(CheinRadius.continuous(CheinRadius.s))
                 .onChange(of: value.wrappedValue) { _, _ in problem = nil }
                 .accessibilityLabel(Text(title.text(lang)))
         }
@@ -339,7 +335,7 @@ struct L02MISearchField: View {
         }
         .padding(.horizontal, CheinRadius.xs + CheinRadius.xs / 4)
         .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+        .cheinFieldBackground(CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
     }

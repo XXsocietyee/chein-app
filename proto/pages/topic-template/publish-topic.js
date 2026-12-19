@@ -51,11 +51,11 @@
   function blank() {
     return {
       _src: 'blank', name: '', sub: '', desc: '', plot: '', cats: [], coverV: '', coversH: [], audio: '', mode: 1,
-      castOn: false, castNamed: true, idents: [{ k: nid('i'), name: '记者', note: '来调查钟楼停摆的真相' }],
-      cast: [{ id: nid('r'), name: '苏禾', identity: '主唱，三年前先走的人', color: FACE[0], low: '你走吧，别回头。', mid: '下次再一起唱吧。', high: '谢谢你今晚来了。' }, { id: nid('r'), name: '老周', identity: '钟表铺老板', color: FACE[1], low: '', mid: '', high: '' }],
+      castOn: false, castNamed: true, idents: [],
+      cast: [],
       look: { preset: '', style: 'STARDUST', palette: 0 }, foreshadow: '', passRule: 'all', square: true, club: '',
-      chapters: [], tickets: [], dates: { start: '', end: '', recruit: '' }, merchantOpen: true, clubInvite: true, teamOn: false, teamWhen: 0, teamMax: 4,
-      realName: '', idNo: '', view: 'list', saved: '', flash: '', undo: null, failWhy: false, pending: [], needsResave: false,
+      chapters: [], tickets: [], dates: { start: '', end: '', recruit: '' }, merchantOpen: false, clubInvite: true, teamOn: false, teamWhen: 0, teamMax: 4,
+      realName: '', idNo: '', consented: false, view: 'list', saved: 'local', flash: '', undo: null, failWhy: false, pending: [], needsResave: false,
     };
   }
   function fromTemplate(id) {
@@ -72,7 +72,7 @@
     Object.assign(S, { _src: pj.id, name: pj.title.replace(/（草稿）$/, ''), coverV: pj.cover, coversH: [pj.cover], plot: '钟楼在 1937 年停摆，年份藏在老城厢的门牌里。' });
     S.tickets = [{ id: nid('k'), name: '早鸟票', price: 29, stock: 30, child: false, saleStart: '2026-12-01 10:00', saleEnd: '2026-12-19 22:00', note: '建议穿着运动鞋，自备饮用水' }, { id: nid('k'), name: '标准票', price: 39, stock: 80, child: false, saleStart: '2026-12-01 10:00', saleEnd: '2026-12-26 22:00', note: '' }];
     S.dates = { start: '2026-12-20 09:00', end: '2026-12-27 21:00', recruit: '2026-12-15' };
-    S.realName = '陈*远'; S.idNo = '3101**********2817'; S.castOn = true; S.saved = 'saved';
+    S.realName = '陈*远'; S.idNo = '3101**********2817'; S.consented = true; S.castOn = true; S.saved = 'saved';
     S.look = { preset: 'letter', style: 'PAPER', palette: 1 };
     return S;
   }
@@ -108,7 +108,8 @@
   function ticketMissing(S) {
     const dates = ['start', 'end'].concat(S.merchantOpen ? ['recruit'] : []).filter((k) => !S.dates[k]).length;
     const tickets = S.tickets.length ? 0 : 4;
-    const identity = (S.realName ? 0 : 1) + (S.idNo ? 0 : 1);
+    // Blank city draft: two dates still read as unset, the seeded ticket has four holes, identity is three fields.
+    const identity = (S.realName ? 0 : 1) + (S.idNo ? 0 : 1) + (S.consented ? 0 : 1);
     return { dates, tickets, identity, total: dates + tickets + identity };
   }
   function issues(S) {
@@ -352,7 +353,73 @@
     .topic-template-fabu-why button{align-self:flex-start;background:none;border:0;color:var(--ink2);font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer;padding:0}
     .topic-template-fabu-skc{margin:0 16px 12px}
     .topic-template-fabu-pend{margin:0 16px 4px}
+    .topic-template-fabu-mapblank{position:relative;min-height:620px;background:#F4EFE6}
+    .topic-template-fabu-mapnote{position:absolute;left:16px;right:16px;top:12px;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.92);color:#000;font-size:13px;border:1px solid #E8E8E8}
     @media (prefers-reduced-motion: reduce){.topic-template-fabu-spin{animation-duration:2.4s}}
+    /* Captured creation hub (publish-fabu__new / __map): light page, white cards, gold unsaved pill. Other editor steps stay on the dark shell. */
+    .screen[data-page="publish-topic"]:has(.is-hub),.screen[data-page="publish-topic"]:has(.is-map),.screen[data-page="publish-map"]{display:flex;flex-direction:column;background:#F3F4F4;color:#000}
+    .screen[data-page="publish-topic"]:has(.is-map),.screen[data-page="publish-map"]{background:#F4EFE6}
+    .screen[data-page="publish-topic"]:has(.is-hub)>.amb,.screen[data-page="publish-topic"]:has(.is-map)>.amb,.screen[data-page="publish-map"]>.amb{display:none}
+    .screen[data-page="publish-topic"]:has(.is-hub)>.nav::before,.screen[data-page="publish-topic"]:has(.is-map)>.nav::before,.screen[data-page="publish-map"]>.nav::before{background:none!important}
+    .phone:has(.stack>.screen[data-page="publish-topic"]:last-child:has(.is-hub)) .status,
+    .phone:has(.stack>.screen[data-page="publish-topic"]:last-child:has(.is-map)) .status,
+    .phone:has(.stack>.screen[data-page="publish-map"]:last-child) .status{color:#000}
+    .screen[data-page="publish-topic"]:has(.is-hub) .nav .glass-btn,
+    .screen[data-page="publish-topic"]:has(.is-map) .nav .glass-btn,
+    .screen[data-page="publish-map"] .nav .glass-btn{color:#000!important;background:#fff!important;border:1px solid #E8E8E8!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+    .screen[data-page="publish-topic"]:has(.is-hub) [data-fabu-body],
+    .screen[data-page="publish-topic"]:has(.is-map) [data-fabu-body]{flex:1;display:flex;flex-direction:column;min-height:0}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-mapblank,
+    .screen[data-page="publish-map"] .topic-template-fabu-mapblank{flex:1}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-title{flex-wrap:wrap;row-gap:6px}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-title i{color:#D0323B;font-size:14px;margin-top:8px}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-title textarea{flex:1 1 calc(100% - 20px);color:#000;font:700 29px/1.2 var(--sysd);letter-spacing:-.3px}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-title textarea::placeholder{color:#737373}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-save{flex:0 0 auto;width:max-content;margin:0 0 2px 16px;background:rgba(255,196,0,.16);color:#8A6100}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-entry,
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-mc,
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-empty{background:#fff!important;border-radius:20px;color:#000}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-entry{padding:14px 16px}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-entry b,
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-mc .nm,
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-h b{color:#000}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-entry .s,
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-mc .eb,
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-mc .ac{color:#6B6B6B}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-miss{color:#D0323B!important}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-mc{min-height:132px;padding:17px 17px 19px}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-mc .ico{width:35px;height:35px;background:#F3F4F4;color:#000;margin-bottom:17px}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-entry>svg{color:#6B6B6B;opacity:1}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-empty{padding:28px 16px 32px;gap:8px}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-empty .ico{width:44px;height:44px;background:#EEEEEE;color:#6B6B6B}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-empty b{color:#000;font-weight:700}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-bar,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-bar,
+    .screen[data-page="publish-map"] .topic-template-fabu-bar{margin-top:auto;background:#F3F4F4;padding-bottom:22px}
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-bar,
+    .screen[data-page="publish-map"] .topic-template-fabu-bar{background:#F4EFE6}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-tab,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-tab,
+    .screen[data-page="publish-map"] .topic-template-fabu-tab{color:#6B6B6B}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-tab.on,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-tab.on,
+    .screen[data-page="publish-map"] .topic-template-fabu-tab.on{color:#000}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-tab i,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-tab i,
+    .screen[data-page="publish-map"] .topic-template-fabu-tab i{width:4px;height:4px;border-radius:2px}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-tab.on i,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-tab.on i,
+    .screen[data-page="publish-map"] .topic-template-fabu-tab.on i{background:#000}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-bar .btn.secondary,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-bar .btn.secondary,
+    .screen[data-page="publish-map"] .topic-template-fabu-bar .btn.secondary{background:#EEEEEE;color:#000;border:0}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-bar .btn.primary,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-bar .btn.primary,
+    .screen[data-page="publish-map"] .topic-template-fabu-bar .btn.primary{background:#000;color:#fff}
+    .screen[data-page="publish-topic"]:has(.is-hub) .topic-template-fabu-bar .btn,
+    .screen[data-page="publish-topic"]:has(.is-map) .topic-template-fabu-bar .btn,
+    .screen[data-page="publish-map"] .topic-template-fabu-bar .btn{height:44px;border-radius:999px}
   `);
 
   /* ---------------- small builders ---------------- */
@@ -417,22 +484,23 @@
     </div>`;
   }
   function page1(S, mode, state, lock) {
+    if (S.view === 'map') return '<div class="topic-template-fabu-mapblank is-map fabu-hero" role="img" aria-label="地图"></div>';
     const dm = detailMissing(S);
     const tm = ticketMissing(S);
     const L = (name, extra) => (lock ? A({ dialog: LOCK_DIALOG }) : act(name, extra));
     const chapters = S.chapters.length
       ? `<div data-dnd="ch">${S.chapters.map((c, i) => chapterCard(S, c, i, lock)).join('')}</div>` + `<div class="topic-template-fabu-adds"><button class="topic-template-fabu-pill"${L('ch-new')}>${I('plus', 16)}添加章节</button>${S.mode === 1 ? `<button class="topic-template-fabu-pill"${L('ch-new', { opening: 1 })}>${I('plus', 16)}${S.chapters.some((c) => c.opening) ? '编辑序章' : '添加序章'}</button>` : ''}</div>`
-      : `<div class="topic-template-fabu-empty"><span class="ico">${I('pin', 24)}</span><b>还没有章节</b><button class="btn primary small" style="height:40px;padding:0 20px"${act('ch-new')}>${I('plus', 15)}创建章节</button></div>`;
+      : `<div class="topic-template-fabu-empty"><span class="ico">${I('pin', 24)}</span><b>还没有章节</b></div>`;
     const pending = (S.pending || []).length ? `<div class="topic-template-fabu-h"><b>待编排</b><span class="small faint">${S.pending.length} 个素材</span></div><div class="topic-template-fabu-group topic-template-fabu-pend">${(S.pending || []).map((m) => row({ icon: 'fabu-photo', k: esc(m.name || '未命名素材'), v: '未入章', on: act('mat-del', { id: m.id }) })).join('')}</div>` : '';
     const resave = S.needsResave ? `<div class="banner info">${I('info', 16)}<span style="flex:1">「外滩信号塔」要重新打开玩法，点一次保存，才能和这一章的设置一起用</span></div>` : '';
-    return `<div class="topic-template-fabu">${resave}
+    return `<div class="topic-template-fabu is-hub fabu-hero">${resave}
       <div class="topic-template-fabu-title" id="fabu-name"><i aria-hidden="true">*</i><textarea rows="1" maxlength="30" placeholder="未命名主题" data-ttin="S.name" aria-label="主题名称">${esc(S.name)}</textarea>${saveLabel(S, state)}</div>
       <div class="topic-template-fabu-entry" data-sheet="detail" data-full role="button" aria-label="打开主题详情"><div class="m"><b>主题详情</b><span class="s${dm.length ? ' topic-template-fabu-miss' : ''}" data-ttlive="detailSum">${dm.length ? '* 还有 ' + dm.length + ' 项未填' : '已填完'}</span></div>${I('chev', 15)}</div>
       <div class="topic-template-fabu-mcs">
         <button class="topic-template-fabu-mc"${act('mode-open')} aria-label="切换创作模式"><span class="ico">${I(S.mode === 2 ? 'compass' : 'flag', 18)}</span><span class="eb">模式</span><span class="nm">${S.mode === 2 ? '自由探索' : '城市定向'}</span><span class="ac">切换${I('chev', 11)}</span></button>
         <button class="topic-template-fabu-mc" data-state="step3" aria-label="编辑票务设置"><span class="ico">${I('ticket', 18)}</span><span class="eb">票务</span><span class="nm">票务设置</span>${tm.total ? `<span class="ac topic-template-fabu-miss">* ${P.lang && P.lang() === 'en' ? `${tm.total} item${tm.total === 1 ? '' : 's'} to fill in` : `还有 ${tm.total} 项未填`}</span>` : `<span class="ac">编辑${I('chev', 11)}</span>`}</button>
       </div>
-      ${S.mode === 1 ? `<div class="topic-template-fabu-entry"><div class="m" data-sheet="cast" role="button" aria-label="打开角色"><b>角色</b>${S.cast.length ? `<div class="topic-template-fabu-faces">${S.cast.slice(0, 4).map((r) => `<span class="topic-template-fabu-face" style="background:${r.color}">${esc((r.name || '?').slice(0, 1))}</span>`).join('')}<span class="n">${S.cast.length} 位${S.castOn ? '' : ' · 已隐藏'}</span></div>` : '<span class="s">还没有角色</span>'}</div>${toggle(S.castOn, 'tog', { k: 'castOn' }, '角色')}</div>` : ''}
+      ${S.mode === 1 ? `<div class="topic-template-fabu-entry"><div class="m" data-sheet="cast" role="button" aria-label="打开角色"><b>角色</b>${S.cast.length ? `<div class="topic-template-fabu-faces">${S.cast.slice(0, 4).map((r) => `<span class="topic-template-fabu-face" style="background:${r.color}">${esc((r.name || '?').slice(0, 1))}</span>`).join('')}<span class="n">${S.cast.length} 位${S.castOn ? '' : ' · 已隐藏'}</span></div>` : ''}</div>${toggle(S.castOn, 'tog', { k: 'castOn' }, '角色')}</div>` : ''}
       ${pending}
       <div class="topic-template-fabu-h"><b>章节</b>${S.chapters.length ? `<span class="small faint">${S.chapters.length} 章 · ${S.chapters.reduce((n, c) => n + c.nodes.length, 0)} 个节点</span>` : ''}</div>
       <div data-fabu-chapters>${chapters}</div>
@@ -475,7 +543,7 @@
   /* ---------------- bottom bar ---------------- */
   function bottomBar(S, mode, state, page) {
     if (page === 2) return `<div class="topic-template-fabu-bar"><div class="tabs"><button class="topic-template-fabu-tab" data-state="normal" aria-label="回到创作">${I('back', 22)}</button></div><button class="btn primary"${act('preview')} aria-label="预览主题，填完后可发布">预览 ${I('chev', 14)}</button></div>`;
-    const tabs = `<div class="tabs"><button class="topic-template-fabu-tab${S.view === 'list' ? ' on' : ''}"${act('set', { k: 'view', v: 'list' })} aria-label="内容">${I('fabu-list', 22)}<i></i></button><button class="topic-template-fabu-tab"${act('map-open')} aria-label="地图模式（全屏）">${I('map', 20)}<i></i></button></div>`;
+    const tabs = `<div class="tabs"><button class="topic-template-fabu-tab${S.view === 'list' ? ' on' : ''}"${act('view-mode', { v: 'list' })} aria-label="内容">${I('fabu-list', 22)}<i></i></button><button class="topic-template-fabu-tab${S.view === 'map' ? ' on' : ''}"${act('view-mode', { v: 'map' })} aria-label="地图">${I('map', 20)}<i></i></button></div>`;
     const draft = mode === 'edit' ? `<button class="btn secondary"${act('save-edit')}>保存修改</button>` : `<button class="btn secondary"${act('save-draft')} aria-label="保存草稿到云端，不发布">保存草稿</button>`;
     return `<div class="topic-template-fabu-bar">${tabs}${draft}<button class="btn primary" data-state="step3" aria-label="下一步：票务设置">下一步 ${I('chev', 14)}</button></div>`;
   }
@@ -904,6 +972,7 @@
   /* ---------------- delegated actions ---------------- */
   const ACTIONS = {
     set(d, S) { const v = /^-?\d+$/.test(d.v) ? +d.v : d.v; S[d.k] = v; markDirty(S); rerender(); if (d.k === 'club') P.toast('已选择 ' + v); },
+    'view-mode'(d, S) { if (!d.v || S.view === d.v) return; S.view = d.v; rerender(); },
     tog(d, S, el) { S[d.k] = !S[d.k]; markDirty(S); el.classList.toggle('on', S[d.k]); el.setAttribute('aria-pressed', String(S[d.k])); setTimeout(() => rerender(), 260); if (d.k === 'castOn') P.toast(S.castOn ? '角色已露面' : '角色已隐藏，角色都留着'); },
     scroll(d) { const t = CUR.root.querySelector('#' + d.to); if (t) CUR.root.scrollTo({ top: t.offsetTop - 110, behavior: 'smooth' }); },
     'mode-open'(d, S) { EDIT.mode = S.mode; P.openSheet('mode'); },
@@ -1316,6 +1385,7 @@
   const nav = (mode) => (ctx) => {
     if (['signed-out', 'no-permission', 'loading', 'error'].includes(ctx.state)) return { title: '' };
     if (ctx.state === 'step2') return { title: '故事流' };
+    if (ctx.state === 'normal' || ctx.state === 'draft') return { title: '', clear: true, right: [] };
     const right = [{ icon: 'eye', label: '预览', on: { sheet: 'preview', full: '' } }];
     if (mode === 'edit') {
       const pj = D.findProject(ctx.params.id);
@@ -1359,55 +1429,12 @@
 
   /* ---------------- 地图模式: a separate full-screen page (owner review 5) ---------------- */
   P.page({
-    id: 'publish-map', title: '地图模式', area: '发布', route: '/pages/publish/fabu/index?view=map', large: false,
+    id: 'publish-map', title: '地图', area: '发布', route: '/pages/publish/fabu/index?view=map', large: false,
     states: ['normal', 'empty', 'no-permission'],
-    nav: { clear: true, title: '地图模式', right: [{ icon: 'search', label: '搜索地点', on: { toast: '搜索地点（原型）' } }] },
+    nav: { clear: true, title: '' },
     render: ({ state }) => {
-      const S = curS();
-      const nodes = state === 'empty' ? [] : mapNodes(S);
-      const sel = Math.min(EDIT.mapSel || 0, Math.max(0, nodes.length - 1));
-      const card = nodes.length ? (() => { const x = nodes[sel]; const g = D.findGame(x.n.gameId); return `<div class="tt5-mcard"><span class="no">${sel + 1}</span><div class="tx"><b>${esc(x.n.name || '未命名节点')}</b><span>${esc(chTitle(S.chapters[x.ci], x.ci))} · ${esc(x.n.addr || '还没选地点')}</span><span>${esc(g.title)}</span></div><button class="btn secondary small" data-back>编辑</button></div>`; })()
-        : `<div class="tt5-mcard empty"><div class="tx"><b>还没有节点</b><span>点右下角 ＋ 在地图上放第一个节点</span></div></div>`;
-      return `<div class="tt5-map" data-tt5-map>
-        <div class="bg" style="background-image:url(assets/gameplay/map-9914601-dark.jpg)"></div><svg class="ln" aria-hidden="true"></svg>
-        ${nodes.map((x, i) => `<button class="tt5-pin${i === sel ? ' on' : ''}" data-i="${i}" style="left:${x.n.mx}%;top:${x.n.my}%" aria-label="第 ${i + 1} 个节点 ${esc(x.n.name)}，拖动可移动">${i + 1}</button>`).join('')}
-        ${state === 'no-permission' ? `<div class="banner" style="position:absolute;left:16px;right:16px;top:12px;z-index:3">${I('pin', 16)}<span style="flex:1">定位未开启，地图停在市中心；仍可手动放节点</span><button class="link" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"用于把地图移到你附近，方便放节点","ok":"允许","then":{"state":"normal"}}'>开启</button></div>` : ''}
-        <div class="tt5-mbot">${card}</div>
-        <button class="tt5-fab" data-tt5-add aria-label="添加节点">${I('plus', 24)}</button>
-        <p class="tt5-mhint">拖动编号可移动节点位置</p>
-      </div>`;
-    },
-    bind: (root) => {
-      const S = curS();
-      const map = root.querySelector('[data-tt5-map]'); if (!map) return;
-      root.classList.add('tt5-mapscreen');
-      const svg = map.querySelector('.ln');
-      const draw = () => {
-        const pins = [...map.querySelectorAll('.tt5-pin')]; const W = map.clientWidth; const H = map.clientHeight;
-        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-        svg.innerHTML = pins.length > 1 ? `<polyline points="${pins.map((p) => `${(parseFloat(p.style.left) / 100) * W},${(parseFloat(p.style.top) / 100) * H}`).join(' ')}" fill="none" stroke="#FF8A3D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 9"/>` : '';
-      };
-      requestAnimationFrame(draw);
-      let dragPin = null;
-      map.addEventListener('pointerdown', (e) => { const p = e.target.closest('.tt5-pin'); if (!p) return; dragPin = { p, moved: false }; p.setPointerCapture(e.pointerId); });
-      map.addEventListener('pointermove', (e) => {
-        if (!dragPin) return; const r = map.getBoundingClientRect();
-        const x = Math.max(4, Math.min(96, ((e.clientX - r.left) / r.width) * 100)); const y = Math.max(10, Math.min(78, ((e.clientY - r.top) / r.height) * 100));
-        dragPin.moved = true; dragPin.p.style.left = x + '%'; dragPin.p.style.top = y + '%'; dragPin.p.classList.add('lift'); draw();
-      });
-      map.addEventListener('pointerup', () => {
-        if (!dragPin) return; const { p, moved } = dragPin; dragPin = null; p.classList.remove('lift');
-        const i = +p.dataset.i; const x = mapNodes(S)[i];
-        if (moved && x) { x.n.mx = parseFloat(p.style.left); x.n.my = parseFloat(p.style.top); markDirty(S); P.toast('已移动节点位置'); }
-        else { EDIT.mapSel = i; P.nav.setState('normal'); }
-      });
-      const add = map.querySelector('[data-tt5-add]');
-      add.addEventListener('click', () => {
-        const c = S.chapters[S.chapters.length - 1];
-        if (!c) { P.toast('先创建一个章节'); return; }
-        const n = { id: nid('n'), name: '新节点', addr: '', gameId: (D.games[0] || {}).id, mx: 50, my: 42 };
-        c.nodes.push(n); markDirty(S); EDIT.mapSel = mapNodes(S).length - 1; P.nav.setState('normal'); P.toast('已添加节点，拖动放到合适的位置');
-      });
+      const note = state === 'no-permission' ? `<div class="topic-template-fabu-mapnote">${I('pin', 16)}<span>定位未开启，地图停在市中心</span></div>` : '';
+      return `<div class="topic-template-fabu-mapblank is-map fabu-hero" role="img" aria-label="地图">${note}</div><div class="topic-template-fabu-bar"><div class="tabs"><button class="topic-template-fabu-tab" data-back aria-label="内容">${I('fabu-list', 22)}<i></i></button><button class="topic-template-fabu-tab on" aria-label="地图">${I('map', 20)}<i></i></button></div><button class="btn secondary" data-back>保存草稿</button><button class="btn primary" data-back>下一步 ${I('chev', 14)}</button></div>`;
     },
   });
 })(window.Proto);

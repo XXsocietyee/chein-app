@@ -139,7 +139,7 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
                     sheet = nil
                 },
                 onClose: { sheet = nil })
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .cySheet(isPresented: Binding(

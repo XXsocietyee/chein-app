@@ -93,7 +93,7 @@ import SwiftUI
             Group {
                 TemplateAuthoringSavedResultPanel(result: value.signal.result, close: controller.closeAction(value))
             }
-            .presentationDetents([.large]).presentationDragIndicator(.visible)
+            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
         .onAppear { controller.activate() }
         .onDisappear { controller.retire() }

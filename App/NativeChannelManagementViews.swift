@@ -589,7 +589,7 @@ private func ncmLoading() -> some View {
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { ncmText("close") } } }
         .cySheet(isPresented: $reviews) {
             NavigationStack { NativeChannelManagementReviewView(model: model) }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
         .onChange(of: draft.kind) { _, kind in if kind == 0 { draft.parentID = "0" } }

@@ -82,7 +82,7 @@ import SwiftUI
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(state == .submitting)
     }

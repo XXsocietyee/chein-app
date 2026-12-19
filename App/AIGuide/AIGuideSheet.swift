@@ -82,7 +82,7 @@ struct AIGuideSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .onDisappear { voice.stop() }
         .accessibilityIdentifier("aiGuide.sheet." + context.surface.rawValue)

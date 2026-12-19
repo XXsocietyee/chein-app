@@ -70,7 +70,7 @@ struct WelcomeView: View {
                     onAgree: agreeMineConsent,
                     onDecline: declineMineConsent
                 )
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
             }
         }

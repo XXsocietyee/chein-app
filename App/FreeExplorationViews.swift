@@ -2059,14 +2059,13 @@ struct FreeExplorationStoreName: View {
                 .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                 .accessibilityIdentifier("playFree.scanUnlock.\(node.id)")
             }
-            .cySheet(isPresented: $scanning) {
+            .cyFullScreenCover(isPresented: $scanning) {
                 NativeQRScanner { code in
                     scanning = false
                     let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !trimmed.isEmpty else { noCode = true; return }
                     Task { await arrival.scanVisit(nodeID: node.id, code: trimmed, context: context) }
                 }
-                .cySheet(detents: [.large])
             }
         }
     }

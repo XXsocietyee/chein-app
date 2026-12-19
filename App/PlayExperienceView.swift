@@ -299,7 +299,7 @@ struct PlayThemeMusicKey: Equatable {
                 .cyThemePlay(themeFacts?.look)
         }
         .sheet(isPresented: $showPlayTools) {
-            // PlayToolsAndLeadSheetView sets the medium / large detents and the grabber itself.
+            // PlayToolsAndLeadSheetView sets the large detent and the grabber itself.
             playToolsSheet
                 .cyPlayerSheetGlass().cyLookSheetSurface().cyThemePlay(themeFacts?.look)
         }
@@ -356,7 +356,7 @@ struct PlayThemeMusicKey: Equatable {
                                 .accessibilityIdentifier("playx.stage.continue")
                         }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
         }

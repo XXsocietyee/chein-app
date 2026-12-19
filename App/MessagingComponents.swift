@@ -478,7 +478,7 @@ struct MessagingSenderName: View {
         .socialLiquidCanvas()
         .themeDomain(.player)
         .cyPlainPlayer()
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.impact(weight: .light), trigger: selectPulse)
         .accessibilityIdentifier("im.routePicker.sheet")
@@ -1183,7 +1183,7 @@ struct CYTelegramReplyBanner: View {
             typing = false
             flight?.cancel()
         }
-        .cySheet(isPresented: $confirmsRetry) {
+        .cyConfirmAlert(isPresented: $confirmsRetry) {
             CYConfirmSheet(
                 title: appLocalized("message.send.retryTitle", locale: locale),
                 message: appLocalized("message.send.retryHint", locale: locale),
@@ -1193,7 +1193,6 @@ struct CYTelegramReplyBanner: View {
                       let token = model.prepare(.retry(clientID), identity: identity, canReply: ready) else { return }
                 Task { await model.perform(token, canReply: { ready }) }
             }
-            .cyDomainSheet(detents: [.peek, .half])
         }
     }
 

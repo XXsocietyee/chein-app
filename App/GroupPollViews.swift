@@ -74,7 +74,7 @@ import SwiftUI
                 }
             }
         }
-        .cyDialogSheet("poll.discard", isPresented: $discard, titleVisibility: .visible) {
+        .confirmationDialog("poll.discard", isPresented: $discard, titleVisibility: .visible) {
             Button("poll.discardConfirm", role: .destructive) { owner.cancelReview(); question = ""; options = ["", ""]; dismiss() }
             Button("action.cancel", role: .cancel) {}
         }

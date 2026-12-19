@@ -225,7 +225,7 @@ public struct SearchMapExplorerGapView: View {
                 .cyTransparentEdgeNav()
             }
             .preferredColorScheme(.dark)
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(CYDS.Tone.bg)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))

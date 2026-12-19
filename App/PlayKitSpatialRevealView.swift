@@ -53,8 +53,7 @@ import simd
                 purpose = false
             }
         )
-        // Pop-up type E: the camera is a full-screen cover with an explicit ×, never swiped away mid-placement.
-        .fullScreenCover(item: $prepared) { item in
+        .cyFullScreenCover(item: $prepared) { item in
             PlayKitSpatialSurfaceHost(prepared: item, reduceMotion: reduceMotion, close: { prepared = nil }, fallback: {
                 prepared = nil; failedThisVisit = true; issue = .deviceUnavailable
             }).privacySensitive()

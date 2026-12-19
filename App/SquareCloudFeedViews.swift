@@ -221,8 +221,11 @@ struct SquareCloudPostActions: View {
     var onDelete: (() -> Void)?
     var onReport: (() -> Void)?
     var onClose: () -> Void
+    /// A–F rule: the host shows the actions as the system action sheet (`confirmationDialog`), not a sheet list.
+    var asDialog = false
     @Environment(\.locale) private var locale
     @State private var confirmingDelete = false
+    @State private var dialogShown = false
 
     private struct ActionItem: Identifiable {
         let id: String
@@ -235,6 +238,47 @@ struct SquareCloudPostActions: View {
     }
 
     var body: some View {
+        Group { if asDialog { dialogAnchor } else { sheetList } }
+        .cyDialogSheet(
+            Text("square.cloud.delete.named \(SquarePostExcerpt.text(summary))"),
+            isPresented: $confirmingDelete,
+            titleVisibility: .visible
+        ) {
+            Button(role: .destructive) { onDelete?() } label: {
+                Text(verbatim: appLocalized("square.cloud.delete.confirm", locale: locale))
+            }
+            .accessibilityIdentifier("square.cloud.actions.deleteConfirm")
+            Button(role: .cancel) { confirmingDelete = false } label: {
+                Text(verbatim: appLocalized("action.cancel", locale: locale))
+            }
+            .accessibilityIdentifier("square.cloud.actions.deleteCancel")
+        } message: {
+            Text(verbatim: appLocalized("square.cloud.delete.c1", locale: locale) + "\n" + appLocalized("square.cloud.delete.c2", locale: locale))
+                .accessibilityIdentifier("square.cloud.actions.deleteTitle")
+        }
+        .presentationDetents([.medium, .large])
+        .accessibilityIdentifier("square.cloud.actions")
+    }
+
+    /// Present with `asDialog` from a `.background` while the post is selected; `onClose` runs once the action sheet
+    /// and any delete confirm are gone.
+    private var dialogAnchor: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .confirmationDialog(Text("square.cloud.postActions"), isPresented: $dialogShown, titleVisibility: .visible) {
+                ForEach(actionItems) { item in
+                    Button(item.title, role: item.isDanger ? .destructive : nil) { select(item.id) }
+                        .accessibilityLabel(Text(verbatim: item.spoken))
+                        .accessibilityIdentifier(item.identifier)
+                }
+                Button("action.cancel", role: .cancel) {}
+                    .accessibilityIdentifier("square.cloud.actions.close")
+            }
+            .onAppear { dialogShown = true }
+            .onChange(of: dialogShown) { _, shown in if !shown && !confirmingDelete { onClose() } }
+            .onChange(of: confirmingDelete) { _, on in if !on && !dialogShown { onClose() } }
+    }
+
+    private var sheetList: some View {
         NavigationStack {
             List {
                 let items = actionItems
@@ -265,25 +309,6 @@ struct SquareCloudPostActions: View {
                 }
             }
         }
-        .cyDialogSheet(
-            Text("square.cloud.delete.named \(SquarePostExcerpt.text(summary))"),
-            isPresented: $confirmingDelete,
-            titleVisibility: .visible
-        ) {
-            Button(role: .destructive) { onDelete?() } label: {
-                Text(verbatim: appLocalized("square.cloud.delete.confirm", locale: locale))
-            }
-            .accessibilityIdentifier("square.cloud.actions.deleteConfirm")
-            Button(role: .cancel) { confirmingDelete = false } label: {
-                Text(verbatim: appLocalized("action.cancel", locale: locale))
-            }
-            .accessibilityIdentifier("square.cloud.actions.deleteCancel")
-        } message: {
-            Text(verbatim: appLocalized("square.cloud.delete.c1", locale: locale) + "\n" + appLocalized("square.cloud.delete.c2", locale: locale))
-                .accessibilityIdentifier("square.cloud.actions.deleteTitle")
-        }
-        .presentationDetents([.medium, .large])
-        .accessibilityIdentifier("square.cloud.actions")
     }
 
     private func actionRow(_ item: ActionItem) -> some View {

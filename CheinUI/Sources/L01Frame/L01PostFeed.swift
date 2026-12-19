@@ -1121,7 +1121,7 @@ private struct L01FeedViewer: View {
     let report: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var scanPath: String?
-    @State private var scanResult: String?
+    @State private var scanToasts: [CheinToast] = []
     @State private var page: Int
     @Environment(\.accessibilityReduceMotion) private var reduce
     @GestureState private var drag: CGFloat = 0
@@ -1197,14 +1197,10 @@ private struct L01FeedViewer: View {
             guard !Task.isCancelled else { return }
             scanPath = nil
             if path == request {
-                scanResult = text ?? CheinCopy(zh: "未识别到二维码", en: "No QR code detected").text(lang)
+                scanToasts.append(CheinToast(title: scanTitle, message: text ?? CheinCopy(zh: "未识别到二维码", en: "No QR code detected").text(lang)))
             }
         }
-        .alert(scanTitle, isPresented: Binding(get: { scanResult != nil }, set: { if !$0 { scanResult = nil } })) {
-            Button(CheinCopy(zh: "知道了", en: "OK").text(lang), role: .cancel) {}
-        } message: {
-            Text(verbatim: scanResult ?? "")
-        }
+        .overlay(alignment: .top) { CheinToastStack(toasts: $scanToasts) }
         .simultaneousGesture(
             DragGesture(minimumDistance: CheinSpace.side)
                 .updating($drag) { value, offset, _ in

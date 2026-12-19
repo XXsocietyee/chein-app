@@ -106,7 +106,7 @@ import SwiftUI
                         .toolbar { ToolbarItem(placement: .cancellationAction) {
                             Button("merchant.personalIncome.close") { close(selected) }
                         } }
-                }.presentationDetents([.medium, .large])
+                }.presentationDetents([.large])
                     .onDisappear { close(selected) }
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active, let source { close(source) } }

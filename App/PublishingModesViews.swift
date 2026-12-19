@@ -647,7 +647,7 @@ extension QuickPublishingView {
         }
         .cySheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } })) {
             pickerSheet
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
         }
         .cySheet(isPresented: $localReview) {
