@@ -44,6 +44,28 @@ struct DeregisterScreen: View {
         return C("请输入 6 位短信验证码", "Enter the 6-digit SMS code")
     }
 
+    /// `.dock`: 我已阅读并理解注销后果 sits right above the confirm button.
+    private var agreeRow: some View {
+        Button {
+            withAnimation(CheinMotion.pop) { agreed.toggle() }
+            if agreed { formNote = nil }
+            hub.pulse(.selection)
+        } label: {
+            HStack(alignment: .center, spacing: AccountMetrics.tight) {
+                AccountCheckRing(on: agreed)
+                Text(hub.text(C("我已阅读并理解注销后果", "I have read and understand the consequences of deleting my account")))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(LanePressStyle())
+        .accessibilityAddTraits(agreed ? .isSelected : [])
+    }
+
     var body: some View {
         AccountScreen(ground: .settings) {
             AccountNav()
@@ -62,6 +84,7 @@ struct DeregisterScreen: View {
                         .padding(.vertical, AccountMetrics.tight)
                 } else {
                     VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                        agreeRow
                         Button {
                             guard deck.layers.isEmpty else { return }
                             if complete {
@@ -581,25 +604,6 @@ struct DeregisterScreen: View {
                 }
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
-            Button {
-                withAnimation(CheinMotion.pop) { agreed.toggle() }
-                if agreed { formNote = nil }
-                hub.pulse(.selection)
-            } label: {
-                HStack(alignment: .center, spacing: AccountMetrics.tight) {
-                    AccountCheckRing(on: agreed)
-                    Text(hub.text(C("我已阅读并理解注销后果", "I have read and understand the consequences of deleting my account")))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(LanePressStyle())
-            .accessibilityAddTraits(agreed ? .isSelected : [])
-            .padding(.horizontal, CheinSpace.side)
             if phase == "verify-unavailable" {
                 Text(hub.text(C("身份验证暂不可用，请重新核验注销条件。", "Identity check is unavailable, please re-check the deletion conditions.")))
                     .font(.chein(.subhead))
