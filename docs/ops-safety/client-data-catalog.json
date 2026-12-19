@@ -1014,6 +1014,24 @@
       "purpose": "Caches 'MetricKitPending': anonymous MetricKit crash/hang diagnostics and daily aggregate metrics (app version/build, OS, device model; no account, device id or location) waiting for upload; upload flag off by default (docs/questify-2026/METRICKIT.md)",
       "retention": "Newest 20 files; removed after a 2xx or a permanent 4xx upload response; system may purge Caches",
       "deletion": "Not tied to account; not cleared on logout (no account data). Deleting the app removes it"
+    },
+    {
+      "file": "App/CheinDataSafetyLive.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "UserDefaults 'questify.chein.blocked.names.<realm>.<viewer>': display names of members this viewer blocked on this device, so the blocked list can show names (no server list route exists); no credentials or tokens",
+      "retention": "Until the app is deleted (name kept after unblock; only shown for IDs still in the blocked store)",
+      "deletion": "Scoped per realm and viewer; not cleared on logout; deleting the app removes it"
+    },
+    {
+      "file": "App/PlayKitRealityModel.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Caches 'ar-models': staged USDZ/.reality station models (already downloaded from an approved host or imported by the creator) so RealityKit can load them from a file; complete file protection; no account data",
+      "retention": "Transient cache; system may purge Caches",
+      "deletion": "Not tied to account; deleting the app removes it"
     }
   ]
 }
