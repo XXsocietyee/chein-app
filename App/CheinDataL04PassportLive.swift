@@ -68,13 +68,26 @@ import L04Passport
             inProgress = status == .unfinished || status == .finishPending
         }
         let sorted: [RoamHistoryRecord] = records.sorted { $0.ts > $1.ts }
-        let runs: [L04LiveRun] = sorted.map { record in
+        var runs: [L04LiveRun] = sorted.map { record in
             var medals: [String] = []
             if let medal = record.medal, medal.isEmpty == false { medals.append(medal) }
             if let shopMedal = record.shopMedalName, shopMedal.isEmpty == false { medals.append(shopMedal) }
             return L04LiveRun(id: String(record.ts), zone: record.meaningfulZone, recordedAtMs: record.ts,
                               kilometers: record.distance, shops: record.shops, duration: record.durationText,
                               seconds: record.durSec, medals: medals, stamps: record.photos.count)
+        }
+        // Settled walks also live on the server (`roamPassportHistoryReader.page`), so a reinstall or another device
+        // still lists them; a server walk within a minute of a device record is the same walk.
+        if let page = try? await session.roamPassportHistoryReader.page(before: nil) {
+            let local: [Int64] = runs.map(\.recordedAtMs)
+            for fact in page.items where fact.timestamp > 0 && !local.contains(where: { abs($0 - fact.timestamp) < 60_000 }) {
+                let seconds: Int? = fact.durationSeconds.map { Int(clamping: $0) }
+                runs.append(L04LiveRun(id: String(fact.timestamp), zone: nil, recordedAtMs: fact.timestamp,
+                                       kilometers: fact.distanceKM, shops: fact.shops.map { Int(clamping: $0) },
+                                       duration: seconds.map { String(format: "%d:%02d", $0 / 60, $0 % 60) },
+                                       seconds: seconds, medals: [], stamps: 0))
+            }
+            runs.sort { $0.recordedAtMs > $1.recordedAtMs }
         }
         return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress))
     }
