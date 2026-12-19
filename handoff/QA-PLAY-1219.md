@@ -123,3 +123,95 @@ TopicSelfPlaySheet unchanged):
 | 31 ★ VoiceOver | Y | Y (session row combined) |
 
 Mini-program issues found: none.
+
+## Round 2 (dispatch ctx_826ac6ed9ddd): QA-065, QA-061, R1 B+C on L19, QA-064
+
+### QA-065: 首页 → 圣诞颂歌 showed 暂时无法查看圣诞路线 (`96e3c8f8e`)
+The app gated the hunt on reading the first route topic (`topicReader.topicDetail(id: 9920001)`). TEST answers HTTP 200
+with body `{"code":404,"msg":"主题活动不存在"}`, and `cms_topic` in `cy_e2e_r2` has no 9920000–9929999 rows, so
+the gate always failed. MP `subpackageJourney/pages/xmas/index.js` makes no request ("数据全在分包里,不发请求"): the city
+list is the bundled catalogue, and a route's topic is read only when it opens. Both gates now follow the MP:
+`PlayerChristmasRoutes` (App/QuestifyApp.swift, the home-menu path in the QA shot) shows `XmasHuntHomeView` directly, and
+`l05Xmas()` (App/CheinDataL05JourneyLive.swift) loads the catalogue without the topic read. On TEST, opening a route still
+lands on 主题活动不存在 until the 992xxxx xmas topics are seeded. That is test data, not an app bug.
+
+### QA-061: 票夹 → 开始游戏 → 链接已失效 → 返回 left 票夹 without a back
+QA ran `qa/parity-1219 @ a0569f154`, which is before QA-060 (`2ba77b7d4`). In that build, 返回 on the empty L19 stack
+called `CheinRoute.exitRoute()`, which exits the whole frame route instead of popping play-session. Since `2ba77b7d4`,
+back at a pushed L19 root goes through `leave` (`dismiss`), which pops only play-session, and 票夹 keeps its L13 back.
+The rework below keeps that path; the SwiftPM tests `backAtAPushedRootLeavesThroughThePushingLane` and
+`anInLaneStepIsAPushWithItsOwnSession` cover it. No separate commit was needed.
+
+### R1 B+C on L19 (coordinator msg_6744b0d701a8) (`832385e52`)
+- In-lane steps are navigation pushes. `L19Session.go` appends an `L19Frame` to `pushes`, and `L19GamesRoot` is a
+  `CheinLaneStack` over it.
+  - An L19 page gets its own session copied from the page that pushed it (`child(_:)`: theme, look, progress, settings).
+  - Another lane's page is pushed as that lane's own root (`CheinRoutedPage`), with its back popping that one step.
+  - The system back pops one step; the custom stage edge swipe and `model.stack` are gone.
+- On every pushed page `cheinSystemBack` = `isPresented`. `CheinBackButton` (inside `L19TopBar`, `L19Mask`, the HUDs
+  and the pages) draws nothing there, and `L19SwipeBack` stands down for the system swipe.
+- Running game and story:
+  - `L19RunClose` puts the system Close (`Button(role: .close)` on iOS 26, a 关闭 / Close text button before that) at
+    `ToolbarItem(placement: .cancellationAction)`.
+  - Close asks with a system `.alert` (sheet kit A): 离开这一局？/ Leave this run?, 离开 / Leave (destructive),
+    取消 / Cancel.
+  - While the run is on, `.navigationBarBackButtonHidden(running)` turns off the back and its interactive swipe.
+  - Applied to `L19GameShell` (Monopoly / 城市迷雾 / 城市定向 / local play-session; only while the game file is
+    loaded) and the story screens: `L19HUD` with confirm, and the play-session leg header. Their hand-drawn
+    leaveStory backs are removed.
+  - The server live run (`L19LivePlay`) keeps the plain system back because its progress is saved on the server.
+- `check_native_rules.py CheinUI/Sources/L19Games`:
+
+  | rule | before | after |
+  |---|---|---|
+  | custom_back_button | 1 | 0 |
+  | back_button_hidden | 0 | 0 |
+  | hidden_nav_bar | 0 | 0 |
+  | fixed_font_size | 15 | 14 |
+  | everything else | unchanged | unchanged |
+
+  Whole tree: custom_back_button went from 16 to 15 against the baseline, with no new regressions (geometry_reader,
+  tap_gesture_not_button and hardcoded_color are over the baseline on the base branch).
+  `check_no_nested_navigation_stack.py` is ok, and `check_test_shards.py` reports 0 errors.
+
+§4 checklist (L19 pushed pages):
+
+| # | Result |
+|---|---|
+| 1 ★ system back | Y: every pushed step, no chevron |
+| 2 ★ Close | Y: `.cancellationAction` on running game/story |
+| 3 ★ one sheet at a time | Y |
+| 5 alert for a critical confirm | Y: leave-run `.alert` |
+| 7 ★ custom header | pre-existing L19 top bar (title only now) |
+| 8 ★ / 10 ★ glass, colours | Y |
+| 12 ★ fonts | Y: one fixed size removed |
+| 17 ★ tappables are Buttons | Y |
+| 23 back returns to entry | Y: one step per back |
+| 24 ★ copy | Y |
+| 26 zh + en | Y |
+| 31 ★ VoiceOver | Y: system Close label |
+
+### QA-064: no entry to City Monopoly / 城市迷雾 / 城市定向 (not changed, needs a product call)
+- In the MP, `pages/play/circle/index` with no `topicId` shows 探索链接不完整 · 返回首页, exactly what the app shows. It is
+  a retired compatibility shell for old share cards ("站内已无入口").
+- The MP home banner 揭开城市迷雾 opens 漫游 (`/pages/roam/index`), the same as the app's 开始探索.
+- The MP 玩法 / 全部主题 shelf is on the 发布 (creator) tab (`pages/templatedetail/shelf`, `/api/template/list`). It lists
+  game templates, not a player games hub. There is no player entry to Monopoly / Mist / orienteering anywhere in the MP.
+- The coordinator answered (msg_336d6ac4a3d9). City Monopoly is on hold while the owner decides whether v1 gets an app-only
+  entry; no theme-picker row was added.
+- Verified by code and TEST reads (no simulator):
+  - 城市迷雾 = 首页 开始探索 → `session.open("roam")` (the 漫游 fog). QA r4-206 already shows the fog map.
+  - 城市定向 = 票夹 → 开始游戏. TEST topic 992001 is `product_type` 1 (城市定向), has 6 `cms_topic_node` rows, and player
+    9004 holds registration 992240 for it. The ticket's `topicId` reaches play-session (`L19RootParams`, QA-060), which
+    reads `api/play/nodes`.
+  - Both parts close as matches-MP.
+- QA-053 / QA-055 / QA-056 were already fixed on `origin/qa/p0-1219` (`2bf2c3594`), so they were not redone. A dry-run merge
+  of that branch with this one (`git merge-tree`) has no conflicts, including `CheinLaneStack`, which L19 now uses.
+
+CI at `832385e52` (includes `96e3c8f8e`; that commit's own compile run was cancelled when this one superseded it):
+- compile [50524823025](https://github.com/XXsocietyee/chein-app/actions/runs/50524823025): success.
+- hosted tests, suites=cheinui [50524826692](https://github.com/XXsocietyee/chein-app/actions/runs/50524826692): success.
+
+Contract checks: the modules that read the touched files fail the same tests before and after the change (all pre-existing).
+
+Mini-program issues found: none. The xmas topics 9920001… referenced by the MP and app catalogue are missing on TEST.
