@@ -599,7 +599,7 @@ struct L13CouponDetailView: View {
                 .padding(.vertical, rotateCard ? L13PresentMetrics.landMargin : 0)
                 .animation(CheinMotion.push, value: land)
                 .animation(CheinMotion.push, value: bright)
-                L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
+                L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet, showsWallet: session.data == nil)
                     .frame(maxWidth: typeSize > .large ? .infinity : (lang == .en ? 254 : 160))
                     .padding(.top, 4)
                 L13Text(copy: L13Copy.showStaff, style: .caption, color: CheinColor.textSecondary, alignment: .center)

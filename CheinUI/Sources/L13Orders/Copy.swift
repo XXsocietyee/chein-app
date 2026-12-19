@@ -238,6 +238,7 @@ enum L13Copy {
     static let refundSupport = CheinCopy(zh: "退款与客服", en: "Refunds and support")
     static let pastDeadline = CheinCopy(zh: "已过退款截止时间（开场前 24 小时），不可自助退款。", en: "Past the refund deadline (24 hours before start); self-service refunds aren't available.")
     static let freeSupport = CheinCopy(zh: "本单未收取费用。如需咨询报名安排，请联系客服。", en: "No fee was charged for this order. For sign-up arrangements, contact support.")
+    static let refundPolicyLive = CheinCopy(zh: "退款以活动的退改规则为准，提交后由平台审核，现金原路退回、积分返还账户。", en: "Refunds follow the event's refund rules. The platform reviews each request; cash goes back the way you paid and points return to your account.")
     static let refundPolicy = CheinCopy(zh: "开场前 24 小时（12月11日 19:30）前可申请全额退款，现金原路退回、积分返还账户。", en: "Request a full refund until 24 hours before start (Dec 11, 19:30). Cash goes back to the original payment method and points return to your account.")
     static let viewRecord = CheinCopy(zh: "查看记录", en: "View record")
     static let signUpAgain = CheinCopy(zh: "再次报名", en: "Sign up again")

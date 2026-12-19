@@ -248,6 +248,8 @@ struct L13PresentTools: View {
     let onLand: () -> Void
     let onWallet: () -> Void
     var intrinsicTools = false
+    /// The wallet pass is a sample face with a pretend add; live hides it.
+    var showsWallet = true
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -258,16 +260,18 @@ struct L13PresentTools: View {
         layout {
             tool(L13Copy.brighten, "sun.max", bright, onBright)
             tool(L13Copy.landscape, "rotate.right", land, onLand)
-            tool(
-                L13Copy.wallet,
-                "wallet.pass",
-                false,
-                onWallet,
-                hint: CheinCopy(
-                    zh: "翻看入场后的票面。外滩夜行入场票，12月12日 19:30，老码头，标准票，座位 A2。已入场，19:31，入口 A",
-                    en: "Flip to the ticket after entry. Bund Night Walk ticket, Dec 12, 19:30, Old Dock, standard ticket, seat A2. Checked in, 19:31, entrance A"
+            if showsWallet {
+                tool(
+                    L13Copy.wallet,
+                    "wallet.pass",
+                    false,
+                    onWallet,
+                    hint: CheinCopy(
+                        zh: "翻看入场后的票面。外滩夜行入场票，12月12日 19:30，老码头，标准票，座位 A2。已入场，19:31，入口 A",
+                        en: "Flip to the ticket after entry. Bund Night Walk ticket, Dec 12, 19:30, Old Dock, standard ticket, seat A2. Checked in, 19:31, entrance A"
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -924,19 +928,22 @@ struct L13TicketWalletView: View {
             ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
             : AnyLayout(L13Flow(spacing: CheinRadius.xs))
         return layout {
-            deckPill(
-                L13Copy.companionSeats,
-                symbol: "person.2",
-                badge: "1",
-                chevron: false,
-                access: CheinCopy(zh: "同行座位，1 个待领取", en: "Companion seats, 1 to claim")
-            ) {
-                covers.append(L13Cover(body: .seats))
-                session.pulse(.selection)
-            }
-            deckPill(L13Copy.inviteCompanion, symbol: "person.2", badge: nil, chevron: false, access: nil) {
-                covers.append(L13Cover(body: .invite))
-                session.pulse(.selection)
+            // Companion seats and invites are sample covers (named friends, a pending claim); no live read.
+            if session.data == nil {
+                deckPill(
+                    L13Copy.companionSeats,
+                    symbol: "person.2",
+                    badge: "1",
+                    chevron: false,
+                    access: CheinCopy(zh: "同行座位，1 个待领取", en: "Companion seats, 1 to claim")
+                ) {
+                    covers.append(L13Cover(body: .seats))
+                    session.pulse(.selection)
+                }
+                deckPill(L13Copy.inviteCompanion, symbol: "person.2", badge: nil, chevron: false, access: nil) {
+                    covers.append(L13Cover(body: .invite))
+                    session.pulse(.selection)
+                }
             }
             deckPill(
                 CheinCopy(zh: "按主题查看 ›", en: "Browse by theme ›"),
@@ -1581,7 +1588,7 @@ struct L13TicketDetailView: View {
                     .scaleEffect(rotateCard ? 0.8 : 1)
                     .padding(.vertical, rotateCard ? L13PresentMetrics.landMargin : 0)
                     .animation(CheinMotion.push, value: land)
-                L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet, intrinsicTools: !typeSize.isAccessibilitySize)
+                L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet, intrinsicTools: !typeSize.isAccessibilitySize, showsWallet: session.data == nil)
                     .frame(maxWidth: .infinity)
                     .overlay {
                         if let brightnessHint {
@@ -1862,10 +1869,13 @@ struct L13TicketDetailView: View {
                 L13ResultRing(symbol: "checkmark", tint: CheinColor.success, fill: CheinColor.success.opacity(0.18))
                 L13Text(copy: L13Copy.redeemed, style: .title2, weight: .bold, alignment: .center)
                 L13Text(
-                    copy: CheinCopy(
-                        zh: "\(L13Copy.redeemedEntry.zh)\n\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)",
-                        en: "\(L13Copy.redeemedEntry.en)\n\(ticket.title.en) · \(order.ticket.en) × \(order.qty)"
-                    ),
+                    // Live: the ticket read has no entry time or gate.
+                    copy: session.data != nil
+                        ? CheinCopy(zh: "\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)", en: "\(ticket.title.en) · \(order.ticket.en) × \(order.qty)")
+                        : CheinCopy(
+                            zh: "\(L13Copy.redeemedEntry.zh)\n\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)",
+                            en: "\(L13Copy.redeemedEntry.en)\n\(ticket.title.en) · \(order.ticket.en) × \(order.qty)"
+                        ),
                     style: .subhead,
                     color: CheinColor.textSecondary,
                     alignment: .center
