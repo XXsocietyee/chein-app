@@ -5,8 +5,8 @@ Verifies:
 2. All Wave-3 handoff docs (`docs/handoff/ios-I00-I11-20261019.md`, `ios-I01-20261019.md` .. `ios-I10-20261019.md`,
    `ios-BK-20261019.md`) and `docs/plan-progress/{F,G,H}-20261019.md` exist and are non-empty.
 3. Batch 4 & Batch 5 `Core/*.swift` and `App/*SectionView.swift` / `App/ReleasePreflightDiagnosticsView.swift`
-   files exist and contain their expected public types and fail-closed defaults (`47.103.124.64` forbidden host
-   check, `Text(verbatim:)` usage in Batch 5 views).
+   files exist and contain their expected public types and fail-closed defaults (production DB host
+   digest check via `ForbiddenProductionHost`, `Text(verbatim:)` usage in Batch 5 views).
 """
 import re
 import unittest
@@ -83,7 +83,7 @@ class WaveUnifiedParityInventoryContractTests(unittest.TestCase):
 
         preflight_text = read_repo_text("Core/ReleasePreflightAndUIReadinessContract.swift")
         self.assertIn("public enum ReleasePreflightAndUIReadinessContract", preflight_text)
-        self.assertIn('public static let forbiddenLegacyMiniProgramHost = "47.103.124.64"', preflight_text)
+        self.assertIn('public static let forbiddenLegacyMiniProgramHostSHA256 = ForbiddenProductionHost.productionDatabaseHostSHA256', preflight_text)
         self.assertIn("public var isFailClosedDefault: Bool", preflight_text)
 
     def test_batch4_core_bridges_and_presentations_exist_with_expected_types(self):
@@ -121,7 +121,7 @@ class WaveUnifiedParityInventoryContractTests(unittest.TestCase):
             ],
             "App/ReleasePreflightDiagnosticsView.swift": [
                 "public struct ReleasePreflightDiagnosticsView: View",
-                "47.103.124.64",
+                "ForbiddenProductionHost.redactedLabel",
             ],
         }
         for rel, symbols in expected_views.items():
