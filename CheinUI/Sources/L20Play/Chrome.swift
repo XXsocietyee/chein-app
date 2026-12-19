@@ -1489,7 +1489,7 @@ struct L20Router: View {
     }
 
     @ViewBuilder private var page: some View {
-        if L20Play.localPractice.contains(session.pageID), !CheinData.samplesAllowed {
+        if L20Play.showsUnavailable(session.pageID) {
             CheinUnavailable(actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {

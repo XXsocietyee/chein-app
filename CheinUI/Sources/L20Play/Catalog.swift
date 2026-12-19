@@ -51,8 +51,17 @@ public enum L20Play {
         return CheinRoute.view(entry)
     }
 
-    /// Practice kits and sensor mini-games score on the phone with sample results: previews only.
-    static let localPractice: Set<String> = ["play-kit", "play-sensor"]
+    /// Pages that only script their result on the phone (practice kits, sensor games, the arrival and photo-proof
+    /// walkthroughs): previews only. A real arrival goes through the L19 live run (server `/api/play/arrive`,
+    /// the scan-entry scanner and `/api/play/checkin`).
+    static let previewOnly: Set<String> = ["play-kit", "play-sensor", "play-arrive", "play-proof"]
+
+    /// play-scan without the live scanner and checkin can only pretend to read a code.
+    @MainActor
+    static func showsUnavailable(_ pageID: String) -> Bool {
+        guard !CheinData.samplesAllowed else { return false }
+        return previewOnly.contains(pageID) || (pageID == "play-scan" && CheinData.resolve(L20PlayData.self) == nil)
+    }
 
     static func sensorState(_ state: String, hosted: Bool, completed: Bool) -> String {
         hosted && state == "done" && !completed ? "list" : state

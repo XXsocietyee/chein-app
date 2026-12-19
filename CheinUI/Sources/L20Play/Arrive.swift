@@ -403,7 +403,7 @@ struct PlayScanPage: View {
             VStack(spacing: 10) {
                 if data != nil, !code.isEmpty {
                     PButton("确认到达", en: "Confirm arrival", enabled: !shuttering) { send(code) }
-                } else if code.count >= 6 {
+                } else if code.count >= 6, CheinData.samplesAllowed {
                     FidBBusyButton("确认到达") { session.setState("success") }
                 } else {
                     GateButton(title: "确认到达", ready: false, missing: "先输入 6 位现场编号") {}
@@ -517,7 +517,8 @@ struct PlayScanPage: View {
 
     private func recognize() {
         guard !shuttering, session.state != "success", session.state != "invalid" else { return }
-        if data != nil {
+        // Only previews simulate a read; otherwise the real scanner (or its camera-unavailable fallback) opens.
+        if data != nil || !CheinData.samplesAllowed {
             scanning = true
             return
         }
