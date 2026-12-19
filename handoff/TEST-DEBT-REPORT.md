@@ -45,9 +45,9 @@ always the ratchet script on the same runner.
   (timing: `Task.sleep(350 ms)` then exact read count under `--parallel`) and
   `NativeVerificationTests.testLegacyStationChoiceUsesDedicatedRegistrationMerchantID`. Neither was in the B04 triage
   (both passed in 50402469401), and neither file is touched by this lane.
-- After merge, `9c67fabb8`: CORE_RESULT_PLACEHOLDER
+- After merge, `9c67fabb8`: [50444177973](https://github.com/XXsocietyee/chein-app/actions/runs/50444177973) — core job **success**, 0 failing tests. The two timing/verification failures of the earlier run did not recur; the 9 triage failures stay fixed (the same 9 still fail on branches without this lane, e.g. data/passport-recaps run 50444165645).
 
-**Compile**: `cheinui-compile.yml` on `9c67fabb8`: COMPILE_RESULT_PLACEHOLDER
+**Compile**: `cheinui-compile.yml` on `9c67fabb8`: **success**, [50444175944](https://github.com/XXsocietyee/chein-app/actions/runs/50444175944).
 
 ## Not done / for the owner
 
