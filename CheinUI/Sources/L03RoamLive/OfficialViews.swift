@@ -265,11 +265,10 @@ struct OfficialRoutePage: View {
         .overlay {
             L03SheetStack(items: routeStack, tall: { _ in false }, onPop: popTop) { item in
                 sheetBody(item)
-            }
-        }
-        .overlay {
-            if let menu {
-                L03PopMenuBox(menu: menu) { self.menu = nil }
+            } above: {
+                if let menu {
+                    L03PopMenuBox(menu: menu) { self.menu = nil }
+                }
             }
         }
         .l03EdgeBack(enabled: !isRoot)
@@ -526,7 +525,6 @@ struct OfficialRoutePage: View {
         let title = (lang == .en ? "Stop \(index + 1) · " : "第\(index + 1)站 · ") + stop.name.text(lang)
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: title) { popTop() }
-                .l03HeaderDrag()
             L03Map(
                 pins: isLive ? [] : [L03Data.poi("p2")],
                 pinLabels: true,

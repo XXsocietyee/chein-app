@@ -127,11 +127,10 @@ struct RoamMapPage: View {
         .overlay {
             L03SheetStack(items: stack, tall: { if case .list = $0 { return true }; return false }, onPop: popTop) { item in
                 sheetBody(item)
-            }
-        }
-        .overlay {
-            if let confirm {
-                L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+            } above: {
+                if let confirm {
+                    L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+                }
             }
         }
         .l03EdgeBack(enabled: !isRoot)
@@ -546,7 +545,6 @@ struct RoamMapPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L03SheetHeader(title: L03Text.mapContent.text(lang)) { popTop() }
-                        .l03HeaderDrag()
                     if isLive {
                         livePlaceList
                     } else {
@@ -641,7 +639,6 @@ struct RoamMapPage: View {
         let meters = L03Data.meters(progress: 0, along: poi.along)
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: poi.name.text(lang)) { popTop() }
-                .l03HeaderDrag()
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 Text(poi.kind.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
@@ -679,7 +676,6 @@ struct RoamMapPage: View {
     private var layersSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: L03Text.layers.text(lang)) { popTop() }
-                .l03HeaderDrag()
             layer(L03Text.fog.text(lang), on: fog) { fog.toggle(); toast(L03Text.fog.text(lang), fog) }
             layer(L03Text.pins.text(lang), on: pinsOn) { pinsOn.toggle(); toast(L03Text.pins.text(lang), pinsOn) }
             layer(L03Text.names.text(lang), on: labels) { labels.toggle(); toast(L03Text.names.text(lang), labels) }
