@@ -20,6 +20,11 @@ QUESTIFY_ICP_FILING =
 // https origin that 复制链接 builds share links from (messages, passes, games), read as Info.plist `QuestifyShareBaseURL`.
 // Write it as https:/$()/host/path. Empty hides every copy-link action.
 QUESTIFY_SHARE_BASE_URL =
+// Short share links (/e /t /r /s /j, CheinShareLinkBuilder), one https origin per store region, read as Info.plist
+// `QuestifyShareBaseURLCN` / `QuestifyShareBaseURLUS`. Write each as https:/$()/host. Empty hides that region's links;
+// the server flags (`shareLinks` and the per-kind flag) must also be on. docs/release/AASA.md lists the paths.
+QUESTIFY_SHARE_BASE_URL_CN =
+QUESTIFY_SHARE_BASE_URL_US =
 // fix-1128b #22: extra https origins (comma separated) that uploadOSS results and play kit artwork are served from,
 // e.g. the OSS bucket or CDN host. The API origin is always included. Empty keeps only the API origin. Write each URL
 // as https:/$()/host so the xcconfig does not read it as a comment. Read as Info.plist `CYStampImageOrigins`.

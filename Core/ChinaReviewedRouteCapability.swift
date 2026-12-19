@@ -111,6 +111,7 @@ public enum ChinaReviewedRouteCapability {
         if ownerDecisionGuardGrant.contains(key) { return true }
         if feReferenceSettlementReadGrant.contains(key) { return true }
         if popupCloseOwnerGrant.contains(key) { return true }
+        if appleLoginNonceGrant.contains(key) { return true }
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
         if memberGiftClaimOwnerGrant.contains(key) { return true }
@@ -165,7 +166,7 @@ public enum ChinaReviewedRouteCapability {
             playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
-            PublishingTabRoutes.productionOwnerGrant
+            PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant
         ]
         for grant in grants { all.formUnion(grant) }
         all.formUnion(moneyAreaOwnerGrant.keys)
@@ -227,6 +228,10 @@ public enum ChinaReviewedRouteCapability {
     public static let journeyReferralOwnerGrant: Set<String> = [
         "/api/marketing/referral/token"
     ]
+
+    /// Owner 2026-12-19 (backend AUTH-PROPOSAL A, chengyin feature/apple-auth-nonce-revoke): the anonymous
+    /// Sign in with Apple nonce read. Not a money route. Before that backend ships it 404s and sign-in proceeds without a nonce.
+    public static let appleLoginNonceGrant: Set<String> = ["/api/login/apple/nonce"]
 
     /// Popup-closure owner grant: reviewed non-money routes surfaced by the popup parity closure pass
     /// (`beta/graduate`, `transfer-to-club`, owned clubs lookup, and official attendance read/commands).
@@ -630,7 +635,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/events/save",
         "/api/club/group-code",
         "/api/club/group-code/save",
-        "/api/club/join-requests/apply",
+        "/api/club/join", // routes-remap-1219: apply-to-join (was /api/club/join-requests/apply)
         "/api/club/lead",
         "/api/club/notices",
         "/api/club/notices/send",
@@ -1105,10 +1110,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/club-compensation/hours/report": .liveInProduction,
         "/api/club-compensation/quality/evidence": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/access/me": .liveInProduction,
-        "/api/club/activity/cancel": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/activity/detail": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/activity/join": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/admission/receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/activity/cancel": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/waitlist/cancel; literal stays in catalogs/grants only
+        "/api/club/activity/detail": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/occurrence/status; literal stays in catalogs/grants only
+        "/api/club/activity/join": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/waitlist/join; literal stays in catalogs/grants only
+        "/api/club/admission/receipt": .newBackendOnly, // routes-remap-1219: served on chengyin master 9e7fa9e7 (ApiClubController); not on production 014fc0d8 until the next deploy
         "/api/club/badge/create": .liveInProduction,
         "/api/club/badge/grant": .liveInProduction,
         "/api/club/badge/list": .liveInProduction,
@@ -1148,10 +1153,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/event-ops/waitlist/join": .liveInProduction,
         "/api/club/event-ops/waitlist/status": .liveInProduction,
         "/api/club/event-ops/waitlist/{}": .liveInProduction, // prefix/action segment: children served on TEST r2 5c2017eef
-        "/api/club/events": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/events/Checkin": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/events": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/series/list; literal stays in catalogs/grants only
+        "/api/club/events/Checkin": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/attendance/correct; literal stays in catalogs/grants only
         "/api/club/events/proxy-enroll": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/events/save": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/events/save": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-ops/series/create; literal stays in catalogs/grants only
         "/api/club/governance/ban": .liveInProduction,
         "/api/club/governance/cases/appeal": .liveInProduction,
         "/api/club/governance/cases/mine": .liveInProduction,
@@ -1166,7 +1171,6 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/join-request/approve": .liveInProduction,
         "/api/club/join-request/reject": .liveInProduction,
         "/api/club/join-requests": .liveInProduction,
-        "/api/club/join-requests/apply": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/lead/": .liveInProduction,
         "/api/club/lead/edit-ops": .liveInProduction,
         "/api/club/lead/team-progress": .liveInProduction,
@@ -1175,8 +1179,8 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/members": .liveInProduction,
         "/api/club/merchants": .liveInProduction,
         "/api/club/my": .liveInProduction,
-        "/api/club/notices": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
-        "/api/club/notices/send": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/notices": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-notification/audience-counts; literal stays in catalogs/grants only
+        "/api/club/notices/send": .missing, // routes-remap-1219: ClubGapPaths now calls /api/club/event-notification/send; literal stays in catalogs/grants only
         "/api/club/open-settings/member-post": .liveInProduction,
         "/api/club/open-settings/merchant-coop": .liveInProduction,
         "/api/club/open-settings/public-visible": .liveInProduction,
@@ -1197,10 +1201,10 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/recruit/overview": .liveInProduction,
         "/api/club/remove-member": .liveInProduction,
         "/api/club/roles/assign": .liveInProduction,
-        "/api/club/roles/assign-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/roles/assign-receipt": .newBackendOnly, // routes-remap-1219: served on chengyin master 9e7fa9e7 (ApiClubRoleController); not on production 014fc0d8 until the next deploy
         "/api/club/roles/list": .liveInProduction,
         "/api/club/roles/revoke": .liveInProduction,
-        "/api/club/roles/revoke-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/roles/revoke-receipt": .newBackendOnly, // routes-remap-1219: served on chengyin master 9e7fa9e7 (ApiClubRoleController); not on production 014fc0d8 until the next deploy
         "/api/club/set-member-role": .liveInProduction,
         "/api/club/settings/notify-level": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/club/settlement/summary": .liveInProduction,

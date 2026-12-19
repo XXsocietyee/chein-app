@@ -1,80 +1,47 @@
 # MetricKit crash, hang and journey reporting (L09)
 
-Status 2026-12-18: **client SOURCE_EXISTS, upload OFF, backend route MISSING.**
+Status 2026-12-19: **client wired to `POST /api/app/diagnostics` (chengyin #423, draft), gated by the server flag
+`appDiagnostics`.** Backend contract: chengyin `docs/api/diagnostics.md` on `feature/platform-diagnostics`.
 
-No third-party SDK. The app subscribes to Apple MetricKit and queues payloads on the device. Upload is
-behind the Info.plist boolean `QuestifyMetricKitUpload`. The key is absent, so upload is off in every
-build. Turn it on only after the backend below is deployed to TEST, and only in a TEST build first.
+No third-party SDK. The app subscribes to Apple MetricKit and buffers diagnostic payloads on the device. The old
+Info.plist switch `QuestifyMetricKitUpload` and the anonymous `api/app/diagnostics/metrickit` route are gone.
 
 ## Client
 
 | Piece | File |
 |---|---|
-| Subscriber, on-disk queue, upload | `App/MetricKitReporter.swift` (started in `QuestifyApp.init`) |
-| Flag, filtering, envelope, request, retry rule | `Core/MetricKitDiagnosticsUpload.swift` |
+| Subscriber, on-disk buffer, upload passes | `App/MetricKitReporter.swift` (started in `QuestifyApp.init`) |
+| Flags, app facts, upload trigger (foreground and member change), analytics attribution | `App/PlatformTelemetryWiring.swift` |
+| Normalization, batching, request, reply rule, buffer bounds | `Core/MetricKitDiagnosticsUpload.swift` |
+| Analytics batch attribution body | `Core/AnalyticsEventClient.swift`, `Core/PlayerParityBRoutes.swift` |
 | Journey signposts | `Core/JourneySignposts.swift` |
 | Tests | `Tests/CoreTests/MetricKitDiagnosticsUploadTests.swift`, `Tests/CoreTests/JourneySignpostsTests.swift` |
 
 Behaviour:
 
-- `MXDiagnosticPayload`: only `crashDiagnostics` and `hangDiagnostics` (plus the two timestamps) are kept.
-  A payload with neither is not queued. CPU, disk-write and launch exceptions stay on the device.
-- `MXMetricPayload` (about once a day): only `metaData`, `applicationLaunchMetrics`,
-  `applicationResponsivenessMetrics`, `signpostMetrics` and the timestamps are kept. Location, network,
-  cellular, disk and memory metrics are dropped.
-- Queue: `Caches/MetricKitPending/*.json`, newest 20 kept. Sent oldest first, one at a time, at launch
-  and after each new payload.
-- Retry: 2xx removes the file. 4xx other than 408/429 drops it (it will never succeed). Anything else,
-  including no response, keeps it for the next launch.
-- The endpoint must be `https`. `QuestifyAPIBaseURL` supplies the host and gateway prefix.
+- `MXDiagnosticPayload.jsonRepresentation()` becomes one `payloads[]` **object** (never base64). Only the keys the
+  server keeps leave the device: `timeStampBegin`, `timeStampEnd`, `crashDiagnostics`, `hangDiagnostics`,
+  `cpuExceptionDiagnostics`, `diskWriteExceptionDiagnostics`, `appLaunchDiagnostics`. A payload the server would refuse
+  (no non-empty diagnostic array, a non-object element, a non-array diagnostic key, over 256 KB) is not buffered.
+- `MXMetricPayload` (daily aggregates) is no longer uploaded: the contract has no place for it. Signposts still reach
+  Instruments and Xcode Organizer.
+- Buffer: `Caches/MetricKitPending/*.json`, one normalized payload per file, newest **20 payloads and at most 2 MB**.
+- Upload pass: on foreground and whenever the signed-in member changes, only when all hold:
+  a member token, `ChinaReviewedRouteCapability.offersFeature("/api/app/diagnostics")` (China production refuses it
+  until the route is catalogued live), and `POST /api/config/features` → `data.appDiagnostics == true` (cached 10 min
+  per account and host). Oldest first, batches of at most 5 payloads and 512 KB.
+- Batch fields: `platform: "ios"`, `appVersion` (`CFBundleShortVersionString+CFBundleVersion`), `osVersion`
+  (`iOS x.y.z`), `deviceModel` (hardware id such as `iPhone16,1`, never the device name), `region` (market `CN`/`US`),
+  `testBuild` (debug or TestFlight sandbox receipt). A value that fails the server pattern is left out.
+- Replies (body `code`, HTTP 200): 200 removes the batch, duplicates included. 503 (flag off), 500 login required,
+  500 rate limit, 401/404/5xx and network errors keep everything for the next pass. 413 or 400 on a batch retries its
+  payloads one at a time; a single payload refused with 413 or 400 is dropped.
 
-To enable in a TEST build, add to `Config/Info.plist`:
+## Analytics batch attribution (chengyin #416)
 
-```xml
-<key>QuestifyMetricKitUpload</key><true/>
-```
-
-## Endpoint contract (backend work, not built)
-
-`POST {QuestifyAPIBaseURL}api/app/diagnostics/metrickit`
-(e.g. `https://www.chengyinhub.com/prod-api/api/app/diagnostics/metrickit`)
-
-- Anonymous. No `Authorization` header: crashes happen before sign-in and after sign-out. The path has to
-  be added to the gateway's no-auth allowlist (same list that today lacks `api/device/push-token`).
-- `Content-Type: application/json`, body ≤ 1 MB (answer 413 above that; the client drops it).
-- Rate-limit per IP (suggest 60/hour); answer 429 when exceeded (the client keeps it).
-- Answer `204` on accept. The body is ignored.
-
-Request body:
-
-```json
-{
-  "schema": 1,
-  "kind": "diagnostic",
-  "app": { "version": "1.0.0", "build": "24", "market": "CN", "os": "Version 26.2 (Build 23C55)", "model": "iPhone17,1" },
-  "payload": {
-    "timeStampBegin": "2026-12-18 00:00:00",
-    "timeStampEnd": "2026-12-19 00:00:00",
-    "crashDiagnostics": [ { "callStackTree": {}, "diagnosticMetaData": {} } ],
-    "hangDiagnostics": [ { "callStackTree": {}, "diagnosticMetaData": { "hangDuration": "3 sec" } } ]
-  }
-}
-```
-
-`kind` is `diagnostic` or `metric`. `payload` is Apple's `jsonRepresentation()` filtered as above; store it
-verbatim (JSON column) with `kind`, the `app` fields and the receive time. Suggested table:
-`cy_app_diagnostic(id, kind, app_version, app_build, market, os, model, payload_json, received_at)` as a new
-`sql/migration_*.sql`. Symbolication is offline (dSYMs from the archive), not in the request path.
-
-What the backend should compute from it:
-
-- Crash-free denominator: MetricKit gives crash counts but not sessions. Pair `metric` payload days
-  (one per active device-day) with `diagnostic` crash counts for a crash-free device-day rate, until a
-  session count exists.
-- Hang rate: `applicationResponsivenessMetrics.histogrammedApplicationHangTime`.
-- Journey p50/p95: `signpostMetrics[]` where `signpostCategory == "journey"`; histogram
-  `signpostIntervalData.histogrammedSignpostDurations` for names `launch.coldStart`, `play.enter`,
-  `play.submitAction`.
+When `data.platformMetrics == true`, `POST /api/analytics/events/batch` also carries `platform`, `appVersion`, `region`
+and `testBuild` at batch level (platform-metrics.md §1). Flag off or unreadable: the body is the old `{events}`.
+`entryChannel` and per-event `revisionNo` are not sent; the app has no source for them yet.
 
 ## Signposts
 
@@ -94,7 +61,7 @@ or a device Instruments trace is recorded.
 ## Also
 
 - Xcode Organizer → Crashes shows TestFlight crashes for build 23 today, with no code change.
-- When upload is turned on, App Store privacy answers must add "Crash Data" and "Performance Data"
+- When `appDiagnostics` is turned on, App Store privacy answers must add "Crash Data" and "Performance Data"
   (not linked to identity, not used for tracking). `docs/release/app-privacy-answers.md` is owned by the
   release lane; update it in the same change that flips the flag.
 - A US-only Sentry or CN Bugly integration is a separate owner decision (new dependency); not done.

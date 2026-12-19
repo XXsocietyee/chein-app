@@ -18,7 +18,9 @@ def entry(key, en, zh):
 
 
 if __name__ == '__main__':
-    pairs = json.loads((ROOT / 'tools/scan_ar_creator_localizations.json').read_text(encoding='utf-8'))
+    import sys
+    source = sys.argv[1] if len(sys.argv) > 1 else 'tools/scan_ar_creator_localizations.json'
+    pairs = json.loads((ROOT / source).read_text(encoding='utf-8'))
     path = ROOT / 'Resources/Localizable.xcstrings'
     raw = path.read_text(encoding='utf-8')
     existing = json.loads(raw)['strings']

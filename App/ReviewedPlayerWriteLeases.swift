@@ -1855,22 +1855,15 @@ extension AppCompositionRoot {
 
 enum ClubGapProductionLease {
     /// Same paths as `clubAndMerchantCoopOwnerGrant`. Settlement export is not a player write.
+    /// routes-remap-1219: the remapped board rows (club join, event-ops, event-notification) were dropped here and not
+    /// replaced, so this lease admits no new player write; those routes keep their own production gates.
     private static let paths: Set<String> = [
         "api/club-compensation/quality/evidence",
-        "api/club/activity/cancel",
-        "api/club/activity/detail",
-        "api/club/activity/join",
         "api/club/channels",
-        "api/club/events",
-        "api/club/events/Checkin",
         "api/club/events/proxy-enroll",
-        "api/club/events/save",
         "api/club/group-code",
         "api/club/group-code/save",
-        "api/club/join-requests/apply",
         "api/club/lead",
-        "api/club/notices",
-        "api/club/notices/send",
         "api/club/post",
         "api/club/post/operation",
         "api/club/post/operation/comment",

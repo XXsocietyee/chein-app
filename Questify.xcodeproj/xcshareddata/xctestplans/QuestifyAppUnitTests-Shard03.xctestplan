@@ -60,6 +60,7 @@
         "CYThemeLookChapterPaletteTests",
         "CYThemeLookPaletteTests",
         "ChanceKitPaletteTests",
+        "CheinServerBlocklistContractTests",
         "CityOrientationPlaceFactsTests",
         "CityPlayerReadCompositionTests",
         "CloseW5dMerchantOperationsHomeStateTests",

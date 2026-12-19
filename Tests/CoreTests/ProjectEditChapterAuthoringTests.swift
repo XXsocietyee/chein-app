@@ -24,7 +24,11 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
         let chapter = snapshot.draft.chapters[0]
         XCTAssertEqual(chapter.preserved["futureFlag"], .string("keep"))
         XCTAssertEqual(chapter.preserved["rewardText"], .string("通关印章"))
-        let again = try XCTUnwrap(try ProjectEditContract.payload(snapshot.draft, topicID: 71, scope: .full)["chapters"]?.array?.first?.object)
+        // The edit-detail above has no cover, dates or ticket window, so a full payload is refused; send the decoded
+        // chapter fields through a complete draft instead.
+        var complete = ProjectEditSyntheticFixtures.draft()
+        complete.chapters[0].preserved.merge(chapter.preserved) { _, decoded in decoded }
+        let again = try XCTUnwrap(try ProjectEditContract.payload(complete, topicID: 71, scope: .full)["chapters"]?.array?.first?.object)
         XCTAssertEqual(again["futureFlag"], .string("keep"))
         XCTAssertEqual(again["rewardText"], .string("通关印章"))
     }
@@ -71,7 +75,7 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
     func testRationPreservesOtherSurvivalFieldsAndBackpackOmitsDefaultDiscard() throws {
         var draft = ProjectEditSyntheticFixtures.draft()
         draft.chapters[0].nodes[0].localMetadata["id"] = .number(22)
-        draft.preserved["themeRuntimeConfig"] = .string(#"{"gameplayRuntime":{"quests":[{"nodeId":22,"actKey":"act_1"}],"survival":{"zeroHpPolicy":"BLOCK_HP_COST","rations":[{"rationKey":"ration_9","actKey":"other","itemId":"x","quantity":1}]}}}"#)
+        draft.preserved["themeRuntimeConfig"] = .string(#"{"allowDiscard":true,"gameplayRuntime":{"quests":[{"nodeId":22,"actKey":"act_1"}],"survival":{"zeroHpPolicy":"BLOCK_HP_COST","rations":[{"rationKey":"ration_9","actKey":"other","itemId":"x","quantity":1}]}}}"#)
         XCTAssertNil(ProjectEditChapterAuthoring.saveRation(.init(enabled: true, itemID: "water", quantity: 2, fallbackKey: "HP", fallbackAmount: 1), chapterIndex: 0, in: &draft))
         let theme = try JSONDecoder().decode(ProjectEditJSON.self, from: Data(draft.preserved["themeRuntimeConfig"]!.text!.utf8))
         let survival = try XCTUnwrap(theme.object?["gameplayRuntime"]?.object?["survival"]?.object)

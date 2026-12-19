@@ -14,12 +14,16 @@ public struct AnalyticsQueuedEvent: Codable, Equatable {
     public let propertiesJson: String
     public let idempotencyKey: String
     public let occurredAt: String
+    /// B06 attribution (`docs/api/platform-metrics.md`): sent only when set, and set only while `platformMetrics` is on.
+    public var entryChannel: String? = nil
 
     var wire: PlayWireValue {
-        .object(["eventName": .string(eventName), "anonymousId": .string(anonymousId), "actorScope": .string(actorScope),
+        var fields: [String: PlayWireValue] = ["eventName": .string(eventName), "anonymousId": .string(anonymousId), "actorScope": .string(actorScope),
                  "sessionId": .string(sessionId), "source": .string(source), "pagePath": .string(pagePath),
                  "bizType": .string(bizType), "bizId": bizId.map { .int($0) } ?? .null, "cityCode": .string(cityCode),
-                 "propertiesJson": .string(propertiesJson), "idempotencyKey": .string(idempotencyKey), "occurredAt": .string(occurredAt)])
+                 "propertiesJson": .string(propertiesJson), "idempotencyKey": .string(idempotencyKey), "occurredAt": .string(occurredAt)]
+        if let entryChannel { fields["entryChannel"] = .string(entryChannel) }
+        return .object(fields)
     }
 }
 
@@ -65,7 +69,10 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         "roam_share_fail", "square_share_complete", "square_share_fail", "chapter_blocks_parse_failed",
         "npc_profile_loaded", "npc_bubble_impression", "npc_chat_open", "npc_chat_submit", "npc_chat_complete", "npc_chat_cancel",
         "finish_offer_shown", "finish_offer_click",
-        "stage_enter", "hint_open", "stage_skip", "stage_issue_report", "material_view"
+        "stage_enter", "hint_open", "stage_skip", "stage_issue_report", "material_view",
+        // Share funnel (ShareFunnelAnalytics). Tracked only while the server flag `shareLinks` is on, which needs the
+        // backend allow-list to carry the same four names first; an unknown name rejects the whole batch.
+        "share_created", "link_opened", "detail_visible", "run_started"
     ]
 
     private let accountID: Int
@@ -82,6 +89,24 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
                 now: @escaping () -> Date = Date.init, post: @escaping ([AnalyticsQueuedEvent]) async -> Bool) {
         self.accountID = accountID; self.store = store; self.isCurrent = isCurrent; self.now = now; self.post = post
         sessionID = "s_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    }
+
+    /// The `/api/analytics/events/batch` body: `{events}` plus only the known batch attribution keys, so an event
+    /// list can never be overwritten and no other field leaks in.
+    public static let attributionKeys: Set<String> = ["platform", "appVersion", "region", "entryChannel", "testBuild"]
+    public static func batchBody(_ events: [AnalyticsQueuedEvent], attribution: [String: PlayWireValue]) -> [String: PlayWireValue] {
+        var body = attribution.filter { attributionKeys.contains($0.key) }
+        body["events"] = .array(events.map(\.wire))
+        return body
+    }
+
+    /// Batch fields from the same checked facts the diagnostics upload sends (`platform`, `appVersion`, `region`,
+    /// `testBuild`). No `entryChannel`: the app has no channel source yet.
+    public static func attribution(_ facts: MetricKitDiagnosticsUpload.AppFacts) -> [String: PlayWireValue] {
+        var fields: [String: PlayWireValue] = ["platform": .string("ios"), "testBuild": .bool(facts.testBuild)]
+        if let version = facts.appVersion { fields["appVersion"] = .string(version) }
+        if let region = facts.region { fields["region"] = .string(region) }
+        return fields
     }
 
     /// `sanitizeProperties`: drop sensitive keys, nulls, long or contact-like strings, and credential/secret patterns.
@@ -107,7 +132,7 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
     /// `track`: false when the event is not allow-listed, the queue is unreadable or full, or the key repeats.
     @discardableResult
     public func track(_ eventName: String, bizType: String = "", bizID: Int? = nil, pagePath: String,
-                      properties: [String: PlayWireValue] = [:], idempotencyKey: String? = nil) -> Bool {
+                      properties: [String: PlayWireValue] = [:], idempotencyKey: String? = nil, entryChannel: String? = nil) -> Bool {
         guard Self.allowedEvents.contains(eventName), isCurrent(), var queue = store.load(accountID: accountID),
               queue.count < Self.maxQueue else { return false }
         sequence += 1
@@ -115,10 +140,11 @@ public final class AnalyticsDefaultsQueueStore: AnalyticsQueueStoring {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let json = (try? encoder.encode(PlayWireValue.object(Self.sanitize(properties)))).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         let formatter = ISO8601DateFormatter(); formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let event = AnalyticsQueuedEvent(eventName: eventName, anonymousId: "", actorScope: "member:\(accountID)", sessionId: sessionID,
+        var event = AnalyticsQueuedEvent(eventName: eventName, anonymousId: "", actorScope: "member:\(accountID)", sessionId: sessionID,
             source: Self.source, pagePath: pagePath, bizType: bizType, bizId: bizID, cityCode: "", propertiesJson: json,
             idempotencyKey: idempotencyKey ?? "\(eventName)_\(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased())",
             occurredAt: formatter.string(from: date))
+        event.entryChannel = entryChannel
         if queue.contains(where: { $0.eventName == event.eventName && $0.idempotencyKey == event.idempotencyKey }) {
             Task { await flush() }; return false
         }

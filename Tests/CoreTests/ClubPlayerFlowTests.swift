@@ -81,7 +81,7 @@ final class ClubPlayerFlowTests: XCTestCase {
         XCTAssertTrue(ChinaReviewedRouteCapability.offersFeature("/" + ClubNameCheck.path, baseURL: china))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + ClubNameCheck.path))
         XCTAssertNil(ChinaReviewedRouteCapability.mark(for: "/" + ClubNameCheck.path))
-        XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 996)
+        XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 995)
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
         let transport = NameCheckHTTP(status: 200, body: #"{"code":200,"data":{"available":false,"reason":""}}"#)
         let service = try ClubOperationsService(configuration: .init(baseURL: china), transport: transport)

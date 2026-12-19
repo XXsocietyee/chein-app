@@ -12,7 +12,18 @@ public struct LaunchFeatureFlags: Equatable {
                                    "shopNpcChat", "shopNpcVoice", "shopNpcVoiceAvailable", "merchantNpcChat", "communityPostRead", "communityPostWrite",
                                    "externalGames",
                                    // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
-                                   "userInvoice", "freeExploreBundle", "merchantDeskProducts"]
+                                   "userInvoice", "freeExploreBundle", "merchantDeskProducts",
+                                   // Backend PRs #424 / #430 (draft): passport seasonal sets and recap stories, default off.
+                                   "passportSets", "recapStories",
+                                   // Club loop (ClubLoopFeature): RSVP, calendar feed, meetup check-in, pick-up teams.
+                                   "clubRsvp", "clubCalendarFeed", "clubMeetupCheckin", "pickupTeams",
+                                   // Draft backend lanes (chengyin #425, #435); all default off.
+                                   "collectibles", "arRevealFields",
+                                   // Share links (ShareLinkRuntime): the lane switch (it also reads clubRsvp, recapStories
+                                   // and passportSets above).
+                                   "shareLinks",
+                                   // be-platform: chengyin #423 (MetricKit upload) and #416 (analytics batch attribution).
+                                   "appDiagnostics", "platformMetrics"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }

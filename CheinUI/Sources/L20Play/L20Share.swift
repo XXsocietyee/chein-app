@@ -58,8 +58,17 @@ extension L20Session {
         )
     }
 
-    /// `QUESTIFY_SHARE_BASE_URL` + the topic page the AASA claims (docs/release/AASA.md); nil while no base is set.
+    /// The short `/t/{id}` link while its region host and flags are on.
+    var shareTarget: CheinShareTarget? {
+        guard let topic = shareSubject.topicID else { return nil }
+        let target = CheinShareTarget.topic(id: topic)
+        return CheinShareLinkBuilder.current.url(target) == nil ? nil : target
+    }
+
+    /// The short link when available, else `QUESTIFY_SHARE_BASE_URL` + the topic page the AASA claims
+    /// (docs/release/AASA.md); nil while neither is set.
     var shareLink: String? {
+        if let target = shareTarget, let url = CheinShareLinkBuilder.current.url(target) { return url.absoluteString }
         guard let topic = shareSubject.topicID else { return CheinShareLink.link() }
         return CheinShareLink.link("pages/topic/index/index?id=\(topic)")
     }
@@ -119,9 +128,22 @@ struct L20ShareCard: View {
             }
             .padding(.top, CheinRadius.s)
             if ratio == .story { Spacer(minLength: 0) }
-            Text(verbatim: link.flatMap { URL(string: $0)?.host } ?? (lang == .en ? "Chein · city play" : "城瘾 · 城市游玩"))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText.opacity(0.5))
+            HStack(alignment: .bottom) {
+                Text(verbatim: link.flatMap { URL(string: $0)?.host } ?? (lang == .en ? "Chein · city play" : "城瘾 · 城市游玩"))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText.opacity(0.5))
+                Spacer(minLength: 0)
+                #if canImport(UIKit)
+                if let link, let qr = CheinShareQR.image(link, side: CheinSpace.hit + 12) {
+                    Image(uiImage: qr)
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: CheinSpace.hit + 12, height: CheinSpace.hit + 12)
+                        .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                        .accessibilityLabel(Text(verbatim: lang == .en ? "QR code for the link" : "链接二维码"))
+                }
+                #endif
+            }
         }
         .padding(CheinSpace.sectionTop)
         .frame(width: ratio.size.width, height: ratio.size.height, alignment: .topLeading)
@@ -189,10 +211,20 @@ struct L20ShareActions: View {
                 if let image = images[ratio] {
                     let shown = Image(uiImage: image)
                     let title = L20Copy.s(subject.title).text(lang)
-                    ShareLink(item: shown, message: link.map { Text(verbatim: $0) }, preview: SharePreview(title, image: shown)) {
-                        choice("square.and.arrow.up", L20Copy.both("分享到…", "Share to…"))
+                    if let target = session.shareTarget, let url = link.flatMap(URL.init(string:)) {
+                        Tap(action: {
+                            CheinShareSheet.present(link: CheinShareLinkItem(url: url, title: title, image: image), image: image) { type, completed in
+                                if completed { CheinShareFunnel.report(.shareCreated(target, channel: type?.rawValue ?? "unknown")) }
+                            }
+                        }, haptic: .light) {
+                            choice("square.and.arrow.up", L20Copy.both("分享到…", "Share to…"))
+                        }
+                    } else {
+                        ShareLink(item: shown, message: link.map { Text(verbatim: $0) }, preview: SharePreview(title, image: shown)) {
+                            choice("square.and.arrow.up", L20Copy.both("分享到…", "Share to…"))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                     Tap(action: { Task { await save(image) } }, haptic: .light) {
                         choice("square.and.arrow.down", L20Copy.both("保存图片", "Save image"))
                     }
@@ -246,6 +278,7 @@ struct L20ShareActions: View {
         #if canImport(UIKit)
         UIPasteboard.general.string = link
         #endif
+        if let target = session.shareTarget { CheinShareFunnel.report(.shareCreated(target, channel: "copy_link")) }
         session.report(L20Copy.both("已复制链接", "Link copied"), haptic: .success)
     }
 }

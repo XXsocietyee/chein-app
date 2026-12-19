@@ -47,7 +47,9 @@ struct TemplateScanModelCandidate {
                                         UTType(filenameExtension: "glb", conformingTo: .data), UTType(mimeType: "model/gltf-binary")].compactMap { $0 }
 
     /// Reads, checks, converts and measures one file. The source may be security-scoped (Files) or ours (inbox, scan).
-    static func prepare(_ source: URL, draftID: UUID) async throws -> TemplateScanModelCandidate {
+    /// `serverFormats` is what the backend stores (`TemplateScanAR.serverModelExtensions(flags:)`).
+    static func prepare(_ source: URL, draftID: UUID,
+                        serverFormats: Set<String> = TemplateScanAR.serverModelExtensions) async throws -> TemplateScanModelCandidate {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         let name = source.lastPathComponent
@@ -68,7 +70,7 @@ struct TemplateScanModelCandidate {
             let faces = try await faceCount(usdz)
             let stem = (name as NSString).deletingPathExtension
             return .init(fileName: name, format: .glb, localFile: usdz, measure: .init(faces: faces, longestTexture: texture, bytes: data.count),
-                         converted: true, upload: uploadable(original: (data: data, name: name), converted: usdz, stem: stem))
+                         converted: true, upload: uploadable(original: (data: data, name: name), converted: usdz, stem: stem, serverFormats: serverFormats))
         case .usdz:
             guard let textures = try? USDZArchive.textures(data) else { throw Failure.unreadable }
             let texture = textures.compactMap { longestEdge(data.subdata(in: $0.range)) }.max()
@@ -76,19 +78,24 @@ struct TemplateScanModelCandidate {
             try data.write(to: file, options: [.atomic, .completeFileProtection])
             let faces = try await faceCount(file)
             return .init(fileName: name, format: .usdz, localFile: file, measure: .init(faces: faces, longestTexture: texture, bytes: data.count),
-                         converted: false, upload: TemplateScanAR.serverModelExtensions.contains("usdz") ? (data: data, name: name) : nil)
+                         converted: false, upload: serverFormats.contains("usdz") ? (data: data, name: name) : nil)
         case .reality:
             let file = store.file("reality")
             try data.write(to: file, options: [.atomic, .completeFileProtection])
             let faces = try await faceCount(file)
             return .init(fileName: name, format: .reality, localFile: file, measure: .init(faces: faces, longestTexture: nil, bytes: data.count),
-                         converted: false, upload: TemplateScanAR.serverModelExtensions.contains("reality") ? (data: data, name: name) : nil)
+                         converted: false, upload: serverFormats.contains("reality") ? (data: data, name: name) : nil)
         }
     }
 
-    /// The converted USDZ once the backend stores it; until then the original GLB (the player reads both).
-    private static func uploadable(original: (data: Data, name: String), converted: URL, stem: String) -> (data: Data, name: String)? {
-        if TemplateScanAR.serverModelExtensions.contains("usdz"), let data = try? Data(contentsOf: converted) { return (data: data, name: stem + ".usdz") }
+    /// The converted USDZ once the backend stores it and it fits the upload limit; otherwise the original GLB
+    /// (the player reads both).
+    private static func uploadable(original: (data: Data, name: String), converted: URL, stem: String,
+                                   serverFormats: Set<String>) -> (data: Data, name: String)? {
+        if serverFormats.contains("usdz"), let data = try? Data(contentsOf: converted),
+           data.count <= TemplateScanAR.maximumUploadBytes || original.data.count > TemplateScanAR.maximumUploadBytes {
+            return (data: data, name: stem + ".usdz")
+        }
         return original
     }
 
