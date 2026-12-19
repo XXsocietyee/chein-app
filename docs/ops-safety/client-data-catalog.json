@@ -1016,6 +1016,15 @@
       "deletion": "Not tied to account; not cleared on logout (no account data). Deleting the app removes it"
     },
     {
+      "file": "App/CheinDataPassportLive.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "UserDefaults 'passportRecap.idem.<member>.<scope>': the pending idempotency key (UUID) of a passport stamp, set-reward claim or footprint-consent write whose answer was lost, so the retry replays the same key; no credentials, tokens or locations",
+      "retention": "Until the server definitely answers that write (then removed)",
+      "deletion": "Removed on a settled answer or when the opposite consent is chosen; scoped per member; deleting the app removes it"
+    },
+    {
       "file": "App/CheinDataSafetyLive.swift",
       "kinds": [
         "userDefaults"
