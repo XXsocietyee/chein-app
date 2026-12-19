@@ -89,7 +89,7 @@ struct FriendProfileView: View {
         .l06EdgeBack()
         .overlay {
             ZStack {
-                L06DragSheet(isPresented: $sheetOn, recessed: actions != nil || alert != nil, fitsContent: sheetKind != .report) {
+                L06DragSheet(isPresented: $sheetOn) {
                     sheetContent
                 }
                 L06PeoplePopups(sheet: $actions, alert: $alert)
