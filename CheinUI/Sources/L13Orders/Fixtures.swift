@@ -160,12 +160,14 @@ public struct L13Ticket: Identifiable, Sendable {
     var locked: Bool
     var completed: Bool
     let noGame: Bool
+    /// `activityId` or `topicId` of the play this registration opens; empty when it opens none.
+    let play: [String: String]
 
     public init(id: String, title: CheinCopy, subtitle: CheinCopy, tag: CheinCopy?, expiry: CheinCopy?, tone: L13Tone,
-                team: L13TeamRef?, orderID: String, locked: Bool, completed: Bool, noGame: Bool) {
+                team: L13TeamRef?, orderID: String, locked: Bool, completed: Bool, noGame: Bool, play: [String: String] = [:]) {
         self.id = id; self.title = title; self.subtitle = subtitle; self.tag = tag; self.expiry = expiry
         self.tone = tone; self.team = team; self.orderID = orderID; self.locked = locked
-        self.completed = completed; self.noGame = noGame
+        self.completed = completed; self.noGame = noGame; self.play = play
     }
 }
 
