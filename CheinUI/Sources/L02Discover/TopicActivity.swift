@@ -23,9 +23,10 @@ struct L02TopicList: View {
     private var current: String { liveState ?? state }
     private var source: [L02Topic] { liveTopics ?? L02Topics.all }
 
-    /// Live rows carry server categories: the chips are 全部 plus the first categories on screen.
+    /// Live rows carry server categories: the chips are 全部 plus the first categories on screen
+    /// (only 全部 until the first page lands, never the sample categories).
     private var chipList: [CheinCopy] {
-        guard let liveTopics else { return chips }
+        guard let liveTopics else { return L02Live.data == nil ? chips : [chips[0]] }
         var seen: [String] = []
         for topic in liveTopics where !topic.tag.zh.isEmpty && !seen.contains(topic.tag.zh) {
             seen.append(topic.tag.zh)
