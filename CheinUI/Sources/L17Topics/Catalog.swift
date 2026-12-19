@@ -79,11 +79,10 @@ public struct L17TopicsScreen: View {
     private var topicStack: some View {
         // Every `session.go(id)` pushes a real page: this lane's own screen, or the owning lane's
         // screen through `CheinRoutedPage` (proto `data-push`), with system swipe-back.
-        NavigationStack(path: $path) {
+        CheinLaneStack(path: $path) {
             L17PageFrame(pageID: pageID, session: $session, path: $path)
-                .navigationDestination(for: L17Route.self) { route in
-                    L17PushedPage(route: route, path: $path)
-                }
+        } destination: { route in
+            L17PushedPage(route: route, path: $path)
         }
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !path.isEmpty) }
     }

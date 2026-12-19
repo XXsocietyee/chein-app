@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 @MainActor struct SessionHomeFeedView:View {
@@ -55,7 +56,7 @@ import SwiftUI
         }
     }
     private var navigationRoot: some View {
-        NavigationStack(path:$router.homePath) {
+        CheinLaneStack(path:$router.homePath) {
             // Unzoned content needs a separately verified event/backend timezone.
             // Market and interface language alone do not establish one.
             HomeFeedView(
@@ -75,18 +76,6 @@ import SwiftUI
                 cityLocationConsent: cityConsent.asks ? (agree: { agreeAndLocateHomeCity() }, decline: { cityConsent.decline() }) : nil
             ) { router.pushHome($0) }
                 .cyHeroNamespace(hero)
-                .navigationDestination(for:AppRoute.self) { route in
-                    Group {
-                        switch route.homeFeedDestination {
-                        case .activity(let id): ActivityDetailView(id:id,reader:session,playReaderForActivity:{ session.playReader(for:.activity($0)) },registrationEnabled:true)
-                                .cyHeroDestinationWithFallback(HomeFeedDestination.activity(id), in: hero)
-                        case .topic(let id): SessionTopicDetailView(id: id, session: session)
-                                .cyHeroDestinationWithFallback(HomeFeedDestination.topic(id), in: hero)
-                        case nil: EmptyView()
-                        }
-                    }
-                    .cyPushedChrome()
-                }
                 // mp-nav r3: MP banners navigateTo /pages/activity/list/index and /pages/club/apply/index (full pages): push.
                 .navigationDestination(isPresented:$showsOfficialEvents) {
                     OfficialEventsBrowserView(reader:session.officialEventReader,actions:session.officialActionCoordinator,onLogin:{
@@ -116,6 +105,17 @@ import SwiftUI
                         .accessibilityIdentifier("homeIndex.miniGames")
                         .cyPushedChrome()
                 }
+        } destination: { route in
+            Group {
+                switch route.homeFeedDestination {
+                case .activity(let id): ActivityDetailView(id:id,reader:session,playReaderForActivity:{ session.playReader(for:.activity($0)) },registrationEnabled:true)
+                        .cyHeroDestinationWithFallback(HomeFeedDestination.activity(id), in: hero)
+                case .topic(let id): SessionTopicDetailView(id: id, session: session)
+                        .cyHeroDestinationWithFallback(HomeFeedDestination.topic(id), in: hero)
+                case nil: EmptyView()
+                }
+            }
+            .cyPushedChrome()
         }
         .onChange(of: presentation?.homeLanding, initial: true) { _, _ in openHomeLanding() }
         .cySheet(isPresented:$showsMerchantApplication) { merchantApplicationSheet.themeDomain(.merchant).cySheet(detents: [.large]) }

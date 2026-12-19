@@ -342,6 +342,8 @@ struct AccountPressStyle: ButtonStyle {
 final class AccountHub: ObservableObject {
     @Published var lang: CheinLang
     @Published var stack: [L15Route] = []
+    /// Set when another lane pushed this one: back at the root pops that page.
+    var lanePop: (() -> Void)?
     @Published var toast: String?
     @Published var dialog: AccountDialog?
     @Published var actionTitle: CheinCopy?
@@ -405,6 +407,8 @@ final class AccountHub: ObservableObject {
         if haptic { pulse(.selection) }
         if !stack.isEmpty {
             stack.removeLast()
+        } else if let lanePop {
+            lanePop()
         } else {
             CheinRoute.exitRoute()
         }

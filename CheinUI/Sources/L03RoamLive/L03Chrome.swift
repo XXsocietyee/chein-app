@@ -540,7 +540,7 @@ struct L03Root: View {
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
         switch L03Entry.resolve(id, hosted: sessionPage != nil, live: L03Wire.data != nil, walk: L03WalkWire.native) {
         case .local:
-            NavigationStack {
+            CheinNavigationRoot {
                 L03Page(pageID: id, state: state, params: params, isRoot: root)
             }
         case .session(let key):
@@ -563,7 +563,7 @@ struct L03Root: View {
 
     // No preview share menu or route actions while the real object is unknown.
     private func missing(_ root: Bool, isRoute: Bool) -> some View {
-        NavigationStack {
+        CheinNavigationRoot {
             ScrollView {
                 L03StateBox(symbol: isRoute ? "tray" : "mappin",
                             title: (isRoute ? L03Text.gone : L03Text.missingNode).text(lang),

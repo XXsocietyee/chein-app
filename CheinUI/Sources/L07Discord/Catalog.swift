@@ -104,40 +104,43 @@ private struct DiscordPreviewRoot: View {
     private var shareOpen: Bool { session.sheet == .share }
 
     var body: some View {
-        NavigationStack(path: session.binding(\.path)) {
+        CheinLaneStack(path: session.binding(\.path)) {
             DiscordRouter(pageID: pageID, state: state, showsBack: false)
-                .navigationDestination(for: String.self) { link in
-                    let target = DiscordLink.decode(link)
-                    DiscordRouter(pageID: target.id, state: target.state, params: target.params, showsBack: true)
+        } destination: { link in
+            let target = DiscordLink.decode(link)
+            DiscordRouter(pageID: target.id, state: target.state, params: target.params, showsBack: true)
+        } chrome: { page in
+            page
+                .overlay {
+                    if shareOpen {
+                        DiscordFingerSheet(
+                            present: CheinMotion.sheet,
+                            settle: CheinMotion.sheet,
+                            behind: session.sheetBehind,
+                            identity: session.sheet?.id ?? "",
+                            onDismiss: { session.sheet = nil }
+                        ) {
+                            DiscordShareSheet()
+                        }
+                    }
                 }
+                .overlay { DiscordDecisionOverlay() }
+                .overlay { DiscordDialogCard() }
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: CheinRadius.s) {
+                        DiscordUndoBar()
+                        DiscordToastBar()
+                    }
+                    .padding(.bottom, CheinSpace.side)
+                    .allowsHitTesting(session.toast != nil || session.undo != nil)
+                }
+                .environmentObject(session)
         }
         .tint(CheinColor.accent)
         .preferredColorScheme(.dark)
         .sheet(item: systemSheet) { kind in
             DiscordSheetHost(kind: kind)
-        }
-        .overlay {
-            if shareOpen {
-                DiscordFingerSheet(
-                    present: CheinMotion.sheet,
-                    settle: CheinMotion.sheet,
-                    behind: session.sheetBehind,
-                    identity: session.sheet?.id ?? "",
-                    onDismiss: { session.sheet = nil }
-                ) {
-                    DiscordShareSheet()
-                }
-            }
-        }
-        .overlay { DiscordDecisionOverlay() }
-        .overlay { DiscordDialogCard() }
-        .overlay(alignment: .bottom) {
-            VStack(spacing: CheinRadius.s) {
-                DiscordUndoBar()
-                DiscordToastBar()
-            }
-            .padding(.bottom, CheinSpace.side)
-            .allowsHitTesting(session.toast != nil || session.undo != nil)
+                .cheinOwnsNavigation()
         }
         .animation(CheinMotion.sheet, value: session.toastToken)
         .animation(CheinMotion.sheet, value: session.undoToken)

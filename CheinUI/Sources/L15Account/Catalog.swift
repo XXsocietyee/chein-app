@@ -72,24 +72,35 @@ public struct L15AccountScreen: View {
     }
 
     private var accountStack: some View {
-        NavigationStack(path: $hub.stack) {
+        CheinLaneStack(path: $hub.stack) {
             AccountPageBody(route: root)
-                .navigationDestination(for: L15Route.self) { route in
-                    AccountPageBody(route: route)
-                }
+                .modifier(AccountLanePop())
+        } destination: { route in
+            AccountPageBody(route: route)
+        } chrome: { page in
+            page
+                .modifier(AccountChromeModifier())
+                .environmentObject(hub)
+                // A pushed lane page (申诉, 举报) is its own root. Its back must pop this
+                // stack, or it exits the whole settings route and lands on 主页.
+                .environment(\.cheinLocalBack, {
+                    if hub.stack.isEmpty, let localBack { localBack() }
+                    else { hub.back() }
+                })
+                .environment(\.cheinLang, hub.lang)
+                .environment(\.accountZoom, zoom)
         }
         .animation(CheinMotion.push, value: hub.stack)
         .preference(key: CheinInnerNavigation.self, value: !hub.stack.isEmpty)
-        .modifier(AccountChromeModifier())
-        .environmentObject(hub)
-        // A pushed lane page (申诉, 举报) is its own root. Its back must pop this
-        // stack, or it exits the whole settings route and lands on 主页.
-        .environment(\.cheinLocalBack, {
-            if hub.stack.isEmpty, let localBack { localBack() }
-            else { hub.back() }
-        })
-        .environment(\.cheinLang, hub.lang)
-        .environment(\.accountZoom, zoom)
+    }
+}
+
+private struct AccountLanePop: ViewModifier {
+    @EnvironmentObject private var hub: AccountHub
+    @Environment(\.cheinLanePop) private var lanePop
+
+    func body(content: Content) -> some View {
+        content.onAppear { hub.lanePop = lanePop.map { pop in { MainActor.assumeIsolated { pop() } } } }
     }
 }
 

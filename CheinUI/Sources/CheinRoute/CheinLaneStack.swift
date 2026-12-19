@@ -1,0 +1,210 @@
+import CheinDesign
+import SwiftUI
+
+/// The one `NavigationStack` of a presentation (tab root, sheet, cover). SwiftUI traps
+/// (`AnyNavigationPath.Error.comparisonTypeMismatch` in `NavigationColumnState.boundPathChange`) when a
+/// stack is nested inside another stack's destination, so a lane opened inside a stack never builds its
+/// own: it pushes its typed routes into this type-erased path instead.
+@MainActor
+public final class CheinStackHost: ObservableObject {
+    @Published public var path = NavigationPath()
+    private var pages: [UUID: (Any) -> AnyView] = [:]
+
+    public init() {}
+
+    /// Pops until `count` entries remain.
+    public func pop(toCount count: Int) {
+        let extra = path.count - max(0, count)
+        if extra > 0 { path.removeLast(extra) }
+    }
+
+    func register(_ owner: UUID, page: @escaping (Any) -> AnyView) {
+        pages[owner] = page
+    }
+
+    func page(_ owner: UUID, route: Any) -> AnyView? {
+        pages[owner]?(route)
+    }
+}
+
+private enum CheinStackHostKey: EnvironmentKey {
+    static let defaultValue: CheinStackHost? = nil
+}
+
+private enum CheinLanePopKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable () -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// Set inside a `CheinLaneStack` / `CheinNavigationRoot`: content is already in a navigation stack.
+    public var cheinStackHost: CheinStackHost? {
+        get { self[CheinStackHostKey.self] }
+        set { self[CheinStackHostKey.self] = newValue }
+    }
+
+    /// Set on a lane root that another lane pushed: pops that page. Nil at a stack's own root.
+    public var cheinLanePop: (@MainActor @Sendable () -> Void)? {
+        get { self[CheinLanePopKey.self] }
+        set { self[CheinLanePopKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// System sheets and covers start a new presentation: lanes inside them own their stack again.
+    public func cheinOwnsNavigation() -> some View {
+        environment(\.cheinStackHost, nil)
+    }
+}
+
+/// A lane route on the shared path. The owner keeps two instances of the same lane apart.
+struct CheinLaneEntry<Route: Hashable>: Hashable {
+    let owner: UUID
+    let route: Route
+}
+
+/// How a lane's own path maps onto the shared path. The lane's entries sit at `base ..< base + pushed.count`;
+/// anything above them was pushed from the lane's pages by lanes it hosts.
+enum CheinLanePath {
+    /// The lane changed its path from `pushed` to `next`: drop that many entries from the top, then append.
+    static func plan<Route: Equatable>(pushed: [Route], next: [Route], hostCount: Int, base: Int) -> (drop: Int, append: [Route]) {
+        var kept = 0
+        while kept < pushed.count, kept < next.count, pushed[kept] == next[kept] { kept += 1 }
+        let drop = kept < pushed.count ? max(0, hostCount - (base + kept)) : 0
+        return (drop, Array(next[kept...]))
+    }
+
+    /// The shared path shrank (system back, swipe, `dismiss`): the lane's entries that are left, or nil if all are.
+    static func trimmed<Route>(pushed: [Route], hostCount: Int, base: Int) -> [Route]? {
+        guard hostCount < base + pushed.count else { return nil }
+        return Array(pushed.prefix(max(0, hostCount - base)))
+    }
+}
+
+/// A lane's navigation root. Owns a `NavigationStack` only when nothing above it does; inside another
+/// stack it pushes into that one, so a lane pushed by another lane keeps swipe-back and its back buttons.
+/// `chrome` carries the lane's environment and overlays; inside a host it is applied to every page.
+public struct CheinLaneStack<Route: Hashable, Root: View, Page: View, Chrome: View>: View {
+    @Binding private var path: [Route]
+    private let root: Root
+    private let page: (Route) -> Page
+    private let chrome: (AnyView) -> Chrome
+    @Environment(\.cheinStackHost) private var host
+
+    public init(path: Binding<[Route]>, @ViewBuilder root: () -> Root, @ViewBuilder destination: @escaping (Route) -> Page,
+                @ViewBuilder chrome: @escaping (AnyView) -> Chrome) {
+        _path = path
+        self.root = root()
+        self.page = destination
+        self.chrome = chrome
+    }
+
+    public var body: some View {
+        if let host {
+            CheinLaneSegment(host: host, path: $path, root: chrome(AnyView(root)), page: { chrome(AnyView(page($0))) })
+        } else {
+            CheinOwnedStack { host in
+                CheinLaneSegment(host: host, path: $path, root: root, page: page)
+            }
+            .modifier(CheinChromeModifier(chrome: chrome))
+        }
+    }
+}
+
+extension CheinLaneStack where Chrome == AnyView {
+    public init(path: Binding<[Route]>, @ViewBuilder root: () -> Root, @ViewBuilder destination: @escaping (Route) -> Page) {
+        self.init(path: path, root: root, destination: destination) { $0 }
+    }
+}
+
+/// `NavigationStack { content }` for a page that may also be shown inside another stack.
+public struct CheinNavigationRoot<Content: View>: View {
+    private let content: Content
+    @Environment(\.cheinStackHost) private var host
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: some View {
+        if host != nil {
+            content
+        } else {
+            CheinOwnedStack { _ in content }
+        }
+    }
+}
+
+private struct CheinChromeModifier<Chrome: View>: ViewModifier {
+    let chrome: (AnyView) -> Chrome
+    func body(content: Content) -> some View { chrome(AnyView(content)) }
+}
+
+private struct CheinOwnedStack<Content: View>: View {
+    @StateObject private var host = CheinStackHost()
+    private let content: (CheinStackHost) -> Content
+
+    init(@ViewBuilder content: @escaping (CheinStackHost) -> Content) {
+        self.content = content
+    }
+
+    var body: some View {
+        NavigationStack(path: $host.path) {
+            content(host)
+        }
+        .environment(\.cheinStackHost, host)
+    }
+}
+
+private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
+    @ObservedObject var host: CheinStackHost
+    @Binding var path: [Route]
+    let root: Root
+    let page: (Route) -> Page
+    @State private var owner = UUID()
+    /// Entries below this lane's root, fixed when the root is built (its own page is already on the path).
+    @State private var base: Int
+    @State private var pushed: [Route] = []
+    @Environment(\.cheinLocalBack) private var localBack
+
+    init(host: CheinStackHost, path: Binding<[Route]>, root: Root, page: @escaping (Route) -> Page) {
+        self.host = host
+        _base = State(initialValue: host.path.count)
+        _path = path
+        self.root = root
+        self.page = page
+    }
+
+    var body: some View {
+        let _ = host.register(owner) { route in AnyView(page(route as! Route)) }
+        root
+            .navigationDestination(for: CheinLaneEntry<Route>.self) { entry in
+                host.page(entry.owner, route: entry.route) ?? AnyView(page(entry.route))
+            }
+            .environment(\.cheinLocalBack, rootPop ?? localBack)
+            .environment(\.cheinLanePop, rootPop)
+            .onAppear { sync() }
+            .onChange(of: path) { _, _ in sync() }
+            .onChange(of: host.path.count) { _, count in
+                guard let left = CheinLanePath.trimmed(pushed: pushed, hostCount: count, base: base) else { return }
+                pushed = left
+                if path != left { path = left }
+            }
+    }
+
+    /// A lane root on a pushed page leaves by popping that page, not the outer frame.
+    private var rootPop: (@MainActor @Sendable () -> Void)? {
+        guard base > 0 else { return nil }
+        let host = host, base = base
+        return { host.pop(toCount: base - 1) }
+    }
+
+    private func sync() {
+        // A pop and the lane's own path change can land in either order.
+        if let left = CheinLanePath.trimmed(pushed: pushed, hostCount: host.path.count, base: base) { pushed = left }
+        let step = CheinLanePath.plan(pushed: pushed, next: path, hostCount: host.path.count, base: base)
+        guard step.drop > 0 || !step.append.isEmpty else { return }
+        if step.drop > 0 { host.path.removeLast(min(step.drop, host.path.count)) }
+        for route in step.append { host.path.append(CheinLaneEntry(owner: owner, route: route)) }
+        pushed = path
+    }
+}
