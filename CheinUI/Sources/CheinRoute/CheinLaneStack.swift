@@ -60,6 +60,7 @@ extension View {
     public func cheinOwnsNavigation() -> some View {
         environment(\.cheinStackHost, nil)
             .environment(\.cheinPushedPage, false)
+            .environment(\.cheinLocalBackIsInScreen, false)
     }
 }
 
@@ -167,6 +168,7 @@ private struct CheinOwnedStack<Content: View>: View {
         NavigationStack(path: $host.path) {
             content(host)
                 .environment(\.cheinPushedPage, false)
+                .environment(\.cheinLocalBackIsInScreen, false)
                 #if os(iOS)
                 .background(CheinRootCoverProbe(covered: $rootCovered))
                 #endif
@@ -244,6 +246,7 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
             .navigationDestination(for: CheinLaneEntry<Route>.self) { entry in
                 (host.page(entry.owner, route: entry.route) ?? AnyView(page(entry.route)))
                     .environment(\.cheinPushedPage, true)
+                    .environment(\.cheinLocalBackIsInScreen, false)
             }
             .environment(\.cheinLocalBack, rootPop ?? localBack)
             .environment(\.cheinLanePop, rootPop)
@@ -295,7 +298,8 @@ private struct CheinNestedStackProbe: UIViewControllerRepresentable {
 }
 #endif
 
-/// A lane shown inside another stack's page. Its root pops that page (`dismiss`, whatever pushed it); `path[i]` is
+/// A lane shown inside another stack's page. Its root pops that page (`dismiss`, whatever pushed it), unless it sits in a
+/// container's in-screen stack (`cheinInScreenBack`), whose back pops just this lane's frame. `path[i]` is
 /// presented by the page below it, so system back and edge swipe pop exactly one level and trim the lane path there.
 private struct CheinHostedLane<Route: Hashable, Root: View, Page: View>: View {
     @Binding var path: [Route]
@@ -304,6 +308,7 @@ private struct CheinHostedLane<Route: Hashable, Root: View, Page: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
     @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinLocalBackIsInScreen) private var inScreen
 
     var body: some View {
         root
@@ -313,6 +318,7 @@ private struct CheinHostedLane<Route: Hashable, Root: View, Page: View>: View {
     }
 
     private var rootPop: (@MainActor @Sendable () -> Void)? {
+        if inScreen { return localBack }
         guard isPresented else { return nil }
         let dismiss = dismiss
         return { dismiss() }
@@ -342,6 +348,7 @@ private struct CheinChainedPush<Route: Hashable, Page: View>: ViewModifier {
                 .environment(\.cheinLocalBack, back)
                 .environment(\.cheinLanePop, nil)
                 .environment(\.cheinPushedPage, true)
+                .environment(\.cheinLocalBackIsInScreen, false)
         }
     }
 

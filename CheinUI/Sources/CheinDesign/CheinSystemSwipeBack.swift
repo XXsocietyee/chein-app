@@ -4,11 +4,11 @@ import UIKit
 #endif
 
 extension View {
-    /// Keeps the system edge swipe-back on a pushed page that hides the system back button (it draws its own).
-    /// Only pages that opt in are affected; every other page keeps UIKit's own rule.
-    public func cheinSystemSwipeBack() -> some View {
+    /// Turns the system edge swipe-back on (a pushed page that hides the system back for its own chevron) or off
+    /// (a page whose own in-screen stack pops first) while this page is on top; nil and other pages keep UIKit's rule.
+    public func cheinSystemSwipeBack(_ enabled: Bool? = true) -> some View {
         #if os(iOS)
-        background(CheinSwipeBackProbe().frame(width: 0, height: 0).accessibilityHidden(true))
+        background(CheinSwipeBackProbe(enabled: enabled).frame(width: 0, height: 0).accessibilityHidden(true))
         #else
         self
         #endif
@@ -17,12 +17,29 @@ extension View {
 
 #if os(iOS)
 private struct CheinSwipeBackProbe: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> Probe { Probe() }
-    func updateUIViewController(_ probe: Probe, context: Context) {}
+    let enabled: Bool?
+
+    func makeUIViewController(context: Context) -> Probe {
+        let probe = Probe()
+        probe.enabled = enabled
+        return probe
+    }
+
+    func updateUIViewController(_ probe: Probe, context: Context) {
+        probe.enabled = enabled
+    }
 
     final class Probe: UIViewController {
+        var enabled: Bool? = true {
+            didSet { if enabled != oldValue { register() } }
+        }
+
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
+            register()
+        }
+
+        private func register() {
             var page: UIViewController? = self
             while let current = page, !(current.parent is UINavigationController) { page = current.parent }
             guard let page, let navigation = page.parent as? UINavigationController,
@@ -35,17 +52,17 @@ private struct CheinSwipeBackProbe: UIViewControllerRepresentable {
                 objc_setAssociatedObject(navigation, &CheinSwipeBackGate.key, gate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
                 gesture.delegate = gate
             }
-            gate.allowed.add(page)
+            if let enabled { gate.rules.setObject(NSNumber(value: enabled), forKey: page) } else { gate.rules.removeObject(forKey: page) }
         }
     }
 }
 
-/// Lets the interactive pop begin on opted-in pages; forwards everything else to UIKit's original delegate.
+/// Applies opted-in pages' rule to the interactive pop; forwards everything else to UIKit's original delegate.
 final class CheinSwipeBackGate: NSObject, UIGestureRecognizerDelegate {
     nonisolated(unsafe) static var key: UInt8 = 0
     weak var navigation: UINavigationController?
     weak var original: UIGestureRecognizerDelegate?
-    let allowed = NSHashTable<UIViewController>.weakObjects()
+    let rules = NSMapTable<UIViewController, NSNumber>.weakToStrongObjects()
 
     init(navigation: UINavigationController, original: UIGestureRecognizerDelegate?) {
         self.navigation = navigation
@@ -54,7 +71,7 @@ final class CheinSwipeBackGate: NSObject, UIGestureRecognizerDelegate {
 
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard let navigation, navigation.viewControllers.count > 1 else { return false }
-        if let top = navigation.topViewController, allowed.contains(top) { return true }
+        if let top = navigation.topViewController, let rule = rules.object(forKey: top) { return rule.boolValue }
         return original?.gestureRecognizerShouldBegin?(gesture) ?? true
     }
 
