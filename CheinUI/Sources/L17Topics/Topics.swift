@@ -1706,7 +1706,20 @@ struct L17TopicDetail: View {
 
     // MARK: route pane
 
-    private var route: some View {
+    @ViewBuilder private var route: some View {
+        if L17Data.chapters.flatMap(\.nodes).isEmpty {
+            ContentUnavailableView {
+                Label(L17Copy("路线还在准备中", "Route coming soon").text(lang), systemImage: "map")
+            } description: {
+                Text(L17Copy("开放后会在这里出现", "It appears here once it opens").text(lang))
+            }
+            .padding(.top, CheinSpace.sectionTop)
+        } else {
+            routeSteps
+        }
+    }
+
+    private var routeSteps: some View {
         let nodes = L17Data.chapters.flatMap(\.nodes)
         // Live progress isn't in the topic contract; never light sample stops on a real topic.
         let done = applied && !liveMode ? 2 : 0
