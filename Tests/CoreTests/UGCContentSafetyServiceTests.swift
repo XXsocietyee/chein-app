@@ -25,6 +25,7 @@ private final class UGCFakeSafety: UGCContentSafetyServing, @unchecked Sendable 
     var blockCalls: [Int] = []
     var unblockCalls: [Int] = []
     var blockError: Error?
+    var listError: Error?
     func fetchCapabilities(token: String) async throws -> UGCContentSafetyCapabilities {
         UGCContentSafetyCapabilities(
             policyVersion: UGCReportReasonOption.fallbackPolicyVersion,
@@ -47,6 +48,7 @@ private final class UGCFakeSafety: UGCContentSafetyServing, @unchecked Sendable 
     }
     func fetchBlockedMemberIDs(cursor: Int64, token: String) async throws -> [Int] {
         cursors.append(cursor)
+        if let listError { throw listError }
         return blockedIDs
     }
     func precheckContent(text: String, scene: String, token: String) async throws -> UGCPrecheckResult {
@@ -450,6 +452,33 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         } catch let error as UGCContentSafetyError {
             XCTAssertEqual(error, .signedOut)
         }
+    }
+
+    func testFailedBlockListSyncBacksOffInsteadOfRetryingOnEveryCall() async throws {
+        let (name, storeDefaults) = try defaults()
+        defer { storeDefaults.removePersistentDomain(forName: name) }
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        let store = UGCBlockedUsersStore(defaults: storeDefaults, now: { clock })
+        let fake = UGCFakeSafety()
+        fake.listError = UGCContentSafetyError.invalidResponse
+        let realm = "https://8120.example.test"
+        for _ in 0..<5 { await store.syncFromServerIfNeeded(accountID: 7, realm: realm, token: token, service: fake) }
+        XCTAssertEqual(fake.cursors.count, 1, "a failed read waits for its back-off")
+        clock.addTimeInterval(31)
+        await store.syncFromServerIfNeeded(accountID: 7, realm: realm, token: token, service: fake)
+        XCTAssertEqual(fake.cursors.count, 2)
+        clock.addTimeInterval(31)
+        await store.syncFromServerIfNeeded(accountID: 7, realm: realm, token: token, service: fake)
+        XCTAssertEqual(fake.cursors.count, 2, "the second failure doubles the wait")
+        fake.listError = nil
+        fake.blockedIDs = [42]
+        clock.addTimeInterval(30)
+        await store.syncFromServerIfNeeded(accountID: 7, realm: realm, token: token, service: fake)
+        XCTAssertEqual(fake.cursors.count, 3)
+        XCTAssertTrue(store.isBlocked(memberID: 42))
+        await store.syncFromServerIfNeeded(accountID: 8, realm: realm, token: token, service: fake)
+        XCTAssertEqual(fake.cursors.count, 4, "a new account scope reads at once")
+        XCTAssertEqual(UGCBlockedUsersStore.syncRetryDelay(failures: 20), 30 * 60)
     }
 
     func testBlockedAuthorsDropOutOfFeedsChatsAndComments() async throws {

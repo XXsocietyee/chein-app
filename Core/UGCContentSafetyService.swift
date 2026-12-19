@@ -481,12 +481,22 @@ public final class UGCBlockedUsersStore: ObservableObject {
     @Published public private(set) var lastSyncError: String?
 
     private let defaults: UserDefaults
+    private let now: () -> Date
     private var accountID: Int?
     private var realm: String = "default"
     private var serverSyncedAccountKey: String?
+    /// Failed syncs in this scope and when the next one may run: 30 s, 60 s, 120 s … capped at 30 min, so a refused
+    /// route is not re-read by every surface that appears.
+    private var syncFailures = 0
+    private var nextSyncAt: Date?
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
         self.defaults = defaults
+        self.now = now
+    }
+
+    static func syncRetryDelay(failures: Int) -> TimeInterval {
+        min(30 * pow(2, Double(max(failures, 1) - 1)), 30 * 60)
     }
 
     private var scopeKey: String {
@@ -503,6 +513,8 @@ public final class UGCBlockedUsersStore: ObservableObject {
         self.accountID = accountID
         self.realm = effectiveRealm
         serverSyncedAccountKey = nil
+        syncFailures = 0
+        nextSyncAt = nil
         loadPersistedState()
     }
 
@@ -528,16 +540,23 @@ public final class UGCBlockedUsersStore: ObservableObject {
               let service else { return }
         let currentScope = scopeKey
         guard serverSyncedAccountKey != currentScope else { return }
+        if let nextSyncAt, now() < nextSyncAt { return }
+        nextSyncAt = .distantFuture
         do {
             let ids = try await service.fetchBlockedMemberIDs(cursor: 0, token: token)
             guard scopeKey == currentScope else { return }
             serverSyncedAccountKey = currentScope
+            syncFailures = 0
+            nextSyncAt = nil
             if !ids.isEmpty {
                 blockedMemberIDs.formUnion(ids)
                 persistState()
             }
             lastSyncError = nil
         } catch {
+            guard scopeKey == currentScope else { return }
+            syncFailures += 1
+            nextSyncAt = now().addingTimeInterval(Self.syncRetryDelay(failures: syncFailures))
             lastSyncError = error.localizedDescription
         }
     }
