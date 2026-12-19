@@ -280,3 +280,17 @@ Mini-program issues found: none in the MP. TEST data notes:
 - Station descriptions are seed labels (`E2E 站点：…`); the MP shows `hookText` first, as the app now does.
 - Topic 992001 says 上海, but its stations are in Guangzhou.
 - 13900000005 is the existing merchant account 商家二号 (QA-076).
+
+CI at `d28320930`, after a follow-up commit adding the `import CheinDesign` that the first hosted run showed was missing:
+- compile [50537866777](https://github.com/XXsocietyee/chein-app/actions/runs/50537866777): success.
+- hosted tests, suites=cheinui,core,appunit [50537870401](https://github.com/XXsocietyee/chein-app/actions/runs/50537870401):
+  - cheinui: success.
+  - core: 9 failures (`ProjectEditChapterAuthoring`, `ProjectStoryVariableInsertion`, `TopicPricing*`). `qa/p0-1219`
+    run 50532975803 fails exactly the same 9. The new `TopicSelfPlayFlowTests` test passes.
+  - appunit: 45 failures. 36 also fail on `native/launch-1217` (run 50511412223) or on this branch before this round
+    (run 50497543733).
+  - The other 9 are release / production-host composition gates. They expect an unconfigured or closed deployment but
+    get the China production `ReviewedAppDeployment`; examples are `NormalHomeRuntimeRecovery`, `ReleasePlayerServiceAudit`
+    and `MerchantOpsWp03Gate`. This round touches no deployment, switch or composition code; the earlier play run predates
+    the `native/launch-1217` merge `52c8620cd`.
+  - `TicketWalletPlayEntryTests` (the new station test) passes.
