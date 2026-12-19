@@ -648,7 +648,7 @@ struct ClubDetailPage: View {
                 L08Text(
                     copy: CheinCopy(
                         zh: "\(club.type.zh) · \(memberCount) 名成员",
-                        en: "\(club.type.en) · \(memberCount) members"
+                        en: "\(club.type.en) · \(memberCount) \(memberCount == 1 ? "member" : "members")"
                     ),
                     style: .footnote,
                     color: CheinColor.textSecondary
@@ -2972,7 +2972,7 @@ struct ClubDetailPage: View {
                 }
                 L08Text(copy: club.name, style: .title2, weight: .bold, color: ink)
                 L08Text(
-                    copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员", en: "\(club.type.en) · \(club.members) members"),
+                    copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员", en: "\(club.type.en) · \(club.members) \(club.members == 1 ? "member" : "members")"),
                     style: .subhead,
                     color: ink
                 )

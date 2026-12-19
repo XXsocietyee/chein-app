@@ -1021,7 +1021,7 @@ struct ServerInfoSheet: View {
                 L01Text(server.blurb).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary)
                 HStack(spacing: CheinSpace.side) {
                     L01Text(server.id == "c1" ? CheinCopy(zh: "4 在线", en: "4 online") : CheinCopy(zh: "\(server.online) 在线", en: "\(server.online) online")).font(.chein(.footnote)).foregroundStyle(CheinColor.success)
-                    L01Text(server.id == "c1" ? CheinCopy(zh: "6 位成员", en: "6 members") : CheinCopy(zh: "\(server.members) 位成员", en: "\(server.members) members")).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+                    L01Text(server.id == "c1" ? CheinCopy(zh: "6 位成员", en: "6 members") : CheinCopy(zh: "\(server.members) 位成员", en: "\(server.members) \(server.members == 1 ? "member" : "members")")).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
                 }
                 if server.hasClub {
                     L01Button(title: CheinCopy(zh: "查看俱乐部主页", en: "View club page")) { session.open("club-detail") }

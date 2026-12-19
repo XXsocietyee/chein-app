@@ -8,7 +8,7 @@ private func clubLine(_ club: L01Fixtures.Club) -> CheinCopy {
     let groups = club.groups == 1 ? "upcoming group" : "upcoming groups"
     return CheinCopy(
         zh: "\(club.members) 位成员 · \(club.groups) 个近期团",
-        en: "\(club.members) members · \(club.groups) \(groups)"
+        en: "\(club.members) \(club.members == 1 ? "member" : "members") · \(club.groups) \(groups)"
     )
 }
 
