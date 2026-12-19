@@ -518,6 +518,10 @@ struct L04Router: View {
             case "tools-goals": GoalsPage(state: state)
             case "tools-anniversary": AnniversaryPage(state: state)
             case "tools-export": ExportPage(state: state)
+            case "passport-sets" where CheinFeature.v4Review1219: SeasonSetsPage(state: state)
+            case "stamp-set" where CheinFeature.v4Review1219: StampSetPage(state: state, params: params)
+            case "stamp-earn" where CheinFeature.v4Review1219: StampEarnPage(state: state)
+            case "set-reward" where CheinFeature.v4Review1219: SetRewardPage(state: state, params: params)
             default: CheinRoutedPage(id: pageID, params: params) { PassportPage(state: "error") }
             }
         }
