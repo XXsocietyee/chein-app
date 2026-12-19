@@ -216,16 +216,21 @@ public struct CheinAppRoot: View {
 private struct CheinSessionDestination: View {
     let content: AnyView
     @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinPushedPage) private var pushed
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let localBack {
-                CheinBackButton { localBack() }
-            } else if CheinRoute.hasExit {
-                CheinBackButton { CheinRoute.exitRoute() }
+            // A pushed App page keeps its system bar (title + back + swipe-back); popping it trims the lane path.
+            if !pushed {
+                if let localBack {
+                    CheinBackButton { localBack() }
+                } else if CheinRoute.hasExit {
+                    CheinBackButton { CheinRoute.exitRoute() }
+                }
             }
             content.environment(\.cheinLocalBack, nil)
         }
+        .cheinContentOwnsSystemBar(pushed)
     }
 }
 

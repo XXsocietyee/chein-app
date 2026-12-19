@@ -151,9 +151,7 @@ struct OfficeHost<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !pushed.isEmpty) }
-        #if os(iOS)
-        .navigationBarBackButtonHidden(true)
-        #endif
+        .cheinHidesSystemBack()
         .onPreferenceChange(OfficeSheetCoverKey.self) { sheetOpen = $0 }
         .overlay(alignment: .bottom) {
             if let notice {

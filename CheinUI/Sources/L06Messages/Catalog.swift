@@ -84,6 +84,8 @@ private struct L06RouteStack: View {
     @StateObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinLocalBack) private var localBack
+    /// The top page pops its own pushes (the live chat's message detail): edge-back is its, not this stack's.
+    @State private var topHandlesBack = false
     let presentation: L06Presentation
 
     init(root: L06Route, presentation: L06Presentation) {
@@ -99,6 +101,9 @@ private struct L06RouteStack: View {
                     let top = index == session.stack.count - 1
                     screen(route)
                         .id(route.id)
+                        .onPreferenceChange(CheinInnerNavigation.self) { active in
+                            if top { topHandlesBack = active }
+                        }
                         .scaleEffect(pageScale(index))
                         .offset(x: pageX(index, width: width))
                         .allowsHitTesting(top && session.edge == 0)
@@ -110,6 +115,7 @@ private struct L06RouteStack: View {
             .animation(session.draggingEdge ? nil : CheinMotion.push, value: session.zoom)
             .animation(session.draggingEdge ? nil : (session.edge == 0 ? CheinMotion.swipeBackCancel : CheinMotion.swipeBackFinish), value: session.edge)
             .simultaneousGesture(edgeSwipe(width))
+            .onChange(of: session.stack.count) { _, _ in topHandlesBack = false }
         }
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
@@ -137,7 +143,7 @@ private struct L06RouteStack: View {
     private func edgeSwipe(_ width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
             .onChanged { value in
-                guard session.stack.count > 1 else { return }
+                guard session.stack.count > 1, !topHandlesBack else { return }
                 guard value.startLocation.x < CheinSpace.side else { return }
                 guard abs(value.translation.width) > abs(value.translation.height) else { return }
                 session.followEdge(value.translation.width)
