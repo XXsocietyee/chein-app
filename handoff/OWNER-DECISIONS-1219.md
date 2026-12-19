@@ -16,3 +16,25 @@
 14. Add test accounts: a clean player, a second player and the club owner (9003).
 15. Enable community reads for the TEST environment now.
 16. Publishing in the app: players publish posts; clubs publish topics and templates; **game import and AR model import are required**.
+
+## Round 2 (owner "按推荐", 12-19) — conflicts found in the full document vault (plan §9.14 Q17–Q36)
+17. Theme World in v1: only the near-term items V01–V05; World Home / Journal / Chronicle later.
+18. Topics with stations the app cannot complete yet are hidden until those task types work.
+19. D20 natural 20 / natural 1 auto success/fail is ON by default (10-26 decision).
+20. Add a simple user-started audio player for node narration/voice.
+21. Keep the play backpack (built 10-04).
+22. Minors: under 14 blocked; 14–17 through the guardian authorisation flow; unknown age is not adult.
+23. 提现 shows the counterpart's WeChat contact (decision #5), not the platform support WeChat.
+24. Load failures show a native error state with retry (no 2-second auto-return).
+25. Keep follow lists.
+26. Refund window follows each ticket type as in the mini-program; update the legal page to match (replaces "flat 24 h" in #4).
+27. Roam check-in feedback is a toast only (0917 no-failure rule).
+28. Media: publish first, then review (10-27).
+29. Merge the collection pages into one.
+30. Club admins may redeem tickets; roster personal data is owner-only.
+31. The live 导演台 (director desk) is in v1.
+32. Orienteering uses the in-game map (12-17).
+33. Ship the stranger-DM gate (App Review 1.2).
+34. Shop NPC chat is not in v1.
+35. Player withdrawal: display only, no money moves (as #5).
+36. The app-ref AR玩法模板 doc is void; ignore it.
