@@ -47,7 +47,7 @@ final class ShareFunnelAnalyticsTests: XCTestCase {
         XCTAssertNil(topicOnly.entryChannel)
     }
 
-    func testPayloadsSurviveTheClientSanitizer() {
+    @MainActor func testPayloadsSurviveTheClientSanitizer() {
         let steps: [ShareFunnelStep] = [
             .shareCreated(kind: "recap", publicID: 4, channel: "copy_link"),
             .linkOpened(kind: "stamp", publicID: 5, source: "url"),
