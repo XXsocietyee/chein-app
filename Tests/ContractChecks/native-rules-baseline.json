@@ -1,29 +1,29 @@
 {
   "adoption": {
-    "content_unavailable": 606,
+    "content_unavailable": 608,
     "dynamic_type_scaled": 515,
     "glass_button_style": 0,
     "glass_effect_total": 1,
     "sensory_feedback": 270,
     "swift_charts": 5,
     "tipkit": 0,
-    "toolbar_placements": 669,
+    "toolbar_placements": 673,
     "zoom_transition": 2,
-    "zstack": 1324
+    "zstack": 1323
   },
-  "files_scanned": 2551,
+  "files_scanned": 2555,
   "paths": [
     "CheinUI/Sources",
     "App"
   ],
   "violations": {
     "back_button_hidden": 9,
-    "custom_back_button": 16,
-    "fixed_font_size": 82,
+    "custom_back_button": 15,
+    "fixed_font_size": 81,
     "fixed_text_height": 41,
     "geometry_reader": 396,
     "glass_in_content": 0,
-    "hand_close_button": 79,
+    "hand_close_button": 78,
     "hardcoded_color": 101,
     "hidden_nav_bar": 16,
     "screen_bounds": 3,
