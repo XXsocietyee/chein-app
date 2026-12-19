@@ -64,8 +64,10 @@ live classes in `App/CheinDataL10TeamsLive.swift` and `App/CheinDataL17TopicsLiv
   Live 本场招募 works when `my-teams` gets `ownerType/ownerId`.
 - Lobby 申请加入 reuses the map's apply coordinator; if the coordinator refuses a team it did not list on the map, the page
   shows the generic failure copy. Needs a check on device.
-- I could not compile here (Linux); the `cheinui-compile` workflow does not trigger on PRs into `native/v4-1219`
-  (branch filter `native/launch-*`), so it was started by `workflow_dispatch` on this branch — see the PR.
+- The `cheinui-compile` workflow does not trigger on PRs into `native/v4-1219` (branch filter `native/launch-*`); it was
+  started by `workflow_dispatch` on this branch (green, see Checks). Release was not built (flag-off paths are the old code).
+- `CheinUI/Sources/CheinRoute/CheinFeature.swift` also exists on the play / passport / me / event branches with the same
+  name and Debug-on / Release-off meaning but slightly different text: an add/add conflict to resolve by keeping one.
 
 ## Open questions (owner)
 1. Matrix grey note: the prototype names `/api/play/arrive` and `members[].doneTaskIds`; the app shows the same rule without
@@ -82,4 +84,6 @@ live classes in `App/CheinDataL10TeamsLive.swift` and `App/CheinDataL17TopicsLiv
 
 ## Checks
 - `python3 Tests/ContractChecks/check_no_nested_navigation_stack.py` — ok.
-- Contract ratchet: see the PR description (run locally before push).
+- Contract ratchet (`tools/ci/contract_ratchet.py`, run locally): 308 failing — the same set as `native/v4-1219` (ratchet 309).
+- `cheinui-compile` (Debug app build, iOS Simulator) via `workflow_dispatch` on `native/v4-team`: **BUILD SUCCEEDED** —
+  https://github.com/XXsocietyee/chein-app/actions/runs/50499878881
