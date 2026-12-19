@@ -117,6 +117,12 @@ enum L17Data {
         return sampleChapters
     }
 
+    /// A live page (`chaptersKey` set) whose server sent no chapters: callers show none, not the samples.
+    static var liveChapterless: Bool {
+        guard let key = L17LiveCache.chaptersKey else { return false }
+        return L17LiveCache.chapters[key]?.isEmpty ?? true
+    }
+
     static let sampleChapters: [L17Chapter] = [
         L17Chapter(
             id: "ch1",

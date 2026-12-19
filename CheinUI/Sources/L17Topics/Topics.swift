@@ -579,10 +579,11 @@ struct L17TopicDetail: View {
     // MARK: cover (welcome)
 
     private func cover(viewport: CGFloat, inset: CGFloat, proxy: ScrollViewProxy) -> some View {
-        let chapter = L17Data.chapters[min(deck, L17Data.chapters.count - 1)]
-        let key = L17TdSplit.title(chapter.title).0
+        let chapterless = L17Data.liveChapterless
+        let chapter: L17Chapter? = chapterless ? nil : L17Data.chapters[min(deck, L17Data.chapters.count - 1)]
+        let key = chapter.map { L17TdSplit.title($0.title).0 } ?? topic.title
         return ZStack(alignment: .bottomLeading) {
-            L17TdArt(symbol: chapter.nodes.first?.symbol ?? topic.symbol, picture: chapter.cover)
+            L17TdArt(symbol: chapter?.nodes.first?.symbol ?? topic.symbol, picture: chapter?.cover)
                 .modifier(L17KenBurns())
             LinearGradient(
                 stops: [
@@ -610,7 +611,9 @@ struct L17TopicDetail: View {
                     .padding(.top, inset + CheinHit.minimum + 4)
                 }
                 VStack(spacing: 4) {
-                    Text(L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters").text(lang))
+                    Text((chapterless
+                          ? L17Copy("\(topic.city.zh) · \(topic.type.zh)", "\(topic.city.en) · \(topic.type.en)")
+                          : L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters")).text(lang))
                         .font(.chein(.caption, weight: .semibold))
                         .tracking(1.5)
                         .foregroundStyle(CheinColor.textSecondary)
@@ -622,8 +625,10 @@ struct L17TopicDetail: View {
                 }
                 .multilineTextAlignment(.center)
                 .padding(.top, state == "offline" ? L17Metric.stack : max(CheinTopic.welcomeTop, inset + CheinHit.minimum))
-                L17TdWelcomeDeck(chapters: L17Data.chapters, index: $deck)
-                    .padding(.top, state == "offline" ? L17Metric.tight : CheinSpace.sectionTop * 2)
+                if !chapterless {
+                    L17TdWelcomeDeck(chapters: L17Data.chapters, index: $deck)
+                        .padding(.top, state == "offline" ? L17Metric.tight : CheinSpace.sectionTop * 2)
+                }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -744,7 +749,11 @@ struct L17TopicDetail: View {
                 .tracking(lang == .en ? 0.3 : 2)
                 .foregroundStyle(CheinColor.textTertiary)
             L17Text(topic.title, style: .largeTitle, weight: .semibold)
-            L17Text(L17Copy("沿着城市年轮，找到建筑细节与街区故事。六座老建筑、三章线索，一个下午走完一段上海。", "Follow the city's rings to building details and block stories. Six old buildings, three chapters of clues, one afternoon of Shanghai."), style: .footnote, color: CheinColor.textSecondary)
+            if !liveMode {
+                L17Text(L17Copy("沿着城市年轮，找到建筑细节与街区故事。六座老建筑、三章线索，一个下午走完一段上海。", "Follow the city's rings to building details and block stories. Six old buildings, three chapters of clues, one afternoon of Shanghai."), style: .footnote, color: CheinColor.textSecondary)
+            } else if !topic.subtitle.zh.isEmpty {
+                L17Text(topic.subtitle, style: .footnote, color: CheinColor.textSecondary)
+            }
             HStack(spacing: L17Metric.stack - 2) {
                 Button(action: ctaAction) {
                     L17Text(ctaTitle, style: .subhead, weight: .semibold, color: ctaOff ? CheinColor.textSecondary : CheinColor.primaryText, alignment: .center)
@@ -1022,73 +1031,84 @@ struct L17TopicDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             heading(topic.title, top: CheinSpace.side + 4)
             L17Text(topic.subtitle, style: .body, color: CheinColor.textSecondary)
-            heading(L17Copy("参与商家 · \(L17TdDetailData.merchants.count) 家", "Participating shops · \(L17TdDetailData.merchants.count)"))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinRadius.s) {
-                    ForEach(L17TdDetailData.merchants) { merchant in
-                        merchantCard(merchant)
+            // Shops, chapters, story, sessions, brands and reviews below are fixtures: live shows only what the server sent.
+            if !liveMode {
+                heading(L17Copy("参与商家 · \(L17TdDetailData.merchants.count) 家", "Participating shops · \(L17TdDetailData.merchants.count)"))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CheinRadius.s) {
+                        ForEach(L17TdDetailData.merchants) { merchant in
+                            merchantCard(merchant)
+                        }
                     }
+                    .scrollTargetLayout()
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.bottom, 4)
                 }
-                .scrollTargetLayout()
-                .padding(.horizontal, L17Metric.inset)
-                .padding(.bottom, 4)
+                .scrollTargetBehavior(.viewAligned)
+                .padding(.horizontal, -L17Metric.inset)
             }
-            .scrollTargetBehavior(.viewAligned)
-            .padding(.horizontal, -L17Metric.inset)
             if applied {
                 rowButton("clock", L17Copy("开局前准备 · 还有 \(prep.openCount) 项未勾选", "Before you start · \(prep.openCount) still unchecked")) { session.present(.prep) }
             }
             heading(L17Copy("节点介绍", "Stop intro"))
-            VStack(spacing: CheinRadius.s - 2) {
-                ForEach(L17Data.chapters) { chapter in
-                    chapterRow(chapter)
-                }
-            }
-            hairline.padding(.top, CheinSpace.side + 4)
-            heading(L17Copy("活动内容", "Event content"))
-            L17Text(L17Copy("1937 年的一个清晨，城里的钟楼一夜之间停摆。七十年后，有人在老建筑的门牌、窗棂和奠基石上留下了一串年份。\n\n你会收到第一张线索卡：从思南路出发，读懂每一栋房子开口说的那一年。", "One morning in 1937 the bell tower stopped. Seventy years later someone left a string of years on doorplates, window frames, and foundation stones.\n\nYou get the first clue card: start on Sinan Road and read the year each house is willing to say."), style: .body, color: CheinColor.textSecondary)
-                .lineSpacing(4)
-            VStack(alignment: .leading, spacing: 0) {
-                L17Text(L17Copy("出发前", "Before you go"), style: .footnote, weight: .semibold)
-                    .padding(.bottom, L17Metric.tight)
-                ForEach(L17TdDetailData.departNotes(for: topic), id: \.zh) { note in
-                    HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
-                        Circle().fill(CheinColor.textTertiary).frame(width: 5, height: 5)
-                            .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
-                        L17Text(note, style: .footnote, color: CheinColor.textSecondary)
+            if L17Data.liveChapterless {
+                L17Text(L17Copy("这个主题还没有公开的章节和节点", "This theme has no published chapters or stops yet"), style: .footnote, color: CheinColor.textTertiary)
+            } else {
+                VStack(spacing: CheinRadius.s - 2) {
+                    ForEach(L17Data.chapters) { chapter in
+                        chapterRow(chapter)
                     }
-                    .padding(.vertical, 5)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s + 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .padding(.top, CheinSpace.side)
-            heading(L17Copy("场次", "Sessions"), top: CheinSpace.sectionTop - 2)
-            L17Text(L17Copy("本期可售 \(blocked ? 0 : 40) 张", "\(blocked ? 0 : 40) tickets on sale this period"), style: .caption, color: CheinColor.textTertiary)
-                .padding(.top, -6)
-                .padding(.bottom, CheinRadius.s - 2)
-            VStack(spacing: CheinRadius.s - 2) {
-                sessionRow(L17Copy("周六下午场", "Saturday afternoon"), L17Copy("12月13日 14:00–18:00", "Dec 13, 14:00–18:00"), L17Copy("思南公馆南门", "South gate, Sinan Mansions"), 39, blocked ? 0 : 8)
-                sessionRow(L17Copy("周日夜行场", "Sunday night"), L17Copy("12月14日 19:00–22:30", "Dec 14, 19:00–22:30"), L17Copy("大世界正门", "Great World main gate"), 49, blocked ? 0 : 3)
-            }
-            L17Text(L17Copy("场次内自由顺序，不带队", "Any order inside a session. Nobody leads the group"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 4)
             hairline.padding(.top, CheinSpace.side + 4)
-            heading(L17Copy("参与品牌", "Participating brands"))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinRadius.s + 2) {
-                    brand("person.3", L17Copy("外滩夜行俱乐部", "Bund Night Club"), L17Copy("俱乐部", "Club"), picture: L17Pic.clubHero) { session.go(CheinLink.to("club-detail")) }
-                    brand("book.closed", L17Copy("思南书局", "Sinan Books"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m1")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
-                    brand("cup.and.saucer", L17Copy("老码头咖啡", "Old Dock Coffee"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m2")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
+            if !liveMode {
+                heading(L17Copy("活动内容", "Event content"))
+                L17Text(L17Copy("1937 年的一个清晨，城里的钟楼一夜之间停摆。七十年后，有人在老建筑的门牌、窗棂和奠基石上留下了一串年份。\n\n你会收到第一张线索卡：从思南路出发，读懂每一栋房子开口说的那一年。", "One morning in 1937 the bell tower stopped. Seventy years later someone left a string of years on doorplates, window frames, and foundation stones.\n\nYou get the first clue card: start on Sinan Road and read the year each house is willing to say."), style: .body, color: CheinColor.textSecondary)
+                    .lineSpacing(4)
+                VStack(alignment: .leading, spacing: 0) {
+                    L17Text(L17Copy("出发前", "Before you go"), style: .footnote, weight: .semibold)
+                        .padding(.bottom, L17Metric.tight)
+                    ForEach(L17TdDetailData.departNotes(for: topic), id: \.zh) { note in
+                        HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
+                            Circle().fill(CheinColor.textTertiary).frame(width: 5, height: 5)
+                                .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
+                            L17Text(note, style: .footnote, color: CheinColor.textSecondary)
+                        }
+                        .padding(.vertical, 5)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s + 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .padding(.top, CheinSpace.side)
+                heading(L17Copy("场次", "Sessions"), top: CheinSpace.sectionTop - 2)
+                L17Text(L17Copy("本期可售 \(blocked ? 0 : 40) 张", "\(blocked ? 0 : 40) tickets on sale this period"), style: .caption, color: CheinColor.textTertiary)
+                    .padding(.top, -6)
+                    .padding(.bottom, CheinRadius.s - 2)
+                VStack(spacing: CheinRadius.s - 2) {
+                    sessionRow(L17Copy("周六下午场", "Saturday afternoon"), L17Copy("12月13日 14:00–18:00", "Dec 13, 14:00–18:00"), L17Copy("思南公馆南门", "South gate, Sinan Mansions"), 39, blocked ? 0 : 8)
+                    sessionRow(L17Copy("周日夜行场", "Sunday night"), L17Copy("12月14日 19:00–22:30", "Dec 14, 19:00–22:30"), L17Copy("大世界正门", "Great World main gate"), 49, blocked ? 0 : 3)
+                }
+                L17Text(L17Copy("场次内自由顺序，不带队", "Any order inside a session. Nobody leads the group"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
+                hairline.padding(.top, CheinSpace.side + 4)
+                heading(L17Copy("参与品牌", "Participating brands"))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinRadius.s + 2) {
+                        brand("person.3", L17Copy("外滩夜行俱乐部", "Bund Night Club"), L17Copy("俱乐部", "Club"), picture: L17Pic.clubHero) { session.go(CheinLink.to("club-detail")) }
+                        brand("book.closed", L17Copy("思南书局", "Sinan Books"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m1")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
+                        brand("cup.and.saucer", L17Copy("老码头咖啡", "Old Dock Coffee"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m2")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
+                    }
                 }
             }
             heading(L17Copy("组队", "Team up"))
             teams
-            heading(L17Copy("评价", "Reviews"))
-            reviews
+            if !liveMode {
+                heading(L17Copy("评价", "Reviews"))
+                reviews
+            }
             Button(action: { session.present(.menu(reportMenu(page: true))) }) {
                 Text(L17Copy("举报", "Report").text(lang))
                     .font(.chein(.footnote))
