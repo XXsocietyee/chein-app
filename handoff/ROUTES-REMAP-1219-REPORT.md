@@ -132,6 +132,8 @@ NOT-A-CALL:
 4. After the next production deploy, flip the 3 STALE rows to `.liveInProduction` and wire them.
 
 ## Verification
-- Swift is not available on Linux. Compile check: `cheinui-compile.yml` dispatched on `routes/remap-1219` (see the PR for
-  the run results). The XCTest targets are not built by that workflow.
-- `Tests/ContractChecks` (Python) was run on the base branch and on this branch to compare failures (see the PR).
+- Compile check: `cheinui-compile.yml` on `routes/remap-1219` @ `08955b08c`: **success** (runs 50431776112, 50431763790),
+  first try, no fixes needed. That workflow builds the app (App/Core/CheinUI). The XCTest targets, including the new
+  `Tests/CoreTests/RoutesRemap1219/*`, are not built by it and were not run.
+- `Tests/ContractChecks` (Python): 319 failed / 5722 passed on both the base branch and this branch, with the same
+  failure set, so nothing new.
