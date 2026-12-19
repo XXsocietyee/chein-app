@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -10,6 +11,7 @@ import AppKit
 struct SettingsScreen: View {
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinSetLang) private var setLang
+    @Environment(\.cheinSessionPage) private var sessionPage
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var deck = LaneDeck()
     let state: String
@@ -168,7 +170,10 @@ struct SettingsScreen: View {
                         .allowsHitTesting(false)
                 }
             }
-            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go(CheinLink.to("merchant-intro")) })
+            // Merchant onboarding is off in the hosted player app (`L02MerchantAccess.hidden`); only the prototype offers it.
+            if sessionPage == nil {
+                AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go(CheinLink.to("merchant-intro")) })
+            }
         }
     }
 
