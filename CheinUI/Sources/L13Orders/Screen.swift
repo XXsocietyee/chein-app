@@ -18,12 +18,11 @@ public struct L13OrdersRoot: View {
     }
 
     public var body: some View {
-        NavigationStack(path: $session.path) {
+        CheinLaneStack(path: $session.path) {
             L13Page(id: pageID, state: state, params: params)
-                .navigationDestination(for: L13Hop.self) { hop in
-                    L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
-                        .id(hop)
-                }
+        } page: { hop in
+            L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
+                .id(hop)
         }
         #if os(iOS)
         .fullScreenCover(item: $session.projectDestination, content: projectsPage)
@@ -48,6 +47,7 @@ public struct L13OrdersRoot: View {
 
     private func projectsPage(_ destination: L13Hop) -> some View {
         CheinRoutedPage(id: destination.id, state: destination.state, params: destination.params)
+            .cheinPresentationRoot()
     }
 }
 

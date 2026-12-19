@@ -104,12 +104,11 @@ private struct DiscordPreviewRoot: View {
     private var shareOpen: Bool { session.sheet == .share }
 
     var body: some View {
-        NavigationStack(path: session.binding(\.path)) {
+        CheinLaneStack(path: session.binding(\.path)) {
             DiscordRouter(pageID: pageID, state: state, showsBack: false)
-                .navigationDestination(for: String.self) { link in
-                    let target = DiscordLink.decode(link)
-                    DiscordRouter(pageID: target.id, state: target.state, params: target.params, showsBack: true)
-                }
+        } page: { link in
+            let target = DiscordLink.decode(link)
+            DiscordRouter(pageID: target.id, state: target.state, params: target.params, showsBack: true)
         }
         .tint(CheinColor.accent)
         .preferredColorScheme(.dark)

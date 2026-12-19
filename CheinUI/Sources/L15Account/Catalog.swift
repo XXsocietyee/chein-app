@@ -72,11 +72,10 @@ public struct L15AccountScreen: View {
     }
 
     private var accountStack: some View {
-        NavigationStack(path: $hub.stack) {
+        CheinLaneStack(path: $hub.stack) {
             AccountPageBody(route: root)
-                .navigationDestination(for: L15Route.self) { route in
-                    AccountPageBody(route: route)
-                }
+        } page: { route in
+            AccountPageBody(route: route)
         }
         .animation(CheinMotion.push, value: hub.stack)
         .preference(key: CheinInnerNavigation.self, value: !hub.stack.isEmpty)

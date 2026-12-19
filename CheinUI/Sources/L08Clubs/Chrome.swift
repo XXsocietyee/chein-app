@@ -534,16 +534,15 @@ public struct L08Screen: View {
     }
 
     private var preview: some View {
-        NavigationStack(path: $session.path) {
+        CheinLaneStack(path: $session.path) {
             L08SwipeBack {
                 L08PageBody(pageID: pageID, state: state, clubID: clubID)
             }
-            .navigationDestination(for: L08Route.self) { route in
-                L08SwipeBack {
-                    L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID, params: route.params)
-                }
-                .environment(\.l08Root, false)
+        } page: { route in
+            L08SwipeBack {
+                L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID, params: route.params)
             }
+            .environment(\.l08Root, false)
         }
         .environment(\.l08Root, true)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }

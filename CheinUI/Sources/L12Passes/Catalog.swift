@@ -31,11 +31,10 @@ public struct L12PassesRoot: View {
     }
 
     public var body: some View {
-        NavigationStack(path: $session.path) {
+        CheinLaneStack(path: $session.path) {
             L12Page(pageID: pageID, state: state, params: params, showsBack: false)
-                .navigationDestination(for: L12Destination.self) { destination in
-                    L12Page(pageID: destination.pageID, state: destination.state, params: destination.params, showsBack: true)
-                }
+        } page: { destination in
+            L12Page(pageID: destination.pageID, state: destination.state, params: destination.params, showsBack: true)
         }
         #if os(iOS)
         .fullScreenCover(item: $session.topic, content: topicPage)
@@ -63,6 +62,7 @@ public struct L12PassesRoot: View {
 
     private func topicPage(_ destination: L12Destination) -> some View {
         CheinRoutedPage(id: destination.pageID, state: destination.state, params: destination.params)
+            .cheinPresentationRoot()
     }
 }
 
