@@ -436,7 +436,7 @@ html{--fit:1}
 .tabbar.gone{transform:translateY(170px);opacity:0;pointer-events:none}
 .tabbar.gone *{pointer-events:none}
 .miniplayer.playing .mp-art{width:100%}
-.sh-x{position:absolute;top:14px;left:14px;z-index:4;width:36px;height:36px;border-radius:16px;border:0;display:grid;place-items:center;color:var(--ink);background:rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);cursor:pointer;transition:transform .3s var(--el)}
+.sh-x{position:absolute;top:14px;right:14px;left:auto;z-index:4;width:36px;height:36px;border-radius:16px;border:0;display:grid;place-items:center;color:var(--ink);background:rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);cursor:pointer;transition:transform .3s var(--el)}
 .sh-x:active{transform:scale(.88)}
 .sheet h4{margin-top:10px}
 /* roam: avatar top-left, mini-program spacing (pages/roam .intro-head/.intro-top/.intro-nav) */
@@ -475,7 +475,7 @@ html{--fit:1}
 
 /* create-theme colour sheet */
 .sheet.cover:has([data-ct]){background:var(--ct,#8FE388);transition:transform .5s var(--spring),background .12s linear;padding-top:54px;color:var(--ct-ink,#141416)}
-.sheet.cover:has([data-ct]) .cover-x{left:16px;right:auto;top:58px;background:rgba(255,255,255,.35);color:var(--ct-ink,#141416)}
+.sheet.cover:has([data-ct]) .cover-x{right:16px;left:auto;top:58px;background:rgba(255,255,255,.35);color:var(--ct-ink,#141416)}
 .ct{display:flex;flex-direction:column;height:100%}
 .ct-top{display:flex;justify-content:flex-end;padding:4px 16px}
 .ct-go{height:40px;padding:0 18px;border-radius:22px;border:0;background:rgba(255,255,255,.4);color:inherit;opacity:.55;font:600 15px var(--sys);cursor:pointer;transition:opacity .2s,transform .3s var(--el)}
@@ -1040,7 +1040,7 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 
 /* full-screen verify / result: × top-left, centred icon and title, actions pinned */
 .sheet.cover.verify{display:flex;flex-direction:column;text-align:center;background:#0A0A0B;padding:0 0 20px}
-.sheet.cover.verify .cover-x{left:16px;right:auto;top:56px}
+.sheet.cover.verify .cover-x{right:16px;left:auto;top:56px}
 .sheet.cover.verify .dock-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex}
 .sheet.cover.verify .verify-body{margin:auto;display:flex;flex-direction:column;align-items:center;padding:88px 28px 24px}
 .sheet.cover.verify .verify-ic{width:88px;height:88px;border-radius:44px;display:grid;place-items:center;background:rgba(255,255,255,.08);margin-bottom:22px;color:#fff}

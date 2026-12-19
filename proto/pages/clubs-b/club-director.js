@@ -445,37 +445,44 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
     }).join('');
     return sheet(L('商家', 'Merchants'), `${sum}${lab(L('站点', 'Stops'))}<div class="cdirect-pad">${stops}</div>${ap ? lab(L('收到的申请', 'Applications received')) + `<div class="cdirect-pad">${ap}</div>` : ''}${lab(L('定向邀请', 'Direct invitations'))}${invRows}<p class="cdirect-note" style="margin-top:22px">${L('联系方式在商家接受合作后才下发；未确认的商家不展示手机号。', 'Contact details are shared only after a merchant accepts; unconfirmed merchants show no phone number.')}</p>${dock(L('邀请商家', 'Invite a merchant'), B.cb('dirInvStart'), false, L(`招商截止 ${DEADLINE[0]} · 截止前没回复的邀约会过期`, `Recruiting closes ${DEADLINE[1]} · invitations without a reply expire then`))}`, { tall: true, sub: TITLE });
   }
-  /* 邀请商家 — the kit's second card (D), three steps in one card: 选商家 → 选站点 → 发出邀约 (邀约承接) */
+  /* 邀请商家 — 12-19 owner round 3 (DESIGN-STANDARD-1219 §4): two steps that advance in place inside one D sheet.
+     × top-right always; back chevron top-left on step 2; no step pills, no bottom 上一步. Step 1 merchant cards (photo,
+     name, rating · distance, tappable → merchant detail). Step 2 stop, terms as key-value rows, personal message, send.
+     References: Strava find-friends list, Airbnb / Dianping shop cards, NRC settings rows. */
+  const SHOP_X = { m0: ['assets/home-search/shop.jpg', '4.9', '120 m'], m1: ['assets/home-search/mer1.jpg', '4.7', '80 m'], m2: ['assets/midlife-day.jpg', '4.6', '150 m'], m3: ['assets/shanghai-slice.jpg', '4.8', '220 m'], m4: ['assets/home-search/friends.jpg', '4.5', '300 m'], m5: ['assets/flavor-tour.jpg', '4.7', '90 m'] };
+  const cat = (x) => T(x.sub).split(' · ')[0];
+  function invHead(title, back) {
+    return `<div class="cdinv-hd">${back ? `<button type="button" class="cdinv-b"${B.cb('dirInvBack')} aria-label="${esc(L('返回', 'Back'))}">${G.back(18)}</button>` : '<span></span>'}<b>${esc(title)}</b><button type="button" class="cdinv-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button></div>`;
+  }
+  function shopCard(x, o) {
+    const ex = SHOP_X[x.id];
+    return `<div class="cdinv-shop${o.on ? ' is-on' : ''}${o.off ? ' is-off' : ''}"><button type="button" class="cdinv-ph" data-push="play-merchant" data-params='{"id":"${x.id}"}' aria-label="${esc(L(`查看${x.name[0]}`, `Open ${x.name[1]}`))}"><img src="${ex[0]}" alt=""></button><button type="button" class="cdinv-pick cdirect-pick"${o.off ? ' aria-disabled="true"' : B.cb('dirInvShop', x.id)} role="radio" aria-checked="${!!o.on}"><span class="tx"><b>${esc(T(x.name))}</b><span>★ ${ex[1]} · ${ex[2]} · ${esc(cat(x))}</span></span>${o.off ? `<span class="cdinv-nt"><i class="cdinv-dot" style="background:${o.note === L('已合作', 'Partner') ? '#30D158' : '#FF9F0A'}"></i>${esc(o.note)}</span>` : `<span class="cdinv-rd${o.on ? ' on' : ''}"></span>`}</button></div>`;
+  }
   function inviteSheet() {
-    const v = D.inv; const step = v.step;
-    const steps = [L('选商家', 'Merchant'), L('选站点', 'Stop'), L('发出邀约', 'Send')];
-    const bar = `<div class="cdirect-steps" role="list" aria-label="${esc(L(`第 ${step} 步，共 3 步`, `Step ${step} of 3`))}">${steps.map((t, i) => `<span role="listitem" class="${i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}"><i>${i + 1 < step ? '✓' : i + 1}</i>${esc(t)}</span>`).join('')}</div>${step > 1 ? `<button type="button" class="cdirect-back"${B.cb('dirInvBack')}>${G.chev(12)}${L('上一步', 'Back')}</button>` : ''}`;
+    const v = D.inv;
+    if (v.step === 3) v.step = 2;
     let body = ''; let foot = '';
-    if (step === 1) {
-      const q = (v.q || '').trim();
-      const list = SHOPS.filter((x) => !q || x.name.join(' ').toLowerCase().includes(q.toLowerCase()));
-      const rows = list.map((x) => {
+    if (v.step === 1) {
+      const rows = SHOPS.map((x) => {
         const dup = v.stop && INV.some((iv) => iv.m === x.id && iv.stop === v.stop && iv.st === 'invited');
-        const off = x.partner || dup;
-        const on = v.m === x.id;
-        return `<button type="button" class="cdirect-mem cdirect-pick${on ? ' is-on' : ''}${off ? ' is-off' : ''}"${off ? ' aria-disabled="true"' : B.cb('dirInvShop', x.id)} role="radio" aria-checked="${on}"><span class="cdirect-av">${esc(x.i)}</span><span class="in"><span class="tx"><b>${esc(T(x.name))}</b><span class="dim">${esc(dup ? L('已邀请过这一站，等对方回复', 'Already invited for this stop') : T(x.sub))}</span></span><span class="cdirect-st"><b class="${on ? 'ok' : ''}">${off ? (x.partner ? L('已合作', 'Partner') : L('已邀请', 'Invited')) : on ? L('已选', 'Selected') : L('邀约承接', 'Invite')}</b></span></span></button>`;
+        return shopCard(x, { on: v.m === x.id, off: x.partner || dup, note: x.partner ? L('已合作', 'Partner') : dup ? L('已邀请', 'Invited') : '' });
       }).join('');
-      const forStop = v.stop ? L(`为「${stopOf(v.stop).name[0]}」找商家`, `Find a merchant for “${stopOf(v.stop).name[1]}”`) : L('附近商家', 'Nearby merchants');
-      body = `<div class="cdirect-acts"><b>${esc(forStop)}</b>${mini(L('招商码', 'Recruit code'), 'dirInvQr')}${mini(L('发给好友', 'Send to a friend'), 'dirInvShare')}</div><input class="cdirect-input" type="search" data-no-dirty data-cdirect-shopq value="${esc(v.q || '')}" placeholder="${esc(L('搜索商家名称', 'Search merchants'))}" aria-label="${esc(L('搜索商家名称', 'Search merchants'))}"><div style="height:10px"></div><div role="radiogroup" aria-label="${esc(L('附近商家', 'Nearby merchants'))}">${rows || `<p class="cdirect-note" style="text-align:center;margin-top:24px">${L('附近暂时没有可以邀约的商家', 'No merchants nearby to invite right now')}</p>`}</div><p class="cdirect-note">${L('还没上平台的店铺：出这一站的招商码，或把位置卡发给好友。', 'Shops not on the platform yet: show this stop’s recruit code, or send the location card to a friend.')}</p>`;
+      const forStop = v.stop ? L(`为${stopLabel(stopOf(v.stop))}找商家`, `For ${stopLabel(stopOf(v.stop))}`) : '';
+      body = `${invHead(L('邀请商家', 'Invite a merchant'))}<div class="cdinv-q">${P.icon('search', 16)}<input type="search" data-no-dirty data-cdirect-shopq value="${esc(v.q || '')}" placeholder="${esc(L('搜索商家', 'Search merchants'))}" aria-label="${esc(L('搜索商家', 'Search merchants'))}"></div>${forStop ? `<p class="cdinv-cap">${esc(forStop)}</p>` : ''}<div class="cdinv-lab">${L('附近商家', 'Nearby')}<span>${mini(L('招商码', 'Code'), 'dirInvQr')}${mini(L('分享', 'Share'), 'dirInvShare')}</span></div><div class="cdinv-list" role="radiogroup" aria-label="${esc(L('附近商家', 'Nearby merchants'))}">${rows}</div>`;
       foot = dock(L('下一步', 'Next'), B.cb('dirInvNext'), !v.m);
-    } else if (step === 2) {
-      body = `${lab(L(`给 ${shopOf(v.m).name[0]} 选一站`, `Pick a stop for ${shopOf(v.m).name[1]}`))}<div class="cdirect-pad" role="radiogroup">${card(STOPS.map((s) => {
-        const k = stopState(s); const on = v.stop === s.id;
-        if (k !== 'open') return row({ title: stopLabel(s), sub: k === 'taken' ? L(`${s.taker[0]} 已承接`, `${s.taker[1]} takes it`) : L('已邀请，等对方回复或撤回后再邀', 'Invited — wait for a reply or withdraw first'), value: k === 'taken' ? L('已承接', 'Taken') : L('已邀请', 'Invited'), cls: 'two is-dim' });
-        return row({ title: stopLabel(s), sub: `${T(s.tier)} · ${T(s.terms)}`, value: on ? L('已选', 'Selected') : L('选择', 'Select'), tone: on ? 'ok' : 'hi', sel: on, cb: 'dirInvStop', arg: s.id, cls: 'two' });
-      }))}</div><p class="cdirect-note">${L('只有还没人接、也没有在等回复的站可以邀请。', 'Only stops nobody takes and with no invitation waiting can be picked.')}</p>`;
-      foot = dock(L('下一步', 'Next'), B.cb('dirInvNext'), !v.stop);
     } else {
-      const sh = shopOf(v.m); const st = stopOf(v.stop);
-      body = `${lab(L('邀约承接', 'Invitation to take the stop'))}<div class="cdirect-pad">${card([`<div class="cdirect-to"><span class="cdirect-av">${esc(sh.i)}</span><div class="tx"><b>${esc(T(sh.name))}</b><span>${esc(stopLabel(st))}</span></div></div>`])}</div>${lab(L('这一站的合作方式', 'Terms for this stop'))}<div class="cdirect-pad">${card([row({ title: T(st.terms), right: `<span class="cdirect-tier">${esc(T(st.tier))}</span>`, cls: 'h50' })])}</div>${lab(L('有效期', 'Valid until'))}<div class="cdirect-pad">${card([row({ title: L('招商截止前有效', 'Until recruiting closes'), value: T(DEADLINE), cls: 'h48' })])}</div><p class="cdirect-note">${L('写的就是这一站的档位和条件（只读）；商家只能接受或拒绝，不能换档。截止前没回复会过期。', 'The invitation carries this stop’s tier and terms as they are (read-only); the merchant can only accept or decline. It expires if there is no reply by the deadline.')}</p>`;
-      foot = dock(v.sending ? L('正在发出…', 'Sending…') : L('发出邀约', 'Send invitation'), B.cb('dirInvSend'), v.sending);
+      const sh = shopOf(v.m); const ex = SHOP_X[sh.id];
+      const st = v.stop ? stopOf(v.stop) : null;
+      const stops = STOPS.map((s) => {
+        const k = stopState(s); const on = v.stop === s.id;
+        if (k !== 'open') return `<div class="cdinv-opt is-off"><span class="tx"><b>${esc(stopLabel(s))}</b><span><i class="cdinv-dot" style="background:${k === 'taken' ? '#30D158' : '#FF9F0A'}"></i>${esc(k === 'taken' ? L(`${s.taker[0]} 已承接`, `${s.taker[1]} has it`) : L('已邀请 · 待回复', 'Invited · pending'))}</span></span></div>`;
+        return `<button type="button" class="cdinv-opt" role="radio" aria-checked="${on}"${B.cb('dirInvStop', s.id)}><span class="tx"><b>${esc(stopLabel(s))}</b><span>${esc(T(s.tier))}</span></span><span class="cdinv-rd${on ? ' on' : ''}"></span></button>`;
+      }).join('');
+      const terms = st ? `<div class="cdinv-lab">${L('条款', 'Terms')}</div><div class="cdinv-kv"><div><span>${L('合作方式', 'Type')}</span><b>${esc(T(st.tier))}</b></div><div><span>${L('玩家权益', 'Player perk')}</span><b>${esc(T(st.terms))}</b></div><div><span>${L('有效期至', 'Valid until')}</span><b>${esc(T(DEADLINE))}</b></div></div>` : '';
+      body = `${invHead(L('邀约设置', 'Invitation'), true)}<button type="button" class="cdinv-to" data-push="play-merchant" data-params='{"id":"${sh.id}"}'><img src="${ex[0]}" alt=""><span class="tx"><b>${esc(T(sh.name))}</b><span>★ ${ex[1]} · ${ex[2]} · ${esc(cat(sh))}</span></span>${G.chev(14)}</button><div class="cdinv-lab">${L('站点', 'Stop')}</div><div class="cdinv-g" role="radiogroup">${stops}</div>${terms}<div class="cdinv-lab">${L('留言', 'Message')}</div><div class="cdinv-msg"><textarea data-cdirect-msg maxlength="50" rows="2" placeholder="${esc(L('说一句话（可选）', 'Add a note (optional)'))}" aria-label="${esc(L('留言', 'Message'))}">${esc(v.msg || '')}</textarea><span data-cdirect-cnt>${(v.msg || '').length}/50</span></div>`;
+      foot = dock(v.sending ? L('正在发出…', 'Sending…') : L('发出邀约', 'Send invitation'), B.cb('dirInvSend'), v.sending || !v.stop);
     }
-    return sheet(L('邀请商家', 'Invite a merchant'), `<span hidden data-cdirect-inv></span>${bar}${body}${foot}`, { tall: true, layer: true });
+    return { tall: true, html: `<div class="cdirect-sheet layer cdinv"><span hidden data-cdirect-inv></span>${body}${foot}</div>` };
   }
 
   /* C3 更多 */
@@ -742,7 +749,7 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
         if (!root.isConnected) return;
         P.openSheet('merchants');
         if (st === 'merchant-invite') setTimeout(() => B.fn.dirInvStart(), 380);
-        if (st === 'merchant-confirm') setTimeout(() => { D.inv = { step: 3, m: 'm4', stop: 's4', fromStop: false, q: '', sending: false }; P.openSheet('merchantInvite', true); }, 380);
+        if (st === 'merchant-confirm') setTimeout(() => { D.inv = { step: 2, m: 'm4', stop: 's4', fromStop: false, q: '', sending: false, msg: '周末客流大，想请你们承接终点站。' }; P.openSheet('merchantInvite', true); }, 380);
       }, 120);
     },
   });
@@ -766,15 +773,12 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
   const invOpen = () => { const el = document.getElementById('sheet'); return !!(el && el.classList.contains('on') && el.querySelector('.cdirect-sheet.layer [data-cdirect-inv]')); };
   const invPaint = () => (invOpen() ? replaceSheet('merchantInvite') : P.openSheet('merchantInvite', true));
   B.fn.dirInvStart = (stopId) => { D.inv = { step: 1, m: null, stop: stopId || null, fromStop: !!stopId, q: '', sending: false }; P.openSheet('merchantInvite', true); };
-  B.fn.dirInvAgain = (id) => { const v = INV.find((x) => x.id === id); if (!v) return; D.inv = { step: 3, m: v.m, stop: v.stop, fromStop: true, q: '', sending: false }; P.openSheet('merchantInvite', true); };
+  B.fn.dirInvAgain = (id) => { const v = INV.find((x) => x.id === id); if (!v) return; D.inv = { step: 2, m: v.m, stop: v.stop, fromStop: true, q: '', sending: false }; P.openSheet('merchantInvite', true); };
   B.fn.dirInvShop = (id) => { D.inv.m = id; P.haptic('selection'); invPaint(); };
   B.fn.dirInvStop = (id) => { D.inv.stop = id; P.haptic('selection'); invPaint(); };
-  B.fn.dirInvNext = () => {
-    const v = D.inv;
-    if (v.step === 1) { if (!v.m) return; v.step = v.stop ? 3 : 2; } else if (v.step === 2) { if (!v.stop) return; v.step = 3; }
-    invPaint();
-  };
-  B.fn.dirInvBack = () => { const v = D.inv; v.step = v.step === 3 && !v.fromStop ? 2 : 1; if (v.step === 1 && !v.fromStop) v.stop = null; invPaint(); };
+  B.fn.dirInvNext = () => { const v = D.inv; if (v.step === 1 && v.m) { v.step = 2; invPaint(); const sc = document.querySelector('#sheet .dock-scroll'); if (sc) sc.scrollTop = 0; } };
+  B.fn.dirInvBack = () => { const v = D.inv; v.step = 1; if (!v.fromStop) v.stop = null; invPaint(); };
+  document.addEventListener('input', (e) => { const m = e.target.closest && e.target.closest('[data-cdirect-msg]'); if (!m) return; D.inv.msg = m.value.slice(0, 50); const c = document.querySelector('#sheet [data-cdirect-cnt]'); if (c) c.textContent = `${D.inv.msg.length}/50`; });
   B.fn.dirInvQr = () => P.toast(L('已打开这一站的招商码', 'Showing this stop’s recruit code'));
   B.fn.dirInvShare = () => P.toast(L('已打开分享，把位置卡发给好友', 'Share opened — send the location card'));
   B.fn.dirInvSend = () => {
@@ -852,4 +856,50 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
   });
   B.fn.dirCancelOk = () => { D.cancelled = true; P.closeOverlays(); P.haptic('warning'); B.rr('series'); };
   B.fn.dirBoard = () => { D.board = !D.board; B.rr('recap'); };
+
+  /* 12-19d 邀请商家 */
+  const stInv = document.createElement('style');
+  stInv.textContent = `
+.cdinv{padding:0 20px 24px!important;text-align:left}
+.cdinv-hd{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:40px 1fr 40px;align-items:center;height:64px;margin:0 -20px 8px;padding:8px 16px 0;background:rgba(28,28,30,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.cdinv-hd b{text-align:center;font:600 17px var(--sysd)}
+.cdinv-hd .cdinv-x{grid-column:3}
+.cdinv-b{width:40px;height:40px;border-radius:20px;border:.5px solid rgba(255,255,255,.16);background:rgba(120,120,128,.28);color:#fff;display:grid;place-items:center;cursor:pointer}
+.cdinv-q{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:rgba(118,118,128,.24);color:#8E8E93}
+.cdinv-q input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:400 17px var(--sys);outline:none}
+.cdinv-cap{margin:12px 0 0;font-size:14px;color:#8E8E93}
+.cdinv-lab{display:flex;align-items:center;justify-content:space-between;margin:28px 0 10px;font:600 20px var(--sysd)}
+.cdinv-lab span{display:flex;gap:8px}
+.cdinv-list{display:flex;flex-direction:column;gap:12px}
+.cdinv-shop{display:flex;align-items:stretch;border-radius:20px;background:#2C2C2E;overflow:hidden;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .2s}
+.cdinv-shop.is-on{box-shadow:inset 0 0 0 2px #F8F8F8}
+.cdinv-shop.is-off{opacity:.5}
+.cdinv-ph{flex:0 0 88px;padding:0;border:0;background:#1C1C1E;cursor:pointer}
+.cdinv-ph img{width:88px;height:100%;min-height:80px;object-fit:cover;display:block}
+.cdinv-pick{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:80px;padding:12px 16px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.cdinv-pick .tx,.cdinv-opt .tx,.cdinv-to .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.cdinv-pick .tx b,.cdinv-opt .tx b,.cdinv-to .tx b{font:600 16px var(--sys)}
+.cdinv-pick .tx span,.cdinv-opt .tx span,.cdinv-to .tx span{display:flex;align-items:center;gap:6px;font-size:14px;color:#8E8E93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdinv-nt{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#8E8E93}
+.cdinv-ph img{height:80px!important;min-height:0!important}
+.cdinv-rd{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:2px solid #636366;box-sizing:border-box}
+.cdinv-rd.on{border:7px solid #F8F8F8}
+.cdinv-to{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;border:0;border-radius:20px;background:#2C2C2E;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.cdinv-to img{width:52px;height:52px;border-radius:14px;object-fit:cover}
+.cdinv-to>svg{color:#636366;flex:0 0 auto}
+.cdinv-g{border-radius:20px;background:#2C2C2E;overflow:hidden}
+.cdinv-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 16px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;box-sizing:border-box}
+.cdinv-opt+.cdinv-opt{box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.cdinv-opt.is-off{cursor:default}.cdinv-opt.is-off .tx b{color:#8E8E93}
+.cdinv-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;font-style:normal}
+.cdinv-kv{border-radius:20px;background:#2C2C2E;padding:0 16px}
+.cdinv-kv div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px}
+.cdinv-kv div+div{box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.cdinv-kv span{font-size:15px;color:#8E8E93;flex:0 0 auto}
+.cdinv-kv b{font:500 15px var(--sys);text-align:right}
+.cdinv-msg{position:relative;border-radius:20px;background:#2C2C2E;padding:14px 16px 28px}
+.cdinv-msg textarea{width:100%;border:0;background:none;color:var(--ink);font:400 16px/1.4 var(--sys);resize:none;outline:none;min-height:46px}
+.cdinv-msg span{position:absolute;right:16px;bottom:10px;font-size:13px;color:#8E8E93;font-variant-numeric:tabular-nums}
+`;
+  document.head.appendChild(stInv);
 })(window.Proto);

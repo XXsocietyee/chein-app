@@ -624,7 +624,7 @@
     const own = adoptHeader(); if (!own || own.el.classList.contains('ios-sh')) return;
     own.el.classList.add('ios-sh', 'ios-adopt');
     const x = own.close || own.lead;
-    if (x) { x.classList.add('ios-x'); if (!x.querySelector('svg')) x.innerHTML = P.icon(own.close ? 'xmark' : 'back', 16); if (!x.getAttribute('aria-label')) x.setAttribute('aria-label', own.close ? '关闭' : '返回'); }
+    if (x) { x.classList.add('ios-x'); if (!own.close) x.classList.add('ios-back'); if (!x.querySelector('svg')) x.innerHTML = P.icon(own.close ? 'xmark' : 'back', 16); if (!x.getAttribute('aria-label')) x.setAttribute('aria-label', own.close ? '关闭' : '返回'); }
     if (own.ok && !own.ok.classList.contains('btn')) { own.ok.classList.add('ios-ok'); if (!own.ok.querySelector('svg')) { own.ok.setAttribute('aria-label', own.ok.textContent.trim() || '完成'); own.ok.innerHTML = P.icon('check', 16); } }
   }
   function tallChrome(res, ownClose, own) {
