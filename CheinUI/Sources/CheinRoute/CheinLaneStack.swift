@@ -306,11 +306,16 @@ private struct CheinHostedLane<Route: Hashable, Root: View, Page: View>: View {
     @Environment(\.cheinLocalBack) private var localBack
 
     var body: some View {
-        let rootPop: (@MainActor @Sendable () -> Void)? = isPresented ? { [dismiss] in dismiss() } : nil
         root
             .modifier(CheinChainedPush(path: $path, index: 0, page: page))
             .environment(\.cheinLocalBack, rootPop ?? localBack)
             .environment(\.cheinLanePop, rootPop)
+    }
+
+    private var rootPop: (@MainActor @Sendable () -> Void)? {
+        guard isPresented else { return nil }
+        let dismiss = dismiss
+        return { dismiss() }
     }
 }
 
@@ -320,19 +325,32 @@ private struct CheinChainedPush<Route: Hashable, Page: View>: ViewModifier {
     let page: (Route) -> Page
 
     func body(content: Content) -> some View {
-        content.navigationDestination(isPresented: Binding(
-            get: { path.count > index },
-            set: { shown in if !shown, path.count > index { path = CheinLanePath.popped(path, at: index) } }
-        )) {
-            if index < path.count {
-                page(path[index])
-                    .modifier(CheinChainedPush(path: $path, index: index + 1, page: page))
-                    .environment(\.cheinLocalBack, { [path = $path, index] in
-                        if path.wrappedValue.count > index { path.wrappedValue = CheinLanePath.popped(path.wrappedValue, at: index) }
-                    })
-                    .environment(\.cheinLanePop, nil)
-                    .environment(\.cheinPushedPage, true)
-            }
+        content.navigationDestination(isPresented: shown) { destination }
+    }
+
+    private var shown: Binding<Bool> {
+        let path = $path, index = index
+        return Binding(
+            get: { path.wrappedValue.count > index },
+            set: { if !$0 { CheinChainedPush.pop(path, at: index) } }
+        )
+    }
+
+    @ViewBuilder private var destination: some View {
+        if index < path.count {
+            AnyView(page(path[index]).modifier(CheinChainedPush(path: $path, index: index + 1, page: page)))
+                .environment(\.cheinLocalBack, back)
+                .environment(\.cheinLanePop, nil)
+                .environment(\.cheinPushedPage, true)
         }
+    }
+
+    private var back: @MainActor @Sendable () -> Void {
+        let path = $path, index = index
+        return { CheinChainedPush.pop(path, at: index) }
+    }
+
+    private static func pop(_ path: Binding<[Route]>, at index: Int) {
+        if path.wrappedValue.count > index { path.wrappedValue = CheinLanePath.popped(path.wrappedValue, at: index) }
     }
 }
