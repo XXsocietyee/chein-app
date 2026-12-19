@@ -101,7 +101,7 @@ import L04Passport
         return PassportRecapCopy.text(for: .outcomeUnknown)
     }
 
-    static func cheinCopy(_ text: PassportRecapCopy.Text) -> CheinCopy { CheinCopy(zh: text.zh, en: text.en) }
+    nonisolated static func cheinCopy(_ text: PassportRecapCopy.Text) -> CheinCopy { CheinCopy(zh: text.zh, en: text.en) }
 }
 
 /// Survives relaunch, so a stamp or claim whose answer was lost is replayed with the same key.
