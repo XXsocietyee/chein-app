@@ -29,6 +29,8 @@ apostrophes ’). `liquid-glass.md` is a curated guide, not Apple text; Apple's 
 ---
 
 
+> **Owner override 12-19 (OWNER-DECISIONS-1219 #12):** appearance is fixed by role, not the system — player side always dark (`.preferredColorScheme(.dark)` at the player root), merchant side always light. No in-app appearance switch. Semantic colours still apply inside each scheme; test Increase Contrast and Reduce Transparency in the fixed scheme.
+
 ## §0 Hybrid model (owner 12-19): native where it fits, custom where it creates — never one brush for everything
 
 Every screen is classified before work starts. The class decides what may be custom.
