@@ -2936,10 +2936,13 @@ struct ClubDetailPage: View {
             CheinCopy(zh: "夜色", en: "Dusk"),
             CheinCopy(zh: "印章", en: "Stamps")
         ]
-        let stats = [
+        let stats = live == nil ? [
             ("26", CheinCopy(zh: "成员", en: "Members")),
             ("4", CheinCopy(zh: "近期活动", en: "Recent events")),
             ("3", CheinCopy(zh: "条路线", en: "routes"))
+        ] : [
+            ("\(club.members)", CheinCopy(zh: "成员", en: "Members")),
+            ("\(eventRows.count)", CheinCopy(zh: "近期活动", en: "Recent events"))
         ]
         let night = posterStyle == 1
         let ink = night ? CheinColor.textPrimary : CheinColor.primaryText
@@ -2982,25 +2985,28 @@ struct ClubDetailPage: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                     }
                 }
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    Image(systemName: "qrcode")
-                        .font(.chein(.largeTitle))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
-                        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        Text("CY-BUND")
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(ink)
-                        L08Text(copy: CheinCopy(zh: "扫码加入俱乐部", en: "Scan to join the club"), style: .caption, color: ink)
-                        L08Text(copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer invites you · ¥10 off a new user's first order"), style: .caption, color: ink)
+                // Live clubs have no poster code or invite offer in the contract.
+                if live == nil {
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        Image(systemName: "qrcode")
+                            .font(.chein(.largeTitle))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                            Text("CY-BUND")
+                                .font(.chein(.body, weight: .bold))
+                                .foregroundStyle(ink)
+                            L08Text(copy: CheinCopy(zh: "扫码加入俱乐部", en: "Scan to join the club"), style: .caption, color: ink)
+                            L08Text(copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer invites you · ¥10 off a new user's first order"), style: .caption, color: ink)
+                        }
+                        Text("印")
+                            .font(.chein(.title2, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryFill)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(CheinColor.sealInk, in: Circle())
+                            .cheinHaptic(.heavy, trigger: sealTaps)
                     }
-                    Text("印")
-                        .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.sealInk, in: Circle())
-                        .cheinHaptic(.heavy, trigger: sealTaps)
                 }
             }
             .foregroundStyle(ink)
@@ -3019,13 +3025,15 @@ struct ClubDetailPage: View {
                 }
             }
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                posterAction("arrow.down.to.line", CheinCopy(zh: "保存到相册", en: "Save to Photos"), busy: posterSaving) {
-                    guard !posterSaving else { return }
-                    posterSaving = true
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(700))
-                        posterSaving = false
-                        session.say(L08Strings.savedPhotos)
+                if live == nil {
+                    posterAction("arrow.down.to.line", CheinCopy(zh: "保存到相册", en: "Save to Photos"), busy: posterSaving) {
+                        guard !posterSaving else { return }
+                        posterSaving = true
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(700))
+                            posterSaving = false
+                            session.say(L08Strings.savedPhotos)
+                        }
                     }
                 }
                 posterAction("square.and.arrow.up", CheinCopy(zh: "分享到…", en: "Share to…"), busy: false) {
