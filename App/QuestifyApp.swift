@@ -9,6 +9,8 @@ struct QuestifyApp: App {
     init() {
         // Critical path only. Live Activities and plan-activity observation run on the next main
         // turn (`ColdStartDeferredLaunch`), after this frame can commit.
+        ColdStartSignpost.begin()
+        MetricKitReporter.shared.start()
         MPNotificationTapRouter.shared.attach()
         QuestWidgetBoardPublisher.installControlRoute()
         #if DEBUG
@@ -35,6 +37,7 @@ struct QuestifyApp: App {
                     .onAppear { CheinDataLiveRegistry.clear() }
                 }
             }
+            .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
         }
     }
