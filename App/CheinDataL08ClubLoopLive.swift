@@ -126,7 +126,7 @@ enum ClubLoopMapping {
     private static func rsvp(_ summary: ClubRsvpSummary) -> L08EventRsvp {
         L08EventRsvp(activityID: summary.activityId, mine: ClubLoopMapping.choice(summary.myResponse),
                      going: summary.counts.going, interested: summary.counts.interested, cant: summary.counts.cant,
-                     faces: (summary.faces ?? []).map { L08Face(name: $0.nickname ?? "", avatarURL: $0.avatar ?? "") },
+                     faces: (summary.faces ?? []).map { L08RsvpFace(name: $0.nickname ?? "", avatarURL: $0.avatar ?? "") },
                      canSeeGuests: summary.canSeeGuests == true, host: summary.host == true, checkedIn: summary.checkedIn == true,
                      openForReplies: summary.openForReplies == true, cancelled: summary.event?.cancelled == true,
                      ended: summary.event?.ended == true)

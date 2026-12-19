@@ -30,7 +30,7 @@ public enum L08RsvpChoice: String, Sendable, Equatable, CaseIterable {
     case going, interested, cant
 }
 
-public struct L08Face: Sendable, Equatable {
+public struct L08RsvpFace: Sendable, Equatable {
     public let name: String
     /// Remote URL, empty when none.
     public let avatarURL: String
@@ -50,7 +50,7 @@ public struct L08EventRsvp: Sendable, Equatable {
     /// Nil when the server did not send it.
     public let cant: Int?
     /// Up to 8 members who answered Going, earliest first.
-    public let faces: [L08Face]
+    public let faces: [L08RsvpFace]
     public let canSeeGuests: Bool
     public let host: Bool
     public let checkedIn: Bool
@@ -58,7 +58,7 @@ public struct L08EventRsvp: Sendable, Equatable {
     public let cancelled: Bool
     public let ended: Bool
 
-    public init(activityID: Int, mine: L08RsvpChoice?, going: Int, interested: Int, cant: Int?, faces: [L08Face],
+    public init(activityID: Int, mine: L08RsvpChoice?, going: Int, interested: Int, cant: Int?, faces: [L08RsvpFace],
                 canSeeGuests: Bool, host: Bool, checkedIn: Bool, openForReplies: Bool, cancelled: Bool, ended: Bool) {
         self.activityID = activityID
         self.mine = mine
@@ -291,7 +291,7 @@ public final class L08ClubLoopSample: L08ClubLoopData {
     private func summary(_ activityID: Int) -> L08EventRsvp {
         let going = 11 + (mine == .going ? 1 : 0)
         return L08EventRsvp(activityID: activityID, mine: mine, going: going, interested: 5 + (mine == .interested ? 1 : 0),
-                            cant: 3, faces: [L08Face(name: "阿柚", avatarURL: ""), L08Face(name: "小鹿", avatarURL: "")],
+                            cant: 3, faces: [L08RsvpFace(name: "阿柚", avatarURL: ""), L08RsvpFace(name: "小鹿", avatarURL: "")],
                             canSeeGuests: mine != nil, host: false, checkedIn: false, openForReplies: true,
                             cancelled: false, ended: false)
     }

@@ -18,3 +18,9 @@ import CheinRoute
     #expect(board.myTeamID == 31)
     #expect(board.teams.allSatisfy { $0.maxMembers <= 4 })
 }
+
+@Test func regularAndPickupTeamsShareTheFourSeatCap() {
+    #expect(L10TeamLimits.maxMembers == 4)
+    #expect(L10TeamLimits.sizes == [2, 3, 4])
+    #expect(L10PickupRule.memberRange.upperBound == L10TeamLimits.maxMembers)
+}
