@@ -80,7 +80,7 @@ public struct L17TopicsScreen: View {
         // Every `session.go(id)` pushes a real page: this lane's own screen, or the owning lane's
         // screen through `CheinRoutedPage` (proto `data-push`), with system swipe-back.
         CheinLaneStack(path: $path) {
-            L17PageFrame(pageID: pageID, session: $session, path: $path)
+            L17PageFrame(pageID: pageID, isRoot: true, session: $session, path: $path)
         } destination: { route in
             L17PushedPage(route: route, path: $path)
         }
@@ -117,14 +117,18 @@ struct L17PushedPage: View {
 struct L17PageFrame: View {
     let pageID: String
     var params: [String: String] = [:]
+    var isRoot = false
     @Binding var session: L17Session
     @Binding var path: [L17Route]
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.cheinLocalBack) private var localBack
 
     var body: some View {
         L17Host(session: $session) {
             L17TopicsPage(pageID: pageID, params: params, session: $session)
         }
+        .environment(\.l17Back, back)
         .cheinHidesSystemBar()
         .onChange(of: session.destination) { _, next in
             guard let next else { return }
@@ -137,8 +141,25 @@ struct L17PageFrame: View {
             path.append(L17Route(id: next, serial: (path.last?.serial ?? 0) + 1, params: params, state: state))
         }
         .onChange(of: session.backTick) { _, _ in
-            dismiss()
+            back()
         }
+    }
+
+    /// The lane root goes back the way its host says (a pushed page's `dismiss`, or the frame of a container's own
+    /// in-screen stack); a pushed page pops itself.
+    private func back() {
+        if isRoot, let localBack { localBack() } else if isPresented { dismiss() } else { CheinRoute.exitRoute() }
+    }
+}
+
+private enum L17BackKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var l17Back: (@MainActor () -> Void)? {
+        get { self[L17BackKey.self] }
+        set { self[L17BackKey.self] = newValue }
     }
 }
 
@@ -146,10 +167,13 @@ struct L17PageFrame: View {
 struct L17BackButton: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
+    @Environment(\.l17Back) private var back
 
     var body: some View {
         // At the lane's root (opened from another lane) there is nothing to dismiss: go back there.
-        CheinBackButton { if isPresented { dismiss() } else { CheinRoute.exitRoute() } }
+        CheinBackButton {
+            if let back { back() } else if isPresented { dismiss() } else { CheinRoute.exitRoute() }
+        }
     }
 }
 

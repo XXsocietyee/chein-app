@@ -185,6 +185,7 @@ enum L04Copy {
     static let filmPlan = c("苏州河胶片计划", "Suzhou Creek Film Project")
     static let oldTown = c("老城慢行", "Old town stroll")
     static let freeRoam = c("自由漫游", "Free roam")
+    static let syncing = c("同步中", "Syncing")
     static let miniLoop = c("外滩源一小圈", "Rockbund mini loop")
     static let wukang = c("武康路慢走", "Wukang Road slow walk")
     static let fucheng = c("芙城公园 · 老门柱", "Fucheng Park · Old gatepost")

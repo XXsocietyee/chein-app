@@ -122,6 +122,8 @@ public struct L02DiscoverScreen: View {
         .environmentObject(session)
         .environment(\.cheinLang, lang)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.stack.count > 1) }
+        // The edge drag below pops this screen's own frames; the system swipe would pop the whole screen.
+        .cheinSystemSwipeBack(session.stack.count > 1 ? false : nil)
         .task(id: session.toastID) {
             guard session.toast != nil else { return }
             try? await Task.sleep(nanoseconds: L02Timing.toast)
@@ -140,7 +142,7 @@ public struct L02DiscoverScreen: View {
                     let top = index == session.stack.count - 1
                     let width = max(geo.size.width, 1)
                     let progress = min(1, max(0, edge) / width)
-                    screen(frame)
+                    framed(frame, above: index > 0)
                         .frame(width: geo.size.width, height: geo.size.height)
                         .offset(x: top ? edge : -width * 0.3 * (1 - progress))
                         .zIndex(Double(index))
@@ -180,6 +182,16 @@ public struct L02DiscoverScreen: View {
                     withAnimation(CheinMotion.swipeBackCancel) { edge = 0 }
                 }
             }
+    }
+
+    /// A frame above the first pops back to the one below it, also from a lane root the frame shows.
+    @ViewBuilder
+    private func framed(_ frame: L02Frame, above: Bool) -> some View {
+        if above {
+            screen(frame).cheinInScreenBack({ [weak session] in session?.pop() })
+        } else {
+            screen(frame)
+        }
     }
 
     @ViewBuilder

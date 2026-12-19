@@ -16,6 +16,7 @@ struct L04Run: Identifiable {
     var stamps: Int
     var month: CheinCopy?
     var route: String
+    var syncing = false
 }
 
 struct L04Place: Identifiable {

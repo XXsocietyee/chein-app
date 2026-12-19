@@ -55,8 +55,9 @@ import L04Passport
     // MARK: 漫游记录
 
     /// The server history (`GET api/roam/passport/history`) is the account's record and survives a reinstall. As in the
-    /// mini-program, it lists only server walks: their distance, shops and time win, and this device's record of the same
-    /// walk adds its time stamp, zone, medals and stamps.
+    /// mini-program, server walks carry the stats: their distance, shops and time win, and this device's record of the same
+    /// walk adds its time stamp, zone, medals and stamps. A walk that just finished here and is not listed yet shows on top
+    /// as syncing, without stats.
     func l04History() async -> CheinLoad<L04LiveHistory> {
         guard let session, session.account != nil else { return .failed(message: Self.signInText) }
         let reader = session.roamExperienceReader
@@ -67,6 +68,7 @@ import L04Passport
         switch server {
         case .success(let facts)?:
             runs = facts.map { Self.run($0, local: RoamPassportHistoryContract.localRecord(for: $0, in: records)) }
+            runs += RoamPassportHistoryContract.pendingSync(records, facts: facts).map(Self.syncing)
         case .failure(let error)?:
             // An unread server history is a read failure, not "no roams yet".
             return .failed(message: Self.describe(error))
@@ -107,6 +109,11 @@ import L04Passport
         return L04LiveRun(id: String(record.ts), zone: record.meaningfulZone, recordedAtMs: record.ts,
                           kilometers: record.distance, shops: record.shops, duration: record.durationText,
                           seconds: record.durSec, medals: medals, stamps: record.photos.count)
+    }
+
+    private static func syncing(_ record: RoamHistoryRecord) -> L04LiveRun {
+        L04LiveRun(id: String(record.ts), zone: record.meaningfulZone, recordedAtMs: record.ts, kilometers: nil, shops: nil,
+                   duration: nil, seconds: nil, medals: [], stamps: 0, syncing: true)
     }
 
     private static func run(_ fact: RoamPassportHistoryFact, local: RoamHistoryRecord?) -> L04LiveRun {
