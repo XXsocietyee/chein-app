@@ -79,7 +79,7 @@ struct L08Face: View {
     var side: CGFloat = 40
 
     var body: some View {
-        L08Photo(path: path)
+        L08Photo(path: path.isEmpty ? "member/avatar-default.webp" : path)
             .frame(width: side, height: side)
             .clipShape(Circle())
             .accessibilityHidden(true)
