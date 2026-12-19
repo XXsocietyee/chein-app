@@ -118,18 +118,18 @@
     },
     render: ({ state: st0 }) => { const state = st0 === 'normal' ? 'approaching' : st0;
       const a = ARRIVE[state] || ARRIVE.approaching;
-      if (state === 'offline') return `<div class="op-wrap" style="padding-top:110px">${ui.offline()}<div class="op-card"><div class="op-h">网络没连上</div><p class="op-p">到达需要联网核验。你的位置已暂存，恢复网络后点重试会自动提交，不会丢。</p></div><div class="op-bar"><button class="btn primary" data-busy data-busy-then='{"state":"in-range"}'>重试</button></div></div>`;
+      if (state === 'offline') return `<div class="op-wrap" style="padding-top:110px">${ui.offline()}<div class="op-card"><div class="op-h">网络没连上</div><p class="op-p">离线 · 位置已暂存，联网后提交</p></div><div class="op-bar"><button class="btn primary" data-busy data-busy-then='{"state":"in-range"}'>重试</button></div></div>`;
       const body = {
-        approaching: `<div class="op-h">往老码头走</div><p class="op-p">沿中山南路向南 236 米，看到红色铸铁路灯就到了。走到站点 50 米内，「我已到达」会亮起。</p>`,
+        approaching: `<div class="op-h">往老码头走</div><p class="op-p">沿中山南路向南 236 米 · 红色铸铁路灯处</p>`,
         'in-range': `<div class="op-h">你已在站点旁</div><p class="op-p">绿圈就是站点范围。确认你就在门口，再按住盖印。</p>`,
         'too-far': `<div class="op-h">离站点还太远</div><p class="op-p">离老码头 612 米 · 开局范围 300 米</p>`,
         'weak-gps': `<div class="op-h">定位不准</div><p class="op-p">定位精度 ±260 米 · 到开阔处或扫码到达</p>`,
         guard: `<div class="op-h">本次到达未通过平台核验</div><p class="op-p">请重新获取定位，或使用现场扫码。此结果不是作弊判定。</p>`,
         blocked: `<div class="op-h">${L('移动速度异常，本次到达未记录', 'Unusual movement speed — this arrival was not recorded')}</div><p class="op-p">${L('如有误判可申诉。此结果不是作弊判定；已到过的站和本局进度都还在。', 'If this is a mistake you can appeal. This is not a cheating verdict; your earlier stops and progress are kept.')}</p>`,
-        reverify: `<div class="op-h">${L('申诉已通过，请在本节点重新确认到达', 'Appeal accepted — confirm your arrival at this stop again')}</div><p class="op-p">${L('原局重验：仅本次获取当前位置；仍执行原现场条件和速度距离守卫，不补发奖励。', 'Re-check in the original session: your location is read once; the same on-site, speed and distance checks apply, and no rewards are re-issued.')}</p>`,
+        reverify: `<div class="op-h">${L('申诉已通过，请在本节点重新确认到达', 'Appeal accepted — confirm your arrival at this stop again')}</div><p class="op-p">${L('原局重验 · 只取一次当前位置', 'Re-check in the original session: your location is read once; the same on-site, speed and distance checks apply, and no rewards are re-issued.')}</p>`,
         rejected: `<div class="op-h">${L('申诉未通过', 'Appeal not accepted')}</div><p class="op-p">${L('40 秒移动 1.2 公里，不像步行 · 可扫码到达', 'Review: two fixes 40 s and 1.2 km apart — not walking speed. You can still scan the code on site.')}</p>`,
         appeal: `<div class="op-h">可以申诉</div><p class="op-p">可读取原局申诉资格并提交理由；当前尚未提交申诉。</p>`,
-        'appeal-sent': `<div class="op-h">申诉已提交</div><p class="op-p">人工复核一般 24 小时内完成，结果会出现在通知里。你可以先继续下一站，这一站的进度会保留。</p><p class="op-p tiny faint" style="margin:0">${L('复核中 · 申诉已提交，等待处理', 'Under review · submitted, waiting to be handled')}</p><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link small" data-state="reverify">${L('复核结果 · 已通过', 'Review result · accepted (demo)')}</button><button class="link small" data-state="rejected">${L('复核结果 · 未通过', 'Review result · not accepted (demo)')}</button></div>`,
+        'appeal-sent': `<div class="op-h">申诉已提交</div><p class="op-p">24 小时内出结果 · 可以先去下一站</p><p class="op-p tiny faint" style="margin:0">${L('复核中 · 申诉已提交，等待处理', 'Under review · submitted, waiting to be handled')}</p><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link small" data-state="reverify">${L('复核结果 · 已通过', 'Review result · accepted (demo)')}</button><button class="link small" data-state="rejected">${L('复核结果 · 未通过', 'Review result · not accepted (demo)')}</button></div>`,
         pending: `<div class="op-card op-pending" role="status" aria-live="polite"><div class="op-spin" aria-hidden="true"></div><div class="op-h">结果待确认</div><p class="op-p">网络不稳，服务器还没回复。我们不会把它当成失败，<b data-op-cd>5</b> 秒后自动重试。</p><button class="btn secondary small" data-busy data-busy-then='{"state":"passed"}'>现在重试</button></div>`,
         passed: `<div class="op-h">已到达老码头</div><p class="op-p">第三章 · 老码头的灯 已解锁。故事会告诉你下一站。</p>`,
       }[state] || '';

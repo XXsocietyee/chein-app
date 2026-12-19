@@ -7,6 +7,95 @@ HTML prototype only; only `proto/` and `handoff/` changed.
 **12-19 round 4 · R3:** § “owner-1219f-R3” below. **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
 
+## 12-19 · owner-1219f-R4 · full restyle lane R4 (gameplay, roam-journey, scan-collectible)
+
+Brief: `handoff/PROTO-FULL-PASS-1219.md` lane R4 (scheduled task `cloud-1219 proto-full R4`). Branch `proto/integrated-1218`;
+only `proto/pages/{gameplay,roam-journey,scan-collectible}`, `proto/assets/r4-1219f/`, `proto/manifest.js` (regenerated) and
+`handoff/` changed; `proto.js` untouched. Index: **`#/whats-new-1218?state=owner-1219f`** → section R4 (7 rows with state links).
+Registry: every R4 page `redesign · pending · 12-19` with a 「12-19f R4：…」 note.
+
+**Direction A 朱印 on every page and state.** Player pages are A dark, the two merchant pages A light (owner decision #12).
+How (`pages/gameplay/zzzz-r4-1219f.js`, shared by the three folders):
+1. Tokens (DESIGN-DIRECTION §3 A) on each R4 screen and on the phone while an R4 page is on top, so sheets / dialogs /
+   toasts opened from it match: paper `#15110D`, card `#231D17`, ink `#F2EBDF`, ink2 `#B3A797`, cinnabar `#FF6F61`, seal
+   `#B8281F`, jade `#5FC2A4`; light: `#F5F0E6` / `#FFFDF8` / `#1F1A15` / `#B3202C`.
+2. Warm neutral ramp: the lanes' stylesheets and inline styles used iOS greys; every *neutral* colour is mapped onto A's
+   paper → ink ramp (light pages: inverted, cards white). Saturated colours (status, maps, art) stay. Game boards keep their
+   own looks (class C).
+3. Native parts (NATIVE-RULES §2): inset-grouped lists (26 pt corners, 20 pt margins, ≥ 56 pt rows), underline tabs →
+   segmented control, chips → button toggles, white prominent button (ink in light), bottom dock in page colour, 28–32 pt
+   sections, state boxes without borders (ContentUnavailableView).
+4. Signature: the cinnabar seal kit `P.r4.seal / sealRow / stats / list / moment / stampIn`; moment titles in **Noto Serif
+   SC Black** (subset, 80 KB, OFL, `proto/assets/r4-1219f/`).
+
+Every page classified S / H / C (`P.r4.CLASS`). Class C (monopoly, city fog, orienteering, xmas, sensor games, 3D badge,
+stamp camera, AR find, theme editor, roam session HUD) keeps its renderer and the owner's `games/` untouched; only chrome
+changed.
+
+**Reference sites:** affectui, bencho, kobra, transitions.dev (and the rest of §7) are refused by this environment's proxy
+(HTTP 403, re-checked 12-19 18:45 UTC). Parts follow the §7 component *names*, NRC / Strava and Apple Maps; nothing copied.
+
+### R4-1. Rebuilt pages — before / after with sources
+
+Shots: `handoff/shots/owner-1219f-R4/<page>__<state>-before.jpg` (at `c8c0a406`), `-after.jpg`, `-after-en.jpg` (402 × 874,
+every R4 page's default state, 171 files) + `_contact-before.jpg`, `_contact-after.jpg`, `_contact-after-en.jpg`.
+
+| Page | Class | Mini-program base | Before | After | Source (site · component) | Shot |
+|---|---|---|---|---|---|---|
+| `roam-passport` 漫游护照 | H | pages/roam/index intro-passport | Four italic numbers, white 3D tiles row, photo trip row | Seal book card: 城市护照 (serif), 12 cinnabar seals 6×2 (7 stamped → poi detail, next dashed + pulse ×3 → 开始漫游, todo outline), 下一枚 row; 4-up NRC numbers (each tappable); 我的 inset list with the 3D icons; 去走走 perforated stamp cards. mist state: 96 pt %, districts as rows with dot + word tier, 今天的信 as seal rows. Same content in the 漫游 tab 护照 segment | bencho · Progress ticks → seals (A signature); affectui · Stat Card; kobra · Item; transitions.dev · Card resize (stamp → detail zoom) | `roam-passport__normal` |
+| `journey-report` 本局战报 | H | subpackageJourney report | Route replay hero, grid, group rows, nodes list | Moment 六站全印 (serif) + kicker; six stop seals land in sequence (stamp spring, 60 ms, success haptic); 3-up 1:42 / 905 / 3 名; 本局 inset list; 节点 rows with seal lead and +pts; 结算 + 分享 dock | affectui · Workflow Run Timeline → seal row; affectui · Stat Card; transitions.dev · Success check / Number pop-in; kobra · Item | `journey-report__normal` |
+| `play-recap` 本局回顾 | H | app-only | Cover photo, coloured mode tag, 3 numbers, pf-stamps chips | Serif title, mode kicker; shop / stop / checkpoint seals stamping (monopoly: one large 店 seal with the new property); 3-up numbers; one 本局 row; 漫游记录 + 再玩一局 | same as journey-report | `play-recap__normal` |
+| `journey-settle` 结算 | H | subpackageJourney settle | Step dots, trophy medal glyph, italic rank | No step dots; one 印 seal (96 pt) lands; serif title; 3-up numbers; 纪念票根 / 排行榜 rows; 评价与分享 primary, 完成 text button | bencho · Ticket (stub row); affectui · Stat Card | `journey-settle__normal` |
+| `roam-record` 本次漫游 | H | subpackageRoam session (ended) | Label/value table, hex medal tiles | Serif title + date; map card with glass 回放 button; 6-up numbers; 点亮的地点 / 解锁奖励 as seal rows (gold seal for medals); 分享足迹卡 dock | kobra · Region Map; affectui · Stat Card; kobra · Item | `roam-record__normal` |
+| `official-routes` 官方线路 | S | subpackageRoam official-routes | Full-width image rows | Theme routes as a perforated stamp rail; 城市线路 inset list with outline seals; 更多主题 rows with thumbnails | kobra · Item; A stamp frame (DESIGN-DIRECTION §5) | `official-routes__normal` |
+| `official-route` 线路详情 | H | subpackageRoam official-route | Title, numbered nodes on cards | Serif title, map card, 3-up 距离 / 时长 / 站点, stop rows with seals + stay (tap → navigation action sheet), 沿这条线路漫游 dock | kobra · Region Map; affectui · Progress Tracker → seals | `official-route__normal` |
+| `poi-detail` 据点详情 | H | subpackageRoam poi-detail | Hero, sections with grey paragraphs, pill buttons, cards | Hero photo (→ E viewer); name + 营业中 dot + one line; place seal top-right (outline → stamped after the challenge); four Maps-style actions (收藏 / 导航 / 投一张 / 评价); challenge card with status dot; photo mosaic; 店铺 inset list; reviews as rows; 导航 + 开始挑战 dock | kobra · Product Cards / Item; affectui · Decision Card (challenge); Apple Maps place card | `poi-detail__normal` |
+| `roam-history` 漫游记录 | S | subpackageRoam history | Italic 0.1 km, pill tools, map-thumb cards | 3-up numbers; three equal tool buttons; month-grouped 72 pt rows (km · time trailing) | kobra · Item; affectui · Stat Card | `roam-history__normal` |
+| `roam-start` 开始漫游 | H | pages/play/index | Map with a hint chip, coloured icon rows | Map card (hint removed); route picker as seal rows with ✓ (selection haptic); settings + 出发前 groups; 开始漫游 dock | iOS inset list / Toggle; kobra · Item | `roam-start__normal` |
+| `play-hub` 开始漫游 · 玩法 | H | pages/roam/index → 3 modes | Tall photo cards with English subtitles, quick-icon row | Three game cards: photo, ⓘ rules (glass), mode seal + serif title + one line, 开始 / 继续 capsule, last-played caption; live row; 更多 / 最近 inset lists | affectui · Card; kobra · Item | `play-hub__normal` |
+| `journey-seats` 开局大厅 | H | subpackageJourney seats | 邀请 link inside content | Invite moved to the toolbar + (opens the invite sheet); palette pass | Lane I rule | `journey-seats__normal` |
+| `roam` 漫游 tab (护照 segment) | H | pages/roam/index | MP passport tiles | Same seal-book passport; the root no longer un-hides the tab bar under pushed game covers | as roam-passport | `roam__normal` |
+| `p3-badge-wall / p3-stamp-album / p3-object-cards` 收集册 | H | subpackageP3 | Small chips 勋章 / 邮票 / 藏品 | System segmented control; A palette | iOS Picker(.segmented); transitions.dev · Tabs sliding | `p3-stamp-album__normal` |
+| `sc-merchant-home` 商家 | S | pages/merchant/index | Dark | A light: paper #F5F0E6, white cards, ink #1F1A15, ink primary (owner #12) | kobra · Item | `sc-merchant-home__none` |
+| `sc-make` 招牌收藏品 | H | app-only | Dark throughout | A light for intro / details / import / submitted; capture, flip and 3D stage stay dark (camera); copy cut to labels | kobra · Form; affectui · Empty State | `sc-make__intro` |
+
+### R4-2. Every other page in the group
+| Group | Pages | What changed |
+|---|---|---|
+| S / H | free-explore, play-circle, play-merchant, play-arrive, play-proof, play-scan, play-lead, playkit-holder, fe-play, poi-challenge, theme-picker, journey-landing, journey-promo, citynode-code, city-stamp, roam-map, roam-nearby, tools-anniversary, tools-export, tools-goals, tools-monthly-recap, sc-collection, sc-item | A palette + native parts (lists, segmented, buttons, dock, sheets); copy cut to labels where it was an explanation |
+| C | monopoly, city-fog, orienteering, play-session (HUD), play-nav, play-kit, play-sensor, xmas-intro, xmas-hunt, journey-xmas, journey-xmas-city, roam-session, p3-badge-3d, p3-stamp-camera, sc-find, theme-editor | Renderer unchanged; A palette on the surrounding chrome / sheets only; back top-leading; tools stay in sheets |
+
+Copy pass (labels, not explanations): 24 lines over 34 characters cut, e.g. 「现在离老码头 612 米，超出了 300 米的开局范围…」 →
+「离老码头 612 米 · 开局范围 300 米」; 「照片只用来判定这一站是否完成…」 → 「只用于判定本站 · 不公开 · 30 天后删除」; the
+poi error showed a backend message (`参数[id]要求类型为 'Long'`) → 「这个节点暂时打不开」. English added for each.
+
+Fixes found on the way: `theme-editor` threw on load (its 外观 segmented control lost `data-ed` after the kit markup changed;
+pre-existing at `c8c0a406`); the 漫游 root re-showed the tab bar under pushed game covers when opened by deep link.
+
+### R4-3. Checks
+- `node vm.Script` on every edited file — pass; `build_manifest.py` regenerated.
+- Sweep, headless Chromium 402 × 874, `?phone`, **every state of every R4 page: 563 states (zh)** — 0 horizontal
+  scroll, 0 page errors from R4 code (a lane I collector error appeared on all pages mid-run; fixed by lane I in `da3d6e34`).
+  Long grey lines (≥ 34 characters at ≤ 15 px): every explanatory one cut (24 lines); what is left are data lines (route meta 「走路 1.3 公里 · 约 36 分钟 · 3 棵树 · 含 1 处收费」, model size) and two source URLs on roam-nearby. 原型 / 演示 / 模拟 / 上一步: 0.
+- "Last element below the phone" only on fixed-layout HUDs (orienteering / play-session nav, play-nav, xmas map) whose map
+  canvas extends past the screen by design.
+- English: default state of all 57 pages shot (`-after-en`); new strings in `P.r4.en`.
+- Back from the deep-linked stack (lane N `P.parents`): 56 pushed pages tried, 52 land on their parent; `xmas-intro` →
+  home is its real parent; `roam-session` and `play-nav` are HUDs with their own end/close (no back by design);
+  `playkit-holder` is a redirect stub with no back.
+- Judged against NRC / Strava: run result, recap and settle now have one focal element (the seal row moment) and a 3-up number
+  grid like NRC's run summary; lists follow Strava's 72 pt rhythm; the passport reads as a single object, not a tile menu.
+
+### R4-4. Not done / open
+1. Deep rebuilds were made for the 16 pages in R4-1; the other 41 got the palette, native parts and copy pass, not a
+   part-by-part rebuild (e.g. `journey-landing`, `tools-monthly-recap`, `free-explore`, `roam-nearby` still keep their
+   mini-program layouts).
+2. The 漫游 root's 开始漫游 carousel (green / blue cards) is the mini-program port; it should become the MapKit map with a
+   bottom sheet per DESIGN-DIRECTION §0. Not changed (shared with lanes N / I).
+3. Owner decision Q29 (merge the collection pages): 勋章 / 邮票 / 藏品 are one page with a segmented control here;
+   `sc-collection` (我的城市收藏) is still separate — needs a call on where it sits.
+4. The serif subset must be rebuilt when new moment text is added (`proto/assets/r4-1219f/SOURCES.md`).
+
 ## 12-19 · owner-1219f-R5 · full restyle lane R5 (member, bets-passport, impact)
 
 Brief: `handoff/PROTO-FULL-PASS-1219.md` lane R5. Binding inputs read first: NATIVE-RULES (§0 S/H/C, §1, §2, §4; player

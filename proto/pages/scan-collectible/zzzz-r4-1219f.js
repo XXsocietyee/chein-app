@@ -71,3 +71,4 @@
   });
 })(window.Proto);
 (function (P) { if (P.r4) P.r4.en({ '2 件道具 · 1 张券': '2 items · 1 coupon', '主题背包 · 2 件道具 · 1 张券': 'Theme backpack · 2 items · 1 coupon', '纪念票根': 'Keepsake stub', '保存或分享': 'Save or share', '评价与分享': 'Rate and share', '排行榜': 'Leaderboard', '已通关 · 12月10日': 'Cleared · Dec 10', '本关': 'This round', '印': '印' }); })(window.Proto);
+(function (P) { if (P.r4) P.r4.en({"沿中山南路向南 236 米 · 红色铸铁路灯处": "South on Zhongshan S Rd 236 m · at the red cast-iron lamp", "24 小时内出结果 · 可以先去下一站": "Result within 24 h · you can go on to the next stop", "原局重验 · 只取一次当前位置": "Re-verify · one location reading", "离线 · 位置已暂存，联网后提交": "Offline · location saved, submits when back online", "翻过来再扫一圈，补上底部": "Flip it and scan once more to capture the base", "已转成 USDZ": "Converted to USDZ", "USDZ / GLB · 最大 50 MB · 30 万面以内": "USDZ / GLB · up to 50 MB · under 300k faces", "故事里不能写价格和优惠": "No prices or offers in the story", "1 个工作日内出结果": "Result within 1 working day"}); })(window.Proto);

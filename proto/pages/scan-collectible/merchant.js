@@ -173,7 +173,7 @@
     return `<div class="sc-cam shop dim"><div class="sc-top">${close}<span></span><span></span></div>
       <div class="sc-dial" style="top:34%"><div class="obj">${sticker('kettle', 130)}</div></div>
       <div class="sc-card"><div class="k">第 2 步完成</div><h3>要不要翻过来再扫一圈？</h3>
-        <p>把它侧放或倒过来再走一圈，底部也能扫到，玩家转着看时不会有空洞。底部不重要的话可以跳过。</p>
+        <p>翻过来再扫一圈，补上底部</p>
         <div class="row2"><button class="btn line"${at({ sc: 'skipFlip' })}>跳过</button><button class="btn primary"${at({ sc: 'flip' })}>翻过来再扫</button></div></div></div>`;
   }
   function processing(err) {
@@ -196,7 +196,7 @@
     const blocked = kind === 'blocked';
     return `<div class="scf">${head('导入模型', '第 3 步，共 4 步')}<div class="sc-pad">
       ${modelCard(kind)}
-      <p class="sc-foot">${kind === 'glb' ? 'GLB 已经转成 USDZ，在 iPhone 上看效果最好。' : ''}USDZ 或 GLB，最大 50 MB；超过 10 万个面或 2048 贴图会提醒，超过 30 万个面、4096 贴图或 50 MB 不能用。暂不接受用 AI 从图片生成的模型</p>
+      <p class="sc-foot">${kind === 'glb' ? '已转成 USDZ · ' : ''}USDZ / GLB · 最大 50 MB · 30 万面以内</p>
     </div><div class="sc-dock">${blocked ? `<button class="btn primary" disabled aria-disabled="true" style="opacity:.4">下一步</button>` : `<button class="btn primary"${at({ sc: 'details' })}>下一步</button>`}<button class="btn line"${at({ sc: 'import' })}>换一个文件</button></div></div>`;
   }
   function details(rejected) {
@@ -204,7 +204,7 @@
     const extra = M.rar === 'limited' ? `<button class="sc-row"${at({ toast: '选择日期' })}><span class="tx"><b>出现的日子</b></span><span class="v">12月20日 – 1月5日</span><span class="chev">${I('chev', 14)}</span></button>`
       : M.rar === 'hidden' ? `<button class="sc-row"${at({ asheet: { title: '什么时候出现', items: ['晚上 8 点以后', '下雨天', '每周五', '店里有活动时'].map((t) => ({ t, toast: '已选：' + t })) } })}><span class="tx"><b>什么时候出现</b></span><span class="v">晚上 8 点以后</span><span class="chev">${I('chev', 14)}</span></button>` : '';
     return `<div class="scf">${head(rejected ? '修改后重新提交' : '名字和故事', '第 4 步，共 4 步')}<div class="sc-pad">
-      ${rejected ? `<div class="sc-banner err" style="margin:0 0 12px">${I('error', 18)}<div><b>未通过</b><span>故事里写了价格和优惠。收藏品不带促销信息，改成这件东西本身的故事再提交</span></div></div>` : ''}
+      ${rejected ? `<div class="sc-banner err" style="margin:0 0 12px">${I('error', 18)}<div><b>未通过</b><span>故事里不能写价格和优惠</span></div></div>` : ''}
       ${modelCard(M.model, { pills: true })}
       <div class="sc-lbl"><span>玩家看到的</span></div>
       <div class="sc-grp">
@@ -232,7 +232,7 @@
     return `<div class="scf" style="padding-top:0;height:100%"><div class="scf-done">
       <span class="sc-glow sc-pop">${sticker('kettle', 150)}</span>
       <h2>河畔铜壶</h2><span class="scf-chip orange">待审核</span>
-      <p>通常 1 个工作日内有结果，会发到商家首页的「我的消息」。通过后，到店的玩家就能找到它。</p></div>
+      <p>1 个工作日内出结果</p></div>
       <div class="sc-dock"><button class="btn primary"${at({ push: 'sc-merchant-home', pstate: 'review' })}>回到商家首页</button></div></div>`;
   }
 
