@@ -475,6 +475,7 @@ struct DeregisterScreen: View {
     private var ticketWallet: some View {
         CheinRoutedPage(id: CheinLink.to("ticket-wallet"))
             .environment(\.cheinLocalBack, { @MainActor @Sendable in showingTickets = false })
+            .cheinOwnsNavigation()
     }
 
     private func openTickets() {

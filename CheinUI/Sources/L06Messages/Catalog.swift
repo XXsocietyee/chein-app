@@ -236,7 +236,11 @@ private struct L06RouteStack: View {
                let data = L06Live.data {
                 if let chat = data.chatDestination(conversationID: conversationID) {
                     // This stack has no navigation bar: the hosted chat draws its own back + safety controls.
-                    chat.environment(\.cheinLocalBack, { chatBack() })
+                    // Its message-detail links still need a NavigationStack, or they render disabled (QA-040).
+                    CheinNavigationRoot {
+                        chat.toolbar(.hidden, for: .navigationBar)
+                    }
+                    .environment(\.cheinLocalBack, { chatBack() })
                 } else {
                     unavailable(CheinCopy(zh: "消息", en: "Messages"), pageID: route.pageID)
                 }

@@ -1227,15 +1227,7 @@ struct L11ShareSheet: View {
                     CheinGlassClose { store.sheet = nil }
                 }
                 .l11SheetHeader()
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: CheinSpace.side) {
-                        target("bubble.left", "微信好友", "WeChat friends", "已发送给微信好友", "Sent to WeChat friend")
-                        target("sparkle", "朋友圈", "Moments", "已分享到朋友圈", "Shared to Moments")
-                        target("link", "复制链接", "Copy link", "已复制链接", "Link copied")
-                        target("camera", "生成海报", "Create poster", "海报已生成，长按可保存", "Poster created. Long-press to save")
-                        target("arrow.down", "保存图片", "Save image", "已保存到相册", "Saved to Photos")
-                    }
-                }
+                L11ShareTargets(store: store)
             }
             .padding(CheinSpace.side)
         }
@@ -1243,31 +1235,23 @@ struct L11ShareSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    private func target(_ symbol: String, _ zh: String, _ en: String, _ toastZh: String, _ toastEn: String) -> some View {
-        Button {
-            store.sheet = nil
-            store.toast(t(toastZh, toastEn))
-        } label: {
-            VStack(spacing: CheinRadius.s) {
-                Image(systemName: symbol)
-                    .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                    .l11Glass()
-                Text(t(zh, en))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinHit.minimum)
-        }
-        .buttonStyle(L11PressStyle(scale: 0.9))
-    }
-
     private func t(_ zh: String, _ en: String) -> String {
         L11TextPair.text(lang, zh: zh, en: en)
+    }
+}
+
+/// The activity shared through the system share sheet; copy link only while `QUESTIFY_SHARE_BASE_URL` is set.
+struct L11ShareTargets: View {
+    var store: L11Store
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        let name = store.activity.name.text(lang)
+        CheinShareTargets(title: name, text: "\(lang == .en ? "Chein" : "城瘾") · \(name)", link: CheinShareLink.link()) {
+            store.sheet = nil
+            store.toast(CheinShareTargets.copied.text(lang))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

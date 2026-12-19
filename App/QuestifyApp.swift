@@ -540,7 +540,7 @@ extension MPParityRoute {
             if path == "pages/index/index" {
                 SessionHomeFeedView(onSignIn: { showsLogin = true })
             } else {
-                NavigationStack { destination }
+                CheinNavigationRoot { destination }
             }
         }
         .modifier(MPParityPassEnvironment(session: session))

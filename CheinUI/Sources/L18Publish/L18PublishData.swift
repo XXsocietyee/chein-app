@@ -21,6 +21,10 @@ public protocol L18PublishData: AnyObject {
     /// Whether the merchant topic pages may open for this viewer (merchant center flag, sign-in, merchant role).
     func l18MerchantAccess() async -> L18MerchantAccess
 
+    /// 活动地点 search: the old `ActivityPublishingView` place picker (`PublishingMapKitAdapter.playerPublishing`,
+    /// Apple Maps local search). `.empty` when nothing matches, `.failed` when search is unavailable.
+    func l18SearchPlaces(_ query: String) async -> CheinLoad<[L18PublishPlace]>
+
     /// 发布活动 submit through the existing publishing service (prepare + submit).
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult
 
@@ -436,6 +440,17 @@ public struct L18ActivityTicket: Sendable, Equatable {
         self.name = name
         self.price = price
         self.stock = stock
+    }
+}
+
+/// One 活动地点 search result; the activity request sends `name` as `addressName`.
+public struct L18PublishPlace: Sendable, Equatable {
+    public var name: String
+    public var address: String
+
+    public init(name: String, address: String) {
+        self.name = name
+        self.address = address
     }
 }
 

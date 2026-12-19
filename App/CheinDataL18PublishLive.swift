@@ -84,6 +84,16 @@ final class L18PublishLive: L18PublishData {
         return session.account?.effectiveRole == "merchant" ? .allowed : .notMerchant
     }
 
+    func l18SearchPlaces(_ query: String) async -> CheinLoad<[L18PublishPlace]> {
+        do {
+            let rows: [PublishingPlace] = try await PublishingMapKitAdapter.playerPublishing.search(query)
+            let places: [L18PublishPlace] = rows.map { L18PublishPlace(name: $0.name, address: $0.address) }
+            return places.isEmpty ? .empty : .loaded(places)
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult {
         guard let session, session.isSignedIn else { return .signedOut }
         guard let service = session.publishingService, let account = session.publishingSession else {

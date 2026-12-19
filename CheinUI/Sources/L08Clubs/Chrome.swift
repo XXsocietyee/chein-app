@@ -534,35 +534,37 @@ public struct L08Screen: View {
     }
 
     private var preview: some View {
-        NavigationStack(path: $session.path) {
+        CheinLaneStack(path: $session.path) {
             L08SwipeBack {
                 L08PageBody(pageID: pageID, state: state, clubID: clubID)
             }
-            .navigationDestination(for: L08Route.self) { route in
-                L08SwipeBack {
-                    L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID, params: route.params)
+            .environment(\.l08Root, true)
+        } destination: { route in
+            L08SwipeBack {
+                L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID, params: route.params)
+            }
+            .environment(\.l08Root, false)
+        } chrome: { page in
+            page
+                .background(CheinColor.ground)
+                .overlay {
+                    if let dialog = session.dialog {
+                        L08DialogCard(dialog: dialog)
+                            .transition(.opacity)
+                    }
                 }
-                .environment(\.l08Root, false)
-            }
+                .animation(CheinMotion.pop, value: session.dialog?.id)
+                .overlay(alignment: .bottom) {
+                    L08Banners()
+                }
+                .overlay {
+                    if session.sharePresented {
+                        L08ShareCover()
+                    }
+                }
+                .environmentObject(session)
         }
-        .environment(\.l08Root, true)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
-        .background(CheinColor.ground)
-        .overlay {
-            if let dialog = session.dialog {
-                L08DialogCard(dialog: dialog)
-                    .transition(.opacity)
-            }
-        }
-        .animation(CheinMotion.pop, value: session.dialog?.id)
-        .overlay(alignment: .bottom) {
-            L08Banners()
-        }
-        .overlay {
-            if session.sharePresented {
-                L08ShareCover()
-            }
-        }
         .task(id: session.undoToken) {
             let token = session.undoToken
             guard session.undo?.token == token else { return }

@@ -18,28 +18,28 @@ public struct L13OrdersRoot: View {
     }
 
     public var body: some View {
-        NavigationStack(path: $session.path) {
+        CheinLaneStack(path: $session.path) {
             L13Page(id: pageID, state: state, params: params)
-                .navigationDestination(for: L13Hop.self) { hop in
-                    L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
-                        .id(hop)
-                }
+                .modifier(L13RootBack())
+        } destination: { hop in
+            L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
+                .id(hop)
+        } chrome: { page in
+            page
+                .tint(CheinColor.textPrimary)
+                .cheinGround(.content)
+                .overlay { L13SheetStack() }
+                .overlay { L13Overlay() }
+                .environmentObject(session)
         }
         #if os(iOS)
         .fullScreenCover(item: $session.projectDestination, content: projectsPage)
         #else
         .sheet(item: $session.projectDestination, content: projectsPage)
         #endif
-        .tint(CheinColor.textPrimary)
         .preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty)
-        .cheinGround(.content)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
-        .overlay { L13SheetStack() }
-        .overlay { L13Overlay() }
-        .onAppear {
-            session.lang = lang
-            session.rootBack = localBack
-        }
+        .onAppear { session.lang = lang }
         .onChange(of: lang) { _, new in session.lang = new }
         // Last, so the sheet stack and overlay above are inside it too (they read L13Session and
         // crashed with "No ObservableObject of type L13Session" when it sat before them).
@@ -48,6 +48,17 @@ public struct L13OrdersRoot: View {
 
     private func projectsPage(_ destination: L13Hop) -> some View {
         CheinRoutedPage(id: destination.id, state: destination.state, params: destination.params)
+            .cheinOwnsNavigation()
+    }
+}
+
+/// The root page's back: inside another lane's stack it pops this lane's page, not the outer frame.
+private struct L13RootBack: ViewModifier {
+    @EnvironmentObject private var session: L13Session
+    @Environment(\.cheinLocalBack) private var localBack
+
+    func body(content: Content) -> some View {
+        content.onAppear { session.rootBack = localBack }
     }
 }
 

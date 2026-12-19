@@ -361,7 +361,12 @@ struct L19Stage: View {
             }
             .task(id: model.routeParams) { await model.loadLivePlay() }
         case "monopoly", "city-fog", "orienteering":
-            L19GameShell()
+            if model.localGameAllowed {
+                L19GameShell()
+            } else {
+                CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         case "play-nav":
             L19PlayNavPage()
         case "theme-picker":

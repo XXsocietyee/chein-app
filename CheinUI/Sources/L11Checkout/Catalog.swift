@@ -90,6 +90,7 @@ struct L11UnavailableCheckout: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @Environment(\.l11Orders) private var orders
     @State private var showsOrders = false
 
@@ -115,7 +116,7 @@ struct L11UnavailableCheckout: View {
     }
 
     var body: some View {
-        NavigationStack {
+        CheinNavigationRoot {
             L11Scroll {
                 L11Status(
                     systemImage: "doc.text",
@@ -127,11 +128,12 @@ struct L11UnavailableCheckout: View {
             }
             .l11Nav(title: heading.text(lang), back: {
                 if let localBack { localBack() }
+                else if isPresented { dismiss() }
                 else if !CheinRoute.exitRoute() { dismiss() }
             }, trailing: { EmptyView() })
         }
         .sheet(isPresented: $showsOrders) {
-            if let orders { orders() }
+            if let orders { orders().cheinOwnsNavigation() }
         }
     }
 }
@@ -147,11 +149,10 @@ private struct L11CheckoutPreview: View {
     }
 
     var body: some View {
-        NavigationStack(path: Binding(get: { store.path }, set: { store.path = $0 })) {
+        CheinLaneStack(path: Binding(get: { store.path }, set: { store.path = $0 })) {
             L11Page(store: store, id: store.rootPage)
-                .navigationDestination(for: L11Dest.self) { dest in
-                    L11Page(store: store, id: dest.id, state: dest.state, params: dest.params)
-                }
+        } destination: { dest in
+            L11Page(store: store, id: dest.id, state: dest.state, params: dest.params)
         }
         #if os(iOS)
         .fullScreenCover(item: $store.orderDestination, content: ordersPage)
@@ -197,6 +198,7 @@ private struct L11CheckoutPreview: View {
     private func ordersPage(_ destination: L11Dest) -> some View {
         CheinRoutedPage(id: destination.id, state: destination.state, params: destination.params)
             .environment(\.cheinLocalBack) { [weak store] in store?.orderDestination = nil }
+            .cheinOwnsNavigation()
     }
 
     @ViewBuilder

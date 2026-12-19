@@ -278,11 +278,17 @@ final class L19Session: ObservableObject {
     var themePreview: Bool { L19PlayScope.from(params: routeParams) == nil && routeParams["theme"] != nil }
     /// Only previews score on the phone; a real play's progress comes from the server.
     var localScoring: Bool { !liveRegistered || themePreview }
+    /// The embedded local game may run: a theme's 本地试玩, or previews / CheinHost (Debug without a live session).
+    /// Release and the signed-in TEST app never run it for a real play.
+    var localGameAllowed: Bool { themePreview || CheinData.samplesAllowed }
     /// play-session shows the server-driven run instead of the embedded local game.
     var liveRun: Bool { livePlay?.availability == .active && !livePlayGated }
 
     init(pageID: String, state: String, cityID: String? = nil, params: [String: String] = [:]) {
-        let id = CheinLink.to(pageID)
+        let link = CheinLink.to(pageID)
+        // A scoped real play opened from a hosted game entry runs on the server, never the local game.
+        let id = L19Games.localGames.contains(link) && L19PlayScope.from(params: params) != nil && !CheinData.samplesAllowed
+            ? "play-session" : link
         self.pageID = id
         self.state = L19Session.known(id, state)
         self.routeParams = params
@@ -291,6 +297,15 @@ final class L19Session: ObservableObject {
         self.authorLook = author
         self.chat = []
         if id == "xmas-hunt", let cityID, L19Content.city(cityID) != nil { xmasCityID = cityID }
+        gatePlaySession()
+    }
+
+    /// play-session waits for the live read instead of drawing the local game for a frame.
+    private func gatePlaySession() {
+        guard pageID == "play-session", !localGameAllowed else { return }
+        livePlay = nil
+        livePlayGated = true
+        state = "loading"
     }
 
     static func known(_ id: String, _ state: String) -> String {
@@ -337,6 +352,7 @@ final class L19Session: ObservableObject {
         shutSheets()
         dialog = nil
         seal = nil
+        gatePlaySession()
         if let outcome { report(outcome) }
     }
 
@@ -710,18 +726,14 @@ final class L19Session: ObservableObject {
     }
 
     /// play-session with a live provider and a real `activityId` / `topicId`: read the play through the
-    /// server-authoritative runtime and show the live run. Without a provider nothing changes (previews keep the
-    /// prototype game). With a provider and no scope, Release hides the local game except a theme's 本地试玩.
+    /// server-authoritative runtime and show the live run. Without a scope or a provider the local game runs only
+    /// where `localGameAllowed` (a theme's 本地试玩, previews); everywhere else the page says the link is incomplete.
     func loadLivePlay() async {
-        guard pageID == "play-session", let data = CheinData.resolve(L19GamesData.self) else { return }
-        guard let scope = L19PlayScope.from(params: routeParams) else {
+        guard pageID == "play-session" else { return }
+        guard let data = CheinData.resolve(L19GamesData.self), let scope = L19PlayScope.from(params: routeParams) else {
             livePlay = nil
-            #if DEBUG
-            livePlayGated = false
-            #else
-            livePlayGated = !themePreview
+            livePlayGated = !localGameAllowed
             if livePlayGated { show("missing-param") }
-            #endif
             return
         }
         guard data.l19SignedIn else {
