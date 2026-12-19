@@ -225,6 +225,7 @@ struct ClubDetailPage: View {
     /// Live mode (`L08ClubsData` registered): real members / events and writes through the provider. Nil = fixtures.
     private let live: L08DetailLive?
     private var liveData: L08ClubsData? { live == nil ? nil : CheinData.resolve(L08ClubsData.self) }
+    @ObservedObject private var blocked = CheinBlocked.shared
 
     /// Live club: `state` is the viewer's role state from the server; posts are the club's real posts.
     init(state: String, club: L08Club, posts: [L08Post], postsFailed: Bool, live: L08DetailLive) {
@@ -802,7 +803,7 @@ struct ClubDetailPage: View {
                 noticeRow(notice)
             }
             if role.canPost { composerRow }
-            ForEach(Array(posts.enumerated()), id: \.element.id) { index, post in
+            ForEach(Array(posts.filter { !blocked.contains($0.authorID) }.enumerated()), id: \.element.id) { index, post in
                 postCard(post, index: index)
                     .id(post.id)
                     .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
@@ -1171,7 +1172,7 @@ struct ClubDetailPage: View {
                                 confirmTitle: CheinCopy(zh: "举报", en: "Report"),
                                 cancelTitle: L08Strings.cancel,
                                 destructive: false,
-                                onConfirm: { session.say(L08Strings.reported) }
+                                onConfirm: { liveReport(Int(comment.id).map { CheinReportTarget.clubPostComment(id: $0) }) }
                             ))
                         } label: {
                             Text(CheinCopy(zh: "举报", en: "Report").text(lang))
@@ -2362,7 +2363,7 @@ struct ClubDetailPage: View {
                 session.say(CheinCopy(zh: "将减少类似内容", en: "We'll show less like this"))
             },
             L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report"), symbol: "exclamationmark.triangle", destructive: true) {
-                go("report", params: ["kind": "post", "id": id])
+                if live == nil { go("report", params: ["kind": "post", "id": id]) } else { askReport(postID: id) }
             }
         ]
     }
@@ -2680,7 +2681,13 @@ struct ClubDetailPage: View {
                     posterStyle = 0
                     sheet = .poster
                 },
-                L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report")) { go("report", params: ["kind": "club", "id": club.id]) },
+                L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report")) {
+                    if let live {
+                        askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
+                    } else {
+                        go("report", params: ["kind": "club", "id": club.id])
+                    }
+                },
                 L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true, closes: false) { sheet = .quit }
             ],
             close: { sheet = nil }
@@ -2718,17 +2725,68 @@ struct ClubDetailPage: View {
         }
         if !post.mine {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) {
-                session.ask(L08Dialog(
-                    title: CheinCopy(zh: "举报动态", en: "Report post"),
-                    message: CheinCopy(zh: "确认举报？平台将尽快处理。", en: "Confirm report? The platform will handle it soon."),
-                    confirmTitle: CheinCopy(zh: "举报", en: "Report"),
-                    cancelTitle: L08Strings.cancel,
-                    destructive: false,
-                    onConfirm: { session.say(L08Strings.reported) }
-                ))
+                askReport(postID: id)
             })
+            if live != nil, let author = post.authorID {
+                items.append(L08DtMenuItem(title: CheinCopy(zh: "拉黑作者", en: "Block author"), destructive: true) {
+                    askBlock(memberID: author, name: post.author)
+                })
+            }
         }
         return items
+    }
+
+    private func askReport(postID: String) {
+        askReport(title: CheinCopy(zh: "举报动态", en: "Report post"), target: clubPostTarget(postID))
+    }
+
+    private func askReport(title: CheinCopy, target: CheinReportTarget?) {
+        session.ask(L08Dialog(
+            title: title,
+            message: CheinCopy(zh: "确认举报？平台将尽快处理。", en: "Confirm report? The platform will handle it soon."),
+            confirmTitle: CheinCopy(zh: "举报", en: "Report"),
+            cancelTitle: L08Strings.cancel,
+            destructive: false,
+            onConfirm: { liveReport(target) }
+        ))
+    }
+
+    private func clubPostTarget(_ postID: String) -> CheinReportTarget? {
+        guard let live, let clubID = Int(live.clubID), let post = Int(postID) else { return nil }
+        return .clubPost(clubID: clubID, postID: post)
+    }
+
+    /// Sample clubs keep the prototype toast; a live club reports through the server or says why it can't.
+    private func liveReport(_ target: CheinReportTarget?) {
+        guard live != nil, let safety = CheinSafety.data else { return session.say(L08Strings.reported) }
+        guard let target else {
+            return session.say(CheinCopy(zh: "这里暂时还不能举报", en: "Reporting isn't available here yet"))
+        }
+        Task { @MainActor in
+            let result = await safety.report(target, reason: "其他", note: "俱乐部页举报")
+            if result == .done { return session.say(L08Strings.reported) }
+            let text = CheinSafety.failureText(result)
+            session.say(CheinCopy(zh: text.zh, en: text.en))
+        }
+    }
+
+    private func askBlock(memberID: Int, name: CheinCopy) {
+        session.ask(L08Dialog(
+            title: CheinCopy(zh: "拉黑 \(name.zh)？", en: "Block \(name.en)?"),
+            message: CheinCopy(zh: "拉黑后不再显示 TA 的动态，TA 也不能给你发消息。", en: "You won't see their posts, and they can't message you."),
+            confirmTitle: CheinCopy(zh: "拉黑", en: "Block"),
+            cancelTitle: L08Strings.cancel,
+            destructive: true,
+            onConfirm: {
+                guard let safety = CheinSafety.data else { return }
+                Task { @MainActor in
+                    let result = await safety.block(memberID: memberID, name: name.zh)
+                    if result == .done { return session.say(CheinCopy(zh: "已拉黑，不再显示 TA 的动态", en: "Blocked. Their posts are hidden.")) }
+                    let text = CheinSafety.failureText(result)
+                    session.say(CheinCopy(zh: text.zh, en: text.en))
+                }
+            }
+        ))
     }
 
     private var historySheet: some View {
@@ -3151,7 +3209,13 @@ struct ClubDetailPage: View {
         return L08DtMenuList(
             title: event?.name ?? CheinCopy(zh: "活动", en: "Events"),
             items: [
-                L08DtMenuItem(title: CheinCopy(zh: "举报活动", en: "Report event")) { go("report", params: ["kind": "activity", "id": id]) }
+                L08DtMenuItem(title: CheinCopy(zh: "举报活动", en: "Report event")) {
+                    if live == nil {
+                        go("report", params: ["kind": "activity", "id": id])
+                    } else {
+                        askReport(title: CheinCopy(zh: "举报活动", en: "Report event"), target: Int(id).map { CheinReportTarget.activity(id: $0) })
+                    }
+                }
             ],
             close: { sheet = nil }
         )
