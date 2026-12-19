@@ -269,14 +269,16 @@ struct L02TopicList: View {
         ZStack(alignment: .topLeading) {
             CheinColor.secondaryFill
             L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
-            Text(topic.tag.text(lang))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
-                .padding(.horizontal, L02TALayout.chipX)
-                .padding(.vertical, L02TALayout.chipY)
-                .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
-                .padding(CheinRadius.s)
+            if !topic.tag.text(lang).trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(topic.tag.text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .padding(.horizontal, L02TALayout.chipX)
+                    .padding(.vertical, L02TALayout.chipY)
+                    .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+                    .padding(CheinRadius.s)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: L02TALayout.topicMedia, maxHeight: L02TALayout.topicMedia)
         .clipped()
@@ -319,15 +321,18 @@ struct L02TopicList: View {
         .padding(.bottom, L02TALayout.bodyX)
     }
 
+    @ViewBuilder
     private func topicMark(_ title: String) -> some View {
-        Text(title)
-            .font(.chein(.caption))
-            .foregroundStyle(L02TATone.ink2)
-            .lineLimit(1)
-            .frame(minHeight: 17)
-            .padding(.horizontal, CheinRadius.xs)
-            .padding(.vertical, L02TALayout.subTop)
-            .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
+        if !title.trimmingCharacters(in: .whitespaces).isEmpty {
+            Text(title)
+                .font(.chein(.caption))
+                .foregroundStyle(L02TATone.ink2)
+                .lineLimit(1)
+                .frame(minHeight: 17)
+                .padding(.horizontal, CheinRadius.xs)
+                .padding(.vertical, L02TALayout.subTop)
+                .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
+        }
     }
 }
 
