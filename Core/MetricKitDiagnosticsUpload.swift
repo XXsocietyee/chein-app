@@ -55,7 +55,7 @@ public enum MetricKitDiagnosticsUpload {
             let version = [shortVersion, build].compactMap { $0?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                 .joined(separator: "+")
             appVersion = Self.match(version, #"^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$"#)
-            osVersion = osVersion.flatMap { value in
+            self.osVersion = osVersion.flatMap { value in
                 (1...64).contains(value.count) && value.unicodeScalars.allSatisfy({ (0x20...0x7E).contains($0.value) }) ? value : nil
             }
             self.deviceModel = Self.match(deviceModel ?? "", #"^[A-Za-z0-9,._-]{1,32}$"#)
