@@ -193,3 +193,30 @@ ${PL} .c7-toast,${PL} .toast{color:#1F1A15}
   r3.person = (o) => `<button type="button" class="r3-person"${P.ui.attrs(o.on || { push: 'friend-profile', params: { name: o.name } })}><img src="${esc(o.img || '')}" alt=""><span class="t"><b>${esc(o.name)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</span>${o.trail || ic('chev', 13).replace('<svg', '<svg style="opacity:.4"')}</button>`;
   r3.list = (html) => `<div class="r3-list">${html}</div>`;
 })(window.Proto);
+
+/* whats-new owner-1219f rows for lane R3 (handoff/PROTO-INTEGRATED-1218-REPORT.md § owner-1219f-R3) */
+(function (P) {
+  if (!P.wn1219f || !P.wn1219f.add) return;
+  P.wn1219f.add('R3', [
+    ['俱乐部经营端改为浅色（朱印 A）', 'Club operator screens are light (A · 朱印)',
+      '导演台、队伍状态、俱乐部管理、核销、客户、结算、收款、活动运营、成员治理、入会申请、角色、团核销码、勋章、群发、转让、AI 策划、创建 / 编辑 / 成为主理人：纸色浅底、墨色主按钮、点 + 字状态、一个大数字。',
+      'Director, team status, club admin, check-in, customers, settlement, payout, event ops, governance, join requests, roles, group code, badges, notify, transfer, AI plan, create / edit / apply: paper light, ink primary button, dot + word status, one big number.',
+      [['club-director', 'running'], ['club-live-board', 'normal'], ['club-settlement', 'normal'], ['club-customer-detail', 'normal'], ['club-join-requests', 'normal'], ['club-create', 'step1']]],
+    ['队伍进度 = 8 枚朱印', 'Team progress as 8 seals',
+      '队伍状态与队伍详情用一排朱印表示 n/8：已到的盖章，当前一站描红，其余留白。',
+      'Team status and team detail show n/8 as a row of seals: stamped when reached, the current stop outlined, the rest blank.',
+      [['club-live-board', 'normal'], ['club-live-board', 'team'], ['team-detail', 'running']]],
+    ['俱乐部与队伍（玩家端，深色）', 'Clubs and teams (player side, dark)',
+      '俱乐部详情四个标签改为分段控件，主理人流程为四枚印；成员每行一个 ⋯；我的队伍、发起组队、找队友、活动邀请页（邮票封面 + 夜 印）、俱乐部日历、到场签到（盖章落下）。',
+      'Club detail tabs as a segmented control, the owner pipeline as four seals; one ⋯ per member row; my teams, create team, pickup teams, event invite (stamp cover + 夜 seal), club calendar, meetup check-in (seal drops in).',
+      [['club-detail', 'normal'], ['club-detail', 'owner'], ['club-members', 'normal'], ['my-teams', 'normal'], ['club-event', 'normal'], ['meetup-checkin', 'checked'], ['pickup-teams', 'normal']]],
+    ['消息与帖子（Telegram 行）', 'Messages and posts (Telegram rows)',
+      '消息列表 54 pt 头像行 + 分段控件；聊天、频道、主页（大数字 + 私信）、帖子详情与发帖去掉说明文字。',
+      'Message list with 54 pt avatar rows + segmented control; chat, channel, profile (big numbers + Message), post detail and compose without explanatory copy.',
+      [['im-list', 'normal'], ['im-chat', 'normal'], ['friend-profile', 'normal'], ['post-detail', 'normal']]],
+    ['频道服务器设置（系统表单）', 'Channel server settings (system forms)',
+      '创建活动 / 频道 / 分类 / 服务器、身份组、频道设置、通知、搜索、隐私、黑名单、新消息、群信息：表头标签 + 一张分组卡 + 脚注校验，选中为 ✓ 行，无步骤胶囊。',
+      'Create event / channel / category / server, roles, channel settings, notifications, search, privacy, blocked, new message, group info: header label + one grouped card + footer validation, checkmark rows, no step pills.',
+      [['dc-event-create', 'normal'], ['dc-server-create', 'normal'], ['dc-roles', 'normal'], ['social-privacy', 'normal'], ['channel-info', 'normal']]],
+  ]);
+})(window.Proto);

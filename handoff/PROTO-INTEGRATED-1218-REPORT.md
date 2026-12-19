@@ -4,8 +4,339 @@ Owner ask (12-18): "Incorporate all the new features and pages into the existing
 can make the necessary updates." Brief: `handoff/cloud-1218/PROTO-INTEGRATE.md` (branch `cloud/1218-briefs`).
 HTML prototype only; only `proto/` and `handoff/` changed.
 
-**Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
+**12-19 round 4 · R3:** § “owner-1219f-R3” below. **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
+
+## 12-19 · owner-1219f-R3 · full restyle lane R3 (clubs-a, clubs-b, zz-bets-clubs, channel)
+
+Brief: `handoff/PROTO-FULL-PASS-1219.md` lane R3 (scheduled task `cloud-1219 proto-full R3`). Branch `proto/integrated-1218`;
+only `proto/pages/{clubs-a,clubs-b,zz-bets-clubs,channel}` and `handoff/` changed (plus `proto/manifest.js` rebuilt). `proto.js` not edited.
+Team-invitation sheets (`clubs-b/zz-invite-1219d.js`) are lane I's and were not touched; lane I's `team.js` changes were merged and kept
+(no in-content 邀请 buttons). `team-join` and `team-invites` are no longer pages (lane I turned them into sheets), so R3 covers **58 pages,
+500 states**. Index: **`proto/index.html#/whats-new-1218?state=owner-1219f`** → section 「12-19 第四轮 · R3」 (5 rows).
+
+Inputs read before editing: NATIVE-RULES §0–§4 (owner override: player dark / merchant light), DESIGN-STANDARD-1219 §1–§7,
+OWNER-DECISIONS-1219, DESIGN-DIRECTION-1219 (direction **A · 朱印** tokens, type, motion). `SITEMAP-PROPOSAL-1219.md` is not on this branch.
+**The §7 component sites are still unreachable** from this environment (proxy 403, as in owner-1219e): every part follows the component
+*name* in §7 and NRC / Strava / Telegram; no code or assets copied.
+
+### F3-0. Shared kit — `proto/pages/channel/00-r3-kit-1219f.js` (`P.r3.*`)
+- **Scheme by role.** Merchant / club-operator screens are **light** (A paper `#F5F0E6`, card `#FFFDF8`, ink `#1F1A15`, cinnabar `#B3202C`);
+  player screens are **dark** (A warm paper `#15110D`, card `#231D17`, ink `#F2EBDF`, cinnabar `#FF6F61`). Scoped by `.screen[data-page]` and by
+  `#phone:has(top screen)`, so the status bar, sheets (incl. tall / full sheets), action sheets and dialogs over a merchant page are light too.
+  Framework layers that painted dark with `!important` (ambient gradient, `.group`, fields, skeletons, empty-state tiles) follow the scheme.
+- **Light (23):** club-director, club-live-board, club-workbench, club-checkin, club-customers, club-customer-detail, club-settlement, club-payout,
+  club-event-ops, club-governance, club-enroll, club-join-requests, club-roles, club-group-code, club-badges, club-notify, club-transfer,
+  club-ai-plan, club-edit, club-create, club-apply, club-topic-detail, club-topic-story.
+  **Dark (35):** club-detail (incl. owner / admin states: it is the public club page), club-members, club-mine, club-calendar, club-event,
+  meetup-checkin, pickup-teams, team-create, team-detail, my-teams, im-*, channel-*, friend-profile, post-*, blocked-users, social-privacy, dc-*.
+  Open question below on whether club-detail's owner states should switch to light.
+- **Spacing:** 20 pt side margins, 30–32 pt section gaps, rows 52–72 pt, cards r20. **Primary button:** white on dark, ink on light, one per view.
+  **Segmented control** in iOS style (track + raised thumb) for every in-page tab set that was underline tabs or chips.
+- **Parts:** `r3.sec` (NRC section header), `r3.hero` (one focal number · affectui Stat Card), `r3.seal` / `r3.seals` (A signature seal; team
+  progress n/8 · bencho Progress ticks), `r3.kv` (LabeledContent rows · kobra Item), `r3.dot` (kobra Badge dot + word), `r3.person` (Telegram row
+  → profile). Seal drop uses the A *stamp* spring (1.6× → 1, 60 ms stagger), off under Reduce Motion.
+
+### F3-1. Before / after per page (Source column = §7 site · component → iOS equivalent)
+Shots (402 × 874, JPEG): `handoff/shots/owner-1219f-R3/<id>-before.jpg` (zh, before this lane), `<id>-after.jpg` (zh), `<id>-after-en.jpg`,
+first state of every page; whats-new section `whats-new-r3(-en).jpg`. Every other state was shot and reviewed in zh + en during the sweep.
+#### F3-1A. clubs-a (club detail, members, mine, apply, create, edit, enroll, join requests, roles, group code, badges, notify, transfer, AI plan)
+
+Files changed: `00-shared.js`, `detail.js`, `forms.js`, `ops.js`, `zz-club3.js`, `zz-ev2.js`, `zz-fix.js`; new `zz-r3-1219f.js`
+(manifest rebuilt → 141 modules). Team-invitation sheets not touched. No edits to proto.js / proto.css / the R3 kit.
+
+Scheme: **dark** (direction A warm paper #15110D) = club-detail, club-members, club-mine (player side).
+**light** (direction A paper #F5F0E6) = club-apply, club-create, club-edit, club-enroll, club-join-requests, club-roles,
+club-group-code, club-badges, club-notify, club-transfer, club-ai-plan (club-operator side).
+
+#### Lane-wide changes (all 14 pages)
+| Part | Before | After | Source (§7 · iOS equivalent) |
+|---|---|---|---|
+| Colours | ~90 hard-coded dark values in the lane CSS (#F8F8F8 pills, #1C1C1E cards, white-alpha fills, purple/blue role pills, yellow badge discs) | All tokens (`--r3-card`, `--r3-fill`, `--r3-pri-bg/fg`, `--ink*`, `--line`, `--r3-seal`, `--r3-accent`); light pages are truly light | DESIGN-DIRECTION A tokens · semantic colours (R7) |
+| Page background | Framework ambient layer (`.amb`, dark blue/brown gradient) painted over every page; proto.css `.screen .group{rgba(28,28,30,.92)!important}` | Ambient → page colour; groups → A card colour (scoped to the 14 pages in `zz-r3-1219f.js`) | `Color(.systemGroupedBackground)` |
+| Sheets over these pages | Dark glass sheet over light operator pages (e.g. 解散前待处理) | Light paper sheet over light pages, warm dark over player pages; ✓ Done button ink instead of system blue | `.sheet` + `.presentationDetents`, `.confirmationAction` |
+| Empty / error / skeleton | Black icon tiles and black skeleton blocks on light pages | Tiles and skeletons follow tokens | affectui · Empty State, Skeleton · `ContentUnavailableView`, `.redacted` |
+| Spacing | 16 pt margins, 10 pt rows | 20 pt margins, 30 pt section gaps, member rows 68 pt, club rows 84 pt, badge/team rows 72 pt | NRC / Strava (DESIGN-STANDARD §2) |
+| Step indicator (apply / create wizards) | 4-segment pill bar | One thin progress line in the accent + "n / 4" in the toolbar | `ProgressView(value:total:)` / `.navigationSubtitle` |
+| Choice lists (经验, 能力, 类型) | Separate bordered cards with radio circles | One inset-grouped list, trailing ✓ (single) / filled circle (multi) | iOS selection list · `Picker(.inline)` / `List` + checkmark |
+| Status pills | Blue "主理人" chip, purple role pills | Dot + word / seal-tinted role tag | kobra · Badge (dot + word) · `Label` + `circle.fill` |
+| QR (团核销码) | Square-module QR | Dot-ripple QR from the §7 kit | kobra · QR Code · CoreImage QR |
+
+#### Per page
+| Page id · title | Class | Scheme | Before | After | Source (§7 · iOS) |
+|---|---|---|---|---|---|
+| club-detail · 俱乐部 (41 states) | H | dark | Underline tabs 帖文/活动/概览/管理; owner progress as "发布主题 → 邀请商家 → …" text arrows; long hints ("有了主题，成员才能报名…"); offline banner sentence; purple "现在要做" gradient | iOS segmented control for the four tabs; owner pipeline as 4 cinnabar **seals** (题 邀 候 成) + "邀请商家 · 2/4"; hints removed; "现在要做" = card with accent rule; offline "网络未连接 · 显示缓存"; admin-removed "你已不是管理员"; dissolved = one line; stats as bold tabular tiles | DESIGN-DIRECTION A seal (signature); affectui · Progress Tracker, Stat Card · `Picker(.segmented)`, `Grid` stat tiles |
+| club-members · 成员 (7) | S | dark | Filter chips; a 举报 pill on every row; manage rows with three pills (权限 / 临时封禁 / 移除); "只展示成员公开资料。" footer | Segmented 全部 26 / 管理员 / 本月新加入; one trailing ⋯ per row → action sheet (查看主页 · 发消息 · 举报); manage rows keep 权限 + ⋯ (临时封禁 7 天 / 移出俱乐部, destructive); footer removed; whole row → friend-profile | Telegram list row; kobra · Item · `List` + `.contextMenu` / `.confirmationDialog` |
+| club-mine · 俱乐部 (7) | S | dark | Two secondary pill buttons (创建俱乐部 / 成为主理人) above the list; blue 主理人 chip; "类型 · n 名成员 · 需审核加入" | Create stays in the toolbar +; 成为主理人 as the 我的 section's trailing link; 主理人 as dot + word; subtitle "26 名成员 · 公开加入"; empty states without explanations | kobra · Item, Badge · `List(.insetGrouped)`, toolbar `plus` |
+| club-apply · 成为主理人 (13) | S (intro H) | light | Pill step bar; separate option cards; merchant-conflict paragraphs | Single progress line; inset-grouped choices with ✓; "商家与主理人不能共用一个账号"; intro hero unchanged (photo) | affectui · Stepper Form (steps in place) · `Form`, `ProgressView` |
+| club-create · 创建俱乐部 (14) | S | light | Same wizard pattern; selected interest chips rendered white-on-white after tokenising (caught in review) | Inset list for 类型; chips selected = ink fill; empty / no-permission without explanations | kobra · Filter Chips · `Toggle(.button)` |
+| club-edit · 编辑资料 (11) | S | light | Blue info banner + two pills ("放弃本机草稿，读取当前资料" overflowed in English); dissolve sheet dark with a two-sentence paragraph; "当前：公开加入 · 成员保留 4 个名额 / 仅主理人可设置" | Draft as an inset row (未保存的草稿 · 12月10日 22:41) + 恢复草稿 / 放弃草稿; dissolve sheet light, one line "逐笔处理后才能解散"; "公开加入 · 保留 4 个名额"; label/value rows no longer wrap the * | kobra · Form, Input · `Form` + `LabeledContent` |
+| club-enroll · 报名名册 (8) | S | light | Dark cards | Light rows 84 pt, cover + one subtitle line | kobra · Item · `List` |
+| club-join-requests · 入会申请 (9) | S | light | Blue #0A84FF 通过 pills; footer "通过后自动加入俱乐部频道"; long error/empty copy | 通过 = ink primary, 拒绝 = secondary; footer removed; "未能通过「小满」，请重试"; "仅主理人和管理员可审核" | bencho · Inline confirm; affectui · Approval Card · `List` + `.swipeActions` (approve / reject) |
+| club-roles · 角色与权限 (8) | S | light | Footer "活动与现场权限按场次单独委派：在「项目 › 场次工具」里分配。" | Footer removed (event scope: "仅本场有效"); 撤销 as destructive mini button | kobra · Item · `Form` / `Picker` |
+| club-group-code · 团核销码 (7) | H | light | Title 活动核验团码 ("Event group code verification" wrapped to two lines in English); square QR; printing footnote | Title 团核销码; dot-ripple QR in a card; footnote removed | kobra · QR Code; bencho · Ticket · CoreImage QR in a card |
+| club-badges · 俱乐部勋章 (7) | S | light | Yellow-gradient discs | Cinnabar seal tiles; 72 pt rows | A seal; kobra · Item |
+| club-notify · 群发通知 (9) | S | light | Disabled event-only audience chips shown with a footnote; bottom caption "站内通知会出现在成员的消息中心；不会发微信订阅消息"; selected chip invisible on light | Event-only audiences hidden outside event scope; caption removed; selected chip ink | kobra · Multi Select, Filter Chips, Textarea · `Toggle(.button)`, `Form` |
+| club-transfer · 转让主理人 (9) | S | light | Orange warning banner + two footnotes; long failed / pending paragraphs | One footer "收入与结算账户一并转交"; failed "阿柚未实名，换一位成员"; pending "等待阿柚确认 · 48 小时内有效"; radios in accent | bencho · Inline confirm (destructive) · `.confirmationDialog` |
+| club-ai-plan · AI 策划 (4) | S | light | Purple gradient hero "让 AI 帮你策划一场活动 / 说说人数…"; helper "越具体，方案越贴合"; generating subtitle | Hero and helpers removed — form starts with 活动想法; plan cards on A card colour; spinner in accent | kobra · Textarea; affectui · Card |
+
+#### Checks
+- `node vm.Script` on every edited file: pass. `build_manifest.py`: 141 modules.
+- Sweep (`shotA.js` = `shot.js` with a full reload per item so sheets from a previous state do not leak), 402×874, every state of the 14 pages: **156 states × zh + en**. **Final: zh 156 / 0 errors / 0 overflow; en 156 / 0 errors / 0 overflow** (`A-after/result-{zh,en}.json`, `sweepA-{zh,en}.txt`).
+- One mid-run sweep saw `Unexpected token '<<'` on club-detail states; it came from another lane's file being mid-edit at the time (no conflict markers in clubs-a); re-run clean.
+- Fixed during review: English horizontal overflow on club-roles / club-group-code (large title max-width vs the kit's 20 pt margins) and club-edit draft buttons.
+- Screens: `(cloud scratchpad) A-after/<id>--<state>--<zh|en>.jpg`; before: `(cloud scratchpad) before/`.
+
+#### Open issues (for the coordinator / kit)
+1. **Kit gap, affects every R3 page:** the framework's ambient layer `.amb>i` paints a dark gradient over `.screen` background, and proto.css forces `.screen .group{background:rgba(28,28,30,.92)!important}`; `.sheet.full/.tall` keep `rgb(28,28,30)`. With the kit alone, light pages render dark with dark cards and dark sheets. I fixed it for clubs-a only in `zz-r3-1219f.js` (scoped selectors); the same three rules should move into the kit so channel / clubs-b / zz-bets-clubs get them.
+2. Same for the c7 kit's `.state-box .ico` (dark gradient, `!important`) and `.sk` (`#1A1A1C !important`) — fixed for clubs-a only.
+3. The quick rows "下一场聚会 / 俱乐部日历 / 分享出去的邀请页" on club-detail come from `pages/zzz-integrate-1218/entries.js` (not in R3); their two-line subtitles are explanatory and should be shortened by that file's owner.
+4. Back from deep links: club-detail etc. still open over `home` (lane N's P.parents).
+5. Wizard back (club-apply / club-create step 2+) is a toolbar chevron that steps back in place — matches NATIVE-RULES (system back of a NavigationStack inside the flow); no bottom 上一步 exists.
+#### F3-1B. clubs-b director · team status · club topic
+
+Files: `proto/pages/clubs-b/club-director.js`, `club-live-board.js`, `club-topic.js` (no other file touched).
+Scheme: all four pages are club-operator tools → **light**, direction A paper tokens from the R3 kit (`P.r3`, `--r3-*`).
+Shots: `(cloud scratchpad) B-after/<id>--<state>--{zh,en}.jpg` (74 shots); before: `(cloud scratchpad) before/` (normal states).
+
+| Page id · title | Class | Scheme | Before | After | Source (§7 site · component → iOS) |
+|---|---|---|---|---|---|
+| club-director · 活动导演台 (running / confirmed / selfrun / ended) | H | light | Dark Figma copy: purple gradient block as hero, grey stat tiles, a chip row of tools (队伍与答题 · 手动解锁章节 …), solid black bottom bar | Cover photo hero under a clear nav fading into paper; serif moment title (A display face); status dot + word on a card pill; four round quick actions on white; 核销 as one NRC stat card (36 pt numbers, hairline dividers); 主题 card; 接下来 timeline card; **现场** = inset-grouped list with icon squares and trailing values (队伍状态 4 队 · 队伍进度 3/4 完成 · 手动解锁章节 · 角色分配 2 人待分配 · 现场事件 · 定向广播); primary button ink-on-paper, bottom fades instead of a filled bar | affectui · Stat Card; kobra · Item; NRC run summary → `Grid` of `Text(.largeTitle).monospacedDigit()`; `List(.insetGrouped)` + `NavigationLink`; `.safeAreaInset(edge:.bottom)` button `.glassProminent` |
+| club-director · preparing / recap / series | S | light | 16 pt kickers each with a grey explanatory line; grey number tiles; bordered rows | 22 pt section titles, no explanation lines; funnel as one stat card; inset-grouped rows 52–68 pt; 取消本场 as a red destructive row; 开始活动 blocked → centred alert “还有 1 个站点未准备” → opens 商家 (was a toast with a paragraph) | affectui · Stat Card; iOS `Form`/`LabeledContent`; `.alert` |
+| club-director · sheets (成员 · 商家 · 更多 · 团码 · 规则 · 广播 · 章节 · 队伍进度 · 角色 · 现场事件) | S | light | Dark sheets, policy paragraphs under every toggle and row, code quotes in 规则 (“RefundPolicy 是唯一真源”, “回包…”, “服务端…”) | Light paper sheets (scoped override of the core `.sheet.tall/.full` dark `!important`); toggles are system switches (green, white knob); 更多 rows are labels + trailing values only; 规则 rewritten as short user rules (title + ≤ 18-char line), developer words removed; notes under 成员/商家/团码/广播/现场事件 removed or cut to ≤ 18 chars | iOS `Toggle`, `Form`, sheet `.presentationDetents`; kobra · Item |
+| club-director · merchants / merchant-invite / merchant-confirm (邀请商家) | S (+ product cards) | light | Dark product cards; step header dark glass; long lines (“截止前没回复就过期”, “对方已拒绝，可再邀其他商家。”) | Light: product cards white, select ring + check in ink, rating chip on photo; step 2 merchant card tappable → merchant page; stops as radio rows; **terms as 3 key-value rows**; message field 0/50; Close leading + back (step 2) leading, no step pills, no bottom 上一步; status lines shortened (“8月30日前回复”, “对方已拒绝”, “未回复”); dock note “招商截止 8月30日” | kobra · Product Cards, Item; affectui · Decision Card; bencho · Confirm send → sheet `NavigationStack` (system back), `.cancellationAction` Close |
+| club-live-board · 队伍状态 (normal / ended) | H | light | Dark cards, 8 grey/green progress ticks | Team cards on white: name + status pill (live pulses), 📍 stop + ticking time, **progress as 8 cinnabar seals** (stamped = stop glyph 外 礼 上 邮…, current = outlined in the accent, rest = ghost; drop-in “stamp” spring), avatar group + “4 人 · 1 分钟前”; stat row 在路上 / 已完成 / 到场 16/18 with meter | DESIGN-DIRECTION A seal; affectui · Running Now, Agent Fleet; boardui · Agent progress; bencho · Avatar group; transitions.dev · Card resize → custom seal row (content layer, `accessibilityValue` “3/8”) |
+| club-live-board · team (E cover) | H | light | Dark map, black panel | Light Apple-Maps-style map (`map-9914601-light`), glass “实时 · 14:32” capsule, paper panel; ring + 用时/答对; members inset list (队长 as a seal tag) → profile; per-stop timeline with **seal nodes** (done = cinnabar square seal, current = outlined accent, rail in cinnabar), answers fold under each stop; caption “仅导演和队长可见” | kobra · Region Map, Marker, Avatar; affectui · Workflow Run Timeline; bencho · Arc ring → `.fullScreenCover` + `Map` + `Annotation`, `List` + `DisclosureGroup` |
+| club-live-board · loading / empty / error / no-permission | S | light | Dark state boxes | Light empty-state tile (paper gradient, faint rings), light skeleton | affectui · Empty State, Skeleton → `ContentUnavailableView`, `.redacted` |
+| club-topic-detail · 活动详情 (normal / reviewing / rejected / confirmed / preparing / selfrun / ended) | H | light | Black fade under the cover, black ring around the host avatar, dark status pill, white-outline chips, tool chips (手动放行 · 队伍进度 …) | Cover fades into paper; serif moment title; status pill card; chips hairline; **现场** inset list (队伍状态 3 队 → club-live-board, 手动放行, 队伍进度, 角色分配, 现场事件, 定向广播); notes cut to labels (暂无场次 · 暂未开售 · 外白渡桥商家未确认); end-session copy one line; CTA fade in paper | same as director; kobra · Item |
+| club-topic-story · 剧情与玩法 (normal / play / empty / loading / error / missing-param) | S (+ story content H) | light | Underline tabs, white route rail, dark inputs | iOS segmented control 路线 / 玩法; hairline route rail; answer sheet banner paragraph → “仅主办方与接待方可见” | iOS `Picker(.segmented)`; affectui · Workflow Run Timeline |
+
+States covered: club-director 14, club-live-board 7, club-topic-detail 10, club-topic-story 6 = **37 states × zh + en = 74 shots**.
+
+Checks
+- `node vm.Script` on the three files: pass.
+- Sweep 402×874 `?phone`, zh + en, every state: **74/74, 0 page errors, 0 horizontal overflow**.
+- Flows (script): 商家 → 邀请商家 → pick a product card → 下一步 → pick a stop → 发出邀约 → toast “已发出邀约” ✓; 队伍状态 card → card resize → E cover ✓; 导演台 › 现场 › 队伍状态 pushes club-live-board and system back returns to club-director ✓; 0 errors.
+
+Open issues / for the lane owner
+1. **Kit gap:** the core `.sheet.tall, .sheet.full { background:#1C1C1E !important }` (proto.css 1114 / 1172) beats the kit's `${PL} .sheet` rule, so every *tall/full* sheet over a light page stays dark. I fixed it only for my four pages (scoped `!important` block in club-director.js, plus light `.sk` skeleton, `.state-box .ico` and `.cta` fade). Recommend moving those rules into `00-r3-kit-1219f.js` keyed on `${PL}` so all LIGHT pages get them.
+2. `club-topic-detail` uses `P.clubsB` shared rows/cards/stat3 from `clubs-b/00-shared.js` (worker C); their colours come from there.
+3. The seal glyph uses the first character of each stop in zh and the stop number in en; A's serif face renders from system fallbacks on Linux (no bundled subset for these glyphs).
+4. New zh strings got English in `club-director.js` (`Object.assign(window.__EN, …)`).
+5. Not touched (other lanes): parent chain / deep-link stack (lane N), team-invitation sheets (lane I).
+#### F3-1C. clubs-b ops · governance · teams
+
+Files (only these): `proto/pages/clubs-b/00-shared.js`, `club-ops.js`, `club-ops2.js`, `team.js`. Not committed (parent commits).
+Pages: 8 merchant (LIGHT, direction A paper) + 4 player (DARK, direction A warm dark). 155 states × zh + en.
+
+#### Shared changes (00-shared.js — reach every clubs-b page, incl. worker B's topic pages)
+| Part | Before | After | Source (§7 + iOS) |
+|---|---|---|---|
+| Page title `.clubs-b-pt` | 28 pt, 16 pt margin | 34 bold large title, 20 pt margin | iOS large title (`.navigationBarTitleDisplayMode(.large)`) |
+| Section `.clubs-b-sec` | 20 pt, 22/9 gaps | 22 bold (.title2), 32/12 gaps | NRC section header |
+| Cards / rows | 16 pt margin, r16, hard `rgba(255,255,255,…)` press | 20 pt margin, r20, `var(--r3-card)`, token press; rows ≥ 64 pt, 16/14 pt type, one-line ellipsis subtitle; `B.row({lead})` slot for media | kobra · Item; affectui · Card → `List(.insetGrouped)` + `LabeledContent` |
+| Status `.clubs-b-badge` | tinted pills (dark-only colours) | dot + word (`--c` = green / orange / red / accent) | kobra · Badge (dot + word) → `Label` + `circle.fill` |
+| Stat trio `.clubs-b-stat3` | three filled boxes | NRC grid: hairline top, 30 pt bold value, 13 pt label | affectui · Stat Card → `Grid` |
+| Inputs, pickers, copy, wheel, mini buttons, call, inline errors | hard dark colours | tokens (`--r3-card`, `--r3-fill`, `--r3-pri-bg/fg`, `--green/--orange/--red`) | kobra · Form/Input → `Form` rows |
+| New `B.hero(v, label, cur)` | — | one focal number (56 pt, currency small) | NRC run summary · affectui Stat Card |
+| New `B.live(root)` | timers checked `root.isConnected` only | delayed state changes fire only while the screen is on top (no dialogs/toasts leaking onto the next page) | — |
+| Ambient layer | core `.amb` painted `#0A0A0B` gradient behind every R3 screen → light pages showed dark | `.amb` paints `var(--bg)` on all R3 ids (built from `P.r3.LIGHT/DARK`) | — (should move into the kit) |
+| `.lt` on clubs/team screens | `max-width: 100% − 32px` with the kit's 20 pt margin → 8 px horizontal scroll on long EN titles | `100% − 40px` | — (kit should own this) |
+| §7 progress tracker in cards | c7 dark greys | tokens; current step = cinnabar accent, done = jade | bencho · Progress tracker |
+| EN strings | — | `Object.assign(window.__EN, …)` for every new zh string | — |
+
+#### Per page
+| Page id · title | Class | Scheme | Before | After | Source (§7 site · component → iOS) |
+|---|---|---|---|---|---|
+| club-workbench · 俱乐部管理 | S | light | skeleton + "（站内管理已统一进俱乐部详情）" + two big buttons; error state had a bottom 「返回俱乐部」 button | Real page while the MP redirect runs (kept: MP `workbench` redirects to club detail › 管理 after 1.6 s): club row with cover → club detail, 「常用」 list (导演台 / 结算 / 客户); pick-club as rows with covers, explanation footer removed; bottom back removed; empty-state paragraphs cut | kobra · Item → `List` + `NavigationLink` |
+| club-checkin · 核销详情 | S | light | avatar block, kv table inside a card, hand-drawn dashed rail | Customer row (tappable → 客户详情, call button), status dot + word + time, 「订单」 row with cover → activity, LabeledContent rows (refund strike-through kept), 「履约」 as §7 tracker (refunded = red dot line); 「已退款订单不展示号码」 → 「号码已隐藏」 | bencho · Progress tracker; kobra · Item, Badge → `LabeledContent`, `Label` |
+| club-customers · 客户 | S | light | chips row, three-line rows, "没有更多了" | Search field first, iOS segmented control (全部 / 回头客 / 新客 / 有备注), one inset card of 72 pt rows with one subtitle line, status dot (待核销 / 备注) trailing | iOS `.searchable` + `Picker(.segmented)`; kobra · Item, Badge |
+| club-customer-detail · 客户 | S | light | small 28 pt amount, boxed stats, record cards | Name + avatar, focal number ¥1,280 累计实付, §7 stat grid (rolling digits, orange dot on 待核销), records as one card of rows (date block, title, dot + word), tags editor unchanged | NRC focal number; affectui · Stat Card; kobra · Item |
+| club-settlement · 俱乐部结算 | S (H for the stats) | light | ledger first, three filled boxes with long labels, ¥12,480 buried in a card, session row with 6 lines, topic cards with 4-line text, "金额以平台入账记录为准，前端不做计算" (dev copy) | Focal number ¥12,480.00 已入账分润 → stat grid 待结算 / 客诉中 / 可提现 (dot + rolling digits, tap → 资金阶段) → primary 联系平台客服提现 → 个人收款 row → 各场次 rows (one line + amount) → 各主题 rows (amount + dot) → 直接付款 → 自由探索 (policy behind ⓘ); 资金阶段 sheet is LabeledContent rows; dev footer removed | NRC; affectui · Stat Card; kobra · Item, Badge → `Grid`, `List` |
+| club-payout · 个人收款 | S | light | rows + "只认服务端给的绑定状态，不在端上推断资金结果。" (dev copy) | Rows + one short line 「收入分账到你本人的微信」, stacked CTA | iOS `Form` |
+| club-event-ops · 活动运营 | S | light | yellow rule paragraph, chips roster filter, pill seg | Roster filter = iOS segmented, rule = one line 「可更正至 12月15日 22:30」 + ⓘ dialog, member name → 客户详情, 「日期清单（含已过去与已取消的场次）」 → 「全部日期」, repeat-mode as iOS segmented, cancelled row = one line + dot | iOS `Picker(.segmented)`, `DisclosureGroup`; kobra · Badge |
+| club-governance · 成员治理 | S | light | 3–4 line case rows, red text status, long section titles, explanation sub-lines | Ban rows with member mark + one line + dot status, case rows one line + dot, sections 「举报对象」/「当前封禁」, no-permission/empty paragraphs cut | kobra · Item, Badge → `List` |
+| team-create · 发起组队 | S | dark | double title (nav large + 28 pt), grey policy subtitle and footer paragraph | One large title 「和队友一起出发」 + one ≤18-char line, short toggle captions, success paragraph cut (lane I owns the success CTA) | iOS `Form` + `Toggle` |
+| team-detail · 队伍详情 | H | dark | title 「队伍详情」 + 20 pt team name + text numbers; matrix with developer note (`/api/play/arrive`, `members[].doneTaskIds`); blue highlights; group titles 13 pt | Team name as the large title, status dot + 招募方式, topic row with cover → topic detail, sections 22 pt; progress = row of 8 cinnabar **seals** (stop initials 外 外 礼 上 邮 四 乍 苏) + 3/8 number above the matrix; matrix dots = seal squares, tags in tokens, developer note removed (only shown with `note:true`), rank highlight in tokens; removed / disbanded copy cut to 「你的票仍然有效」. Invitation controls untouched (lane I d7e6daf5b merged by coordinator) | DESIGN-DIRECTION A seal; bencho · Progress ticks / Avatar group; affectui · Stat Card |
+| team-join · 加入队伍 | H (invite context) | dark | icon circles, two text numbers | Team name large + topic line, real member avatars + dashed empty seats, §7 stat grid (成员 / 加入方式), code-entry helper paragraph removed | bencho · Avatar group; affectui · Stat Card |
+| my-teams · 我的队伍 | S | dark | italic 900 numbers, custom grey seg, red error box, explanatory lobby footnote | Count tabs 30 pt bold tabular, seg drawn as the iOS segmented control (token track/thumb), error in tokens, lobby footnote removed, cards 16 pt padding | iOS `Picker(.segmented)`; kobra · Item |
+
+States covered: all 155 in inv.json for these 12 pages (club-workbench 8, club-checkin 13, club-customers 9, club-customer-detail 11, club-settlement 11, club-payout 10, club-event-ops 15, club-governance 11, team-create 7, team-detail 18, team-join 20, my-teams 22).
+
+#### Checks
+- `node vm.Script` on all four files: pass.
+- Sweep 402×874, `index.html?phone`, every state zh + en: **310 checks, 0 page errors, 0 horizontal overflow** (fixed on the way: settlement ⓘ hit area 2 px, team-detail invite-row width with 20 pt margins, EN large title 8 px).
+- EN text scan of every state: no untranslated text left except seal glyphs and avatar initials (intended).
+- Shots: `(cloud scratchpad) C-after/<id>--<state>--<zh|en>.jpg` (310); contact sheets `CA1.jpg` (merchant, light), `CA2.jpg` (team, dark), before `C-cur.jpg`.
+- Judged against NRC/Strava: settlement and customer detail now lead with one big number then a stat grid (NRC run summary); lists are 64–72 pt rows with one subtitle and dot + word; team detail reads like Strava's group activity with the A seal row as the signature.
+
+#### Open issues
+1. **Kit (parent):** the `.amb` override and the `.lt` max-width belong in `00-r3-kit-1219f.js` for all R3 pages; I put them in clubs-b/00-shared.js (the `.amb` one is built from `P.r3` lists, so it already covers every R3 id).
+2. Sweep artefact: `shot.js` reuses a tab and only changes the hash, so timer dialogs from one state could appear on the next shot. I guarded my pages with `B.live`; other lanes' pages may still leak. A sweep that reloads per state would be cleaner.
+3. team-detail 「公开招募」 caption and the 入队申请 rows (sub + quote) sit in lane I's merged block / are applicant content — left as is.
+4. Matrix (8 columns) kept on team-detail because the per-member progress is the section's purpose (≤ 8 columns rule); club-live-board (worker B) shares `P.teamMatrix` and now also gets the seal squares and no developer note.
+#### F3-1D. zz-bets-clubs + channel messages / profile / posts
+
+Scope: `proto/pages/zz-bets-clubs/{00-shared,event,pickup}.js`, `proto/pages/channel/{im-list,chat,friend-profile,post,threads,zz-messages}.js`
+(`aa-poster.js` read, unchanged: poster art is already warm paper `#F4EFE6` / ink `#141416`, i.e. direction A content).
+All ten pages are **player side → dark**, direction A warm paper dark via the R3 kit (`--bg #15110D`, card `#231D17`,
+ink `#F2EBDF`, cinnabar `#FF6F61`, seal `#B8281F`). Not edited (owned by worker E): `channel/_shared.js` (chat bubbles,
+conversation-row base CSS, composer, profile base CSS) — im-list / friend-profile / chat get **page-scoped overrides from
+their own files** instead. References: Telegram (chats list, chat screen), NRC (profile numbers, one focal element),
+Strava (club events list, group cards), Partiful / Luma (invite link), DESIGN-DIRECTION A (stamp cover, seal moment).
+The §7 sites are not reachable from this environment (proxy 403, as in owner-1219e); parts follow the component names.
+
+#### Before / after (402×874, zh + en; shots in `(cloud scratchpad) D-before`, `D-after`, flows in `D-flow`)
+
+| Page id · title | Class | Scheme | Before | After | Source (§7 site · component → iOS) |
+|---|---|---|---|---|---|
+| club-event · 活动邀请页 | H | dark | Flat rounded cover with coloured tag pill; club row not tappable; 2-line legal/explanation under the CTA; guest rows dead | **Cover is a perforated postage stamp with the 「夜」 cinnabar seal** (direction A); status as dot + word on a glass chip; club row → 俱乐部详情 (chevron); place row → Maps; one ≤18-char caption per state (「回复即同意《用户协议》《隐私政策》」, 「开始前 2 小时提醒你」…); guests sheet rows → 个人主页; reply sheet copy cut to labels | affectui · Decision Card (invite), bencho · Avatar group; DESIGN-DIRECTION A stamp cover + seal → `.sheet` content, `Map` link, `NavigationLink` rows |
+| club-calendar · 俱乐部日历 | S | dark | Coloured RSVP pills, webcal explanation paragraph, 50 pt rows | 72 pt rows, separators inset past the date tile, month in cinnabar, RSVP as dot + word (我去 green / 感兴趣 accent), subscribed = dot + 已订阅, paragraph removed, cancel-subscription is a destructive button, sheet subtitles cut | kobra · Item, Badge (dot + word); Strava club events list → `List(.insetGrouped)` + `LabeledContent` |
+| meetup-checkin · 到场签到 | H | dark | Cool grey drawn map, green route, 3 paragraphs of rules, bordered stat box, round red stamp, bottom 「返回活动」 button (no-app) | Map recoloured to A (warm streets, jade check-in radius, cinnabar stop seal); leader stats as **affectui Stat Card** (9 已签到 with meter / 13 / 4); rules cut to one caption each (「只在签到时读取一次位置」, 「再带 3 场升银章」); **stamp earned = square cinnabar seal dropping from 1.6× with the stamp spring, resting at −6°** (A moment, Reduce Motion: no drop); checked-in people → profile; bottom back button removed | affectui · Stat Card, bencho · Rolling counter; DESIGN-DIRECTION A 「Stamp earned」 → `Map` + `MapCircle`, `.fullScreenCover`, `.sensoryFeedback(.success)` |
+| pickup-teams · 找队友 | H | dark | Every card had a full-width white primary (4 primaries per view), tag chips, green-gradient "mine" card, 4-row safety list inline, explanatory banners | One focal card per team: name + n/size, 队长 → profile · ✓已实名 · tags as one line, seats + **trailing 「加入」 capsule**; full / in-team as dot + word; "mine" card is a jade hairline card with dot + word; safety rules moved behind a 「安全提示」 row (sheet); game card → 主题详情; ended summary as Stat Cards | boardui · Agent progress (pill/dot), bencho · Avatar group (seats), kobra · Item; Strava group cards → `List` sections, `.sheet` for safety |
+| im-list · 消息 | S | dark | Inverse pill tabs, merchant strip as a bordered card with toggle + secondary button, coloured status chips, "左滑会话可…" hint line, 60 pt avatars | **iOS segmented control** (收件箱 / 发件箱), Telegram rows: 54 pt avatar, separators inset to the text (88 pt), 76 pt rows, status as dot + word (待确认 / 已接受 / 已拒绝), 官方 as accent word; merchant strip = inset-grouped section 「协作邀请」 (邀约提醒 toggle row + invite row with dot + chevron); hint removed (swipe stays) | Telegram Chats list (NATIVE-RULES §2.1); kobra · Badge → `List(.plain)`, `Picker(.segmented)`, `.swipeActions`, `Toggle` row |
+| im-chat · 聊天 | S | dark | Text 「更多」 glass button, red 「加载更早消息」 link, 「返回消息列表」 / 「返回」 buttons inside empty states | ⋯ symbol in the toolbar (person + ⋯ group), neutral load-earlier link, empty/ended/no-permission states have no in-content back (system back only), missing → 「找不到这个会话」 | Telegram chat screen (principal title + subtitle, avatar trailing) → `ToolbarItem(.principal)`, `ContentUnavailableView` |
+| channel-chat · 频道 | S | dark | (rendered by `_shared.js` / `discord.js`, worker E) | Takes direction A via the kit; load-earlier link neutral. Bubble/composer CSS untouched (worker E) | Telegram / Discord channel → same as im-chat |
+| friend-profile · 主页 | H | dark | Two small centred stats with a divider, follow + white square ⋯, underline tabs, in-content 「返回」 on missing | **NRC profile numbers**: 关注 / 粉丝 / 帖文 left-aligned at 30 pt bold; ring in cinnabar; actions = 关注 (primary) + **私信** (secondary → im-chat) + glass ⋯; tabs are the iOS segmented control; missing state without in-content back | affectui · Stat Card; NRC profile; Telegram profile actions → `Grid` of `Text`, `Picker(.segmented)`, `Menu` |
+| post-detail · 帖文 | S | dark | 「返回上一页」 buttons inside unavailable / missing / closed / gone; the bottom blur fade sat over short pages and blurred the empty-state title and the signed-out CTA | In-content back buttons removed; the fade only draws when the reply bar is present (fixes blurred titles and the hidden 「登录后参与评论」); fade colour is paper dark | Threads post detail → `ContentUnavailableView`, `.safeAreaInset(edge: .bottom)` reply bar + `.scrollEdgeEffectStyle(.soft)` |
+| post-compose · 新建帖文 | S | dark | Review copy 「包含图片的帖文需要审核，通常 10 分钟内完成，通过后会出现在广场。」, edit hint 「编辑时只能修改正文，图片、地点和关联活动保持不变」 | 「通常 10 分钟内完成」, 「已出现在俱乐部帖文最上面」, 「只能修改正文」 | Threads composer → sheet `NavigationStack` with Cancel / 发布 |
+| (channel root) 消息面板 rows (`zz-messages.js`) | S | dark | `#18181B` cards, blue unread dot, "左滑一行可…长按…" hint | Rows on `var(--r3-card)` (fallback kept for non-R3 screens), 68 pt, cinnabar unread dot, hint removed | Telegram list |
+
+Shared (`00-shared.js`): section headers 22 pt bold with 32 pt gaps (NRC), 20 pt pads, faces / share sheet / targets on
+tokens, share-sheet footer paragraph removed (「复制链接 · 网页可直接打开」), drawn map palette moved to direction A.
+
+#### States covered
+All 100 states of the ten pages (inv.json), each in zh and en: club-event 7, club-calendar 4, meetup-checkin 7,
+pickup-teams 7, im-list 13, im-chat 20, channel-chat 13, friend-profile 8, post-detail 13, post-compose 8.
+
+#### Checks
+- `node vm.Script` on every edited file: pass.
+- Sweep 402×874, `index.html?phone[&lang=en]`, **200 checks (100 states × zh/en): 0 page errors, 0 horizontal overflow**.
+- Flows by script (zh + en, 9 each): stamp sheet after location dialog; 安全提示 sheet; 加入 → mine card; event guests → profile;
+  event club row → club-detail; 私信 → im-chat; merchant invite row → sheet; im-list segmented pane switch; calendar row → topic-detail.
+- **Sweep script bug (shot.js, parent's):** `page.goto` with only the hash changed is a same-document navigation, so the
+  previous page stays alive and its timers / sheets leak into the next shot (stray 「生成时记录」 / 「选择路线」 sheets on
+  unrelated states). `shotD.js` adds a random query param per item (full reload) and one context per worker. Use it (or
+  the same fix) for the lane sweep.
+
+#### Open issues
+1. `channel-chat` bubbles, composer and role tags live in `_shared.js` / `discord.js` (worker E): only tokens apply here.
+2. Medal art on meetup-checkin is still the gradient disc; should become the owner's enamel pins (`assets/badges`) when R5/passport settles the art.
+3. The invite landing (club-event) is a web page (shared link) inside the phone frame; on iOS it maps to an App Clip / universal link → the same layout as a sheet.
+4. Badge colours in the profile badges sheet are content art (kept as hex).
+#### F3-1E. channel servers (dc-*) · social · group admin
+
+Files: `proto/pages/channel/discord2.js`, `channel-admin.js`, `zz-social.js`, `_shared.js` (only the `.channel-qacts` spacing and accent).
+`discord.js` and `zz-fix.js` are unchanged: they feed the core 频道 tab and worker D's chat. Scheme: all pages are player side,
+**dark**, using direction A warm paper (R3 kit tokens). Every colour added here is a token with a fallback, so the shared
+`.dce` / `.dcal` / `.dcx-inv` parts still render on the core 频道 root, which is outside R3.
+
+**New shared part.** `CH.f` (discord2.js) is an iOS Form section: header label, grouped card, footer helper or error with a
+counter, and red + shake on invalid. Its rows are an inline field, a text editor, and checkmark picker rows (one per
+`data-group`). Source: kobra · Form, Input, Textarea; affectui · Form Field. Native: `Form › Section(header:footer:) ›
+TextField / TextEditor / Picker(.inline)`.
+
+It replaces the old floating-label `.field` boxes. On R3 screens their labels overlapped the inputs and the type cards (see
+the before shots of 创建活动 and 创建频道). It also replaces the radio circles and the bordered blue type cards.
+
+| Page id · title | Class | Scheme | Before | After | Source (§7 · iOS) |
+|---|---|---|---|---|---|
+| dc-events · 活动 | H | dark | Subtitle, 「今天 / 即将举行」 grey captions, blue chips, bottom 「在日历中查看」 button repeating the toolbar | Context line; 22 pt section headers 今天 / 即将举行 (the second has a trailing 日历 ›); event cards on one card surface, 150 pt cover, date and 今天 shown as glass-dark pills with a dot; 感兴趣 in cinnabar; bottom button removed; empty state is title + action only | affectui · Card; bencho · Avatar group; NRC events list · `List` of `NavigationLink` cards, toolbar calendar |
+| dc-event · 活动详情 | H | dark | Gradient to a hard-coded #0A0A0B; blue 「今天」 chip; club and host as plain text; 34 pt avatar strip; 查看报名详情 as a secondary button | Cover fades into the page colour; status as dot + word; 28 pt title; **club → club detail** and **host → profile** are tappable; facts stay inset-grouped; 介绍 in 17 pt; interested people as one avatar-group row → 「感兴趣的人」 sheet (person rows → profile); 报名详情 is a grouped row | bencho · Avatar group; affectui · Card; kobra · Item · `List` + `LabeledContent`, `.sheet` |
+| dc-calendar · 日历 | S | dark | Blue today and selection, 16 pt margins, 15 pt day header | Cinnabar today and selection, dot markers, 20 pt card, 22 pt day header, empty day = title + 在这天创建活动 | iOS Calendar month grid · `DatePicker(.graphical)` |
+| dc-event-create · 创建活动 | S | dark | Floating labels overlapping fields; radio-circle location cards; two text inputs for date and time | Sections 地点 (checkmark picker with icons) / 名称 (counter, error + shake) / 时间 (开始 row with compact date and time capsules → picker) / 介绍 (editor) + options group | kobra · Form, Input, Textarea · `Form`, `Picker(.inline)`, `DatePicker(.compact)` |
+| dc-channel-create · 创建频道 | S | dark | Bordered blue type cards; label overlapping the # field; category as a chip row with a 「新分类」 chip | 类型 checkmark picker (4 rows); 名称 with a # prefix, helper 「文字、数字和连字符」 and counter; 分类 as a value row → action sheet (categories + 新建分类); 私密频道 toggle with one short line | kobra · Filter Chips → `Menu`/`Picker`; Form Field · `Form` |
+| dc-category-create · 创建分类 | S | dark | Floating label; long helper | 名称 section; toggle line 「新频道默认私密」 | kobra · Form · `Form` |
+| dc-channel-settings · 频道设置 | S | dark | Floating labels; radio circles; a grey rule paragraph under 慢速模式 | 名称 / 主题 sections; rows 已标记消息 / 邀请 / 权限; 慢速模式 and 不活跃后隐藏 as checkmark pickers; paragraph removed; 删除频道 destructive row | Telegram channel settings · `Form`, `Picker(.inline)` |
+| dc-server-create · 创建服务器 | S | dark | Explanatory subtitle; **emoji** template icons; centred 「已经有邀请了？」 + secondary button; a paragraph on step 2 | 选择模板 navigation rows with SF-style icons on coloured squares (plus / moon / camera / bike / sparkle / people); 已有邀请 → row 通过邀请链接加入; step 2 = icon upload + 名称 section + legal dock; step 3 = success check, no paragraph | Discord iOS create-server · `NavigationLink` rows |
+| dc-join · 加入服务器 | S | dark | Explanatory subtitle; long example helper | 邀请链接 section (link prefix), footer 「例如 c1x7Kz」 or error + shake; 或者 rows | kobra · Input · `TextField` + footer |
+| dc-search · 搜索 | S | dark | 6 underline tabs | Segmented control with 5 scopes (链接 merged into 文件); 64 pt result rows; empty = title only | iOS segmented · `.searchScopes` |
+| dc-notify · 通知 | S | dark | Underline tabs; blue unread dot | Segmented 全部 / 提及; 72 pt rows with hairlines; cinnabar unread dot; empty = title only | Telegram / Discord notifications · `Picker(.segmented)`, `List` |
+| dc-roles · 频道和身份组 | S | dark | Subtitle | Context line; 64 pt role rows (colour dot + name + count); category permission rows | Discord roles · `List` |
+| dc-role-edit · 身份组 | S | dark | Floating label; white ring on the selected colour; footer 「改动只影响…」; member rows 「点按移除」 | 名称与颜色 section (field + colour swatches with a ring in the label colour); 权限 toggles; locked footer 「群主拥有全部权限」; member row → action sheet (查看主页 / 移出身份组 destructive) | kobra · Form · `Form`, `Toggle`, `.confirmationDialog` |
+| dc-server-profile · 服务器个人资料 | S | dark | Explanatory subtitle | Avatar; 昵称 section with footer 「仅在 <server> 显示」; 简介 editor; 身份组 row | Form Field · `Form` |
+| blocked-users · 黑名单 | S | dark | 36 pt rows; empty-state paragraph | 68 pt rows with 44 pt avatars and a 移出 button; one-line footer; empty = title only | Telegram blocked users · `List` + `.swipeActions` |
+| social-privacy · 私信与帖文隐私 | S | dark | Web radio buttons | 谁可以私信我 as a checkmark picker; shorter toggle lines (注明出处, 关闭后打卡匿名) | iOS Settings · `Picker(.inline)`, `Toggle` |
+| im-new · 新消息 | S | dark | 36 pt avatars, 16 pt margins; empty paragraph | 64 pt rows with 44 pt avatars; 20 pt search; empty = title + 去俱乐部 | Telegram new message · `.searchable` + `List` |
+| channel-create · 新建群聊 | S | dark | Floating-label field; footer paragraph; **two** 创建 buttons (toolbar + bottom) | 群名称 section (counter, error + shake, 失败 banner); paragraph removed; commit only in the toolbar (`.confirmationAction`), busy state on it; friend picker unchanged | kobra · Form; bencho · Selection list · `Form`, toolbar Done |
+| channel-info · 频道信息 | S | dark | 16 pt quick actions, orange on state | 20 pt quick actions on the card surface, cinnabar on state (rest already Telegram-like) | Telegram chat info · `Form` |
+| sheet report-reasons (global) | S | — | Paragraph subtitle; long placeholder; long toggle sub | 「24 小时内处理」; 「补充说明（选填）」; toggle with no subtitle | `Form` in `.sheet` |
+
+States covered: every state in `inv.json` for the 19 pages (58 states), plus `channel:normal` (the core root, as a regression
+check).
+
+Checks:
+- `node vm.Script` passes on all six files.
+- `shot.js` at 402×874, zh + en: **118 / 118, 0 page errors, 0 horizontal overflow**. Shots are in `(cloud scratchpad) E-after/`.
+- The before shots are in `(cloud scratchpad) E-before/`, taken with the kit tokens only.
+
+Open issues:
+- The sweep reuses one tab and changes only the hash. A dialog that the `dc-channel-settings?state=delete-confirm` deep link
+  opened stays on screen when the harness hashes to the next page. The pages themselves are fine. I added a guard so the
+  delayed dialog opens only if channel settings is still on top. Re-shoot with a fresh tab if the shots matter.
+- The date and time capsules on 创建活动 open action sheets as a stand-in for the system compact picker.
+- I did not touch `discord.js` or the root sheets (`dc-server`, `dc-invite`, `dc-setup`). They belong to the core 频道 root,
+  which is outside the R3 page list. The new card colours there fall back to the old values.
+- dc-search merged 链接 into 文件 to meet the ≤ 5 segments rule.
+### F3-2. Navigation — back from every pushed page (first state, after lane N's parent table)
+Deep link `#/<id>`, then the nav-bar back; the page it lands on. `—` = no back button (the page opens as a sheet / form with Close in the
+leading position, or is a redirect stub). No R3 page falls back to home.
+
+| Page | Back lands on | Page | Back lands on |
+|---|---|---|---|
+| blocked-users | privacy | club-topic-story | club-topic-detail |
+| channel-chat | channel | club-transfer | club-workbench |
+| channel-create | im-new | club-workbench | club-workbench |
+| channel-info | channel-chat | dc-calendar | dc-events |
+| club-ai-plan | club-workbench | dc-category-create | dc-channel-create |
+| club-apply | — | dc-channel-create | channel |
+| club-badges | club-detail | dc-channel-settings | channel-chat |
+| club-calendar | club-detail | dc-event | dc-events |
+| club-checkin | club-topic-detail | dc-event-create | dc-events |
+| club-create | — | dc-events | channel |
+| club-customer-detail | club-customers | dc-join | dc-server-create |
+| club-customers | club-detail | dc-notify | channel-chat |
+| club-detail | clubs | dc-role-edit | dc-roles |
+| club-director | club-workbench | dc-roles | dc-channel-settings |
+| club-edit | — | dc-search | channel |
+| club-enroll | club-workbench | dc-server-create | channel |
+| club-event | — | dc-server-profile | channel-chat |
+| club-event-ops | — | friend-profile | post-feed |
+| club-governance | club-workbench | im-chat | channel |
+| club-group-code | club-detail | im-list | channel |
+| club-join-requests | club-workbench | im-new | channel |
+| club-live-board | club-director | meetup-checkin | topic-detail |
+| club-members | club-detail | my-teams | club-detail |
+| club-mine | clubs | pickup-teams | topic-detail |
+| club-notify | club-workbench | post-compose | — |
+| club-payout | club-settlement | post-detail | post-feed |
+| club-roles | club-members | social-privacy | privacy |
+| club-settlement | club-detail | team-create | my-teams |
+| club-topic-detail | club-detail | team-detail | my-teams |
+
+Intended redirects (top page ≠ deep-linked page): `club-workbench` normal → club-detail 管理 (mini-program behaviour, now with a real page while it
+runs), `club-create` redirecting → club-apply, `dc-events` calendar → dc-calendar.
+
+### F3-3. Checks
+- `node vm.Script` on every edited JS: pass. `build_manifest.py` → 153 modules.
+- Sweep (headless Chromium, 402 × 874, `index.html?phone`, **full reload per state**, zh + en): **1000 checks (500 states × 2),
+  0 page errors, 0 horizontal overflow**. Last element reachable everywhere except the club-detail join pill (guest / guest-review /
+  pending / rejected), which hides while scrolling down by design (owner 10-22) and returns on scroll up.
+- Flows by script (workers): merchant invite end to end → 已发出邀约; team card → full-screen cover; 导演台 › 现场 › 队伍状态 → back to the director;
+  18 / 18 messaging / event / pickup flows (zh + en); dc forms: invalid save → footer error + shake; delete-confirm dialog opens only while its page is on top.
+- whats-new `owner-1219f`: zh + en, 0 errors, R3 section present.
+- Judged against the references from the shots: operator lists read like Strava club admin (72 pt rows, one subtitle, dot + word); settlement /
+  customer detail lead with one NRC-scale number then a stat grid; team status = Strava group activity with the A seal row; messages = Telegram rows;
+  dc forms = iOS Settings (header label, grouped card, footer).
+
+### F3-4. Open questions / not done
+1. **§7 sites unreachable** — same as owner-1219e; please allowlist or attach screenshots, then a short tuning pass.
+2. **club-detail owner / admin states** stay dark (it is the player-facing club page with a management tab). Switch those states to light?
+3. Rows on club-detail from `zzz-integrate-1218/entries.js` (下一场聚会 / 俱乐部日历 / 分享出去的邀请页) are outside R3; their subtitles still explain.
+4. The core 频道 root's own sheets (server info, invite, setup) are outside R3 and still use the old dark tokens.
+5. Check-in medals on meetup-checkin are still gradient discs; they should become the owner's enamel pins (`proto/assets/badges`).
+6. 创建活动 date / time capsules open action sheets as a stand-in for the system compact `DatePicker`.
+7. team-detail keeps the 8-column per-member matrix (its section's purpose, ≤ 8 columns), now drawn with seal squares.
 
 ## 12-19 · owner-1219f-I · team invitation (lane I)
 
