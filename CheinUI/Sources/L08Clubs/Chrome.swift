@@ -789,3 +789,36 @@ struct L08SwipeBack<Content: View>: View {
     }
 }
 
+
+extension View {
+    /// MP pages/club/governance promptAndSubmitCase: the member report carries a written reason (required).
+    func l08ReportReason(_ person: Binding<L08Person?>, lang: CheinLang, onSubmit: @escaping (L08Person, String) -> Void) -> some View {
+        modifier(L08ReportReason(person: person, lang: lang, onSubmit: onSubmit))
+    }
+}
+
+private struct L08ReportReason: ViewModifier {
+    @Binding var person: L08Person?
+    let lang: CheinLang
+    let onSubmit: (L08Person, String) -> Void
+    @State private var reason = ""
+
+    func body(content: Content) -> some View {
+        let shown = Binding(get: { person != nil }, set: { if !$0 { person = nil } })
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        content.alert(
+            CheinCopy(zh: "举报 \(person?.name.zh ?? "")", en: "Report \(person?.name.en ?? "")").text(lang),
+            isPresented: shown,
+            presenting: person
+        ) { target in
+            TextField(CheinCopy(zh: "说明事实（必填）", en: "What happened (required)").text(lang), text: $reason, axis: .vertical)
+            Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) { reason = "" }
+            Button(CheinCopy(zh: "提交平台", en: "Submit").text(lang)) {
+                let text = trimmed
+                reason = ""
+                onSubmit(target, text)
+            }
+            .disabled(trimmed.isEmpty)
+        }
+    }
+}

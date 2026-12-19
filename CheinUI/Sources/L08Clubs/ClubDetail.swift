@@ -99,6 +99,7 @@ struct ClubDetailPage: View {
     @State private var welcomeOverride: String?
     @State private var welcomeDraft = ""
     @State private var sheetPile: [L08DetailSheet] = []
+    @State private var reporting: L08Person?
     @State private var viewerPath = ""
     @State private var holdLock = false
     @State private var holdPulse = 0
@@ -334,6 +335,7 @@ struct ClubDetailPage: View {
         }
         .cheinHaptic(.medium, trigger: holdPulse)
         .modifier(L08DetailSheetStack(pile: $sheetPile, depth: 0) { AnyView(sheetBody($0)) })
+        .l08ReportReason($reporting, lang: lang) { person, reason in reportMember(person, reason: reason) }
     }
 
     private var signInCard: some View {
@@ -1676,14 +1678,7 @@ struct ClubDetailPage: View {
             Spacer(minLength: CheinSpace.side)
             if !isViewer(person) {
                 Button {
-                    session.ask(L08Dialog(
-                        title: CheinCopy(zh: "举报 \(person.name.zh)？", en: "Report \(person.name.en)?"),
-                        message: CheinCopy(zh: "向平台举报该成员，平台将尽快处理。", en: "Report this member to the platform, and we'll handle it as soon as possible."),
-                        confirmTitle: CheinCopy(zh: "举报", en: "Report"),
-                        cancelTitle: L08Strings.cancel,
-                        destructive: false,
-                        onConfirm: { reportMember(person) }
-                    ))
+                    reporting = person
                 } label: {
                     Text(CheinCopy(zh: "举报", en: "Report").text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -1702,15 +1697,16 @@ struct ClubDetailPage: View {
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
-    /// Live member rows carry no viewer id: the only provable self row is the owner row of the viewer's own club.
     private func isViewer(_ person: L08Person) -> Bool {
-        live == nil ? person.name.zh == "探索者" : role.owner && person.role == "owner"
+        guard live != nil else { return person.name.zh == "探索者" }
+        if let me = liveData?.viewerMemberID { return person.id == me }
+        return role.owner && person.role == "owner"
     }
 
-    private func reportMember(_ person: L08Person) {
+    private func reportMember(_ person: L08Person, reason: String) {
         guard let liveData, let live else { return session.say(L08Strings.reported) }
         Task { @MainActor in
-            let result: L08WriteResult = await liveData.reportMember(clubID: live.clubID, memberID: person.id)
+            let result: L08WriteResult = await liveData.reportMember(clubID: live.clubID, memberID: person.id, reason: reason)
             if result == .done { session.say(L08Strings.reported) } else { sayWrite(result) }
         }
     }

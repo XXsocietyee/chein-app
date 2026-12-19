@@ -16,6 +16,7 @@ struct ClubMembersPage: View {
     @State private var leaving: Set<String> = []
     @State private var pushed: L08DtPush?
     @State private var pushes = 0
+    @State private var reporting: L08Person?
     /// Live mode only (`L08ClubsData`): the club the list belongs to.
     let clubID: String?
     @State private var liveClub: L08LiveClub?
@@ -118,6 +119,7 @@ struct ClubMembersPage: View {
         .background(CheinColor.ground)
         .toolbar(.hidden, for: .navigationBar)
         .l08RsPushes($pushed)
+        .l08ReportReason($reporting, lang: lang) { person, reason in report(person, reason: reason) }
         .task {
             guard data != nil, !liveStarted else { return }
             liveStarted = true
@@ -287,9 +289,9 @@ struct ClubMembersPage: View {
                 identity(person)
                 if manage {
                     acts(person)
-                } else {
+                } else if data?.viewerMemberID != person.id {
                     L08RsMini(title: CheinCopy(zh: "举报", en: "Report"), label: CheinCopy(zh: "举报 \(person.name.zh)", en: "Report \(person.name.en)")) {
-                        report(person)
+                        reporting = person
                     }
                 }
             }
@@ -361,24 +363,12 @@ struct ClubMembersPage: View {
         return CheinCopy(zh: "\(level)公开资料 · \(person.joined.zh)", en: "\(level)Public profile · \(joinedEn)")
     }
 
-    private func report(_ person: L08Person) {
-        session.ask(L08Dialog(
-            title: CheinCopy(zh: "举报 \(person.name.zh)？", en: "Report \(person.name.en)?"),
-            message: CheinCopy(zh: "向平台举报该成员，平台将尽快处理。", en: "Report this member to the platform, and we'll handle it as soon as possible."),
-            confirmTitle: CheinCopy(zh: "举报", en: "Report"),
-            cancelTitle: L08Strings.cancel,
-            destructive: false,
-            onConfirm: {
-                guard let data, let clubID else {
-                    session.say(L08Strings.reported)
-                    return
-                }
-                Task { @MainActor in
-                    let result: L08WriteResult = await data.reportMember(clubID: clubID, memberID: person.id)
-                    session.say(result == .done ? L08Strings.reported : L08MembersCopy.writeFailed(result))
-                }
-            }
-        ))
+    private func report(_ person: L08Person, reason: String) {
+        guard let data, let clubID else { return session.say(L08Strings.reported) }
+        Task { @MainActor in
+            let result: L08WriteResult = await data.reportMember(clubID: clubID, memberID: person.id, reason: reason)
+            session.say(result == .done ? L08Strings.reported : L08MembersCopy.writeFailed(result))
+        }
     }
 
     private func ban(_ person: L08Person) {

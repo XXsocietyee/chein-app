@@ -279,10 +279,9 @@ final class L08ClubsLive: L08ClubsData {
     // join / apply / leave through `clubActionCoordinator.prepare/confirm`, and ban / report through
     // `clubGovernanceCoordinator.prepare/confirm` (the same `ClubGovernanceFormDraft` commands the old forms sent).
 
-    /// Fixed reasons for the native one-tap ban / report (the native page has no reason field). Same idea as
+    /// Fixed reason for the native one-tap ban (the ban sheet has no reason field). Same idea as
     /// `ClubGovernanceFormDraft.revokeRoleReason`.
     private static let banReason = "主理人在成员页临时封禁"
-    private static let reportReason = "成员页举报"
 
     static func liveClub(_ record: ClubRecord) -> L08LiveClub {
         let type: String = (record.clubType ?? record.clubTypes ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -446,11 +445,18 @@ final class L08ClubsLive: L08ClubsData {
         return await governanceSend(draft)
     }
 
-    func reportMember(clubID: String, memberID: String) async -> L08WriteResult {
-        guard let club = Int(clubID), club > 0, let member = Int(memberID), member > 0 else { return .notSent(message: nil) }
+    var viewerMemberID: String? {
+        guard let id = session?.account?.id, id > 0 else { return nil }
+        return String(id)
+    }
+
+    func reportMember(clubID: String, memberID: String, reason: String) async -> L08WriteResult {
+        let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let club = Int(clubID), club > 0, let member = Int(memberID), member > 0, !reason.isEmpty,
+              memberID != viewerMemberID else { return .notSent(message: nil) }
         let seed: [String: ClubGovernanceValue] = ["targetType": .string("MEMBER"), "targetId": .integer(member)]
         var draft = ClubGovernanceFormDraft(operation: .report, scope: ClubGovernanceScope(clubID: club), seed: seed)
-        draft.text["reason"] = Self.reportReason
+        draft.text["reason"] = reason
         return await governanceSend(draft)
     }
 
