@@ -268,6 +268,12 @@ struct L06Chrome: View {
         Binding(get: { session.reportWhat != nil }, set: { if !$0 { session.reportWhat = nil } })
     }
 
+    /// Empty chrome must not sit over the compose toolbar or the photo / publish controls.
+    private var chromeActive: Bool {
+        session.reportWhat != nil || session.menu != nil || session.dialog != nil
+            || session.undo != nil || session.toastText != nil || session.share
+    }
+
     var body: some View {
         ZStack {
             L06DragSheet(isPresented: reportShown) {
@@ -327,6 +333,7 @@ struct L06Chrome: View {
             try? await Task.sleep(for: .seconds(CheinUndo.window))
             session.toastText = nil
         }
+        .allowsHitTesting(chromeActive)
     }
 }
 

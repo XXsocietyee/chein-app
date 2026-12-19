@@ -130,6 +130,9 @@ final class L01Session: ObservableObject {
     @Published var plusVisible = false
     @Published var outcome: CheinCopy?
     @Published var sheet: L01Sheet?
+    /// 新建帖文 is a system sheet (R3), not a pushed page.
+    @Published var composePresented = false
+    @Published var composeParams: [String: String] = [:]
     /// Sheets sitting under the top one. The top one scales these to 0.92.
     @Published var coveredSheets: [L01Sheet] = []
     /// The page on screen was opened from a card, so it zooms and the page behind scales.
@@ -332,6 +335,15 @@ final class L01Session: ObservableObject {
             dockCollapsed = false
             return
         }
+        if dest == "post-compose" {
+            sheet = nil
+            coveredSheets.removeAll()
+            composeParams = params
+            if states[dest] == nil { states[dest] = "normal" }
+            applyPageState(dest, state(for: dest))
+            composePresented = true
+            return
+        }
         cardOrigin = fromCard
         self.params[dest] = params
         stack.append(dest)
@@ -390,6 +402,7 @@ final class L01Session: ObservableObject {
     func closeSheets() {
         coveredSheets.removeAll()
         sheet = nil
+        composePresented = false
     }
 
     func select(tab next: CheinTab) {
