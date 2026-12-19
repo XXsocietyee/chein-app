@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct L16HitButton<Label: View>: View {
     private let haptic: CheinHaptic
@@ -1703,7 +1704,7 @@ struct ReportListPage: View {
                     L16RepSkeleton(cards: false)
                 case "error":
                     L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Report history failed to load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                        if L16Live.data != nil, state == "normal" { liveTick += 1; return }
+                        if Self.readsLive { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
                 case "empty":
@@ -1897,8 +1898,12 @@ struct ReportDetailPage: View {
     init(state: String, reportID: String?) {
         self.state = state
         self.reportID = reportID
-        _phase = State(initialValue: state)
+        // Live (or Release): the frame waits for the report read; the prototype sample is never drawn first.
+        _phase = State(initialValue: Self.readsLive ? "loading" : state)
     }
+
+    /// The page shows only the read report: a live provider is registered, or samples are not allowed.
+    private static var readsLive: Bool { L16Live.data != nil || !CheinData.samplesAllowed }
 
     private var report: L16Report {
         if let liveReport { return liveReport }
@@ -1907,7 +1912,8 @@ struct ReportDetailPage: View {
     }
 
     private func loadLive() async {
-        guard state == "normal", let data = L16Live.data else { return }
+        guard Self.readsLive else { return }
+        guard let data = L16Live.data else { phase = "error"; return }
         guard let reportID, !reportID.isEmpty else { phase = "missing-param"; return }
         guard data.isSignedIn else { phase = "no-permission"; return }
         phase = "loading"
@@ -1943,7 +1949,7 @@ struct ReportDetailPage: View {
                     L16RepStateBox(symbol: "lock", title: CheinCopy(zh: "暂时不能查看这条举报", en: "Can't view this report right now"), detail: CheinCopy(zh: "仅举报人可查看", en: "Visible only to the reporter"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
                 case "error":
                     L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Report progress failed to load"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                        if L16Live.data != nil, state == "normal" { liveTick += 1; return }
+                        if Self.readsLive { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
                 case "normal", "appealing", "investigating", "no-timeline", "appeal-fail", "appeal-unknown":
@@ -2072,7 +2078,7 @@ struct ReportDetailPage: View {
     }
 
     private func openEntrySheet() {
-        guard covers.isEmpty else { return }
+        guard covers.isEmpty, !Self.readsLive else { return }
         if state == "appeal-fail" {
             covers = [.fail]
         } else if state == "appeal-unknown" {
