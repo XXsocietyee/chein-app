@@ -102,8 +102,8 @@ public struct CheinBackButton: View {
             action()
         }) {
             Image(systemName: "chevron.left")
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .font(.chein(.body, weight: .semibold))
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
