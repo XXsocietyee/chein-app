@@ -59,10 +59,10 @@ enum L08DetailSheet: Identifiable {
         }
     }
 
-    /// Short info sheets (rule C) size to their content instead of the 92 % tall frame.
-    var fitsContent: Bool {
-        if case .welcome = self { return true }
-        return false
+    /// Short info sheets and menus are C; the rest hold forms or long content and are D.
+    var kind: CheinPresentationKind {
+        if case .welcome = self { return .medium }
+        return isMenu ? .medium : .tall
     }
 
     var isMenu: Bool {
@@ -99,8 +99,6 @@ struct ClubDetailPage: View {
     @State private var welcomeDraft = ""
     @State private var sheetPile: [L08DetailSheet] = []
     @State private var viewerPath = ""
-    @State private var sheetClose = 0
-    @State private var sheetPop = 0
     @State private var holdLock = false
     @State private var holdPulse = 0
 
@@ -109,18 +107,15 @@ struct ClubDetailPage: View {
         nonmutating set {
             if let newValue {
                 guard sheetPile.last?.id != newValue.id else { return }
-                let motion = newValue.isMenu ? CheinMotion.pop : CheinMotion.sheet
-                withAnimation(motion) {
-                    sheetPile.append(newValue)
-                }
-            } else if !sheetPile.isEmpty {
-                sheetClose += 1
+                sheetPile.append(newValue)
+            } else {
+                sheetPile.removeAll()
             }
         }
     }
 
     private func popSheet() {
-        sheetPop += 1
+        if !sheetPile.isEmpty { sheetPile.removeLast() }
     }
 
     /// Opens a page the way the prototype's `data-push` does: this lane's pages through the session (with their
@@ -318,28 +313,7 @@ struct ClubDetailPage: View {
             L08DtPushedPage(push: push)
         }
         .cheinHaptic(.medium, trigger: holdPulse)
-        .overlay {
-            if !sheetPile.isEmpty {
-                L08MotionCover(
-                    items: sheetPile,
-                    menu: { $0.isMenu },
-                    fits: { $0.fitsContent },
-                    requestClose: sheetClose,
-                    requestPop: sheetPop,
-                    pop: { closeAll in
-                        if closeAll {
-                            sheetPile.removeAll()
-                        } else if !sheetPile.isEmpty {
-                            sheetPile.removeLast()
-                        }
-                    }
-                ) { item in
-                    sheetBody(item)
-                }
-                .scaleEffect(session.sharePresented ? 0.92 : 1)
-                .animation(CheinMotion.sheet, value: session.sharePresented)
-            }
-        }
+        .modifier(L08DetailSheetStack(pile: $sheetPile, depth: 0) { AnyView(sheetBody($0)) })
     }
 
     private var signInCard: some View {
@@ -2358,18 +2332,9 @@ struct ClubDetailPage: View {
             }
         }
         .padding(.vertical, CheinSpace.side)
-        if item.isMenu {
-            menu
-                .fixedSize(horizontal: false, vertical: true)
-                .background(sheetFill(item), in: CheinRadius.continuous(CheinRadius.sheet))
-        } else if item.fitsContent {
-            menu
-                .fixedSize(horizontal: false, vertical: true)
-                .background(sheetFill(item))
-        } else {
-            ScrollView { menu }
-                .background(sheetFill(item))
-        }
+        ScrollView { menu }
+            .scrollBounceBehavior(.basedOnSize)
+            .background { if case .createTheme = item { sheetFill(item).ignoresSafeArea() } }
     }
 
     /// Long-press lift menu on a club post (zz-ix `.th-post`): 分享 / 收藏 / 复制链接 / 不感兴趣 / 举报.
@@ -3775,6 +3740,28 @@ private struct L08DtScanWindow: View {
         .accessibilityHidden(true)
         .onAppear {
             withAnimation(CheinMotion.sheet.speed(0.3).repeatForever(autoreverses: true)) { lit = true }
+        }
+    }
+}
+
+/// The club page's pop-ups as the native sheet stack: each sheet in the pile presents the one opened from it.
+private struct L08DetailSheetStack: ViewModifier {
+    @Binding var pile: [L08DetailSheet]
+    let depth: Int
+    let content: (L08DetailSheet) -> AnyView
+    @EnvironmentObject private var session: L08Session
+    @Environment(\.cheinLang) private var lang
+
+    func body(content view: Content) -> some View {
+        view.sheet(item: Binding(
+            get: { pile.indices.contains(depth) ? pile[depth] : nil },
+            set: { if $0 == nil, pile.count > depth { pile.removeLast(pile.count - depth) } }
+        )) { item in
+            content(item)
+                .cheinPresentation(item.kind)
+                .modifier(L08DetailSheetStack(pile: $pile, depth: depth + 1, content: content))
+                .environmentObject(session)
+                .environment(\.cheinLang, lang)
         }
     }
 }
