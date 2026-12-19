@@ -1,0 +1,35 @@
+name: contract-check ratchet
+# Linux only (cheap). Runs Tests/ContractChecks and fails when failures + errors
+# exceed RATCHET. Lower RATCHET to the new real count whenever a fix lands;
+# never raise it to absorb a new failure.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'native/launch-*', 'crit/**']
+  pull_request:
+    branches: ['main', 'native/launch-*']
+permissions:
+  contents: read
+concurrency:
+  group: contract-ratchet-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  RATCHET: '311'
+
+jobs:
+  contract-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Contract checks at or below the ratchet
+        run: python3 tools/ci/contract_ratchet.py "$RATCHET" --list contract-failing.txt
+      - name: Failing list
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: contract-failing
+          path: contract-failing.txt
+          if-no-files-found: ignore
