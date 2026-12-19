@@ -250,6 +250,8 @@ enum L06MessagesLiveTime {
         }
         let iso = ISO8601DateFormatter()
         if let value = iso.date(from: raw) { return value }
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let value = iso.date(from: raw) { return value }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
