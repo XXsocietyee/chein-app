@@ -55,27 +55,18 @@ struct L02HomeFeed: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            ZStack(alignment: .top) {
-                GeometryReader { geo in
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                pages(proxy, height: geo.size.height)
-                                feed
-                            }
-                            .padding(.top, -L02HFMetric.leadIn)
-                        }
-                        .scrollTargetBehavior(L02HFSnap(page: geo.size.height, count: merchantAccess.publishIndex + 2))
-                        .refreshable { await pullRefresh() }
-                        // Each `.page` is the full 874-pt phone (status bar included): the copy sits at
-                        // 15.2 % / 29.1 % / 34 % of the whole screen, under the clear nav.
-                        .ignoresSafeArea(edges: .vertical)
-                    }
-                }
-                .ignoresSafeArea(edges: .vertical)
-                if live != "splash" { nav }
-            }
-            .blur(radius: live == "promo" && !reduceTransparency ? L02HFMetric.leadIn : 0)
+            NativeHomeRecommendedPage(
+                state: live,
+                topics: recoTopics,
+                nearby: nearbyTopics,
+                loading: live == "loading",
+                failed: live == "error",
+                empty: live == "empty" || (isLive && recoTopics.isEmpty && live != "loading" && live != "error"),
+                onRetry: { retry() },
+                onSwitchCity: { citySheet = true },
+                onSeeAll: { session.open(CheinLink.to("topic-list")) },
+                onRefresh: { await pullRefresh() }
+            )
             .allowsHitTesting(!covered)
             .accessibilityHidden(covered)
             overlays
@@ -656,6 +647,23 @@ struct L02HomeFeed: View {
     // MARK: - 推荐主题
 
     private func reco(_ proxy: ScrollViewProxy, height: CGFloat) -> some View {
+        page(0, height: height) {
+            NativeHomeRecommendedPage(
+                state: live,
+                topics: recoTopics,
+                nearby: nearbyTopics,
+                loading: live == "loading",
+                failed: live == "error",
+                empty: live == "empty" || (isLive && recoTopics.isEmpty && live != "loading" && live != "error"),
+                onRetry: { retry() },
+                onSwitchCity: { citySheet = true },
+                onSeeAll: { session.open(CheinLink.to("topic-list")) },
+                onRefresh: { await pullRefresh() }
+            )
+        }
+    }
+
+    private func recoLegacy(_ proxy: ScrollViewProxy, height: CGFloat) -> some View {
         page(0, height: height) {
             CheinColor.settingsGround
             atTop(height, 0.152) { head(CheinCopy(zh: "推荐主题", en: "Featured themes"), "EDITOR'S PICKS") }

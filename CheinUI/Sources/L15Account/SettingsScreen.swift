@@ -417,7 +417,7 @@ private struct HowToSheet: View {
     }
 }
 
-private struct AIHistorySheet: View {
+struct AIHistorySheet: View {
     @EnvironmentObject private var hub: AccountHub
     @EnvironmentObject private var deck: LaneDeck
 
@@ -555,7 +555,7 @@ private struct GovRecord: Identifiable {
     }
 }
 
-private struct GovernanceSheet: View {
+struct GovernanceSheet: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.laneDismiss) private var dismiss
     @State private var mode: String
@@ -761,7 +761,7 @@ private struct GovernanceSheet: View {
     }
 }
 
-private struct PrivacyLocationSheet: View {
+struct PrivacyLocationSheet: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.laneDismiss) private var dismiss
     @State private var presenceError: Bool
