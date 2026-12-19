@@ -318,6 +318,7 @@ struct ClubDetailPage: View {
             L08DtPushedPage(push: push)
         }
         .cheinHaptic(.medium, trigger: holdPulse)
+        .accessibilityHidden(!sheetPile.isEmpty)
         .overlay {
             if !sheetPile.isEmpty {
                 L08MotionCover(

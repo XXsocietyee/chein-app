@@ -548,10 +548,12 @@ public struct L08Screen: View {
         .environment(\.l08Root, true)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
         .background(CheinColor.ground)
+        .accessibilityHidden(session.dialog != nil || session.sharePresented)
         .overlay {
             if let dialog = session.dialog {
                 L08DialogCard(dialog: dialog)
                     .transition(.opacity)
+                    .accessibilityAddTraits(.isModal)
             }
         }
         .animation(CheinMotion.pop, value: session.dialog?.id)
@@ -926,8 +928,12 @@ struct L08MotionLayer<Content: View>: View {
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
                         .onTapGesture { finish(height, closeAll: false) }
+                        .accessibilityHidden(true)
                 }
                 panel(height)
+                    .accessibilityHidden(covered)
+                    .accessibilityAddTraits(top ? .isModal : [])
+                    .accessibilityAction(.escape) { finish(height, closeAll: false) }
                     .scaleEffect(scale, anchor: .bottom)
                     .animation(CheinMotion.sheet, value: covered)
                     .offset(y: menu ? drag : (revealed ? drag : height))

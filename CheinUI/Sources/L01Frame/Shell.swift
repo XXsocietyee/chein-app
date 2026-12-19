@@ -80,15 +80,19 @@ struct L01ShellBody: View {
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: session.rootID == "post-feed" && session.plusVisible)
-        .overlay { sheetLayer }
+        // A presented layer is modal for VoiceOver: the page, dock and lower layers leave the tree while it is up.
+        .accessibilityHidden(session.sheet != nil || session.ask != nil || session.menu != nil)
+        .overlay {
+            sheetLayer.accessibilityHidden(session.ask != nil || session.menu != nil)
+        }
         .overlay {
             if let ask = session.ask {
-                askOverlay(ask).transition(.scale)
+                askOverlay(ask).transition(.scale).accessibilityAddTraits(.isModal)
             }
         }
         .overlay {
             if let menu = session.menu {
-                menuOverlay(menu).transition(.scale)
+                menuOverlay(menu).transition(.scale).accessibilityAddTraits(.isModal)
             }
         }
         .overlay { if let undo = session.undo { undoBar(undo) } }
@@ -686,6 +690,7 @@ struct L01ShellBody: View {
                         (isAccount ? Color.black : CheinColor.ground).opacity(0.72 * progress)
                             .ignoresSafeArea()
                             .onTapGesture { session.dismissSheet() }
+                            .accessibilityHidden(true)
                         ForEach(Array(layers.enumerated()), id: \.element.id) { index, item in
                             let top = index == layers.count - 1
                             sheetCard(item, height: height, draggable: top, safeBottom: geo.safeAreaInsets.bottom)
@@ -694,6 +699,8 @@ struct L01ShellBody: View {
                                 .opacity(top ? 1 : 0.85)
                                 .offset(y: top ? (sheetShown ? dragY : height) : CheinRadius.xs)
                                 .allowsHitTesting(top)
+                                .accessibilityHidden(!top)
+                                .accessibilityAddTraits(top ? .isModal : [])
                                 .animation(CheinMotion.sheet, value: top)
                         }
                     }
