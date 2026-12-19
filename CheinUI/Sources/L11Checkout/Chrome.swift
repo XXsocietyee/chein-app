@@ -836,9 +836,8 @@ struct L11ShareSheet: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinRadius.s)
-                    CheinGlassClose { store.sheet = nil }
+                    CheinRoundButton(systemName: "xmark", label: t("关闭", "Close")) { store.sheet = nil }
                 }
-                .l11SheetHeader()
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinSpace.side) {
                         target("bubble.left", "微信好友", "WeChat friends", "已发送给微信好友", "Sent to WeChat friend")

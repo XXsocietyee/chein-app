@@ -663,3 +663,23 @@ struct L14ToastModifier: ViewModifier {
             .opacity(shown ? 1 : 0)
     }
 }
+
+extension L14Route {
+    var hasCompactInvoiceLayout: Bool {
+        pageID == "invoice-list" || pageID == "invoice-detail" || pageID == "invoice-title-edit" ||
+            pageID == "invoice-apply" || pageID == "invoice-titles"
+    }
+
+    private var hasCompactNavigation: Bool { hasCompactInvoiceLayout || pageID == "points-history" }
+
+    fileprivate var navigationHeight: CGFloat {
+        hasCompactNavigation ? CheinHit.minimum : CheinSpace.rowHeight
+    }
+
+    @MainActor @ViewBuilder
+    fileprivate var pageGround: some View {
+        if hasCompactNavigation { CheinAmbientGround() } else { CheinColor.ground }
+    }
+
+    fileprivate var hasGrowthNavigation: Bool { pageID == "complaint" || pageID == "growth" }
+}
