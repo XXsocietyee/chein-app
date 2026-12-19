@@ -356,11 +356,13 @@ struct L17TopicDetail: View {
         .padding(.horizontal, L17Metric.tight)
         .frame(minHeight: CheinHit.minimum)
         .background {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(CheinColor.ground.opacity(0.45))
-                .opacity(solid || edge ? 1 : 0)
-                .ignoresSafeArea(edges: .top)
+            if !L17ScrollEdge.isSystem {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(CheinColor.ground.opacity(0.45))
+                    .opacity(solid || edge ? 1 : 0)
+                    .ignoresSafeArea(edges: .top)
+            }
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: titled)
         .animation(reduceMotion ? nil : CheinMotion.glass, value: solid || edge)
@@ -530,7 +532,7 @@ struct L17TopicDetail: View {
                     if edge != navEdge { navEdge = edge }
                 }
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
-                .safeAreaInset(edge: .top, spacing: 0) {
+                .l17TopBar {
                     nav(solid: solidNav, edge: navEdge, menu: true)
                         .padding(.top, inset)
                 }

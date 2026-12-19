@@ -795,3 +795,25 @@ struct L17PlainBack: View {
         .padding(.horizontal, L17Metric.tight)
     }
 }
+
+enum L17ScrollEdge {
+    /// iOS 26 fades scrolled content under a `safeAreaBar` itself, so the bar paints no material of its own.
+    static var isSystem: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
+}
+
+extension View {
+    /// The page's top bar. On iOS 26 it is a `safeAreaBar`, so the system scroll edge effect keeps titles and text
+    /// from showing through under the status bar and the back button.
+    @ViewBuilder
+    func l17TopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .top, spacing: 0, content: bar)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            safeAreaInset(edge: .top, spacing: 0, content: bar)
+        }
+    }
+}
