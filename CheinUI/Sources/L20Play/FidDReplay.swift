@@ -335,7 +335,7 @@ struct FidDReplay: View {
                 Txt("\(record.when) · 上海", en: "\(L20Copy.s(record.when).en) · Shanghai", style: .caption, role: .inverse)
                     .opacity(0.55)
                 Spacer(minLength: 0)
-                Text(verbatim: "chein.city").font(.chein(.caption)).foregroundStyle(ink.opacity(0.55))
+                Text(verbatim: session.shareLink.flatMap { URL(string: $0)?.host } ?? "").font(.chein(.caption)).foregroundStyle(ink.opacity(0.55))
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
             .padding(.top, CheinRadius.xs)
@@ -362,7 +362,7 @@ struct FidDReplay: View {
 
     private var actions: some View {
         HStack(spacing: CheinRadius.s - 2) {
-            PButton("保存图片", kind: .secondary, haptic: .light) { session.report("已保存到相册", haptic: .success) }
+            PButton("保存图片", kind: .secondary, haptic: .light) { L20ShareSave.card(session, lang: lang) }
             PButton("分享") { session.sheet = .share }
         }
         .padding(.horizontal, CheinSpace.side)

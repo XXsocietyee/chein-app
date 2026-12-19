@@ -63,11 +63,52 @@ public struct L01SignInForm: View {
     @State private var codeTask: Task<Void, Never>?
     @State private var signInTask: Task<Void, Never>?
     @State private var successes = 0
+    /// v1 is adults only (K02): asked once per device before any sign-in channel.
+    @AppStorage("questify.ageGate.adult.v1") private var adultConfirmed = false
+    @State private var askAge = false
+    @State private var ageDeclined = false
 
     private var submitting: Bool { state == "submitting" }
     private var failed: Bool { state == "error" }
 
     public var body: some View {
+        if ageDeclined {
+            ageDeclinedView
+        } else {
+            form
+                .onAppear { if !adultConfirmed { askAge = true } }
+                .alert(CheinCopy(zh: "你已年满 18 周岁吗？", en: "Are you 18 or older?").text(lang), isPresented: $askAge) {
+                    Button(CheinCopy(zh: "已满 18 周岁", en: "I'm 18 or older").text(lang)) { adultConfirmed = true }
+                    Button(CheinCopy(zh: "未满 18 周岁", en: "I'm under 18").text(lang), role: .cancel) {
+                        cancelSignIn()
+                        ageDeclined = true
+                    }
+                } message: {
+                    Text(CheinCopy(zh: "城瘾目前只面向 18 周岁及以上的用户。", en: "Chein is currently for people 18 and older.").text(lang))
+                }
+        }
+    }
+
+    private var ageDeclinedView: some View {
+        L01Scroll {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    CheinBackButton { session.back() }
+                    Spacer()
+                }
+                .padding(.horizontal, CheinRadius.xs)
+                L01Empty(
+                    title: CheinCopy(zh: "暂时无法注册", en: "You can't sign up yet"),
+                    detail: CheinCopy(zh: "城瘾目前只面向 18 周岁及以上的用户。", en: "Chein is currently for people 18 and older."),
+                    actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                    action: { session.back() }
+                )
+            }
+        }
+        .background { CheinAmbientGround() }
+    }
+
+    private var form: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {

@@ -2051,6 +2051,12 @@ struct TemplateEditorScreen: View {
         guard !Task.isCancelled, token == saveToken, saving else { return }
         defer { pendingDraft = nil }
         guard !busy, pendingDraft == draft else { return }
+        if !CheinData.showsSample("template-editor") {
+            // No draft write behind this editor: never report 草稿已保存 for a draft that was not sent.
+            warnTick += 1
+            report(CheinCopy(zh: "这个版本暂时还不能在这里保存草稿，已填写的内容会保留", en: "This version can't save drafts here yet. What you've entered is kept"))
+            return
+        }
         let now = Date()
         let hour = Calendar.current.component(.hour, from: now)
         let minute = Calendar.current.component(.minute, from: now)
@@ -2065,7 +2071,7 @@ struct TemplateEditorScreen: View {
         guard flow, live == "submitting" else { return }
         try? await Task.sleep(nanoseconds: 1_300_000_000)
         guard !Task.isCancelled, flow, live == "submitting" else { return }
-        if CheinData.resolve(L18PublishData.self) != nil {
+        if CheinData.resolve(L18PublishData.self) != nil || !CheinData.showsSample("template-editor") {
             // Live: L18PublishData has no template publish write yet; never report 已提交审核 for a template
             // that was not sent. The form stays as filled.
             flow = false

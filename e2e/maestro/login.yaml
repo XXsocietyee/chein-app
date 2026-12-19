@@ -32,6 +32,12 @@ env:
     visible:
       id: "auth.phone"
     timeout: 15000
+# A fresh install asks once whether the player is 18 or older.
+- runFlow:
+    when:
+      visible: "已满 18 周岁"
+    commands:
+      - tapOn: "已满 18 周岁"
 - tapOn:
     id: "auth.phone"
 - inputText: ${E2E_PHONE}

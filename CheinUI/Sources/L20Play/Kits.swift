@@ -13,15 +13,18 @@ struct PlayKitPage: View {
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
+        let known = PlayKits.isKnown(session.state)
         let index = PlayKits.order.firstIndex(of: session.state) ?? 0
-        let id = PlayKits.order[index]
+        let id = known ? PlayKits.order[index] : session.state
         PlayScreen(largeTitle: "玩法 · 全部", trailing: .filter) {
             if sessionPage != nil {
                 Txt("本地练习 · 积分和奖励仅供体验", en: "Local practice · Points and rewards are simulated", style: .footnote, role: .secondary)
                     .padding(.horizontal, CheinSpace.side)
             }
             L20PlayKitGlassCard {
-                if L20Play.needsStation(id, hosted: sessionPage != nil) {
+                if !known {
+                    CheinUnavailable(.updateApp)
+                } else if L20Play.needsStation(id, hosted: sessionPage != nil) {
                     StateBox(system: "mappin.slash", title: "暂不可用", detail: "请从正在游玩的站点打开此任务")
                 } else {
                     KitHost(id: id, onContinue: {
@@ -136,7 +139,7 @@ struct KitHost: View {
         case "d20": D20Kit(onContinue: onContinue)
         case "dice": DiceKit(onContinue: onContinue)
         case "coin": CoinKit(onContinue: onContinue)
-        default:
+        case "qa":
             QuizKit(
                 lead: nil,
                 title: "外滩海关大楼顶上的大钟，每到整点会敲响哪首曲子？",
@@ -148,6 +151,9 @@ struct KitHost: View {
                 hints: ["想想 1966 年。"],
                 onContinue: onContinue
             )
+        default:
+            // A kit this build does not know never falls back to another kit.
+            CheinUnavailable(.updateApp)
         }
     }
 }

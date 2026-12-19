@@ -1,4 +1,5 @@
 import CheinAssets
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -7,6 +8,11 @@ import CheinDesign
 /// The three lists of 我的模板 (proto `TABS`: normal → mine, favorites → fav, imported → imported).
 enum L17MyTplList: Int, CaseIterable, Hashable {
     case mine, fav, imported
+
+    /// 收藏 and 导入的 have no live read (and game import has no endpoint): Release shows 我发布的 only.
+    static var shown: [L17MyTplList] {
+        CheinData.showsSample("my-templates-saved") ? allCases : [.mine]
+    }
 
     var title: CheinCopy {
         switch self {
@@ -175,7 +181,8 @@ struct L17MyTemplates: View {
 
     init(session: Binding<L17Session>) {
         _session = session
-        _list = State(initialValue: L17MyTplList(state: session.wrappedValue.pageState))
+        let initial = L17MyTplList(state: session.wrappedValue.pageState)
+        _list = State(initialValue: L17MyTplList.shown.contains(initial) ? initial : .mine)
     }
 
     /// The live provider, only for the list prototype states (the other states stay previews).
@@ -194,7 +201,7 @@ struct L17MyTemplates: View {
     private var mineRows: [L17MyTplRow] { provider != nil ? (liveMine ?? []) : mine }
 
     private func rows(_ list: L17MyTplList) -> [L17MyTplRow] {
-        if session.pageState == "empty" { return [] }
+        if session.pageState == "empty" || !L17MyTplList.shown.contains(list) { return [] }
         switch list {
         case .mine: return mineRows
         case .fav: return fav
@@ -257,12 +264,12 @@ struct L17MyTemplates: View {
             ) { retry() }
         case "loading":
             VStack(alignment: .leading, spacing: L17Metric.inset) {
-                segment
+                if L17MyTplList.shown.count > 1 { segment }
                 skeleton
             }
         default:
             VStack(alignment: .leading, spacing: L17Metric.inset) {
-                segment
+                if L17MyTplList.shown.count > 1 { segment }
                 listBody(list)
                     .id(list)
                     .transition(.opacity)
@@ -279,7 +286,7 @@ struct L17MyTemplates: View {
             }
         )
         return Picker(selection: selection) {
-            ForEach(L17MyTplList.allCases, id: \.self) { item in
+            ForEach(L17MyTplList.shown, id: \.self) { item in
                 Text("\(item.title.text(lang)) \(rows(item).count)").tag(item)
             }
         } label: {
@@ -319,7 +326,9 @@ struct L17MyTemplates: View {
         case .mine:
             footButton(L17Copy("发布玩法模板", "Publish game")) { session.go("publish-template") }
         case .imported:
-            footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
+            if CheinData.showsSample("game-import") {
+                footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
+            }
         case .fav:
             EmptyView()
         }

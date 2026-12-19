@@ -15,7 +15,8 @@ public enum RuntimeLocationProjection {
         guard fix.accuracyMeters <= 100, abs(now.timeIntervalSince(fix.measuredAt)) <= 30 else { throw APIError.invalidRequest }
         if fix.datum == .gcj02 { return fix }
         let coordinate = try projectWGS84(fix.coordinate)
-        return try RoamDeviceFix(coordinate: coordinate, accuracyMeters: fix.accuracyMeters, measuredAt: fix.measuredAt, datum: .gcj02)
+        return try RoamDeviceFix(coordinate: coordinate, accuracyMeters: fix.accuracyMeters, measuredAt: fix.measuredAt, datum: .gcj02,
+                                 simulatedBySoftware: fix.simulatedBySoftware)
     }
     /// MapKit documents CLLocationCoordinate2D as WGS84. Convert exactly once with
     /// the existing source algorithm; already-GCJ02 input is not a new WGS84 center.

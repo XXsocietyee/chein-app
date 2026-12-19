@@ -34,8 +34,12 @@ struct L19PlaySession: View {
             case "hold": hold
             case "journal": journal
             case "story": story
-            case "success": finish(ended: false)
-            case "ended": finish(ended: true)
+            case "success", "ended":
+                if model.livePlay != nil {
+                    L19FinishRecordView(ended: model.state == "ended", summary: (model.state == "ended" ? L19Copy.ended : L19Copy.cleared).text(lang))
+                } else {
+                    finish(ended: model.state == "ended")
+                }
             case "free": free
             case "offline": stream
             case "normal": stream

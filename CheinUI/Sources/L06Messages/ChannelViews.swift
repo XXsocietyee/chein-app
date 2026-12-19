@@ -251,7 +251,7 @@ struct L06ShareSurface: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             sheetHead(CheinCopy(zh: "分享", en: "Share"), close: close)
-            ForEach(Array(targets.enumerated()), id: \.offset) { _, target in
+            ForEach(Array(targets.filter { $0.0.zh != "复制链接" || CheinShareLink.isAvailable }.enumerated()), id: \.offset) { _, target in
                 Button {
                     if target.0.zh == "复制链接" { session.copyLink() } else { session.toast(target.1) }
                     close()
