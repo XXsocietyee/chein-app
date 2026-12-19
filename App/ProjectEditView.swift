@@ -1426,16 +1426,6 @@ import UIKit
         .cyCreatorAuthoringRoot()
     }
 
-    private func createDefaultChapter(opening: ProjectEditStarterController.Lease?) {
-        // Recapture at tap: the overview lease is taken while drawing, and autosave or a chapter-id
-        // change can retire it before 创建章节. An open save/review sheet is dismissed first so the
-        // chapter sheet is the only sheet (R3).
-        if model.confirmation != nil { model.cancelReview() }
-        let ordinal = model.draft.chapters.filter { $0.preserved["opening"] != .bool(true) }.count + 1
-        let name = String(localized: LocalizedStringResource("projectStarter.defaultChapter", defaultValue: "Chapter \(ordinal)", locale: locale))
-        starter.createChapter(lease: model.captureStarterLease() ?? opening, name: name)
-    }
-
     private func quickAddStop(chapterID: String) {
         guard model.fullEdit, let idx = model.draft.chapters.firstIndex(where: { $0.id == chapterID }) else { return }
         var chapter = model.draft.chapters[idx]
@@ -1581,6 +1571,18 @@ import UIKit
             }
         }
     }
+
+    private func createDefaultChapter(opening captured: ProjectEditStarterController.Lease?) {
+        // Recapture at tap: the overview lease is taken while drawing, and autosave or a chapter-id
+        // change can retire it before 创建章节. An open save/review sheet is dismissed first so the
+        // chapter sheet is the only sheet (R3).
+        if model.confirmation != nil { model.cancelReview() }
+        let opening = model.captureStarterLease() ?? captured
+        let ordinal = model.draft.chapters.filter { $0.preserved["opening"] != .bool(true) }.count + 1
+        let name = String(localized: LocalizedStringResource("projectStarter.defaultChapter", defaultValue: "Chapter \(ordinal)", locale: locale))
+        starter.createChapter(lease: opening, name: name)
+    }
+
     private func chapterIndex(_ id: String) -> Int { model.draft.chapters.firstIndex { $0.id == id } ?? 0 }
 
     @ViewBuilder
