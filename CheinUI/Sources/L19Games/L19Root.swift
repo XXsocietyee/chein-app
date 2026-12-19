@@ -90,7 +90,7 @@ struct L19Stage: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.outcomeTick)
         .cheinCover(isPresented: Binding(get: { model.seal != nil }, set: { if !$0 { model.hideSeal() } })) {
-            L19SealCard()
+            L19SealCard().environmentObject(model)
         }
         .onChange(of: model.state) { _, _ in
             guard !reduceMotion else { settled = true; return }
