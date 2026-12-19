@@ -25,6 +25,10 @@ public enum L19Games {
             // zz-games.js: def('play-session', 'orient', { title: '城市定向' }) — the play screen is the theme-world game
             title: "城市定向",
             states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent"]
+                // v4 (owner 12-19): the 更多 tools sheet review states (zzz-1219c-play-menu.js, zz-team-broadcast.js).
+                + (CheinFeature.v4Review1219
+                    ? ["menu", "menu-free", "contact", "team-pos", "board", "holding", "station", "broadcast", "team-broadcast", "broadcast-off"]
+                    : [])
         ),
         CheinPageSpec(
             id: "play-nav",

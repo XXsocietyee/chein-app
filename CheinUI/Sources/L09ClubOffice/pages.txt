@@ -7,3 +7,4 @@ club-payout
 club-event-ops
 club-governance
 club-director
+club-live-board

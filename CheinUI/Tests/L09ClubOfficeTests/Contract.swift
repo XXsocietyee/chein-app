@@ -1,4 +1,5 @@
 import Testing
+import CheinRoute
 @testable import L09ClubOffice
 
 enum L09ClubOfficeContract {
@@ -12,7 +13,7 @@ enum L09ClubOfficeContract {
         "club-event-ops",
         "club-governance",
         "club-director"
-    ]
+    ] + (CheinFeature.v4Review1219 ? ["club-live-board"] : [])
 }
 
 @Test func listsEveryAssignedPageInOrder() {
