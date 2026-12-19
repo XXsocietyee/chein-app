@@ -382,7 +382,7 @@ struct L17TopicDetail: View {
         switch pick {
         case "tdt-share": session.present(.share(shareText))
         case "tdt-poster": openPoster()
-        case "tdt-history": if !liveMode { session.presentFace(.history) }
+        case "tdt-history": if !L17Live.isLive { session.presentFace(.history) }
         case "tdt-text": session.presentFace(.textSize)
         case "tdt-map": session.go(CheinLink.to("roam-map"))
         case "tdt-report": session.present(.menu(reportMenu(page: false)))
@@ -962,7 +962,7 @@ struct L17TopicDetail: View {
             ) { session.go(CheinLink.to(liveMode && applied ? "ticket-wallet" : "topic-tickets")) }
             hairline.padding(.leading, CheinSpace.rowHeight)
             // Run counts, dates and ranks are sample-only; the live contract carries no runs.
-            if !liveMode {
+            if !L17Live.isLive {
                 journeyRow(
                     "point.topleft.down.to.point.bottomright.curvepath",
                     CheinColor.accent,
