@@ -530,6 +530,12 @@ extension MPParityRoute {
             PlayerChristmasRoutes(session: session)
         case "pages/play/circle/index":
             PlayCircleRetiredLinkView { rootTab?("home", nil, nil) }
+        case let chat where chat.hasPrefix("club-chat/"):
+            if let id = Int(chat.dropFirst("club-chat/".count)), id > 0 {
+                SessionClubChatView(clubID: id, session: session)
+            } else {
+                MPParityDestination(route: .nativeEntry(path))
+            }
         default:
             MPParityDestination(route: .nativeEntry(path))
         }

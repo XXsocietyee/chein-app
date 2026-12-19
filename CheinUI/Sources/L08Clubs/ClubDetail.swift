@@ -144,6 +144,20 @@ struct ClubDetailPage: View {
         }
     }
 
+    /// Live: the club's group chat (members only; `api/club/chat` may create the group, so a guest is not sent there).
+    private func openChannel() {
+        guard let live else {
+            go("channel", params: ["sel": L08DtLane.channel(for: club.id), "from": "club"])
+            return
+        }
+        guard role.joined else {
+            session.say(CheinCopy(zh: "加入后可进入频道", en: "Join to open the channel"))
+            return
+        }
+        pushToken += 1
+        pushed = L08DtPush(page: "club-chat", state: "normal", params: ["id": live.clubID], token: pushToken)
+    }
+
     /// A.busy: the pressed control shows a spinner for `ms`, then `then` runs.
     private func busy(_ key: String, ms: Int, then: @escaping @MainActor () -> Void) {
         guard busyKey == nil else { return }
@@ -643,7 +657,7 @@ struct ClubDetailPage: View {
                 L08Text(copy: club.policy, style: .footnote, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinRadius.s)
                 Button {
-                    go("channel", params: ["sel": L08DtLane.channel(for: club.id), "from": "club"])
+                    openChannel()
                 } label: {
                     HStack(spacing: CheinRadius.xs) {
                         Image(systemName: "bubble.left")
@@ -2675,9 +2689,7 @@ struct ClubDetailPage: View {
         var items: [L08DtMenuItem] = []
         if role.joined {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
-            items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) {
-                go("channel", params: ["from": "club", "sel": L08DtLane.channel(for: club.id)])
-            })
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { openChannel() })
         }
         items.append(L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
             posterStyle = 0

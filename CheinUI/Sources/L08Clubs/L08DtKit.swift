@@ -33,6 +33,7 @@ enum L08DtLane {
 /// destination (`dismiss`), the same velocity rule as `L08SwipeBack`.
 struct L08DtPushedPage: View {
     let push: L08DtPush
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
     @State private var drag: CGFloat = 0
@@ -44,9 +45,7 @@ struct L08DtPushedPage: View {
     @State private var popToken = 0
 
     var body: some View {
-        CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
-            fallback
-        }
+        page
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground)
         .offset(x: drag)
@@ -62,6 +61,16 @@ struct L08DtPushedPage: View {
         .simultaneousGesture(edge, including: childHandlesBack ? .subviews : .all)
         .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
+    }
+
+    @ViewBuilder private var page: some View {
+        if push.page == "club-chat", let sessionPage, let id = push.params["id"] {
+            sessionPage(CheinSessionPage.clubChat(id: id))
+        } else {
+            CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
+                fallback
+            }
+        }
     }
 
     /// Previews and unit tests run without the app resolver: a plain titled page with a working back.

@@ -42,6 +42,9 @@ public enum CheinRoute {
 public enum CheinSessionPage {
     public static let orders = "subpackageMember/order/order"
 
+    /// A club's group chat (`POST api/club/chat`), opened from the club page's 进入频道.
+    public static func clubChat(id: String) -> String { "club-chat/\(id)" }
+
     /// Page ids whose native page reads live data (12-17 data wave). While live providers are registered
     /// (signed in), these no longer open an old screen; guests, previews and CheinHost keep the old mapping.
     public static let nativeWhenLive: Set<String> = [
