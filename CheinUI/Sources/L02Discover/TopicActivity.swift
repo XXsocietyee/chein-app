@@ -985,6 +985,7 @@ fileprivate struct L02TAGlassButton: View {
         } label: {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background {
@@ -997,6 +998,9 @@ fileprivate struct L02TAGlassButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
     }

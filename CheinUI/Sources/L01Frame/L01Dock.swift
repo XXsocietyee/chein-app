@@ -41,6 +41,7 @@ struct L01Dock: View {
                         }
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .frame(height: CheinRadius.card + CheinRadius.xs / 4)
+                        .accessibilityHidden(true)
                         Text(tab.title.text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

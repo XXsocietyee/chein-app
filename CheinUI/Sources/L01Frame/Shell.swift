@@ -405,6 +405,7 @@ struct L01ShellBody: View {
         } label: {
             Image(systemName: icon(for: session.rootID))
                 .font(.chein(.title3))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .background(.ultraThinMaterial, in: Circle())
@@ -434,14 +435,20 @@ struct L01ShellBody: View {
                     .font(.chein(.caption, weight: .semibold))
                 Text(title.text(lang))
                     .font(.chein(.caption, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(selected ? CheinColor.accent : CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 2)
             .background(CheinColor.ground.opacity(selected ? 0.55 : 0), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(L01PressStyle())
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
+        .accessibilityLabel(Text(title.text(lang)))
         .accessibilityIdentifier(id == "channel" ? "dock.channel" : "dock.publish")
     }
 

@@ -13,6 +13,7 @@ struct HomePage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
     private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
@@ -190,7 +191,7 @@ struct HomePage: View {
             action()
         } label: {
             Group {
-                if big {
+                if big || typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 2) {
                         menuTitle(title, big: true)
                         menuEyebrow(eyebrow)
