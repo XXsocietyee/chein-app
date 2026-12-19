@@ -1028,6 +1028,7 @@ struct L19V4Station: View {
 
 extension L19Sheet {
     /// v4 sheet titles (the host draws them with the round ×).
+    @MainActor
     func v4Title(_ model: L19Session, lang: CheinLang) -> String? {
         switch self {
         case .v4Board: return L19V4Copy.board.text(lang)
