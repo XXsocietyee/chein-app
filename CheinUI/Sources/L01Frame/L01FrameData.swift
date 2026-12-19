@@ -170,6 +170,21 @@ public struct L01LiveRoam: Sendable, Equatable {
     }
 }
 
+/// 漫游护照 totals from the server summary; nil fields are unknown and stay a dash.
+public struct L01LivePassport: Sendable, Equatable {
+    public let trips: Int
+    public let shops: Int?
+    public let days: Int?
+    public let kilometers: Double?
+
+    public init(trips: Int, shops: Int?, days: Int?, kilometers: Double?) {
+        self.trips = trips
+        self.shops = shops
+        self.days = days
+        self.kilometers = kilometers
+    }
+}
+
 /// One record of the month (a route, place or stamp) from the monthly recap.
 public struct L01LiveMonthItem: Sendable, Equatable, Identifiable {
     public let id: String
@@ -237,6 +252,8 @@ public protocol L01FrameData: AnyObject {
     func l01Templates() async -> CheinLoad<L01LiveTemplates>
     /// 漫游: tickets (the first topic templates of the shelf) and the first page of 附近活动.
     func l01Roam() async -> CheinLoad<L01LiveRoam>
+    /// 漫游护照: the account's server totals (`GET api/roam/passport/summary`), so they survive a reinstall.
+    func l01Passport() async -> CheinLoad<L01LivePassport>
     /// 本月足迹: this month's recap counts and route records.
     func l01Month() async -> CheinLoad<L01LiveMonth>
 }

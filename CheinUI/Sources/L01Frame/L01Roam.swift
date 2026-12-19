@@ -21,6 +21,8 @@ struct RoamPage: View {
     @State private var zoomOn = false
     /// Live tickets and 附近活动 (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveRoam>? = nil
+    /// Server passport totals; nil until read (or when the read fails), shown as dashes.
+    @State private var livePassport: L01LivePassport?
     @State private var liveSignedIn = true
     @State private var reloads = 0
     @State private var recoverBusy = false
@@ -93,8 +95,10 @@ struct RoamPage: View {
         }
         if live == nil { live = .loading }
         let result = await provider.l01Roam()
+        let passportResult = await provider.l01Passport()
         guard !Task.isCancelled else { return }
         live = result
+        if case .loaded(let value) = passportResult { livePassport = value } else { livePassport = nil }
         if let first = ticketTopics.first?.id, !ticketTopics.contains(where: { $0.id == ticketID }) { ticketID = first }
     }
 
@@ -469,8 +473,17 @@ struct RoamPage: View {
     // MARK: 漫游护照 (passport.js)
 
     private func passportValue(_ stat: L01Fixtures.PassStat) -> String {
-        // Live: these totals have no source on this page yet; unknown is a dash, never a sample number.
-        if live != nil { return "—" }
+        // Live: the server summary; unknown is a dash, never a sample number.
+        if live != nil {
+            guard let livePassport else { return "—" }
+            switch stat.id {
+            case "trips": return "\(livePassport.trips)"
+            case "shops": return livePassport.shops.map { "\($0)" } ?? "—"
+            case "days": return livePassport.days.map { "\($0)" } ?? "—"
+            case "km": return livePassport.kilometers.map { String(format: "%.1f", $0) } ?? "—"
+            default: return "—"
+            }
+        }
         guard session.firstPassport else { return stat.value }
         if stat.id == "days" { return "1" }
         if stat.id == "km" { return "0.0" }
@@ -478,7 +491,10 @@ struct RoamPage: View {
     }
 
     private func passportDetail(_ tile: L01Fixtures.PassTile) -> CheinCopy {
-        if live != nil { return CheinCopy(zh: "", en: "") }
+        if live != nil {
+            guard tile.id == "history", let trips = livePassport?.trips else { return CheinCopy(zh: "", en: "") }
+            return CheinCopy(zh: "\(trips) 次已完成旅程", en: trips == 1 ? "1 journey completed" : "\(trips) journeys completed")
+        }
         guard session.firstPassport else { return tile.detail }
         switch tile.id {
         case "history": return CheinCopy(zh: "0 次已完成旅程", en: "0 journeys completed")

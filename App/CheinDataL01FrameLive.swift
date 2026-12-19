@@ -228,6 +228,24 @@ final class L01FrameLive: L01FrameData {
         return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
     }
 
+    func l01Passport() async -> CheinLoad<L01LivePassport> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.roamPassportHistoryReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        do {
+            let value: RoamPassportServerSummary = try await reader.summary()
+            return .loaded(L01LivePassport(trips: Self.clamp(value.trips), shops: value.shops.map { Self.clamp($0) },
+                                           days: value.days.map { Self.clamp($0) },
+                                           kilometers: value.distanceM.map { Double($0) / 1000 }))
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    private static func clamp(_ value: Int64) -> Int {
+        value > Int64(Int.max) ? Int.max : Int(value)
+    }
+
     // MARK: 本月足迹
 
     func l01Month() async -> CheinLoad<L01LiveMonth> {

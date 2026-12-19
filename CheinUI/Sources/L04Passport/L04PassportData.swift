@@ -13,7 +13,7 @@ import CheinRoute
     /// 漫游护照 totals (server summary: trips, shops, active days, distance).
     func l04Summary() async -> CheinLoad<L04LiveSummary>
 
-    /// 漫游记录: this account's settled walks on this device, newest first.
+    /// 漫游记录: this account's server roam history plus settled walks on this device it does not list yet, newest first.
     func l04History() async -> CheinLoad<L04LiveHistory>
 
     /// 月度回顾: up to three Shanghai months, newest first ("yyyy-MM"), the current month first.
@@ -102,7 +102,8 @@ public struct L04LiveSummary: Sendable, Equatable {
 }
 
 public struct L04LiveRun: Sendable, Equatable, Identifiable {
-    /// Local record timestamp (ms) as text; the record page reads it as `ts`.
+    /// Local record timestamp (ms) as text, or `server:<sessionId>` for a walk only the server lists;
+    /// the record page reads it as `ts`.
     public var id: String
     public var zone: String?
     public var recordedAtMs: Int64

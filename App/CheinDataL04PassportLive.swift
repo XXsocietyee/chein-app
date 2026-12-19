@@ -4,7 +4,7 @@ import CheinRoute
 import L04Passport
 
 /// Live data for lane L04 (CheinUI `L04PassportData`), built from the same Core readers the old
-/// screens used: `RoamExperienceHubView` (passport totals), `RoamHistoryView` (device history),
+/// screens used: `RoamExperienceHubView` (passport totals), `RoamPassportHistoryReader` + device history (漫游记录),
 /// `RoamMonthlyRecapView` / `RoamAnniversaryView` (passport tools reader), `RoamExplorationGoalsView`
 /// and `RoamExplorationExportView` (private tools reader through the Core coordinators, so the
 /// pending-request journal, one-way cancel and snapshot rules stay exactly as before).
@@ -43,29 +43,69 @@ import L04Passport
 
     // MARK: 漫游记录
 
+    /// The server history (`GET api/roam/passport/history`) is the account's record and survives a reinstall;
+    /// settled walks on this device that the server does not list yet (finish still syncing) are added to it.
     func l04History() async -> CheinLoad<L04LiveHistory> {
         guard let session, session.account != nil else { return .failed(message: Self.signInText) }
         let reader = session.roamExperienceReader
-        let records: [RoamHistoryRecord]
-        do {
-            records = try reader.history()
-        } catch {
-            return .failed(message: Self.describe(error))
+        let local: Result<[RoamHistoryRecord], Error> = Result { try reader.history() }
+        let server: Result<[RoamPassportHistoryFact], Error>? = await Self.serverHistory(session.roamPassportHistoryReader)
+        let records: [RoamHistoryRecord] = (try? local.get()) ?? []
+        let facts: [RoamPassportHistoryFact]
+        switch server {
+        case .success(let value)?:
+            facts = value
+        case .failure(let error)?:
+            // An unread server history with nothing on this device is a read failure, not "no roams yet".
+            if records.isEmpty { return .failed(message: Self.describe(error)) }
+            facts = []
+        case nil:
+            if case .failure(let error) = local { return .failed(message: Self.describe(error)) }
+            facts = []
         }
         var inProgress = false
         if let status = try? reader.localWalkStatus() {
             inProgress = status == .unfinished || status == .finishPending
         }
-        let sorted: [RoamHistoryRecord] = records.sorted { $0.ts > $1.ts }
-        let runs: [L04LiveRun] = sorted.map { record in
-            var medals: [String] = []
-            if let medal = record.medal, medal.isEmpty == false { medals.append(medal) }
-            if let shopMedal = record.shopMedalName, shopMedal.isEmpty == false { medals.append(shopMedal) }
-            return L04LiveRun(id: String(record.ts), zone: record.meaningfulZone, recordedAtMs: record.ts,
-                              kilometers: record.distance, shops: record.shops, duration: record.durationText,
-                              seconds: record.durSec, medals: medals, stamps: record.photos.count)
-        }
+        var runs: [L04LiveRun] = records.map(Self.run)
+        runs += RoamPassportHistoryContract.serverOnly(facts, local: records).map(Self.run)
+        runs.sort { $0.recordedAtMs > $1.recordedAtMs }
         return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress))
+    }
+
+    /// nil when the owner read is not configured for this account; otherwise every page (30 a page, at most 10).
+    private static func serverHistory(_ reader: RoamPassportHistoryReader) async -> Result<[RoamPassportHistoryFact], Error>? {
+        guard reader.isConfigured else { return nil }
+        var facts: [RoamPassportHistoryFact] = []
+        var before: String? = nil
+        do {
+            for _ in 0..<10 {
+                let page: RoamPassportHistoryPage = try await reader.page(before: before)
+                facts += page.items
+                guard page.hasMore, let next = page.nextBefore else { break }
+                before = next
+            }
+            return .success(facts)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private static func run(_ record: RoamHistoryRecord) -> L04LiveRun {
+        var medals: [String] = []
+        if let medal = record.medal, medal.isEmpty == false { medals.append(medal) }
+        if let shopMedal = record.shopMedalName, shopMedal.isEmpty == false { medals.append(shopMedal) }
+        return L04LiveRun(id: String(record.ts), zone: record.meaningfulZone, recordedAtMs: record.ts,
+                          kilometers: record.distance, shops: record.shops, duration: record.durationText,
+                          seconds: record.durSec, medals: medals, stamps: record.photos.count)
+    }
+
+    private static func run(_ fact: RoamPassportHistoryFact) -> L04LiveRun {
+        let seconds: Int? = fact.durationSeconds.map { clamp($0) }
+        return L04LiveRun(id: fact.id, zone: nil, recordedAtMs: fact.timestamp, kilometers: fact.distanceKM,
+                          shops: fact.shops.map { clamp($0) },
+                          duration: seconds.map { String(format: "%02d:%02d", $0 / 60, $0 % 60) },
+                          seconds: seconds, medals: [], stamps: 0)
     }
 
     // MARK: 月度回顾
