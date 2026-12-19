@@ -484,6 +484,7 @@ public final class UGCBlockedUsersStore: ObservableObject {
     private var accountID: Int?
     private var realm: String = "default"
     private var serverSyncedAccountKey: String?
+    private var syncingScopeKey: String?
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -527,7 +528,9 @@ public final class UGCBlockedUsersStore: ObservableObject {
               let token, AuthRequestBuilder.isValidToken(token),
               let service else { return }
         let currentScope = scopeKey
-        guard serverSyncedAccountKey != currentScope else { return }
+        guard serverSyncedAccountKey != currentScope, syncingScopeKey != currentScope else { return }
+        syncingScopeKey = currentScope
+        defer { if syncingScopeKey == currentScope { syncingScopeKey = nil } }
         do {
             let ids = try await service.fetchBlockedMemberIDs(cursor: 0, token: token)
             guard scopeKey == currentScope else { return }
@@ -538,6 +541,13 @@ public final class UGCBlockedUsersStore: ObservableObject {
             }
             lastSyncError = nil
         } catch {
+            // A route the composition refuses (or the server lacks) cannot succeed later in this scope.
+            switch error as? APIError {
+            case .notConfigured?, .invalidConfiguration?, .httpStatus(404)?:
+                if scopeKey == currentScope { serverSyncedAccountKey = currentScope }
+            default:
+                break
+            }
             lastSyncError = error.localizedDescription
         }
     }

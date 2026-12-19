@@ -25,6 +25,7 @@ private final class UGCFakeSafety: UGCContentSafetyServing, @unchecked Sendable 
     var blockCalls: [Int] = []
     var unblockCalls: [Int] = []
     var blockError: Error?
+    var fetchError: Error?
     func fetchCapabilities(token: String) async throws -> UGCContentSafetyCapabilities {
         UGCContentSafetyCapabilities(
             policyVersion: UGCReportReasonOption.fallbackPolicyVersion,
@@ -47,6 +48,7 @@ private final class UGCFakeSafety: UGCContentSafetyServing, @unchecked Sendable 
     }
     func fetchBlockedMemberIDs(cursor: Int64, token: String) async throws -> [Int] {
         cursors.append(cursor)
+        if let fetchError { throw fetchError }
         return blockedIDs
     }
     func precheckContent(text: String, scene: String, token: String) async throws -> UGCPrecheckResult {
@@ -450,6 +452,21 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         } catch let error as UGCContentSafetyError {
             XCTAssertEqual(error, .signedOut)
         }
+    }
+
+    func testRefusedBlacklistRouteIsTriedOncePerScopeButNetworkErrorsRetry() async throws {
+        let (name, storeDefaults) = try defaults()
+        defer { storeDefaults.removePersistentDomain(forName: name) }
+        let store = UGCBlockedUsersStore(defaults: storeDefaults)
+        let fake = UGCFakeSafety()
+        fake.fetchError = URLError(.notConnectedToInternet)
+        await store.syncFromServerIfNeeded(accountID: 7, realm: "r", token: token, service: fake)
+        await store.syncFromServerIfNeeded(accountID: 7, realm: "r", token: token, service: fake)
+        XCTAssertEqual(fake.cursors, [0, 0])
+        fake.fetchError = APIError.notConfigured
+        await store.syncFromServerIfNeeded(accountID: 7, realm: "r", token: token, service: fake)
+        await store.syncFromServerIfNeeded(accountID: 7, realm: "r", token: token, service: fake)
+        XCTAssertEqual(fake.cursors, [0, 0, 0])
     }
 
     func testBlockedAuthorsDropOutOfFeedsChatsAndComments() async throws {
