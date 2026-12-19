@@ -106,7 +106,7 @@ struct AccountPageBody: View {
         case "user-profile":
             if L15ALive.data != nil, route.socialSessionID == "user-profile-self" {
                 UserProfileScreen(state: "self", params: ["self": "1"])
-            } else if sessionPage != nil {
+            } else if sessionPage != nil || L15ALive.data != nil {
                 UserProfileScreen(state: "missing-param", params: [:])
             } else {
                 UserProfileScreen(state: route.state, params: route.params)

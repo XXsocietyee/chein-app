@@ -336,7 +336,7 @@ struct DeregisterScreen: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: AccountMetrics.tight)
-                Text(liveExecuteAfter ?? (ended ? "2026-12-11 00:00" : "2026-12-18 03:00"))
+                Text(liveExecuteAfter ?? (L15SettingsSource.data != nil ? "—" : ended ? "2026-12-11 00:00" : "2026-12-18 03:00"))
                     .font(.chein(.subhead, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
@@ -478,7 +478,7 @@ struct DeregisterScreen: View {
                             rechecking = true
                         })
                     }
-                } else {
+                } else if L15SettingsSource.data == nil {
                 blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
                 blockedRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: openTickets)
                 blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })

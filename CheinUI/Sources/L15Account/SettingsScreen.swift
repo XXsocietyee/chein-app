@@ -262,6 +262,7 @@ struct SettingsScreen: View {
             let text = L15SettingsFormat.bytes(liveCacheBytes)
             return C(text, text)
         }
+        if L15SettingsSource.data != nil { return C("—", "—") }
         return hub.cacheCleared ? C("0 KB", "0 KB") : C("23.4 MB", "23.4 MB")
     }
 

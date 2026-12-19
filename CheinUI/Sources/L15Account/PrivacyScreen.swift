@@ -416,6 +416,7 @@ struct PrivacyScreen: View {
 
     private var media: [MediaItem] {
         if let liveMedia { return liveMedia.map(MediaItem.init(live:)) }
+        if L15SettingsSource.data != nil { return [] }
         var items = [
             MediaItem(id: "1", line: C("图片 · 12月10日 21:02", "Image · Dec 10 21:02"), status: C("待审核", "Pending review"), statusToast: C("当前状态：待审核", "Current status: Pending review"), tone: .warning, picture: "fe-night.jpg", reason: nil),
             MediaItem(id: "3d", line: C("3D 模型 · 12月8日 16:44", "3D model · Dec 8 16:44"), status: C("审核暂不可用", "Review unavailable"), statusToast: C("当前状态：审核暂不可用", "Current status: Review unavailable"), tone: .muted, picture: nil, reason: nil, symbol: "cube", canResubmit: true),

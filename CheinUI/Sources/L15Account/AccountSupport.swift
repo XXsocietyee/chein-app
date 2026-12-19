@@ -372,8 +372,12 @@ final class AccountHub: ObservableObject {
         "m2-event": true, "m2-coupon": false
     ]
 
-    init(lang: CheinLang = .zh) {
+    @MainActor init(lang: CheinLang = .zh) {
         self.lang = lang
+        if L15ALive.data != nil {
+            profile = .empty
+            addresses = []
+        }
     }
 
     func text(_ copy: CheinCopy) -> String {
