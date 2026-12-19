@@ -295,11 +295,12 @@
 
   P.page({
     id: 'login', title: '登录', area: '核心', route: '/pages/login/index',
+    // 12-19 v4 align (lane F6): first sign-in goes on to age-gate (出生日期 → 已满 / 未满 18 周岁 / 暂不填写), see member/zz-1219c-minor.js
     states: ['normal', 'submitting', 'error'],
     nav: { title: '' },
     render: ({ state }) => `<div class="lt">登录城瘾</div><div class="subtitle">同步你的票夹、俱乐部和城市印记</div>
       <div class="field${state === 'error' ? ' err' : ''}"><label>手机号</label><input inputmode="tel" value="${state === 'normal' ? '' : '138 0000 0000'}" placeholder="请输入手机号"><div class="hint">${state === 'error' ? '验证码错误，请重新获取' : '我们会发送 6 位验证码'}</div></div>
       <div class="field"><label>验证码</label><input inputmode="numeric" placeholder="6 位验证码"><button class="btn secondary small field-act" data-busy data-busy-then='{"toast":"验证码已发送"}'>获取验证码</button></div>
-      <div class="dock-legal"><p class="legal-pin">登录即表示同意 <button class="link" data-push="legal">用户协议</button> ${P.lang() === 'en' ? 'and' : '和'} <button class="link" data-push="legal">隐私政策</button></p><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-busy data-busy-then='{"tab":"me"}'>${state === 'submitting' ? '' : '登录'}</button><button class="btn secondary" data-busy data-busy-then='{"tab":"me"}'>通过 Apple 登录</button></div>`,
+      <div class="dock-legal"><p class="legal-pin">登录即表示同意 <button class="link" data-push="legal">用户协议</button> ${P.lang() === 'en' ? 'and' : '和'} <button class="link" data-push="legal">隐私政策</button></p><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-busy data-busy-then='{"push":"age-gate"}'>${state === 'submitting' ? '' : '登录'}</button><button class="btn secondary" data-busy data-busy-then='{"push":"age-gate"}'>通过 Apple 登录</button></div>`,
   });
 })(window.Proto);
