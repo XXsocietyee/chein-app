@@ -297,10 +297,10 @@
 .channel-ihead{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 16px 18px;text-align:center}
 .channel-ihead .big{width:86px;height:86px;border-radius:28px;display:grid;place-items:center;font:700 34px var(--sysd);cursor:pointer;color:#fff}
 .channel-ihead b{font:700 20px var(--sysd)}.channel-ihead span{font-size:13px;color:var(--ink3)}
-.channel-qacts{display:flex;gap:10px;margin:0 16px 4px}
-.channel-qacts button{flex:1;height:62px;border-radius:12px;border:0;background:var(--elev);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:500 12px var(--sys);cursor:pointer;transition:transform .2s var(--spring)}
+.channel-qacts{display:flex;gap:10px;margin:0 20px 4px}
+.channel-qacts button{flex:1;height:64px;border-radius:16px;border:0;background:var(--r3-card,var(--elev));color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:500 12px var(--sys);cursor:pointer;transition:transform .2s var(--spring)}
 .channel-qacts button:active{transform:scale(.95)}
-.channel-qacts button.on{color:var(--orange)}
+.channel-qacts button.on{color:var(--r3-accent,var(--orange))}
 .channel-members{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 6px;padding:14px 12px}
 .channel-members>div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--ink2);cursor:pointer;min-width:0;position:relative}
 .channel-members>div span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
