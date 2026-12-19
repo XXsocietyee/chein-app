@@ -13,6 +13,7 @@ public enum L10Teams {
             id: "team-detail",
             title: "队伍详情",
             states: ["normal", "member", "visitor", "full", "running", "ended", "refreshing", "applicants-error", "board-error", "loading", "error", "no-permission", "missing-param", "removed", "disbanded", "stale", "board-empty"]
+                + (CheinFeature.v4Review1219 ? ["running-member"] : [])
         ),
         CheinPageSpec(
             id: "team-join",
@@ -23,6 +24,9 @@ public enum L10Teams {
             id: "my-teams",
             title: "我的队伍",
             states: ["normal", "nearby", "empty", "loading", "error", "signed-out", "nearby-loading", "nearby-error", "nearby-empty"]
+                + (CheinFeature.v4Review1219
+                    ? ["rows-ok", "rows-wait", "rows-lead", "rows-bad", "recruit", "recruit-loading", "recruit-error", "recruit-empty", "recruit-guest"]
+                    : [])
         ),
         CheinPageSpec(
             id: "club-topic-detail",
@@ -82,6 +86,8 @@ public struct L10TeamsRoot: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
+    /// Push params for the root page (v4: my-teams {tab, ownerType, ownerId, scope} from topic-detail).
+    private let params: [String: String]
     @State private var path: [L10StackEntry] = []
     @State private var rootID = UUID()
     @State private var drag: CGFloat = 0
@@ -93,9 +99,10 @@ public struct L10TeamsRoot: View {
     @State private var popTask: Task<Void, Never>?
     @StateObject private var session = L10Session()
 
-    public init(pageID: String, state: String = "normal") {
+    public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
+        self.params = params
     }
 
     public var body: some View {
@@ -142,7 +149,7 @@ public struct L10TeamsRoot: View {
     }
 
     private var entries: [L10StackEntry] {
-        [L10StackEntry(id: rootID, pageID: pageID, state: state, params: [:])] + path
+        [L10StackEntry(id: rootID, pageID: pageID, state: state, params: params)] + path
     }
 
     private func push(_ id: String, state next: String, params: [String: String]) {
@@ -233,7 +240,13 @@ public struct L10TeamsRoot: View {
             } else if destination == "team-create", let liveData {
                 TeamCreateLiveView(live: liveData)
             } else {
-                MyTeamsView(state: state.hasPrefix("nearby") ? "nearby-loading" : "loading", live: liveData)
+                let lobby = CheinFeature.v4Review1219 && params["tab"] == "recruit" && params["ownerId"] != nil
+                MyTeamsView(
+                    state: lobby ? "recruit-loading" : state.hasPrefix("nearby") ? "nearby-loading" : "loading",
+                    live: liveData,
+                    params: CheinFeature.v4Review1219 ? params : [:],
+                    lobbyLive: CheinFeature.v4Review1219 ? CheinData.resolve(L10TeamProgressData.self) : nil
+                )
             }
         case .liveTeam(let teamID):
             if let liveData {
@@ -286,7 +299,7 @@ public struct L10TeamsRoot: View {
         case "team-join":
             TeamJoinView(state: state)
         case "my-teams":
-            MyTeamsView(state: state)
+            MyTeamsView(state: state, params: CheinFeature.v4Review1219 ? params : [:])
         case "club-topic-detail":
             TopicDetailView(state: state)
         case "club-topic-story":

@@ -280,6 +280,15 @@ struct TeamDetailLiveView: View {
     @State private var confirmLeave = false
     @State private var leaving = false
     @State private var message: String?
+    /// v4: member ids /api/orient/team/detail marks as the viewer (「我」 tag).
+    @State private var mineIDs: Set<Int> = []
+    @State private var reportAsk = false
+    @State private var reporting = false
+
+    /// v4 (owner review 12-19): 队伍进度 / 本场队伍排名 / 举报 from /api/orient/team/* and /api/team/report.
+    private var progressData: L10TeamProgressData? {
+        CheinFeature.v4Review1219 ? CheinData.resolve(L10TeamProgressData.self) : nil
+    }
 
     var body: some View {
         L10Scaffold(title: title, collapsesTitle: true) {
@@ -306,6 +315,16 @@ struct TeamDetailLiveView: View {
                     onCancel: { confirmLeave = false }
                 )
             }
+        }
+        .confirmationDialog(
+            CheinCopy(zh: "举报这支队伍", en: "Report this team").text(lang),
+            isPresented: $reportAsk,
+            titleVisibility: .visible
+        ) {
+            ForEach(L10TeamReport.reasons, id: \.zh) { reason in
+                Button(reason.text(lang)) { Task { @MainActor in await report(reason.zh) } }
+            }
+            Button(L10Word.cancel.text(lang), role: .cancel) {}
         }
         .task(id: teamID) { await reload() }
     }
@@ -384,16 +403,28 @@ struct TeamDetailLiveView: View {
                 }
                 ForEach(team.members) { member in
                     HStack {
-                        L10Text(copy: CheinCopy(zh: member.name, en: member.name))
+                        if CheinFeature.v4Review1219 {
+                            VStack(alignment: .leading, spacing: 2) {
+                                L10Text(copy: CheinCopy(zh: member.name, en: member.name))
+                                L10MemberTags(captain: member.captain, me: mineIDs.contains(member.id))
+                            }
+                            .padding(.vertical, CheinRadius.xs)
+                        } else {
+                            L10Text(copy: CheinCopy(zh: member.name, en: member.name))
+                        }
                         Spacer(minLength: 0)
-                        if member.captain { L10Badge(text: CheinCopy(zh: "队长", en: "Captain").text(lang), tone: .lead) }
+                        if member.captain && !CheinFeature.v4Review1219 {
+                            L10Badge(text: CheinCopy(zh: "队长", en: "Captain").text(lang), tone: .lead)
+                        }
                     }
                     .frame(minHeight: CheinSpace.hit)
                     .padding(.horizontal, CheinSpace.side)
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        progressSection(team)
         if let message {
             L10InlineError(title: CheinCopy(zh: message, en: message))
                 .padding(.horizontal, CheinSpace.side)
@@ -408,6 +439,44 @@ struct TeamDetailLiveView: View {
             ) { confirmLeave = true }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
+        }
+        if progressData != nil {
+            if !team.leader {
+                Button { reportAsk = true } label: {
+                    L10Text(copy: reporting ? CheinCopy(zh: "正在提交举报", en: "Sending report") : CheinCopy(zh: "举报队伍", en: "Report team"),
+                            style: .subhead, color: CheinColor.textTertiary, alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L10Press())
+                .disabled(reporting)
+                .padding(.top, CheinSpace.side)
+                .accessibilityLabel(Text(CheinCopy(zh: "举报这支队伍", en: "Report this team").text(lang)))
+            }
+            L10LeaveRefundNote { router.to(CheinLink.to("order-list")) }
+        }
+    }
+
+    @ViewBuilder
+    private func progressSection(_ team: L10TeamDetailData) -> some View {
+        if let progressData {
+            L10TeamProgressSection(teamID: team.id, live: progressData) { mineIDs = $0 }
+        }
+    }
+
+    private func report(_ reason: String) async {
+        guard let progressData, !reporting else { return }
+        reporting = true
+        let result = await progressData.reportTeam(teamID: teamID, reason: reason)
+        reporting = false
+        switch result {
+        case .done:
+            session.feel(.success)
+            session.say(CheinCopy(zh: "举报已提交 · 平台审核期间，该队伍不会出现在地图上。", en: "Report sent · While we review it, this team won't show on the map."), lang)
+        case .signedOut:
+            router.to(CheinLink.to("login"))
+        default:
+            session.feel(.error)
+            session.say(L10LiveCopy.writeFailure(result).text(lang))
         }
     }
 
