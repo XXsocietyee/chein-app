@@ -1704,7 +1704,7 @@ struct ReportListPage: View {
                     L16RepSkeleton(cards: false)
                 case "error":
                     L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Report history failed to load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                        if Self.readsLive { liveTick += 1; return }
+                        if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
                 case "empty":
