@@ -2898,7 +2898,12 @@ struct L17TopicTickets: View {
                 .frame(height: on && !largeText ? headerOpen : nil)
                 .frame(maxWidth: .infinity, minHeight: closedHeight, alignment: .bottomLeading)
                 .background {
-                    L17TdArt(symbol: topic.symbol, picture: topic.cover)
+                    // A folded ticket is too short for the placeholder symbol: it would sit on the title.
+                    if on || L17Pic.usable(topic.cover) != nil {
+                        L17TdArt(symbol: topic.symbol, picture: topic.cover)
+                    } else {
+                        CheinColor.secondaryFill
+                    }
                     LinearGradient(colors: [CheinColor.ground.opacity(0.15), CheinColor.ground.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                 }
                 .clipped()
@@ -2960,7 +2965,9 @@ struct L17TopicTickets: View {
             let stub = largeText ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
             stub {
                 VStack(alignment: .leading, spacing: 2) {
-                    L17Text(L17Copy("● \(topic.sold) 人已报名", "● \(topic.sold) signed up"), style: .caption, weight: .semibold, color: CheinColor.success)
+                    if topic.sold > 0 {
+                        L17Text(L17Copy("● \(topic.sold) 人已报名", "● \(topic.sold) signed up"), style: .caption, weight: .semibold, color: CheinColor.success)
+                    }
                     L17Text(L17Copy("一条步行路线 · \(topic.city.zh)", "A walking route · \(topic.city.en)"), style: .caption, color: CheinColor.textTertiary)
                 }
                 if !largeText { Spacer(minLength: L17Metric.tight) }
