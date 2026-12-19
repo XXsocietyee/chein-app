@@ -358,13 +358,20 @@ private struct L01FeedComposeRow: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
+    /// Signed-in nickname, else the mini-program default. The sample 探索者 stays in previews only.
+    private var composeName: CheinCopy {
+        if let account = source.account { return account.displayName }
+        if source == .preview { return L01Fixtures.meName }
+        return CheinCopy(zh: "城瘾玩家", en: "Chein player")
+    }
+
     var body: some View {
         Button { session.open("post-compose") } label: {
             HStack(alignment: .center, spacing: CheinRadius.s - 2) {
                 L01CurrentAvatar(size: L01FeedSize.avatar)
                     .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 0) {
-                    L01Text(source.account?.displayName ?? L01Fixtures.meName)
+                    L01Text(composeName)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     L01Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?"))

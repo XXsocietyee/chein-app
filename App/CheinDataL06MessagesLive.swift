@@ -139,7 +139,7 @@ final class L06MessagesLive: L06MessagesData {
         return .loaded(draft.body)
     }
 
-    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?) async -> L06PostComposePrepared {
+    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage]) async -> L06PostComposePrepared {
         guard let session, session.account != nil else { return .signedOut }
         guard let coordinator = session.squareWorkspace() else { return .signedOut }
         guard coordinator.grants.live else { return .unavailable }
@@ -171,6 +171,32 @@ final class L06MessagesLive: L06MessagesData {
             case .clubMembers:
                 // COMMUNITY needs a community id, which the compose sheet does not pick.
                 return .invalid
+            }
+        }
+        if !images.isEmpty {
+            guard coordinator.grants.media, images.count <= 6 else { return .invalid }
+            do {
+                var uploaded: [SquareWorkspaceMedia] = []
+                for (index, image) in images.enumerated() {
+                    let media = try await coordinator.upload(
+                        bytes: image.data,
+                        mimeType: image.mimeType,
+                        lane: lane,
+                        workflowID: "\(draft.workflowID)-\(index)",
+                        explicitIntent: true
+                    )
+                    uploaded.append(media)
+                }
+                draft.media = uploaded
+            } catch let failure as SquareWorkspaceFailure {
+                switch failure {
+                case .invalid, .missingMediaProof: return .invalid
+                case .disabled: return .unavailable
+                case .sessionChanged: return .signedOut
+                default: return .failed(message: "")
+                }
+            } catch {
+                return .failed(message: "")
             }
         }
         do {
