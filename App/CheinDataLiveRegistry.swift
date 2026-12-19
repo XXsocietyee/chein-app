@@ -15,6 +15,7 @@ import CheinRoute
         L02DiscoverSocialLiveRegistration.register(session)
         L03RoamLiveLiveRegistration.register(session)
         L04PassportLiveRegistration.register(session)
+        PassportRecapLiveRegistration.register(session)
         L05JourneyLiveRegistration.register(session)
         L06MessagesLiveRegistration.register(session)
         L08ClubsLiveRegistration.register(session)
