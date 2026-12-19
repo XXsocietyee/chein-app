@@ -285,7 +285,11 @@ struct GameImportScreen: View {
             CheinColor.ground.ignoresSafeArea()
             VStack(spacing: 0) {
                 nav
-                if phase == "signed-out" {
+                if !CheinData.showsSample("game-import") {
+                    // Reading, checking and importing are prototype timers; there is no import endpoint yet.
+                    CheinUnavailable(actionTitle: L18Copy.back) { leave() }
+                    Spacer(minLength: 0)
+                } else if phase == "signed-out" {
                     L18TopicEdStateBox(
                         icon: "person",
                         title: GameImportCopy.signedOutTitle,

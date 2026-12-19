@@ -281,23 +281,17 @@ public struct ProjectEditGapChapterExtrasSection: View {
     private var scanReplyOn: Bool {
         (model.draft.advanced.value["scan"]?.object?["kind"]?.string ?? "TEXT") != "NONE"
     }
-    private var scanKind: String { model.draft.advanced.value["scan"]?.object?["kind"]?.string ?? "TEXT" }
     private var relaxConfiguration: TemplateLowHPPresetConfiguration { TemplateLowHPPresetConfiguration(model.draft.advanced) }
+    /// MP `toggleScanReply`: off remembers the kind, on brings it back (TEXT the first time).
+    @State private var scanKindBefore: String?
     private var scanReplyBinding: Binding<Bool> {
         Binding(get: { scanReplyOn }, set: { on in
             guard model.canEdit else { return }
+            let kind = model.draft.advanced.text("scan", "kind")
+            if !on && kind != "NONE" { scanKindBefore = kind }
             var draft = model.draft
             draft.advanced.setScanReplyEnabled(on)
-            model.draft = draft
-            model.changed()
-        })
-    }
-    private var scanReplyText: Binding<String> {
-        Binding(get: { model.draft.advanced.text("scan", "reply") }, set: { text in
-            guard model.canEdit else { return }
-            var draft = model.draft
-            // MP maxlength="200" on the reply textarea.
-            draft.advanced.set("scan", "reply", .string(String(text.prefix(200))))
+            if on, let before = scanKindBefore { draft.advanced.set("scan", "kind", .string(before)) }
             model.draft = draft
             model.changed()
         })
@@ -369,13 +363,8 @@ public struct ProjectEditGapChapterExtrasSection: View {
                 Section {
                     Toggle("fixr9.ap.template.scanReply", isOn: scanReplyBinding)
                         .accessibilityIdentifier("templateAuthor.scanReply")
-                    if scanReplyOn && scanKind == "TEXT" {
-                        // MP temp/index.wxml:116: placeholder 例如 欢迎来到老城茶馆, aria-label 扫完回复的内容.
-                        TextField(text: scanReplyText, prompt: Text("templateAuthor.prompt.scanReply"), axis: .vertical) {
-                            Text("templateAuthor.round4.scanReplyPrompt")
-                        }
-                            .lineLimit(2...6)
-                            .accessibilityIdentifier("templateAuthor.scanReply.text")
+                    if scanReplyOn {
+                        TemplateScanReplyInline(model: model)
                     }
                 } header: {
                     Text("fixr9.ap.template.participation")

@@ -548,7 +548,7 @@ private final class PlayExperienceTestTransport: HTTPTransport {
     let evidence: PlayCompletionEvidence
     init(_ evidence: PlayCompletionEvidence) { self.evidence = evidence }
     func capture(_ kind: PlayDeviceKind, context: PlayDeviceContext) async throws -> PlayDeviceOutput {
-        guard kind == .location, case .location(let x, let y, let datum, let accuracy, let time) = evidence else { throw PlayExperienceError.unsupported }
+        guard kind == .location, case .location(let x, let y, let datum, let accuracy, let time, _) = evidence else { throw PlayExperienceError.unsupported }
         return .location(x, y, coordinateSystem: datum, accuracyMeters: accuracy, measuredAt: time)
     }
     func cancel() {}

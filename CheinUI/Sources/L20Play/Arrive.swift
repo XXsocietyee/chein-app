@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 private struct VerificationCard<Content: View>: View {
@@ -259,6 +260,12 @@ struct PlayScanPage: View {
     @State private var code = "380512"
     @State private var shuttering = false
     @State private var done = 0
+    @State private var scanning = false
+    @State private var refusal: String?
+
+    /// Signed in: the real scanner and the server's checkin. Previews keep the prototype's simulated read.
+    private var data: L20PlayData? { CheinData.resolve(L20PlayData.self) }
+    private var nodeID: Int? { session.params["nodeId"].flatMap(Int.init).flatMap { $0 > 0 ? $0 : nil } }
 
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
@@ -289,6 +296,56 @@ struct PlayScanPage: View {
         .background(CheinColor.ground.ignoresSafeArea())
         .animation(CheinMotion.push, value: session.state)
         .cheinHaptic(.success, trigger: done)
+        .task { if data != nil, code == "380512" { code = "" } }
+        .sheet(isPresented: $scanning) { scanner }
+    }
+
+    @ViewBuilder private var scanner: some View {
+        if let camera = data?.l20Scanner(onCode: { raw in
+            scanning = false
+            send(raw)
+        }) {
+            camera
+        } else {
+            VStack(spacing: CheinSpace.side) {
+                Txt("相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can enter the on-site number", align: .center)
+                PButton("手动输入", en: "Enter manually", kind: .secondary) {
+                    scanning = false
+                    session.setState("manual")
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    /// One journaled checkin for the station this page was opened for; the result comes from the receipt.
+    private func send(_ raw: String) {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let data, !value.isEmpty, !shuttering else { return }
+        guard let nodeID else {
+            session.report(L20Copy.both("从站点卡片进入，再扫这一站的码", "Open this from a stop card, then scan its code"), haptic: .warning)
+            return
+        }
+        shuttering = true
+        Task {
+            let result = await data.l20PlayScan(activityID: session.params["activityId"].flatMap(Int.init),
+                                                topicID: session.params["topicId"].flatMap(Int.init), nodeID: nodeID, code: value)
+            shuttering = false
+            guard session.pageID == "play-scan" else { return }
+            switch result {
+            case .confirmed:
+                refusal = nil
+                session.setState("success")
+                done += 1
+            case .refused(let message):
+                refusal = message.isEmpty ? nil : message
+                session.setState("invalid")
+            case .pending:
+                session.report(L20Copy.both("已提交，等服务器确认。不会算失败，也不会重复提交", "Sent. Waiting for the server. It isn't a failure and won't be sent twice"), haptic: .warning)
+            case .unavailable:
+                session.report(L20Copy.both("这一站现在不能扫码到达", "This stop can't take a code right now"), haptic: .warning)
+            }
+        }
     }
 
     private var denied: some View {
@@ -344,7 +401,9 @@ struct PlayScanPage: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
             VStack(spacing: 10) {
-                if code.count >= 6 {
+                if data != nil, !code.isEmpty {
+                    PButton("确认到达", en: "Confirm arrival", enabled: !shuttering) { send(code) }
+                } else if code.count >= 6 {
                     FidBBusyButton("确认到达") { session.setState("success") }
                 } else {
                     GateButton(title: "确认到达", ready: false, missing: "先输入 6 位现场编号") {}
@@ -366,7 +425,15 @@ struct PlayScanPage: View {
                 .frame(maxWidth: .infinity)
                 .id("t-\(session.state)")
                 .transition(.opacity)
-            Txt(ok ? "老码头 · 第 3 站" : bad ? "这是「外白渡桥」的码。走到老码头再扫一次。" : "码牌一般贴在门口或柜台上", style: .footnote, role: .secondary, align: .center)
+            Group {
+                if data != nil, ok {
+                    Txt(session.params["name"] ?? "服务器已确认这一站", en: session.params["name"] ?? "The server confirmed this stop", style: .footnote, role: .secondary, align: .center)
+                } else if data != nil, bad {
+                    Txt(refusal ?? "这个码不属于这一站。走到站点再扫一次。", en: refusal ?? "This code isn't for this stop. Scan again at the stop.", style: .footnote, role: .secondary, align: .center)
+                } else {
+                    Txt(ok ? "老码头 · 第 3 站" : bad ? "这是「外白渡桥」的码。走到老码头再扫一次。" : "码牌一般贴在门口或柜台上", style: .footnote, role: .secondary, align: .center)
+                }
+            }
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinRadius.xs)
             ZStack {
@@ -386,7 +453,10 @@ struct PlayScanPage: View {
             .anchorPreference(key: L20PlayScanHoleKey.self, value: .bounds) { $0 }
             .padding(.vertical, CheinSpace.titleToContent)
             .accessibilityLabel(Text(L20Copy.s("扫码框").text(lang)))
-            if ok {
+            if ok, data != nil {
+                PButton("回到这一站", en: "Back to this stop") { session.back() }
+                    .transition(.scale(scale: 0.96).combined(with: .opacity))
+            } else if ok {
                 SealHold(title: "按住盖印", glyph: "码", seal: "老码头", detail: "扫码到达") {
                     session.open("play-arrive", state: "passed")
                 }
@@ -447,6 +517,10 @@ struct PlayScanPage: View {
 
     private func recognize() {
         guard !shuttering, session.state != "success", session.state != "invalid" else { return }
+        if data != nil {
+            scanning = true
+            return
+        }
         shuttering = true
         Task {
             try? await Task.sleep(nanoseconds: 900_000_000)

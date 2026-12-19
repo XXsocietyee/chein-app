@@ -1,0 +1,245 @@
+import CheinDesign
+import SwiftUI
+
+/// L11: play-session for a real play. Stations, arrival and answers come from the server-authoritative runtime
+/// (`L19GamesData`); nothing on this page scores, unlocks or completes locally. Layout follows the play-session
+/// `normal` stream (node cards) with the server's stations in place of the theme-world sample.
+struct L19LivePlay: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        if let read = model.livePlay {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: { model.back() })
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
+                            .accessibilityIdentifier("play.live.progress")
+                        if !read.summary.isEmpty {
+                            L19Text(text: read.summary, style: .footnote, color: CheinColor.textSecondary, lines: 3)
+                        }
+                        L19Text(text: L19LiveCopy.judged.text(lang), style: .caption, color: CheinColor.textSecondary)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    if let submission = read.submission {
+                        submissionBanner(submission)
+                            .padding(.horizontal, CheinSpace.side)
+                    }
+                    if !read.canSubmit {
+                        L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
+                            .padding(.horizontal, CheinSpace.side)
+                    }
+                    ForEach(read.stations, id: \.id) { station in
+                        stationCard(station, submission: read.submission)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    Color.clear.frame(height: CheinSpace.rowHeight)
+                }
+            }
+            .background(CheinColor.settingsGround)
+            .refreshable { await model.loadLivePlay() }
+            .sheet(item: $model.liveStop) { ref in
+                L19LiveStopSheet(stationID: ref.id)
+                    .environmentObject(model)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+    }
+
+    private func refresh() {
+        Task { await model.loadLivePlay() }
+    }
+
+    @ViewBuilder
+    private func submissionBanner(_ submission: L19Submission) -> some View {
+        switch submission {
+        case .checking:
+            L19Banner(text: L19LiveCopy.checking.text(lang), icon: "clock.arrow.circlepath")
+                .accessibilityIdentifier("play.live.pending")
+        case .pending:
+            L19Banner(text: L19LiveCopy.waiting.text(lang), icon: "clock", actionTitle: L19LiveCopy.refresh.text(lang), action: refresh)
+                .accessibilityIdentifier("play.live.pending")
+        case .confirmed:
+            L19Banner(text: L19LiveCopy.confirmed.text(lang), tone: CheinColor.success, icon: "checkmark.seal")
+                .accessibilityIdentifier("play.live.confirmed")
+        case .failed(_, let message):
+            L19Banner(text: message.isEmpty ? L19LiveCopy.rejected.text(lang) : message, tone: CheinColor.destructive, icon: "exclamationmark.triangle")
+        }
+    }
+
+    private func stationCard(_ station: L19PlayStation, submission: L19Submission?) -> some View {
+        Button {
+            model.openLiveStop(station.id)
+        } label: {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                Image(systemName: station.done ? "checkmark.circle.fill" : (station.locked ? "lock.fill" : "mappin.circle"))
+                    .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(station.done ? CheinColor.success : CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
+                    L19Text(text: station.name, style: .body, weight: .bold)
+                    if !station.address.isEmpty {
+                        L19Text(text: station.address, style: .footnote, color: CheinColor.textSecondary, lines: 2)
+                    }
+                    L19Text(text: status(station, submission: submission), style: .caption, weight: .semibold,
+                            color: station.done ? CheinColor.success : CheinColor.textSecondary)
+                }
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .opacity(station.locked ? 0.6 : 1)
+        }
+        .buttonStyle(L19Press())
+        .accessibilityIdentifier(station.done ? "play.live.station.done" : "play.live.station")
+    }
+
+    private func status(_ station: L19PlayStation, submission: L19Submission?) -> String {
+        if station.done { return L19LiveCopy.done.text(lang) }
+        if station.locked { return station.lockReason ?? L19LiveCopy.locked.text(lang) }
+        if let submission, submission.stationID == station.id {
+            switch submission {
+            case .checking: return L19LiveCopy.checking.text(lang)
+            case .pending: return L19LiveCopy.waiting.text(lang)
+            default: break
+            }
+        }
+        if station.arrived { return L19LiveCopy.arrived.text(lang) }
+        return L19LiveCopy.open.text(lang)
+    }
+}
+
+/// One live station: arrive (located or by its code), then the server's question. Every button sends one
+/// journaled command and waits for the receipt; the page never marks the station itself.
+struct L19LiveStopSheet: View {
+    let stationID: Int
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    @State private var answer = ""
+    @State private var code = ""
+    @State private var scanning = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                HStack {
+                    Spacer()
+                    CheinGlassClose { model.liveStop = nil }
+                }
+                if let station = model.liveStation(stationID) {
+                    L19Text(text: station.name, style: .title3, weight: .bold)
+                    if !station.address.isEmpty {
+                        L19Text(text: station.address, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    if !station.story.isEmpty {
+                        L19Text(text: station.story)
+                    }
+                    actions(station)
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+        .background(CheinColor.ground)
+        .sheet(isPresented: $scanning) { scanner }
+    }
+
+    private var busy: Bool { model.liveBusy != nil }
+    private var canSubmit: Bool { model.livePlay?.canSubmit == true }
+
+    @ViewBuilder
+    private func actions(_ station: L19PlayStation) -> some View {
+        if station.done {
+            L19Banner(text: L19LiveCopy.done.text(lang), tone: CheinColor.success, icon: "checkmark.seal")
+                .accessibilityIdentifier("play.live.stopDone")
+            if !station.passed.isEmpty {
+                L19Text(text: station.passed, color: CheinColor.textSecondary)
+            }
+        } else if station.locked {
+            L19Banner(text: station.lockReason ?? L19LiveCopy.locked.text(lang), tone: CheinColor.textSecondary, icon: "lock")
+        } else if !canSubmit {
+            L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
+        } else if station.task == .arrive || (station.needsArrival && !station.arrived) {
+            arrival(station)
+        } else if station.task == .scan {
+            scanStep(station)
+        } else if station.task == .answer {
+            answerStep(station)
+        } else {
+            L19Banner(text: L19LiveCopy.other.text(lang), tone: CheinColor.textSecondary, icon: "info.circle")
+        }
+        if busy {
+            HStack(spacing: CheinSpace.side) {
+                ProgressView()
+                L19Text(text: L19LiveCopy.sending.text(lang), style: .footnote, color: CheinColor.textSecondary)
+            }
+        }
+    }
+
+    private func arrival(_ station: L19PlayStation) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            CheinButton(L19LiveCopy.arrive.text(lang), enabled: !busy, haptic: .light, identifier: "play.live.arrive") {
+                Task { await model.liveArrive(station.id) }
+            }
+            codeEntry(station)
+        }
+    }
+
+    private func scanStep(_ station: L19PlayStation) -> some View {
+        codeEntry(station)
+    }
+
+    private func codeEntry(_ station: L19PlayStation) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            CheinButton(L19LiveCopy.scan.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.scan") {
+                scanning = true
+            }
+            CheinField(L19LiveCopy.typeCode.text(lang), text: $code)
+                .accessibilityIdentifier("play.live.codeField")
+            CheinButton(L19LiveCopy.sendCode.text(lang), kind: .secondary, enabled: !busy && !code.isEmpty, haptic: .light, identifier: "play.live.sendCode") {
+                let value = code
+                Task { await model.liveScan(station.id, code: value) }
+            }
+        }
+    }
+
+    private func answerStep(_ station: L19PlayStation) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            if !station.question.isEmpty {
+                L19Text(text: station.question, style: .body, weight: .semibold)
+            }
+            if station.options.isEmpty {
+                CheinField(L19LiveCopy.yourAnswer.text(lang), text: $answer)
+                    .accessibilityIdentifier("play.live.answerField")
+                CheinButton(L19LiveCopy.submit.text(lang), enabled: !busy && !answer.isEmpty, haptic: .light, identifier: "play.live.submit") {
+                    let value = answer
+                    Task { await model.liveAnswer(station.id, answer: value) }
+                }
+            } else {
+                ForEach(station.options, id: \.id) { option in
+                    CheinButton(option.text, kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.option") {
+                        Task { await model.liveAnswer(station.id, answer: option.id) }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var scanner: some View {
+        if let camera = model.liveScanner(onCode: { raw in
+            scanning = false
+            Task { await model.liveScan(stationID, code: raw) }
+        }) {
+            camera
+        } else {
+            VStack(spacing: CheinSpace.side) {
+                L19Text(text: L19LiveCopy.noCamera.text(lang), align: .center)
+                CheinButton(L19LiveCopy.close.text(lang), kind: .secondary) { scanning = false }
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+}

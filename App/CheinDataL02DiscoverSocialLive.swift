@@ -62,13 +62,14 @@ import L02Discover
         let comments: [L02LiveSquareComment] = rows.map { row in
             L02LiveSquareComment(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
                                  text: row.contents ?? "", likes: row.likeCount ?? 0, liked: row.isLiked == 1,
-                                 mine: me > 0 && row.memberID == me, removed: row.lifecycle != "PUBLISHED")
+                                 mine: me > 0 && row.memberID == me, removed: row.lifecycle != "PUBLISHED",
+                                 authorID: row.memberID > 0 ? row.memberID : nil)
         }
         return .loaded(L02LiveSquarePost(
             id: String(post.id), author: Self.name(post.nickname), when: post.createTime, text: post.contents ?? "",
             imageURLs: post.images, likes: post.likeCount ?? 0, liked: post.isLiked == 1,
             commentTotal: post.commentCount ?? rows.count, mine: me > 0 && post.memberID == me,
-            comments: comments, commentsFailed: commentsFailed))
+            comments: comments, commentsFailed: commentsFailed, authorID: post.memberID > 0 ? post.memberID : nil))
     }
 
     func squareLike(postID: String, on: Bool) async -> L02LiveWrite {

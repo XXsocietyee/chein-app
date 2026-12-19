@@ -102,7 +102,13 @@ class TemplateAuthoringContracts(unittest.TestCase):
         # GlobalSearchLinksAndTemplates rehomes public search reads
         # (MP utils/discover-search.js:1, pages/search2/index.js:225-227). That URLRequest
         # is not a template-authoring transport.
-        search_wire = {'TemplateAuthoringWireRequestBuilder.swift', 'TopicTemplateAdoption.swift', 'GlobalSearchLinksAndTemplates.swift'}
+        # TemplateScanAR.swift: TemplateScanMediaUploader builds the 显形 creator media upload
+        # (api/common/uploadOSS, api/media/asset/{id}); it is not a template-authoring transport
+        # and never posts draft/publish (asserted below).
+        search_wire = {'TemplateAuthoringWireRequestBuilder.swift', 'TopicTemplateAdoption.swift', 'GlobalSearchLinksAndTemplates.swift', 'TemplateScanAR.swift'}
+        scan_ar=(ROOT/'Core/TemplateScanAR.swift').read_text()
+        for forbidden in ['/api/template/','TemplateAuthoringHTTPTransport','URLSession']:
+            self.assertNotIn(forbidden, scan_ar)
         for folder in ['App','Core']:
             for path in (ROOT/folder).glob('*Template*.swift'):
                 self.assertNotIn('URLSession',path.read_text())

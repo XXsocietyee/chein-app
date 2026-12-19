@@ -20,10 +20,11 @@ extension AppSession {
 import SwiftUI
 
 /// DEBUG verification hook: `--debug-open-url <url>` hands one URL to the same `receiveNativeURL` intake as
-/// `onOpenURL`, once, after the session has restored. The app registers `chein` in CFBundleURLTypes (P1-1); this hook
-/// stays for simulator checks without Safari. Release builds compile it to nothing.
+/// `onOpenURL`, once, after the session has restored, then runs `then` like the root intake does. The app registers
+/// `chein` in CFBundleURLTypes (P1-1); this hook stays for simulator checks without Safari. Release builds compile it to nothing.
 struct DebugOpenURLLaunchArgument: ViewModifier {
     let session: AppSession
+    var then: @MainActor () -> Void = {}
     func body(content: Content) -> some View {
         #if DEBUG
         content.task {
@@ -34,6 +35,7 @@ struct DebugOpenURLLaunchArgument: ViewModifier {
             let delay = arguments.firstIndex(of: "--debug-open-url-delay").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 0.8
             try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
             session.receiveNativeURL(url)
+            then()
         }
         #else
         content

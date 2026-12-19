@@ -17,6 +17,9 @@ QUESTIFY_WITHDRAW_SUPPORT_WECHAT_ID = 18018571626
 // ICP 备案号 shown on 设置 › 关于 (Info.plist `QuestifyICPFiling`). Empty hides the row; only the owner's real filing
 // number goes here.
 QUESTIFY_ICP_FILING =
+// https origin that 复制链接 builds share links from (messages, passes, games), read as Info.plist `QuestifyShareBaseURL`.
+// Write it as https:/$()/host/path. Empty hides every copy-link action.
+QUESTIFY_SHARE_BASE_URL =
 // fix-1128b #22: extra https origins (comma separated) that uploadOSS results and play kit artwork are served from,
 // e.g. the OSS bucket or CDN host. The API origin is always included. Empty keeps only the API origin. Write each URL
 // as https:/$()/host so the xcconfig does not read it as a comment. Read as Info.plist `CYStampImageOrigins`.

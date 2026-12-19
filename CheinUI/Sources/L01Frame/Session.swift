@@ -220,6 +220,8 @@ final class L01Session: ObservableObject {
     func setState(_ id: String, _ value: String) { states[id] = value }
 
     var showsMiniPlayer: Bool {
+        // The bar is the prototype's fixed 外滩夜行 run; nothing live feeds it yet, so Release never shows it.
+        guard CheinData.showsSample("mini-player") else { return false }
         guard stack.isEmpty, !rootID.hasPrefix("onb-") else { return false }
         if rootID == "roam", roamTab == 1 { return false }
         if dockCollapsed { return true }
@@ -743,14 +745,18 @@ final class L01Session: ObservableObject {
     }
 
     func publishMenu() -> L01Menu {
-        L01Menu(
+        var items: [L01MenuItem] = [
+            L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { [weak self] in self?.open("publish-topic") },
+            L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") }
+        ]
+        // Game import has no backend yet; Release hides the entry.
+        if CheinData.showsSample("game-import") {
+            items.append(L01MenuItem(title: CheinCopy(zh: "导入游戏", en: "Import game")) { [weak self] in self?.open("game-import") })
+        }
+        return L01Menu(
             title: CheinCopy(zh: "发布模板", en: "Publish"),
             message: CheinCopy(zh: "选择你要发布的内容", en: "What would you like to publish?"),
-            items: [
-                L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { [weak self] in self?.open("publish-topic") },
-                L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") },
-                L01MenuItem(title: CheinCopy(zh: "导入游戏", en: "Import game")) { [weak self] in self?.open("game-import") }
-            ]
+            items: items
         )
     }
 

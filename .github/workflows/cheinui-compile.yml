@@ -4,8 +4,11 @@ name: CheinUI compile check
 # One job only: the app build compiles the CheinUI package too (macOS runners are scarce).
 on:
   pull_request:
-    branches: [swift/cheinui-only]
+    branches: [swift/cheinui-only, 'native/launch-*']
     paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py']
+  push:
+    branches: ['crit/**', 'native/launch-*']
+    paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', '.github/workflows/cheinui-compile.yml']
   workflow_dispatch:
 permissions:
   contents: read

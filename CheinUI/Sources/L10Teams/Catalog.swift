@@ -43,16 +43,23 @@ enum L10Entry: Equatable {
     case preview, routed(String), missingTeam, missingTopic, missingStory
     /// Hosted with a registered `L10TeamsData`: the native page reads the account's own teams.
     case live(String)
+    /// Hosted live 队伍详情 for a team id the native live list pushed (re-read with membership required).
+    case liveTeam(Int)
     /// Hosted live page pushed another lane's page: `CheinRoutedPage` asks the owning lane.
     case external
 
-    static func resolve(_ id: String, hosted: Bool, live: Bool = false, registered: (String) -> Bool) -> Self {
+    static func resolve(_ id: String, hosted: Bool, live: Bool = false, teamID: Int? = nil,
+                        registered: (String) -> Bool) -> Self {
         guard hosted else { return .preview }
         if live {
             switch id {
-            // A hosted team-detail has no verified team id; like the bridge it lands on the account's own list.
-            case "my-teams", "team-detail": return .live("my-teams")
+            case "team-detail":
+                // Without an id from the live list it lands on the account's own list, like the bridge.
+                if let teamID, teamID > 0 { return .liveTeam(teamID) }
+                return .live("my-teams")
+            case "my-teams": return .live("my-teams")
             case "team-join": return .live("team-join")
+            case "team-create": return .live("team-create")
             default:
                 if !id.contains("?"), !L10Teams.pages.contains(where: { $0.id == id }) { return .external }
             }
@@ -217,12 +224,22 @@ public struct L10TeamsRoot: View {
     @ViewBuilder
     private func page(_ id: String, state: String, params: [String: String]) -> some View {
         let liveData: L10TeamsData? = CheinData.resolve(L10TeamsData.self)
-        switch L10Entry.resolve(id, hosted: sessionPage != nil, live: liveData != nil, registered: { CheinSessionPage.path(for: $0) != nil }) {
+        switch L10Entry.resolve(id, hosted: sessionPage != nil, live: liveData != nil,
+                                teamID: params["teamId"].flatMap(Int.init),
+                                registered: { CheinSessionPage.path(for: $0) != nil }) {
         case .live(let destination):
             if destination == "team-join" {
                 TeamJoinView(state: "code-entry", live: liveData)
+            } else if destination == "team-create", let liveData {
+                TeamCreateLiveView(live: liveData)
             } else {
                 MyTeamsView(state: state.hasPrefix("nearby") ? "nearby-loading" : "loading", live: liveData)
+            }
+        case .liveTeam(let teamID):
+            if let liveData {
+                TeamDetailLiveView(teamID: teamID, live: liveData)
+            } else {
+                TeamDetailView(state: "missing-param")
             }
         case .external:
             // Prototype params are demo values; a live page never forwards them as record selections.

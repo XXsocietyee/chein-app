@@ -41,6 +41,7 @@ struct PostDetailView: View {
     /// The post read from live data (L06MessagesData); nil shows the prototype catalog post.
     @State private var livePost: DetailPost?
     @State private var liveID: Int?
+    @ObservedObject private var blocked = CheinBlocked.shared
     /// Live data answered for a guest: the read needs sign-in, or the post loaded but replies need sign-in.
     @State private var liveGuest = false
     @FocusState private var writing: Bool
@@ -355,6 +356,7 @@ struct PostDetailView: View {
     }
 
     private var orderedReplies: [ThreadReply] {
+        let replies = replies.filter { !blocked.contains(Self.memberID($0.authorID)) }
         if sortNewest {
             return replies.sorted { $0.age < $1.age }
         }
@@ -546,10 +548,10 @@ struct PostDetailView: View {
         stageMenu(item.name, items: [
             L06MenuItem("分享", "Share") { stageShare() },
             L06MenuItem("收藏", "Save") { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") },
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            session.copyLinkItem,
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
-            L06MenuItem("举报", "Report", destructive: true) { session.report() }
-        ])
+            L06MenuItem("举报", "Report", destructive: true) { session.report(target: item.id == postID ? postTarget : nil) }
+        ].compactMap { $0 })
     }
 
     private func replyMenu(_ reply: ThreadReply) {
@@ -563,7 +565,7 @@ struct PostDetailView: View {
         if reply.authorID == "me" {
             items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
         } else {
-            items.append(L06MenuItem("举报", "Report", destructive: true) { session.report() })
+            items.append(L06MenuItem("举报", "Report", destructive: true) { session.report(target: Self.commentTarget(reply)) })
         }
         stageMenu(reply.who, items: items)
     }
@@ -1109,6 +1111,47 @@ struct PostDetailView: View {
         return rows
     }
 
+    private var postTarget: CheinReportTarget? {
+        guard livePost != nil, let liveID, liveID > 0 else { return nil }
+        return .post(id: liveID)
+    }
+
+    private static func commentTarget(_ reply: ThreadReply) -> CheinReportTarget? {
+        guard reply.id.hasPrefix("live-c"), let id = Int(reply.id.dropFirst(6)), id > 0 else { return nil }
+        return .comment(id: id)
+    }
+
+    /// Live author ids are "u<memberID>".
+    private static func memberID(_ authorID: String) -> Int? {
+        guard authorID.hasPrefix("u"), let id = Int(authorID.dropFirst()), id > 0 else { return nil }
+        return id
+    }
+
+    private func blockAuthor() {
+        guard let safety = CheinSafety.data else {
+            session.toast("已屏蔽", "Blocked")
+            return
+        }
+        guard let item = livePost, let member = Self.memberID(item.authorID) else {
+            session.toast("这里暂时还不能屏蔽", "Blocking isn't available here yet", haptic: .warning)
+            return
+        }
+        stageAsk(CheinCopy(zh: "屏蔽 \(item.name.zh)？", en: "Block \(item.name.en)?"),
+                 message: CheinCopy(zh: "屏蔽后不再显示 TA 的帖文和评论，TA 也不能给你发消息。", en: "You won't see their posts or comments, and they can't message you."),
+                 confirm: CheinCopy(zh: "屏蔽", en: "Block")) {
+            Task { @MainActor in
+                let result = await safety.block(memberID: member, name: item.name.zh)
+                guard result == .done else {
+                    let text = CheinSafety.failureText(result)
+                    session.toast(text.zh, text.en, haptic: .warning)
+                    return
+                }
+                session.toast("已屏蔽，不再显示 TA 的内容", "Blocked. Their posts are hidden.", haptic: .warning)
+                withAnimation(CheinMotion.push) { phase = "gone" }
+            }
+        }
+    }
+
     /// Likes, reposts, follows and replies on a live post are not wired to a write yet; never fake them locally.
     private func liveInteractionBlocked() -> Bool {
         guard livePost != nil else { return false }
@@ -1215,10 +1258,10 @@ struct PostDetailView: View {
 
     private func navMore() {
         stageMenu(nil, items: [
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            session.copyLinkItem,
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
-            L06MenuItem("举报", "Report", destructive: true) { session.report() }
-        ])
+            L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
+        ].compactMap { $0 })
     }
 
     private func postMore() {
@@ -1239,11 +1282,11 @@ struct PostDetailView: View {
         }
         stageMenu(nil, items: [
             L06MenuItem("保存", "Save") { session.toast("已保存", "Saved") },
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            session.copyLinkItem,
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
-            L06MenuItem("屏蔽", "Block") { session.toast("已屏蔽", "Blocked") },
-            L06MenuItem("举报", "Report", destructive: true) { session.report() }
-        ])
+            L06MenuItem("屏蔽", "Block") { blockAuthor() },
+            L06MenuItem("举报", "Report", destructive: true) { session.report(target: postTarget) }
+        ].compactMap { $0 })
     }
 
     private func viewerMore() {
@@ -1252,7 +1295,7 @@ struct PostDetailView: View {
             L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) },
             L06MenuItem("举报", "Report") {
                 showViewer = false
-                session.report()
+                session.report(target: postTarget)
             }
         ])
     }
