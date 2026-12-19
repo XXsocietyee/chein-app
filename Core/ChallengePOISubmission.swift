@@ -160,7 +160,10 @@ public enum ChallengePOIRequestBuilder {
         }
         state = .submitting
         let request = ChallengePOIRequestBuilder.request(nodeId: coordinator.nodeId, payload: payload)
-        switch await writer.complete(request) {
+        let interval = JourneySignposts.begin(.submitAction)
+        let outcome = await writer.complete(request)
+        interval.end()
+        switch outcome {
         case .success(let data):
             guard data["needRedeem"].bool != nil else {
                 let notice = ChallengePOIRules.unconfirmedNotice

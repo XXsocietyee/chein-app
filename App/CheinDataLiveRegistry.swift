@@ -29,11 +29,13 @@ import CheinRoute
         L17TopicsLiveRegistration.register(session)
         L18PublishLiveRegistration.register(session)
         L20PlayLiveRegistration.register(session)
+        CheinSafetyLiveRegistration.register(session)
         L19FinishLiveRegistration.register(session)
     }
 
     static func clear() {
         current = nil
         CheinData.reset()
+        CheinBlocked.shared.replace([])
     }
 }

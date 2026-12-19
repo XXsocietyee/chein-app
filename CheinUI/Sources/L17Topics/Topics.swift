@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct L17Cart: Equatable {
     var topicID: String?
@@ -380,15 +381,43 @@ struct L17TopicDetail: View {
         case "tdt-map": session.go(CheinLink.to("roam-map"))
         case "tdt-report": session.present(.menu(reportMenu(page: false)))
         case "tdt-report-false", "tdt-report-illegal", "tdt-report-rights":
+            if liveMode { return reportTopic(Self.reportReasons[pick ?? ""] ?? "其他") }
             session.report(L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
-        case "tdt-review-spam", "tdt-review-false", "tdt-review-abuse":
+        case "tdt-review-spam", "tdt-review-false", "tdt-review-abuse", "tdt-review-other":
+            // Reviews on a live topic are still the sample list, so there is nothing real to report.
+            if liveMode { return session.report(L17Copy("这里暂时还不能举报", "Reporting isn't available here yet")) }
+            if pick == "tdt-review-other" { return session.go(CheinLink.to("report")) }
             session.report(L17Copy("已提交举报", "Report submitted"))
-        case "tdt-report-other", "tdt-review-other": session.go(CheinLink.to("report"))
+        case "tdt-report-other":
+            if liveMode { return reportTopic("其他") }
+            session.go(CheinLink.to("report"))
         case "tdp-wechat": session.report(L17Copy("已打开微信好友", "Opened WeChat"))
         case "tdp-moments": session.report(L17Copy("已打开朋友圈", "Opened Moments"))
         case "tdp-xhs": session.report(L17Copy("已打开小红书", "Opened Xiaohongshu"))
         case "tdp-link": session.report(L17Copy("已复制链接", "Link copied"))
         default: break
+        }
+    }
+
+    private static let reportReasons: [String: String] = [
+        "tdt-report-false": "内容不实或夸大",
+        "tdt-report-illegal": "涉及违法违规",
+        "tdt-report-rights": "侵犯他人权益"
+    ]
+
+    /// `api/topic/report` with the picked reason; the server answers "already reported" itself.
+    private func reportTopic(_ reason: String) {
+        guard let id = L17Live.serverID(topicID), let safety = CheinSafety.data else {
+            return session.report(L17Copy("这里暂时还不能举报", "Reporting isn't available here yet"))
+        }
+        Task { @MainActor in
+            let result = await safety.report(.topic(id: id), reason: reason, note: "")
+            if result == .done {
+                session.report(L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
+            } else {
+                let text = CheinSafety.failureText(result)
+                session.report(L17Copy(text.zh, text.en))
+            }
         }
     }
 

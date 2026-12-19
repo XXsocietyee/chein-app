@@ -21,7 +21,13 @@ public struct PlayKitSpatialRequest: Equatable {
     public let modelURL: URL?
     public let markerURL: URL?
     public let markerWidthMeters: Double?
+    /// No measured width (creator or operator): ARKit starts from `defaultMarkerWidthMeters` and estimates the real
+    /// scale itself (`automaticImageScaleEstimationEnabled`).
+    public let markerScaleEstimated: Bool
+    /// The creator's real-world size for the model's longest side (`scan.modelSizeCm`); nil fits it to the card.
+    public let modelSizeMeters: Double?
     public let reply: String
+    public static let defaultMarkerWidthMeters = 0.2
     public init(segment: PlayWireValue, approval: PlayKitSpatialApproval) throws {
         guard segment["scanned"].bool == true, segment["kind"].text == "OVERLAY" else { throw PlayKitSpatialError.unvalidatedScan }
         guard let mode = PlayKitSpatialMode(rawValue: segment["arMode"].text ?? "NONE") else { throw PlayKitSpatialError.unsupportedMode }
@@ -29,19 +35,31 @@ public struct PlayKitSpatialRequest: Equatable {
         let model = segment["modelUrl"].text ?? ""
         if model.isEmpty { modelURL = nil }
         else {
-            guard let url = PlayKitGLBPolicy.approvedURL(model, hosts: approval.modelHosts) else { throw PlayKitSpatialError.unsupportedModel }
+            guard let url = PlayKitGLBPolicy.approvedModelURL(model, hosts: approval.modelHosts) else { throw PlayKitSpatialError.unsupportedModel }
             modelURL = url
         }
         guard let image = PlayKitCameraAssets.approvedURL(segment["overlayUrl"].text, hosts: approval.artworkHosts) else { throw PlayKitSpatialError.assetUnavailable }
         self.mode = mode; imageURL = image; reply = segment["reply"].text ?? ""
+        modelSizeMeters = Self.centimeters(segment["modelSizeCm"], in: TemplateScanAR.modelSizeRangeCm)
         if mode == .marker {
             guard let marker = PlayKitCameraAssets.approvedURL(segment["markerUrl"].text, hosts: approval.artworkHosts) else { throw PlayKitSpatialError.assetUnavailable }
-            guard let width = approval.markerWidthsMeters[marker.absoluteString], width.isFinite, width > 0, width <= 10 else { throw PlayKitSpatialError.markerCalibrationRequired }
-            markerURL = marker; markerWidthMeters = width
-        } else { markerURL = nil; markerWidthMeters = nil }
+            markerURL = marker
+            if let approved = approval.markerWidthsMeters[marker.absoluteString] {
+                guard approved.isFinite, approved > 0, approved <= 10 else { throw PlayKitSpatialError.markerCalibrationRequired }
+                markerWidthMeters = approved; markerScaleEstimated = false
+            } else if let authored = Self.centimeters(segment["markerWidthCm"], in: TemplateScanAR.markerWidthRangeCm) {
+                markerWidthMeters = authored; markerScaleEstimated = false
+            } else {
+                markerWidthMeters = Self.defaultMarkerWidthMeters; markerScaleEstimated = true
+            }
+        } else { markerURL = nil; markerWidthMeters = nil; markerScaleEstimated = false }
     }
-    /// Source plane cards are 0.4 m wide. Marker cards use the accepted marker size.
-    public var modelLongestSideMeters: Double { mode == .plane ? 0.4 : 0.8 * (markerWidthMeters ?? 0) }
+    private static func centimeters(_ value: PlayWireValue, in range: ClosedRange<Double>) -> Double? {
+        guard let cm = value.double ?? value.text.flatMap({ Double($0) }), cm.isFinite, range.contains(cm) else { return nil }
+        return cm / 100
+    }
+    /// Source plane cards are 0.4 m wide. Marker cards use the accepted marker size. A creator size wins.
+    public var modelLongestSideMeters: Double { modelSizeMeters ?? (mode == .plane ? 0.4 : 0.8 * (markerWidthMeters ?? 0)) }
     public var cardWidthMeters: Double { mode == .plane ? 0.4 : (markerWidthMeters ?? 0) }
     public func cardHeightMeters(imageWidth: Double, imageHeight: Double) throws -> Double {
         guard imageWidth.isFinite, imageHeight.isFinite, imageWidth > 0, imageHeight > 0 else { throw PlayKitSpatialError.assetUnavailable }

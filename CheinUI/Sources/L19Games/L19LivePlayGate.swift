@@ -2,7 +2,7 @@ import CheinDesign
 import SwiftUI
 
 /// play-session states decided by the live play read (`L19Session.loadLivePlay`). Only shown while
-/// `livePlayGated`; an active play opens the embedded theme-world game as before (owner decision 22).
+/// `livePlayGated`; an active play opens the server-driven run (`L19LivePlay`, L11), never the local game.
 /// Copy reuses the prototype play-session masks; nothing here shows sample progress.
 struct L19LivePlayGate: View {
     @EnvironmentObject private var model: L19Session
@@ -60,4 +60,56 @@ struct L19LivePlayGate: View {
 enum L19LiveCopy {
     static let loading = CheinCopy(zh: "正在读取本场游戏", en: "Loading this game")
     static let failed = CheinCopy(zh: "游戏没有加载出来，网络开小差了", en: "The game didn't load. The network dropped")
+    static let needAnswer = CheinCopy(zh: "先写下你的答案", en: "Write your answer first")
+    static let needCode = CheinCopy(zh: "先输入现场编号", en: "Enter the on-site number first")
+    static let confirmedDone = CheinCopy(zh: "服务器已确认，这一站完成", en: "Confirmed by the server. This stop is done")
+    static let confirmedArrived = CheinCopy(zh: "服务器已确认你到了", en: "The server confirmed you're here")
+    static let rejected = CheinCopy(zh: "这次没有通过", en: "That didn't pass")
+    static let pending = CheinCopy(zh: "已提交，等服务器确认。不会算失败，也不会重复提交", en: "Sent. Waiting for the server. It isn't a failure and won't be sent twice")
+    static let unavailable = CheinCopy(zh: "这一站现在提交不了", en: "This stop can't be submitted right now")
+    static let checking = CheinCopy(zh: "正在核对上次提交的结果", en: "Checking the result of your last submission")
+    static let waiting = CheinCopy(zh: "上次提交还在等服务器确认", en: "Your last submission is waiting for the server")
+    static let confirmed = CheinCopy(zh: "上次提交已确认", en: "Your last submission is confirmed")
+    static let refresh = CheinCopy(zh: "刷新", en: "Refresh")
+    static let readOnly = CheinCopy(zh: "这个版本只能查看进度，到达和答题请在小程序完成", en: "This build shows progress only. Arrive and answer in the mini program")
+    static let lit = CheinCopy(zh: "已点亮", en: "Lit")
+    static let done = CheinCopy(zh: "已完成", en: "Done")
+    static let locked = CheinCopy(zh: "还没解锁", en: "Not unlocked yet")
+    static let open = CheinCopy(zh: "去这一站", en: "Go to this stop")
+    static let arrive = CheinCopy(zh: "我已到达", en: "I've arrived")
+    static let arrived = CheinCopy(zh: "已到达，可以答题了", en: "You're here. You can answer now")
+    static let scan = CheinCopy(zh: "扫现场的码", en: "Scan the code on site")
+    static let typeCode = CheinCopy(zh: "现场编号", en: "On-site number")
+    static let sendCode = CheinCopy(zh: "提交编号", en: "Send the number")
+    static let yourAnswer = CheinCopy(zh: "你的答案", en: "Your answer")
+    static let submit = CheinCopy(zh: "提交答案", en: "Submit the answer")
+    static let sending = CheinCopy(zh: "正在提交", en: "Sending")
+    static let other = CheinCopy(zh: "这一站的玩法要在现场按提示完成", en: "Finish this stop on site, following its prompt")
+    static let noCamera = CheinCopy(zh: "相机暂时用不了，可以手动输入现场编号", en: "The camera isn't available. You can type the on-site number")
+    static let close = CheinCopy(zh: "关闭", en: "Close")
+    static let judged = CheinCopy(zh: "到达和答案都由服务器判定", en: "The server judges every arrival and answer")
+    static let accuracyLow = CheinCopy(zh: "定位不准，到开阔处再试，或扫现场的码", en: "Location is imprecise. Try in the open, or scan the code")
+    static let locationOff = CheinCopy(zh: "没拿到定位。可以打开定位权限，或扫现场的码", en: "No location. Allow location, or scan the code on site")
+    static let scanRequired = CheinCopy(zh: "这一站要扫现场的码", en: "Scan the code at this stop")
+    static let notOpen = CheinCopy(zh: "这一站现在还不能提交", en: "This stop can't take that yet")
+
+    static func refusal(_ refusal: L19Refusal, fallback: CheinCopy) -> CheinCopy {
+        switch refusal {
+        case .server(let message):
+            return message.isEmpty ? fallback : CheinCopy(zh: message, en: message)
+        case .tooFar(let meters?):
+            return CheinCopy(zh: "离这一站还有约 \(meters) 米", en: "About \(meters) m from this stop")
+        case .tooFar(nil):
+            return CheinCopy(zh: "离这一站还有点远", en: "You're not at this stop yet")
+        case .accuracyLow: return accuracyLow
+        case .locationOff: return locationOff
+        case .scanRequired: return scanRequired
+        case .notOpen: return notOpen
+        }
+    }
+}
+
+/// The live station sheet's identity (`L19Session.liveStop`).
+struct L19LiveStopRef: Identifiable, Equatable {
+    let id: Int
 }

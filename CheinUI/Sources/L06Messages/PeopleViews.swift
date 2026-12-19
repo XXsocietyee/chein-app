@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // friend-profile (proto/pages/channel/friend-profile.js), blocked-users and social-privacy (zz-social.js).
 // im-new lives in People.swift (L06NewMessages), which is what Catalog routes.
@@ -65,6 +66,8 @@ struct FriendProfileView: View {
     private var signedOut: Bool { phase == "signed-out" }
     private var heroPast: Bool { scrollY > L06PeopleProfileMetrics.heroPast }
     private var name: CheinCopy { L06People.name(person) }
+    /// Server member id, when the page was opened from live content.
+    private var memberID: Int? { session.context["memberID"].flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil } }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -104,7 +107,7 @@ struct FriendProfileView: View {
         ready = true
         person = resolvePerson()
         var next = state
-        if next == "normal", book.isBlocked(person) { next = "blocked" }
+        if next == "normal", book.isBlocked(person) || CheinBlocked.shared.contains(memberID) { next = "blocked" }
         phase = next
         following = state == "following" || ((state == "normal" || state == "empty") && (book.following[person] ?? false))
         fans = (state == "empty" ? 0 : L06People.fans(person)) + (following ? 1 : 0)
@@ -777,7 +780,10 @@ struct FriendProfileView: View {
                 afterMenu { session.openShare() }
             },
             L06PeopleAction(title: CheinCopy(zh: "举报", en: "Report")) {
-                afterMenu { present(.report) }
+                afterMenu {
+                    session.reportTarget = memberID.map { CheinReportTarget.member(id: $0) }
+                    present(.report)
+                }
             }
         ]
         if isBlocked {
@@ -800,15 +806,36 @@ struct FriendProfileView: View {
             confirm: CheinCopy(zh: "拉黑", en: "Block"),
             danger: true
         ) {
-            withAnimation(CheinMotion.push) {
-                if following {
-                    following = false
-                    fans = max(0, fans - 1)
+            liveSafety(block: true) {
+                withAnimation(CheinMotion.push) {
+                    if following {
+                        following = false
+                        fans = max(0, fans - 1)
+                    }
+                    phase = "blocked"
                 }
-                phase = "blocked"
+                book.block(person)
+                session.toast("已拉黑", "Blocked", haptic: .warning)
             }
-            book.block(person)
-            session.toast("已拉黑", "Blocked", haptic: .warning)
+        }
+    }
+
+    /// Live sessions block through the server; sample profiles (no member id) can't be blocked for real.
+    private func liveSafety(block: Bool, then done: @escaping @MainActor () -> Void) {
+        guard let safety = CheinSafety.data else { return done() }
+        guard let memberID else {
+            session.toast("这里暂时还不能拉黑", "Blocking isn't available here yet", haptic: .warning)
+            return
+        }
+        let label = name.zh
+        Task { @MainActor in
+            let result = block ? await safety.block(memberID: memberID, name: label) : await safety.unblock(memberID: memberID)
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                session.toast(text.zh, text.en, haptic: .warning)
+                return
+            }
+            done()
         }
     }
 
@@ -819,9 +846,11 @@ struct FriendProfileView: View {
             title: CheinCopy(zh: "解除拉黑？", en: "Unblock?"),
             confirm: CheinCopy(zh: "解除", en: "Unblock")
         ) {
-            withAnimation(CheinMotion.push) { phase = "normal" }
-            book.unblock(person)
-            session.toast("已解除拉黑", "Unblocked")
+            liveSafety(block: false) {
+                withAnimation(CheinMotion.push) { phase = "normal" }
+                book.unblock(person)
+                session.toast("已解除拉黑", "Unblocked")
+            }
         }
     }
 }
@@ -847,15 +876,29 @@ struct BlockedUsersView: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
     let state: String
+    /// Live rows (nil = sample book: previews, CheinHost).
+    @State private var liveRows: [L06PeopleBlocked]?
+    @State private var liveFailed: String?
+    @State private var deviceOnly = false
 
     private var book: L06PeopleBook { .shared }
 
     var body: some View {
-        let people = book.blocked
+        let people = liveRows ?? book.blocked
         return L06Page(title: CheinCopy(zh: "黑名单", en: "Blocked"), settings: true) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if state == "empty" || people.isEmpty {
+                    if liveFailed == "signed-out" {
+                        L06PeopleEmpty(icon: "person.crop.circle", title: CheinCopy(zh: "登录后查看黑名单", en: "Sign in to see who you blocked"))
+                    } else if liveFailed != nil {
+                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "黑名单没能加载", en: "Couldn't load your blocked list"),
+                                       actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                            Task { await loadLive() }
+                        }
+                    } else if CheinSafety.data != nil && liveRows == nil {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                    } else if state == "empty" || people.isEmpty {
                         L06PeopleEmpty(
                             icon: "lock",
                             title: CheinCopy(zh: "黑名单是空的", en: "Blocked list is empty"),
@@ -871,6 +914,9 @@ struct BlockedUsersView: View {
                             }
                         }
                         L06PeopleFoot(copy: CheinCopy(zh: "被拉黑的人不能私信你、评论你的帖文，也看不到你的漫游动态。对方不会收到通知。", en: "Blocked people can't message you, comment on your posts, or see your roam activity. They won't be notified."))
+                        if deviceOnly {
+                            L06PeopleFoot(copy: CheinCopy(zh: "这里只列出在这台设备上拉黑的人。", en: "Only people you blocked on this device are listed."))
+                        }
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
@@ -878,6 +924,27 @@ struct BlockedUsersView: View {
         }
         .l06EdgeBack()
         .animation(CheinMotion.push, value: people.map(\.id))
+        .task { await loadLive() }
+    }
+
+    private func loadLive() async {
+        guard let safety = CheinSafety.data else { return }
+        liveFailed = nil
+        switch await safety.blockedMembers() {
+        case .loaded(let list):
+            deviceOnly = list.deviceOnly
+            liveRows = list.members.map(Self.row)
+        case .empty, .loading:
+            liveRows = []
+        case .failed(let message):
+            liveFailed = message == "signed-out" ? "signed-out" : "error"
+        }
+    }
+
+    private static func row(_ member: CheinBlockedMember) -> L06PeopleBlocked {
+        let name = member.name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: member.name, en: member.name)
+        return L06PeopleBlocked(id: "m\(member.id)", name: name, detail: CheinCopy(zh: "已拉黑", en: "Blocked"),
+                                letter: String(name.zh.prefix(1)), tint: CheinColor.accent)
     }
 
     private func row(_ person: L06PeopleBlocked, index: Int) -> some View {
@@ -912,6 +979,20 @@ struct BlockedUsersView: View {
 
     /// Prototype removes at once and toasts 已移出黑名单; here the same toast carries a 4 s 撤销.
     private func remove(_ person: L06PeopleBlocked, at index: Int) {
+        if let safety = CheinSafety.data {
+            guard person.id.hasPrefix("m"), let memberID = Int(person.id.dropFirst()) else { return }
+            Task { @MainActor in
+                let result = await safety.unblock(memberID: memberID)
+                guard result == .done else {
+                    let text = CheinSafety.failureText(result)
+                    session.toast(text.zh, text.en, haptic: .warning)
+                    return
+                }
+                withAnimation(CheinMotion.push) { liveRows?.removeAll { $0.id == person.id } }
+                session.toast("已移出黑名单", "Removed from blocked list")
+            }
+            return
+        }
         let store = book
         withAnimation(CheinMotion.push) { store.unblock(person.id) }
         session.offerUndo(CheinCopy(zh: "已移出黑名单", en: "Removed from blocked list")) {

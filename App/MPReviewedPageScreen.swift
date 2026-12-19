@@ -470,6 +470,7 @@ import SwiftUI
                                      sessionRevision: session.sessionRevision, metadataReader: session,
                                      makeCoverService: { session.makeActivityCoverService() }, coverSession: { session.publishingSession },
                                      startsInEditor: true, from: query["from"])
+                    .environment(\.templateScanMediaSource, session.makeTemplateScanMediaSource())
             }
         case "pages/club/settlement/index":
             if let clubID = clubQueryID(query) {

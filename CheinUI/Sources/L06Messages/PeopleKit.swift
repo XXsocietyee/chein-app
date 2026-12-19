@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import CheinRoute
 import CheinDesign
 import CheinAssets
 
@@ -651,6 +652,27 @@ struct L06PeopleReportSheet: View {
         }
         busy = true
         session.bump(.light)
+        if let safety = CheinSafety.data {
+            guard let target = session.reportTarget, let index = pick else {
+                busy = false
+                session.toast("这里暂时还不能举报", "Reporting isn't available here yet", haptic: .warning)
+                return
+            }
+            let reason = reasons[index].0.zh
+            let detail = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { @MainActor in
+                let result = await safety.report(target, reason: reason, note: detail)
+                busy = false
+                guard result == .done else {
+                    let text = CheinSafety.failureText(result)
+                    session.toast(text.zh, text.en, haptic: .warning)
+                    return
+                }
+                close()
+                session.toast("已提交举报，处理结果会通知你", "Report submitted. We'll notify you of the result.")
+            }
+            return
+        }
         l06PeopleAfter(700) {
             busy = false
             close()

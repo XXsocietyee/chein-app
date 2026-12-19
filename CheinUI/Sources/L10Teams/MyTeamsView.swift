@@ -583,14 +583,22 @@ struct MyTeamsView: View {
         case .withdraw:
             router.to(CheinLink.to("team-detail"), state: "visitor")
         case .enter:
-            router.to(CheinLink.to("team-detail"), state: group == "lead" ? "normal" : "member")
+            enter(row, state: group == "lead" ? "normal" : "member")
+        }
+    }
+
+    private func enter(_ row: MyTeam, state: String) {
+        if live != nil {
+            router.to(CheinLink.to("team-detail"), state: state, params: ["teamId": String(row.id)])
+        } else {
+            router.to(CheinLink.to("team-detail"), state: state)
         }
     }
 
     private func act(_ row: MyTeam, group: String) {
         switch row.kind {
         case .enter:
-            router.to(CheinLink.to("team-detail"), state: group == "lead" || (live == nil && row.id == 31) ? "normal" : "member")
+            enter(row, state: group == "lead" || (live == nil && row.id == 31) ? "normal" : "member")
         case .nearby:
             switchTab(1)
         case .withdraw:
