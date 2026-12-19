@@ -16,9 +16,17 @@ public enum TemplateScanAR {
     public static let maximumModelBytes = 50 * 1024 * 1024
     /// USDZ is the app's format; GLB is converted to USDZ on device for preview, `.reality` plays as is.
     public static let modelExtensions = ["usdz", "glb", "reality"]
-    /// What the backend stores today (`AppUploadService.OSS_EXTENSIONS`, `AdvancedGameConfigValidator` "只支持 .glb").
-    /// USDZ / .reality are prepared and tried in AR on device, and upload once the backend change in the AR report ships.
+    /// What the backend stores without the draft changes (`AppUploadService.OSS_EXTENSIONS`, "只支持 .glb").
+    /// USDZ / .reality are prepared and tried in AR on device, and upload once the server says it takes them.
     public static let serverModelExtensions: Set<String> = ["glb"]
+
+    /// USDZ ships with chengyin #412 (a prerequisite of `collectibles`, #425); `.reality` with #435 (`arRevealFields`).
+    public static func serverModelExtensions(flags: LaunchFeatureFlags) -> Set<String> {
+        var formats = serverModelExtensions
+        if flags.isOn(LaunchFeatureFlags.collectiblesKey) || flags.isOn(LaunchFeatureFlags.arRevealFieldsKey) { formats.insert("usdz") }
+        if flags.isOn(LaunchFeatureFlags.arRevealFieldsKey) { formats.insert("reality") }
+        return formats
+    }
     /// 认一张图: the printed photo's real width, so the model grows at the right size (ARKit needs it).
     public static let markerWidthRangeCm: ClosedRange<Double> = 3...300
     /// Real size of the model's longest side; absent = fit it to the card.
@@ -148,8 +156,8 @@ public struct TemplateScanMediaUploader: Sendable {
 
     public func uploadRequest(_ data: Data, kind: Kind, token: String?, boundary: String = "scan-media-" + UUID().uuidString) throws -> URLRequest {
         guard let auth = token, AuthRequestBuilder.isValidToken(auth) else { throw Failure.notSignedIn }
-        if case .image = kind, data.count > TemplateScanAR.maximumUploadBytes { throw Failure.oversize }
-        guard data.count <= TemplateScanAR.maximumModelBytes else { throw Failure.oversize }
+        // Every file, model or image, meets `spring.servlet.multipart.max-file-size` (10 MB) on the server.
+        guard data.count <= TemplateScanAR.maximumUploadBytes else { throw Failure.oversize }
         var fields: [(String, String)] = []
         let fileName: String, contentType: String
         switch kind {
@@ -187,13 +195,27 @@ public struct TemplateScanMediaUploader: Sendable {
         return request
     }
 
-    /// Server `MimeTypeUtils.ALLOWED_CONTENT_TYPES`; usdz / reality need the backend change in the AR report.
+    /// Server `MimeTypeUtils.ALLOWED_CONTENT_TYPES` (usdz: chengyin #412, reality: #435).
     static func contentType(_ ext: String) -> String {
         switch ext {
         case "glb": return "model/gltf-binary"
         case "usdz": return "model/vnd.usdz+zip"
+        case "reality": return "model/vnd.reality"
         default: return "application/octet-stream"
         }
+    }
+
+    /// The upload reply with its `assetId` kept even when approved (collectible create needs both asset ids).
+    public struct Receipt: Equatable, Sendable {
+        public var assetID: String
+        public var outcome: Outcome
+    }
+    public static func parseReceipt(_ data: Data, status: Int) throws -> Receipt {
+        let outcome = try parseUpload(data, status: status)
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.unknown }
+        let assetID = (object["assetId"] as? NSNumber).map { $0.stringValue } ?? (object["assetId"] as? String) ?? ""
+        guard isAssetID(assetID) else { throw Failure.unknown }
+        return Receipt(assetID: assetID, outcome: outcome)
     }
 
     static func isAssetID(_ value: String) -> Bool {
