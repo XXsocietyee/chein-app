@@ -75,7 +75,7 @@
     states: ['normal', 'detail', 'loading', 'empty', 'filter-empty', 'refreshing', 'error', 'signed-out'],
     nav: { title: '我的参与' },
     sheets: {
-      detail: () => ({ html: `<div class="xm-pd-sheet" data-close-own><div class="xm-pd-sh"><button type="button" data-close aria-label="返回">${I('back', 20)}</button><b>参与详情</b><button type="button" data-close aria-label="关闭">${I('xmark', 16)}</button></div>${detailBody(findRec(openId), 'completed')}</div>`, fit: true }),
+      detail: () => ({ tall: true, html: `<div class="xm-pd-sheet"><div class="xm-pd-sh"><button type="button" data-close aria-label="返回">${I('back', 20)}</button><b>参与详情</b><button type="button" data-close aria-label="关闭">${I('xmark', 16)}</button></div>${detailBody(findRec(openId), 'completed')}</div>` }),
     },
     render: ({ state }) => {
       const tabs = ui.seg(['全部', '未开始', '进行中', '已完成'], state === 'filter-empty' ? 1 : 0, 'cy');

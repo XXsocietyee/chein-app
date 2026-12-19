@@ -400,6 +400,9 @@
   const st = document.createElement('style'); st.id = 'ios26-sheet-head';
   st.textContent = `
 body .sheet .ios-sh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;margin:0 12px 14px}
+body .sheet .ios-sh>b{margin:0;text-align:center;font:600 17px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+body .sheet .ios-sh.ios-adopt{display:grid;grid-template-columns:44px 1fr 44px;padding:0;margin:0 12px 14px}
+body .sheet .ios-sh.ios-adopt>span:last-child{width:44px}
 body .sheet .ios-sh h4{margin:0;text-align:center;font:600 17px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body .sheet .ios-sh .ios-x,body .sheet .ios-sh .ios-ok{width:44px;height:44px;border-radius:22px;border:.5px solid rgba(255,255,255,.16);display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .25s var(--spring),opacity .2s}
 body .sheet .ios-sh .ios-x{background:rgba(120,120,128,.28);color:var(--ink);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}

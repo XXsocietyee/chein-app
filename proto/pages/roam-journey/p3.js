@@ -44,12 +44,12 @@
       badge: () => {
         const b = WALL[+RJ.arg] || WALL[0];
         if (b.quiet) return '';
-        return `<div class="between pad" style="margin-bottom:6px"><b style="font:700 20px var(--sysd)">${esc(b.name)}</b><button class="glass-btn" data-close aria-label="关闭">${I('xmark', 16)}</button></div>
-          <img class="bw-pin" src="${b.pin}" alt="">
+        // D tall sheet with the kit's large title and round × (12-19 pop-up audit; was its own title row + ×)
+        return { tall: true, title: b.name, html: `<img class="bw-pin" src="${b.pin}" alt="">
           ${b.rar ? `<span class="bw-rar" style="color:${b.col}">${esc(b.rar)}</span>` : ''}
           ${b.desc ? `<p class="bw-desc">${esc(b.desc)}</p>` : ''}
           <div class="bw-meta"><div class="bw-sm"><span>获得时间</span><b>${esc(b.meta || '—')}</b></div>${b.cond ? `<div class="bw-sm wide"><span>获得条件</span><p>${esc(b.cond)}</p></div>` : ''}</div>
-          <div class="pad" style="margin-top:16px"><button class="btn primary" data-push="p3-badge-3d" data-params='{"i":${+RJ.arg},"wall":1}'>查看 3D 徽章 ${I('chev', 14)}</button></div>`;
+          <div class="pad" style="margin-top:16px"><button class="btn primary" data-push="p3-badge-3d" data-params='{"i":${+RJ.arg},"wall":1}'>查看 3D 徽章 ${I('chev', 14)}</button></div>` };
       },
     },
     bind: (root) => { const r = RJ.q(root, '.§ring'); if (!r) return; const n = +r.dataset.lit; setTimeout(() => r.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i < n)), 200); },

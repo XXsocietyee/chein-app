@@ -38,7 +38,7 @@
         if (ctx.state === 'memory-empty') return `<h4>本局回忆</h4><div class="pad" style="text-align:center;padding:28px 16px"><b>这一局还没有回忆</b></div>`;
         return `<h4>本局回忆</h4><div class="pad"><div class="small muted" style="margin-bottom:12px">探索者 · 阿柚 · 小北</div>${[['12月10日', '老码头', '19:32', '第一条线索藏在缆桩下。', RJ.covers[0]], ['', '外滩源', '19:58', '拍到了钟楼亮灯。', ''], ['', '河畔咖啡', '20:40', '', RJ.covers[2]]].map(([d, n, t, x, pic]) => `${d ? `<div class="tiny faint" style="margin:6px 0">${d}</div>` : ''}<div class="row" style="align-items:flex-start;gap:12px;margin-bottom:14px"><span style="width:10px;height:10px;border-radius:5px;background:#FFD60A;margin-top:6px;flex:0 0 auto"></span><div style="flex:1"><div class="between"><b>${n}</b><span class="tiny faint">${t}</span></div>${x ? `<div class="small muted">${x}</div>` : ''}${pic ? `<img src="${pic}" alt="" style="width:100%;height:130px;object-fit:cover;border-radius:12px;margin-top:8px">` : ''}</div></div>`).join('')}</div>`;
       },
-      nodephoto: () => `<div class="pad"><img src="${RJ.covers[0]}" alt="节点照片" style="width:100%;border-radius:16px"><button class="btn secondary" style="margin-top:12px" data-close>关闭</button></div>`,
+      nodephoto: () => ({ cover: true, html: `<div class="pad" style="padding-top:110px"><img src="${RJ.covers[0]}" alt="节点照片" style="width:100%;border-radius:16px"></div>` }), // E cover: photo viewer (12-19 audit)
     },
     bind: (root, ctx) => { if (ctx.state === 'memory-loading' || ctx.state === 'memory-empty' || ctx.state === 'memory-fail') setTimeout(() => { if (RJ.alive(root)) P.openSheet('memory'); }, 80); },
   });

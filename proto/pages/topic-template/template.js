@@ -427,7 +427,7 @@
 
   const REPORT_REASONS = ['色情低俗', '违法违规', '侵犯版权或抄袭', '虚假宣传', '引人不适', '其他'];
   const sheetReport = () => { LIVE.tpl.reason = ''; return `<h4>选择举报原因</h4><div class="topic-template-pv">${REPORT_REASONS.map((r) => `<button class="opt2" data-ttact="rp-reason" data-k="${r}">${r}</button>`).join('')}<button class="btn primary dim" data-ttact="rp-submit" style="margin-top:6px">提交举报</button></div>`; };
-  const sheetViewer = () => { const v = LIVE.tpl.viewer || {}; return `<div class="topic-template-viewer"><img src="${v.img || ''}" alt="${esc(v.cap || '')}" data-close><p>${esc(v.cap || '')}</p><div class="pad" style="margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button></div></div>`; };
+  const sheetViewer = () => { const v = LIVE.tpl.viewer || {}; return { cover: true, html: `<div class="topic-template-viewer"><img src="${v.img || ''}" alt="${esc(v.cap || '')}" data-close><p>${esc(v.cap || '')}</p><div class="pad" style="margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button></div></div>` }; }; // E cover: photo viewer (12-19 audit)
 
   /* ================================================================== 玩法模板详情 */
   P.page({

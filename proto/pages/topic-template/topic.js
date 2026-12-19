@@ -622,7 +622,7 @@
       checkout: (ctx) => ({ html: checkoutSheet(topicOf(ctx.params)), full: true }),
       vote: () => voteSheet(),
       prep: () => prepSheet(),
-      photo: () => `<h4>评价图片</h4><div class="topic-template-tpd-sh"><img class="topic-template-tpd-big" data-tp-photo src="${S.photoSrc || C('topic-old-movie')}" alt="评价图片"><div style="height:12px"></div><button class="btn secondary" data-close>关闭</button></div>`,
+      photo: () => ({ cover: true, html: `<div class="topic-template-tpd-sh" style="padding-top:110px"><img class="topic-template-tpd-big" data-tp-photo src="${S.photoSrc || C('topic-old-movie')}" alt="评价图片"></div>` }), // E cover: photo viewer (12-19 audit)
       'login-hint': () => `<h4>登录后解锁</h4><div class="topic-template-tpd-sh"><p class="topic-template-tpd-snote" style="text-align:center;margin:0 0 16px">登录城瘾，购买后即可查看全部章节</p><button class="btn primary" data-push="login">登录</button></div>`,
     },
     render: ({ state, params }) => {

@@ -497,6 +497,9 @@
   function repaintSheet() {
     const w = document.querySelector('#sheet.on [data-pt-sheet]');
     if (w && SHEETS[w.dataset.ptSheet]) w.outerHTML = SHEETS[w.dataset.ptSheet]();
+    // 12-19: a tall sheet already carries the kit's header (proto.js adoptHeader); drop the repainted copy of the own one
+    const sh = document.getElementById('sheet');
+    if (sh && sh.classList.contains('tall') && sh.querySelector('.tall-hd')) sh.querySelectorAll('[data-pt-sheet] > .topic-template-pt-eh').forEach((h) => h.remove());
   }
   const SHEETS = { choice: choiceSheet };
 

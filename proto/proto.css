@@ -1180,3 +1180,6 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 #rv-banner[hidden]{display:none}
 body:not(.rv-mode) #rv-banner{display:none}
 .rv-mode .rv-entry{outline:2px dashed #FF9F0A!important;outline-offset:-3px}
+
+/* 12-19 pop-up audit: sheets never scroll sideways (8px overflow from the grabber made every medium sheet pannable) */
+.sheet,.sheet>.dock-scroll{overflow-x:hidden}

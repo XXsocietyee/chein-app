@@ -174,7 +174,13 @@
   B.promptSheet = (o) => `<h4>${esc(o.title)}</h4>${o.content ? `<p class="pad muted small" style="margin:-6px 0 6px;text-align:center">${esc(o.content)}</p>` : ''}<textarea class="clubs-b-ta" style="background:rgba(255,255,255,.08)" placeholder="${esc(o.placeholder || '')}" maxlength="${o.max || 200}" aria-label="${esc(o.placeholder || o.title)}"></textarea><div class="pad row" style="margin-top:14px"><button class="btn secondary" data-close>${esc(o.cancel || '取消')}</button><button class="btn ${o.danger ? 'danger' : 'primary'}"${B.cb(o.cb)}>${esc(o.confirm || '确定')}</button></div>`;
 
   /* danger-confirm (mini-program cy-danger-confirm): title + consequence rows + confirm (+ alt) */
-  B.dangerSheet = (o) => `<h4>${esc(o.title)}</h4>${o.content ? `<p class="pad muted small" style="margin:-6px 0 10px;text-align:center">${esc(o.content)}</p>` : ''}<div class="pad gap8">${(o.rows || []).map(([ic, t]) => `<div class="row small" style="align-items:flex-start;gap:10px;color:var(--ink2)"><span style="color:${ic === 'warn' ? '#FF6961' : 'var(--ink3)'};flex:0 0 auto">${I(ic, 16)}</span><span>${esc(t)}</span></div>`).join('')}</div><div class="pad gap8" style="margin-top:18px"><button class="btn danger"${o.cb ? B.cb(o.cb, o.arg) : ''}${o.on ? B.at(o.on) : ''}>${esc(o.confirm)}</button>${o.alt ? `<button class="btn secondary"${B.at(o.alt.on)}>${esc(o.alt.text)}</button><div class="tiny faint" style="text-align:center">${esc(o.alt.hint || '')}</div>` : ''}<button class="link" style="color:var(--ink2);height:40px" data-close>取消</button></div>`;
+  /* destructive / irreversible confirm. 12-19 pop-up audit: this was a medium sheet; per LANE-POPUPS-TALL §1 it is the
+     A centred alert now (the kit's openSheet opens res.alert with P.openDialog). Consequence rows become its message. */
+  B.dangerSheet = (o) => {
+    const parts = [o.content].concat((o.rows || []).map((r) => r[1])).filter(Boolean).map((t) => String(t).replace(/[。.]\s*$/, ''));
+    const then = o.on ? o.on : o.cb ? Object.assign({ cb: o.cb }, o.arg !== undefined ? { arg: o.arg } : {}) : { close: '' };
+    return { alert: { title: o.title, msg: parts.length ? parts.join('。') + '。' : '', ok: o.confirm, cancel: '取消', then, alt: o.alt ? { t: o.alt.text, on: o.alt.on } : null } };
+  };
 
   /* ---------------- sample data ---------------- */
   const AV = [A('memoji-1.webp'), A('memoji-2.webp'), A('memoji-3.webp'), 'assets/avatar.jpg', A('d_profile.webp')];

@@ -598,8 +598,38 @@
   P.presentAs = presentAs;
   /* D chrome: grabber, round × top-right (optional round secondary button top-left), large left title that collapses
      into a small centred inline title once the body scrolls. Sheets that draw their own header keep it. */
-  function tallChrome(res, ownClose) {
-    const r = res && typeof res === 'object' ? res : {};
+  /* 12-19 audit (owner: pop-ups must look the same everywhere): a tall sheet whose page drew its own header row
+     (P.ui.sheetHead's × / title / ✓, the publish flow's fabu header, …) gets the one D header instead. The page's
+     own controls keep their actions: its × (or 退出) becomes the round × top right, a ‹ back becomes the round
+     secondary button top left, and its ✓ / 完成 becomes the primary pill in the pinned dock unless the sheet
+     already has one. Returns null when there is no such header. */
+  const OWN_HEAD = '.ios-sh, .topic-template-fabu-sheethd, .topic-template-pt-eh, .xm-pd-sh, .gi-sh > .hd, .tto-hd';
+  function adoptHeader() {
+    const top0 = sheetEl.getBoundingClientRect().top;
+    const h = [...sheetEl.querySelectorAll(OWN_HEAD)].find((x) => !x.closest('.dock-legal') && x.getBoundingClientRect().top - top0 < 140);
+    if (!h) return null;
+    const kids = [...h.children];
+    const tEl = h.querySelector(':scope > h4, :scope > b');
+    const btn = (k) => k && k !== tEl && k.matches('button, [role="button"]') && !k.hidden ? k : null;
+    const left = btn(kids[0]); const right = kids.length > 1 ? btn(kids[kids.length - 1]) : null;
+    const isBack = (k) => k && /返回|back/i.test((k.getAttribute('aria-label') || '') + k.textContent);
+    const isX = (k) => k && /关闭|close/i.test(k.getAttribute('aria-label') || '');
+    const back = isBack(left) ? left : null;
+    const rx = right && right !== left && isX(right) ? right : null;
+    return { el: h, title: tEl ? tEl.textContent.trim() : '', lead: back, close: rx || (back ? null : left), ok: right && right !== left && !rx ? right : null };
+  }
+  /* the same for a C medium sheet: a page-drawn header row takes the kit's C header look (round × left, centred
+     title, round blue ✓ right — P.ui.sheetHead), controls and their actions unchanged */
+  function adoptMediumHeader() {
+    const own = adoptHeader(); if (!own || own.el.classList.contains('ios-sh')) return;
+    own.el.classList.add('ios-sh', 'ios-adopt');
+    const x = own.close || own.lead;
+    if (x) { x.classList.add('ios-x'); if (!x.querySelector('svg')) x.innerHTML = P.icon(own.close ? 'xmark' : 'back', 16); if (!x.getAttribute('aria-label')) x.setAttribute('aria-label', own.close ? '关闭' : '返回'); }
+    if (own.ok && !own.ok.classList.contains('btn')) { own.ok.classList.add('ios-ok'); if (!own.ok.querySelector('svg')) { own.ok.setAttribute('aria-label', own.ok.textContent.trim() || '完成'); own.ok.innerHTML = P.icon('check', 16); } }
+  }
+  function tallChrome(res, ownClose, own) {
+    const r = res && typeof res === 'object' ? Object.assign({}, res) : {};
+    if (own && !r.title) r.title = own.title;
     const grab = sheetEl.querySelector(':scope > .grab');
     let t = null;
     if (r.title) {
@@ -611,12 +641,28 @@
     }
     // a sheet that draws its own header with its own close control keeps it; every other tall sheet gets the round ×
     const ownX = [...sheetEl.querySelectorAll('[data-close-own], [data-close][aria-label]')].some((x) => !x.classList.contains('sh-x') && !x.closest('.dock-legal') && x.getBoundingClientRect().top - sheetEl.getBoundingClientRect().top < 90);
-    if (ownClose && ownX && !r.title) { if (grab) grab.classList.add('tall-grab'); return; }
+    if (!own && ownClose && ownX && !r.title) { if (grab) grab.classList.add('tall-grab'); return; }
     const hd = document.createElement('div'); hd.className = 'tall-hd';
     const lead = r.lead ? `<button class="tall-lead" aria-label="${esc(r.lead.label || '更多')}"${attrs(r.lead.on || {})}>${P.icon(r.lead.icon || 'ellipsis', 18)}</button>` : '<span></span>';
     hd.innerHTML = `${lead}<span class="tall-inline" aria-hidden="true">${esc(t ? t.textContent.trim() : '')}</span>`;
-    const x = sheetEl.querySelector(':scope > .sh-x') || Object.assign(document.createElement('button'), { className: 'sh-x', innerHTML: P.icon('xmark', 16) });
-    x.setAttribute('data-close', ''); x.setAttribute('aria-label', '关闭'); hd.appendChild(x);
+    let x = sheetEl.querySelector(':scope > .sh-x');
+    if (own) {
+      if (own.lead) { own.lead.className = 'tall-lead'; own.lead.innerHTML = P.icon('back', 18); own.lead.setAttribute('aria-label', '返回'); hd.firstElementChild.replaceWith(own.lead); }
+      if (own.close) { x = own.close; x.className = 'sh-x'; x.innerHTML = P.icon('xmark', 16); }
+      if (own.ok) {
+        const label = own.ok.textContent.trim() || '完成';
+        const acts = [...own.ok.attributes].some((a) => /^data-(?!ios-|close-own)/.test(a.name));
+        if (!acts) own.ok.setAttribute('data-close', '');
+        if (!sheetEl.querySelector('.btn.primary:not(.small), .dock-legal')) {
+          own.ok.className = 'btn primary'; own.ok.removeAttribute('hidden'); own.ok.textContent = label; own.ok.removeAttribute('aria-label');
+          const dk = document.createElement('div'); dk.className = 'dock-legal tall-dock'; dk.appendChild(own.ok); sheetEl.appendChild(dk);
+        } else own.ok.remove();
+      }
+      own.el.remove();
+    }
+    if (!x) x = Object.assign(document.createElement('button'), { className: 'sh-x', innerHTML: P.icon('xmark', 16) });
+    if (!own || !own.close) x.setAttribute('data-close', '');
+    x.setAttribute('aria-label', '关闭'); hd.appendChild(x);
     if (grab) { grab.classList.add('tall-grab'); hd.prepend(grab); }
     sheetEl.prepend(hd);
     if (t && !t.parentNode) hd.after(t);
@@ -647,6 +693,8 @@
     const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]) || SYS_SHEETS[name];
     if (!fn) { toast('未定义的弹层：' + name); return; }
     const res = fn(ctxFor(top));
+    // 12-19 audit: a "sheet" that is really a destructive / irreversible confirm opens as the A centred alert
+    if (res && res.alert) { openDialog(Object.assign({ danger: true, alert: true }, res.alert)); return; }
     const html = typeof res === 'string' ? res : res.html;
     // card stack is at most two levels (HIG + mini-program P-6): a third sheet replaces the top one
     if (sheetEl.classList.contains('on') && sheetStack.length >= 1) { sheetEl.className = 'sheet'; delete sheetEl.dataset.dirty; }
@@ -699,7 +747,8 @@
     if (kind === 'medium' && !(res && (res.fit || res.medium)) && (grown || sheetEl.scrollHeight > sheetEl.clientHeight + 8)) { sheetEl.classList.add('full', 'tall'); }
     // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the tall style
     if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full', 'tall'); }
-    if (sheetEl.classList.contains('tall')) { if (!isPick) tallChrome(res, ownClose); autoDock(); }
+    if (sheetEl.classList.contains('tall')) { if (!isPick) tallChrome(res, ownClose, adoptHeader()); autoDock(); }
+    else if (!isCover && !isPop) adoptMediumHeader();
     pinSheetDock(sheetEl);
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
@@ -782,7 +831,7 @@
     }
     const okOn = Object.assign({}, then || { toast: ok });
     const icon = cfg.icon || (cfg.danger ? 'warn' : '');
-    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn sec" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
+    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.alt ? `<button class="rv-btn sec"${attrs(cfg.alt.on || {})}>${esc(cfg.alt.t)}</button>` : ''}${cfg.cancel === false ? '' : `<button class="rv-btn sec" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
     if (!cfg.alert && (dialogEl.offsetHeight > phone.offsetHeight * 0.6 || dialogEl.scrollHeight > dialogEl.clientHeight + 2)) {
       stash = cfg; dialogEl.innerHTML = ''; openSheet('__alertTall'); return;
     }

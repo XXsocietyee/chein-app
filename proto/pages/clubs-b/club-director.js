@@ -34,7 +34,7 @@
 .screen[data-page="club-director"]{background:#0A0A0B;color:#F8F8F8}
 .screen[data-page="club-director"]>.amb{display:none}
 .cdirect{--ink:#F8F8F8;--ink2:#B7B7B7;--ink3:#919191;--ink4:#868686;--card:#1C1C1E;--raised:#2A2A2C;--stat:#3B3B3D;--btn:#4D4D4D;--ok:#12B886;--warn:#D58300;--bad:#E5484D}
-.cdirect-sheet,.dialog.cdirect-t2{--ink:#F8F8F8;--ink2:#B7B7B7;--ink3:#919191;--ink4:#868686;--card:#1C1C1E;--raised:#2A2A2C;--stat:#3B3B3D;--btn:#4D4D4D;--ok:#12B886;--warn:#D58300;--bad:#E5484D}
+.cdirect-sheet{--ink:#F8F8F8;--ink2:#B7B7B7;--ink3:#919191;--ink4:#868686;--card:#1C1C1E;--raised:#2A2A2C;--stat:#3B3B3D;--btn:#4D4D4D;--ok:#12B886;--warn:#D58300;--bad:#E5484D}
 /* H3-H6 · hero */
 .cdirect-hero{position:relative;margin-top:-46px;height:241px;background:linear-gradient(180deg,#181521 0%,#252033 55%,#0F0D15 100%)}
 .cdirect-headrow{display:flex;align-items:flex-start;justify-content:space-between;margin-top:-42px;padding:0 16px;position:relative}
@@ -123,26 +123,12 @@ div.cdirect-row{cursor:default}
 .cdirect-metrics b{display:block;font:700 24px/28px var(--sysd);font-variant-numeric:tabular-nums}
 .cdirect-metrics span{display:block;margin-top:5px;font:400 12px/17px var(--sys);color:var(--ink2)}
 .cdirect-page .cdirect-pill{margin-top:24px}
-/* T1 bottom sheets (00 rules: title left + ✕ right, glass rgba(28,28,30,.82) + blur 12, z 800) */
-.sheet:has(.cdirect-sheet),.sheet.full:has(.cdirect-sheet),.sheet.large:has(.cdirect-sheet){left:0;right:0;bottom:0;top:auto;max-height:calc(100% - 60px);padding:0;border:0;border-radius:24px 24px 0 0;background:rgba(28,28,30,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:none}
-.sheet:has(.cdirect-sheet.tall){top:60px}
-.sheet:has(.cdirect-sheet.layer){top:94px;background:#171719}
-.sheet:has(.cdirect-sheet)>.grab{position:sticky;top:0;margin:0;padding:10px 0 0;height:14px;box-sizing:content-box}
-.sheet:has(.cdirect-sheet)>.grab::before{left:0;right:0;top:0;height:24px;background:#171719;backdrop-filter:none;-webkit-backdrop-filter:none;-webkit-mask-image:none;mask-image:none}
-.sheet:has(.cdirect-sheet)>.grab::after{width:40px;height:4px;border-radius:2px;background:#4D4D4D}
-.cdirect-sheet{position:relative;padding:0 0 28px;color:var(--ink)}
-.cdirect-sh{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;padding:0 5px 0 16px}
-.cdirect-sh h4{margin:0!important;text-align:left;font:700 20px/28px var(--sysd)!important;color:var(--ink)}
-.cdirect-sh .lead{display:flex;align-items:center;gap:2px;margin-left:-8px}
-.cdirect-x{width:44px;height:44px;border:0;border-radius:22px;display:grid;place-items:center;background:none;color:#CECECE;cursor:pointer;flex:0 0 auto;padding:0}
-.sheet .cdirect-sh .cdirect-x[aria-label]{width:44px!important;height:44px!important;min-width:44px!important;border:0!important;border-radius:22px!important;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;color:#CECECE!important;animation:none}
-.sheet .cdirect-sh .cdirect-x[aria-label] svg{width:16px!important;height:16px!important}
-.sheet .cdirect-sheet.layer .cdirect-sh .cdirect-x[aria-label] svg{width:20px!important;height:20px!important}
-.cdirect-bk{width:28px;height:44px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+/* sheet content (12-19: the container is the kit's — C medium / D tall sheet, A alert; no own header, × or geometry) */
+.cdirect-sheet{position:relative;padding:0 0 12px;color:var(--ink)}
+.cdirect-sheet>.cdirect-lab:first-child{margin-top:4px}
 .cdirect-pad{padding:0 16px}
 .cdirect-gap{height:17px}
 .cdirect-lab{display:block;margin:18px 16px 10px;font:400 12px/16px var(--sys);color:var(--ink3)}
-.cdirect-sh+.cdirect-lab{margin-top:18px}
 .cdirect-chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
 .cdirect-chip{height:34px;padding:0 15px;border:0;border-radius:17px;background:var(--btn);color:var(--ink);font:400 14px/1 var(--sys);cursor:pointer}
 .cdirect-chip.is-on{background:#F8F8F8;color:#0A0A0A;font-weight:600}
@@ -203,8 +189,6 @@ div.cdirect-row{cursor:default}
 .cdirect-qr-m{margin:9px 0 0;font:400 13px/18px var(--sys);color:var(--ink2)}
 /* D7 / two-layer broadcast */
 .cdirect-input{box-sizing:border-box;display:block;width:calc(100% - 32px);margin:0 16px;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--raised);color:var(--ink2);font:400 14px/44px var(--sys);outline:none}
-.cdirect-sheet.layer{min-height:calc(874px - 94px - 34px);display:flex;flex-direction:column;padding-bottom:34px;box-sizing:border-box}
-.cdirect-sheet.layer .cdirect-spacer{flex:1;min-height:24px}
 .cdirect-sheet.layer .cdirect-chips{margin-top:2px}
 /* J8 rules */
 .cdirect-rule .cdirect-card{margin:0 16px;border-radius:16px}
@@ -217,26 +201,8 @@ div.cdirect-row{cursor:default}
 .cdirect-sk{padding:16px}
 .cdirect-sk i{display:block;height:64px;margin:0 0 10px;border-radius:14px;background:#1C1C1E}
 /* T2 centred confirm (00 rules: no top bar, no ✕, 311 wide, r18, #4D4D4D, z 900) */
-.dialog.cdirect-t2{width:311px!important;left:50%!important;right:auto!important;box-sizing:border-box;background:#4D4D4D!important;border:0!important;border-radius:18px!important;padding:24px 20px 24px!important;text-align:left;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.dialog.cdirect-t2.on{transform:translate(-50%,-50%) scale(1)}
-.dialog.cdirect-t2:not(.on){transform:translate(-50%,-50%) scale(1.08)}
-.dialog.cdirect-t2 b{font:700 17px/24px var(--sysd)!important;margin:0!important;color:var(--ink)}
-.dialog.cdirect-t2 p{margin:8px 0 0!important;color:var(--ink2);font-size:13px!important;line-height:17px!important}
-.dialog.cdirect-t2 .acts{display:grid!important;grid-template-columns:1fr 1fr;gap:11px!important;margin-top:24px}
-.cdirect-t2btn{height:44px;border:0;border-radius:22px;background:#252527;color:#fff;font:400 15px/1 var(--sys);cursor:pointer}
-.cdirect-t2btn.danger{background:var(--bad)}
 `;
     document.head.appendChild(st);
-  }
-
-  const dialogEl = document.getElementById('dialog');
-  if (dialogEl && !dialogEl.dataset.cdirectWatch) {
-    dialogEl.dataset.cdirectWatch = '1';
-    new MutationObserver(() => {
-      // only write when it changes: classList.remove() always queues a mutation in Chromium, so an unconditional
-      // remove re-triggered this observer forever and froze the page whenever any overlay closed
-      if (!dialogEl.classList.contains('on') && dialogEl.classList.contains('cdirect-t2')) dialogEl.classList.remove('cdirect-t2');
-    }).observe(dialogEl, { attributes: true, attributeFilter: ['class'] });
   }
 
   P.stateNames = P.stateNames || {};
@@ -299,17 +265,19 @@ div.cdirect-row{cursor:default}
   function pill(label, attr, dis, sm) {
     return `<button type="button" class="cdirect-pill${sm ? ' sm' : ''}${dis ? ' is-off' : ''}"${dis ? ' disabled aria-disabled="true"' : ''}${attr || ''}>${esc(label)}</button>`;
   }
-  /* T1 header: title left + ✕ right. o.back adds the ‹ (one step back) of the T3/T4 layer. */
+  /* 12-19 (owner: pop-ups must look the same everywhere): the container is the kit's. D tall sheets pass the title
+     to P.openSheet (large title, round × top right, parent scales back, pinned dock); C medium sheets start with
+     <h4> like every other medium sheet. The broadcast opened from 成员 stacks as the kit's second card. The content
+     stays inside .cdirect-sheet so replaceSheet() can repaint it in place. */
   function sheet(title, body, o) {
     const opt = o || {};
-    const kind = opt.tall ? ' tall' : (opt.layer ? ' layer' : '');
-    const lead = opt.layer
-      ? `<div class="lead"><button type="button" class="cdirect-bk" data-close aria-label="返回上一步">${G.back(18)}</button><h4>${esc(title)}</h4></div>`
-      : `<h4>${esc(title)}</h4>`;
-    const x = opt.noX ? '' : opt.layer
-      ? `<button type="button" class="cdirect-x"${B.cb('dirCloseAll')} aria-label="关闭">${G.x(20)}</button>`
-      : `<button type="button" class="cdirect-x" data-close aria-label="关闭">${G.x(16)}</button>`;
-    return `<div class="cdirect-sheet${kind}" data-close-own><div class="cdirect-sh">${lead}${x}</div>${body}</div>`;
+    const inner = `<div class="cdirect-sheet${opt.layer ? ' layer' : ''}">${body}</div>`;
+    if (opt.tall) return { tall: true, title, html: inner };
+    return { html: `<h4>${esc(title)}</h4>${inner}` };
+  }
+  /* primary action in the kit's pinned bottom dock: grey note above the white pill */
+  function dock(label, attr, dis, note, warn) {
+    return `<div class="dock-legal">${note ? `<p class="legal-pin${warn ? ' warn' : ''}">${esc(note)}</p>` : ''}<button type="button" class="btn primary"${dis ? ' disabled aria-disabled="true"' : ''}${attr || ''}>${esc(label)}</button></div>`;
   }
   function readFields() {
     const root = document.getElementById('sheet');
@@ -321,22 +289,24 @@ div.cdirect-row{cursor:default}
     readFields();
     const el = document.getElementById('sheet');
     if (!el || !el.classList.contains('on')) { P.openSheet(name, !!layer); return; }
-    const y = el.scrollTop;
+    const y = (el.querySelector('.dock-scroll') || el).scrollTop;
     const res = P.pages['club-director'].sheets[name]({});
     const html = typeof res === 'string' ? res : res.html;
     const cur = el.querySelector('.cdirect-sheet');
     if (!cur) { P.openSheet(name, !!layer); return; }
     const tmp = document.createElement('div');
     tmp.innerHTML = html;
-    cur.replaceWith(tmp.firstElementChild);
-    el.scrollTop = y;
+    const next = tmp.querySelector('.cdirect-sheet');
+    cur.replaceWith(next);
+    const sc = el.querySelector('.dock-scroll') || el;
+    // the dock of the repainted content replaces the pinned one
+    const d0 = el.querySelector(':scope > .dock-legal'); const d1 = next.querySelector('.dock-legal');
+    if (d1) { if (d0) d0.replaceWith(d1); else el.appendChild(d1); }
+    sc.scrollTop = y;
   }
+  /* destructive confirms: type A centred alert (P.openDialog), the OK button runs B.fn[cfg.cb] */
   function t2(cfg) {
-    const scrim = document.getElementById('scrim');
-    dialogEl.innerHTML = `<b>${esc(cfg.title)}</b><p>${esc(cfg.msg)}</p><div class="acts"><button type="button" class="cdirect-t2btn" data-close>${esc(cfg.cancel)}</button><button type="button" class="cdirect-t2btn danger"${B.cb(cfg.cb)}>${esc(cfg.ok)}</button></div>`;
-    scrim.classList.add('on');
-    dialogEl.classList.add('cdirect-t2', 'on');
-    P.haptic('warning');
+    P.openDialog({ title: cfg.title, msg: cfg.msg, ok: cfg.ok, cancel: cfg.cancel, danger: true, alert: true, then: { cb: cfg.cb } });
   }
   function later(fn) {
     P.closeOverlays();
@@ -376,7 +346,7 @@ div.cdirect-row{cursor:default}
   function membersSheet() {
     const list = MEMBERS.filter((m) => D.mem === 'all' || m.tag === D.mem);
     const rows = list.map((m) => `<div class="cdirect-mem"><span class="cdirect-av">${esc(m.initial)}</span><div class="in"><div class="tx"><b>${esc(m.name)}</b><span>${esc(m.when)}</span><span class="cdirect-phone">${esc(m.phone)}<button type="button" class="cdirect-copy"${B.cb('dirCopy', m.phone)} aria-label="复制手机号">${G.copy(15)}</button></span></div><div class="cdirect-st"><b class="${m.tone}">${esc(m.status)}</b>${m.time ? `<span>${esc(m.time)}</span>` : ''}</div></div></div>`).join('');
-    return sheet('成员', `<div class="cdirect-counts"><span>已售 3</span><span class="warn">待核销 1</span><span class="ok">已核销 1</span></div><div style="height:16px"></div>${chips(FILTERS, D.mem, 'dirMem', true)}<div style="height:14px"></div>${rows || `<p class="cdirect-note">这个筛选下还没有成员</p>`}<p class="cdirect-note" style="margin-top:22px">手机号按岗位权限下发;没有权限时这一格由服务端给替代说明。</p><div class="cdirect-band"></div><button type="button" class="cdirect-entry"${B.cb('dirBcLayer')}><div class="tx"><b>定向广播</b><span>选队伍发一条现场通知。进去后先选范围再发送。</span></div><span class="chev">${G.chev(16)}</span></button>`);
+    return sheet('成员', `<div class="cdirect-counts"><span>已售 3</span><span class="warn">待核销 1</span><span class="ok">已核销 1</span></div><div style="height:16px"></div>${chips(FILTERS, D.mem, 'dirMem', true)}<div style="height:14px"></div>${rows || `<p class="cdirect-note">这个筛选下还没有成员</p>`}<p class="cdirect-note" style="margin-top:22px">手机号按岗位权限下发;没有权限时这一格由服务端给替代说明。</p><div class="cdirect-band"></div><button type="button" class="cdirect-entry"${B.cb('dirBcLayer')}><div class="tx"><b>定向广播</b><span>选队伍发一条现场通知。进去后先选范围再发送。</span></div><span class="chev">${G.chev(16)}</span></button>`, { tall: true });
   }
 
   /* C2 商家 */
@@ -389,13 +359,13 @@ div.cdirect-row{cursor:default}
   /* C3 更多 */
   function moreSheet() {
     const tog = (key, title, sub) => `<div class="cdirect-row two tog"><div class="tx"><b>${esc(title)}</b><span>${esc(sub)}</span></div><button type="button" role="switch" aria-checked="${D.tog[key]}" class="cdirect-tog${D.tog[key] ? ' on' : ''}"${B.cb('dirTog', key)} aria-label="${esc(title)}"></button></div>`;
-    return { html: sheet('更多', `<div style="height:38px"></div><div class="cdirect-list">${[
+    return sheet('更多', `<div class="cdirect-list">${[
       row({ title: '编辑主题内容', sub: '名称、封面、剧情、日期、票价都在编辑主题页改。', chev: true, cb: 'dirEdit' }),
       row({ title: '剧情与玩法', sub: '看这条路线有几章几站、玩法配没配。', chev: true, cb: 'dirStory' }),
       row({ title: '核销台账', sub: '按团看报名与核销，能清退退款。', chev: true, cb: 'dirLedger' }),
       row({ title: '场次管理', sub: '加日期、改未来场次、取消本场。', chev: true, cb: 'dirSeries' }),
       row({ title: '退出与暂停规则', sub: '玩家退出、队长移交、暂停与退款的判据。', chev: true, cb: 'dirRules' }),
-    ].join('')}${lab('开放商家对接')}${tog('merchant', '开放商家承接', '关掉后本主题不再出现在商家的可承接列表里。')}${lab('在俱乐部页的展示')}${tog('pin', '置顶在俱乐部主页', '俱乐部页「活动」tab 里排在最前。')}${tog('members', '只对成员可见', '开启后非成员看不到这条主题。')}</div><div class="cdirect-band"></div><button type="button" class="cdirect-end"${B.cb('dirEndTheme')}><b>结束主题</b><span>停止售卖，未核销的票原价退回。不可撤回。</span></button><p class="cdirect-note" style="margin-top:14px">只是想让它不再露出的话，下架就够了 —— 下架在编辑主题页。</p>`, { tall: true }), full: true };
+    ].join('')}${lab('开放商家对接')}${tog('merchant', '开放商家承接', '关掉后本主题不再出现在商家的可承接列表里。')}${lab('在俱乐部页的展示')}${tog('pin', '置顶在俱乐部主页', '俱乐部页「活动」tab 里排在最前。')}${tog('members', '只对成员可见', '开启后非成员看不到这条主题。')}</div><div class="cdirect-band"></div><button type="button" class="cdirect-end"${B.cb('dirEndTheme')}><b>结束主题</b><span>停止售卖，未核销的票原价退回。不可撤回。</span></button><p class="cdirect-note" style="margin-top:14px">只是想让它不再露出的话，下架就够了 —— 下架在编辑主题页。</p>`, { tall: true });
   }
 
   /* J6 出示团码 */
@@ -427,15 +397,15 @@ div.cdirect-row{cursor:default}
     const count = prev.n + ' 人' + (prev.teams ? ' · ' + prev.teams + ' 队' : '');
     const head = layer ? '' : lab('范围');
     const tail = layer
-      ? `<div class="cdirect-spacer"></div><div class="cdirect-pad">${pill('发送', B.cb('dirBcSend'), !ready, true)}</div>`
-      : `<div class="cdirect-pad">${pill('确认发送', B.cb('dirBcSend'), !ready, true)}</div><p class="cdirect-foot2">接收范围待确认时不能发送;已送达按站内回执计。</p>`;
+      ? dock('发送', B.cb('dirBcSend'), !ready)
+      : dock('确认发送', B.cb('dirBcSend'), !ready, '接收范围待确认时不能发送;已送达按站内回执计。');
     return `${head}${layer ? '<div style="height:4px"></div>' : ''}${chips(scopes, D.scope, 'dirBcScope')}<div class="cdirect-pad" style="margin-top:12px">${list}</div>${lab('内容')}<input class="cdirect-input" data-cdirect-bc maxlength="80" aria-label="广播内容" value="${esc(D.bc)}"><div class="cdirect-pad" style="margin-top:12px">${card([row({ title: '发送前预览', value: count, cls: 'h50' })])}</div>${tail}`;
   }
   function broadcastSheet() {
-    return { html: sheet('定向广播', bcBody(false)), pop: false };
+    return sheet('定向广播', bcBody(false), { tall: true });
   }
   function broadcastLayer() {
-    return { html: sheet('定向广播', bcBody(true), { layer: true }), full: true };
+    return sheet('定向广播', bcBody(true), { tall: true, layer: true });
   }
 
   /* D4 章节控制 */
@@ -444,7 +414,7 @@ div.cdirect-row{cursor:default}
       row({ title: '第一章 · 苏州河的回声', sub: '3 站 · 12 人在场', value: '已开放', tone: 'ok' }),
       row({ title: '第二章 · 霓虹拾光', sub: '4 站 · 未开放', value: '解锁', tone: 'hi' }),
       row({ title: '第三章 · 苏河湾夜话', sub: '未招商,当前没有可解锁的内容', value: '无站点' }),
-    ])}${pill('确认解锁章节', B.cb('dirUnlock'), false, true)}</div><p class="cdirect-foot2 warn">解锁后玩家立即可进入该章节的站点,不可撤回。</p>`);
+    ])}</div>${dock('确认解锁章节', B.cb('dirUnlock'), false, '解锁后玩家立即可进入该章节的站点,不可撤回。', true)}`);
   }
 
   /* D5 队伍进度 */
@@ -470,7 +440,7 @@ div.cdirect-row{cursor:default}
       row({ title: '阿KEN', sub: '二队 · 已确认', value: '向导', tone: 'hi', sel: D.who === 'ken', cb: 'dirWho', arg: 'ken' }),
     ])}</div>${lab('分配固定角色')}${chips(ROLE_CHIPS, D.role, 'dirRole')}${lab('角色接管')}<div class="cdirect-pad">${card([
       row({ title: '把「三队 · 向导」接管给我', sub: '来源角色待确认时不可接管', value: '接管', tone: 'hi', cb: 'dirTake' }),
-    ])}${pill('确认分配', B.cb('dirRoleOk'), false, true)}</div>`);
+    ])}</div>${dock('确认分配', B.cb('dirRoleOk'))}`);
   }
 
   /* D8 现场事件 */
@@ -480,7 +450,7 @@ div.cdirect-row{cursor:default}
       row({ title: '商家暂停', sub: '幸会咖啡 · 临时排队,预计 15 分钟', value: '处理', tone: 'warn' }),
       row({ title: '商家兜底', sub: '老码头补给站 · 物料缺失,改为兜底完成', value: '处理', tone: 'warn' }),
       row({ title: '任务驳回', sub: '三队第 2 站照片不符,已驳回待重交', value: '处理', tone: 'bad' }),
-    ])}</div>${lab('处理方式')}${chips(modes, D.mode, 'dirMode')}<div class="cdirect-pad">${pill('确认处理', B.cb('dirIncidentOk'), false, true)}</div><p class="cdirect-foot2">暂停只影响本站,不改变已发放的权益与已完成的提交。</p>`);
+    ])}</div>${lab('处理方式')}${chips(modes, D.mode, 'dirMode')}${dock('确认处理', B.cb('dirIncidentOk'), false, '暂停只影响本站,不改变已发放的权益与已完成的提交。')}`);
   }
 
   /* J8 退出与暂停规则 */
@@ -515,7 +485,7 @@ div.cdirect-row{cursor:default}
   ];
   function rulesSheet() {
     const body = RULES.map(([h, rows]) => `<div class="cdirect-rule">${lab(h)}<div class="cdirect-card">${rows.map(([t, d, tone]) => row({ title: t, sub: d, cls: tone || '' })).join('')}</div></div>`).join('');
-    return { html: sheet('退出与暂停规则', `<p class="cdirect-intro">这一页写的都是系统真正在执行的判据，不是倡议。括号里是代码里的原话。</p>${body}<p class="cdirect-note" style="margin-top:22px">以上每一条都能在代码里指到具体判据；改文案前先改判据，否则这一页会变成许愿。</p>`, { tall: true, noX: true }), full: true };
+    return sheet('退出与暂停规则', `<p class="cdirect-intro">这一页写的都是系统真正在执行的判据，不是倡议。括号里是代码里的原话。</p>${body}<p class="cdirect-note" style="margin-top:22px">以上每一条都能在代码里指到具体判据；改文案前先改判据，否则这一页会变成许愿。</p>`, { tall: true });
   }
 
   /* H3 / H4 / H5 / H6 */

@@ -57,7 +57,7 @@
       });
     },
   });
-  P.sheets['clubs-a-enroll-search'] = () => `<h4>搜索报名人</h4><div class="searchf" style="margin-bottom:12px">${I('search', 15)}<input placeholder="昵称或手机号后四位" aria-label="搜索报名人" autofocus></div><div class="group">${['阿柚', 'Kiki', '夜猫子'].map((n, i) => `<div class="cell" ${at({ push: 'club-checkin', params: { registrationId: String(i + 1) } })}><div class="tx"><b>${n}</b><span>外滩夜行档案 · 单人票</span></div>${chev()}</div>`).join('')}</div><div style="height:12px"></div>`;
+  P.sheets['clubs-a-enroll-search'] = () => `<h4>搜索报名人</h4><div class="searchf" style="margin-bottom:12px">${I('search', 15)}<input placeholder="昵称或手机号后四位" aria-label="搜索报名人"></div><div class="group">${['阿柚', 'Kiki', '夜猫子'].map((n, i) => `<div class="cell" ${at({ push: 'club-checkin', params: { registrationId: String(i + 1) } })}><div class="tx"><b>${n}</b><span>外滩夜行档案 · 单人票</span></div>${chev()}</div>`).join('')}</div><div style="height:12px"></div>`;
 
   /* =============================== 入会申请 =============================== */
   const REQS = [
