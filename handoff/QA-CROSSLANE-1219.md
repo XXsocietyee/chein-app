@@ -113,6 +113,22 @@ Verify on the simulator:
 - Sample merchants, event copy, sessions, brands, teams, reviews and cast were already hidden when live on this branch. If TEST shows them, the build is from a branch without sample-audit's L17 live gating.
 - How to verify: open a live topic that has no chapters. You should see no sample description, chapter cards or shops, and no "3 章".
 
+## L10 team poster: sample code and promo (`f99b64289`, QA-037 family)
+
+- `L10PosterSheet` (opened from 队伍详情 / 创建队伍) hardcoded:
+  - the code `TEAM-7K3Q-9M`, with a QR and a seal;
+  - the offer 新人首单立减 10 元;
+  - a fake share list that copied the sample code;
+  - a 保存到相册 that only waited and showed a toast.
+- Outside a Debug build with samples (`CheinData.samplesAllowed`):
+  - The code, QR, offer and seal are hidden.
+  - 分享到… opens the system share sheet.
+- 保存到相册 now renders the poster into Photos with `CheinPhotoSave` in every build.
+- Hosted live team pages are `TeamDetailLiveView` / `TeamCreateLiveView`, which have no poster. This is the same routing as `native/launch-1217`, so the gate is a backstop.
+- How to verify:
+  - In a Release or live build, open any path that reaches 分享海报. You should see no TEAM- code or 立减 offer.
+  - 分享到… should open the iOS share sheet.
+
 ## Checks
 
 - Contract checks were run with `python3 -m unittest`, since pytest isn't installed:
@@ -134,3 +150,4 @@ Verify on the simulator:
 - The first run on `5581712d0` failed with one error: item 4's retry edit had also hit the report list page. `78fde54c3` puts that line back.
 - The compile check is green on `78fde54c3`, which has all the code in this branch: https://github.com/XXsocietyee/chein-app/actions/runs/50472508655. Only this report changed after it.
 - QA-044: the compile check is green on `b086cdb62`: https://github.com/XXsocietyee/chein-app/actions/runs/50482045743. The first run on `33a9b5a71` failed because the buy-sheet chips helper was in the wrong struct.
+- L10 team poster: the compile check is green on `f99b64289`: https://github.com/XXsocietyee/chein-app/actions/runs/50486733163.
