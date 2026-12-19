@@ -368,10 +368,10 @@
       CH.people.xia = { name: '林夏', avatar: AV(INV.from.av), level: 'Lv.4 城市漫游者', city: '上海', bio: '外滩夜行俱乐部 · 三队队长', following: 41, fans: 133, posts: [] };
       if (!CH.convs.xia) {
         CH.convs.xia = { id: 'xia', kind: 'im', peer: 'xia', name: '林夏', unread: 1, time: '19:02', msgs: [
-          { id: 'xia1', from: 'xia', type: 'text', time: '昨天 22:10', text: '周六那场你有票吗？' },
-          { id: 'xia2', from: 'me', type: 'text', text: '有！第二章那场', read: true },
+          { id: 'xia1', from: 'xia', type: 'text', time: L('昨天 22:10', 'Yesterday 22:10'), text: L('周六那场你有票吗？', 'Got a ticket for Saturday?') },
+          { id: 'xia2', from: 'me', type: 'text', text: L('有！第二章那场', 'Yes! The chapter 2 one'), read: true },
           { id: 'xia3', from: 'xia', type: 'invite', time: '19:02' },
-        ], replies: ['那就这么定了！', '周六 19:15 外白渡桥北见'] };
+        ], replies: [L('那就这么定了！', 'Deal!'), L('周六 19:15 外白渡桥北见', 'See you 19:15 Saturday, Garden Bridge north')] };
       }
       const m0 = CH.msgHtml;
       CH.msgHtml = (c, m, o) => {
@@ -451,7 +451,8 @@
         const nv = (typeof n0 === 'function' ? n0(Object.assign({}, ctx, { state: base(ctx.state) })) : n0) || {};
         const st = base(ctx.state);
         const canInvite = ['normal', 'member', 'refreshing', 'applicants-error', 'stale'].includes(st);
-        if (!canInvite) return nv;
+        // outside recruiting, the toolbar share shares the team (it no longer opens an invite flow)
+        if (!canInvite) return Object.assign({}, nv, { right: (nv.right || []).map((r) => (r && r.on && r.on.sheet === 'teamInvite' ? Object.assign({}, r, { on: { sheet: 'share' } }) : r)) });
         const more = { icon: 'ellipsis', label: L('更多', 'More'), on: { asheet: { items: [{ t: L('分享队伍', 'Share team'), sheet: 'share' }, { t: L('队伍二维码与加入码', 'Team QR and code'), sheet: 'qr' }, { t: L(`已发出的邀请 · ${pendingN()} 待回复`, `Sent invites · ${pendingN()} pending`), sheet: 'teamInviteSent' }] } } };
         return Object.assign({}, nv, { right: [{ icon: 'plus', label: L('邀请队友', 'Invite teammates'), on: { sheet: 'teamInvite' } }, more] });
       };
@@ -465,7 +466,36 @@
       };
     }
     /* the standalone pages are gone as destinations */
-    ['team-invites', 'team-join'].forEach((id) => { delete P.pages[id]; if (Array.isArray(P.order)) { const k = P.order.indexOf(id); if (k >= 0) P.order.splice(k, 1); } });
+    ['team-invites', 'team-join'].forEach((id) => { delete P.pages[id]; if (P.review) delete P.review[id]; if (Array.isArray(P.order)) { const k = P.order.indexOf(id); if (k >= 0) P.order.splice(k, 1); } });
+    /* registry notes (appended; the lanes that own these pages keep their own notes) */
+    const NOTE = {
+      home: '12-19f 邀请：推送横幅落在当前页上，点开是邀请弹层（invite-banner）',
+      notifications: '12-19f 邀请：组队邀请一行打开弹层，列表留在后面（invite）',
+      'im-chat': '12-19f 邀请：林夏发来的邀请卡（Discord 邀请卡式），点开是弹层（invite / invite-open）',
+      'roam-map': '12-19f 邀请：地图上的头像图钉，点开弹层停在中等高度，图钉仍可见（team-invite / team-invite-open）',
+      'my-teams': '12-19f 邀请：「收到的邀请」在我的最上方；加入码改为工具栏弹层；原 team-join / team-invites 的链接都到这里',
+      'team-detail': '12-19f 邀请：工具栏 + 发出邀请、⋯ 里分享 / 二维码与加入码 / 已发出的邀请；内容里的邀请按钮、空位邀请、邀请码卡都去掉',
+    };
+    Object.keys(NOTE).forEach((id) => { if (!P.review || !P.pages[id]) return; const r = P.review[id] = P.review[id] || {}; r.note = (r.note ? r.note + '。' : '') + NOTE[id]; });
+    /* whats-new rows for owner-1219f — a shared collector; the section renders here unless whats-new already has the state */
+    P.wn1219f = P.wn1219f || [];
+    P.wn1219f.push(
+      [L('I · 收到的组队邀请 = 弹层，落在它来的地方', 'I · Received invitation = a sheet over where it arrives'), L('不再有邀请页面。推送横幅、通知、聊天里的邀请卡、漫游地图上的头像图钉、我的队伍「收到的邀请」都在原页面上打开同一个弹层（中等高度 → 可拉高，× 在左上，⋯ 在右上）。邀请人大头像 + 留言气泡；队伍是一张带齿孔的邮票（左上角印着场次）；场次 / 章节 / 队员 n/4 / 俱乐部（可点）；婉拒 + 白色加入，按钮钉在底部。加入后「夜」字朱印盖在邮票上，我的头像落进空位。', 'No invitation page. A push banner, the notifications row, an invite card in chat, an avatar pin on the roam map and 我的队伍 › Invitations all open the same sheet over that page (medium → large, Close leading, ⋯ trailing). Inviter avatar + message bubble; the team as a perforated stamp (session printed on it); session / chapter / members n/4 / club (tappable); Decline + white Join pinned at the bottom. Joining stamps the cinnabar 夜 seal on the stamp and drops my avatar into the empty seat.'),
+        [['home', 'invite-banner'], ['notifications', 'invite'], ['im-chat', 'invite'], ['roam-map', 'team-invite'], ['my-teams', 'invites'], ['my-teams', 'invite-joined'], ['my-teams', 'invite-expired'], ['my-teams', 'invite-full'], ['my-teams', 'invite-ticket'], ['my-teams', 'join-code']]],
+      [L('I · 发出邀请从队伍工具栏开始', 'I · Sending starts from the team toolbar'), L('队伍详情右上 + 打开邀请弹层；⋯ 里是分享队伍、二维码与加入码、已发出的邀请。页面内容里的「邀请队友」「二维码」、空位上的「邀请」和邀请码卡都去掉了。弹层自带导航：选人（搜索、空位条、推荐、俱乐部成员、已发出 + 撤回）→ 点头像看对方主页（场数、公里、一起玩过、最近盖的印、俱乐部）→ 场次、章节、留言 50 字、对方看到的预览 → 发送（按钮原地变成「已发出」再关闭）。', 'Team detail: + opens the invite sheet; ⋯ has share, QR and code, sent invites. 邀请队友 / 二维码 pills, the “invite” empty seats and the invite-code card are gone from content. The sheet has its own stack: people (search, seat strip, suggested, club members, sent + withdraw) → invitee profile (plays, km, together, recent seals, clubs) → session, chapter, 50-char note, live preview → send (the pill confirms in place, then closes).'),
+        [['team-detail', 'normal'], ['team-detail', 'invite-send'], ['team-detail', 'invite-profile'], ['team-detail', 'invite-send-2'], ['team-detail', 'invite-sent']]],
+    );
+    const wn = P.pages['whats-new'];
+    if (wn && wn.states && !wn.states.includes('owner-1219f')) {
+      wn.states.splice(1, 0, 'owner-1219f');
+      P.stateNames['owner-1219f'] = P.stateNames['owner-1219f'] || '12-19 第四轮 · 全面重做';
+      const r0 = wn.render;
+      wn.render = (ctx) => {
+        if (ctx.state !== 'owner-1219f') return r0(ctx);
+        const at = (o) => (P.ui && P.ui.attrs ? P.ui.attrs(o) : '');
+        return `<div class="wn-sec"><b translate="no">${esc(L('12-19 第四轮 · 每一页重做 + 真实导航', '12-19 round 4 · every page restyled + real navigation'))}</b><small translate="no">handoff/PROTO-INTEGRATED-1218-REPORT.md § owner-1219f</small></div>${P.wn1219f.map(([h, d, links]) => `<div class="wn-row"><div class="wn-h"><b translate="no">${esc(h)}</b></div><p class="wn-fb" translate="no">${esc(d)}</p>${links ? `<div class="wn-sts">${links.map(([id, s]) => `<button class="wn-st"${at({ push: id, pstate: s })} translate="no">#/${esc(id)}?state=${esc(s)}</button>`).join('')}</div>` : ''}</div>`).join('')}<div style="height:60px"></div>`;
+      };
+    }
   }
   // old deep links land on the context that now presents the sheet
   const REDIRECT = {
@@ -488,6 +518,7 @@
 @font-face{font-family:"IVA Serif";src:url(assets/design-direction/dd-serif.woff2) format("woff2");font-weight:900;font-display:block}
 .ivA,.ivA-ban,.ivA-pin,.ivA-chat,.ivA-mt{--pa:#15110D;--pa2:#1B1611;--cd:#231D17;--cd2:#2C251E;--ik:#F2EBDF;--ik2:#B3A797;--ik3:#7E7366;--acc:#FF6F61;--seal:#B8281F;--onseal:#FFF3EA;--ln:rgba(242,235,223,.12);--jade:#5FC2A4;--stampbg:#EFE6D6;--serif:"IVA Serif","DD Serif","Songti SC","Noto Serif SC",serif}
 .sheet:has(> .ivA),.sheet:has(.ivA-rec),.sheet:has([data-ivs-root]){background:#1B1611!important}
+.sheet:has(.ivA){overflow-x:hidden}
 .sheet:has(.ivA-rec) .grab::before,.sheet:has([data-ivs-root]) .grab::before,.sheet:has(> .dock-scroll > .ivA) .grab::before,.sheet:has(> .ivA) .grab::before{background:linear-gradient(#1B1611 40%,rgba(27,22,17,0))!important}
 .sheet:has([data-ivs-root]) .dock-legal,.sheet:has(.ivA-rec) .dock-legal{background:linear-gradient(180deg,rgba(27,22,17,0),#1B1611 38%)!important}
 .ivA{color:var(--ik);text-align:left;padding-bottom:28px}
