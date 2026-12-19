@@ -2683,7 +2683,7 @@ struct ClubDetailPage: View {
             posterStyle = 0
             sheet = .poster
         })
-        items.append(L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report")) {
+        items.append(L08DtMenuItem(title: CheinCopy(zh: "举报俱乐部", en: "Report Club"), destructive: true) {
             if let live {
                 askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
             } else {
