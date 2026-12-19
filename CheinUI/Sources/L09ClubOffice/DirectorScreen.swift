@@ -53,6 +53,10 @@ struct DirectorScreen: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     L09DirHead(state: state)
+                    if CheinFeature.v4Review1219 {
+                        // v4 (owner 12-19): 商家 (D + 邀请商家), 队伍与答题, 更多 (允许队员广播).
+                        L09DirV4Rounds(offline: offline)
+                    }
                     if state == "ended" {
                         L09DirRecap(onCopy: copyRecap)
                     } else {

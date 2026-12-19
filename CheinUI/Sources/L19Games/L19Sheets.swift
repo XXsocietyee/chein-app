@@ -30,6 +30,7 @@ struct L19SheetHost: View {
     }
 
     private var title: String {
+        if let v4 = sheet.v4Title(model, lang: lang) { return v4 }
         switch sheet {
         case .share, .playShare: return L19Copy.share.text(lang)
         case .tools: return model.theme.name.text(lang)
@@ -50,6 +51,7 @@ struct L19SheetHost: View {
         case .card: return L19Copy.card.text(lang)
         case .item: return model.itemPrompt?.name.text(lang) ?? L19Copy.items.text(lang)
         case .freeMenu: return L19Copy.tools.text(lang)
+        case .v4Board, .v4TeamPos, .v4Broadcast, .v4BroadcastOff, .v4Station: return ""
         }
     }
 
@@ -58,7 +60,8 @@ struct L19SheetHost: View {
         switch sheet {
         case .share: share
         case .playShare: playShare
-        case .tools: tools
+        case .tools:
+            if model.v4Menu { L19V4Tools() } else { tools }
         case .bag: bag
         case .stop: stop
         case .qr: qr
@@ -76,6 +79,11 @@ struct L19SheetHost: View {
         case .card: card
         case .item: item
         case .freeMenu: freeMenu
+        case .v4Board: L19V4Board()
+        case .v4TeamPos: L19V4TeamPositions()
+        case .v4Broadcast: L19V4Broadcast()
+        case .v4BroadcastOff: L19V4BroadcastOffSheet()
+        case .v4Station: L19V4Station()
         }
     }
 

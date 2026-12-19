@@ -52,7 +52,10 @@ public enum L09ClubOffice {
             title: "活动导演台",
             states: DirectorScreen.states
         )
-    ]
+    ] + (CheinFeature.v4Review1219 ? [
+        // v4 (owner 12-19): 队伍与答题 for the director / leader (proto/pages/clubs-b/club-live-board.js).
+        CheinPageSpec(id: "club-live-board", title: "队伍与答题", states: LiveBoardScreen.states)
+    ] : [])
 
     public static func screen(id: String, state: String = "normal") -> some View {
         OfficeEntry(id: id, state: state, params: [:])
@@ -110,6 +113,8 @@ public enum L09ClubOffice {
             GovernanceScreen(state: state)
         case "club-director":
             DirectorScreen(state: state)
+        case "club-live-board" where CheinFeature.v4Review1219:
+            LiveBoardScreen(state: state)
         default:
             CheinRoutedPage(id: id, state: state, params: params)
         }
@@ -130,10 +135,15 @@ private struct OfficeEntry: View {
         sessionPage != nil && CheinData.resolve(L09ClubOfficeData.self) != nil && L09ClubOffice.livePageIDs.contains(id)
     }
 
+    /// v4 review (Debug only): the director console and its live board open as the review sample in the signed-in app.
+    private var v4Review: Bool {
+        CheinFeature.v4Review1219 && ["club-director", "club-live-board"].contains(id)
+    }
+
     var body: some View {
-        if isLive {
+        if isLive || (sessionPage != nil && v4Review) {
             OfficeHost {
-                L09ClubOffice.page(id: id, state: "normal", params: params)
+                L09ClubOffice.page(id: id, state: v4Review ? state : "normal", params: params)
             }
             .environment(\.officeParams, params)
         } else if let sessionPage {
