@@ -56,7 +56,7 @@
 .a1-alert button{display:block;width:100%;height:44px;border:0;border-top:.5px solid rgba(242,235,223,.16);background:none;color:#4DA3FF;font:400 17px var(--sys);cursor:pointer}
 .a1-alert button.b1{font-weight:600}
 .a1-sheetov{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
-.a1-sheetcard{width:100%;margin:8px;border-radius:34px;background:#231D17;padding:10px 20px 20px;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+.a1-sheetcard{flex:1;min-width:0;margin:8px;border-radius:34px;background:#231D17;padding:10px 20px 20px;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
 .a1-sheetcard .gr{width:36px;height:5px;border-radius:3px;background:rgba(242,235,223,.3);margin:0 auto 14px}
 .a1-sheetcard h3{margin:4px 0 14px;font:700 22px var(--sysd);color:var(--ink)}
 .a1-sheetcard .a1-list{margin:0 0 14px;background:rgba(242,235,223,.05)}
@@ -142,7 +142,7 @@
         { icon: 'pin', tint: '#1F6E5A', title: '位置只用于城市和漫游', dense: true, chev: false },
         { icon: 'lock', tint: '#5A4E42', title: '只在用到时收集', dense: true, chev: false },
         { icon: 'gear', tint: '#33415C', title: '随时在设置里撤回', dense: true, chev: false, on: { push: 'privacy' } }])}
-        <p class="legal">继续即表示同意 <button class="link" data-push="legal">《用户服务协议》</button> 和 <button class="link" data-push="legal">《隐私保护指引》</button></p>
+        <p class="legal">继续即表示同意 <button class="link" data-push="legal">《用户服务协议》</button> ${P.lang() === 'en' ? 'and' : '和'} <button class="link" data-push="legal">《隐私保护指引》</button></p>
         <button class="btn primary a1-cta" data-state="normal">同意并继续</button><button class="btn secondary" data-state="normal" style="height:50px">不同意</button></div></div>` : '';
       return `${hero}<div class="home-feedwrap">${feed}</div>${locate}${privacy}`;
     };

@@ -210,7 +210,7 @@ ${ALL} .chips button.sel{background:var(--a1-pri);color:var(--a1-on-pri);box-sha
     '允许“城瘾”使用你的位置？': 'Allow “Chein” to use your location?', '用来确定首页城市和附近的主题。': 'Used to set your home city and nearby themes.',
     '使用 App 时允许': 'Allow While Using App', '允许一次': 'Allow Once', '不允许': 'Don’t Allow', '已使用默认城市：上海': 'Using the default city: Shanghai', '已定位到上海市': 'Located: Shanghai',
     '通知，3 条未读': 'Notifications, 3 unread', '首页没有加载出来': 'Home didn’t load', '隐私保护': 'Privacy',
-    '位置只用于城市和漫游': 'Location is only for your city and roaming', '只在用到时收集': 'Collected only when used', '随时在设置里撤回': 'Revoke any time in Settings',
+    '位置只用于城市和漫游': 'Location: city and roaming only', '只在用到时收集': 'Collected only when used', '随时在设置里撤回': 'Revoke any time in Settings',
     '同意并继续': 'Agree and continue', '不同意': 'Disagree',
     '个近期活动': 'upcoming events', '暂无活动': 'No events', '同城': 'Same city', '俱乐部没有加载出来': 'Clubs didn’t load', '同城范围未确认': 'City range not confirmed',
     '点按重试': 'Tap to retry', '还没有加入俱乐部': 'No clubs joined yet', '看看推荐': 'See recommended', '在「推荐」里挑一个': 'Pick one in Recommended',

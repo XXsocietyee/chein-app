@@ -7,6 +7,87 @@ HTML prototype only; only `proto/` and `handoff/` changed.
 **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
 
+## 12-19 · owner-1219f-R1 · full restyle lane R1 (home-search, onboarding, core roots, widgets)
+
+Brief: `handoff/PROTO-FULL-PASS-1219.md` lane R1, scheduled task `cloud-1219 proto-full R1`. Inputs read before editing:
+NATIVE-RULES §0 / §1 / §2 (+ owner override: player dark, merchant light), DESIGN-STANDARD-1219 §1–§7, OWNER-DECISIONS-1219,
+DESIGN-DIRECTION-1219 (direction **A 朱印** tokens, type, motion). `docs/sitemap-1219` exists on origin; parents and back are
+lane N's `P.parents` (landed before this pass), so R1 did not touch `proto.js`.
+
+**Review:** `#/whats-new-1218?state=owner-1219f` (new cooperative state — any lane adds rows with `P.wn1219f.add(lane, rows)`
+from its own folder; `proto/pages/core/zz-wn-1219f.js`). Before / after shots: `handoff/owner-1219f-r1/<page>--<state>.jpg`
+(four 402×874 panels: before zh · after zh · before en · after en). Every state after the pass:
+`handoff/owner-1219f-r1/all-states-{zh,en}-{1..6}.jpg` (164 page × state, zh and en).
+
+### What was built
+- **A 朱印 skin for R1 pages** — `proto/pages/core/a1-skin-1219f.js`. Scoped to the R1 ids (`P.a1.ids`); merchant pages and
+  merchant-role states are light (`P.a1.light`, or a page renders `P.a1.lightMark`). Tokens from DESIGN-DIRECTION §3 A (paper
+  #15110D / card #231D17 / ink #F2EBDF / ink2 #B3A797 / cinnabar #FF6F61 / seal #B8281F; light: #F5F0E6 / #FFFDF8 / #1F1A15 /
+  #B3202C). Re-maps the framework tokens, so every native part on these pages (lists, segmented control, chips, buttons,
+  skeletons, empty states, banners) takes the A palette. The underline tabs become the iOS segmented control on R1 pages.
+  Kit (patterns only): `seal` (朱砂方印), `stamp` (perforated postage-stamp cover), `head` (section header), `list` / `row`
+  (inset-grouped, 56 / 72 pt rows, one-line subtitle, dot + word), `stats` (2–4 column big numbers), `cta` (one primary),
+  `cuv` (ContentUnavailableView), `skel`. English for every new string is in the same file.
+- **Tab roots rebuilt** — `proto/pages/core/zzz-a1-roots-1219f.js` (home, clubs, 发布 / template, me, login). `roam`,
+  `channel` and `post-feed` roots are overwritten by the R4 and R3 lanes and were left to them.
+- **home-search pages** — `proto/pages/home-search/zzz-a1-1219f.js` (rebuilds home-feed, topic-list, activity-list,
+  merchant-intro, search, city-picker; restyles notifications, my-likes, notify-settings, scan-entry, search-results,
+  search-map, square in place). `zz-discover.js`: push prompt is one line, duplicate ⚙ removed from 通知 toolbar.
+- **Onboarding** — `proto/pages/onboarding/onboarding.js`: A canvas, cinnabar seal, serif moment titles, step pills removed,
+  explanations cut to labels (zh + en).
+- **Widgets** — copy only (`天色 · 自动`); the widget faces are system surfaces and keep their sky palettes.
+
+### Before / after (every page in R1)
+Class = NATIVE-RULES §0 (S system · H hybrid · C creative). Source = DESIGN-STANDARD §7 component (pattern only) and the
+NATIVE-RULES §2 iOS equivalent.
+
+| Page | Class | Before | After | Source |
+|---|---|---|---|---|
+| home | H | Mini-program text menu (推荐主题 EDITOR'S PICKS …), avatar in content, black | Toolbar: city menu, search, bell + badge. Focal: 冬季·老城 stamp book — big 5/12, 12 seals (earned red, rotated; open dashed), next stop row. One white 开始探索; 票夹 row. Then the 发现 sections. Signed out: all seals open, 登录 primary, 先逛逛 row. Locate = system location alert; privacy = bottom sheet (3 label rows + legal) | affectui Stat Card / boardui Playful widgets (focal number); direction A seal; iOS `.alert`, `.sheet` + `.presentationDetents`, toolbar `Menu` |
+| home-feed | H | Full-height snap sections with English kickers, long paragraphs, pac-man card, confetti | 推荐主题 rail of perforated stamp covers (dot + word tag, one meta line); 附近 as 72 pt list; 季节限定 card (圣诞颂歌, seal 颂, serif title) + city chips; 发起 list (主题 / 俱乐部 / 商家); 发现 segmented feed, image-over-text cards, infinite load + inline retry row; splash = full-bleed ad with 跳过; promo = centred card + × below | kobra Item; affectui Card; transitions.dev Card resize (zoom source on cards); iOS segmented, `List(.insetGrouped)` |
+| clubs | S | Underline tabs, image cards with chips, in-content 创建俱乐部 button, banners | System segmented; cover cards with a club seal, name, members, upcoming, dot + word; **创建 / 成为主理人 in the toolbar “+”**; 我加入的 / 附近 as inset lists; refreshing = “更新中…” under the title (Telegram); merchant role light, city error as a retry row | kobra Item, Badge (dot + word); iOS toolbar, segmented, `.refreshable` |
+| template (发布) | H / S (merchant) | Glass folder tabs, auto carousel with blurred ambient, chips that filtered hidden rows, publish as a big button | Segmented 主题 / 玩法; featured perforated stamps; chips filter the A lists (empty → ContentUnavailable); 72 pt rows with price; **发布 in toolbar “+”** (主题 / 玩法模板 / 导入游戏 / 导入 AR 模型, owner decision 16). Merchant states light; locked / error notes as one row | kobra Filter Chips, Item; iOS segmented, toolbar `Menu` |
+| me | H | Avatar row, two numbers, purple ring, video bounty | Centred avatar with seal, name, level · city; four big numbers (关注 / 粉丝 / 连续 / 印章); seal strip → stamp book; 票夹 primary; segmented 我的 / 成就 / 帖文 / 关于 with inset lists; **video bounty removed** (owner decision 8) | affectui Stat Card; bencho Avatar group (seal on avatar); iOS segmented, Form rows |
+| login | S | Bordered fields, 登录 white, Apple secondary | Grouped form (手机号 / 验证码 + 获取验证码), error in the section footer; **Apple first (white)**, phone 登录 secondary; legal under the buttons | kobra Form / Input; iOS `Form`, `SignInWithAppleButton(.white)` |
+| topic-list | S | 240 pt image cards, EDITOR'S PICKS kicker | Subtitle “上海 · 6 个主题”; filter chips; rows with perforated stamp thumbnails, one line, dot + tag, place, price trailing; refreshing / offline / empty / error as A states | kobra Item; affectui Card |
+| activity-list | S | Search, chip tabs, 我发布的 / 邀约 links in content, status chips | Search field; segmented 进行中 / 即将上线 / 已结束 / 我的; **我发布的 / 邀约 in the toolbar ⋯**; cover cards with dot + word status, one meta line and one progress bar (全城点亮 37%); no-cover events show the event seal | affectui Progress Tracker (one bar), kobra Badge; iOS segmented, `.searchable` |
+| merchant-intro | S (merchant → **light**) | Dark full-bleed shopfront art, 4-step in-app wizard with step pills | Light paper; photo hero, 成为商家 + one line; four benefit tiles (label only, detail in an alert); 入驻流程 3-step timeline; FAQ rows → alerts; **在小程序中申请** (WeChat code sheet) + 认领已有门店. Status states show the shop row + review timeline; has-clubs adds 俱乐部移交 rows. **Form states step1–4 / submitting / failed / success removed** (owner decision 3: application in the mini-program) | affectui Workflow Run Timeline; kobra Item; iOS `.sheet`, `.alert` |
+| search | S | Bordered chips, category grid, big 在地图上找 button | Search field + filter; 最近 (clock tokens, 清除 → confirm), 热门 tokens, 类别 inset list with coloured icon squares, 在地图上找 row | iOS `.searchable` + suggestions / scopes; kobra Filter Chips |
+| search-results | S | — | A palette, segmented-style chips, shorter empty copy (rebuilt layout kept) | kobra Item |
+| search-map | H | — | Cinnabar map pins, warm caption bar (MapKit-style layout kept) | kobra Marker |
+| city-picker | S | ✕ inside content next to the search field | **Close at the leading edge** of the nav bar; inset current-location card, hot-city capsules, A index tint | iOS `.cancellationAction`, `List` sections + index |
+| notifications | S | In-content 全部标为已读 button + unread line, blue push card, ⚙ + ⋯ in toolbar | Telegram rows on A palette; 全部标为已读 / 通知设置 only in the toolbar ⋯; push prompt one line (打开推送 · 集合、开场和退款提醒); segmented filter; invitation row opens the invitation sheet over the list (lane I) | iOS `List(.plain)`, toolbar `Menu` |
+| my-likes, notify-settings, scan-entry, square | S | — | A palette, segmented control, copy shortened (扫一扫 “对准城瘾码”, “30 米内”; notify-settings footer removed) | iOS Form / segmented |
+| onb-hero / location / stamp / account | H / C | Cool blue-black, step pill row, paragraphs | Warm A canvas, serif moment titles, cinnabar seal, **no step pills**, one-line subtitles, account card copy cut to one line | direction A signature moment (seal drop) |
+| widgets-gallery | H (system surface) | — | Copy only; widget faces keep their sky palettes | WidgetKit families |
+| popup-rules | spec page | — | A palette only (spec content unchanged) | — |
+
+### Copy removed (labels, not explanations)
+Home: privacy paragraphs → three label rows. Feed: 成为商家 / 发布 / 圣诞 paragraphs, “往左滑选城”, EDITOR'S PICKS / NEARBY
+kickers. Clubs: “创建你自己的俱乐部” row. Merchant: four benefit paragraphs, four step descriptions, FAQ answers inline.
+Notifications: push card sentence, empty-state sentence. Onboarding: 11 sentences shortened (zh + en). Search: “只清除这台设备上
+最近 10 条搜索记录” confirm text.
+
+### Checks (12-19, after rebasing on R2–R5, N and I)
+- `node vm.Script` on every edited file: OK.
+- Playwright, every R1 page × state (164) at 402×874, zh and en: 0 page errors, 0 console errors, no horizontal scroll, last
+  element reachable above the tab bar (one en overflow on `home?state=privacy` found and fixed).
+- Back from every pushed R1 page lands on its lane-N parent, never home unless home is the parent: home-feed / topic-list /
+  activity-list / merchant-intro / search / city-picker / popup-rules → 首页; search-results / search-map → search; square →
+  search-results; my-likes / widgets-gallery → settings; notifications → presenting root; notify-settings → notifications;
+  scan-entry → im-new; login → me; onb-location → onb-hero → … (onb-hero is the first-run cover, no back).
+- Screenshots looked at against Telegram (rows, toolbar), NRC (one focal number), Strava (stats + map) and the §7 parts.
+
+### Not done / open
+- The §7 component sites were not opened from the cloud environment in this run; parts follow the §7 table by name plus
+  Telegram / NRC / Strava (same as owner-1219e).
+- search-results, search-map, square, my-likes, notify-settings, scan-entry were restyled in place (palette, segmented, copy),
+  not rebuilt part by part. Widgets gallery and popup-rules kept their visuals.
+- The A display face is the 45-glyph subset; other glyphs fall back to the system serif (DESIGN-DIRECTION §9 Q2).
+- Owner questions: (1) merchant-intro is now light as the merchant's door — confirm, or keep the player intro dark until the
+  account is a merchant? (2) Home large title: the passport card is the focal element and the bar shows “首页” inline — keep,
+  or show the city as the large title?
+
 ## 12-19 · owner-1219e · §7 component catalog (parts rebuilt from the owner's component sites)
 
 Brief: scheduled task `cloud-1219 proto-component-pass`. Waited for round 3 (`owner-1219d`, pushed 15:51 UTC) and built on it
