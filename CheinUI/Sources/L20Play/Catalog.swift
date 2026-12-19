@@ -36,6 +36,9 @@ public enum L20Play {
         case "play-circle", "poi-challenge", "roam-history", "participation-list": return pageID
         case "play-recap": return "roam-history"
         case "fe-play", "free-explore": return "order-list"
+        // A real play starts from its ticket (开始游戏 carries the activity/topic scope); the hub's game cards and
+        // run are sample content.
+        case "play-hub": return CheinData.samplesAllowed ? nil : "ticket-wallet"
         default: return nil
         }
     }
@@ -47,6 +50,9 @@ public enum L20Play {
         guard CheinSessionPage.nativeWhenLive.contains(entry) else { return nil }
         return CheinRoute.view(entry)
     }
+
+    /// Practice kits and sensor mini-games score on the phone with sample results: previews only.
+    static let localPractice: Set<String> = ["play-kit", "play-sensor"]
 
     static func sensorState(_ state: String, hosted: Bool, completed: Bool) -> String {
         hosted && state == "done" && !completed ? "list" : state

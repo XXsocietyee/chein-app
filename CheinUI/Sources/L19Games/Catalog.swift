@@ -53,10 +53,15 @@ public enum L19Games {
         ),
     ]
 
-    /// The preview map is browsable, but only the host owns registrations and earned cards.
+    /// The hosted games that only exist as the embedded local game; a real play runs as play-session.
+    static let localGames: Set<String> = ["monopoly", "city-fog", "orienteering"]
+
+    /// The preview map is browsable, but only the host owns registrations and earned cards. Outside previews the
+    /// whole Christmas hunt is the host's journey-xmas page: the local hunt has sample trees and cards.
     static func entry(for pageID: String, state: String, hosted: Bool) -> String? {
         guard hosted else { return nil }
         if pageID == "journey-xmas" { return pageID }
+        if pageID == "xmas-intro" || pageID == "xmas-hunt", !CheinData.samplesAllowed { return "journey-xmas" }
         if pageID == "xmas-hunt", ["book", "flip", "hunting", "xmas-finale"].contains(state) {
             return "journey-xmas"
         }
