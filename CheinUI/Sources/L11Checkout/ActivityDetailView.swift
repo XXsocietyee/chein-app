@@ -792,7 +792,6 @@ struct L11ReviewSheet: View {
                     Spacer(minLength: CheinRadius.s)
                     CheinGlassClose { store.sheet = nil }
                 }
-                .l11SheetHeader()
                 Text(t("未参与本次活动的评价不计首评积分", "Reviews for events you didn't attend don't earn first-review points"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)

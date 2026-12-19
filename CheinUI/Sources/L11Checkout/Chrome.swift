@@ -838,7 +838,6 @@ struct L11ShareSheet: View {
                     Spacer(minLength: CheinRadius.s)
                     CheinGlassClose { store.sheet = nil }
                 }
-                .l11SheetHeader()
                 L11ShareTargets(store: store)
             }
             .padding(CheinSpace.side)

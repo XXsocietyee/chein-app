@@ -52,14 +52,115 @@ struct L16HeadedSheet<Content: View>: View {
     }
 }
 
+private struct L16WidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 1
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// A row or tile settles in the way `member-in` does.
+private struct L16Settle: ViewModifier {
+    @State private var on = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 1 : 0)
+            .offset(y: on ? 0 : CheinRadius.xs)
+            .scaleEffect(on ? 1 : 0.98)
+            .animation(CheinMotion.push, value: on)
+            .onAppear { on = true }
+    }
+}
+
+/// Edge swipe follows the finger, then finishes or cancels with the swipe-back springs.
+private struct L16EdgeBack: ViewModifier {
+    @EnvironmentObject private var bus: L16Bus
+    var enabled: Bool
+    @State private var drag: CGFloat = 0
+    @State private var dragOrigin: CGFloat = 0
+    @State private var tracking = false
+    @State private var width: CGFloat = 1
+    @State private var finishPulse = 0
+    @State private var cancelPulse = 0
+    @State private var snapArmed = false
+    @State private var crossed = false
+    @State private var resetTask: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: drag)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: L16WidthKey.self, value: max(proxy.size.width, 1))
+                }
+            }
+            .onPreferenceChange(L16WidthKey.self) { width = max($0, 1) }
+            .simultaneousGesture(edge)
+            .preference(key: CheinInnerNavigation.self, value: enabled)
+            .cheinHaptic(.light, trigger: finishPulse)
+            .cheinHaptic(.selection, trigger: cancelPulse)
+    }
+
+    private var edge: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard enabled else { return }
+                if !tracking {
+                    guard value.startLocation.x < CheinSpace.titleToContent else { return }
+                    guard value.translation.width > CheinRadius.xs else { return }
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    tracking = true
+                    dragOrigin = drag
+                    resetTask?.cancel()
+                }
+                let raw = dragOrigin + value.translation.width
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = raw < 0 ? raw / 3 : raw
+                }
+                let inZone = raw > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    crossed = true
+                    finishPulse += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
+            }
+            .onEnded { value in
+                guard tracking else { return }
+                tracking = false
+                let projected = dragOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
+                if projected > width * 0.5 {
+                    if crossed == false { finishPulse += 1 }
+                    crossed = false
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L16Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) { drag = width }
+                    // Pop while the page is still sliding out, so it never snaps back on screen before leaving.
+                    bus.pop()
+                    resetTask = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 720_000_000)
+                        guard Task.isCancelled == false else { return }
+                        drag = 0
+                    }
+                } else {
+                    if crossed == false { cancelPulse += 1 }
+                    crossed = false
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L16Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { drag = 0 }
+                }
+            }
+    }
+}
+
 extension View {
     func l16Settle() -> some View { modifier(L16Settle()) }
     func l16EdgeBack(enabled: Bool = true) -> some View { modifier(L16EdgeBack(enabled: enabled)) }
 }
 
-/// Bottom sheet. Present and dismiss with `CheinMotion.sheet` (a menu uses `CheinMotion.pop`).
-/// The grabber and header follow the finger. Past about half the sheet height it dismisses; otherwise it snaps back.
-/// The scrim fades with the drag. A sheet under another scales to 0.92. Glass fades in with `CheinMotion.glass`.
 /// Native sheet (C, or D when `full`). Bumping `dismissSignal` closes it; any close calls `onDismiss`.
 struct L16MotionSheet<Content: View>: View {
     var full: Bool = false

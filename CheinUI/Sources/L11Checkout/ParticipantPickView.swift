@@ -248,7 +248,6 @@ struct L11ParticipantForm: View {
                         CheinFormConfirm(isComplete: true, missing: "", action: save)
                     }
                 }
-                .l11SheetHeader()
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(t("姓名", "Name"))
                         .font(.chein(.footnote))
