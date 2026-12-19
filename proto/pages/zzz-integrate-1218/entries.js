@@ -36,7 +36,7 @@
   const after = (h, needle, add) => { const i = h.indexOf(needle); return i < 0 ? h : h.slice(0, i + needle.length) + add + h.slice(i + needle.length); };
 
   // 漫游 · 漫游护照: seasonal stamps tile first in the passport row
-  wrap('roam', (h) => after(h, '<div class="xcx-row">', `<button class="xcx-tile rv-entry" aria-label="${esc(T('季节印章 · 新', 'Seasonal stamps · new'))}"${at({ push: 'passport-sets' })}><span class="xcx-box rv-tile-box"><img class="stamp" src="assets/roam-journey/passport/stamp.png" alt="">${NEW()}</span><em translate="no">${esc(T('季节印章', 'Seasonal stamps'))}</em></button>`));
+  wrap('roam', (h) => after(h, '<div class="xcx-row">', `<button class="xcx-tile rv-entry" aria-label="${esc(T('季节印章 · 新', 'Seasonal stamps · new'))}"${at({ push: 'passport-sets' })}><span class="xcx-box rv-tile-box"><img class="stamp" src="assets/badges/set-winter-old.webp" alt="">${NEW()}</span><em translate="no">${esc(T('季节印章', 'Seasonal stamps'))}</em></button>`));
 
   // 收集册: city collection (open question: 5th deck vs row; kept off 我的 so 我的 stays as before 12-18)
   wrap('collection-book', (h, ctx) => {

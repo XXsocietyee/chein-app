@@ -56,10 +56,32 @@
 
   /* ---------------- artwork ---------------- */
   // kind: 'base' (red ink, free) | 'merchant' (merchant colours) | 'empty' (not yet) | 'hidden' (silhouette) | 'hidden-found'
+  /* 12-19 owner feedback: the stamps use the mini-program's enamel-pin badge art (badge-wall enamel-pin.js), rendered
+     into assets/badges/*.webp by assets/badges/build-badges.js. Earned = lit pin, not yet = the renderer's own line-art
+     silhouette (dim), hidden = "?" line art, hidden found = 幻彩 pin, merchant colour version = gold pin in the
+     merchant's colours. Glyphs without badge art (the small 城 logo in recaps) keep the old ink seal. */
+  const STAMP_IX = {}; BP.set.stamps.forEach((x, i) => { STAMP_IX[x.g] = i + 1; });
+  const SET_ART = { 园: 'winter-old', 颂: 'xmas-bund', 滩: 'bund-arch', 河: 'suzhou-creek', 武: 'wukang', 梧: 'autumn-plane' };
+  BP.badgeSrc = (g, kind) => {
+    const k = kind || 'base';
+    if (k === 'hidden') return 'assets/badges/hidden-l.webp';
+    if (k === 'hidden-found') return 'assets/badges/hidden.webp';
+    if (k === 'reward') return 'assets/badges/reward-white.webp';
+    if (k === 'reward-gold') return 'assets/badges/reward-gold.webp';
+    if (k === 'set' || k === 'set-l') return SET_ART[g] ? `assets/badges/set-${SET_ART[g]}${k === 'set-l' ? '-l' : ''}.webp` : null;
+    const i = STAMP_IX[g]; if (!i) return null;
+    if (k === 'merchant') return BP.set.stamps[i - 1].m ? `assets/badges/stamp-${i}-m.webp` : `assets/badges/stamp-${i}.webp`;
+    if (k === 'empty') return `assets/badges/stamp-${i}-l.webp`;
+    return `assets/badges/stamp-${i}.webp`;
+  };
+  // kind: 'base' | 'merchant' | 'empty' (not yet) | 'hidden' (? silhouette) | 'hidden-found' | 'set' | 'set-l' | 'reward' | 'reward-gold'
   BP.seal = (g, kind, size, m, extra) => {
     const s = size || 64;
-    const st = `--s:${s}px;${m ? `--m1:${m.c1};--m2:${m.c2};` : ''}`;
     const k = kind || 'base';
+    const src = BP.badgeSrc(g, k);
+    const lit = !/^(empty|hidden|set-l)$/.test(k);
+    if (src) return `<span class="bp-badge ${lit ? 'lit' : 'dim'} k-${k}${extra ? ' ' + extra : ''}" style="--s:${s}px" aria-hidden="true"><img src="${src}" alt="" draggable="false"></span>`;
+    const st = `--s:${s}px;${m ? `--m1:${m.c1};--m2:${m.c2};` : ''}`;
     const glyph = k === 'hidden' ? '?' : g;
     return `<span class="bp-seal ${k}${extra ? ' ' + extra : ''}" style="${st}" translate="no" aria-hidden="true">${esc(glyph)}</span>`;
   };
@@ -157,6 +179,12 @@
 .bp-seal.empty{background:transparent;color:rgba(255,255,255,.16);box-shadow:none;border:1.5px dashed rgba(255,255,255,.22);transform:none}
 .bp-seal.hidden{background:radial-gradient(circle at 50% 40%,#2C2C2E,#121214);color:rgba(255,255,255,.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transform:none;font-family:var(--sysd);font-weight:700}
 .bp-seal.hidden-found{background:linear-gradient(140deg,#F4E7C4,#D6B25E);color:#5A3B10;box-shadow:inset 0 0 0 calc(var(--s) * .05) #FFF6DF,inset 0 0 0 calc(var(--s) * .085) #D6B25E,0 0 calc(var(--s) * .3) rgba(214,178,94,.45)}
+.bp-badge{position:relative;flex:none;display:inline-grid;place-items:center;width:var(--s);height:var(--s)}
+.bp-badge img{width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none}
+.bp-badge.lit img{filter:drop-shadow(0 calc(var(--s) * .06) calc(var(--s) * .1) rgba(0,0,0,.55))}
+.bp-badge.dim img{opacity:.55}
+.bp-badge.k-hidden-found img,.bp-badge.k-reward-gold img{filter:drop-shadow(0 0 calc(var(--s) * .16) rgba(160,190,255,.45)) drop-shadow(0 calc(var(--s) * .06) calc(var(--s) * .1) rgba(0,0,0,.5))}
+.bp-badge.k-merchant img{filter:drop-shadow(0 0 calc(var(--s) * .14) rgba(233,197,106,.35)) drop-shadow(0 calc(var(--s) * .06) calc(var(--s) * .1) rgba(0,0,0,.5))}
 .bp-ring{position:relative;flex:none;width:var(--rs);height:var(--rs);display:grid;place-items:center}
 .bp-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .bp-ring .arc{animation:bpRing 1.1s var(--ease) both}

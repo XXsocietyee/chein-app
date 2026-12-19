@@ -1,6 +1,7 @@
-/* Bet 1 — fair stamp passport. passport-sets (Apple Fitness awards + Me+ badge grid), stamp-set (Vestiaire badge
-   progress + Fitness award detail + Beijing metro stamp book), stamp-detail tall sheet (Fitness award sheet +
-   Imprint badge share), stamp-earn cover (metro station counter → GPS + plate code; onb-stamp press), set-reward
+/* Bet 1 — fair stamp passport. 12-19 owner redesign: dark and badge-led, the stamps are the mini-program's enamel
+   pins (assets/badges, rendered with badge-wall enamel-pin.js). passport-sets (Garmin badges + WHOOP filter chips +
+   Mindvalley recent row + Tripadvisor progress-on-badge), stamp-set (season header + Garmin Earned / Available,
+   staggered pins, no cards), stamp-detail tall sheet type D (Garmin badge detail: big pin, date, related), stamp-earn cover (metro station counter → GPS + plate code; onb-stamp press), set-reward
    (Pikmin postcard tiers + metro limited book pickup). See REFERENCES.md. Base stamps are always free; the
    merchant colour version is a keepsake and never counts toward completing a set. */
 (function (P) {
@@ -15,66 +16,107 @@
     <div class="bp-rule"><span class="bp-rule-ic">${I('gift', 20)}</span><div><b>集齐只看基础印章</b><span>奖励免费领取，每人限 1 份，不能交易，只能转赠好友。</span></div></div>
   </div>` });
 
-  /* ======================= passport-sets ======================= */
-  const setCard = (s, guest) => `<button class="bp-setc${s.kind === 'ended' ? ' ended' : ''}"${at(s.id === 'winter-old' ? { push: 'stamp-set' } : s.kind === 'ended' ? { push: 'stamp-set', pstate: 'ended' } : { toast: s.name + ' · ' + s.got + ' / ' + s.total })}>
-      ${guest ? `<span class="bp-setc-art">${BP.seal(s.glyph, 'empty', 54)}</span>` : BP.ring(s.got, s.total, 74, s.done ? '#D6B25E' : s.tone, `${s.name} ${s.got} / ${s.total}`)}
-      <span class="bp-setc-tx"><b>${esc(s.name)}</b><span>${esc(s.when)}</span>${s.hidden ? '<em>含 1 枚隐藏款</em>' : ''}</span>${I('chev', 14)}</button>`;
+  /* ======================= passport-sets =======================
+     12-19 redesign (owner: "too rigid, the stamps look bad"): dark and badge-led. Season header with the set's
+     enamel pin, time left and progress (Garmin / WHOOP challenge header); filter chips (WHOOP); a row of the stamps
+     you got most recently, large (Mindvalley "recent"); then each book as a big badge with its progress on the
+     badge (Tripadvisor 1/5) — no cards, no borders. Ended books are dim; a book you haven't started is a line-art
+     silhouette. */
+  const KIND = { limited: '限时', always: '常驻', ended: '已结束' };
+  const setBadge = (s, guest, i) => {
+    const started = !guest && s.got > 0;
+    const on = s.id === 'winter-old' ? { push: 'stamp-set' } : s.kind === 'ended' ? { push: 'stamp-set', pstate: 'ended' } : { toast: s.name + ' · ' + s.got + ' / ' + s.total };
+    const pct = s.total ? Math.round((s.got / s.total) * 100) : 0;
+    return `<button class="bp-sb${s.kind === 'ended' ? ' ended' : ''}${s.done ? ' done' : ''}" data-bp-kind="${s.kind}" style="--i:${i}"${at(on)} aria-label="${esc(`${s.name}，${KIND[s.kind]}，${guest ? '' : `${s.got} / ${s.total}`}`)}">
+      <span class="bp-sb-art">${BP.seal(s.glyph, started ? 'set' : 'set-l', 118)}${guest ? '' : `<span class="bp-sb-n${s.done ? ' done' : ''}">${s.done ? '已集齐' : `${s.got}/${s.total}`}</span>`}</span>
+      <b>${esc(s.name)}</b><small>${esc(s.kind === 'always' && !s.done ? (s.got ? `常驻 · ${pct}%` : '常驻 · 还没开始') : (s.kind === 'limited' ? s.when.split(' · ').pop() : s.when.replace(/^常驻 · /, '')))}</small>${s.hidden ? '<em>含隐藏款</em>' : ''}</button>`;
+  };
   P.page({
     id: 'passport-sets', title: '季节印章', area: BP.AREA1, route: null,
     states: ['normal', 'loading', 'empty', 'error', 'signed-out'],
     nav: { title: '季节印章', right: [{ icon: 'info', label: '公平规则', on: { sheet: 'bp-rules' } }] },
     render: ({ state, ui }) => {
-      if (state === 'loading') return ui.skeleton('list');
+      if (state === 'loading') return `<div class="bp-sk"><i class="hero"></i><div>${'<i></i>'.repeat(4)}</div></div>`;
       if (state === 'error') return ui.error({ title: '印章册没有读到' });
-      if (state === 'empty') return `${fair()}${ui.empty({ icon: 'medal', title: '这座城市还没有季节印章', detail: '新的印章册上线时会通知你', action: { label: '开启上新提醒', on: { toggle: '已开启', toast: '上新时会提醒你' } } })}`;
+      if (state === 'empty') return `<div class="bp-empty">${BP.seal('?', 'hidden', 132)}<b>这座城市还没有季节印章</b><span>新的印章册上线时会通知你</span><button class="btn primary small"${at({ toggle: '已开启', toast: '上新时会提醒你' })}>开启上新提醒</button></div>${fair()}`;
       const guest = state === 'signed-out';
       const cur = BP.sets.find((s) => s.id === 'winter-old');
-      const hero = guest ? `<div class="bp-hero guest"><b>登录后记录你的进度</b><span>不登录也可以看所有印章册</span><button class="btn primary small"${at({ push: 'login' })}>登录</button></div>`
-        : `<button class="bp-hero"${at({ push: 'stamp-set' })}>${BP.ring(cur.got, cur.total, 112, '#C8102E', `冬季·老城 ${cur.got} / ${cur.total}`)}<span class="bp-hero-tx"><small>本季限定 · ${esc(cur.when)}</small><b>冬季·老城</b><span>还差 3 枚就能免费领限量珐琅徽章</span></span></button>`;
-      const sec = (k, title) => { const list = BP.sets.filter((s) => s.kind === k); return `<div class="bp-sec">${title}<small>${list.length} 册</small></div><div class="bp-setl">${list.map((s) => setCard(s, guest)).join('')}</div>`; };
-      return `${hero}${fair()}${sec('limited', '限时')}${sec('always', '常驻')}${sec('ended', '已结束')}<p class="bp-foot">已结束的册子不会再开放，你盖过的基础印章一直留在册子里。</p>`;
+      const hero = `<div class="bp-season${guest ? ' guest' : ''}" role="button"${at({ push: 'stamp-set' })}>
+        <div class="bp-season-art">${BP.seal(cur.glyph, guest ? 'set-l' : 'set', 176)}</div>
+        <small>本季限定 · 上海</small><b>${esc(cur.name)}</b>
+        <div class="bp-season-meta"><span class="bp-chip-t">${I('clock', 13)}还剩 72 天</span><span>12月1日 – 2月28日</span></div>
+        ${guest ? `<p>登录后记录你的进度。不登录也能看所有印章。</p><button class="btn primary small"${at({ push: 'login' })}>登录</button>`
+          : `<div class="bp-season-prog"><div class="bp-prog"><i style="width:${(cur.got / cur.total) * 100}%"></i></div><span><b>${cur.got}</b> / ${cur.total}</span></div><p>再盖 ${cur.total - cur.got} 枚，免费领限量编号珐琅徽章</p>`}
+      </div>`;
+      const recent = guest ? '' : `<div class="bp-h2">最近盖到</div><div class="bp-recent">${S.stamps.filter((x) => x.got).slice(-5).reverse().map((x) => `<button${at({ push: 'stamp-set' })} aria-label="${esc(x.name)}">${BP.seal(x.g, x.m && x.m.got ? 'merchant' : 'base', 92)}<b>${esc(x.name)}</b><small>${esc(x.got.split(' ')[0])}</small></button>`).join('')}</div>`;
+      const n = (k) => BP.sets.filter((s) => s.kind === k).length;
+      const chips = `<div class="bp-chips" role="tablist" data-bp-chips>${[['all', '全部', BP.sets.length], ['limited', '限时', n('limited')], ['always', '常驻', n('always')], ['ended', '已结束', n('ended')]].map(([k, t, c], i) => `<button role="tab" aria-selected="${!i}" class="${i ? '' : 'on'}" data-bp-chip="${k}">${t} <span>${c}</span></button>`).join('')}</div>`;
+      const wall = `<div class="bp-wall" data-bp-wall>${BP.sets.map((s, i) => setBadge(s, guest, i)).join('')}</div>`;
+      return `${hero}${recent}<div class="bp-h2">印章册</div>${chips}${wall}${fair()}<p class="bp-foot">已结束的册子不会再开放，你盖过的基础印章一直留在册子里。</p>`;
+    },
+    bind: (root) => {
+      root.addEventListener('click', (e) => {
+        const c = e.target.closest('[data-bp-chip]'); if (!c) return;
+        const k = c.dataset.bpChip;
+        root.querySelectorAll('[data-bp-chip]').forEach((x) => { const on = x === c; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+        root.querySelectorAll('[data-bp-kind]').forEach((x) => { x.hidden = k !== 'all' && x.dataset.bpKind !== k; });
+      });
     },
   });
 
-  /* ======================= stamp-set ======================= */
+  /* ======================= stamp-set =======================
+     12-19 redesign: season header (big count, time left, thin progress), the reward as the numbered pin itself,
+     earned / not yet chips (Garmin Earned / Available), then the 12 pins on a staggered honeycomb with no cards —
+     earned pins lit, the rest dim line-art silhouettes; a gold corner dot = this stop has a merchant colour
+     version you haven't unlocked. Hidden variant: a "?" silhouette until found. Tap any pin → type-D tall sheet. */
   let pick = 0; // index into S.stamps, or 'h' for the hidden variant
   const cell = (s, i, opts) => {
     const got = !!s.got && !opts.guest;
     const mv = got && s.m && s.m.got;
-    return `<button class="bp-cell" data-bp-pick="${i}" aria-label="${esc(s.name + (got ? ' 已盖' : ' 未盖'))}">${BP.seal(s.g, mv ? 'merchant' : got ? 'base' : 'empty', 72, mv ? s.m : null)}${s.m && got && !mv ? '<i class="bp-mdot" aria-hidden="true"></i>' : ''}<b>${esc(s.name)}</b><small>${got ? esc(s.got.split(' ')[0]) : esc(s.at)}</small></button>`;
+    return `<button class="bp-cell${got ? ' got' : ''}" data-bp-pick="${i}" data-bp-got="${got ? 1 : 0}" style="--i:${i}" aria-label="${esc(s.name + (got ? ' 已盖' : ' 未盖') + (mv ? ' · 商家彩色版' : ''))}">${BP.seal(s.g, mv ? 'merchant' : got ? 'base' : 'empty', 96)}${s.m && !mv ? '<i class="bp-mdot" aria-hidden="true"></i>' : ''}<b>${esc(s.name)}</b><small>${got ? esc(s.got.split(' ')[0]) : '未盖'}</small></button>`;
   };
   P.page({
     id: 'stamp-set', title: '冬季·老城', area: BP.AREA1, route: null,
     states: ['normal', 'complete', 'complete-hidden', 'ended', 'signed-out', 'loading', 'sheet-base', 'sheet-merchant', 'sheet-empty', 'sheet-hidden', 'sheet-hidden-found'],
     nav: { title: '冬季·老城', right: [{ icon: 'share', label: '分享', on: { sheet: 'bp-share' } }] },
-    render: ({ state, ui }) => {
-      if (state === 'loading') return ui.skeleton('cards');
+    render: ({ state }) => {
+      if (state === 'loading') return `<div class="bp-sk"><i class="hero"></i><div>${'<i></i>'.repeat(6)}</div></div>`;
       const guest = state === 'signed-out';
       const complete = state === 'complete' || state === 'complete-hidden';
       const foundH = state === 'complete-hidden' || state === 'sheet-hidden-found';
       const stamps = S.stamps.map((s) => (complete && !s.got ? Object.assign({}, s, { got: '12月18日 16:20' }) : s));
       const got = guest ? 0 : stamps.filter((s) => s.got).length;
       const ended = state === 'ended';
-      const win = ended ? '已结束 · 11月30日' : `${S.from} – ${S.to} · ${S.left}`;
-      const next = guest ? '登录后记录进度' : complete ? (foundH ? '集齐 12 枚 + 隐藏款 · 金卡' : '已集齐 12 枚 · 白卡') : `还差 ${S.total - got} 枚 · 下一站 ${S.stamps[got].name}`;
-      const bar = `<div class="bp-prog"><i style="width:${(got / S.total) * 100}%"></i></div>`;
-      const reward = ended ? `<div class="bp-reward ended"><span class="bp-pin sm">${BP.seal('梧', 'base', 34)}</span><div><b>本季奖励已停止领取</b><span>你盖过的 7 枚基础印章一直留在册子里</span></div></div>`
-        : `<button class="bp-reward"${at({ push: 'set-reward', pstate: complete ? (foundH ? 'claim-gold' : 'normal') : 'locked' })}><span class="bp-pin sm">${BP.seal('园', foundH ? 'hidden-found' : 'base', 34)}</span><div><b>${complete ? '免费领取限量珐琅徽章' : '集齐 12 枚，免费领限量珐琅徽章'}</b><span>限量 ${S.reward.total} 枚 · 还剩 ${S.reward.left} 枚 · 到合作商家自取</span></div>${complete ? '<em>可领取</em>' : ''}${I('chev', 14)}</button>`;
+      const left = ended ? '已结束' : S.left;
+      const head = `<div class="bp-shd${ended ? ' ended' : ''}">
+        <small>${ended ? '往季' : '本季限定'} · ${esc(S.city)}老城厢 12 站</small>
+        <div class="bp-shd-n"><b>${got}</b><span>/ ${S.total}</span></div>
+        <div class="bp-season-meta"><span class="bp-chip-t">${I('clock', 13)}${esc(left)}</span><span>${ended ? '11月30日结束' : `${esc(S.from)} – ${esc(S.to)}`}</span></div>
+        <div class="bp-prog"><i style="width:${(got / S.total) * 100}%"></i></div>
+        <p>${guest ? '登录后记录进度' : complete ? (foundH ? '集齐 12 枚 + 隐藏款 · 金卡' : '已集齐 12 枚 · 白卡') : ended ? '本季奖励已停止领取，你盖过的基础印章一直留着' : `还差 ${S.total - got} 枚 · 下一站 ${esc(S.stamps[got].name)}`}</p>
+      </div>`;
+      const reward = ended ? '' : `<button class="bp-rwrow"${at({ push: 'set-reward', pstate: complete ? (foundH ? 'claim-gold' : 'normal') : 'locked' })}>${BP.seal('园', foundH ? 'reward-gold' : complete ? 'reward' : 'set-l', 64)}<span><b>${complete ? '免费领取限量编号珐琅徽章' : '集齐 12 枚 · 限量编号珐琅徽章'}</b><small>限量 ${S.reward.total} 枚 · 还剩 ${S.reward.left} 枚 · 到合作商家自取</small></span>${complete ? '<em>可领取</em>' : I('chev', 14)}</button>`;
       const h = S.hidden;
-      return `<div class="bp-set-hd">${BP.ring(got, S.total, 128, ended ? '#8E8E93' : '#C8102E', `${S.name} ${got} / ${S.total}`)}<div class="bp-set-tx"><small>${ended ? '往季' : '本季限定'} · ${esc(S.city)}老城厢 12 站</small><b>${esc(next)}</b><span>${esc(win)}</span></div></div>
-        <div class="bp-set-bar">${bar}</div>
-        ${reward}${fair()}
-        <div class="bp-sec">12 枚基础印章<small>点一枚看详情</small></div>
-        <div class="bp-grid">${stamps.map((s, i) => cell(s, i, { guest })).join('')}</div>
-        <div class="bp-sec">隐藏款<small>不计入 12 枚</small></div>
-        <button class="bp-hid" data-bp-pick="h">${BP.seal(h.g, foundH ? 'hidden-found' : 'hidden', 72)}<span><b>${foundH ? esc(h.name) : '还没出现'}</b><small>${foundH ? '12月18日 21:06 · 全城 37 人找到' : '线索：' + esc(h.hint)}</small></span>${I('chev', 14)}</button>
-        <p class="bp-foot">彩色印章：在这家合作商家消费任意一单并到店核销后解锁。红点表示这一站有商家彩色版。</p>`;
+      const chips = `<div class="bp-chips" role="tablist">${[['all', '全部', S.total], ['1', '已盖', got], ['0', '未盖', S.total - got]].map(([k, t, c], i) => `<button role="tab" aria-selected="${!i}" class="${i ? '' : 'on'}" data-bp-gchip="${k}">${t} <span>${c}</span></button>`).join('')}</div>`;
+      return `${head}${reward}${chips}
+        <div class="bp-hive">${stamps.map((s, i) => cell(s, i, { guest })).join('')}</div>
+        <div class="bp-h2">隐藏款<small>不计入 12 枚</small></div>
+        <button class="bp-hid" data-bp-pick="h">${BP.seal(h.g, foundH ? 'hidden-found' : 'hidden', 112)}<span><b>${foundH ? esc(h.name) : '还没出现'}</b><small>${foundH ? '12月18日 21:06 · 全城 37 人找到' : '线索：' + esc(h.hint)}</small></span></button>
+        ${fair()}
+        <p class="bp-foot">金色小点：这一站有合作商家的彩色版，到店消费任意一单并核销后解锁。彩色版只是纪念，不计入集齐。</p>`;
     },
     sheets: {
       stamp: (ctx) => stampSheet(ctx),
     },
     bind: (root, ctx) => {
       root.addEventListener('click', (e) => {
+        const c = e.target.closest('[data-bp-gchip]');
+        if (c) {
+          root.querySelectorAll('[data-bp-gchip]').forEach((x) => { const on = x === c; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+          root.querySelectorAll('.bp-cell').forEach((x) => { x.hidden = c.dataset.bpGchip !== 'all' && x.dataset.bpGot !== c.dataset.bpGchip; });
+          root.querySelector('.bp-hive').classList.toggle('flat', c.dataset.bpGchip !== 'all');
+          return;
+        }
         const b = e.target.closest('[data-bp-pick]'); if (!b) return;
         pick = b.dataset.bpPick === 'h' ? 'h' : +b.dataset.bpPick; P.openSheet('stamp');
       });
@@ -83,18 +125,21 @@
     },
   });
 
-  /* stamp detail — D tall sheet */
+  /* stamp detail — D tall sheet (large title, round ×, pinned dock): big pin, when / how, merchant version,
+     related stamps (Garmin badge detail) */
+  const related = (skip) => `<div class="bp-det-sec"><div class="bp-sh">同一册的其他印章</div><div class="bp-rel">${S.stamps.map((x, i) => (i === skip ? '' : `<span>${BP.seal(x.g, x.got ? (x.m && x.m.got ? 'merchant' : 'base') : 'empty', 58)}<small>${esc(x.name)}</small></span>`)).join('')}</div></div>`;
   function stampSheet(ctx) {
     const complete = ctx.state === 'complete' || ctx.state === 'complete-hidden';
     if (pick === 'h') {
       const h = S.hidden; const found = ctx.state === 'complete-hidden' || ctx.state === 'sheet-hidden-found';
       return { tall: true, title: found ? h.name : '隐藏款', sub: '冬季·老城 · 不计入 12 枚', html: `<div class="bp-det">
-        <div class="bp-det-art">${BP.seal(h.g, found ? 'hidden-found' : 'hidden', 150)}</div>
-        ${found ? `<div class="bp-det-sec"><div class="bp-det-row">${I('pin', 18)}<div><b>九曲桥 · 夜里下雪时出现</b><span>12月18日 21:06 · 定位 + 扫站牌码 · 免费</span></div></div></div>
-          <div class="bp-det-sec"><div class="bp-det-row">${I('star', 18)}<div><b>全城 ${h.people} 人找到</b><span>集齐 12 枚基础印章后，加上它可以升级为金卡</span></div></div></div>`
-        : `<p class="bp-p">它只在特定的时候出现。没人知道它长什么样，找到以前只能看到剪影。</p>
-          <div class="bp-det-sec"><div class="bp-det-row">${I('sparkle', 18)}<div><b>线索</b><span>${esc(h.hint)}</span></div></div></div>
-          <div class="bp-det-sec"><div class="bp-det-row">${I('gift', 18)}<div><b>找到它会怎样</b><span>集齐 12 枚后，奖励从白卡升级为金卡。隐藏款也是免费的。</span></div></div></div>`}
+        <div class="bp-det-art">${BP.seal(h.g, found ? 'hidden-found' : 'hidden', 220)}</div>
+        ${found ? `<div class="bp-det-when"><b>12月18日 21:06</b><span>九曲桥 · 夜里下雪时出现 · 全城 ${h.people} 人找到</span></div>
+          <div class="bp-det-sec"><div class="bp-det-row">${I('star', 18)}<div><b>升级为金卡</b><span>集齐 12 枚基础印章后，加上它奖励升级为金卡。隐藏款也是免费的。</span></div></div></div>`
+        : `<div class="bp-det-when"><b>还没人告诉你它长什么样</b><span>它只在特定的时候出现，找到以前只能看到剪影</span></div>
+          <div class="bp-det-sec"><div class="bp-det-row">${I('sparkle', 18)}<div><b>线索</b><span>${esc(h.hint)}</span></div></div>
+          <div class="bp-det-row">${I('gift', 18)}<div><b>找到它会怎样</b><span>集齐 12 枚后，奖励从白卡升级为金卡。隐藏款也是免费的。</span></div></div></div>`}
+        ${related(-1)}
         </div>${found ? `<div class="dock-legal"><button class="btn primary"${at({ sheet: 'bp-share' })}>分享 3:4 卡片</button></div>` : `<div class="dock-legal"><button class="btn primary" data-close>知道了</button></div>`}` };
     }
     const s = S.stamps[pick] || S.stamps[0];
@@ -102,19 +147,18 @@
     const mv = got && s.m && s.m.got;
     const idx = S.stamps.indexOf(s) + 1;
     BP.share.title = s.name + ' · ' + S.name; BP.share.sub = '城瘾 · 季节印章';
-    BP.share.art = BP.seal(s.g, mv ? 'merchant' : 'base', 76, mv ? s.m : null);
+    BP.share.art = BP.seal(s.g, mv ? 'merchant' : 'base', 96);
     const merchant = !s.m ? `<div class="bp-det-row">${I('info', 18)}<div><b>这一站没有商家彩色版</b><span>只有基础印章</span></div></div>`
-      : mv ? `<div class="bp-det-row on">${BP.seal(s.g, 'merchant', 36, s.m)}<div><b>${esc(s.m.name)} · 已解锁</b><span>${esc(s.m.got)} 到店核销解锁</span></div></div>`
-        : `<div class="bp-det-row">${BP.seal(s.g, 'empty', 36)}<div><b>${esc(s.m.name)} · 未解锁</b><span>在这家店消费任意一单，到店核销后解锁彩色版</span></div><button class="btn secondary small"${at({ push: 'poi-detail', params: { id: 'p1' } })}>看看这家店</button></div>`;
-    const art = s.m ? `<div class="bp-det-art two"><figure>${BP.seal(s.g, got ? 'base' : 'empty', 118)}<figcaption>基础版${got ? '' : ' · 未盖'}</figcaption></figure><figure class="${mv ? '' : 'off'}">${BP.seal(s.g, mv ? 'merchant' : 'empty', 118, s.m)}<figcaption>商家彩色版${mv ? '' : ' · 未解锁'}</figcaption></figure></div>`
-      : `<div class="bp-det-art">${BP.seal(s.g, got ? 'base' : 'empty', 150)}</div>`;
-    const earned = got ? `<div class="bp-det-row on">${I('pin', 18)}<div><b>${esc(s.at)} · 定位 + 扫站牌码</b><span>${esc(s.got || '12月18日 16:20')} · 免费</span></div></div>`
-      : `<div class="bp-det-row">${I('pin', 18)}<div><b>到${esc(s.at)}盖章</b><span>打开定位，扫站牌上的码。免费，不用买东西。</span></div></div>`;
+      : mv ? `<div class="bp-det-row on">${BP.seal(s.g, 'merchant', 44)}<div><b>${esc(s.m.name)} · 已解锁</b><span>${esc(s.m.got)} 到店核销解锁</span></div></div>`
+        : `<div class="bp-det-row">${BP.seal(s.g, 'empty', 44)}<div><b>${esc(s.m.name)} · 未解锁</b><span>在这家店消费任意一单，到店核销后解锁彩色版</span></div><button class="btn secondary small"${at({ push: 'poi-detail', params: { id: 'p1' } })}>看看这家店</button></div>`;
+    const art = s.m ? `<div class="bp-det-art two"><figure>${BP.seal(s.g, got ? 'base' : 'empty', 150)}<figcaption>基础版${got ? '' : ' · 未盖'}</figcaption></figure><figure class="${mv ? '' : 'off'}">${BP.seal(s.g, mv ? 'merchant' : 'empty', 150)}<figcaption>商家彩色版${mv ? '' : ' · 未解锁'}</figcaption></figure></div>`
+      : `<div class="bp-det-art">${BP.seal(s.g, got ? 'base' : 'empty', 220)}</div>`;
+    const when = got ? `<div class="bp-det-when"><b>${esc((s.got || '12月18日 16:20'))}</b><span>${esc(s.at)} · 定位 + 扫站牌码 · 免费 · 全城 ${esc(s.people)} 人盖到</span></div>`
+      : `<div class="bp-det-when"><b>还没盖</b><span>到${esc(s.at)}打开定位，扫站牌上的码。免费，不用买东西。</span></div>`;
     return { tall: true, title: s.name, sub: `${S.name} · 第 ${idx} / ${S.total} 枚`, lead: got ? { icon: 'share', label: '分享', on: { sheet: 'bp-share' } } : null, html: `<div class="bp-det">
-      ${art}
-      <div class="bp-det-sec"><div class="bp-sh">怎么得到</div>${earned}</div>
+      ${art}${when}
       <div class="bp-det-sec"><div class="bp-sh">商家彩色版</div>${merchant}<p class="bp-p dim">彩色版只是纪念，不计入集齐。基础印章永远免费。</p></div>
-      <div class="bp-det-sec"><div class="bp-sh">所属印章册</div><div class="bp-det-row" role="button" data-close>${BP.seal('园', 'base', 36)}<div><b>${esc(S.name)}</b><span>${esc(S.from)} – ${esc(S.to)} · 全城 ${esc(s.people)} 人盖到这一枚</span></div></div></div>
+      ${related(pick)}
     </div>${got ? `<div class="dock-legal"><button class="btn primary"${at({ sheet: 'bp-share' })}>分享 3:4 卡片</button><button class="btn line"${at({ toast: '已在地图上标出' + s.at })}>在地图上看</button></div>`
       : `<div class="dock-legal"><button class="btn primary"${at({ push: 'stamp-earn', pstate: 'locating' })}>去${esc(s.at)}</button></div>`}` };
   }
@@ -173,7 +217,7 @@
       const gold = state === 'claim-gold';
       const R = S.reward;
       const item = (k) => (k === 'pin' ? '珐琅徽章' : '明信片');
-      const art = `<div class="bp-rw-art">${tier === 'pin' ? `<span class="bp-pin${gold ? ' gold' : ''}">${BP.seal('园', gold ? 'hidden-found' : 'base', 96)}<i>#${R.no}</i></span>` : `<span class="bp-pc${gold ? ' gold' : ''}"><img src="assets/gameplay/xm-sh.jpg" alt=""><span>${BP.seal('园', gold ? 'hidden-found' : 'base', 34)}</span><b>冬季·老城</b><small>#${R.no} / ${R.total}</small></span>`}</div>`;
+      const art = `<div class="bp-rw-art">${tier === 'pin' ? `<span class="bp-badge-wrap" style="position:relative">${BP.seal('园', gold ? 'reward-gold' : 'reward', 180)}<span class="bp-no">#${R.no} / ${R.total}</span></span>` : `<span class="bp-pc${gold ? ' gold' : ''}"><img src="assets/gameplay/xm-sh.jpg" alt=""><span>${BP.seal('园', gold ? 'reward-gold' : 'reward', 44)}</span><b>冬季·老城</b><small>#${R.no} / ${R.total}</small></span>`}</div>`;
       const seg = `<div class="bp-sh-seg" role="radiogroup" aria-label="奖励">${['pin', 'card'].map((k) => `<button role="radio" aria-checked="${tier === k}" class="${tier === k ? 'on' : ''}" data-bp-tier="${k}">${item(k)}</button>`).join('')}</div>`;
       const tierRow = `<div class="bp-tier"><span class="bp-tag ${gold ? 'gold' : ''}">${gold ? '金卡' : '白卡'}</span><div><b>${gold ? '集齐 12 枚 + 隐藏款' : '集齐 12 枚基础印章'}</b><span>${gold ? '金色款，只看你找没找到隐藏款，不看消费' : '找到隐藏款可升级为金卡'}</span></div></div>`;
       const stock = `<div class="bp-stock"><div class="bp-prog"><i style="width:${((R.total - R.left) / R.total) * 100}%"></i></div><span>限量 ${R.total} · 已领 ${R.total - R.left} · 还剩 ${R.left}</span></div>`;
@@ -191,7 +235,7 @@
       if (state === 'claimed' || state === 'picked-up') {
         const sh = S.shops[shop];
         const done = state === 'picked-up';
-        return `<div class="bp-pass${done ? ' used' : ''}"><div class="bp-pass-top">${BP.seal('园', 'base', 44)}<div><small>冬季·老城 · ${item(tier)}</small><b>#${R.no} / ${R.total}</b></div>${done ? '<em>已领取</em>' : ''}</div>
+        return `<div class="bp-pass${done ? ' used' : ''}"><div class="bp-pass-top">${BP.seal('园', 'reward', 48)}<div><small>冬季·老城 · ${item(tier)}</small><b>#${R.no} / ${R.total}</b></div>${done ? '<em>已领取</em>' : ''}</div>
           <div class="bp-pass-code"><span class="bp-qr" aria-hidden="true">${Array.from({ length: 49 }, (_, i) => `<i class="${(i * 7 + (i >> 2) * 3) % 5 < 2 || [0, 1, 7, 8, 5, 6, 12, 13, 35, 36, 42, 43].includes(i) ? 'on' : ''}"></i>`).join('')}</span><div><small>取件码</small><b translate="no">739 201</b><span>${done ? '12月20日 14:32 已在店内领取' : '到店出示给店员 · 保留至 1月1日'}</span></div></div>
           <div class="bp-pass-shop"><b>${esc(sh.name)}</b><span>${esc(sh.addr)} · ${esc(sh.dist)}</span><span>营业 ${esc(sh.hours)}</span></div></div>
           ${done ? '' : `<div class="group" style="margin-top:16px"><div role="button" class="cell"${at({ toast: '已打开步行导航' })}><div class="tx"><b>导航到店</b></div>${I('chev', 14)}</div><div role="button" class="cell"${at({ asheet: { title: '换一家店领取', items: S.shops.map((x, i) => ({ t: x.name + ' · ' + x.dist, toast: '已改到 ' + x.name })) } })}><div class="tx"><b>换一家店领取</b></div>${I('chev', 14)}</div><div role="button" class="cell"${at({ dialog: { title: '转赠给好友？', msg: '转赠后取件码会发给好友，你这一份就没有了。不能卖，也不能换。', ok: '选择好友', then: { push: 'follow-list' } } })}><div class="tx"><b>转赠给好友</b></div>${I('chev', 14)}</div></div>
@@ -220,7 +264,7 @@
       const al = P.pages['p3-stamp-album'];
       if (al) {
         const r0 = al.render;
-        al.render = (ctx) => { const h = r0(ctx); if (ctx.state !== 'normal') return h; const s = BP.sets[0]; return h.replace(/(<div class="bw-fill")/, `<button class="bp-entry"${at({ push: 'passport-sets' })}>${BP.ring(s.got, s.total, 52, s.tone)}<span><small>季节印章 · 新</small><b>${esc(s.name)}</b><span>${esc(s.when)}</span></span>${I('chev', 14)}</button>$1`); };
+        al.render = (ctx) => { const h = r0(ctx); if (ctx.state !== 'normal') return h; const s = BP.sets[0]; return h.replace(/(<div class="bw-fill")/, `<button class="bp-entry"${at({ push: 'passport-sets' })}>${BP.seal(s.glyph, 'set', 56)}<span><small>季节印章 · 新</small><b>${esc(s.name)}</b><span>${esc(s.when)}</span></span>${I('chev', 14)}</button>$1`); };
       }
     } catch (e) { console.error(e); }
     return start0.apply(this, arguments);
@@ -228,35 +272,10 @@
 
   const st = document.createElement('style');
   st.textContent = `
-.bp-hero{display:flex;align-items:center;gap:18px;width:calc(100% - 32px);margin:4px 16px 14px;padding:18px;border:0;border-radius:24px;background:linear-gradient(150deg,#2A1416,#16090A);color:inherit;text-align:left;cursor:pointer}
-.bp-hero.guest{flex-direction:column;align-items:flex-start;gap:6px;background:#1C1C1E}.bp-hero.guest b{font:700 19px var(--sysd)}.bp-hero.guest span{color:var(--ink3);font-size:14px}.bp-hero.guest .btn{margin-top:8px;width:auto;padding:0 22px}
-.bp-hero-tx{display:flex;flex-direction:column;gap:4px;min-width:0}.bp-hero-tx small{font-size:12px;color:#FF8A8A;font-weight:600}.bp-hero-tx b{font:800 24px var(--sysd)}.bp-hero-tx span{font-size:14px;color:var(--ink2);line-height:1.4}
-.bp-setl{display:flex;flex-direction:column;gap:8px;margin:0 16px}
-.bp-setc{display:flex;align-items:center;gap:14px;padding:12px 14px;border:0;border-radius:20px;background:#1C1C1E;color:inherit;text-align:left;cursor:pointer;transition:transform .18s var(--spring)}
-.bp-setc:active,.bp-hero:active,.bp-cell:active,.bp-reward:active{transform:scale(.97)}
-.bp-setc.ended{opacity:.62}
-.bp-setc-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.bp-setc-tx b{font:700 17px var(--sysd)}.bp-setc-tx span{font-size:13px;color:var(--ink3)}.bp-setc-tx em{font-style:normal;font-size:12px;color:#D6B25E}
-.bp-setc-art{width:74px;display:grid;place-items:center}
 .bp-foot{margin:18px 20px 30px;font-size:13px;line-height:1.5;color:var(--ink3)}.bp-foot.c{text-align:center;margin:8px 20px 14px}
-.bp-set-hd{display:flex;align-items:center;gap:18px;margin:0 20px}
-.bp-set-tx{display:flex;flex-direction:column;gap:5px;min-width:0}.bp-set-tx small{font-size:12px;color:#FF8A8A;font-weight:600}.bp-set-tx b{font:800 21px/1.25 var(--sysd)}.bp-set-tx span{font-size:13px;color:var(--ink3)}
 .bp-set-bar{margin:16px 20px 14px}
 .bp-prog{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.bp-prog i{display:block;height:100%;border-radius:4px;background:#C8102E;transform-origin:left;animation:bpFill .9s var(--ease) both}
 @keyframes bpFill{from{transform:scaleX(0)}}
-.bp-reward{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:0 16px 10px;padding:12px 14px;border:0;border-radius:18px;background:#1C1C1E;color:inherit;text-align:left;cursor:pointer}
-.bp-reward div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bp-reward b{font-size:15px}.bp-reward div span{font-size:12px;color:var(--ink3)}
-.bp-reward em{font-style:normal;font-size:12px;font-weight:700;color:#000;background:#30D158;border-radius:10px;padding:3px 8px}
-.bp-reward.ended{opacity:.7;cursor:default}
-.bp-pin{position:relative;display:grid;place-items:center;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3A3A3C,#141416);box-shadow:inset 0 0 0 6px #B8B8BC,inset 0 0 0 9px #6E6E73,0 18px 40px rgba(0,0,0,.55)}
-.bp-pin.gold{box-shadow:inset 0 0 0 6px #E9CF8A,inset 0 0 0 9px #9C7A2E,0 18px 40px rgba(0,0,0,.55),0 0 50px rgba(214,178,94,.3)}
-.bp-pin i{position:absolute;bottom:18px;font:700 11px var(--mono);font-style:normal;color:#C7C7CC}
-.bp-pin.sm{width:52px;height:52px;flex:none;box-shadow:inset 0 0 0 3px #B8B8BC,inset 0 0 0 4px #6E6E73}
-.bp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 4px;margin:0 12px}
-.bp-cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 2px 12px;border:0;background:none;color:inherit;cursor:pointer;transition:transform .18s var(--spring)}
-.bp-cell b{font:600 14px var(--sys);margin-top:4px}.bp-cell small{font-size:11px;color:var(--ink3)}
-.bp-mdot{position:absolute;top:8px;right:calc(50% - 42px);width:9px;height:9px;border-radius:50%;background:#FF453A;border:2px solid #0A0A0B}
-.bp-hid{display:flex;align-items:center;gap:14px;width:calc(100% - 32px);margin:0 16px;padding:12px 14px;border:0;border-radius:20px;background:#1C1C1E;color:inherit;text-align:left;cursor:pointer}
-.bp-hid>span:not(.bp-seal){flex:1;display:flex;flex-direction:column;gap:3px}.bp-hid b{font:700 16px var(--sysd)}.bp-hid small{font-size:13px;color:var(--ink3);line-height:1.4}
 .bp-rule{display:flex;gap:14px;align-items:flex-start}.bp-rule div{display:flex;flex-direction:column;gap:3px}.bp-rule b{font-size:16px}.bp-rule div span{font-size:14px;color:var(--ink3);line-height:1.45}
 .bp-rule-ic{flex:none;width:40px;height:40px;border-radius:12px;background:#2C2C2E;display:grid;place-items:center}
 .bp-det{padding:0 16px 16px}
@@ -327,6 +346,70 @@
 .bp-qr i{background:transparent;border-radius:1px}.bp-qr i.on{background:#1B1712}
 .bp-pass.used .bp-qr{filter:blur(3px)}
 .bp-pass-shop{padding:14px 18px 18px;display:flex;flex-direction:column;gap:3px}.bp-pass-shop b{font-size:16px}.bp-pass-shop span{font-size:13px;color:#6B5A44}
+/* 12-19 badge-led redesign */
+.screen[data-page="passport-sets"],.screen[data-page="stamp-set"]{background:radial-gradient(120% 60% at 50% 0,#1A0E10 0,#0A0A0B 55%) #0A0A0B}
+.bp-season{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;margin:0 20px 6px;cursor:pointer}
+.bp-season-art{position:relative;margin:2px 0 10px;transition:transform .2s var(--spring)}
+.bp-season-art::before{content:"";position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(closest-side,rgba(200,16,46,.32),transparent);z-index:-1}
+.bp-season.guest .bp-season-art::before{display:none}
+.bp-season:active .bp-season-art{transform:scale(.96)}
+.bp-season small,.bp-shd small{font:600 13px var(--sys);color:#FF8A8A}
+.bp-season>b{font:800 30px/1.15 var(--sysd)}
+.bp-season p,.bp-shd p{margin:6px 0 0;font-size:14px;color:var(--ink2);line-height:1.45}
+.bp-season .btn{margin-top:10px;width:auto;padding:0 24px}
+.bp-season-meta{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;font-size:13px;color:var(--ink3)}
+.bp-chip-t{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;background:rgba(255,255,255,.08);color:var(--ink);font:600 13px var(--sys)}
+.bp-season-prog{display:flex;align-items:center;gap:12px;width:100%;max-width:300px;margin-top:12px}
+.bp-season-prog .bp-prog{flex:1}.bp-season-prog span{font:600 14px var(--sys);color:var(--ink3);font-variant-numeric:tabular-nums}.bp-season-prog span b{color:var(--ink);font-size:17px}
+.bp-h2{display:flex;align-items:baseline;justify-content:space-between;margin:28px 20px 12px;font:700 20px var(--sysd)}.bp-h2 small{font:500 13px var(--sys);color:var(--ink3)}
+.bp-recent{display:flex;gap:18px;overflow-x:auto;padding:4px 20px 6px;scrollbar-width:none;scroll-snap-type:x mandatory}
+.bp-recent::-webkit-scrollbar{display:none}
+.bp-recent button{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:96px;border:0;background:none;color:inherit;cursor:pointer;scroll-snap-align:start;padding:0}
+.bp-recent b{font:600 14px var(--sys);margin-top:4px}.bp-recent small{font-size:11px;color:var(--ink3)}
+.bp-chips{display:flex;gap:8px;margin:0 20px 14px;overflow-x:auto;scrollbar-width:none}
+.bp-chips::-webkit-scrollbar{display:none}
+.bp-chips button{flex:none;border:0;border-radius:18px;padding:8px 14px;background:rgba(255,255,255,.08);color:var(--ink2);font:600 14px var(--sys);cursor:pointer}
+.bp-chips button span{color:var(--ink3);font-weight:500;margin-left:2px}
+.bp-chips button.on{background:#F5F5F7;color:#000}.bp-chips button.on span{color:rgba(0,0,0,.5)}
+.bp-wall{display:grid;grid-template-columns:1fr 1fr;gap:22px 10px;margin:0 16px 8px}
+.bp-sb{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:inherit;cursor:pointer;padding:0;text-align:center;animation:bpIn .5s var(--spring) calc(var(--i) * 50ms) both}
+.bp-sb[hidden]{display:none}
+.bp-sb-art{position:relative;margin-bottom:8px;transition:transform .2s var(--spring)}
+.bp-sb:active .bp-sb-art,.bp-cell:active .bp-badge,.bp-recent button:active .bp-badge,.bp-hid:active .bp-badge{transform:scale(.94)}
+.bp-sb-n{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);padding:3px 9px;border-radius:11px;background:#F5F5F7;color:#000;font:700 12px var(--sys);font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.bp-sb-n.done{background:linear-gradient(140deg,#F4E7C4,#D6B25E);color:#4A300A}
+.bp-sb b{font:700 16px var(--sysd)}.bp-sb small{font-size:12px;color:var(--ink3)}.bp-sb em{font-style:normal;font-size:11px;color:#D6B25E}
+.bp-sb.ended{opacity:.5}.bp-sb.ended .bp-sb-n{background:#3A3A3C;color:var(--ink2)}
+@keyframes bpIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
+.bp-shd{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0 24px 8px}
+.bp-shd-n{display:flex;align-items:baseline;gap:6px;margin:4px 0 2px}.bp-shd-n b{font:800 56px/1 var(--sysd);font-variant-numeric:tabular-nums}.bp-shd-n span{font:600 20px var(--sysd);color:var(--ink3)}
+.bp-shd .bp-prog{width:100%;max-width:300px;margin-top:14px;height:6px}
+.bp-shd.ended .bp-prog i{background:#8E8E93}
+.bp-rwrow{display:flex;align-items:center;gap:12px;width:calc(100% - 40px);margin:16px 20px 18px;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.bp-rwrow>span:not(.bp-badge){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bp-rwrow b{font-size:15px}.bp-rwrow small{font-size:12px;color:var(--ink3)}
+.bp-rwrow em{font-style:normal;font-size:12px;font-weight:700;color:#000;background:#30D158;border-radius:10px;padding:3px 8px}
+.bp-hive{display:grid;grid-template-columns:repeat(3,1fr);gap:0 4px;margin:0 10px;padding-bottom:30px}
+.bp-hive .bp-cell:nth-child(3n+2){transform:translateY(34px)}
+.bp-hive.flat{padding-bottom:0}.bp-hive.flat .bp-cell{transform:none!important}
+.bp-cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 12px;border:0;background:none;color:inherit;cursor:pointer;animation:bpIn .5s var(--spring) calc(var(--i) * 35ms) both}
+.bp-cell[hidden]{display:none}
+.bp-cell .bp-badge{transition:transform .2s var(--spring)}
+.bp-cell b{font:600 14px var(--sys);margin-top:6px}.bp-cell small{font-size:11px;color:var(--ink3)}
+.bp-cell:not(.got) b{color:var(--ink3)}
+.bp-mdot{position:absolute;top:8px;right:calc(50% - 46px);width:12px;height:12px;border-radius:50%;background:linear-gradient(140deg,#F4E7C4,#D6B25E);border:2px solid #0A0A0B}
+.bp-hid{display:flex;align-items:center;gap:16px;width:calc(100% - 40px);margin:0 20px;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.bp-hid>span:not(.bp-badge){flex:1;display:flex;flex-direction:column;gap:4px}.bp-hid b{font:700 17px var(--sysd)}.bp-hid small{font-size:13px;color:var(--ink3);line-height:1.45}
+.bp-hid .bp-badge{transition:transform .2s var(--spring)}
+.screen[data-page="passport-sets"] .bp-fair,.screen[data-page="stamp-set"] .bp-fair{margin-top:26px;background:none;padding:0 4px;color:var(--ink3);font-weight:500}
+.bp-det-when{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;margin:0 8px 8px}.bp-det-when b{font:700 19px var(--sysd)}.bp-det-when span{font-size:13px;color:var(--ink3);line-height:1.45}
+.bp-rel{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.bp-rel::-webkit-scrollbar{display:none}
+.bp-rel>span{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:64px}.bp-rel small{font-size:11px;color:var(--ink3)}
+.bp-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:40px 30px 10px}.bp-empty b{font:700 20px var(--sysd);margin-top:12px}.bp-empty span{color:var(--ink3);font-size:14px}.bp-empty .btn{margin-top:12px;width:auto;padding:0 22px}
+.bp-sk{padding:10px 20px;display:flex;flex-direction:column;align-items:center;gap:22px}.bp-sk i{display:block;border-radius:50%;background:rgba(255,255,255,.06);animation:bpSk 1.2s ease-in-out infinite alternate}
+.bp-sk .hero{width:170px;height:170px}.bp-sk div{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;width:100%}.bp-sk div i{aspect-ratio:1}
+@keyframes bpSk{to{opacity:.45}}
+.bp-rw-art .bp-badge{position:relative}.bp-rw-art .bp-no{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);padding:3px 10px;border-radius:11px;background:#F5F5F7;color:#000;font:700 12px var(--mono);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.bp-sb,.bp-cell{animation:none}}
 @media (prefers-reduced-motion:reduce){.bp-press,.bp-flip,.bp-prog i,.bp-scanline,.bp-geo.wait{animation:none!important}.bp-flip{transform:rotateY(180deg)}}
 `;
   document.head.appendChild(st);
