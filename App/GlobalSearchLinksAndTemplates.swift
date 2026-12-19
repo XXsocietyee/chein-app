@@ -283,12 +283,12 @@ enum PlayerContentMPAppWire {
                 (.topic, topics.failure), (.activity, activities.failure), (.club, clubs.failure), (.merchant, merchants.failure)
             ]
             let topicRows = topics.rows.filter { query.matches(kind: .topic, date: $0.startDate, price: nil) }.map {
-                GlobalSearchRow(kind: .topic, sourceID: $0.id, title: $0.name, detail: $0.introduction, imageURL: $0.imageURL)
+                GlobalSearchRow(kind: .topic, sourceID: $0.id, title: $0.name, detail: $0.introduction, imageURL: $0.imageURL, tags: Array($0.categoryNames.prefix(2)))
             }
             let activityRows = activities.rows.filter {
                 query.matches(kind: .activity, date: $0.startDate, price: $0.minimumAmount.map { NSDecimalNumber(decimal: $0).doubleValue })
             }.map {
-                GlobalSearchRow(kind: .activity, sourceID: $0.id, title: $0.name, detail: $0.addressName ?? $0.address, imageURL: $0.imageURL)
+                GlobalSearchRow(kind: .activity, sourceID: $0.id, title: $0.name, detail: $0.addressName ?? $0.address, imageURL: $0.imageURL, tags: Array($0.categoryNames.prefix(2)))
             }
             let clubRows = clubs.rows.map {
                 GlobalSearchRow(kind: .club, sourceID: $0.id, title: $0.name, detail: $0.description, imageURL: $0.cover ?? $0.logo)
