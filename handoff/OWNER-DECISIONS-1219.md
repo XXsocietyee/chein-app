@@ -63,3 +63,6 @@
 57. Remove the background-music toggle; narration never auto-plays (Q21).
 58. Do not start the weekly crew diary (Q22).
 59. Recount the sitemap without creators; close the ~40 stale PRs #305–#434 on old bases (Q23).
+
+## Round 4 (owner 12-19)
+60. **City Monopoly (城市大富翁) is in scope with a real backend** (ownership, rent, 声望, seasons, sets, defence, buyout offers, deeds), following the 12-04 economy decisions in handoff/CITY-MONOPOLY-PLAN-1204.md §2. It is a separate game from 迷雾 (fog) — never mixed on one map.
