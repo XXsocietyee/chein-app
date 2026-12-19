@@ -133,7 +133,7 @@ extension View {
     func nativeZoomDestination(id: String, in namespace: Namespace.ID) -> some View {
         #if os(iOS)
         if #available(iOS 18.0, *) {
-            navigationTransition(.zoom(sourceID: id, in: namespace))
+            self.navigationTransition(.zoom(sourceID: id, in: namespace))
         } else {
             self
         }
@@ -160,7 +160,11 @@ struct L02TopicList: View {
     @State private var openedID: String?
     @State private var openTick = 0
     @State private var chipTick = 0
+    @State private var routePath: [String] = []
+    @State private var leaveArmed = false
     @Namespace private var zoom
+
+    private var canLeave: Bool { session.stack.count > 1 || CheinRoute.hasExit }
 
     private var current: String { liveState ?? state }
     private var source: [L02Topic] { liveTopics ?? L02Topics.all }
@@ -194,17 +198,21 @@ struct L02TopicList: View {
     }
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang))
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
-                #endif
-                .toolbar { toolbar }
-                .navigationDestination(item: $openedID) { id in
-                    NativeTopicDetailHost(topicID: id)
-                        .nativeZoomDestination(id: id, in: zoom)
+        Group {
+            if canLeave {
+                NavigationStack(path: $routePath) {
+                    Color.clear
+                        .background(.background)
+                        .navigationDestination(for: String.self) { _ in listChrome }
                 }
+                .onAppear(perform: armSystemBack)
+                .onChange(of: routePath) { _, next in
+                    if leaveArmed, next.isEmpty { session.pop() }
+                }
+                .background { Color.clear.preference(key: CheinInnerNavigation.self, value: true) }
+            } else {
+                NavigationStack { listChrome }
+            }
         }
         .refreshable { await refreshLive() }
         .sensoryFeedback(.selection, trigger: chipTick)
@@ -221,16 +229,29 @@ struct L02TopicList: View {
         }
     }
 
+    private var listChrome: some View {
+        content
+            .navigationTitle(CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { toolbar }
+            .navigationDestination(item: $openedID) { id in
+                NativeTopicDetailHost(topicID: id)
+                    .nativeZoomDestination(id: id, in: zoom)
+            }
+    }
+
+    private func armSystemBack() {
+        guard !leaveArmed else { return }
+        leaveArmed = true
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { routePath = ["list"] }
+    }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button {
-                session.pop()
-            } label: {
-                Image(systemName: "chevron.backward")
-            }
-            .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
-        }
         ToolbarItem(placement: .topBarTrailing) {
             Button {
                 session.open(CheinLink.to("search"))
@@ -417,37 +438,56 @@ struct NativeHomeRecommendedPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var openedID: String?
     @State private var openTick = 0
+    @State private var routePath: [String] = []
+    @State private var leaveArmed = false
     @Namespace private var zoom
 
+    private var canLeave: Bool { session.stack.count > 1 || CheinRoute.hasExit }
+
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang))
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
-                #endif
-                .toolbar { toolbar }
-                .navigationDestination(item: $openedID) { id in
-                    NativeTopicDetailHost(topicID: id)
-                        .nativeZoomDestination(id: id, in: zoom)
+        Group {
+            if canLeave {
+                NavigationStack(path: $routePath) {
+                    Color.clear
+                        .background(.background)
+                        .navigationDestination(for: String.self) { _ in listChrome }
                 }
+                .onAppear(perform: armSystemBack)
+                .onChange(of: routePath) { _, next in
+                    if leaveArmed, next.isEmpty { session.pop() }
+                }
+                .background { Color.clear.preference(key: CheinInnerNavigation.self, value: true) }
+            } else {
+                NavigationStack { listChrome }
+            }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: openTick)
         .task { try? Tips.configure() }
     }
 
+    private var listChrome: some View {
+        content
+            .navigationTitle(CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { toolbar }
+            .navigationDestination(item: $openedID) { id in
+                NativeTopicDetailHost(topicID: id)
+                    .nativeZoomDestination(id: id, in: zoom)
+            }
+    }
+
+    private func armSystemBack() {
+        guard !leaveArmed else { return }
+        leaveArmed = true
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { routePath = ["list"] }
+    }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            if session.stack.count > 1 || CheinRoute.hasExit {
-                Button {
-                    session.pop()
-                } label: {
-                    Image(systemName: "chevron.backward")
-                }
-                .accessibilityLabel(Text(L02Copy.back.text(lang)))
-            }
-        }
         ToolbarItem(placement: .topBarTrailing) {
             Button {
                 session.open(CheinLink.to("scan-entry"))

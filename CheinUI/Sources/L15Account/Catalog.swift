@@ -71,10 +71,25 @@ public struct L15AccountScreen: View {
         }
     }
 
+    /// Settings opened from 我的 is the lane root, so it is pushed here to keep the system back button.
+    private var settingsNeedsSystemBack: Bool {
+        root.pageID == "settings" && (CheinRoute.hasExit || localBack != nil)
+    }
+
     private var accountStack: some View {
         CheinLaneStack(path: $hub.stack) {
-            AccountPageBody(route: root)
-                .modifier(AccountLanePop())
+            if settingsNeedsSystemBack {
+                Color.clear
+                    .onAppear {
+                        guard hub.stack.isEmpty else { return }
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { hub.stack = [root] }
+                    }
+            } else {
+                AccountPageBody(route: root)
+                    .modifier(AccountLanePop())
+            }
         } destination: { route in
             AccountPageBody(route: route)
         } chrome: { page in
@@ -92,6 +107,11 @@ public struct L15AccountScreen: View {
         }
         .animation(CheinMotion.push, value: hub.stack)
         .preference(key: CheinInnerNavigation.self, value: !hub.stack.isEmpty)
+        .onChange(of: hub.stack.isEmpty) { wasEmpty, isEmpty in
+            guard settingsNeedsSystemBack, isEmpty, !wasEmpty else { return }
+            if let localBack { localBack() }
+            else { CheinRoute.exitRoute() }
+        }
     }
 }
 

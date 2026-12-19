@@ -89,9 +89,9 @@ struct NativeTopicDetail: View {
             }
         }
         .background(.background)
-        .navigationTitle(state == "loading" ? L17Copy("主题", "Theme").text(lang) : topic.title.text(lang))
+        .navigationTitle(L17Copy("主题详情", "Theme details").text(lang))
         #if os(iOS)
-        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
+        .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar { toolbar }
         .toolbar(.visible, for: .navigationBar)
@@ -135,14 +135,13 @@ struct NativeTopicDetail: View {
 
     private var detail: some View {
         List {
-            if typeSize.isAccessibilitySize {
-                Section {
-                    Text(topic.title.text(lang))
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .listRowBackground(Color.clear)
-                }
+            Section {
+                Text(topic.title.text(lang))
+                    .font(typeSize.isAccessibilitySize ? .largeTitle : .title2)
+                    .fontWeight(.bold)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .listRowBackground(Color.clear)
+                    .accessibilityAddTraits(.isHeader)
             }
             Section {
                 cover
@@ -156,6 +155,11 @@ struct NativeTopicDetail: View {
                 Section {
                     statusLabel
                 }
+            }
+            Section {
+                ctaBar
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             }
             Section {
                 Picker(L17Copy("内容", "Content").text(lang), selection: $tab) {
@@ -177,9 +181,6 @@ struct NativeTopicDetail: View {
         #endif
         .scrollContentBackground(.hidden)
         .background(.background)
-        .safeAreaInset(edge: .bottom) {
-            ctaBar
-        }
     }
 
     private var cover: some View {
@@ -278,7 +279,7 @@ struct NativeTopicDetail: View {
                         Text(chapter.story.text(lang))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.vertical, 4)
                 }
@@ -379,9 +380,7 @@ struct NativeTopicDetail: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(blocked || state == "offline")
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
+        .padding(.horizontal, 4)
     }
 
     private var ctaTitle: CheinCopy {

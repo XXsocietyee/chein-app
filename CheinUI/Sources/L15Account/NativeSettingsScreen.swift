@@ -33,6 +33,7 @@ struct NativeSettingsScreen: View {
     @State private var showsLanguage = false
     @State private var showsHowTo = false
     @State private var showsSignOut = false
+    @State private var languageAtOpen: CheinLang = .zh
 
     init(state: String) {
         self.state = state
@@ -58,20 +59,9 @@ struct NativeSettingsScreen: View {
         }
         .navigationTitle(hub.text(C("设置", "Settings")))
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar(.visible, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    if let lanePop = hub.lanePop { lanePop() }
-                    else { CheinRoute.exitRoute() }
-                } label: {
-                    Image(systemName: "chevron.backward")
-                }
-                .accessibilityLabel(Text(hub.text(C("返回", "Back"))))
-            }
-        }
         .sensoryFeedback(.selection, trigger: toggleTick)
         .task { await loadLive() }
         .task { try? Tips.configure() }
@@ -96,12 +86,19 @@ struct NativeSettingsScreen: View {
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(hub.text(C("取消", "Cancel")), role: .cancel) {
+                            languageBinding.wrappedValue = languageAtOpen
+                            showsLanguage = false
+                        }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(hub.text(C("完成", "Done"))) { showsLanguage = false }
                     }
                 }
             }
             .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showsHowTo) {
             NavigationStack {
@@ -128,6 +125,7 @@ struct NativeSettingsScreen: View {
                 }
             }
             .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
@@ -197,6 +195,7 @@ struct NativeSettingsScreen: View {
     private var generalSection: some View {
         Section(hub.text(C("通用", "General"))) {
             Button {
+                languageAtOpen = hub.lang
                 showsLanguage = true
             } label: {
                 LabeledContent(hub.text(C("语言", "Language")), value: hub.lang == .en ? "English" : "简体中文")

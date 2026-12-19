@@ -209,6 +209,7 @@ public struct CheinAppRoot: View {
         L01FrameShell(page: page, state: state)
             .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
+            .preferredColorScheme(.dark)
     }
 }
 
