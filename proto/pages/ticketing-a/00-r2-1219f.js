@@ -97,7 +97,7 @@
   R2.empty = (o) => `<div class="r2-cuv"><span class="r2-cuv-ic">${o.seal ? R2.seal(o.seal, { z: 56, off: true }) : I(o.icon || 'info', 44)}</span><b>${esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}${o.action ? R2.btn(o.action[0], o.action[1], { kind: 'tinted' }) : ''}</div>`;
   R2.error = (o) => R2.empty(Object.assign({ icon: 'wifioff', title: T('加载失败', 'Couldn’t load'), sub: T('检查网络后重试', 'Check your connection and try again'), action: [T('重试', 'Try again'), { state: 'normal' }] }, o || {}));
   R2.signedOut = () => R2.empty({ icon: 'person', title: T('登录后查看', 'Sign in to continue'), action: [T('登录', 'Sign in'), { push: 'login' }] });
-  R2.noPerm = (t) => R2.empty({ icon: 'lock', title: t || T('没有权限', 'No access'), sub: T('请联系管理员开通', 'Ask an admin for access'), action: [T('返回', 'Go back'), { back: '' }] });
+  R2.noPerm = (t) => R2.empty({ icon: 'lock', title: t || T('没有权限', 'No access'), sub: T('请联系管理员开通', 'Ask an admin for access') });
   R2.skeleton = (k) => {
     const r = '<div class="r2-sk-row"><i class="r2-sk sq"></i><span><i class="r2-sk l1"></i><i class="r2-sk l2"></i></span></div>';
     if (k === 'detail') return `<div class="r2-skel" aria-busy="true"><i class="r2-sk hero"></i><i class="r2-sk t"></i><i class="r2-sk l2"></i><div class="r2-list">${r + r + r}</div></div>`;
@@ -182,8 +182,9 @@
 .r2-seal.off::after{border-style:dashed;opacity:.35}
 .r2-seal.stamp-in{animation:r2-stamp .52s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes r2-stamp{0%{transform:scale(1.6) rotate(var(--r));opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(var(--r))}}
-.r2-stamp{--w:100%;--h:auto;display:block;width:var(--w);padding:7px;background:#F5F0E6;position:relative;
-  -webkit-mask:radial-gradient(circle 4px at 4px 4px,#0000 98%,#000) -4px -4px/10px 10px;mask:radial-gradient(circle 4px at 4px 4px,#0000 98%,#000) -4px -4px/10px 10px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.28))}
+.r2-stamp{--w:100%;--h:auto;display:block;width:var(--w);padding:9px;background:#F5F0E6;position:relative;filter:drop-shadow(0 8px 18px rgba(0,0,0,.28));
+  -webkit-mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,radial-gradient(circle 3.6px at 5px 5px,#0000 96%,#000) -5px -5px/10px 10px;
+  mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,radial-gradient(circle 3.6px at 5px 5px,#0000 96%,#000) -5px -5px/10px 10px}
 .r2-stamp img{display:block;width:100%;height:var(--h);aspect-ratio:4/3;object-fit:cover}
 .r2-stamp.big img{aspect-ratio:5/4}
 .r2-stamp.sq img{aspect-ratio:1}
@@ -232,6 +233,10 @@
 .r2-dot.live i{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent)}
 .r2-cta{position:sticky;bottom:0;z-index:15;display:flex;gap:10px;padding:14px 20px calc(16px + env(safe-area-inset-bottom,0px) + 18px);margin-top:28px;background:linear-gradient(color-mix(in srgb,var(--r2-paper) 0%,transparent),var(--r2-paper) 36%)}
 .r2-cta>*{flex:1}
+.screen:has(>.r2-mark):has(>.r2-cta){display:flex;flex-direction:column}
+.screen:has(>.r2-mark):has(>.r2-cta)>*{flex-shrink:0}
+.screen:has(>.r2-mark)>.r2-cta{margin-top:auto}
+.screen:has(>.r2-mark) .seg.cyt-fill button.sel{color:var(--r2-ink)!important}
 .r2-btn{border:0;height:52px;border-radius:26px;padding:0 20px;font:600 17px var(--sys);display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform .18s var(--spring),opacity .2s;white-space:nowrap}
 .r2-btn:active{transform:scale(.96)}
 .r2-btn.primary{background:var(--r2-btn);color:var(--r2-on-btn)}
