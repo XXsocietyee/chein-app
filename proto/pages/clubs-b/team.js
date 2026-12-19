@@ -90,7 +90,7 @@
       if (state === 'success') {
         return `<div class="state-box clubs-b-ins" style="margin-top:20px"><span class="ico" style="background:rgba(48,209,88,.18);color:#5BE584">${I('check', 26)}</span><b>队伍已创建</b><p>${TM.createMax} 人队伍 · ${TM.inviteOnly ? '仅邀请' : '公开招募'}。把邀请码发给队友，他们就能加入。</p></div>
           <div class="clubs-b-card" style="padding:16px"><div class="small faint">你的队伍邀请码</div><div class="between" style="margin-top:6px"><b style="font:700 24px var(--mono);letter-spacing:1px" class="num">${TM.code}</b><button class="clubs-b-copy"${B.cb('teamCopy')} aria-label="复制邀请码">复制</button></div></div>
-          <div class="clubs-b-cta"><button class="btn primary" data-sheet="teamInvite">${I('share', 18)}邀请队友</button><button class="btn secondary" data-push="team-detail" data-params='{"teamId":"31"}'>进入队伍</button></div>`;
+          <div class="clubs-b-cta"><button class="btn primary" data-push="team-detail" data-params='{"teamId":"31"}'>进入队伍</button></div>`;
       }
       const tk = MY_TICKETS[state === 'started' ? 1 : TM.activity];
       const started = state === 'started' || tk.started;
@@ -155,15 +155,11 @@
         <div class="row" style="gap:28px;margin-top:12px"><div><b style="font:700 17px var(--sysd)">${members.length}/${TM.max}</b><div class="tiny faint">当前成员</div></div><div><b style="font:700 17px var(--sysd)">12月13日 19:30</b><div class="tiny faint">场次开始</div></div></div></div>`;
       // seats
       // 12-19d: seats as tappable people (name under each avatar, 队长 as a caption, not an overlay badge); counts as a 3-column stat grid; expiry as one caption
-      html += `<div class="clubs-b-card tdx-seats"><div class="tdx-row">${members.map((m, i) => `<button type="button" class="tdx-seat clubs-b-ins" style="animation-delay:${i * 70}ms" data-push="user-profile" data-params='{"name":"${esc(m.name)}"}'><img class="avatar" src="${m.avatar}" width="52" height="52" alt=""><b>${esc(m.name)}</b><small>${m.role === 1 ? '队长' : '队员'}</small></button>`).join('')}${Array.from({ length: open }, (_, i) => `<button type="button" class="tdx-seat clubs-b-ins" style="animation-delay:${(members.length + i) * 70}ms" data-sheet="teamInvite" aria-label="邀请队友补位"><span class="tdx-open">${I('plus', 20)}</span><b>空位</b><small>邀请</small></button>`).join('')}</div>
+      html += `<div class="clubs-b-card tdx-seats"><div class="tdx-row">${members.map((m, i) => `<button type="button" class="tdx-seat clubs-b-ins" style="animation-delay:${i * 70}ms" data-push="user-profile" data-params='{"name":"${esc(m.name)}"}'><img class="avatar" src="${m.avatar}" width="52" height="52" alt=""><b>${esc(m.name)}</b><small>${m.role === 1 ? '队长' : '队员'}</small></button>`).join('')}${Array.from({ length: open }, (_, i) => `<span class="tdx-seat clubs-b-ins" style="animation-delay:${(members.length + i) * 70}ms" role="img" aria-label="空位"><span class="tdx-open"></span><b>空位</b><small>&nbsp;</small></span>`).join('')}</div>
         ${P.c7.stat([{ v: members.length, l: '持有效票' }, { v: TM.applicants.length, l: '待审申请' }, { v: open, l: '还可加入', meter: members.length / 4 }], { cls: 'tdx-c7' })}<!-- §7 · affectui Stat Card + bencho Rolling counter --><p class="tdx-cap">${I('clock', 12)}邀请 3 天后失效</p></div>`;
-      // invite pill
-      if (joined && status === 0) {
-        html += TM.pill
-          ? `<div class="clubs-b-card clubs-b-ins" style="margin-top:12px;padding:14px 16px"><button class="link small faint" style="color:var(--ink3)"${B.cb('tdPill', 0)} aria-label="收起邀请码">你的队伍邀请码</button><div class="between" style="margin-top:6px"><b class="num" style="font:700 20px var(--mono);letter-spacing:1px;user-select:all">${TM.code}</b><button class="clubs-b-copy"${B.cb('teamCopy')} aria-label="复制邀请码">复制</button></div></div>`
-          : `<button class="clubs-b-card" style="margin-top:12px;width:calc(100% - 32px);border:0;color:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:14px 16px;cursor:pointer"${B.cb('tdPill', 1)} aria-label="展开队伍邀请码"><span>队伍邀请码已生成</span>${I('chev', 16)}</button>`;
-      }
-      if (status === 0) html += `<div class="row pad" style="margin-top:14px"><button class="btn primary" style="flex:1.4" data-sheet="teamInvite">邀请队友</button>${joined ? '<button class="btn secondary" style="flex:1" data-sheet="qr" aria-label="队伍二维码与加入码">二维码</button>' : '<button class="btn secondary" style="flex:1" data-push="team-join" aria-label="加入队伍">加入队伍</button>'}</div>`;
+      // 12-19f lane I: the invite-code card left page content (team QR and code are in the toolbar ⋯)
+      // 12-19f lane I: no invitation controls in content — 邀请队友 is the toolbar +, QR / code / sent invites are in ⋯
+      if (status === 0 && !joined) html += `<div class="row pad" style="margin-top:14px"><button class="btn primary" data-ivx="open" aria-label="加入队伍">加入队伍</button></div>`;
       if (leader && status === 0) html += `<div class="clubs-b-card" style="margin-top:14px"><div class="clubs-b-row static"><div class="tx"><b>公开招募</b><span>${TM.publicJoin ? '附近持本场票的玩家可以申请加入' : '只有拿到邀请码的人能加入'}</span></div><button class="toggle${TM.publicJoin ? ' on' : ''}"${B.cb('tdPublic')} aria-label="公开招募" aria-pressed="${TM.publicJoin}"></button></div></div>`;
       // applicants
       if (leader && status === 0) {
