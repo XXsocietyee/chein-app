@@ -167,12 +167,12 @@ prototype id column names the lane.
 
 ## Open questions / known gaps
 
-1. Info-only alerts: some lanes still use an A alert for a notice that has only one button (for example the L18 game-import failure, the L18 info dialog and the L12 ledger notice). Should these become toasts?
+1. Info-only alerts: some lanes still use an A alert for a notice that has only one button (for example the L18 game-import failure, the L18 create-node-game info dialog and the L09 settlement ledger notice (which also fires during a sheet dismiss)). Should these become toasts?
 2. Standard (non-tall) sheets in L08 `L08DragSheet` have no ×; they dismiss by swipe or by their own buttons.
 3. 再想想 / 取消 buttons inside D forms close directly and do not go through the dirty guard. The guard only covers swipe and ×.
 4. Host actions do not call `onClose`. Every converted caller was checked to clear its own state, but earlier-lane callers were only spot-checked.
 5. L13 menu items marked `closes: false` now always close the menu, because system action sheets always close.
-6. Sequenced swaps (close one sheet, open another) use a short delay where the two came from different presenters: L19 poster → share, and the L17 / L20 menu → sheet hand-offs. Root-level share sheets opened while a sheet is already up still conflict in L08 (share after a menu).
+6. A close-then-open swap between two different presenters is delayed only for the L19 poster → share hand-off. Other swaps rely on the hosts waiting for the closing sheet; this covers A and B only, not sheets, so a sheet opened in the same tick as a sibling closes may need the same delay (seen in the L19 audit 背包 button). Root-level share sheets opened while a sheet is already up still conflict in L08 (share after a menu).
 7. L16 report and appeal stacks and the L18 topic-editor `sheetBehind` stack render as nested native sheets. A sheet behind a share is not kept mounted. This matches the old visual, but the lower sheet re-presents when the share opens.
 
 ## Evidence
