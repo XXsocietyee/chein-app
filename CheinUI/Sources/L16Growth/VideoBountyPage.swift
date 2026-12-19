@@ -70,7 +70,8 @@ struct VideoBountyPage: View {
                 if tab == 0 { submissions } else { accruals }
             }
         }
-        .sheet(isPresented: $rules) {
+        .onChange(of: bus.sheetClear) { _, _ in rules = false }
+        .l16Sheet(isPresented: $rules) {
             L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules")) {
                 Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
                     .font(.chein(.body))
@@ -78,7 +79,6 @@ struct VideoBountyPage: View {
                     .fixedSize(horizontal: false, vertical: true)
                 CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang)) { rules = false }
             }
-            .l16SheetChrome(full: true)
         }
         .task(id: phase) {
             guard phase == "submitting", !didFinish else { return }
@@ -132,8 +132,7 @@ struct VideoBountyPage: View {
                 .fixedSize(horizontal: false, vertical: true)
             CheinField(CheinCopy(zh: "原视频分组（选填）", en: "Original video group (optional)").text(lang), text: $group)
             if phase == "submitting" {
-                ProgressView()
-                    .tint(CheinColor.primaryText)
+                L16Spin()
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.primaryFill, in: Capsule())
             } else {
@@ -196,7 +195,7 @@ struct VideoBountyPage: View {
                                 CheinButton(CheinCopy(zh: "申诉", en: "Appeal").text(lang), kind: .secondary) {
                                     bus.ask(L16DialogSpec(
                                         title: CheinCopy(zh: "申诉审核结果？", en: "Appeal review result?"),
-                                        message: CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知你", en: "The platform reviews this entry again and sends the result in a message."),
+                                        message: CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知", en: "The platform reviews this entry again and sends the result in a message."),
                                         confirm: CheinCopy(zh: "提交申诉", en: "Submit appeal"),
                                         onConfirm: {
                                             if let i = subs.firstIndex(where: { $0.id == sub.id }) {

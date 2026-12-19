@@ -142,6 +142,7 @@ struct BadgesPage: View {
                 ) { bus.push(CheinLink.to("roam-passport"), lang: lang) }
             }
         }
+        .onChange(of: bus.sheetClear) { _, _ in selected = nil }
         .l16Sheet(item: $selected, full: true) { badge in
             L16BadgeDetail(badge: badge) { selected = nil }
         }
@@ -424,7 +425,7 @@ struct Badge3DPage: View {
             angle += liveSpin
             held = true
         }
-        withAnimation(CheinMotion.pop) {
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
             angle += 180
             dragStart = angle
         }

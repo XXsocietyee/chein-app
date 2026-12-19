@@ -77,14 +77,29 @@ struct L16DialogSpec: Identifiable {
     let onConfirm: () -> Void
 }
 
+struct L16MenuItem: Identifiable {
+    let id = UUID()
+    let title: CheinCopy
+    var destructive = false
+    let action: () -> Void
+}
+
+struct L16MenuSpec: Identifiable {
+    let id = UUID()
+    var title: CheinCopy?
+    let items: [L16MenuItem]
+}
+
 @MainActor
 final class L16Bus: ObservableObject {
     @Published var toast: String?
     @Published var showShare = false
     @Published var dialog: L16DialogSpec?
+    @Published var menu: L16MenuSpec?
     @Published var pending: L16Dest?
     @Published var pushToken = 0
     @Published var popToken = 0
+    @Published var sheetClear = 0
     private var toastNonce = 0
 
     func say(_ copy: CheinCopy, lang: CheinLang) {
@@ -102,6 +117,16 @@ final class L16Bus: ObservableObject {
     func ask(_ spec: L16DialogSpec) { dialog = spec }
 
     func closeDialog() { dialog = nil }
+
+    func askMenu(_ spec: L16MenuSpec) { menu = spec }
+
+    func closeMenu() { menu = nil }
+
+    func clearSheets() {
+        showShare = false
+        menu = nil
+        sheetClear += 1
+    }
 
     func push(_ pageID: String, state: String = "normal", param: String? = nil, lang: CheinLang) {
         let id = CheinLink.to(pageID)
@@ -249,7 +274,7 @@ struct L16IconButton: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L16Press())
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
@@ -368,7 +393,7 @@ struct L16FillTabs: View {
                                     .frame(height: CheinRadius.xs / 2)
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L16Press())
                     .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
                 }
             }
@@ -403,7 +428,7 @@ struct L16Segment: View {
                         .padding(.horizontal, CheinSpace.side)
                         .background(index == i ? CheinColor.primaryFill : Color.clear, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L16Press())
                 .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
             }
         }
@@ -648,10 +673,12 @@ struct L16Status: View {
             if spinning {
                 L16Spin()
             } else {
-                Image(systemName: symbol)
-                    .font(.chein(.title1))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                L16PopIn {
+                    Image(systemName: symbol)
+                        .font(.chein(.title1))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
             }
             Text(title.text(lang))
                 .font(.chein(.title3, weight: .bold))
@@ -841,6 +868,7 @@ struct L16Segments: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
+        .buttonStyle(L16Press())
         .cheinHaptic(.selection, trigger: taps)
     }
 }
@@ -1065,7 +1093,7 @@ struct L16Sheet<Content: View>: View {
                 }
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     L16GlassIn {
-                        CheinGlassClose {
+                        L16CloseButton {
                             if let control { control.close() } else { dismiss() }
                         }
                     }
@@ -1106,8 +1134,31 @@ struct L16Sheet<Content: View>: View {
     }
 }
 
+struct L16CloseButton: View {
+    @Environment(\.cheinLang) private var lang
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .buttonStyle(L16Press())
+        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+        .cheinHaptic(.light, trigger: taps)
+    }
+}
+
 struct L16ShareSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l16SheetControl) private var control
     @EnvironmentObject private var bus: L16Bus
     @Environment(\.dismiss) private var dismiss
 
@@ -1133,7 +1184,8 @@ struct L16ShareSheet: View {
 
     private func shareButton(_ item: (CheinCopy, String, CheinCopy)) -> some View {
         Button {
-            dismiss()
+            if let control { control.close() } else { dismiss() }
+            bus.clearSheets()
             bus.say(item.2, lang: lang)
         } label: {
             VStack(spacing: CheinRadius.xs) {
@@ -1165,13 +1217,14 @@ struct L16DialogView: View {
     let spec: L16DialogSpec
     @State private var taps = 0
     @State private var shown = false
+    @State private var closing = false
 
     var body: some View {
         ZStack {
             CheinColor.secondaryFill
                 .opacity(shown || reduceMotion ? 1 : 0)
                 .ignoresSafeArea()
-                .onTapGesture { bus.closeDialog() }
+                .onTapGesture { dismissDialog() }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 if spec.destructive {
                     Image(systemName: "exclamationmark.triangle")
@@ -1195,8 +1248,7 @@ struct L16DialogView: View {
                     Button {
                         taps += 1
                         let action = spec.onConfirm
-                        bus.closeDialog()
-                        action()
+                        dismissDialog(then: action)
                     } label: {
                         Text(spec.confirm.text(lang))
                             .font(.chein(.body, weight: .semibold))
@@ -1209,12 +1261,11 @@ struct L16DialogView: View {
                 } else {
                     CheinButton(spec.confirm.text(lang)) {
                         let action = spec.onConfirm
-                        bus.closeDialog()
-                        action()
+                        dismissDialog(then: action)
                     }
                 }
                 CheinButton(spec.cancel.text(lang), kind: .secondary) {
-                    bus.closeDialog()
+                    dismissDialog()
                 }
             }
             .padding(CheinSpace.side)
@@ -1226,6 +1277,98 @@ struct L16DialogView: View {
         .accessibilityAddTraits(.isModal)
         .onAppear {
             withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
+        }
+    }
+
+    private func dismissDialog(then action: (() -> Void)? = nil) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = false }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            bus.closeDialog()
+            action?()
+        }
+    }
+}
+
+struct L16MenuView: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var bus: L16Bus
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let spec: L16MenuSpec
+    @State private var shown = false
+    @State private var closing = false
+    @State private var taps = 0
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            CheinColor.secondaryFill
+                .opacity(shown || reduceMotion ? 1 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { dismissMenu() }
+            VStack(spacing: CheinSpace.side) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinRadius.xs / 2)
+                if let title = spec.title {
+                    Text(title.text(lang))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                }
+                ForEach(spec.items) { item in
+                    Button {
+                        taps += 1
+                        let action = item.action
+                        dismissMenu(then: action)
+                    } label: {
+                        Text(item.title.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(L16Press())
+                }
+                Button {
+                    dismissMenu()
+                } label: {
+                    Text(CheinCopy(zh: "取消", en: "Cancel").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.surface, in: Capsule())
+                }
+                .buttonStyle(L16Press())
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.6)
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : CheinSpace.sectionTop)
+        }
+        .accessibilityAddTraits(.isModal)
+        .cheinHaptic(.selection, trigger: taps)
+        .onAppear {
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
+        }
+    }
+
+    private func dismissMenu(then action: (() -> Void)? = nil) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = false }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            bus.closeMenu()
+            action?()
         }
     }
 }
@@ -1291,7 +1434,7 @@ public struct L16Screen: View {
 
     public var body: some View {
         let top = stack.last ?? L16Dest(pageID: "character", state: "normal", param: nil)
-        ZStack {
+        return ZStack {
             GeometryReader { geo in
                 let pageWidth = max(geo.size.width, 1)
                 ZStack {
@@ -1309,6 +1452,9 @@ public struct L16Screen: View {
             }
             if let dialog = bus.dialog {
                 L16DialogView(spec: dialog)
+            }
+            if let menu = bus.menu {
+                L16MenuView(spec: menu)
             }
             if let toast = bus.toast {
                 L16Toast(text: toast)

@@ -97,6 +97,7 @@ struct CharacterPage: View {
         }
         .cheinHaptic(.success, trigger: reloaded)
         .cheinHaptic(.success, trigger: refreshed)
+        .onChange(of: bus.sheetClear) { _, _ in sheet = nil }
         .l16Sheet(item: $sheet) { item in
             switch item {
             case .help:

@@ -54,8 +54,9 @@ struct GrowthCenterPage: View {
                 L16Section(title: CheinCopy(zh: "我的徽章", en: "My badges").text(lang), trailing: empty ? "0" : "\(featured.count)")
                 badgesBlock
                 if phase == "celebrate" {
-                    L16Banner(text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge “Night Walker” lit up!").text(lang), systemName: "sparkles", tone: CheinColor.accent)
-                        .transition(.scale)
+                    L16PopIn {
+                        L16Banner(text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge “Night Walker” lit up!").text(lang), systemName: "sparkles", tone: CheinColor.accent)
+                    }
                 }
             default:
                 EmptyView()
@@ -70,6 +71,7 @@ struct GrowthCenterPage: View {
             }
         }
         .animation(CheinMotion.pop, value: phase)
+        .onChange(of: bus.sheetClear) { _, _ in sheet = nil }
         .l16Sheet(item: $sheet, full: sheetIsFull) { item in
             switch item {
             case .stat(let key):
