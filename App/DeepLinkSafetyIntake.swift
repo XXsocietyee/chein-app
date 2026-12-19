@@ -31,6 +31,10 @@ extension AppSession {
            !closed,
            let intent = DeepLinkSafetyAudit.navigationIntent(for: destination) {
             receiveNativeIntent(intent)
+        } else if !closed, scheme == "https" || scheme == "http" {
+            // A rejected web link still tells the player it can't be opened (as chein:// does) instead of doing nothing.
+            // Other schemes stay inert: SDK and payment callbacks must never surface a page.
+            receiveNativeIntent(.routeError(.unsupported))
         }
         return true
     }
