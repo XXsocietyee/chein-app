@@ -8,7 +8,7 @@ public struct ClubCommunityPost: Equatable, Identifiable {
     public let id: Int, clubID: Int?, authorMemberID: Int?, type: Int
     public private(set) var version: Int
     public let content: String, images: [String], nickname: String, createTime: String
-    public let clubName: String
+    public private(set) var clubName: String
     public let liked: Bool, edited: Bool, viewerCanManage: Bool
     public private(set) var pinned: Bool
     public let likeCount: Int, commentCount: Int
@@ -28,6 +28,12 @@ public struct ClubCommunityPost: Equatable, Identifiable {
     /// The same post after a confirmed pin / unpin (MP wave2 959a0ea7 `placeClubPostPin`).
     public func pinning(_ pinned: Bool, version: Int) -> ClubCommunityPost {
         var copy = self; copy.pinned = pinned; copy.version = version; return copy
+    }
+    /// `post/list` page rows carry no `clubName`; the same post embedded in a repost does. Everything else must match.
+    func sameProof(as other: ClubCommunityPost) -> Bool {
+        var mine = self, theirs = other
+        mine.clubName = ""; theirs.clubName = ""
+        return mine == theirs
     }
     public init(json: [String: Any]) throws {
         guard let id = json["id"] as? Int, id > 0 else { throw ClubCommunityFailure.invalid }
