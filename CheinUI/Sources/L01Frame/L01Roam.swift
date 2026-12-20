@@ -66,6 +66,13 @@ struct RoamPage: View {
                 place: CheinCopy(zh: place, en: place)
             )
             activity.coverURL = item.coverURL
+            switch item.productType {
+            case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City orienteering")
+            case 2:
+                activity.tag = CheinCopy(zh: "自由探索", en: "Free explore")
+                activity.tagFree = true
+            default: break
+            }
             return activity
         }
     }
@@ -158,16 +165,17 @@ struct RoamPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinRadius.xs)
                     }
-                    L01RoamPlainTabs(
-                        titles: [CheinCopy(zh: "开始漫游", en: "Start roaming"), CheinCopy(zh: "漫游护照", en: "Roam Passport")],
+                    // ref handoff/parity-ref-1220/roam.png: the segmented track inset 44 pt (`.xcx-tabs` 46 rpx + R4 seg).
+                    CheinPaperSegmented(
+                        [CheinCopy(zh: "开始漫游", en: "Start roaming").text(lang), CheinCopy(zh: "漫游护照", en: "Roam Passport").text(lang)],
                         index: Binding(
                             get: { session.roamTab },
                             set: { next in withAnimation(CheinMotion.glass) { session.roamTab = next } }
                         )
                     )
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, 2)
-                    .padding(.bottom, CheinRadius.s)
+                    .padding(.horizontal, 44 - CheinPaper.side)
+                    .padding(.top, 6)
+                    .padding(.bottom, 10)
                     if session.roamTab == 0 {
                         startPane
                             .transition(.opacity)
@@ -218,8 +226,9 @@ struct RoamPage: View {
             .buttonStyle(L01PressStyle(scale: 0.9))
             .accessibilityIdentifier("roam.profile")
             .accessibilityLabel(Text(CheinCopy(zh: "打开我的", en: "Open profile").text(lang)))
+            // `.xcx-title` 54 rpx ≈ 28 pt bold, 20 pt under the avatar.
             L01Text(CheinCopy(zh: "漫游", en: "Roam"))
-                .font(.chein(.largeTitle, weight: .bold))
+                .font(.chein(.title1, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -408,31 +417,46 @@ struct RoamPage: View {
                                 session.open("activity-detail", params: ["id": activity.id], fromCard: true)
                             }
                         } label: {
+                            // `.xcx-ac`: cover, black fade from 30 %, tag chip, 15.5 pt bold title, 12 pt place line.
                             ZStack(alignment: .bottomLeading) {
                                 L01HomePhoto(activity.picture)
                                 L01LiveCoverOverlay(url: activity.coverURL)
                                 LinearGradient(
                                     stops: [
-                                        .init(color: CheinColor.settingsGround.opacity(0), location: 0.45),
-                                        .init(color: CheinColor.settingsGround.opacity(0.42), location: 1)
+                                        .init(color: Color.black.opacity(0), location: 0.3),
+                                        .init(color: Color.black.opacity(0.8), location: 1)
                                     ],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if let tag = activity.tag {
+                                        Text(tag.text(lang))
+                                            .font(.chein(.caption, weight: .bold))
+                                            .foregroundStyle(Color.black)
+                                            .lineLimit(1)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2)
+                                            .background(activity.tagFree ? L01RoamTone.free : L01RoamTone.place,
+                                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                            .padding(.bottom, 4)
+                                    }
                                     L01Text(activity.title)
                                         .font(.chein(.body, weight: .bold))
-                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .foregroundStyle(Color.white)
+                                        .lineLimit(1)
                                     L01Text(L01RoamCopy.caption(activity))
-                                        .font(.chein(.footnote))
-                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(Color.white.opacity(0.7))
+                                        .lineLimit(1)
+                                        .padding(.top, 4)
                                 }
                                 .multilineTextAlignment(.leading)
-                                .padding(.horizontal, CheinSpace.side - 2)
-                                .padding(.bottom, CheinRadius.s)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 10)
                             }
                             .frame(width: L01RoamMetric.cardWidth, height: L01RoamMetric.cardHeight)
-                            .clipShape(CheinRadius.continuous(CheinRadius.m))
+                            .clipShape(RoundedRectangle(cornerRadius: 14.5, style: .continuous))
                             .contentShape(CheinRadius.continuous(CheinRadius.m))
                         }
                         .buttonStyle(L01CardTap())
@@ -752,14 +776,20 @@ private enum L01RoamMetric {
     static let stubWidth: CGFloat = 98
     /// `.xcx-ava`: 77 rpx.
     static let avatar: CGFloat = 41
-    /// `.pcard` 250 × 170 on 漫游.
-    static let cardWidth: CGFloat = 250
-    static let cardHeight: CGFloat = 170
+    /// `.xcx-ac` 540 × 330 rpx (289 × 177 pt), 27 rpx corners.
+    static let cardWidth: CGFloat = 289
+    static let cardHeight: CGFloat = 177
     /// `.rpp-box` 308 rpx, `.rpp-trip` 615 × 398 rpx at 0.52 pt/rpx.
     static let tile: CGFloat = 160
     static let tileRadius: CGFloat = 14
     static let tripWidth: CGFloat = 320
     static let tripHeight: CGFloat = 207
+}
+
+/// `.xcx-ac .tag` fills: `.place` #5A90D6, `.free` #5DBE6E (the roam stubs' blue / green).
+private enum L01RoamTone {
+    static let place = CheinPaper.roamTag
+    static let free = CheinPaper.roamGreen
 }
 
 private enum L01RoamCopy {
@@ -768,7 +798,10 @@ private enum L01RoamCopy {
         case "a1": return CheinCopy(zh: "今晚 19:30 · 外滩 · 2.1 km", en: "Tonight 19:30 · The Bund · 2.1 km")
         case "a2": return CheinCopy(zh: "周六 14:00 · 武康路 · 3.4 km", en: "Sat 14:00 · Wukang Road · 3.4 km")
         case "a3": return CheinCopy(zh: "周日 10:00 · 豫园 · 5.0 km", en: "Sun 10:00 · Yu Garden · 5.0 km")
-        default: return CheinCopy(zh: activity.when.zh + " · " + activity.place.zh, en: activity.when.en + " · " + activity.place.en)
+        default:
+            // `.xcx-ac small`: the meeting place (with distance); the start time only when no place was sent.
+            if !activity.place.zh.isEmpty { return activity.place }
+            return activity.when
         }
     }
 }
@@ -852,9 +885,9 @@ private struct L01RoamTicket: View {
 
     private var tone: Color {
         switch index {
-        case 0: return CheinColor.success
-        case 1: return CheinColor.accent
-        default: return CheinColor.warning
+        case 0: return CheinPaper.roamGreen
+        case 1: return CheinPaper.roamBlue
+        default: return CheinPaper.roamOrange
         }
     }
 
@@ -1035,3 +1068,11 @@ private struct L01RoamMap: View {
         .accessibilityHidden(true)
     }
 }
+
+#if DEBUG
+#Preview("漫游 · 开始漫游") {
+    L01FrameShell(page: "roam", state: "normal")
+        .environment(\.cheinLoginHost, .preview)
+        .preferredColorScheme(.dark)
+}
+#endif

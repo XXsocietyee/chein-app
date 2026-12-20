@@ -118,10 +118,11 @@ public struct CheinPaperGlassStyle: ButtonStyle {
 /// `.seg.cyt-segmented`: equal-width segments on a warm track with a sliding thumb (system segmented behaviour: one
 /// selection, `.selection` haptic, selected trait for VoiceOver). Two looks from the prototype:
 /// - `init(_:selection:)` (首页 / 通知 / 官方活动): 32 pt segments, `segTrack` radius 10, `segThumb` radius 8.
+/// - `init(_:index:)` (主页 / 漫游): 32 pt thumb `segThumb` radius 8 with a deeper shadow, one line, 20 pt side margin.
 /// - `init(_:selected:select:)` (clubs / teams): 36 pt track radius 9, `raised` thumb radius 7, selected label semibold,
 ///   others medium; Reduce Motion fades instead.
 public struct CheinPaperSegmented: View {
-    private enum Look { case home, clubs }
+    private enum Look { case home, me, clubs }
     private let titles: [String]
     private let selected: Int
     private let select: (Int) -> Void
@@ -136,6 +137,13 @@ public struct CheinPaperSegmented: View {
         self.look = .home
     }
 
+    public init(_ titles: [String], index: Binding<Int>) {
+        self.titles = titles
+        self.selected = index.wrappedValue
+        self.select = { index.wrappedValue = $0 }
+        self.look = .me
+    }
+
     public init(_ labels: [String], selected: Int, select: @escaping (Int) -> Void) {
         self.titles = labels
         self.selected = selected
@@ -146,6 +154,7 @@ public struct CheinPaperSegmented: View {
     public var body: some View {
         switch look {
         case .home: homeBody
+        case .me: meBody
         case .clubs: clubsBody
         }
     }
@@ -182,6 +191,39 @@ public struct CheinPaperSegmented: View {
         .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .frame(minHeight: 44)
         .cheinHaptic(.selection, trigger: selected)
+    }
+
+    private var meBody: some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { i in
+                Button {
+                    guard i != selected else { return }
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) { select(i) }
+                } label: {
+                    Text(titles[i])
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background {
+                            if selected == i {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(CheinPaper.segThumb)
+                                    .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected == i ? [.isSelected] : [])
+            }
+        }
+        .padding(2)
+        .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, CheinPaperMetric.side)
+        .sensoryFeedback(.selection, trigger: selected)
     }
 
     private var clubsBody: some View {

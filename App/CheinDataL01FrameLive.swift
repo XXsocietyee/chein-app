@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import Foundation
 import L01Frame
@@ -220,7 +221,8 @@ final class L01FrameLive: L01FrameData {
                     startDate: row.startDate ?? "",
                     place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
                     distanceMeters: row.distanceMeters,
-                    coverURL: L01FrameLive.nonempty(row.imageURL)
+                    coverURL: L01FrameLive.nonempty(row.imageURL),
+                    productType: row.productType
                 )
             }
             activitiesRead = true
@@ -367,8 +369,18 @@ final class L01FrameLive: L01FrameData {
         }
         var orders: [L01LiveOrderCard]?
         if let page = try? await session.ownedOrderReader.profileOrderHistory(pageNum: 1) {
+            let now = Date()
             orders = page.rows.prefix(6).map { row in
-                L01LiveOrderCard(id: String(row.id), title: L01FrameLive.nonempty(row.title) ?? "", coverURL: L01FrameLive.nonempty(row.coverURL))
+                let (status, tone) = L01FrameLive.orderStatus(row.historyState(now: now))
+                return L01LiveOrderCard(
+                    id: String(row.id),
+                    title: L01FrameLive.nonempty(row.title) ?? "",
+                    coverURL: L01FrameLive.nonempty(row.coverURL),
+                    startDate: L01FrameLive.nonempty(row.startDate),
+                    amount: row.actualPaidAmount,
+                    status: status,
+                    tone: tone
+                )
             }
         }
         guard session.account?.id == owner else { return .failed(message: "") }
@@ -415,6 +427,20 @@ final class L01FrameLive: L01FrameData {
     }
 
     // MARK: helpers
+
+    /// The 订单 row's status dot: same lifecycle projection as 我的订单 (`historyState`), display only.
+    private static func orderStatus(_ state: OrderLifecycleState) -> (CheinCopy, L01LiveOrderCard.Tone) {
+        switch state {
+        case .pendingPayment: (CheinCopy(zh: "待付款", en: "Awaiting payment"), .warn)
+        case .notStarted: (CheinCopy(zh: "未开始", en: "Not started"), .ok)
+        case .inProgress, .unknown: (CheinCopy(zh: "进行中", en: "In progress"), .ok)
+        case .completed: (CheinCopy(zh: "已完成", en: "Completed"), .off)
+        case .refunding, .manualRefund: (CheinCopy(zh: "退款中", en: "Refunding"), .warn)
+        case .refunded: (CheinCopy(zh: "已退款", en: "Refunded"), .off)
+        case .cancelled, .expired: (CheinCopy(zh: "已取消", en: "Cancelled"), .off)
+        case .nonRefundable: (CheinCopy(zh: "不可退款", en: "Non-refundable"), .off)
+        }
+    }
 
     private static func nonempty(_ text: String?) -> String? {
         guard let text else { return nil }

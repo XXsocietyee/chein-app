@@ -81,3 +81,9 @@ public struct L04PassportScreen: View {
         L04Host(pageID: pageID, state: state, params: params)
     }
 }
+
+#if DEBUG
+#Preview("漫游记录") { L04PassportScreen(pageID: "roam-history", state: "normal").preferredColorScheme(.dark) }
+#Preview("本次漫游") { L04PassportScreen(pageID: "roam-record", state: "normal", params: ["ts": "s1"]).preferredColorScheme(.dark) }
+#Preview("漫游护照") { L04PassportScreen(pageID: "roam-passport", state: "normal").preferredColorScheme(.dark) }
+#endif
