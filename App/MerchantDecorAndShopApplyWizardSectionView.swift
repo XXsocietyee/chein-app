@@ -203,7 +203,7 @@ public struct MerchantDecorAndShopApplyWizardSectionView: View {
                 .font(.caption.monospaced())
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                .background(Capsule().fill(CYDomainPalette.roleAccent.opacity(0.15)))
                 .accessibilityIdentifier("merchantDecorWizard.specBadge")
         }
     }
@@ -291,7 +291,7 @@ public struct MerchantDecorAndShopApplyWizardSectionView: View {
                         .cyText(.meta, weight: .semibold)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                        .background(Capsule().fill(CYDomainPalette.roleAccent.opacity(0.14)))
                         .accessibilityIdentifier("merchantDecorWizard.step.\(step.id).status")
                 }
                 .padding(.vertical, 3)

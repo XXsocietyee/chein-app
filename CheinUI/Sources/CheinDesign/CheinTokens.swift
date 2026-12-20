@@ -171,6 +171,7 @@ extension View {
     /// Merchant pages: the light palette for every kit component below, light system chrome, light ground.
     public func cheinMerchantSide() -> some View {
         environment(\.cheinPalette, .merchant)
+            .tint(CheinPalette.merchant.accent)
             .preferredColorScheme(.light)
     }
 }

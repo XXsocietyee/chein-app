@@ -40,6 +40,8 @@ struct QuestifyApp: App {
             }
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
+            // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
+            .cheinAccentTint()
         }
     }
 }

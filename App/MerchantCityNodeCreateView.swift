@@ -202,7 +202,7 @@ import MapKit
             ForEach(0..<4, id: \.self) { index in
                 VStack(spacing: 4) {
                     Image(systemName: states[index] == .done ? "checkmark.circle.fill" : states[index] == .doing ? "circle.inset.filled" : "circle")
-                        .foregroundStyle(states[index] == .todo ? Color.secondary : Color.accentColor)
+                        .foregroundStyle(states[index] == .todo ? Color.secondary : CYDomainPalette.roleAccent)
                         .accessibilityHidden(true)
                     MerchantCityNodeCopy.text(titles[index]).font(.caption.weight(states[index] == .doing ? .bold : .regular))
                     if let stamp = stamps[index] {

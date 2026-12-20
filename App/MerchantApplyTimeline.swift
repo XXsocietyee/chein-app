@@ -82,7 +82,7 @@ struct MerchantApplyTimelineSection: View {
     private func tint(_ state: MerchantApplyTimelineStep.State) -> Color {
         switch state {
         case .done: return CYColor.successText
-        case .current: return Color.accentColor
+        case .current: return CYDomainPalette.roleAccent
         case .rejected: return CYColor.dangerText
         case .waiting: return CYColor.textTertiary
         }

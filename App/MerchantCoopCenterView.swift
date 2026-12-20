@@ -435,7 +435,7 @@ struct MerchantCoopCenterRouteCard: View {
         .frame(maxWidth: .infinity, minHeight: hasCover ? 260 : nil, alignment: .leading)
         .background { cover }
         .clipShape(shape)
-        .overlay { if focused { shape.stroke(Color.accentColor, lineWidth: 2) } }
+        .overlay { if focused { shape.stroke(CYDomainPalette.roleAccent, lineWidth: 2) } }
         .contentShape(shape)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("merchantCoopCenter.route." + route.id + (focused ? ".focused" : ""))
