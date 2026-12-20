@@ -158,6 +158,18 @@ final class EnvironmentBranchSelectorTests: XCTestCase {
         ApprovedBranch(branchID: "cafe", window: nil, indoor: true, requiresOpenStore: true, requiredPlaceIDs: [], isDeterministicFallback: false),
         ApprovedBranch(branchID: "fallback", window: nil, indoor: true, requiresOpenStore: false, requiredPlaceIDs: [], isDeterministicFallback: true)
     ]}
+    func testFallbackCannotSendPlayersOutsideOrResolveAmbiguousIDs() {
+        let outside = ApprovedBranch(branchID: "unsafe", window: nil, indoor: false, requiresOpenStore: false,
+                                     requiredPlaceIDs: [], isDeterministicFallback: true)
+        for reading in [nil, snapshot(weather: .rain), snapshot(expires: 0)] {
+            XCTAssertEqual(EnvironmentBranchSelector.decide(proposedBranchID: nil, branches: [outside],
+                                                             snapshot: reading, serverNow: t0), .noBranchAvailable)
+        }
+        let alias = ApprovedBranch(branchID: "fallback", window: nil, indoor: true, requiresOpenStore: false,
+                                   requiredPlaceIDs: [], isDeterministicFallback: false)
+        XCTAssertEqual(EnvironmentBranchSelector.decide(proposedBranchID: nil, branches: branches + [alias],
+                                                         snapshot: nil, serverNow: t0), .noBranchAvailable)
+    }
     func testOnlyApprovedEligibleBranchesAreSelected() {
         XCTAssertEqual(EnvironmentBranchSelector.decide(proposedBranchID: "outdoor", branches: branches, snapshot: snapshot(), serverNow: t0), .selected(branchID: "outdoor", snapshotID: "snap"))
         XCTAssertEqual(EnvironmentBranchSelector.decide(proposedBranchID: "invented", branches: branches, snapshot: snapshot(), serverNow: t0), .fallback(branchID: "fallback", reason: .proposalNotApproved))

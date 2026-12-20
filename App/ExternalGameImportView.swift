@@ -512,6 +512,8 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
     @State private var startedAt = Date()
     @State private var resultOutcome: ExternalGameResultOutcome?
     @State private var isSubmittingResult = false
+    @State private var launchFailed = false
+    @State private var reported: ExternalGameBridgeResult?
 
     var body: some View {
         NavigationStack {
@@ -530,14 +532,24 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
                 .background(CYColor.bgSurfaceSubtle)
 
                 #if canImport(WebKit)
-                if let entryURL = store.entryFileURL(for: game) {
+                if launchFailed {
+                    ContentUnavailableView {
+                        Label(W8Text.t("游戏已中断", "Game interrupted"), systemImage: "gamecontroller")
+                    } actions: {
+                        Button(W8Text.t("重新打开", "Reopen")) { launchFailed = false }
+                            .accessibilityIdentifier("externalGame.reopen")
+                    }
+                } else if let entryURL = store.entryFileURL(for: game) {
                     ExternalGameSandboxedWebView(
                         entryURL: entryURL,
                         packageRoot: store.packageDirectory(for: game.manifest.id),
                         manifest: game.manifest,
                         onBridgeMessage: { data in
-                            store.handleBridgeMessage(data, for: game.manifest.id)
-                        }
+                            store.handleBridgeMessage(data, for: game.manifest.id) { result in
+                                if reported == nil && !launchFailed { reported = result }
+                            }
+                        },
+                        onFailure: { launchFailed = true }
                     )
                 } else {
                     ContentUnavailableView(
@@ -561,16 +573,12 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
                                 .cyText(.meta)
                                 .foregroundStyle(CYColor.textPrimary)
                                 .accessibilityIdentifier("externalGame.signedResult")
-                        } else if sessionTicket != nil {
-                            Button(isSubmittingResult ? W8Text.t("正在签名提交…", "Submitting…") : W8Text.t("完成并签名上报结果", "Submit signed result")) {
-                                Task {
-                                    await reportSignedResult(passed: true, score: nil, digest: nil)
-                                }
+                        } else if sessionTicket != nil, reported != nil {
+                            Button(isSubmittingResult ? W8Text.t("正在提交…", "Submitting…") : W8Text.t("重新提交本局结果", "Retry this result")) {
+                                Task { await reportSignedResult() }
                             }
                             .cyText(.label)
                             .disabled(isSubmittingResult)
-                            .accessibilityLabel(W8Text.t("完成并签名上报结果", "Submit signed result"))
-                            .accessibilityHint(W8Text.t("把本次外部游戏成绩签名提交给服务器结算", "Submit the signed external game result to the server"))
                             .accessibilityIdentifier("externalGame.submitSignedResult")
                         }
                         Spacer()
@@ -592,11 +600,8 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
                     )
                 }
             }
-            .onChange(of: store.lastBridgeResultByGameID[game.manifest.id]) { _, reported in
-                guard let reported, resultOutcome == nil else { return }
-                Task {
-                    await reportSignedResult(passed: reported.passed, score: reported.score, digest: reported.digest)
-                }
+            .onChange(of: reported != nil && sessionTicket != nil) { _, ready in
+                if ready { Task { await reportSignedResult() } }
             }
             .navigationTitle(game.manifest.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -635,17 +640,19 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
         }
     }
 
-    private func reportSignedResult(passed: Bool, score: Int?, digest: String?) async {
-        guard let session, let review, let ticket = sessionTicket, !isSubmittingResult else { return }
+    private func reportSignedResult() async {
+        guard let session, let review, let ticket = sessionTicket, let reported,
+              ticket.gameID == game.manifest.id, reported.gameID == ticket.gameID,
+              ticket.nodeID == nodeContext?.nodeID, resultOutcome == nil, !isSubmittingResult else { return }
         isSubmittingResult = true
         defer { isSubmittingResult = false }
-        let elapsed = max(0, Int64(Date().timeIntervalSince(startedAt) * 1000))
+        let elapsed = max(0, Int64(reported.reportedAt.timeIntervalSince(startedAt) * 1000))
         if let outcome = await review.submitSignedResult(
             ticket: ticket,
-            passed: passed,
-            score: score,
+            passed: reported.passed,
+            score: reported.score,
             durationMs: elapsed,
-            digest: digest,
+            digest: reported.digest,
             session: session
         ) {
             resultOutcome = outcome
@@ -660,11 +667,23 @@ final class ExternalGameWebViewCoordinator: NSObject, WKNavigationDelegate, WKUI
     let packageRoot: URL
     let manifest: ExternalGameManifest
     let onBridgeMessage: (Data) -> ExternalGameBridgeResponse
+    let onFailure: () -> Void
 
-    init(packageRoot: URL, manifest: ExternalGameManifest, onBridgeMessage: @escaping (Data) -> ExternalGameBridgeResponse) {
+    init(packageRoot: URL, manifest: ExternalGameManifest, onBridgeMessage: @escaping (Data) -> ExternalGameBridgeResponse, onFailure: @escaping () -> Void) {
         self.packageRoot = packageRoot
         self.manifest = manifest
         self.onBridgeMessage = onBridgeMessage
+        self.onFailure = onFailure
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { onFailure() }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if (error as? URLError)?.code != .cancelled { onFailure() }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if (error as? URLError)?.code != .cancelled { onFailure() }
     }
 
     func makeConfiguration() -> WKWebViewConfiguration {
@@ -730,9 +749,10 @@ struct ExternalGameSandboxedWebView: UIViewRepresentable {
     let packageRoot: URL
     let manifest: ExternalGameManifest
     let onBridgeMessage: (Data) -> ExternalGameBridgeResponse
+    let onFailure: () -> Void
 
     func makeCoordinator() -> ExternalGameWebViewCoordinator {
-        ExternalGameWebViewCoordinator(packageRoot: packageRoot, manifest: manifest, onBridgeMessage: onBridgeMessage)
+        ExternalGameWebViewCoordinator(packageRoot: packageRoot, manifest: manifest, onBridgeMessage: onBridgeMessage, onFailure: onFailure)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -749,6 +769,7 @@ struct ExternalGameSandboxedWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: ExternalGameWebViewCoordinator) {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: ExternalGameSandboxPolicy.bridgeName)
+        uiView.navigationDelegate = nil; uiView.uiDelegate = nil
         uiView.stopLoading()
     }
 }
@@ -759,9 +780,10 @@ struct ExternalGameSandboxedWebView: NSViewRepresentable {
     let packageRoot: URL
     let manifest: ExternalGameManifest
     let onBridgeMessage: (Data) -> ExternalGameBridgeResponse
+    let onFailure: () -> Void
 
     func makeCoordinator() -> ExternalGameWebViewCoordinator {
-        ExternalGameWebViewCoordinator(packageRoot: packageRoot, manifest: manifest, onBridgeMessage: onBridgeMessage)
+        ExternalGameWebViewCoordinator(packageRoot: packageRoot, manifest: manifest, onBridgeMessage: onBridgeMessage, onFailure: onFailure)
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -778,6 +800,7 @@ struct ExternalGameSandboxedWebView: NSViewRepresentable {
 
     static func dismantleNSView(_ nsView: WKWebView, coordinator: ExternalGameWebViewCoordinator) {
         nsView.configuration.userContentController.removeScriptMessageHandler(forName: ExternalGameSandboxPolicy.bridgeName)
+        nsView.navigationDelegate = nil; nsView.uiDelegate = nil
         nsView.stopLoading()
     }
 }

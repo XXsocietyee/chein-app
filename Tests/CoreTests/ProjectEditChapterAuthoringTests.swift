@@ -19,7 +19,7 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
     }
 
     func testDecodeKeepsChapterFieldsTheEditorDoesNotShow() throws {
-        let data = Data(#"{"code":200,"data":{"editScope":"FULL","topic":{"id":71,"productType":1,"name":"Route","description":"Description","categoryIds":"7","updateTime":"r1"},"chapters":[{"id":11,"name":"One","description":"Opening","futureFlag":"keep","rewardText":"通关印章","cmsTopicNodeList":[{"id":22,"name":"Stop","longitude":"121","latitude":"31"}]}],"tickets":[{"name":"Free","price":0,"totalInventory":15}]}}"#.utf8)
+        let data = Data(#"{"code":200,"data":{"editScope":"FULL","topic":{"id":71,"productType":1,"name":"Route","description":"Description","categoryIds":"7","imgUrl":"fixture://cover","startDate":"2030-05-01","endDate":"2030-05-30","updateTime":"r1"},"chapters":[{"id":11,"name":"One","description":"Opening","futureFlag":"keep","rewardText":"通关印章","cmsTopicNodeList":[{"id":22,"name":"Stop","longitude":"121","latitude":"31"}]}],"tickets":[{"name":"Free","price":0,"totalInventory":15,"startTime":"2030-05-02 10:00","endTime":"2030-05-02 12:00","meetingPoint":"Pier"}]}}"#.utf8)
         let snapshot = try ProjectEditContract.decodeEditDetail(data, expectedTopicID: 71, owner: .personal)
         let chapter = snapshot.draft.chapters[0]
         XCTAssertEqual(chapter.preserved["futureFlag"], .string("keep"))
@@ -71,7 +71,7 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
     func testRationPreservesOtherSurvivalFieldsAndBackpackOmitsDefaultDiscard() throws {
         var draft = ProjectEditSyntheticFixtures.draft()
         draft.chapters[0].nodes[0].localMetadata["id"] = .number(22)
-        draft.preserved["themeRuntimeConfig"] = .string(#"{"gameplayRuntime":{"quests":[{"nodeId":22,"actKey":"act_1"}],"survival":{"zeroHpPolicy":"BLOCK_HP_COST","rations":[{"rationKey":"ration_9","actKey":"other","itemId":"x","quantity":1}]}}}"#)
+        draft.preserved["themeRuntimeConfig"] = .string(#"{"allowDiscard":true,"gameplayRuntime":{"quests":[{"nodeId":22,"actKey":"act_1"}],"survival":{"zeroHpPolicy":"BLOCK_HP_COST","rations":[{"rationKey":"ration_9","actKey":"other","itemId":"x","quantity":1}]}}}"#)
         XCTAssertNil(ProjectEditChapterAuthoring.saveRation(.init(enabled: true, itemID: "water", quantity: 2, fallbackKey: "HP", fallbackAmount: 1), chapterIndex: 0, in: &draft))
         let theme = try JSONDecoder().decode(ProjectEditJSON.self, from: Data(draft.preserved["themeRuntimeConfig"]!.text!.utf8))
         let survival = try XCTUnwrap(theme.object?["gameplayRuntime"]?.object?["survival"]?.object)

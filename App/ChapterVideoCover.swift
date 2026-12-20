@@ -36,6 +36,7 @@ struct ChapterVideoItem: Identifiable, Equatable {
     @State private var player: AVPlayer?
     @State private var muted = true
     @State private var ready = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -68,39 +69,53 @@ struct ChapterVideoItem: Identifiable, Equatable {
             .accessibilityIdentifier("chapterVideo.sound")
         }
         .onAppear(perform: start)
-        .onDisappear {
-            player?.pause()
-            PlayBackgroundMusic.shared.duck("chapterVideo", false)
-        }
+        .onDisappear(perform: releasePlayer)
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
             if let item = note.object as? AVPlayerItem, item === player?.currentItem { close() }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) { note in
             if let item = note.object as? AVPlayerItem, item === player?.currentItem { close() }
         }
-        .task {
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { player?.pause(); return }
+            player?.play()
             // Poll readiness briefly; give up after 5 s like the MP.
             for _ in 0..<50 {
                 try? await Task.sleep(nanoseconds: 100_000_000)
                 if Task.isCancelled { return }
-                if player?.currentItem?.status == .readyToPlay { ready = true; return }
+                if player?.currentItem?.status == .readyToPlay { ready = true; break }
                 if player?.currentItem?.status == .failed { close(); return }
             }
-            close()
+            guard ready else { close(); return }
+            // A stream may stall after the item becomes playable.
+            var stalled = 0
+            while let player, !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                stalled = player.timeControlStatus == .waitingToPlayAtSpecifiedRate ? stalled + 1 : 0
+                if stalled >= 8 || player.currentItem?.status == .failed { close(); return }
+            }
         }
     }
 
     private func start() {
         guard player == nil else { return }
         let next = AVPlayer(url: item.video)
-        next.isMuted = true
+        next.isMuted = muted
         player = next
-        next.play()
+        if scenePhase == .active { next.play() }
+    }
+
+    private func releasePlayer() {
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+        ready = false
+        PlayBackgroundMusic.shared.duck("chapterVideo", false)
     }
 
     private func close() {
-        player?.pause()
-        PlayBackgroundMusic.shared.duck("chapterVideo", false)
+        guard player != nil else { return }
+        releasePlayer()
         onClose()
     }
 }

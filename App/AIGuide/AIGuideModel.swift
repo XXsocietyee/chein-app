@@ -35,6 +35,7 @@ struct AIGuideEntry: Identifiable, Equatable {
 @MainActor @Observable final class AIGuideJournal {
     private(set) var entries: [AIGuideEntry] = []
     private(set) var mapWeather: MapSearchPlayerService.Weather?
+    var playWeather: WeatherContext?
     private(set) var arrivals = 0
 
     /// Keeps the newest 20 distinct lines; a repeated line is not added twice.
@@ -54,6 +55,7 @@ struct AIGuideEntry: Identifiable, Equatable {
     func reset() {
         entries = []
         mapWeather = nil
+        playWeather = nil
     }
 }
 
@@ -73,6 +75,18 @@ protocol AIGuideWeatherProviding {
 }
 
 enum AIGuideWeatherMapping {
+    static func play(_ reading: WeatherContext?, now: Date = Date()) -> StoryGuideWeather? {
+        guard let reading, reading.observedAt <= now, reading.isFresh(now: now), reading.source != .story else { return nil }
+        if reading.source == .daylightOnly { return reading.daypart == .night ? .night : nil }
+        switch reading.kind {
+        case .rain, .storm: return .rain
+        case .snow: return .snow
+        case .fog, .cloudy: return .cloudy
+        case .wind, .sand: return .wind
+        case .clear: return reading.daypart == .night ? .night : .clear
+        }
+    }
+
     /// MP `cy-map-weather` kinds (rain | snow | fog), then night by the local clock; nil when nothing is known.
     static func weather(_ map: MapSearchPlayerService.Weather?, now: Date = Date(), calendar: Calendar = .current) -> StoryGuideWeather? {
         switch map?.kind ?? "" {
@@ -132,13 +146,15 @@ struct RoamGuideJournalFeed: ViewModifier {
 
 /// Play: the current stop's in-store NPC greeting is the only server line the guide repeats.
 struct PlayGuideJournalFeed: ViewModifier {
+    let scope: String
     let journal: AIGuideJournal
     let stop: String?
     let greeting: String?
 
     func body(content: Content) -> some View {
-        content.onChange(of: greeting, initial: true) { _, line in
-            if let line { journal.record(.hint, text: line, place: stop) }
+        content.onChange(of: [scope, stop, greeting], initial: true) { old, new in
+            if old.first != new.first { journal.reset() }
+            if let greeting { journal.record(.hint, text: greeting, place: stop) }
         }
     }
 }

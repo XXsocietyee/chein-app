@@ -78,6 +78,20 @@ final class InGameChannelsTests: XCTestCase {
         XCTAssertEqual(transport.recordedRequests.first?.value(forHTTPHeaderField: "Authorization"), "tok-valid-1")
     }
 
+    func testTeamResolutionRejectsWrongScopeOrMembershipReference() async throws {
+        let transport = MockInGameChannelHTTPTransport()
+        let service = InGameChannelService(configuration: config, transport: transport, enabledPaths: allPaths)
+        for data in [#"{"conversationId":88,"scope":"team","teamId":18}"#,
+                     #"{"conversationId":88,"scope":"activity","teamId":17}"#,
+                     #"{"conversationId":88,"scope":"team"}"#] {
+            transport.nextData = Data((#"{"code":200,"data":"# + data + "}").utf8)
+            do {
+                _ = try await service.resolve(token: "tok-valid-1", target: .team(id: 17))
+                XCTFail("Must not enter another channel")
+            } catch APIError.malformedResponse {}
+        }
+    }
+
     func testSummaryEncodesQueryAndHandlesEmptyChannel() async throws {
         let transport = MockInGameChannelHTTPTransport()
         transport.nextData = Data(#"""

@@ -123,6 +123,21 @@ import SwiftUI
         for _ in 0..<200 where source.pendingDetail == nil { await Task.yield() }
         XCTAssertNotNil(source.pendingDetail)
     }
+    func testStoryAndGameSaveInOneReviewedEdit() async throws {
+        let c = try await context(album: false)
+        let controller = ProjectStoryTemplatePresentation(editor: c.editor)
+        let opening = try await open(c, controller, before: nil)
+        let review = try await select(controller, opening)
+        let write = try XCTUnwrap(controller.apply(review, original: opening, before: " 上一站 ", after: "下一站"))
+        await write.value
+        let result = try saved(c)
+        let blocks = try XCTUnwrap(result.chapters[0].blocks)
+        XCTAssertEqual(blocks.suffix(3).map(\.kind), [.text, .node, .text])
+        XCTAssertEqual(blocks[blocks.count - 3].content, "上一站")
+        XCTAssertEqual(blocks.last?.content, "下一站")
+        XCTAssertEqual(c.source.detailCalls, [41, 41])
+    }
+
     func testRealModelOrdinaryAndAlbumFirstMiddleEndSaveAndColdReopenExactly() async throws {
         for album in [false, true] {
             for index in [0, 1, 3] {

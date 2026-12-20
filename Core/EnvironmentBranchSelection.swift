@@ -54,7 +54,9 @@ public enum EnvironmentBranchSelector {
         let fallbacks = branches.filter(\.isDeterministicFallback)
         func fallback(_ reason: EnvironmentBranchDecision.FallbackReason) -> EnvironmentBranchDecision {
             // Exactly one reviewed fallback, and it must itself still be eligible at server time.
-            guard fallbacks.count == 1, let only = fallbacks.first, eligible(only, snapshot: nil, at: serverNow) else { return .noBranchAvailable }
+            guard fallbacks.count == 1, let only = fallbacks.first,
+                  branches.filter({ $0.branchID == only.branchID }).count == 1,
+                  eligible(only, snapshot: nil, at: serverNow) else { return .noBranchAvailable }
             return .fallback(branchID: only.branchID, reason: reason)
         }
         guard let snapshot else { return fallback(.snapshotMissing) }
@@ -69,7 +71,8 @@ public enum EnvironmentBranchSelector {
     /// absent by a usable snapshot before a branch that depends on them is selected.
     static func eligible(_ branch: ApprovedBranch, snapshot: EnvironmentSnapshot?, at now: Date) -> Bool {
         if let window = branch.window, !(window.start <= now && now < window.end) { return false }
-        guard let snapshot else { return !branch.requiresOpenStore && branch.requiredPlaceIDs.isEmpty }
+        guard !branch.branchID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        guard let snapshot else { return branch.indoor && !branch.requiresOpenStore && branch.requiredPlaceIDs.isEmpty }
         if branch.requiresOpenStore && snapshot.storeOpen != true { return false }
         if snapshot.weather == .rain && !branch.indoor { return false }
         if snapshot.weather == nil && !branch.indoor { return false }

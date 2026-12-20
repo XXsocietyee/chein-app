@@ -68,7 +68,7 @@ import CryptoKit
         let saveReq = try JSONEncoder().encode(ExternalGameBridgeRequest(
             apiVersion: "1.0",
             action: "saveProgress",
-            payload: ["stage": "2"]
+            payload: ["stage": "2", "passed": "true", "accepted": "true"]
         ))
         let saveRes = store.handleBridgeMessage(saveReq, for: "rpg.campfire.riddle")
         XCTAssertTrue(saveRes.ok)
@@ -80,6 +80,16 @@ import CryptoKit
         let loadRes = store.handleBridgeMessage(loadReq, for: "rpg.campfire.riddle")
         XCTAssertTrue(loadRes.ok)
         XCTAssertEqual(loadRes.data?["stage"], "2")
+
+        XCTAssertNil(store.lastBridgeResultByGameID[archiveV1.manifest.id])
+        let result = Data(#"{"apiVersion":"1.0","action":"submitResult","payload":{"passed":"false","score":"4"}}"#.utf8)
+        var reports: [ExternalGameBridgeResult] = []
+        XCTAssertTrue(store.handleBridgeMessage(result, for: archiveV1.manifest.id) { reports.append($0) }.ok)
+        XCTAssertEqual(reports.map(\.passed), [false])
+        XCTAssertEqual(reports.first?.score, 4)
+        XCTAssertTrue(store.handleBridgeMessage(loadReq, for: archiveV1.manifest.id) { reports.append($0) }.ok)
+        XCTAssertEqual(reports.count, 1)
+        XCTAssertEqual(store.lastBridgeResultByGameID[archiveV1.manifest.id], reports.first)
 
         // Haptics was removed in v1.1.0 permissions, so bridge must deny it
         let hapticReq = try JSONEncoder().encode(ExternalGameBridgeRequest(

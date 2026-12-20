@@ -169,8 +169,38 @@ extension PlayExperienceService {
                 return
             }
             let value = try await service.playerProjection(activityID: activityID, token: session.token)
-            try check(session, generation); projection = value; phase = "ready"
+            try check(session, generation)
+            if let prior = projection {
+                guard prior.sessionID != value.sessionID || value.revision >= prior.revision else { throw PlayExperienceError.malformed }
+                if prior.sessionID != value.sessionID || prior.teamID != value.teamID { receipt = nil }
+            }
+            projection = value; phase = "ready"
         } catch { fail(error, session, generation) }
+    }
+    /// A foreground read never sends a command, resolves a pending attempt or replaces a different team.
+    private var refreshingTeam = false
+    public func refreshTeam() async {
+        guard !refreshingTeam, !Task.isCancelled, phase == "ready", pending == nil,
+              let session = owner, session == currentSession(), let prior = projection, prior.status == "RUNNING" else { return }
+        refreshingTeam = true
+        defer { refreshingTeam = false }
+        let generation = generation
+        do {
+            let next = try await service.playerProjection(activityID: activityID, token: session.token)
+            try check(session, generation)
+            guard pending == nil, phase == "ready", projection == prior else { return }
+            guard next.sessionID == prior.sessionID, next.teamID == prior.teamID else {
+                projection = nil; receipt = nil; phase = "stale"; issue = .staleSession
+                return
+            }
+            if next.revision > prior.revision { projection = next }
+        } catch {
+            guard self.generation == generation, !Task.isCancelled, phase == "ready", pending == nil else { return }
+            if currentSession() != session || error is PlayExperienceError {
+                projection = nil; receipt = nil
+                fail(error, session, generation)
+            }
+        }
     }
     public func submit(_ command: PlayPlayerCommand) async {
         guard !Task.isCancelled, pending == nil, phase == "ready", projection?.allows(command) == true, owner == currentSession() else { return }
@@ -209,8 +239,10 @@ extension PlayExperienceService {
         // APPLIED receipt alone does not permit subsequent actions against stale revision.
         let value = try await service.playerProjection(activityID: activityID, token: session.token)
         try check(session, generation)
-        guard value.revision >= receipt.revision, value.sessionID == (pendingSessionID ?? projection?.sessionID) else { throw PlayExperienceError.malformed }
+        guard value.revision >= max(receipt.revision, pending?.expectedRevision ?? 0),
+              value.sessionID == (pendingSessionID ?? projection?.sessionID) else { throw PlayExperienceError.malformed }
         try await retireJournal(session, generation)
+        if let prior = projection, prior.teamID != value.teamID { self.receipt = nil }
         projection = value; pending = nil; pendingSessionID = nil; phase = "ready"
     }
     private func journalKey(_ session: PlayExperienceSession) -> String { PlayRunStorageKey.make(session: session, scope: .activity(activityID)) }

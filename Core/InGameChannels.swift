@@ -210,7 +210,13 @@ public struct InGameChannelService {
         let (data, status) = try await transport.send(request)
         try Task.checkCancellation()
         guard (200..<300).contains(status) else { throw MessagingReadFailure(httpStatus: status) }
-        return try Self.decodeEnvelope(InGameChannelRef.self, from: data)
+        let channel = try Self.decodeEnvelope(InGameChannelRef.self, from: data)
+        if case .team(let teamID) = target {
+            guard channel.scope == "team", channel.teamId == teamID, (channel.type ?? 4) == 4 else {
+                throw APIError.malformedResponse
+            }
+        }
+        return channel
     }
 
     public func summary(token: String, target: InGameChannelScope) async throws -> InGameChannelSummary {

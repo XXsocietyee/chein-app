@@ -250,9 +250,13 @@ struct PlayThemeMusicKey: Equatable {
         guard let snapshot = model.snapshot, let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID else { return nil }
         return snapshot.visibleNodes.first(where: { $0.id == id })
     }
+    private var playVisitID: String {
+        let result = model.snapshot?.result
+        return "\(model.identity ?? "")|\(result?.topicID ?? 0)|\(result?.teamID ?? 0)|\(result?.routeState?.sessionID ?? 0)|\(result?.contentVersion ?? "")"
+    }
     private var guideContext: AIGuideContext {
         AIGuideContext(surface: .play, place: nil, stop: guideStop?.name, nodeKind: guideStop?.npc == nil ? nil : "shop",
-                       weather: AIGuideWeatherMapping.weather(nil))
+                       weather: nil)
     }
     private var presentationLayer: some View {
         navigationLayer
@@ -272,8 +276,8 @@ struct PlayThemeMusicKey: Equatable {
                         scope: scope,
                         titleKey: playChannelTitleKey,
                         accessibilityID: "ingame.channel.play.entry",
-                        reloadTrigger: model.snapshot?.result.teamID ?? 0
-                    )
+                        reloadTrigger: playVisitID
+                    ).id(playVisitID)
                 }
             }
         }
@@ -311,7 +315,7 @@ struct PlayThemeMusicKey: Equatable {
             if let playerModel { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel).cyPushedChrome(domain: screenDomain) }
         }
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
-        .modifier(PlayGuideJournalFeed(journal: guideJournal, stop: guideStop?.name, greeting: guideStop?.npc?.greeting))
+        .modifier(PlayGuideJournalFeed(scope: playVisitID, journal: guideJournal, stop: guideStop?.name, greeting: guideStop?.npc?.greeting))
         .modifier(PlayContactReader(
             currentNodeID: model.snapshot.flatMap { PlayTaskSummaryPresentation(snapshot: $0).currentNodeID },
             active: model.hasCurrentMediaSnapshot && model.snapshot != nil,
@@ -372,7 +376,7 @@ struct PlayThemeMusicKey: Equatable {
         presentationLayer
         // fix/1128c-ai-weather: story weather (SURVIVAL look) or live weather + weather events over the play scene.
         .modifier(PlaySceneWeather(topicID: model.snapshot?.result.topicID, latitude: sceneWeatherPoint?.latitude,
-                                   longitude: sceneWeatherPoint?.longitude, look: themeFacts?.look))
+                                   longitude: sceneWeatherPoint?.longitude, look: themeFacts?.look, journal: guideJournal, scope: playVisitID))
         .modifier(PlayNightHintOverlay(receipt: model.reward))
         .modifier(PlayFlyScoreOverlay(receipt: model.reward))
         .modifier(PlayCouponToastOverlay(receipt: model.reward, snapshot: model.snapshot))
@@ -479,7 +483,8 @@ struct PlayThemeMusicKey: Equatable {
         if phase == .ended { cityLocation.stop() }
     }
     private var sceneWeatherPoint: (latitude: Double, longitude: Double)? {
-        PlaySceneWeather.point(model.snapshot?.result.nodes ?? [])
+        if let guideStop, let point = PlaySceneWeather.point([guideStop]) { return point }
+        return PlaySceneWeather.point(model.snapshot?.visibleNodes ?? [])
     }
     private var themeFacts: PlayThemePresentationFacts? {
         PlayThemePresentationFacts.resolve(result: model.snapshot?.result, reader: themeReader)
@@ -1118,7 +1123,7 @@ struct PlayThemeMusicKey: Equatable {
                 if let scope = playChannelScope, hudStop != nil {
                     InGameChannelToolbarButton(scope: scope, titleKey: playChannelTitleKey,
                                                accessibilityID: "ingame.channel.play.entry",
-                                               reloadTrigger: model.snapshot?.result.teamID ?? 0)
+                                               reloadTrigger: playVisitID).id(playVisitID)
                 }
             },
             panel: { cityRunPanel }, look: themeFacts?.look)
@@ -1372,7 +1377,7 @@ struct PlayThemeMusicKey: Equatable {
                             if let scope = playChannelScope {
                                 InGameChannelToolbarButton(scope: scope, titleKey: playChannelTitleKey,
                                                            accessibilityID: "ingame.channel.play.entry",
-                                                           reloadTrigger: model.snapshot?.result.teamID ?? 0)
+                                                           reloadTrigger: playVisitID).id(playVisitID)
                             }
                         })
         } else {
