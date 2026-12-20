@@ -273,7 +273,7 @@ enum L03Data {
     static let cityDot = (x: 0.445, y: 0.6788)
     static let nearbyDot = (x: 0.450, y: 0.4825)
     static let startViewport = (x: 0.10, y: 0.2875, w: 0.80, h: 0.5875)
-    static let routeViewport = (x: 0.10, y: 0.30, w: 0.80, h: 0.55)
+    static let routeViewport = (x: 0.055, y: 0.41, w: 0.90, h: 0.22)
 
     static func names(in ids: Set<String>, lang: CheinLang) -> [String] {
         districts.filter { ids.contains($0.id) }.map { $0.name.text(lang) }

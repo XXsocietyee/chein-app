@@ -52,7 +52,7 @@ struct L03R4Seal: View {
         switch state {
         case .on: CheinSealTone.onSeal
         case .next: CheinColor.accent
-        case .todo: CheinColor.textTertiary
+        case .todo: CheinColor.textSecondary
         }
     }
 }

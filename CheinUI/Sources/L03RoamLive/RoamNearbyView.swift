@@ -2,6 +2,7 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 import CheinRoute
+import MapKit
 
 enum NearbySheet: Identifiable {
     case team(String), range, style, pin(String), apply(String)
@@ -54,6 +55,15 @@ struct RoamNearbyPage: View {
         return live.teams.map { L03NearbyLive.team($0, around: live) }
     }
     private func liveTeam(_ id: String) -> L03LiveTeam? { live?.teams.first { $0.id == id } }
+    /// The map centre: the live search point, else the lane's sample city centre (previews, CheinHost, tests).
+    private var nearbyArea: CLLocationCoordinate2D {
+        if let live { return CLLocationCoordinate2D(latitude: live.latitude, longitude: live.longitude) }
+        return L03NearbyMap.sampleCentre
+    }
+    private var nearbyRadius: Double {
+        if let live, live.radiusMeters > 0 { return Double(live.radiusMeters) }
+        return Double(Self.radii[min(max(range, 0), Self.radii.count - 1)])
+    }
     private var expanded: Bool { shown == "list" }
     /// Leader docks use the tall height; only `list` flips the grabber label.
     private var tallDock: Bool { expanded || shown == "leader" || shown == "leader-empty" }
@@ -62,18 +72,25 @@ struct RoamNearbyPage: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                L03Map(
-                    lit: L03Data.litLive,
+                // R4 reference: a real street map (MapKit), not the drawn fog city.
+                L03NearbyMap(
+                    area: nearbyArea,
+                    radiusMeters: nearbyRadius,
                     // The empty strip (prototype `normal`) leaves the map empty around the viewer.
                     pins: isLive || (usesStrip && stripTeams.isEmpty) ? [] : ["p1", "p2", "p6"].map(L03Data.poi),
-                    dot: shown == "no-permission" || shown == "signed-out" ? nil : L03Data.nearbyDot,
+                    showDot: shown != "no-permission" && shown != "signed-out",
                     teams: usesStrip ? stripTeams : (showTeams ? teams : []),
+                    liveCoordinate: { id in
+                        guard let team = liveTeam(id), let lat = team.latitude, let lng = team.longitude else { return nil }
+                        return CLLocationCoordinate2D(latitude: lat, longitude: lng)
+                    },
                     onPin: { sheet = .pin($0.id) },
                     onTeam: { sheet = .team($0.id) }
                 )
                 .ignoresSafeArea()
                 VStack(spacing: CheinSpace.cardGap) {
-                    Color.clear.frame(height: L03Measure.hudDrop - CheinSpace.side)
+                    // R4 reference: the filter row sits directly under the back control.
+                    Color.clear.frame(height: CheinHit.minimum - CheinSpace.cardGap)
                     topRow
                     if shown == "no-permission" {
                         L03Banner(text: L03Text.needNearby.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
@@ -207,7 +224,6 @@ struct RoamNearbyPage: View {
             Spacer()
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
         .frame(minHeight: CheinHit.minimum)
     }
 
@@ -362,8 +378,9 @@ struct RoamNearbyPage: View {
                 // Kit/asset request: empty_state_figure.svg is not in CheinAssets; a symbol stands in.
                 Image(systemName: "figure.walk.circle")
                     .font(.chein(.largeTitle))
+                    .imageScale(.large)
                     .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: 132, height: 96)
+                    .frame(width: 132, height: 120)
                     .accessibilityHidden(true)
                 Text(L03Text.noNodes.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
@@ -999,5 +1016,98 @@ enum L03NearbyLive {
 
     private static func clamp(_ value: Double) -> Double {
         min(0.92, max(0.08, value))
+    }
+}
+
+/// `roam-nearby` ground: the system map around the viewer (standard style, light like the R4 street map),
+/// with the viewer's dot, the place pins and the team markers as map annotations so they follow pan and zoom.
+struct L03NearbyMap: View {
+    /// Lane sample centre (人民广场, Shanghai) for previews, CheinHost and tests.
+    static let sampleCentre = CLLocationCoordinate2D(latitude: 31.2304, longitude: 121.4737)
+
+    let area: CLLocationCoordinate2D
+    let radiusMeters: Double
+    var pins: [L03POI] = []
+    var showDot = true
+    var teams: [L03Team] = []
+    /// A live team's own coordinate; teams without one are placed from their drawing position.
+    var liveCoordinate: (String) -> CLLocationCoordinate2D? = { _ in nil }
+    var onPin: (L03POI) -> Void = { _ in }
+    var onTeam: (L03Team) -> Void = { _ in }
+    @Environment(\.cheinLang) private var lang
+    @State private var position: MapCameraPosition = .automatic
+
+    var body: some View {
+        Map(position: $position) {
+            ForEach(pins) { poi in
+                Annotation(poi.name.text(lang), coordinate: coordinate(poi.x, poi.y), anchor: .center) {
+                    Button { onPin(poi) } label: {
+                        Circle()
+                            .fill(L03MapInk.pin(poi))
+                            .frame(width: 22, height: 22)
+                            .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 2.5))
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(L03L03MapPressStyle())
+                    .accessibilityLabel(poi.name.text(lang))
+                }
+                .annotationTitles(.hidden)
+            }
+            ForEach(teams) { team in
+                Annotation(team.name.text(lang), coordinate: liveCoordinate(team.id) ?? coordinate(team.x, team.y), anchor: .center) {
+                    Button { onTeam(team) } label: {
+                        ZStack {
+                            Circle()
+                                .fill(CheinColor.accent.opacity(0.25))
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            Text("\(team.faces)")
+                                .font(.chein(.footnote, weight: .bold))
+                                .foregroundStyle(CheinColor.primaryText)
+                                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                                .background(CheinColor.accent, in: Circle())
+                                .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 2))
+                        }
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .buttonStyle(L03L03MapPressStyle())
+                    .accessibilityLabel(team.name.text(lang))
+                }
+                .annotationTitles(.hidden)
+            }
+            ForEach(showDot ? [0] : [], id: \.self) { _ in
+                Annotation(L03NearbyCopy.nearby.text(lang), coordinate: area, anchor: .center) {
+                    L03MapDot(scale: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .annotationTitles(.hidden)
+            }
+        }
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .environment(\.colorScheme, .light)
+        .onAppear { position = .region(region) }
+        .onChange(of: radiusMeters) { _, _ in position = .region(region) }
+        .onChange(of: area.latitude) { _, _ in position = .region(region) }
+        .onChange(of: area.longitude) { _, _ in position = .region(region) }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The search circle fills about 80 % of the map width (prototype: radius = 40 % of the drawing).
+    private var region: MKCoordinateRegion {
+        let span = max(radiusMeters, 300) * 2.5
+        return MKCoordinateRegion(center: area, latitudinalMeters: span, longitudinalMeters: span)
+    }
+
+    /// Inverse of `L03NearbyLive.position`: a drawing position (0…1) around the viewer's dot back to a coordinate.
+    private func coordinate(_ x: Double, _ y: Double) -> CLLocationCoordinate2D {
+        let dot = L03Data.nearbyDot
+        let scale = 0.4 / max(radiusMeters, 1)
+        let east = (x - dot.x) / scale
+        let north = -(y - dot.y) / (scale * 0.5)
+        let metersPerDegree: Double = 111_320
+        let lat = area.latitude + north / metersPerDegree
+        let lng = area.longitude + east / (metersPerDegree * max(cos(area.latitude * Double.pi / 180), 0.01))
+        return CLLocationCoordinate2D(latitude: lat, longitude: lng)
     }
 }

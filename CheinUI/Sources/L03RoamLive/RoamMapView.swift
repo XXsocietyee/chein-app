@@ -220,10 +220,9 @@ struct RoamMapPage: View {
     private var topPills: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) {
-                // Leave the northern map pin a full touch target between the two groups.
+                // R4 reference: both groups on one row, the city and lit pills at full width.
                 cityPills
-                    .frame(maxWidth: dynamicTypeSize <= .large ? 146 : nil, alignment: .leading)
-                Spacer(minLength: CheinHit.minimum)
+                Spacer(minLength: L03Measure.tight)
                 mapPills
             }
             VStack(spacing: L03Measure.tight) {
@@ -384,7 +383,7 @@ struct RoamMapPage: View {
         }
         .padding(14)
         .background(.regularMaterial, in: CheinRadius.continuous(32))
-        .padding(.horizontal, CheinRadius.s)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 24)
     }
 
@@ -442,7 +441,9 @@ struct RoamMapPage: View {
             segmentButton(1, L03Text.recentTitle.text(lang))
         }
         .padding(3)
-        .background(CheinColor.secondaryFill, in: largeText ? AnyShape(CheinRadius.continuous(CheinRadius.m)) : AnyShape(Capsule()))
+        .background(CheinColor.surface.opacity(0.6), in: largeText ? AnyShape(CheinRadius.continuous(CheinRadius.m)) : AnyShape(Capsule()))
+        // R4 reference: the track sits 16 pt inside the dock, the selected thumb is the lighter fill.
+        .padding(.horizontal, largeText ? 0 : CheinSpace.side)
         .animation(reduceMotion ? nil : .timingCurve(0.3, 1.35, 0.5, 1, duration: 0.34), value: segment)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
@@ -459,17 +460,17 @@ struct RoamMapPage: View {
                 .lineLimit(largeText ? nil : 1)
                 .minimumScaleFactor(largeText ? 1 : 0.8)
                 .l03Fit()
-                .frame(maxWidth: .infinity, minHeight: 36)
+                .frame(maxWidth: .infinity, minHeight: 28)
                 .background {
                     if segment == index {
-                        Capsule().fill(CheinColor.surface)
+                        Capsule().fill(CheinColor.secondaryFill)
                             .matchedGeometryEffect(id: "mapseg", in: mapTabs)
                     }
                 }
                 .contentShape(Capsule())
         }
         .buttonStyle(L03L03MapPressStyle())
-        .frame(minHeight: CheinHit.minimum - 6)
+        .frame(minHeight: 28)
         .accessibilityAddTraits(segment == index ? .isSelected : [])
     }
 
