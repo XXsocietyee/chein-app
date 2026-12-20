@@ -29,21 +29,10 @@ enum L08DtLane {
     }
 }
 
-/// The pushed page: the owning lane's real screen via `CheinRoutedPage`, with an edge swipe-back that pops this
-/// destination (`dismiss`), the same velocity rule as `L08SwipeBack`.
+/// The pushed page: the owning lane's real screen via `CheinRoutedPage`; the system back and swipe pop it.
 struct L08DtPushedPage: View {
     let push: L08DtPush
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
-    @State private var drag: CGFloat = 0
-    @State private var width: CGFloat = 1
-    @State private var armed = false
-    @State private var childHandlesBack = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var popToken = 0
-    /// Pushed onto a real stack: the system edge swipe pops this page, so the drag below must not pop it again.
-    @Environment(\.isPresented) private var systemPops
 
     var body: some View {
         CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
@@ -51,89 +40,24 @@ struct L08DtPushedPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground)
-        .offset(x: drag)
-        .cheinHaptic(.selection, trigger: snapTick)
-        .background {
-            GeometryReader { geo in
-                CheinColor.ground.opacity(0)
-                    .onAppear { width = max(geo.size.width, 1) }
-                    .onChange(of: geo.size.width) { _, new in width = max(new, 1) }
-            }
-        }
-        .onPreferenceChange(CheinInnerNavigation.self) { childHandlesBack = $0 }
-        .simultaneousGesture(edge, including: childHandlesBack || systemPops ? .subviews : .all)
         .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
     }
 
-    /// Previews and unit tests run without the app resolver: a plain titled page with a working back.
+    /// Previews and unit tests run without the app resolver: a plain titled page.
     private var fallback: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            CheinBackButton { dismiss() }
             Image(systemName: "arrow.right.circle")
                 .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.surface, in: Circle())
                 .padding(.horizontal, CheinSpace.side)
-            Text(L08ExternalTitle.title(push.page).text(lang))
-                .font(.chein(.title2, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(CheinColor.ground)
-    }
-
-    private var edge: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.s, coordinateSpace: .local)
-            .onChanged { value in
-                let fromEdge = value.startLocation.x <= CheinSpace.side + CheinRadius.xs
-                let horizontal = abs(value.translation.width) > abs(value.translation.height)
-                if !armed {
-                    guard fromEdge, horizontal, value.translation.width > 0 else { return }
-                    armed = true
-                    popToken += 1
-                }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L08Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = value.translation.width > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    snapTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                let wasArmed = armed
-                armed = false
-                guard wasArmed else { return }
-                let projected = value.predictedEndTranslation.width
-                if projected > width * 0.5 {
-                    if snapArmed == false { snapTick += 1 }
-                    snapArmed = false
-                    popToken += 1
-                    let token = popToken
-                    withAnimation(L08Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: value.velocity.width)) {
-                        drag = width
-                    } completion: {
-                        guard token == popToken else { return }
-                        drag = 0
-                        guard !childHandlesBack else { return }
-                        dismiss()
-                    }
-                } else {
-                    snapArmed = false
-                    withAnimation(L08Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
-                        drag = 0
-                    }
-                }
-            }
+        .navigationTitle(L08ExternalTitle.title(push.page).text(lang))
     }
 }
 

@@ -707,6 +707,42 @@ struct L08PopMenu<Content: View>: View {
     }
 }
 
+/// A form's chrome: the title on the system bar (inline), and while leaving needs a step back or a discard check,
+/// the form's own back replaces the system one so a swipe or the bar cannot skip it.
+struct L08FormChrome: ViewModifier {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPushedPage) private var pushed
+    let title: CheinCopy
+    let guarded: Bool
+    let back: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title.text(lang))
+            .l08InlineTitle()
+            .navigationBarBackButtonHidden(guarded)
+            .toolbar {
+                if guarded || !pushed {
+                    ToolbarItem(placement: .l08Lead) { CheinBackButton(action: back) }
+                }
+            }
+    }
+}
+
+extension View {
+    func l08FormChrome(_ title: CheinCopy, guarded: Bool, back: @escaping () -> Void) -> some View {
+        modifier(L08FormChrome(title: title, guarded: guarded, back: back))
+    }
+
+    func l08InlineTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
+}
+
 /// Every L08 page is a real navigation push, so the system edge swipe pops it. Kept as a no-op so existing
 /// `.l08EdgeBack()` call sites still compile; forms use `.l08FmLeave` to drop their toast when they are left.
 struct L08EdgeBack: ViewModifier {
@@ -1346,12 +1382,10 @@ struct ClubApplyPage: View {
         Group {
             if !recovered && shown == "loading" {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    header(showsStep: false)
                     L08FmSkeleton(rows: 3)
                 }
             } else if !recovered && shown == "error" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header(showsStep: false)
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "主理人资格未确认", en: "Club manager qualification unconfirmed"),
@@ -1363,7 +1397,6 @@ struct ClubApplyPage: View {
                 }
             } else if shown == "signed-out" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header(showsStep: false)
                     L08FmStateBox(
                         symbol: "person",
                         title: CheinCopy(zh: "登录后申请成为主理人", en: "Log in to apply to be a club manager"),
@@ -1373,7 +1406,6 @@ struct ClubApplyPage: View {
                 }
             } else if shown == "merchant" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header(showsStep: false)
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "这个账号已经是商家", en: "This account is already a merchant"),
@@ -1386,7 +1418,6 @@ struct ClubApplyPage: View {
                 }
             } else if !recovered && shown == "status-unconfirmed" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header(showsStep: false)
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "主理人状态未确认", en: "Leader status isn't confirmed"),
@@ -1401,7 +1432,6 @@ struct ClubApplyPage: View {
                 }
             } else if shown == "merchant-inactive" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header(showsStep: false)
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "这个账号已经是商家", en: "This account is already a merchant"),
@@ -1418,6 +1448,7 @@ struct ClubApplyPage: View {
                 wizard
             }
         }
+        .l08FormChrome(CheinCopy(zh: "成为主理人", en: "Become a club host"), guarded: mode == "form" || submitting, back: goBack)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             if mode == "form" { CheinAmbientGround() } else { CheinColor.ground }
@@ -1446,16 +1477,12 @@ struct ClubApplyPage: View {
 
     // MARK: chrome
 
-    private func header(showsStep: Bool, overImage: Bool = false) -> some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            if overImage || showsStep {
-                CheinBackButton { goBack() }
-                    .background(.ultraThinMaterial, in: Circle())
-            } else {
-                CheinBackButton { goBack() }
-            }
-            Spacer(minLength: CheinSpace.side)
-            if showsStep {
+    /// The step counter row (the back is the bar's).
+    @ViewBuilder
+    private func header(showsStep: Bool) -> some View {
+        if showsStep {
+            HStack {
+                Spacer(minLength: CheinSpace.side)
                 Text("\(step) / 4")
                     .font(.chein(.subhead))
                     .monospacedDigit()
@@ -1465,9 +1492,9 @@ struct ClubApplyPage: View {
                     .animation(CheinMotion.push, value: step)
                     .accessibilityHidden(true)
             }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
         }
-        .padding(.horizontal, showsStep ? CheinSpace.side : CheinRadius.xs)
-        .frame(minHeight: CheinHit.minimum)
     }
 
     private var intro: some View {
@@ -1485,9 +1512,6 @@ struct ClubApplyPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
-        }
-        .overlay(alignment: .topLeading) {
-            header(showsStep: false, overImage: true)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "主理人申请封面", en: "Host application cover").text(lang)))
@@ -2202,6 +2226,7 @@ struct ClubCreatePage: View {
                 wizard
             }
         }
+        .l08FormChrome(CheinCopy(zh: "创建俱乐部", en: "Create a club"), guarded: (mode == "form" && step > 1) || (mode != "done" && dirty) || submitting, back: goBack)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             if mode == "form" { CheinAmbientGround() } else { CheinColor.ground }
@@ -2240,23 +2265,18 @@ struct ClubCreatePage: View {
 
     private func blocked(_ box: L08FmStateBox) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            header(showsStep: false)
             box
         }
     }
 
     // MARK: chrome
 
-    private func header(showsStep: Bool, overImage: Bool = false) -> some View {
-        HStack {
-            if overImage || showsStep {
-                CheinBackButton { goBack() }
-                    .background(.ultraThinMaterial, in: Circle())
-            } else {
-                CheinBackButton { goBack() }
-            }
-            Spacer(minLength: CheinSpace.side)
-            if showsStep {
+    /// The step counter row (the back is the bar's).
+    @ViewBuilder
+    private func header(showsStep: Bool) -> some View {
+        if showsStep {
+            HStack {
+                Spacer(minLength: CheinSpace.side)
                 Text("\(step) / 4")
                     .font(.chein(.subhead))
                     .monospacedDigit()
@@ -2266,9 +2286,9 @@ struct ClubCreatePage: View {
                     .animation(CheinMotion.push, value: step)
                     .accessibilityHidden(true)
             }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
         }
-        .padding(.horizontal, showsStep ? CheinSpace.side : CheinRadius.xs)
-        .frame(minHeight: CheinHit.minimum)
     }
 
     private var wizard: some View {
@@ -2345,11 +2365,6 @@ struct ClubCreatePage: View {
                         busy: submitting
                     ) { advance() }
                 }
-            }
-        }
-        .overlay(alignment: .topLeading) {
-            if mode == "intro" {
-                header(showsStep: false, overImage: true)
             }
         }
     }
@@ -2966,15 +2981,10 @@ struct ClubEditPage: View {
         Group {
             if !recovered && state == "loading" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
-                    pageTitle
-                        .padding(.bottom, CheinRadius.xs)
                     L08FmDetailSkeleton()
                 }
             } else if !recovered && state == "no-permission" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
-                    pageTitle
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "暂无编辑权限", en: "No edit permission"),
@@ -2985,8 +2995,6 @@ struct ClubEditPage: View {
                 }
             } else if !recovered && (state == "error" || state == "offline") {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
-                    pageTitle
                     L08FmStateBox(
                         symbol: state == "offline" ? "wifi.slash" : "exclamationmark.triangle",
                         title: state == "offline"
@@ -3002,8 +3010,6 @@ struct ClubEditPage: View {
                 }
             } else if !recovered && state == "missing-param" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
-                    pageTitle
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
@@ -3013,8 +3019,6 @@ struct ClubEditPage: View {
                 }
             } else if !recovered && state == "gate-login" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
-                    pageTitle
                     L08FmStateBox(
                         symbol: "person",
                         title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
@@ -3025,8 +3029,6 @@ struct ClubEditPage: View {
                 }
             } else if !recovered && state == "gate-deny" {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
-                    pageTitle
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"),
@@ -3040,6 +3042,7 @@ struct ClubEditPage: View {
                     .allowsHitTesting(sheet?.id != "dissolve")
             }
         }
+        .l08FormChrome(CheinCopy(zh: "编辑资料", en: "Edit profile"), guarded: dirty && (recovered || !["loading", "no-permission", "error", "offline", "missing-param", "gate-login", "gate-deny"].contains(state)), back: goBack)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
         .onAppear {
@@ -3090,26 +3093,9 @@ struct ClubEditPage: View {
 
     // MARK: chrome
 
-    private var header: some View {
-        HStack {
-            CheinBackButton { goBack() }
-            Spacer(minLength: CheinSpace.side)
-        }
-        .padding(.horizontal, CheinRadius.xs)
-        .frame(minHeight: CheinHit.minimum)
-    }
-
-    /// `A.pageTitle('编辑资料')`: 34 pt bold large title; its 24 pt bottom margin collapses into the 30 pt group title.
-    private var pageTitle: some View {
-        L08Text(copy: CheinCopy(zh: "编辑资料", en: "Edit profile"), style: .largeTitle, weight: .bold)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs)
-            .accessibilityAddTraits(.isHeader)
-    }
 
     private var form: some View {
         VStack(spacing: 0) {
-            header
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     profileSections
@@ -3130,7 +3116,6 @@ struct ClubEditPage: View {
     }
 
     @ViewBuilder private var profileSections: some View {
-        pageTitle
         if showDraft {
             draftBanner
                 .padding(.top, CheinSpace.side)

@@ -136,12 +136,7 @@ struct ClubRolesPage: View {
 
     var body: some View {
         let title = CheinCopy(zh: "角色与权限", en: "Roles and permissions")
-        L08Scaffold(title: title, showsTitle: false, forceBack: true) {
-            L08Text(copy: title, style: .largeTitle, weight: .bold)
-                // Keep the English title wrapping at the word boundary on phone widths.
-                .padding(.leading, CheinSpace.side)
-                .padding(.trailing, lang == .en ? CheinSpace.side + CheinSpace.titleToContent : CheinSpace.side)
-                .padding(.top, -CheinSpace.side)
+        L08Scaffold(title: title, forceBack: true) {
             if eventScope && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
@@ -1120,10 +1115,7 @@ struct ClubNotifyPage: View {
 
     var body: some View {
         let title = CheinCopy(zh: "群发通知", en: "Broadcast notification")
-        L08Scaffold(title: title, showsTitle: false, forceBack: true, onBack: askLeave) {
-            L08Text(copy: title, style: .largeTitle, weight: .bold)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, -CheinSpace.side)
+        L08Scaffold(title: title, forceBack: true, onBack: askLeave) {
             // Live: the board names no session, so the sample session line is fixture-only (as on club-roles).
             if eventMode && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
@@ -1915,7 +1907,6 @@ struct ClubAIPlanPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            navBar
             Group {
                 switch phase {
                 case "generating":
@@ -1952,6 +1943,7 @@ struct ClubAIPlanPage: View {
             }
         }
         .background(CheinColor.ground)
+        .l08FormChrome(CheinCopy(zh: "AI 策划", en: "AI planned"), guarded: false) { session.back(fromForm: true) }
         .onAppear(perform: localize)
         .onDisappear { token = UUID() }
         .l08EdgeBack()
@@ -1969,19 +1961,6 @@ struct ClubAIPlanPage: View {
                 sheetBody(.theme)
             }
         }
-    }
-
-    /// `large: false`: a compact bar with the title centred over the back button row.
-    private var navBar: some View {
-        ZStack {
-            L08Text(copy: CheinCopy(zh: "AI 策划", en: "AI planned"), style: .body, weight: .semibold)
-            HStack {
-                CheinBackButton { session.back(fromForm: true) }
-                Spacer(minLength: CheinSpace.side)
-            }
-        }
-        .padding(.horizontal, CheinRadius.xs)
-        .frame(minHeight: CheinHit.minimum)
     }
 
     private var generating: some View {

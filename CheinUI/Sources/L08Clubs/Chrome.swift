@@ -144,6 +144,7 @@ struct L08Text: View {
 
 struct L08Scaffold<Content: View>: View {
     @EnvironmentObject private var session: L08Session
+    @Environment(\.cheinLang) private var lang
     @Environment(\.l08Root) private var isRoot
     let title: CheinCopy
     var showsTitle: Bool = true
@@ -161,35 +162,31 @@ struct L08Scaffold<Content: View>: View {
         self.content = content()
     }
 
+    /// The title is the system bar's. A pushed page has the system back; the lane root draws one when it can leave.
+    /// A page with `onBack` is a compose task: Cancel at `.cancellationAction`, which asks before dropping a draft.
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                // Prototype nav: bare chevron on its own row, large title on the next row (A.pageTitle).
-                if forceBack || !isRoot || CheinRoute.hasExit {
-                    HStack(spacing: 0) {
-                        CheinBackButton {
-                            if let onBack {
-                                onBack()
-                            } else {
-                                session.back(fromForm: formLeave)
-                            }
-                        }
-                        Spacer(minLength: CheinSpace.side)
-                    }
-                    .frame(minHeight: CheinHit.minimum)
-                    .padding(.horizontal, CheinRadius.xs)
-                }
-                if showsTitle {
-                    L08Text(copy: title, style: .largeTitle, weight: .bold)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CheinSpace.side)
-                }
                 content
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
+        .navigationTitle(showsTitle ? title.text(lang) : "")
+        .l08LargeTitle()
+        .navigationBarBackButtonHidden(onBack != nil)
+        .toolbar {
+            if let onBack {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { onBack() } label: { L08Text(copy: CheinCopy(zh: "取消", en: "Cancel")) }
+                }
+            } else if forceBack || !isRoot || CheinRoute.hasExit {
+                ToolbarItem(placement: .l08Lead) {
+                    L08Back { session.back(fromForm: formLeave) }
+                }
+            }
+        }
         .onDisappear {
             if formLeave {
                 session.toast = nil
