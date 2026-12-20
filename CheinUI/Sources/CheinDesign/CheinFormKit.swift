@@ -1,0 +1,1755 @@
+import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
+
+// Shared form kit (owner 12-19 / 12-20, handoff/FORMS-REVOLUT-1219.md §3 + §5; visual spec = prototype
+// `proto/pages/zzzzz-forms-1219g/00-kit.js` on proto/integrated-1218, page `#/forms-kit`).
+// The current Revolut form patterns, drawn in our style: capsule filled fields with floating labels, ⓧ clear,
+// helper + counter, inline red error after first blur, picker field → search sheet, equal split fields, one-time code,
+// keyboard-docked white primary + muted secondary capsule, centred confirm card, small info sheet, permission priming
+// and consent page. Every colour comes from `CheinPalette` (player dark / merchant light).
+//
+// Geometry (proto `.fk-*`): field min 58 pt, capsule, 20 pt inner side; floating label 13 pt at 9 pt from the top,
+// value 17 pt; helper row 13 pt, 6 pt under its field, 20 pt inset; fields 12 pt apart; title → subtitle 8 pt →
+// first field 24 pt; buttons 54 pt capsules 10 pt apart, docked 16 pt above the keyboard / home indicator.
+
+public enum CheinFormMetrics {
+    public static let fieldHeight: CGFloat = 58
+    public static let fieldInset: CGFloat = 20
+    public static let splitInset: CGFloat = 16
+    public static let labelTop: CGFloat = 9
+    public static let valueTop: CGFloat = 18
+    public static let fieldGap: CGFloat = 12
+    public static let helperGap: CGFloat = 6
+    public static let titleToSubtitle: CGFloat = 8
+    public static let titleToFirstField: CGFloat = 24
+    public static let buttonHeight: CGFloat = 54
+    public static let buttonGap: CGFloat = 10
+    public static let dockTop: CGFloat = 16
+    public static let dockBottom: CGFloat = 14
+    public static let codeBox: CGFloat = 58
+    public static let codeGap: CGFloat = 8
+    public static let codeDash: CGFloat = 14
+    public static let rowHeight: CGFloat = 56
+}
+
+// MARK: - Validation
+
+/// One field's rule. Errors show inline after the first blur (or at once when `CheinTextField.error` is set).
+public struct CheinFieldRule: Sendable {
+    public enum Pattern: Sendable {
+        case mobile, digits, amount, taxID, url, email
+        case custom(String)
+
+        fileprivate var regex: String {
+            switch self {
+            case .mobile: "^1\\d{10}$"
+            case .digits: "^\\d+$"
+            case .amount: "^\\d+(\\.\\d{1,2})?$"
+            case .taxID: "^[0-9A-Z]{15,20}$"
+            case .url: "^(https?://)?[\\w-]+(\\.[\\w-]+)+(/\\S*)?$"
+            case .email: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+            case .custom(let value): value
+            }
+        }
+
+        fileprivate var message: CheinCopy {
+            switch self {
+            case .mobile: CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number")
+            case .digits: CheinCopy(zh: "只能填数字", en: "Digits only")
+            case .amount: CheinCopy(zh: "金额格式不对", en: "Check the amount")
+            case .taxID: CheinCopy(zh: "税号为 15–20 位数字或大写字母", en: "Tax ID is 15–20 digits or capital letters")
+            case .url: CheinCopy(zh: "链接格式不对", en: "Check the link")
+            case .email: CheinCopy(zh: "邮箱格式不对", en: "Check the email address")
+            case .custom: CheinCopy(zh: "格式不对", en: "Check the format")
+            }
+        }
+
+        /// Mobile numbers and digit codes are compared without spaces.
+        fileprivate var stripsSpaces: Bool {
+            switch self {
+            case .mobile, .digits, .amount, .taxID: true
+            default: false
+            }
+        }
+    }
+
+    public var required: Bool
+    public var minLength: Int?
+    public var maxLength: Int?
+    public var pattern: Pattern?
+    public var message: CheinCopy?
+
+    public init(required: Bool = true, minLength: Int? = nil, maxLength: Int? = nil, pattern: Pattern? = nil, message: CheinCopy? = nil) {
+        self.required = required
+        self.minLength = minLength
+        self.maxLength = maxLength
+        self.pattern = pattern
+        self.message = message
+    }
+
+    public static let required = CheinFieldRule()
+    public static let optional = CheinFieldRule(required: false)
+    public static let mobile = CheinFieldRule(pattern: .mobile)
+
+    /// nil when the value passes.
+    public func error(for raw: String) -> CheinCopy? {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if pattern?.stripsSpaces == true { value = value.replacingOccurrences(of: " ", with: "") }
+        if value.isEmpty {
+            return required ? (message ?? CheinCopy(zh: "必填", en: "Required")) : nil
+        }
+        if let minLength, value.count < minLength {
+            return message ?? CheinCopy(zh: "至少 \(minLength) 个字符", en: "At least \(minLength) characters")
+        }
+        if let maxLength, value.count > maxLength {
+            return CheinCopy(zh: "最多 \(maxLength) 个字符", en: "At most \(maxLength) characters")
+        }
+        if let pattern, value.range(of: pattern.regex, options: .regularExpression) == nil {
+            return message ?? pattern.message
+        }
+        return nil
+    }
+
+    public func isValid(_ value: String) -> Bool { error(for: value) == nil }
+}
+
+// MARK: - Keyboard
+
+public enum CheinFieldKeyboard: Sendable {
+    case text, name, phone, number, decimal, email, url, address
+    /// Codes such as a tax ID: capitals, no autocorrect.
+    case capitals
+    /// SMS verification code typed into a single field (number pad + autofill).
+    case oneTimeCode
+
+    #if os(iOS)
+    var keyboardType: UIKeyboardType {
+        switch self {
+        case .text, .name, .address: .default
+        case .capitals: .asciiCapable
+        case .phone: .phonePad
+        case .number, .oneTimeCode: .numberPad
+        case .decimal: .decimalPad
+        case .email: .emailAddress
+        case .url: .URL
+        }
+    }
+
+    var contentType: UITextContentType? {
+        switch self {
+        case .name: .name
+        case .phone: .telephoneNumber
+        case .email: .emailAddress
+        case .url: .URL
+        case .address: .fullStreetAddress
+        case .oneTimeCode: .oneTimeCode
+        default: nil
+        }
+    }
+    #endif
+}
+
+// MARK: - Field chrome
+
+extension CheinPalette {
+    /// Resting field fill: the surface on a page, one step up (`raised`) inside a sheet (the sheet is the surface).
+    public func fieldRest(inSheet: Bool) -> Color { inSheet ? raised : surface }
+    /// Focused field fill: one step lighter than the resting fill.
+    public func fieldFocused(inSheet: Bool) -> Color { inSheet ? strong : fieldFocus }
+}
+
+/// The ⓧ clear glyph (`fk-clear`): a filled circle with a cut-out cross, drawn so it is not a close button.
+public struct CheinClearGlyph: View {
+    @Environment(\.cheinPalette) private var palette
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 18
+
+    public init() {}
+
+    public var body: some View {
+        ZStack {
+            Circle().fill(palette.textTertiary)
+            CheinCross()
+                .stroke(palette.surface, style: StrokeStyle(lineWidth: size * 0.12, lineCap: .round))
+                .padding(size * 0.31)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+private struct CheinCross: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        return path
+    }
+}
+
+/// Filled field shape + fill for rest / focus / error (`.fk-f`, `.foc`, `.err`).
+struct CheinFieldFill: ViewModifier {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinSheetDepth) private var depth
+    let focused: Bool
+    let error: Bool
+    let multiline: Bool
+    var onTap: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        content.background {
+            shape
+                .fill(error ? palette.fieldError : (focused ? palette.fieldFocused(inSheet: depth > 0) : palette.fieldRest(inSheet: depth > 0)))
+                .contentShape(shape)
+                .onTapGesture { onTap?() }
+                .accessibilityHidden(true)
+        }
+        .animation(CheinMotion.glass, value: focused)
+        .animation(CheinMotion.glass, value: error)
+    }
+
+    private var shape: AnyShape {
+        multiline ? AnyShape(CheinRadius.continuous(CheinRadius.fieldArea)) : AnyShape(Capsule(style: .continuous))
+    }
+}
+
+/// Helper / counter / error row under a field (`.fk-h`, `.fk-m`).
+public struct CheinFieldFooter: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinLang) private var lang
+    private let helper: String?
+    private let error: String?
+    private let count: Int?
+    private let limit: Int?
+
+    public init(helper: String? = nil, error: String? = nil, count: Int? = nil, limit: Int? = nil) {
+        self.helper = helper
+        self.error = error
+        self.count = count
+        self.limit = limit
+    }
+
+    var isEmpty: Bool { (helper ?? "").isEmpty && (error ?? "").isEmpty && limit == nil }
+
+    public var body: some View {
+        if !isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if let error, !error.isEmpty {
+                    Label {
+                        Text(error)
+                    } icon: {
+                        Image(systemName: "info.circle.fill")
+                    }
+                    .labelStyle(CheinTightLabelStyle())
+                    .foregroundStyle(palette.destructive)
+                    .accessibilityAddTraits(.isStaticText)
+                } else if let helper, !helper.isEmpty {
+                    Text(helper).foregroundStyle(palette.textSecondary)
+                }
+                Spacer(minLength: 0)
+                if let limit {
+                    Text(verbatim: "\(count ?? 0)/\(limit)")
+                        .monospacedDigit()
+                        .foregroundStyle((count ?? 0) > limit ? palette.destructive : palette.textSecondary)
+                        .accessibilityLabel(Text(CheinCopy(zh: "已输入 \(count ?? 0) 字，上限 \(limit) 字", en: "\(count ?? 0) of \(limit) characters").text(lang)))
+                }
+            }
+            .font(.chein(.footnote))
+            .padding(.horizontal, CheinFormMetrics.fieldInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.opacity)
+        }
+    }
+}
+
+struct CheinTightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+// MARK: - Text field
+
+/// Capsule filled field with a floating label (`P.fk.field` / `P.fk.area`).
+/// - Empty and idle: the label sits centred at body size. Focused or filled: label 13 pt on top, value below.
+/// - ⓧ clears while editing; `limit` shows the "n/50" counter; `rule` validates after the first blur.
+public struct CheinTextField<Trailing: View>: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.isEnabled) private var isEnabled
+
+    private let label: String
+    @Binding private var text: String
+    private let helper: String?
+    private let limit: Int?
+    private let rule: CheinFieldRule?
+    private let externalError: String?
+    private let prefix: String?
+    private let keyboard: CheinFieldKeyboard
+    private let multiline: Bool
+    private let secure: Bool
+    private let compact: Bool
+    private let submitLabel: SubmitLabel
+    private let onSubmit: (() -> Void)?
+    private let focusBinding: FocusState<Bool>.Binding?
+    private let trailing: Trailing
+
+    @FocusState private var ownFocus: Bool
+    @State private var touched = false
+
+    public init(
+        _ label: String,
+        text: Binding<String>,
+        helper: String? = nil,
+        limit: Int? = nil,
+        rule: CheinFieldRule? = nil,
+        error: String? = nil,
+        prefix: String? = nil,
+        keyboard: CheinFieldKeyboard = .text,
+        multiline: Bool = false,
+        secure: Bool = false,
+        compact: Bool = false,
+        submitLabel: SubmitLabel = .next,
+        focus: FocusState<Bool>.Binding? = nil,
+        onSubmit: (() -> Void)? = nil,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.label = label
+        self._text = text
+        self.helper = helper
+        self.limit = limit
+        self.rule = rule
+        self.externalError = error
+        self.prefix = prefix
+        self.keyboard = keyboard
+        self.multiline = multiline
+        self.secure = secure
+        self.compact = compact
+        self.submitLabel = submitLabel
+        self.focusBinding = focus
+        self.onSubmit = onSubmit
+        self.trailing = trailing()
+    }
+
+    private var focus: FocusState<Bool>.Binding { focusBinding ?? $ownFocus }
+    private var isFocused: Bool { focus.wrappedValue }
+    private var floated: Bool { isFocused || !text.isEmpty }
+    private var shownError: String? {
+        // An empty external error tints the field without a message (split fields share one message below).
+        if let externalError { return externalError }
+        guard touched, let rule, let copy = rule.error(for: text) else { return nil }
+        return copy.text(lang)
+    }
+
+    private var inset: CGFloat { compact ? CheinFormMetrics.splitInset : CheinFormMetrics.fieldInset }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
+            HStack(alignment: multiline ? .top : .center, spacing: 10) {
+                ZStack(alignment: floated || multiline ? .topLeading : .leading) {
+                    Text(label)
+                        .font(floated ? .chein(.footnote) : .chein(.body))
+                        .foregroundStyle(shownError != nil ? palette.destructive : palette.textSecondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, floated ? CheinFormMetrics.labelTop : (multiline ? 19 : 0))
+                        .accessibilityHidden(true)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        if let prefix, floated {
+                            Text(prefix)
+                                .font(.chein(.body, weight: keyboard == .decimal ? .semibold : .regular))
+                                .foregroundStyle(palette.textPrimary)
+                        }
+                        input
+                    }
+                    .padding(.top, multiline ? 32 : CheinFormMetrics.valueTop + 7)
+                    .padding(.bottom, multiline ? 14 : 11)
+                    .opacity(floated ? 1 : 0.011)
+                }
+                .frame(minHeight: CheinFormMetrics.fieldHeight, alignment: floated || multiline ? .topLeading : .leading)
+                if isFocused, !text.isEmpty, isEnabled {
+                    Button {
+                        text = ""
+                    } label: {
+                        CheinClearGlyph()
+                            .frame(minWidth: 30, minHeight: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, -6)
+                    .padding(.top, multiline ? 14 : 0)
+                    .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").text(lang)))
+                    .transition(.opacity)
+                }
+                trailing
+            }
+            .padding(.horizontal, inset)
+            .modifier(CheinFieldFill(focused: isFocused, error: shownError != nil, multiline: multiline, onTap: { focus.wrappedValue = true }))
+            .animation(CheinMotion.sheet, value: floated)
+            .animation(CheinMotion.glass, value: isFocused && !text.isEmpty)
+            .accessibilityElement(children: .contain)
+
+            CheinFieldFooter(helper: helper, error: shownError, count: limit == nil ? nil : text.count, limit: limit)
+                .animation(CheinMotion.glass, value: shownError)
+        }
+        .onChange(of: isFocused) { _, now in
+            if !now, !text.isEmpty || rule?.required == true { touched = true }
+        }
+        .onChange(of: text) { _, value in
+            if let limit, value.count > limit + 10 { text = String(value.prefix(limit + 10)) }
+        }
+    }
+
+    @ViewBuilder private var input: some View {
+        Group {
+            if secure {
+                SecureField("", text: $text)
+            } else if multiline {
+                TextField("", text: $text, axis: .vertical)
+                    .lineLimit(3...8)
+            } else {
+                TextField("", text: $text)
+            }
+        }
+        .font(.chein(.body))
+        .foregroundStyle(palette.textPrimary)
+        .tint(palette.accent)
+        .focused(focus)
+        .submitLabel(submitLabel)
+        .onSubmit { onSubmit?() }
+        .accessibilityLabel(Text(label))
+        .accessibilityHint(Text(shownError ?? helper ?? ""))
+        #if os(iOS)
+        .keyboardType(keyboard.keyboardType)
+        .textContentType(keyboard.contentType)
+        .textInputAutocapitalization(keyboard == .capitals ? .characters : (keyboard == .email || keyboard == .url ? .never : .sentences))
+        .autocorrectionDisabled(keyboard != .text && keyboard != .address)
+        #endif
+    }
+}
+
+extension CheinTextField where Trailing == EmptyView {
+    public init(
+        _ label: String,
+        text: Binding<String>,
+        helper: String? = nil,
+        limit: Int? = nil,
+        rule: CheinFieldRule? = nil,
+        error: String? = nil,
+        prefix: String? = nil,
+        keyboard: CheinFieldKeyboard = .text,
+        multiline: Bool = false,
+        secure: Bool = false,
+        compact: Bool = false,
+        submitLabel: SubmitLabel = .next,
+        focus: FocusState<Bool>.Binding? = nil,
+        onSubmit: (() -> Void)? = nil
+    ) {
+        self.init(
+            label, text: text, helper: helper, limit: limit, rule: rule, error: error, prefix: prefix,
+            keyboard: keyboard, multiline: multiline, secure: secure, compact: compact, submitLabel: submitLabel,
+            focus: focus, onSubmit: onSubmit, trailing: { EmptyView() }
+        )
+    }
+}
+
+/// Small action inside a field (`.fk-act`, e.g. 获取验证码).
+public struct CheinFieldAction: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.isEnabled) private var isEnabled
+    private let title: String
+    private let action: () -> Void
+
+    public init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(isEnabled ? palette.textPrimary : palette.textTertiary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 34)
+                .background(palette.secondaryButton, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .frame(minHeight: CheinHit.minimum)
+    }
+}
+
+// MARK: - Picker field + search sheet
+
+public struct CheinPickerOption: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let code: String?
+
+    public init(id: String? = nil, title: String, code: String? = nil) {
+        self.id = id ?? title
+        self.title = title
+        self.code = code
+    }
+}
+
+/// Field-shaped button with a trailing chevron (`P.fk.pick`). Opens `CheinSearchSheet`.
+public struct CheinPickerField: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinSheetDepth) private var depth
+    private let label: String
+    private let value: String?
+    private let code: String?
+    private let helper: String?
+    private let error: String?
+    private let compact: Bool
+    private let action: () -> Void
+
+    public init(_ label: String, value: String?, code: String? = nil, helper: String? = nil, error: String? = nil, compact: Bool = false, action: @escaping () -> Void) {
+        self.label = label
+        self.value = value
+        self.code = code
+        self.helper = helper
+        self.error = error
+        self.compact = compact
+        self.action = action
+    }
+
+    private var filled: Bool { !(value ?? "").isEmpty }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
+            Button(action: action) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label)
+                            .font(filled ? .chein(.footnote) : .chein(.body))
+                            .foregroundStyle(error != nil ? palette.destructive : palette.textSecondary)
+                        if let value, filled {
+                            Text(value)
+                                .font(.chein(.body))
+                                .foregroundStyle(palette.textPrimary)
+                        }
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let code, filled {
+                        Text(code)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(palette.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, compact ? CheinFormMetrics.splitInset : CheinFormMetrics.fieldInset)
+                .padding(.vertical, 8)
+                .frame(minHeight: CheinFormMetrics.fieldHeight)
+                .background(error != nil ? palette.fieldError : palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
+                .contentShape(Capsule(style: .continuous))
+            }
+            .buttonStyle(CheinFieldPressStyle())
+            .accessibilityLabel(Text(label))
+            .accessibilityValue(Text(value ?? ""))
+            .accessibilityAddTraits(.isButton)
+            CheinFieldFooter(helper: helper, error: error)
+        }
+    }
+}
+
+private struct CheinFieldPressStyle: ButtonStyle {
+    @Environment(\.cheinPalette) private var palette
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .overlay {
+                Capsule(style: .continuous)
+                    .fill(palette.textPrimary.opacity(configuration.isPressed ? 0.06 : 0))
+                    .allowsHitTesting(false)
+            }
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// Large search sheet (Kit D): search pill + Close in the bar, rows in one rounded group with the trailing secondary
+/// code and a check on the selected row; "没有结果" when the query matches nothing.
+public struct CheinSearchSheet: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    private let title: String
+    private let options: [CheinPickerOption]
+    private let selectedID: String?
+    private let searchable: Bool
+    private let onPick: (CheinPickerOption) -> Void
+    @State private var query = ""
+    @State private var picks = 0
+
+    public init(title: String, options: [CheinPickerOption], selectedID: String?, searchable: Bool = true, onPick: @escaping (CheinPickerOption) -> Void) {
+        self.title = title
+        self.options = options
+        self.selectedID = selectedID
+        self.searchable = searchable
+        self.onPick = onPick
+    }
+
+    private var shown: [CheinPickerOption] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return options }
+        return options.filter { ($0.title + " " + ($0.code ?? "")).lowercased().contains(q) }
+    }
+
+    public var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title)
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.horizontal, 16)
+                        .accessibilityAddTraits(.isHeader)
+                    if shown.isEmpty {
+                        Text(CheinCopy(zh: "没有结果 · 换个关键词", en: "No results · try another word").text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(palette.textSecondary)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(palette.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, option in
+                                row(option, first: index == 0)
+                            }
+                        }
+                        .background(palette.surface, in: CheinRadius.continuous(CheinRadius.card))
+                        .clipShape(CheinRadius.continuous(CheinRadius.card))
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .background(palette.sheet.ignoresSafeArea())
+            .navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .modifier(CheinOptionalSearch(enabled: searchable, query: $query, prompt: CheinCopy(zh: "搜索\(title)", en: "Search \(title)").text(lang)))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .cancel) { dismiss() } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(CheinRadius.sheet)
+        .cheinHaptic(.selection, trigger: picks)
+    }
+
+    private func row(_ option: CheinPickerOption, first: Bool) -> some View {
+        Button {
+            picks += 1
+            onPick(option)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Text(option.title)
+                    .font(.chein(.body))
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let code = option.code {
+                    Text(code)
+                        .font(.chein(.subhead))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textSecondary)
+                }
+                Image(systemName: "checkmark")
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(palette.accent)
+                    .opacity(option.id == selectedID ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 18)
+            .frame(minHeight: CheinFormMetrics.rowHeight)
+            .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if !first {
+                    Rectangle().fill(palette.separator).frame(height: 0.5).padding(.leading, 18)
+                }
+            }
+        }
+        .buttonStyle(CheinRowPressStyle())
+        .accessibilityAddTraits(option.id == selectedID ? [.isSelected] : [])
+    }
+}
+
+private struct CheinOptionalSearch: ViewModifier {
+    let enabled: Bool
+    @Binding var query: String
+    let prompt: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            #if os(iOS)
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
+            #else
+            content.searchable(text: $query, prompt: Text(prompt))
+            #endif
+        } else {
+            content
+        }
+    }
+}
+
+struct CheinRowPressStyle: ButtonStyle {
+    @Environment(\.cheinPalette) private var palette
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(palette.raised.opacity(configuration.isPressed ? 1 : 0))
+    }
+}
+
+// MARK: - Split fields
+
+/// Equal-width columns 12 pt apart (`P.fk.split`): 月 / 日 / 年, 省 / 市 / 区, first / last name.
+public struct CheinSplitFields: Layout {
+    public var spacing: CGFloat
+
+    public init(spacing: CGFloat = CheinFormMetrics.fieldGap) {
+        self.spacing = spacing
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let width = proposal.width ?? 320
+        let column = columnWidth(width, count: subviews.count)
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: proposal.height)).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = columnWidth(bounds.width, count: subviews.count)
+        for (index, subview) in subviews.enumerated() {
+            let x = bounds.minX + CGFloat(index) * (column + spacing)
+            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: column, height: bounds.height))
+        }
+    }
+
+    private func columnWidth(_ width: CGFloat, count: Int) -> CGFloat {
+        max(0, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
+    }
+}
+
+/// Birth date as 月 / 日 / 年 (or Year / Month / Day order in Chinese: 年 / 月 / 日), auto-advancing focus.
+public struct CheinDateFields: View {
+    @Environment(\.cheinLang) private var lang
+    @Binding private var year: String
+    @Binding private var month: String
+    @Binding private var day: String
+    private let helper: String?
+    private let error: String?
+    @FocusState private var yearFocus: Bool
+    @FocusState private var monthFocus: Bool
+    @FocusState private var dayFocus: Bool
+
+    public init(year: Binding<String>, month: Binding<String>, day: Binding<String>, helper: String? = nil, error: String? = nil) {
+        self._year = year
+        self._month = month
+        self._day = day
+        self.helper = helper
+        self.error = error
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
+            CheinSplitFields {
+                CheinTextField(CheinCopy(zh: "年", en: "Year").text(lang), text: digits($year, 4), error: error == nil ? nil : "", keyboard: .number, compact: true, focus: $yearFocus)
+                CheinTextField(CheinCopy(zh: "月", en: "Month").text(lang), text: digits($month, 2), error: error == nil ? nil : "", keyboard: .number, compact: true, focus: $monthFocus)
+                CheinTextField(CheinCopy(zh: "日", en: "Day").text(lang), text: digits($day, 2), error: error == nil ? nil : "", keyboard: .number, compact: true, submitLabel: .done, focus: $dayFocus)
+            }
+            CheinFieldFooter(helper: helper, error: error)
+        }
+        .onChange(of: year) { _, value in if value.count == 4 { monthFocus = true } }
+        .onChange(of: month) { _, value in if value.count == 2 { dayFocus = true } }
+    }
+
+    private func digits(_ binding: Binding<String>, _ limit: Int) -> Binding<String> {
+        Binding(
+            get: { binding.wrappedValue },
+            set: { binding.wrappedValue = String($0.filter(\.isNumber).prefix(limit)) }
+        )
+    }
+}
+
+// MARK: - One-time code
+
+/// Six boxes in two groups of three with a dash (`P.fk.otp`); one hidden system field drives them so SMS autofill
+/// (`.oneTimeCode`) and paste work, and focus advances by itself.
+public struct CheinOneTimeCode: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinSheetDepth) private var depth
+    @Environment(\.cheinLang) private var lang
+    @Binding private var code: String
+    private let length: Int
+    private let error: String?
+    private let onComplete: ((String) -> Void)?
+    @FocusState private var focused: Bool
+    @ScaledMetric(relativeTo: .title2) private var boxHeight: CGFloat = CheinFormMetrics.codeBox
+
+    public init(code: Binding<String>, length: Int = 6, error: String? = nil, onComplete: ((String) -> Void)? = nil) {
+        self._code = code
+        self.length = length
+        self.error = error
+        self.onComplete = onComplete
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
+            ZStack {
+                TextField("", text: Binding(
+                    get: { code },
+                    set: { code = String($0.filter(\.isNumber).prefix(length)) }
+                ))
+                .focused($focused)
+                .foregroundStyle(Color.clear)
+                .tint(Color.clear)
+                .frame(maxWidth: .infinity, minHeight: boxHeight)
+                .accessibilityLabel(Text(CheinCopy(zh: "\(length) 位验证码", en: "\(length)-digit code").text(lang)))
+                .accessibilityValue(Text(code))
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                #endif
+                boxes
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            .onAppear { focused = true }
+            CheinFieldFooter(error: error)
+        }
+        .onChange(of: code) { _, value in
+            if value.count == length { onComplete?(value) }
+        }
+    }
+
+    private var boxes: some View {
+        let half = length / 2
+        return HStack(spacing: CheinFormMetrics.codeGap) {
+            CheinSplitFields(spacing: CheinFormMetrics.codeGap) {
+                ForEach(0..<half, id: \.self) { box($0) }
+            }
+            Capsule()
+                .fill(palette.textTertiary)
+                .frame(width: CheinFormMetrics.codeDash, height: 2)
+            CheinSplitFields(spacing: CheinFormMetrics.codeGap) {
+                ForEach(half..<length, id: \.self) { box($0) }
+            }
+        }
+    }
+
+    private func box(_ index: Int) -> some View {
+        let chars = Array(code)
+        let current = focused && index == min(chars.count, length - 1)
+        let shape = CheinRadius.continuous(CheinRadius.codeBox)
+        return Text(index < chars.count ? String(chars[index]) : " ")
+            .font(.chein(.title2, weight: .semibold))
+            .foregroundStyle(error != nil ? palette.destructive : palette.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: boxHeight)
+            .background(error != nil ? palette.fieldError : (current ? palette.fieldFocused(inSheet: depth > 0) : palette.fieldRest(inSheet: depth > 0)), in: shape)
+            .overlay { if current && error == nil { shape.strokeBorder(palette.textSecondary, lineWidth: 1.5) } }
+            .animation(CheinMotion.glass, value: current)
+    }
+}
+
+/// "没收到？ · 重新发送 00:57" (`.fk-rs`). Either counts down by itself from `seconds`, or shows a live cooldown the
+/// caller owns (`remaining`, e.g. the server's next-SMS time).
+public struct CheinResendRow: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinLang) private var lang
+    private let hint: String?
+    private let seconds: Int
+    private let remaining: Int?
+    private let isSending: Bool
+    private let onResend: () -> Void
+    @State private var deadline: Date
+
+    public init(hint: String? = nil, seconds: Int = 60, onResend: @escaping () -> Void) {
+        self.hint = hint
+        self.seconds = seconds
+        self.remaining = nil
+        self.isSending = false
+        self.onResend = onResend
+        _deadline = State(initialValue: Date().addingTimeInterval(TimeInterval(seconds)))
+    }
+
+    public init(hint: String? = nil, remaining: Int, isSending: Bool = false, onResend: @escaping () -> Void) {
+        self.hint = hint
+        self.seconds = 0
+        self.remaining = remaining
+        self.isSending = isSending
+        self.onResend = onResend
+        _deadline = State(initialValue: Date())
+    }
+
+    public var body: some View {
+        if let remaining {
+            row(left: remaining)
+        } else {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                row(left: max(0, Int(deadline.timeIntervalSince(context.date).rounded(.up))))
+            }
+        }
+    }
+
+    private func row(left: Int) -> some View {
+        HStack {
+            if let hint { Text(hint).foregroundStyle(palette.textSecondary) }
+            Spacer(minLength: 8)
+            Button {
+                if remaining == nil { deadline = Date().addingTimeInterval(TimeInterval(seconds)) }
+                onResend()
+            } label: {
+                ZStack {
+                    Text(left > 0
+                        ? CheinCopy(zh: "重新发送 \(Self.clock(left))", en: "Resend \(Self.clock(left))").text(lang)
+                        : CheinCopy(zh: "重新发送", en: "Resend").text(lang))
+                        .font(.chein(.subhead, weight: left > 0 ? .regular : .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(left > 0 ? palette.textTertiary : palette.textPrimary)
+                        .opacity(isSending ? 0 : 1)
+                    if isSending { ProgressView().tint(palette.textSecondary) }
+                }
+                .frame(minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(.plain)
+            .disabled(left > 0 || isSending)
+        }
+        .font(.chein(.subhead))
+        .padding(.horizontal, 4)
+    }
+
+    static func clock(_ seconds: Int) -> String {
+        String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+/// Round glass circle for the help action top-right (`fk-help`), the same look as the system toolbar circles.
+public struct CheinHelpButton: View {
+    @Environment(\.cheinLang) private var lang
+    private let action: () -> Void
+
+    public init(action: @escaping () -> Void) { self.action = action }
+
+    public var body: some View {
+        CheinRoundButton(systemName: "questionmark", label: CheinCopy(zh: "帮助", en: "Help").text(lang), action: action)
+    }
+}
+
+// MARK: - Toggle row and segmented choice
+
+/// A switch row in the field capsule (`P.fk.toggle`).
+public struct CheinToggleField: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinSheetDepth) private var depth
+    private let title: String
+    private let subtitle: String?
+    @Binding private var isOn: Bool
+
+    public init(_ title: String, subtitle: String? = nil, isOn: Binding<Bool>) {
+        self.title = title
+        self.subtitle = subtitle
+        self._isOn = isOn
+    }
+
+    public var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.chein(.body)).foregroundStyle(palette.textPrimary)
+                if let subtitle {
+                    Text(subtitle).font(.chein(.footnote)).foregroundStyle(palette.textSecondary)
+                }
+            }
+        }
+        .tint(palette.success)
+        .padding(.leading, CheinFormMetrics.fieldInset)
+        .padding(.trailing, 12)
+        .padding(.vertical, 8)
+        .frame(minHeight: CheinFormMetrics.fieldHeight)
+        .background(palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
+        .cheinHaptic(.selection, trigger: isOn)
+    }
+}
+
+/// Full-width segmented choice (个人 / 单位): the system segmented control.
+public struct CheinSegmentedChoice<Value: Hashable>: View {
+    private let title: String
+    @Binding private var selection: Value
+    private let options: [(Value, String)]
+
+    public init(_ title: String, selection: Binding<Value>, options: [(Value, String)]) {
+        self.title = title
+        self._selection = selection
+        self.options = options
+    }
+
+    public var body: some View {
+        Picker(title, selection: $selection) {
+            ForEach(options.indices, id: \.self) { index in
+                Text(options[index].1).tag(options[index].0)
+            }
+        }
+        .pickerStyle(.segmented)
+        .controlSize(.large)
+        .cheinHaptic(.selection, trigger: selection)
+    }
+}
+
+// MARK: - Buttons
+
+/// Full-width capsule button (`.fk-btn`): white primary, muted secondary, destructive; disabled = grey capsule with a
+/// dim label; loading = spinner in place of the label and no second tap.
+public struct CheinCapsuleButton: View {
+    public enum Kind: Sendable { case primary, secondary, destructive }
+
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.isEnabled) private var isEnabled
+    private let title: String
+    private let kind: Kind
+    private let isLoading: Bool
+    private let systemImage: String?
+    private let haptic: CheinHaptic
+    private let action: () -> Void
+    @State private var taps = 0
+    @ScaledMetric(relativeTo: .body) private var height: CGFloat = CheinFormMetrics.buttonHeight
+
+    public init(_ title: String, kind: Kind = .primary, isLoading: Bool = false, systemImage: String? = nil, haptic: CheinHaptic = .medium, action: @escaping () -> Void) {
+        self.title = title
+        self.kind = kind
+        self.isLoading = isLoading
+        self.systemImage = systemImage
+        self.haptic = haptic
+        self.action = action
+    }
+
+    private var fill: Color {
+        switch kind {
+        case .primary: isEnabled ? palette.primaryFill : palette.disabledFill
+        case .secondary: palette.secondaryButton
+        case .destructive: palette.destructive.opacity(0.16)
+        }
+    }
+
+    private var ink: Color {
+        switch kind {
+        case .primary: isEnabled ? palette.primaryText : palette.disabledText
+        case .secondary: isEnabled ? palette.textPrimary : palette.textTertiary
+        case .destructive: palette.destructive
+        }
+    }
+
+    public var body: some View {
+        Button {
+            guard !isLoading else { return }
+            taps += 1
+            action()
+        } label: {
+            ZStack {
+                HStack(spacing: 8) {
+                    if let systemImage { Image(systemName: systemImage) }
+                    Text(title)
+                }
+                .font(.chein(.body, weight: .semibold))
+                .opacity(isLoading ? 0 : 1)
+                if isLoading {
+                    ProgressView()
+                        .tint(ink)
+                        .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(ink)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(fill, in: Capsule(style: .continuous))
+            .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(CheinCapsulePressStyle())
+        .allowsHitTesting(!isLoading)
+        .cheinHaptic(haptic, trigger: taps)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(isLoading ? Text(CheinCopy(zh: "正在处理", en: "In progress").text(.zh)) : Text(""))
+        .animation(CheinMotion.glass, value: isLoading)
+        .animation(CheinMotion.glass, value: isEnabled)
+    }
+}
+
+private struct CheinCapsulePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// One legal line under the dock buttons (`.fk-legal`), links as `[用户协议](chein://legal/terms)` markdown.
+public struct CheinLegalLine: View {
+    @Environment(\.cheinPalette) private var palette
+    private let text: AttributedString
+
+    public init(_ markdown: String) {
+        self.text = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+    }
+
+    public var body: some View {
+        Text(text)
+            .font(.chein(.caption))
+            .foregroundStyle(palette.textTertiary)
+            .tint(palette.textSecondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 8)
+    }
+}
+
+extension View {
+    /// Bottom-docked actions (`P.fk.dock`): full width between the 16 pt margins, 10 pt apart, above the home indicator
+    /// and — through `safeAreaInset` — above the keyboard while it is up.
+    public func cheinFormDock<Dock: View>(@ViewBuilder _ dock: () -> Dock) -> some View {
+        modifier(CheinFormDockModifier(dock: dock()))
+    }
+}
+
+private struct CheinFormDockModifier<Dock: View>: ViewModifier {
+    @Environment(\.cheinPalette) private var palette
+    let dock: Dock
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: CheinFormMetrics.buttonGap) {
+                dock
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.dockTop)
+            .padding(.bottom, CheinFormMetrics.dockBottom)
+            .background {
+                LinearGradient(
+                    stops: [.init(color: palette.ground.opacity(0), location: 0), .init(color: palette.ground, location: 0.35)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+// MARK: - Form page
+
+/// The soft warm glow near the bottom of full-screen flows only (login, onboarding) — `.screen.fk-glow`.
+public struct CheinFlowGlow: View {
+    @Environment(\.cheinPalette) private var palette
+
+    public init() {}
+
+    public var body: some View {
+        palette.ground
+            .overlay(alignment: .bottom) {
+                // radial-gradient(120% 46% at 50% 108%, seal .28 → 0 at 70%)
+                EllipticalGradient(
+                    colors: [palette.seal.opacity(0.28), palette.seal.opacity(0)],
+                    center: UnitPoint(x: 0.5, y: 1.21),
+                    startRadiusFraction: 0,
+                    endRadiusFraction: 0.84
+                )
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.38 }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Large left title, optional one-line grey subtitle (`.fk .lt` + `.fk-sub`).
+public struct CheinFormHeader: View {
+    @Environment(\.cheinPalette) private var palette
+    private let title: String
+    private let subtitle: String?
+
+    public init(_ title: String, subtitle: String? = nil) {
+        self.title = title
+        self.subtitle = subtitle
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.titleToSubtitle) {
+            Text(title)
+                .font(.chein(.largeTitle, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(palette.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Small group title above a run of fields (`.fk-gt`).
+public struct CheinFormGroupTitle: View {
+    @Environment(\.cheinPalette) private var palette
+    private let title: String
+
+    public init(_ title: String) { self.title = title }
+
+    public var body: some View {
+        Text(title)
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(palette.textSecondary)
+            .padding(.horizontal, CheinFormMetrics.fieldInset)
+            .padding(.top, CheinFormMetrics.fieldGap)
+            .padding(.bottom, -4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Info note card inside a form (`.fk-note`).
+public struct CheinFormNote: View {
+    @Environment(\.cheinPalette) private var palette
+    private let text: String
+
+    public init(_ text: String) { self.text = text }
+
+    public var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info.circle.fill")
+                .foregroundStyle(palette.textTertiary)
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(palette.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.chein(.footnote))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(palette.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+}
+
+/// Scrolling form page: header, fields 12 pt apart, docked actions. Use inside the page's NavigationStack so the
+/// system back / help glass circles stay in the toolbar.
+public struct CheinFormPage<Fields: View, Dock: View>: View {
+    @Environment(\.cheinPalette) private var palette
+    private let title: String
+    private let subtitle: String?
+    private let glow: Bool
+    private let fields: Fields
+    private let dock: Dock
+
+    public init(
+        _ title: String,
+        subtitle: String? = nil,
+        glow: Bool = false,
+        @ViewBuilder fields: () -> Fields,
+        @ViewBuilder dock: () -> Dock
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.glow = glow
+        self.fields = fields()
+        self.dock = dock()
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                CheinFormHeader(title, subtitle: subtitle)
+                VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                    fields
+                }
+                .padding(.top, CheinFormMetrics.titleToFirstField)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 2)
+            .padding(.bottom, CheinSpace.side)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background {
+            if glow { CheinFlowGlow() } else { palette.ground.ignoresSafeArea() }
+        }
+        .cheinFormDock { dock }
+    }
+}
+
+extension CheinFormPage where Dock == EmptyView {
+    public init(_ title: String, subtitle: String? = nil, glow: Bool = false, @ViewBuilder fields: () -> Fields) {
+        self.init(title, subtitle: subtitle, glow: glow, fields: fields, dock: { EmptyView() })
+    }
+}
+
+// MARK: - Confirm card (named exception: confirms the value being sent)
+
+public struct CheinConfirmSpec: Sendable {
+    public var title: String
+    public var value: String
+    public var badge: String?
+    public var legal: String
+    public var confirm: String
+    public var back: String
+    /// UI-test identifier on the confirm button.
+    public var confirmID: String?
+
+    public init(title: String, value: String, badge: String? = nil, legal: String, confirm: String, back: String, confirmID: String? = nil) {
+        self.title = title
+        self.value = value
+        self.badge = badge
+        self.legal = legal
+        self.confirm = confirm
+        self.back = back
+        self.confirmID = confirmID
+    }
+}
+
+extension View {
+    /// Centred glass card over the dimmed page (`P.fk.confirm`): key value large, one legal line, white 确认 + grey 返回.
+    public func cheinConfirmCard(isPresented: Binding<Bool>, spec: CheinConfirmSpec, onConfirm: @escaping () -> Void) -> some View {
+        modifier(CheinConfirmCardModifier(isPresented: isPresented, spec: spec, onConfirm: onConfirm))
+    }
+}
+
+private struct CheinConfirmCardModifier: ViewModifier {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Binding var isPresented: Bool
+    let spec: CheinConfirmSpec
+    let onConfirm: () -> Void
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            ZStack {
+                if isPresented {
+                    Color.black.opacity(0.46)
+                        .ignoresSafeArea()
+                        .onTapGesture { isPresented = false }
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                    card
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+                }
+            }
+            .animation(CheinMotion.pop, value: isPresented)
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: 10) {
+            Text(spec.title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(palette.textSecondary)
+            HStack(spacing: 10) {
+                if let badge = spec.badge {
+                    Text(badge)
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .background(palette.secondaryButton, in: Circle())
+                }
+                Text(spec.value)
+                    .font(.chein(.title1, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.textPrimary)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+            }
+            .padding(.top, 4)
+            .padding(.bottom, 2)
+            Text(spec.legal)
+                .font(.chein(.footnote))
+                .foregroundStyle(palette.textSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.bottom, 8)
+            CheinCapsuleButton(spec.confirm, haptic: .success) {
+                isPresented = false
+                onConfirm()
+            }
+            .accessibilityIdentifier(spec.confirmID ?? "form.confirm")
+            CheinCapsuleButton(spec.back, kind: .secondary, haptic: .light) {
+                isPresented = false
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 28)
+        .padding(.bottom, 22)
+        .background {
+            let shape = CheinRadius.continuous(CheinRadius.confirmCard)
+            if reduceTransparency {
+                shape.fill(palette.surface)
+            } else {
+                shape.fill(.ultraThinMaterial)
+                    .overlay(shape.fill(palette.glass))
+                    .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            }
+        }
+        .shadow(color: .black.opacity(0.4), radius: 30, y: 20)
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+}
+
+// MARK: - Info sheet
+
+extension View {
+    /// Small bottom sheet (`P.fk.info`): title, one or two lines, one 知道了 button.
+    public func cheinInfoSheet(isPresented: Binding<Bool>, title: String, message: String, button: String) -> some View {
+        sheet(isPresented: isPresented) {
+            CheinInfoSheetBody(title: title, message: message, button: button)
+        }
+    }
+}
+
+private struct CheinInfoSheetBody: View {
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    let message: String
+    let button: String
+    @State private var height: CGFloat = 240
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .font(.chein(.subhead))
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 10)
+            CheinCapsuleButton(button, haptic: .light) { dismiss() }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 28)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(CheinRadius.sheet)
+        .presentationBackground(palette.surface)
+    }
+}
+
+// MARK: - Permission priming
+
+/// Full-screen priming before a system permission prompt (`P.fk.priming`): illustration, title, one line,
+/// 开启 (opens the system prompt) / 暂不.
+public struct CheinPermissionPriming: View {
+    @Environment(\.cheinPalette) private var palette
+    private let systemImage: String
+    private let title: String
+    private let message: String
+    private let allow: String
+    private let later: String
+    private let onAllow: () -> Void
+    private let onLater: () -> Void
+    @ScaledMetric(relativeTo: .largeTitle) private var art: CGFloat = 168
+
+    public init(systemImage: String, title: String, message: String, allow: String, later: String, onAllow: @escaping () -> Void, onLater: @escaping () -> Void) {
+        self.systemImage = systemImage
+        self.title = title
+        self.message = message
+        self.allow = allow
+        self.later = later
+        self.onAllow = onAllow
+        self.onLater = onLater
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                CheinRadius.continuous(44)
+                    .fill(
+                        RadialGradient(
+                            colors: [palette.side == .player ? palette.strong : palette.raised, palette.surface],
+                            center: UnitPoint(x: 0.5, y: 0.3),
+                            startRadius: 0,
+                            endRadius: art * 0.8
+                        )
+                    )
+                    .frame(width: art, height: art)
+                    .overlay {
+                        Image(systemName: systemImage)
+                            .font(.system(.largeTitle).weight(.semibold))
+                            .imageScale(.large)
+                            .scaleEffect(1.5)
+                            .foregroundStyle(palette.accent)
+                    }
+                    .padding(.top, 60)
+                    .padding(.bottom, 28)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.chein(.title1, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(message)
+                    .font(.chein(.body))
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 10)
+                    .frame(maxWidth: 320)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .background(CheinFlowGlow())
+        .cheinFormDock {
+            CheinCapsuleButton(allow, haptic: .medium, action: onAllow)
+            CheinCapsuleButton(later, kind: .secondary, haptic: .light, action: onLater)
+        }
+    }
+}
+
+// MARK: - Consent page
+
+public struct CheinConsentItem: Identifiable, Sendable {
+    public let id: String
+    public let systemImage: String
+    public let tint: Color
+    public let title: String
+    public let body: String
+
+    public init(id: String? = nil, systemImage: String, tint: Color, title: String, body: String) {
+        self.id = id ?? title
+        self.systemImage = systemImage
+        self.tint = tint
+        self.title = title
+        self.body = body
+    }
+}
+
+public struct CheinConsentDocument: Identifiable, Sendable {
+    public let id: String
+    public let title: String
+
+    public init(id: String, title: String) {
+        self.id = id
+        self.title = title
+    }
+}
+
+/// Consent page (`P.fk.consent`): one grouped card of icon + title + body items, a grouped list of document rows with
+/// chevrons, one legal line above the bottom primary 同意并继续.
+public struct CheinConsentPage: View {
+    @Environment(\.cheinPalette) private var palette
+    private let title: String
+    private let subtitle: String?
+    private let items: [CheinConsentItem]
+    private let documents: [CheinConsentDocument]
+    private let legal: String
+    private let agree: String
+    private let decline: String?
+    private let isLoading: Bool
+    private let onDocument: (CheinConsentDocument) -> Void
+    private let onAgree: () -> Void
+    private let onDecline: (() -> Void)?
+
+    public init(
+        title: String,
+        subtitle: String? = nil,
+        items: [CheinConsentItem],
+        documents: [CheinConsentDocument],
+        legal: String,
+        agree: String,
+        decline: String? = nil,
+        isLoading: Bool = false,
+        onDocument: @escaping (CheinConsentDocument) -> Void,
+        onAgree: @escaping () -> Void,
+        onDecline: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.items = items
+        self.documents = documents
+        self.legal = legal
+        self.agree = agree
+        self.decline = decline
+        self.isLoading = isLoading
+        self.onDocument = onDocument
+        self.onAgree = onAgree
+        self.onDecline = onDecline
+    }
+
+    public var body: some View {
+        CheinFormPage(title, subtitle: subtitle) {
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: item.systemImage)
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .frame(width: 30, height: 30)
+                            .background(item.tint, in: CheinRadius.continuous(CheinRadius.xs))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.title)
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(palette.textPrimary)
+                            Text(item.body)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
+                    .overlay(alignment: .top) {
+                        if index > 0 { Rectangle().fill(palette.separator).frame(height: 0.5).padding(.leading, 62) }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .background(palette.surface, in: CheinRadius.continuous(CheinRadius.card))
+            if !documents.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(documents.enumerated()), id: \.element.id) { index, document in
+                        Button {
+                            onDocument(document)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text(document.title)
+                                    .font(.chein(.body))
+                                    .foregroundStyle(palette.textPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "chevron.right")
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(palette.textTertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 52)
+                            .contentShape(Rectangle())
+                            .overlay(alignment: .top) {
+                                if index > 0 { Rectangle().fill(palette.separator).frame(height: 0.5).padding(.leading, 18) }
+                            }
+                        }
+                        .buttonStyle(CheinRowPressStyle())
+                    }
+                }
+                .background(palette.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
+            }
+        } dock: {
+            CheinLegalLine(legal)
+            CheinCapsuleButton(agree, isLoading: isLoading, haptic: .success, action: onAgree)
+            if let decline, let onDecline {
+                CheinCapsuleButton(decline, kind: .secondary, haptic: .light, action: onDecline)
+            }
+        }
+    }
+}
+
+// MARK: - Previews (sample data only here)
+
+#if DEBUG
+private struct CheinFormKitPreview: View {
+    @State private var phone = "138 0000 0000"
+    @State private var name = ""
+    @State private var note = "周末下午可以"
+    @State private var code = "1234"
+    @State private var year = ""
+    @State private var month = ""
+    @State private var day = ""
+    @State private var city: CheinPickerOption?
+    @State private var picking = false
+    @State private var confirming = false
+    @State private var info = false
+    @State private var kind = 0
+    @State private var reminders = true
+
+    var body: some View {
+        NavigationStack {
+            CheinFormPage("表单组件", subtitle: "Revolut 模式 · 我们的样式") {
+                CheinTextField("手机号", text: $phone, helper: "我们会发送 6 位验证码", rule: .mobile, prefix: "+86", keyboard: .phone)
+                CheinTextField("姓名", text: $name, helper: "选填", limit: 20)
+                CheinTextField("备注", text: $note, limit: 50, multiline: true)
+                CheinTextField("邀请码", text: .constant("AB"), rule: CheinFieldRule(minLength: 3), error: "至少 3 个字符")
+                CheinPickerField("城市", value: city?.title, code: city?.code) { picking = true }
+                CheinDateFields(year: $year, month: $month, day: $day, helper: "用于确认年龄")
+                CheinSegmentedChoice("抬头类型", selection: $kind, options: [(0, "个人"), (1, "单位")])
+                CheinToggleField("活动提醒", subtitle: "开始前 1 小时", isOn: $reminders)
+                CheinOneTimeCode(code: $code)
+                CheinResendRow(hint: "没有收到？", seconds: 57) {}
+                CheinFormNote("提交后 1–3 个工作日内处理。")
+            } dock: {
+                CheinCapsuleButton("继续") { confirming = true }
+                CheinCapsuleButton("说明", kind: .secondary) { info = true }
+            }
+            .sheet(isPresented: $picking) {
+                CheinSearchSheet(
+                    title: "城市",
+                    options: [CheinPickerOption(title: "上海", code: "021"), CheinPickerOption(title: "北京", code: "010"), CheinPickerOption(title: "杭州", code: "0571")],
+                    selectedID: city?.id
+                ) { city = $0 }
+            }
+            .cheinConfirmCard(isPresented: $confirming, spec: CheinConfirmSpec(title: "确认手机号", value: "138 0000 0000", badge: "+86", legal: "验证码将发送到这个号码。", confirm: "确认", back: "返回")) {}
+            .cheinInfoSheet(isPresented: $info, title: "为什么需要验证", message: "我们用验证码确认这个号码属于你。", button: "知道了")
+        }
+    }
+}
+
+#Preview("Form kit · player") {
+    CheinFormKitPreview()
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Form kit · merchant") {
+    CheinFormKitPreview()
+        .cheinMerchantSide()
+}
+
+#Preview("Priming") {
+    CheinPermissionPriming(systemImage: "bell.fill", title: "开启通知", message: "活动开始、队友集合和票券变动时提醒你。", allow: "开启通知", later: "暂不", onAllow: {}, onLater: {})
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Consent") {
+    NavigationStack {
+        CheinConsentPage(
+            title: "开始之前",
+            subtitle: "请阅读并同意以下内容",
+            items: [
+                CheinConsentItem(systemImage: "location.fill", tint: CheinPalette.player.seal, title: "位置", body: "漫游和打卡时使用你的位置。"),
+                CheinConsentItem(systemImage: "shield.fill", tint: CheinPalette.player.success, title: "隐私", body: "我们只保存完成活动需要的信息。")
+            ],
+            documents: [CheinConsentDocument(id: "terms", title: "用户协议"), CheinConsentDocument(id: "privacy", title: "隐私政策")],
+            legal: "点击“同意并继续”即表示你已阅读并同意上述文件。",
+            agree: "同意并继续",
+            onDocument: { _ in },
+            onAgree: {}
+        )
+    }
+    .preferredColorScheme(.dark)
+}
+#endif

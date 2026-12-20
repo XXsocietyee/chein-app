@@ -2,6 +2,26 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+/// Merchant side is always light (OWNER-DECISIONS #12, proto `a1-skin-1219f.js` A1.light = ['merchant-intro']):
+/// inside this file `CheinColor` resolves to the light merchant roles of the one palette.
+private enum CheinColor {
+    private static let m = CheinPalette.merchant
+    static let accent = m.accent
+    static let destructive = m.destructive
+    static let ground = m.ground
+    static let primaryFill = m.primaryFill
+    static let primaryText = m.primaryText
+    static let sealInk = m.seal
+    static let secondaryFill = m.systemFillStrong
+    static let success = m.success
+    static let surface = m.surface
+    static let raised = m.raised
+    static let textPrimary = m.textPrimary
+    static let textSecondary = m.textSecondary
+    static let textTertiary = m.textTertiary
+    static let warning = m.warning
+}
+
 // Building blocks for `merchant-intro` (proto: home-search/merchant.js + zz-fix.js).
 
 /// Hairline between inset-grouped rows (proto `.5px solid var(--line)`).

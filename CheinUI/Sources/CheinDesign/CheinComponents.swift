@@ -79,7 +79,7 @@ private struct CheinButtonPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill)
+            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.raised)
             .clipShape(Capsule())
             .opacity(configuration.isPressed ? 0.72 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
@@ -210,13 +210,9 @@ public struct CheinField: View {
         self._text = text
     }
 
+    /// The shared kit field (capsule, floating label, ⓧ clear) — one field look app-wide.
     public var body: some View {
-        TextField(title, text: $text)
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(minHeight: CheinSpace.fieldHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        CheinTextField(title, text: $text)
     }
 }
 

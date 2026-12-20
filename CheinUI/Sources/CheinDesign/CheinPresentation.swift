@@ -25,12 +25,12 @@ public enum CheinPresentationKind: String, CaseIterable, Sendable {
 /// No glass values: every translucent surface is a system material or system presentation (owner rule 12-18).
 public enum CheinPresentationStyle {
     /// `.sh-x` round close and secondary header button.
-    public static let buttonFill = Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255)
+    public static let buttonFill = CheinPalette.player.systemFillStrong
     /// Field cards inside a sheet: one step lighter than the #1C1C1E sheet; `fieldFocus` while editing.
-    public static let fieldFill = Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255)
-    public static let fieldFocus = Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255)
+    public static let fieldFill = CheinPalette.player.raised
+    public static let fieldFocus = CheinPalette.player.strong
     /// `.legal-pin` terms and `.tall-sub` subtitle.
-    public static let grey = Color(red: 142 / 255, green: 142 / 255, blue: 147 / 255)
+    public static let grey = CheinPalette.player.textTertiary
     public static let buttonSize: CGFloat = 36
     public static let headerHeight: CGFloat = 60
     public static let headerTop: CGFloat = 8
@@ -142,13 +142,7 @@ public struct CheinSheetField: View {
     }
 
     public var body: some View {
-        TextField(title, text: $text)
-            .focused($focused)
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(minHeight: CheinSpace.fieldHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .cheinFieldBackground(CheinRadius.continuous(CheinRadius.m), focused: focused)
+        CheinTextField(title, text: $text, focus: $focused)
     }
 }
 
