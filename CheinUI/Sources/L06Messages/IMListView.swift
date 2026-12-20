@@ -32,9 +32,12 @@ struct IMListView: View {
     /// True when the app registered live data and the page opened in its normal state:
     /// the list shows the player's real conversations instead of the prototype seed.
     @State private var live: Bool
+    /// Opened from the 消息请求 entry: lists only the stranger-DM requests (same page, `box=requests`).
+    let requestsOnly: Bool
 
-    init(state: String) {
+    init(state: String, params: [String: String] = [:]) {
         self.state = state
+        self.requestsOnly = params["box"] == "requests"
         let liveData = state == "normal" && L06Live.data != nil
         _live = State(initialValue: liveData)
         _phase = State(initialValue: liveData ? "loading" : state)
@@ -45,7 +48,8 @@ struct IMListView: View {
     }
 
     var body: some View {
-        L06Page(title: CheinCopy(zh: "消息", en: "Messages"), settings: false, root: true, trailing: {
+        L06Page(title: requestsOnly ? L06IMRequests.title : CheinCopy(zh: "消息", en: "Messages"), settings: false, root: !requestsOnly, trailing: {
+            if !requestsOnly {
             HStack(spacing: CheinRadius.xs) {
                 L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New messages"), glass: true) {
                     session.go(CheinLink.to("im-new"))
@@ -55,6 +59,7 @@ struct IMListView: View {
                 }
             }
             .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
+            }
         }) {
             content
         }
@@ -136,11 +141,15 @@ struct IMListView: View {
             face = .letter(String(title.zh.prefix(1)), CheinColor.accent)
         }
         let peer: String = conversation.peerID.map { "u\($0)" } ?? ""
-        let context: [String: String] = ["peer": peer, "conversation": String(conversation.id)]
+        var context: [String: String] = ["peer": peer, "conversation": String(conversation.id)]
+        if conversation.isRequest {
+            context["request"] = "1"
+            context["name"] = title.zh
+        }
         return L06IMListItem(id: "live:\(conversation.id)", kind: .conv, at: conversation.lastAt ?? Date.distantPast,
                              title: title, preview: preview, face: face, unread: conversation.unread, muted: conversation.muted,
                              system: conversation.kind == .system, person: peer,
-                             route: L06IMListRoute(page: "im-chat", context: context))
+                             route: L06IMListRoute(page: "im-chat", context: context), request: conversation.isRequest)
     }
 
     // MARK: states
@@ -187,17 +196,35 @@ struct IMListView: View {
         if phase == "empty" { return [] }
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return items
-            .filter { !gone.contains($0.id) && $0.isSent == (box == 1) && $0.matches(needle) }
-            .sorted { $0.at > $1.at }
+            .filter { !gone.contains($0.id) && inBox($0) && $0.matches(needle) }
+            .sorted { lhs, rhs in
+                // Pending 合作邀请 stay on top of the inbox (`inviteRow` before the conversations), then newest first.
+                if (lhs.kind == .invite) != (rhs.kind == .invite) { return lhs.kind == .invite }
+                return lhs.at > rhs.at
+            }
+    }
+
+    /// 收件箱: conversations and invitations received (notifications live on 通知); 发件箱: what you sent;
+    /// 消息请求: only stranger-DM requests, which never show in the inbox itself.
+    private func inBox(_ item: L06IMListItem) -> Bool {
+        if requestsOnly { return item.request }
+        if item.request { return false }
+        if box == 1 { return item.isSent }
+        return item.kind == .conv || item.kind == .invite
     }
 
     private var hasAny: Bool {
         if phase == "empty" { return false }
-        return items.contains { !gone.contains($0.id) && $0.isSent == (box == 1) }
+        return items.contains { !gone.contains($0.id) && inBox($0) }
     }
 
     private var inboxUnread: Int {
-        items.filter { !gone.contains($0.id) && !$0.isSent }.reduce(0) { $0 + $1.unread }
+        items.filter { !gone.contains($0.id) && !$0.isSent && !$0.request && $0.kind != .note }.reduce(0) { $0 + $1.unread }
+    }
+
+    private var pendingRequests: [L06IMListItem] {
+        guard phase != "empty" else { return [] }
+        return items.filter { !gone.contains($0.id) && $0.request }.sorted { $0.at > $1.at }
     }
 
     private var boxes: some View {
@@ -217,7 +244,16 @@ struct IMListView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     merchantStrip
                     banners
-                    boxes
+                    if requestsOnly {
+                        L06IMRequests.Caption()
+                    } else {
+                        boxes
+                        if box == 0, !pendingRequests.isEmpty {
+                            L06IMRequests.Entry(requests: pendingRequests) {
+                                session.go(CheinLink.to("im-list"), context: ["box": "requests"])
+                            }
+                        }
+                    }
                     if !hasAny {
                         empty
                     } else if rows.isEmpty {
@@ -338,7 +374,10 @@ struct IMListView: View {
     @ViewBuilder
     private var empty: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            if box == 1 && phase != "empty" {
+            if requestsOnly {
+                stateIcon("tray")
+                L06Status(title: CheinCopy(zh: "没有消息请求", en: "No message requests"))
+            } else if box == 1 && phase != "empty" {
                 stateIcon("tray")
                 L06Status(title: CheinCopy(zh: "还没有发出的邀请", en: "No invites sent yet"))
             } else {
@@ -389,7 +428,6 @@ struct IMListView: View {
                 hold(key)
             }
         )
-        .padding(.horizontal, CheinRadius.xs)
         .opacity(shown ? 1 : 0)
         .offset(y: shown ? 0 : CheinRadius.xs)
         .animation(reduceMotion ? nil : CheinMotion.push.delay(delay), value: appeared)

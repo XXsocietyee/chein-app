@@ -137,7 +137,8 @@ struct L06ChatView: View {
     var showsComposer: Bool { model.phase != "signed-out" }
 
     var peerName: CheinCopy {
-        model.peer == "hub" ? CheinCopy(zh: "城瘾官方", en: "Chein Official") : name(model.peer)
+        if let shown = model.requestName, !shown.isEmpty { return CheinCopy(zh: shown, en: shown) }
+        return model.peer == "hub" ? CheinCopy(zh: "城瘾官方", en: "Chein Official") : name(model.peer)
     }
 
     func name(_ id: String) -> CheinCopy {
@@ -1334,7 +1335,15 @@ struct L06ChatView: View {
 
     @ViewBuilder
     var composerBody: some View {
-        if hasReadonly {
+        if kind == .direct, model.request {
+            L06IMRequests.Decision(name: peerName.text(lang), accept: acceptRequest, delete: deleteRequest, block: blockRequest) {
+                session.report(CheinCopy(zh: "对方", en: "them"))
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if kind == .direct, model.gateSent == true {
+            L06IMRequests.SenderNote(sent: true)
+                .padding(.bottom, CheinRadius.xs)
+        } else if hasReadonly {
             readonlyBar
         } else if model.phase == "blocked" {
             tipBar(CheinCopy(zh: "你已拉黑对方，无法发送消息", en: "You've blocked them and can't send messages"), actionTitle: CheinCopy(zh: "解除拉黑", en: "Unblock")) { confirmUnblock() }
@@ -1737,6 +1746,31 @@ struct L06ChatView: View {
         ])
     }
 
+    // MARK: stranger-DM request (recipient side)
+
+    func acceptRequest() {
+        withAnimation(CheinMotion.sheet) { model.request = false }
+        session.toast("已接受，现在可以聊天了", "Accepted. You can chat now", haptic: .success)
+    }
+
+    func deleteRequest() {
+        session.ask(CheinCopy(zh: "删除这条消息请求？", en: "Delete this message request?"), message: CheinCopy(zh: "对方不会收到通知。", en: "They won't be notified."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+            session.back()
+            session.toast("已删除请求", "Request deleted")
+        }
+    }
+
+    func blockRequest() {
+        let person = peerName
+        session.ask(CheinCopy(zh: "拉黑\(person.zh)？", en: "Block \(person.en)?"), message: CheinCopy(zh: "拉黑后，对方将无法给你发消息，也看不到你的动态。", en: "Once blocked, they can't message you or see your updates."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
+            withAnimation(CheinMotion.sheet) {
+                model.request = false
+                model.phase = "blocked"
+            }
+            session.toast("已拉黑", "Blocked", haptic: .warning)
+        }
+    }
+
     func confirmUnblock() {
         session.ask(CheinCopy(zh: "解除拉黑？", en: "Unblock?"), message: CheinCopy(zh: "解除后可以继续和对方聊天。", en: "You can keep chatting with them after this."), confirm: CheinCopy(zh: "解除拉黑", en: "Unblock")) {
             withAnimation(CheinMotion.sheet) { model.phase = "normal" }
@@ -2106,6 +2140,12 @@ final class L06ChatBox: ObservableObject {
     @Published var cancelVoice = false
     @Published var phase: String
     @Published var peer = "you"
+    /// Stranger-DM gate, recipient side: the chat opened from 消息请求 and is waiting for 接受 / 删除 / 拉黑.
+    @Published var request = false
+    /// Display name handed over with a request (the person is not in the local people list).
+    @Published var requestName: String?
+    /// Stranger-DM gate, sender side: nil = no gate; false = one text message allowed; true = request sent, waiting.
+    @Published var gateSent: Bool?
     @Published var roomID = "c1"
     @Published var muted = false
     @Published var loadFailed = false
@@ -2176,6 +2216,9 @@ final class L06ChatBox: ObservableObject {
             peer = catalogState == "system" ? "sys" : (params["peer"] ?? target)
             official = peer == "hub"
             if peer == "sys" { phase = catalogState == "normal" ? "system" : catalogState }
+            request = params["request"] == "1"
+            requestName = params["name"]
+            if params["gate"] == "first" { gateSent = false }
         } else {
             roomID = params["channel"] ?? params["id"] ?? "c1"
             if roomID == "new" || params["created"] == "1" {
@@ -2215,6 +2258,17 @@ final class L06ChatBox: ObservableObject {
             replies = Self.replies(for: kind == .direct ? peer : serverID)
             return
         }
+        if kind == .direct, request || gateSent != nil {
+            // A request holds exactly the one text-only first message; nothing scripted replies until accepted.
+            if request, let text = params["text"], !text.isEmpty {
+                messages = [L06Bubble(id: "request", author: peer, kind: .text, text: CheinCopy(zh: text, en: text), time: CheinCopy(zh: params["time"] ?? "", en: params["time"] ?? ""))]
+            } else {
+                messages = []
+            }
+            noMore = true
+            replies = []
+            return
+        }
         messages = kind == .direct ? Self.direct(peer) : Self.roomMessages(roomID) + logLines(session, room: roomID)
         replies = Self.replies(for: kind == .direct ? peer : serverID)
     }
@@ -2236,6 +2290,11 @@ final class L06ChatBox: ObservableObject {
         let copy = CheinCopy(zh: value, en: value)
         draft = ""
         send(text: copy, session: session)
+        if gateSent == false {
+            // The one allowed message is out: lock the composer until they accept.
+            gateSent = true
+            voice = false
+        }
     }
 
     func send(text: CheinCopy, session: L06Session) {
