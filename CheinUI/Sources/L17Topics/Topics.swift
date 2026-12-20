@@ -932,7 +932,7 @@ struct L17TopicDetail: View {
             ForEach(0..<shown, id: \.self) { index in
                 Button(action: { withAnimation(reduceMotion ? nil : CheinMotion.push) { tab = 2 } }) {
                     VStack(spacing: 8) {
-                        CheinSeal("\(index + 1)", size: 40, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: false)
+                        CheinPaperSeal("\(index + 1)", size: 40, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: false)
                         Text(L17Copy("第\(index + 1)站", "Stop \(index + 1)").text(lang))
                             .font(.caption2)
                             .foregroundStyle(CheinPaper.ink2)
