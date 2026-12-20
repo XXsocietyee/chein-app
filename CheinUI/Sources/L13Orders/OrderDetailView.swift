@@ -68,6 +68,14 @@ struct L13OrderDetailView: View {
         .task { await reloadLive() }
     }
 
+    /// Live: the server's text, nil when missing (the row is hidden). Samples: the prototype line, or nil when the
+    /// prototype has no honest sample for it (a phone number).
+    private func shownFact(_ value: String?, _ sample: CheinCopy?) -> String? {
+        guard session.data != nil else { return sample?.text(lang) }
+        guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return value
+    }
+
     /// Live: the server's text (a dash when missing). Samples: the prototype line.
     private func fact(_ value: String?, _ sample: CheinCopy) -> String {
         guard session.data != nil else { return sample.text(lang) }
@@ -170,10 +178,16 @@ struct L13OrderDetailView: View {
                     }
                 }
                 invoiceBlock
-                section(L13Copy.registrant) {
-                    kv(L13Copy.name, fact(order.facts?.registrant, L13Copy.explorer)) { session.go("address-list") }
-                    kv(L13Copy.phone, fact(order.facts?.phone, L13Copy.maskedPhone))
-                    kv(L13Copy.signupDate, fact(order.facts?.signupDate, L13Copy.dec10))
+                // QA-132: the phone is the order's own masked value or hidden; never a fixed sample number.
+                let registrant = shownFact(order.facts?.registrant, L13Copy.explorer)
+                let phone = shownFact(order.facts?.phone, nil)
+                let signupDate = shownFact(order.facts?.signupDate, L13Copy.dec10)
+                if registrant != nil || phone != nil || signupDate != nil {
+                    section(L13Copy.registrant) {
+                        if let registrant { kv(L13Copy.name, registrant) { session.go("address-list") } }
+                        if let phone { kv(L13Copy.phone, phone) }
+                        if let signupDate { kv(L13Copy.signupDate, signupDate) }
+                    }
                 }
                 voucherBlock
                 // Chapter benefits, stamps and rewards have no source in the order read: samples only.
