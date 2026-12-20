@@ -332,7 +332,7 @@ enum L12Live {
     static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
 
     static func product(_ value: L12LiveProduct) -> L12Product {
-        let priceText = value.price ?? (value.points.map { "\($0) 积分" } ?? "—")
+        let priceText = value.price ?? (value.points.map { "\($0) 积分" } ?? "")
         let pointsCopy: CheinCopy? = value.points.map { CheinCopy(zh: "\($0) 积分", en: "\($0) points") }
         let topicCount = value.topics.count
         return L12Product(
@@ -417,9 +417,9 @@ enum L12Live {
             status: recordState(value.state),
             tone: tone,
             tab: value.tab,
-            date: copy(value.date.isEmpty ? "—" : value.date),
+            date: copy(value.date),
             type: recordKind(value.kind),
-            address: copy(value.address.isEmpty ? "—" : value.address),
+            address: copy(value.address),
             verify: verify,
             voucher: value.voucher,
             img: value.cover
@@ -450,7 +450,7 @@ struct L12Cover: View {
                     }
                     .clipped()
                 } else {
-                    Color.gray.opacity(0.2)
+                    CheinPaper.raised
                 }
             }
             .accessibilityHidden(true)

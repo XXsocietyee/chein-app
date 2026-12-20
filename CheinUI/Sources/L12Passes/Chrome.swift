@@ -35,69 +35,13 @@ struct L12Nav<Content: View>: View {
     var trailingAction: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
     @State private var trailingTaps = 0
-    @State private var backDrag: CGFloat = 0
-    @State private var pageWidth: CGFloat = 1
-    @State private var trackingBack = false
-    @State private var backOrigin: CGFloat = 0
-    @State private var popToken = 0
 
+    /// A pushed page keeps the system back (chevron, edge swipe mid-scroll, long-press history); only the lane root
+    /// draws a leading back, and only when the host gave it an exit route.
     var body: some View {
         decorated
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background { L12Wash() }
-            .background {
-                GeometryReader { geo in
-                    Color.clear
-                        .onAppear { pageWidth = geo.size.width }
-                        .onChange(of: geo.size.width) { _, width in pageWidth = width }
-                }
-            }
-            .offset(x: backDrag)
-            .overlay(alignment: .leading) {
-                if showsBack {
-                    Color.clear
-                        .frame(width: CheinSpace.titleToContent)
-                        .contentShape(Rectangle())
-                        .gesture(swipeBack)
-                }
-            }
-    }
-
-    private var swipeBack: some Gesture {
-        DragGesture(minimumDistance: L12Metric.tight)
-            .onChanged { value in
-                guard value.startLocation.x <= CheinSpace.titleToContent else { return }
-                if trackingBack == false {
-                    trackingBack = true
-                    popToken += 1
-                    backOrigin = backDrag
-                }
-                let next = max(0, backOrigin + value.translation.width)
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { backDrag = next }
-            }
-            .onEnded { value in
-                guard trackingBack else { return }
-                trackingBack = false
-                let projected = backOrigin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > pageWidth * 0.5 {
-                    popToken += 1
-                    let token = popToken
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L12Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion, completionCriteria: .logicallyComplete) {
-                        backDrag = pageWidth
-                    } completion: {
-                        guard token == popToken else { return }
-                        session.back()
-                    }
-                } else {
-                    popToken += 1
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L12Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { backDrag = 0 }
-                }
-            }
     }
 
     @ViewBuilder
@@ -105,10 +49,9 @@ struct L12Nav<Content: View>: View {
         let base = content()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(true)
             .toolbar(hidesBar ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
-                if showsBack || CheinRoute.hasExit {
+                if !showsBack && CheinRoute.hasExit {
                     ToolbarItem(placement: .topBarLeading) {
                         CheinBackButton { session.back() }
                     }
@@ -121,11 +64,10 @@ struct L12Nav<Content: View>: View {
                         } label: {
                             Image(systemName: trailingSymbol)
                                 .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
+                                .foregroundStyle(CheinPaper.ink)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .background(.ultraThinMaterial, in: Circle())
                         }
-                        .buttonStyle(L12PressStyle())
+                        .buttonStyle(CheinPaperGlassStyle(.circle))
                         .accessibilityLabel(trailingLabel)
                         .cheinHaptic(.selection, trigger: trailingTaps)
                     }
@@ -140,38 +82,12 @@ struct L12Nav<Content: View>: View {
 }
 
 struct L12Wash: View {
-    /// proto `.amb > i`: slate rgba(92,104,150,.30) from the top-left, warm rgba(160,118,84,.24) from the
-    /// top-right (6 %), slate rgba(70,80,104,.22) rising from below, all on #0A0A0B. The tokens are the
-    /// saturated system blue / amber, so the colour layers are desaturated to land on the prototype's
-    /// muted slate and tan instead of a bright blue/orange glow.
+    /// The r2 paper ground: one flat token, as on every 朱印 page (the old slate / amber glow is gone).
     var body: some View {
-        ZStack {
-            CheinColor.ground
-            ZStack {
-                RadialGradient(
-                    colors: [CheinColor.accent.opacity(0.30), CheinColor.ground.opacity(0)],
-                    center: .topLeading,
-                    startRadius: L12Metric.none,
-                    endRadius: L12Metric.wash
-                )
-                RadialGradient(
-                    colors: [CheinColor.warning.opacity(0.20), CheinColor.ground.opacity(0)],
-                    center: UnitPoint(x: 1, y: 0.06),
-                    startRadius: L12Metric.none,
-                    endRadius: L12Metric.washFar
-                )
-                RadialGradient(
-                    colors: [CheinColor.accent.opacity(0.16), CheinColor.ground.opacity(0)],
-                    center: UnitPoint(x: 0.5, y: 1.05),
-                    startRadius: L12Metric.none,
-                    endRadius: L12Metric.wash
-                )
-            }
-            .saturation(0.3)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        CheinPaper.ground
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -290,100 +206,53 @@ struct L12Skeleton: View {
     }
 }
 
-struct L12Tabs: View {
-    let titles: [String]
-    @Binding var selection: Int
-    @State private var taps = 0
-
-    var body: some View {
-        VStack(spacing: L12Metric.none) {
-            HStack(spacing: L12Metric.none) {
-                ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                    Button {
-                        selection = index
-                        taps += 1
-                    } label: {
-                        Text(title)
-                            .font(.chein(.subhead, weight: selection == index ? .bold : .semibold))
-                            .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L12TabDimStyle())
-                    .accessibilityAddTraits(selection == index ? .isSelected : [])
-                }
-            }
-            L12TabMark(count: titles.count, selection: selection)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .animation(CheinMotion.push, value: selection)
-        .cheinHaptic(.selection, trigger: taps)
-    }
-}
-
-struct L12TabMark: View {
-    let count: Int
-    let selection: Int
-
-    var body: some View {
-        GeometryReader { geo in
-            let count = CGFloat(max(self.count, 1))
-            let slot = geo.size.width / count
-            let mark = CheinSpace.side * 2 + L12Metric.hair
-            Capsule()
-                .fill(CheinColor.textPrimary)
-                .frame(width: mark, height: L12Metric.hair)
-                .offset(x: slot * CGFloat(selection) + (slot - mark) / 2)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        }
-        .frame(height: L12Metric.hair)
-        .background(alignment: .bottom) {
-            Divider()
-        }
-    }
-}
-
+/// `.seg.segmented` on the r2 skin: equal capsule segments on the card track, the selected one cream on ink.
+/// System segmented behaviour: one selection, `.selection` haptic, selected trait, spring thumb (fade with
+/// Reduce Motion). Kit request: a cream-thumb look on `CheinPaperSegmented`.
 struct L12Segment: View {
     let titles: [String]
     @Binding var selection: Int
+    @Namespace private var thumb
     @State private var taps = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { geo in
-            let count = CGFloat(max(titles.count, 1))
-            let slot = geo.size.width / count
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(CheinColor.primaryFill)
-                    .padding(L12Metric.hair)
-                    .frame(width: slot)
-                    .offset(x: slot * CGFloat(selection))
-                HStack(spacing: L12Metric.none) {
-                    ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                        Button {
-                            selection = index
-                            taps += 1
-                        } label: {
-                            Text(title)
-                                .font(.chein(.subhead, weight: .semibold))
-                                .foregroundStyle(selection == index ? CheinColor.primaryText : CheinColor.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(L12TabDimStyle())
-                        .accessibilityAddTraits(selection == index ? .isSelected : [])
+        HStack(spacing: 0) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                let on = selection == index
+                Button {
+                    guard index != selection else { return }
+                    taps += 1
+                    if reduceMotion {
+                        selection = index
+                    } else {
+                        withAnimation(CheinMotion.push) { selection = index }
                     }
+                } label: {
+                    Text(title)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(on ? CheinPaper.onPrimary : CheinPaper.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background {
+                            if on {
+                                Capsule()
+                                    .fill(CheinPaper.primary)
+                                    .matchedGeometryEffect(id: "l12.segment.thumb", in: thumb)
+                            }
+                        }
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(L12TabDimStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .frame(height: CheinHit.minimum + L12Metric.hair * 2)
-        .background(CheinColor.surface, in: Capsule())
-        .padding(.horizontal, CheinSpace.side)
-        .animation(CheinMotion.push, value: selection)
+        .padding(3)
+        .background(CheinPaper.card, in: Capsule())
+        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, L12Paper.side)
         .cheinHaptic(.selection, trigger: taps)
     }
 }
@@ -513,14 +382,14 @@ struct L12Progress: View {
     var body: some View {
         Capsule()
             .fill(CheinColor.secondaryFill)
-            .overlay(alignment: .leading) {
-                GeometryReader { geo in
-                    Capsule()
-                        .fill(fill)
-                        .frame(width: geo.size.width * fraction)
-                }
+            .overlay {
+                Rectangle()
+                    .fill(fill)
+                    .scaleEffect(x: max(0.001, min(fraction, 1)), y: 1, anchor: .leading)
             }
+            .clipShape(Capsule())
             .frame(height: CheinRadius.xs)
+            .accessibilityHidden(true)
     }
 }
 

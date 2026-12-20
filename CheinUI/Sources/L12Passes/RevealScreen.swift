@@ -49,12 +49,20 @@ struct PassRevealScreen: View {
     }
 
     var body: some View {
-        L12Nav(title: "", showsBack: showsBack, clear: !merchant) {
+        L12Nav(title: merchant ? L12Copy.pass.text(lang) : "", showsBack: showsBack, clear: !merchant) {
             if merchant {
-                L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
-                    .padding(.top, CheinSpace.side)
+                CheinPaperUnavailable(
+                    symbol: "lock",
+                    title: L12Copy.merchantNone.text(lang),
+                    actionTitle: L12Copy.aboutMerchants.text(lang)
+                ) { session.open(CheinLink.to("merchant-intro")) }
             } else if state == "normal" || state == "active" {
                 stage
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            if showSkip && !showButton { skip }
+                        }
+                    }
             }
         }
         .task { await play() }
@@ -67,26 +75,21 @@ struct PassRevealScreen: View {
             key
             gold
             copyBlock
-            if showSkip && !showButton {
-                skip
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(edges: .top)
     }
 
     private var backdrop: some View {
-        GeometryReader { geo in
-            ZStack {
-                CheinColor.ground
-                // .ticketing-a-ky: #0A0908 with a faint #1A1410 ellipse (90 % × 55 %) at 50 % 30 %, gone by 70 %
-                RadialGradient(
-                    colors: [CheinColor.warning.opacity(0.07), CheinColor.ground.opacity(0)],
-                    center: UnitPoint(x: 0.5, y: 0.3),
-                    startRadius: L12Metric.none,
-                    endRadius: geo.size.height * 0.385
-                )
-            }
+        ZStack {
+            CheinPaper.ground
+            // .ticketing-a-ky: a faint warm ellipse at 50 % 30 %, gone by 70 %
+            RadialGradient(
+                colors: [CheinColor.warning.opacity(0.07), CheinPaper.ground.opacity(0)],
+                center: UnitPoint(x: 0.5, y: 0.3),
+                startRadius: L12Metric.none,
+                endRadius: 340
+            )
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -117,37 +120,38 @@ struct PassRevealScreen: View {
     }
 
     private var gold: some View {
-        GeometryReader { geo in
-            // .grad: transparent 0 → #2A1E08 30 % → #8A6414 55 % → #D4A72C 80 % → #F2CF63 100 %
-            // amber stops lifted towards #F2CF63 gold by a white layer that only shows past 55 %
-            ZStack {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.ground.opacity(0), location: 0),
-                        .init(color: CheinColor.warning.opacity(0.14), location: 0.3),
-                        .init(color: CheinColor.warning.opacity(0.5), location: 0.55),
-                        .init(color: CheinColor.warning.opacity(0.82), location: 0.8),
-                        .init(color: CheinColor.warning, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.textPrimary.opacity(0), location: 0.55),
-                        .init(color: CheinColor.textPrimary.opacity(0.12), location: 0.8),
-                        .init(color: CheinColor.textPrimary.opacity(0.38), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .frame(height: geo.size.height * 0.62)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .offset(y: showGradient ? geo.size.height * 0.14 : geo.size.height)
-            // transform 1.1s cubic-bezier(.2,.7,.2,1): a long, critically damped rise
-            .animation(reduceMotion ? nil : L12RevealMotion.rise, value: showGradient)
+        let shown = showGradient
+        // .grad: transparent 0 → #2A1E08 30 % → #8A6414 55 % → #D4A72C 80 % → #F2CF63 100 %
+        // amber stops lifted towards #F2CF63 gold by a white layer that only shows past 55 %
+        return ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: CheinPaper.ground.opacity(0), location: 0),
+                    .init(color: CheinColor.warning.opacity(0.14), location: 0.3),
+                    .init(color: CheinColor.warning.opacity(0.5), location: 0.55),
+                    .init(color: CheinColor.warning.opacity(0.82), location: 0.8),
+                    .init(color: CheinColor.warning, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            LinearGradient(
+                stops: [
+                    .init(color: CheinPaper.ink.opacity(0), location: 0.55),
+                    .init(color: CheinPaper.ink.opacity(0.12), location: 0.8),
+                    .init(color: CheinPaper.ink.opacity(0.38), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
         }
+        .containerRelativeFrame(.vertical) { height, _ in height * 0.62 }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .visualEffect { content, proxy in
+            content.offset(y: shown ? proxy.size.height * 0.14 : proxy.size.height)
+        }
+        // transform 1.1s cubic-bezier(.2,.7,.2,1): a long, critically damped rise
+        .animation(reduceMotion ? nil : L12RevealMotion.rise, value: showGradient)
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -156,61 +160,54 @@ struct PassRevealScreen: View {
     private var copyBlock: some View {
         VStack(spacing: CheinSpace.titleToContent) {
             VStack(spacing: L12Metric.tight + L12Metric.hair) {
-                Text(active ? L12Copy.passActive.text(lang) : L12Copy.passSpaced.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .tracking(4)
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
-                    .rise(showEyebrow, distance: L12Metric.tight + 1, reduce: reduceMotion)
-                Text(active ? (liveCount.map { CheinCopy(zh: "\($0) 个主题，全部可玩", en: "\($0) themes, all playable") } ?? L12Copy.allPlayable).text(lang) : L12Copy.winKey.text(lang))
-                    .font(.chein(.title1, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                HStack(spacing: 10) {
+                    CheinPaperSeal("钥", size: 40, angle: -6)
+                    Text(active ? L12Copy.passActive.text(lang) : L12Copy.passSpaced.text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .tracking(4)
+                        .foregroundStyle(CheinPaper.ink.opacity(0.8))
+                }
+                .rise(showEyebrow, distance: L12Metric.tight + 1, reduce: reduceMotion)
+                Text(active ? (liveCount.map { CheinCopy(zh: "\($0) 个主题可玩", en: "\($0) themes to play") } ?? L12Copy.allPlayable).text(lang) : L12Copy.winKey.text(lang))
+                    .font(.cheinSerif(30, relativeTo: .title))
+                    .foregroundStyle(CheinPaper.ink)
                     .rise(showHeadline, distance: L12Metric.tight + 1, reduce: reduceMotion)
-                Text(active ? (liveUntil.map { CheinCopy(zh: "到 \($0)", en: "Until \($0)") } ?? L12Copy.untilDec29).text(lang) : L12Copy.holdPass.text(lang))
+                Text(active ? (liveUntil.map { CheinCopy(zh: "有效期至 \($0)", en: "Valid until \($0)") } ?? L12Copy.validDec29).text(lang) : L12Copy.holdPassShort.text(lang))
                     .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
+                    .foregroundStyle(CheinPaper.ink.opacity(0.78))
                     .rise(showParagraph, distance: L12Metric.tight + 1, reduce: reduceMotion)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .shadow(color: CheinColor.ground.opacity(0.45), radius: L12Metric.tight, y: 1)
-            CheinButton(active ? L12Copy.openLibrary.text(lang) : L12Copy.start.text(lang)) {
-                if active {
-                    session.open(CheinLink.to("market-library"))
-                } else {
-                    session.open(CheinLink.to("market-membership"))
-                }
+            .shadow(color: CheinPaper.ground.opacity(0.45), radius: L12Metric.tight, y: 1)
+            // Both states lead into the library: the pass itself is never offered for sale here.
+            Button(active ? L12Copy.openLibrary.text(lang) : L12Copy.start.text(lang)) {
+                session.open(CheinLink.to("market-library"))
             }
+            .buttonStyle(CheinDockButtonStyle(.primary))
             .opacity(showButton ? 1 : 0)
             .offset(y: showButton ? 0 : L12Metric.tight + 1)
             .allowsHitTesting(showButton)
             .accessibilityHidden(!showButton)
             .animation(reduceMotion ? nil : L12RevealMotion.text, value: showButton)
         }
-        .padding(.horizontal, CheinSpace.sectionTop)
-        .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
+        .padding(.horizontal, L12Paper.side + 8)
+        .padding(.bottom, CheinSpace.sectionTop)
     }
 
     private var skip: some View {
-        VStack {
-            HStack {
-                Spacer(minLength: L12Metric.none)
-                Button {
-                    skipTaps += 1
-                    settle()
-                } label: {
-                    Text(L12Copy.skip.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(L12LibraryPressStyle())
-                .accessibilityLabel(L12Copy.skip.text(lang))
-                .cheinHaptic(.selection, trigger: skipTaps)
-            }
-            Spacer(minLength: L12Metric.none)
+        Button {
+            skipTaps += 1
+            settle()
+        } label: {
+            Text(L12Copy.skip.text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink2)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .padding(.trailing, CheinSpace.side + L12Metric.hair)
-        .padding(.top, CheinSpace.rowHeight + CheinSpace.fieldHeight - L12Metric.tight)
+        .buttonStyle(L12TabDimStyle())
+        .accessibilityLabel(L12Copy.skip.text(lang))
+        .cheinHaptic(.selection, trigger: skipTaps)
     }
 
     private func play() async {

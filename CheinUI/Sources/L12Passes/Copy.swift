@@ -183,7 +183,7 @@ enum L12Copy {
     static let holdPass = CheinCopy(zh: "持证期间，主题库里的城市定向随时开玩。", en: "While you hold the pass, City Orienteering in the theme library is open to play anytime.")
     static let start = CheinCopy(zh: "开始", en: "Start")
     static let passActive = CheinCopy(zh: "通行证 · 已开通", en: "Pass · Active")
-    static let allPlayable = CheinCopy(zh: "12 个主题，全部可玩", en: "12 themes, all playable")
+    static let allPlayable = CheinCopy(zh: "12 个主题可玩", en: "12 themes to play")
     static let untilDec29 = CheinCopy(zh: "到 12月29日", en: "Until Dec 29")
     static let openLibrary = CheinCopy(zh: "进入可玩主题库", en: "Open playable theme library")
     static let skip = CheinCopy(zh: "跳过", en: "Skip")

@@ -58,39 +58,42 @@ struct MarketPassOrderScreen: View {
     var body: some View {
         L12Nav(title: "", showsBack: showsBack) {
             ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L12LargeTitle(text: L12Copy.orderTitle.text(lang))
-                        .padding(.horizontal, CheinSpace.side)
+                VStack(alignment: .leading, spacing: L12Metric.none) {
+                    L12PaperTitle(text: (live == "refund-form" ? L12Copy.requestRefund : L12Copy.orderTitle).text(lang))
                     if live == "loading" {
-                        L12Skeleton(list: true)
+                        L12PaperSkeleton(rows: 4)
                     } else if live == "missing-param" {
-                        L12Status(symbol: "exclamationmark.triangle", title: L12Copy.missingOrder.text(lang), actionTitle: L12Copy.back.text(lang)) {
-                            session.back()
-                        }
+                        CheinPaperUnavailable(
+                            symbol: "doc.text",
+                            title: L12Copy.missingOrder.text(lang),
+                            actionTitle: L12Copy.viewPasses.text(lang)
+                        ) { session.open(CheinLink.to("market")) }
                     } else if live == "signed-out" {
-                        L12Status(
+                        CheinPaperUnavailable(
                             symbol: "person",
                             title: L12Copy.orderSignedOutTitle.text(lang),
                             detail: L12Copy.orderSignedOutDetail.text(lang),
                             actionTitle: L12Copy.login.text(lang)
                         ) { session.signIn() }
                     } else if live == "error" {
-                        L12Status(
+                        CheinPaperUnavailable(
                             symbol: "exclamationmark.triangle",
                             title: L12Copy.loadFailed.text(lang),
                             detail: L12Copy.networkBlip.text(lang),
-                            actionTitle: L12Copy.retry.text(lang),
-                            busy: retrying
+                            actionTitle: retrying ? L12Copy.processing.text(lang) : L12Copy.retry.text(lang)
                         ) { retryLoad() }
+                    } else if live == "refund-form" {
+                        refundForm
                     } else {
+                        summary
                         rows
-                        actions
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
                 .animation(CheinMotion.push, value: live)
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { dock }
         }
         .cheinHaptic(.warning, trigger: warnTick)
         .cheinHaptic(.success, trigger: settled)
@@ -108,257 +111,209 @@ struct MarketPassOrderScreen: View {
                     },
                     onCancel: { dialog = false }
                 )
-                .transition(.scale(scale: 1.08).combined(with: .opacity))
             }
         }
-        .animation(CheinMotion.pop, value: dialog)
     }
 
-    private var statusLine: CheinCopy {
-        if let feed { return L12Live.copy(feed.stateText) }
+    private var name: String { feed?.name ?? L12Copy.memberName.text(lang) }
+    private var sub: String { feed?.sub ?? L12Copy.monthLine.text(lang) }
+    private var amount: String { feed?.amount ?? L12Data.priceMonth }
+
+    /// The status word under the amount (dot + word).
+    private var statusWord: String {
+        if let feed { return feed.stateText }
         return switch live {
-        case "pending": L12Copy.duePay
-        case "refunded": L12Copy.refunded
-        case "normal": L12Copy.purchasedNote
-        default: L12Copy.bought
+        case "pending": L12Copy.duePay.text(lang)
+        case "refunding": L12Copy.refundReview.text(lang)
+        case "refunded": L12Copy.refunded.text(lang)
+        case "refund-rejected": L12Copy.refundRejected.text(lang)
+        default: L12Copy.bought.text(lang)
         }
     }
 
-    private var refundLine: CheinCopy? {
-        if let feed { return feed.refundText.map(L12Live.copy) }
-        return switch live {
-        case "refunding": L12Copy.refundReview
-        case "refunded": L12Copy.refunded
-        case "refund-rejected": L12Copy.refundRejected
-        default: nil
+    private var statusTone: CheinStatusDot.Tone {
+        switch live {
+        case "pending", "refunding": .warn
+        case "refunded": .off
+        case "refund-rejected": .red
+        default: .ok
         }
     }
 
+    /// `.r2ta-sumhead`: the paid amount large, the product line, the state dot.
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(amount)
+                .font(.cheinNumber(44, relativeTo: .largeTitle))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink)
+            Text("\(name) · \(sub)")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            CheinStatusDot(statusWord, tone: statusTone)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, L12Paper.side)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var refundSteps: [L12RefundStep] {
+        let review: L12RefundStep
+        switch live {
+        case "refunding": review = L12RefundStep(symbol: "clock", tint: CheinPaper.warn, title: L12Copy.platformReview, time: nil)
+        case "refund-rejected": review = L12RefundStep(symbol: "xmark", tint: CheinPaper.coral, title: L12Copy.declined, time: nil)
+        default: review = L12RefundStep(symbol: "checkmark", tint: CheinPaper.jade, title: L12Copy.platformReview, time: nil)
+        }
+        let back: L12RefundStep
+        if live == "refunded" {
+            let when: String? = feed == nil ? L12Copy.refundWhen.text(lang) : feed?.refundTime
+            back = L12RefundStep(symbol: "checkmark", tint: CheinPaper.jade, title: L12Copy.refundBack(feed?.refundAmount ?? amount), time: when)
+        } else {
+            back = L12RefundStep(symbol: "circle", tint: CheinPaper.ink3, title: L12Copy.refundBack(feed?.refundAmount ?? amount), time: nil)
+        }
+        let asked = L12RefundStep(symbol: "checkmark", tint: CheinPaper.jade, title: L12Copy.refundAsked, time: feed == nil ? L12Copy.dec10.text(lang) : nil)
+        return [asked, review, back]
+    }
+
+    @ViewBuilder
     private var rows: some View {
-        L12Group(radius: CheinRadius.m) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: L12Metric.hair) {
-                    Text(feed.map { L12Live.copy($0.name) }?.text(lang) ?? L12Copy.memberName.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(feed.map { L12Live.copy($0.sub) }?.text(lang) ?? L12Copy.monthLine.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+        if live == "pending" {
+            L12PaperList {
+                CheinPaperA1Row(lead: .icon("clock", tint: CheinPaper.warn), title: L12Copy.closesShort.text(lang),
+                                sub: L12Copy.reorderAfter.text(lang), chevron: false)
+            }
+            .padding(.top, 24)
+        }
+        if ["refunding", "refunded", "refund-rejected"].contains(live) {
+            L12PaperSection(title: L12Copy.refundProgress.text(lang))
+            L12PaperList {
+                ForEach(Array(refundSteps.enumerated()), id: \.offset) { index, step in
+                    CheinPaperA1Row(lead: .icon(step.symbol, tint: step.tint), title: step.title.text(lang),
+                                    sub: step.time, dense: true, chevron: false, divider: index > 0)
                 }
-                Spacer(minLength: CheinSpace.side)
-                Text(feed?.amount ?? L12Data.priceMonth)
-                    .font(.chein(.subhead))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight)
-            line(L12Copy.orderState, statusLine)
-            if let refundLine {
-                line(L12Copy.refundProgress, refundLine)
-            }
-            if live == "refunded" {
-                line(L12Copy.refundAmount, L12Live.copy(feed.map { $0.refundAmount ?? "—" } ?? L12Data.priceMonth))
-                line(L12Copy.refundTime, feed.map { L12Live.copy($0.refundTime ?? "—") } ?? L12Copy.refundWhen)
             }
             if live == "refund-rejected" {
-                line(L12Copy.rejectReason, feed.map { L12Live.copy($0.rejectReason ?? "—") } ?? L12Copy.alreadyPlayed)
-                Divider().padding(.leading, CheinSpace.side)
+                Text((feed?.rejectReason.map(L12Live.copy) ?? (feed == nil ? L12Copy.alreadyPlayed : nil))?.text(lang) ?? "")
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .padding(.horizontal, L12Paper.side + 4)
+                    .padding(.top, 8)
+            }
+        }
+        L12PaperSection(title: L12Copy.orderSection.text(lang))
+        L12PaperList {
+            if live != "pending" {
+                if let valid = feed == nil ? L12Copy.validDate.text(lang) : feed?.validTo {
+                    L12KVRow(label: L12Copy.validThrough.text(lang), value: valid)
+                }
+                if let paid = feed == nil ? L12Copy.paidWhen.text(lang) : feed?.paidAt {
+                    L12KVRow(label: L12Copy.paidAt.text(lang), value: paid, divider: true)
+                }
+            }
+            L12KVRow(label: L12Copy.renewKey.text(lang), value: L12Copy.renewOff.text(lang), divider: live != "pending")
+            L12KVRow(label: L12Copy.orderNo.text(lang), value: feed?.orderNo ?? L12Data.shortOrderNumber, divider: true) {
+                session.clipboard = feed?.orderNo ?? L12Data.orderNumber
+                session.report(L12Copy.orderCopied, lang: lang, haptic: .success)
+            }
+            if live == "refund-rejected" {
+                L12KVRow(label: L12Copy.review.text(lang), value: L12Copy.helper.text(lang), divider: true) {
+                    session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
+                }
+            }
+        }
+        if live == "normal" {
+            L12PaperNote(text: L12Copy.refundRules.text(lang)) {
+                session.report(L12Copy.refundRuleLine, lang: lang, haptic: .selection)
+            }
+            .padding(.top, 10)
+        }
+        if live == "pending" && feed == nil {
+            L12PaperList {
+                CheinPaperA1Row(title: L12Copy.cancelOrder.text(lang), destructive: true, chevron: false, action: { dialog = true })
+            }
+            .padding(.top, 24)
+        }
+    }
+
+    /// `.r2-cta`: 继续付款 (white) for an unpaid order, the tinted 申请退款 / 联系城瘾小助手 otherwise.
+    @ViewBuilder
+    private var dock: some View {
+        if live == "pending" && feed == nil {
+            L12PaperDock {
+                Button {
+                    continuePay()
+                } label: {
+                    if busy { ProgressView().tint(CheinPaper.onPrimary) } else { Text(L12Copy.continuePay.text(lang)) }
+                }
+                .buttonStyle(CheinDockButtonStyle(.primary))
+                .disabled(busy)
+            }
+        } else if live == "normal" && feed == nil {
+            L12PaperDock {
+                Button {
+                    withAnimation(CheinMotion.push) { live = "refund-form" }
+                } label: {
+                    Text(L12Copy.requestRefund.text(lang)).frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(CheinPaperTintedButtonStyle())
+            }
+        } else if live == "refunding" {
+            L12PaperDock {
                 Button {
                     session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
                 } label: {
-                    HStack {
-                        Text(L12Copy.review.text(lang))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: CheinSpace.side)
-                        Text(L12Copy.assistant.text(lang))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.trailing)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.right")
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textTertiary)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.rowHeight)
+                    Text(L12Copy.assistant.text(lang)).frame(maxWidth: .infinity, minHeight: 52)
                 }
-                .buttonStyle(L12PressStyle())
+                .buttonStyle(CheinPaperTintedButtonStyle())
             }
-            if live != "pending" {
-                line(L12Copy.validThrough, feed.map { L12Live.copy($0.validTo ?? "—") } ?? L12Copy.validDate)
-                line(L12Copy.paidAt, feed.map { L12Live.copy($0.paidAt ?? "—") } ?? L12Copy.paidWhen)
-            }
-            Divider().padding(.leading, CheinSpace.side)
-            Button {
-                session.clipboard = feed?.orderNo ?? L12Data.orderNumber
-                session.report(L12Copy.orderCopied, lang: lang, haptic: .success)
-            } label: {
-                HStack {
-                    Text(L12Copy.orderNo.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                    Spacer(minLength: CheinSpace.side)
-                    Text(L12Copy.copyOrder.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinSpace.rowHeight)
-            }
-            .buttonStyle(L12PressStyle())
-        }
-    }
-
-    private func line(_ key: CheinCopy, _ value: CheinCopy, rule: Bool = true) -> some View {
-        VStack(spacing: L12Metric.none) {
-            if rule {
-                Divider().padding(.leading, CheinSpace.side)
-            }
-            HStack(alignment: .center, spacing: CheinSpace.side) {
-                Text(key.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
-                Text(value.text(lang))
-                    .font(.chein(.subhead))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight)
-        }
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        if feed != nil {
-            liveActions
-        } else {
-            sampleActions
-        }
-    }
-
-    /// Live: the pass order is read only in this release (pay, cancel and refund have no app write; money stays off).
-    @ViewBuilder
-    private var liveActions: some View {
-        if live == "refunding" {
-            CheinButton(L12Copy.assistant.text(lang), kind: .secondary) {
-                session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
-            }
-            .padding(.horizontal, CheinSpace.side)
-        }
-    }
-
-    @ViewBuilder
-    private var sampleActions: some View {
-        if live == "pending" {
-            VStack(spacing: CheinSpace.side) {
-                L12Banner(text: L12Copy.closes.text(lang))
-                if busy {
-                    L12BusyButton()
-                } else {
-                    CheinButton(L12Copy.continuePay.text(lang)) { continuePay() }
-                }
-                CheinButton(L12Copy.cancelOrder.text(lang), kind: .secondary) { dialog = true }
-            }
-            .padding(.horizontal, CheinSpace.side)
-        } else if live == "normal" {
-            CheinButton(L12Copy.requestRefund.text(lang), kind: .secondary) {
-                withAnimation(CheinMotion.push) { live = "refund-form" }
-            }
-                .padding(.horizontal, CheinSpace.side)
         } else if live == "refund-form" {
-            refundForm
-        } else if live == "refunding" {
-            CheinButton(L12Copy.assistant.text(lang), kind: .secondary) {
-                session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
+            L12PaperDock {
+                Button {
+                    submitRefund()
+                } label: {
+                    if busy { ProgressView().tint(CheinPaper.onPrimary) } else { Text(L12Copy.submitRequest.text(lang)) }
+                }
+                .buttonStyle(CheinDockButtonStyle(.primary))
+                .disabled(busy)
+                CheinButton(L12Copy.cancel.text(lang), kind: .secondary) {
+                    reason = ""
+                    reasonError = false
+                    live = "normal"
+                }
             }
-            .padding(.horizontal, CheinSpace.side)
         }
     }
 
+    /// `refund-form`: the order row, 退款 facts, the reason field (capsule field kit, 200 characters).
     private var refundForm: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L12Group(radius: CheinRadius.m) {
-                line(L12Copy.renewKey, L12Copy.renewOff, rule: false)
-                line(L12Copy.refundRules, L12Copy.wholeRefund)
-            }
-            VStack(alignment: .leading, spacing: L12Metric.tight) {
-                // .field > label sits above the textarea (13 px, secondary ink), not inside it
-                // .field label: 13 pt medium, ink3, 4 pt inset; the error shows only in the hint row (.field.err .hint)
-                Text(L12Copy.refundReason.text(lang))
-                    .font(.chein(.footnote, weight: .medium))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .padding(.horizontal, L12Metric.hair)
-                    .fixedSize(horizontal: false, vertical: true)
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $reason)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: CheinSpace.rowHeight * 2)
-                        // textarea padding 18: TextEditor adds ~5 pt of its own inset
-                        .padding(.vertical, L12PassMetric.gap - L12Metric.hair / 2)
-                        .padding(.horizontal, L12PassMetric.gap)
-                    if reason.isEmpty {
-                        Text(L12Copy.refundPlaceholder.text(lang))
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, CheinSpace.side + L12Metric.hair / 2)
-                            .padding(.leading, CheinSpace.side + L12Metric.hair / 2)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .overlay {
-                    CheinRadius.continuous(CheinRadius.card)
-                        .stroke(reasonError ? CheinColor.destructive.opacity(0.5) : CheinColor.surface, lineWidth: 1)
-                }
-                .animation(CheinMotion.glass, value: reasonError)
-                    .accessibilityLabel(L12Copy.refundReason.text(lang))
-                    .onChange(of: reason) { _, newValue in
-                        if newValue.count > 200 {
-                            reason = String(newValue.prefix(200))
-                        }
-                        if !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            reasonError = false
-                        }
-                    }
-                HStack {
-                    Text(reasonError ? L12Copy.refundPlaceholder.text(lang) : "")
-                        .padding(.leading, L12Metric.hair)
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.destructive)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinSpace.side)
-                    Text(L12Copy.count(reason.count).text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(reasonError ? CheinColor.destructive : CheinColor.textTertiary)
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            L12PaperList {
+                CheinPaperA1Row(title: name, sub: sub, chevron: false, action: nil) {
+                    Text(amount)
+                        .font(.chein(.body, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinPaper.ink)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            if busy {
-                L12BusyButton().padding(.horizontal, CheinSpace.side)
-            } else {
-                CheinButton(L12Copy.submitRequest.text(lang)) { submitRefund() }
-                    .padding(.horizontal, CheinSpace.side)
+            L12PaperSection(title: L12Copy.refundSection.text(lang))
+            L12PaperList {
+                L12KVRow(label: L12Copy.refundMethod.text(lang), value: L12Copy.wholeOriginal.text(lang))
+                L12KVRow(label: L12Copy.renewKey.text(lang), value: L12Copy.renewOff.text(lang), divider: true)
             }
-            CheinButton(L12Copy.cancel.text(lang), kind: .secondary) {
-                reason = ""
-                reasonError = false
-                live = "normal"
+            L12PaperSection(title: L12Copy.refundReason.text(lang))
+            CheinTextField(
+                L12Copy.refundPlaceholder.text(lang),
+                text: $reason,
+                limit: 200,
+                error: reasonError ? L12Copy.refundPlaceholder.text(lang) : nil,
+                multiline: true,
+                submitLabel: .done
+            )
+            .padding(.horizontal, L12Paper.side)
+            .onChange(of: reason) { _, newValue in
+                if !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { reasonError = false }
             }
-            .padding(.horizontal, CheinSpace.side)
         }
     }
 
@@ -406,4 +361,12 @@ struct MarketPassOrderScreen: View {
             settled += 1
         }
     }
+}
+
+/// One step of `P.c7.timeline` (refund progress).
+private struct L12RefundStep {
+    let symbol: String
+    let tint: Color
+    let title: CheinCopy
+    let time: String?
 }

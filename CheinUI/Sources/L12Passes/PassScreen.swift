@@ -84,49 +84,53 @@ struct MarketPassScreen: View {
     private var gift: Bool { live == "gift" || giftOn }
 
     var body: some View {
-        L12Nav(title: "", showsBack: showsBack) {
+        L12Nav(title: "", showsBack: showsBack, clear: true) {
             ZStack {
                 switch live {
                 case "loading":
-                    VStack(spacing: CheinSpace.side) {
-                        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                            .fill(CheinColor.surface)
-                            .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side * 2)
-                        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                            .fill(CheinColor.surface)
-                            .frame(height: CheinSpace.rowHeight * 3)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .accessibilityLabel(L12Copy.processing.text(lang))
+                    ScrollView { L12PaperSkeleton(hero: true, rows: 3) }
+                        .scrollDisabled(true)
                 case "missing-param":
-                    L12Status(symbol: "exclamationmark.triangle", title: L12Copy.missingItem.text(lang), actionTitle: L12Copy.back.text(lang)) {
-                        session.back()
-                    }
+                    CheinPaperUnavailable(
+                        symbol: "bag",
+                        title: L12Copy.missingItem.text(lang),
+                        actionTitle: L12Copy.otherPasses.text(lang)
+                    ) { session.open(CheinLink.to("market")) }
                 case "error":
-                    L12Status(
+                    CheinPaperUnavailable(
                         symbol: "exclamationmark.triangle",
                         title: L12Copy.loadFailed.text(lang),
                         detail: L12Copy.networkBlip.text(lang),
-                        actionTitle: L12Copy.retry.text(lang),
-                        busy: retrying
+                        actionTitle: retrying ? L12Copy.processing.text(lang) : L12Copy.retry.text(lang)
                     ) { retryLoad() }
                 case "normal", "gift", "signed-out", "unavailable", "requote", "checkout":
                     ScrollView {
-                        VStack(alignment: .leading, spacing: CheinSpace.side) {
-                            L12LargeTitle(text: product.name.text(lang), style: .title1)
-                                .padding(.horizontal, CheinSpace.side)
-                            L12PassCard(
-                                eyebrow: product.kind.text(lang),
-                                title: product.name.text(lang),
-                                detail: product.place.text(lang),
-                                locked: live == "unavailable"
-                            )
+                        VStack(alignment: .leading, spacing: L12Metric.none) {
+                            L12PaperHero(title: product.name.text(lang), sub: product.validity.text(lang), seal: "通") {
+                                L12Cover(path: L12Data.cover(product.id))
+                            } kicker: {
+                                L12Kicker(parts: [product.kind.text(lang), product.city.text(lang)])
+                            }
+                            if let notice = notice {
+                                L12PaperList {
+                                    CheinPaperA1Row(lead: .icon(notice.symbol, tint: notice.tint), title: notice.text.text(lang), chevron: false)
+                                }
+                                .padding(.top, 24)
+                            }
                             facts
+                            if product.canGift {
+                                L12PaperSection(title: L12Copy.whoFor.text(lang))
+                                L12Segment(titles: [L12Copy.forSelf.text(lang), L12Copy.forFriend.text(lang)], selection: giftBinding)
+                                if gift {
+                                    Text(L12Copy.friendPlaysAfterClaim.text(lang))
+                                        .font(.chein(.footnote))
+                                        .foregroundStyle(CheinPaper.ink2)
+                                        .padding(.horizontal, L12Paper.side + 4)
+                                        .padding(.top, 10)
+                                }
+                            }
                             if !product.topics.isEmpty {
                                 topics
-                            }
-                            if product.canGift {
-                                L12Segment(titles: [L12Copy.forSelf.text(lang), L12Copy.forFriend.text(lang)], selection: giftBinding)
                             }
                             if live != "signed-out" && live != "unavailable" {
                                 checkout
@@ -134,9 +138,7 @@ struct MarketPassScreen: View {
                         }
                         .padding(.bottom, CheinSpace.sectionTop)
                     }
-                    .safeAreaInset(edge: .bottom, spacing: L12Metric.none) {
-                        if live != "unavailable" { payBar }
-                    }
+                    .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { payBar }
                 default:
                     EmptyView()
                 }
@@ -225,149 +227,102 @@ struct MarketPassScreen: View {
         })
     }
 
-    private var facts: some View {
-        L12Group(radius: CheinRadius.m) {
-            fact(L12Copy.kind, product.kind)
-            Divider().padding(.leading, CheinSpace.side)
-            fact(L12Copy.city, product.city)
-            Divider().padding(.leading, CheinSpace.side)
-            fact(L12Copy.validity, product.validity)
-            if product.seatsArePeople, let seats = product.seats {
-                Divider().padding(.leading, CheinSpace.side)
-                fact(L12Copy.headcount, seats)
-            }
-            Divider().padding(.leading, CheinSpace.side)
-            fact(L12Copy.user, gift ? L12Copy.giftFriend : L12Copy.yourself)
-        }
+    /// `inl`: the one-line state notice under the hero (unavailable / requote / checkout).
+    private var notice: L12Notice? {
+        if live == "unavailable" { return L12Notice(symbol: "lock", tint: CheinPaper.ink3, text: unavailableLine) }
+        if live == "requote" { return L12Notice(symbol: "exclamationmark.triangle", tint: CheinPaper.warn, text: L12Copy.quoteDown) }
+        if live == "checkout" { return L12Notice(symbol: "ticket", tint: CheinPaper.accent, text: L12Copy.buyDuringSignup) }
+        return nil
     }
 
-    private func fact(_ key: CheinCopy, _ value: CheinCopy) -> some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            Text(key.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CheinSpace.side)
-            Text(value.text(lang))
-                .font(.chein(.subhead))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
+    private var facts: some View {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            L12PaperSection(title: L12Copy.ticketPass.text(lang))
+            L12PaperList {
+                L12KVRow(label: L12Copy.kind.text(lang), value: product.kind.text(lang))
+                L12KVRow(label: L12Copy.city.text(lang), value: product.city.text(lang), divider: true)
+                L12KVRow(label: L12Copy.validity.text(lang), value: product.validity.text(lang), divider: true)
+                if product.seatsArePeople, let seats = product.seats {
+                    L12KVRow(label: L12Copy.headcount.text(lang), value: seats.text(lang), divider: true)
+                }
+                L12KVRow(label: L12Copy.user.text(lang), value: (gift ? L12Copy.giftFriend : L12Copy.yourself).text(lang), divider: true)
+            }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: 47)
     }
 
     private var topics: some View {
-        VStack(alignment: .leading, spacing: L12Metric.tight) {
-            Text(L12Copy.works.text(lang))
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-            L12Group(radius: CheinRadius.m) {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            L12PaperSection(title: L12Copy.works.text(lang), trailing: "\(product.topics.count)")
+            L12PaperList {
                 ForEach(Array(product.topics.enumerated()), id: \.offset) { index, topic in
-                    if index > 0 { Divider().padding(.leading, CheinSpace.side) }
-                    Button {
-                        openTopic(index)
-                    } label: {
-                        HStack(spacing: CheinSpace.side) {
-                            Text(topic.text(lang))
-                                .font(.chein(.subhead))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: CheinSpace.side)
-                            Image(systemName: "chevron.right")
-                                .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(CheinColor.textTertiary)
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: 47)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L12PressStyle())
+                    CheinPaperA1Row(lead: .well("flag"), title: topic.text(lang), divider: index > 0, action: { openTopic(index) })
                 }
             }
         }
     }
 
     private var checkout: some View {
-        VStack(alignment: .leading, spacing: L12Metric.tight) {
-            Text(L12Copy.checkout.text(lang))
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-            L12Group(radius: CheinRadius.m) {
-                fact(L12Copy.price, CheinCopy(zh: product.price, en: product.price))
-                Divider().padding(.leading, CheinSpace.side)
-                fact(L12Copy.cash, CheinCopy(zh: product.price, en: product.price))
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            L12PaperSection(title: L12Copy.price.text(lang))
+            L12PaperList {
+                L12KVRow(label: L12Copy.cash.text(lang), value: product.price)
                 if let pointsCopy = product.pointsCopy {
-                    Divider().padding(.leading, CheinSpace.side)
-                    fact(L12Copy.redeemPoints, pointsCopy)
+                    L12KVRow(label: L12Copy.redeemPoints.text(lang), value: pointsCopy.text(lang), divider: true)
                 }
             }
         }
     }
 
+    /// `.r2-cta`: 积分 glass capsule + the white 支付 capsule; other states one capsule, grey line under it.
     @ViewBuilder
     private var payBar: some View {
-        L12PayDock {
+        L12PaperDock {
             switch live {
             case "signed-out":
-                CheinButton(L12Copy.buy.text(lang)) { session.signIn() }
+                Button(L12Copy.signInToBuy.text(lang)) { session.signIn() }
+                    .buttonStyle(CheinDockButtonStyle(.primary))
             case "unavailable":
-                CheinButton(L12Copy.cantBuy.text(lang), enabled: false) {}
+                Button(L12Copy.cantBuy.text(lang)) {}
+                    .buttonStyle(CheinDockButtonStyle(.primary))
+                    .disabled(true)
                     .opacity(0.38)
-                Text(unavailableLine.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
             case "requote":
-                Text(L12Copy.quoteDown.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.warning)
-                    .frame(maxWidth: .infinity)
-                if busy == "retry" {
-                    L12BusyButton()
-                } else {
-                    CheinButton(L12Copy.retry.text(lang)) { retryQuote() }
+                Button {
+                    retryQuote()
+                } label: {
+                    if busy == "retry" { ProgressView().tint(CheinPaper.onPrimary) } else { Text(L12Copy.retry.text(lang)) }
                 }
+                .buttonStyle(CheinDockButtonStyle(.primary))
+                .disabled(busy != nil)
             case "checkout":
-                CheinButton(L12Copy.signUpActivity.text(lang)) {
-                    session.open(CheinLink.to("activity-detail"), params: ["id": product.id])
+                Button(L12Copy.signUpActivity.text(lang)) {
+                    session.open(CheinLink.to("checkout"), params: ["id": product.id])
                 }
-                Text(L12Copy.buyDuringSignup.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
+                .buttonStyle(CheinDockButtonStyle(.primary))
             case "normal", "gift":
-                if busy == "cash" {
-                    L12BusyButton()
-                } else {
-                    CheinButton(product.payCopy.text(lang)) { buy(points: false) }
-                }
-                if let points = product.points {
-                    if busy == "points" {
-                        L12BusyButton()
-                    } else {
-                        CheinButton((session.points < points ? product.shortPoints : nil)?.text(lang) ?? L12Copy.pointsButton(points, short: false).text(lang), kind: .secondary) {
+                HStack(spacing: 10) {
+                    if let points = product.points {
+                        Button {
                             buy(points: true)
+                        } label: {
+                            if busy == "points" {
+                                ProgressView().tint(CheinPaper.ink)
+                            } else {
+                                Text(L12Copy.pointsShort(points).text(lang))
+                            }
                         }
+                        .buttonStyle(L12DockSecondaryStyle())
+                        .fixedSize(horizontal: true, vertical: false)
+                        .accessibilityLabel(L12Copy.pointsButton(points, short: session.points < points).text(lang))
                     }
+                    Button {
+                        buy(points: false)
+                    } label: {
+                        if busy == "cash" { ProgressView().tint(CheinPaper.onPrimary) } else { Text(product.payCopy.text(lang)) }
+                    }
+                    .buttonStyle(CheinDockButtonStyle(.primary))
                 }
-                if gift {
-                    Text(L12Copy.giftHint.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .disabled(busy != nil)
             default:
                 EmptyView()
             }
@@ -383,19 +338,30 @@ struct MarketPassScreen: View {
     }
 
     private func giftDone(dismiss: @escaping () -> Void) -> some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: 14) {
             Text(L12Copy.giftBought.text(lang))
                 .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(maxWidth: .infinity)
+            CheinPaperStamp(border: 7, hole: 3.2, pitch: 9) {
+                Color.clear
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .overlay { L12Cover(path: L12Data.cover("m2")) }
+                    .clipped()
+            }
+            .frame(width: 190)
+            .overlay(alignment: .bottomTrailing) {
+                CheinPaperSeal("礼", size: 56, angle: -8).offset(x: 14, y: 12)
+            }
+            .padding(.vertical, 8)
+            Text(L12Copy.nightPass.text(lang))
+                .font(.cheinSerif(22, relativeTo: .title2))
+                .foregroundStyle(CheinPaper.ink)
             Text(L12Copy.neitherPlays.text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinPaper.ink2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            L12PassCard(eyebrow: L12Copy.giftMark.text(lang), title: L12Copy.nightPass.text(lang), detail: L12Copy.awaitingFriend.text(lang), still: true)
             L12SharePrimary(title: L12Copy.sendFriend.text(lang)) {
                 shareFromGift = true
             }
@@ -469,6 +435,28 @@ private enum PassDialog: Identifiable {
         switch self {
         case let .points(need, have): "points-\(need)-\(have)"
         }
+    }
+}
+
+/// `.r2-btn.glass` in the dock: the muted capsule beside the primary (积分 兑换).
+private struct L12Notice {
+    let symbol: String
+    let tint: Color
+    let text: CheinCopy
+}
+
+private struct L12DockSecondaryStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.chein(.body, weight: .semibold))
+            .lineLimit(1)
+            .foregroundStyle(CheinPaper.ink)
+            .padding(.horizontal, 18)
+            .frame(minWidth: 52, minHeight: 52)
+            .background(CheinPaper.fill, in: Capsule())
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
 
