@@ -792,17 +792,20 @@ struct L17TopicDetail: View {
         }
     }
 
-    private var status: (tint: Color, word: CheinCopy, link: (title: CheinCopy, page: String)?)? {
-        if blocked {
-            return state == "sold-out"
-                ? (CheinColor.warning, L17Copy("本期已售罄", "Sold out"), nil)
-                : (CheinPaper.ink3, L17Copy("已截止", "Closed"), nil)
-        }
+    private struct L17TdStatus {
+        let tint: Color
+        let word: CheinCopy
+        var link: (title: CheinCopy, page: String)? = nil
+    }
+
+    private var status: L17TdStatus? {
+        if state == "sold-out" { return L17TdStatus(tint: CheinColor.warning, word: L17Copy("本期已售罄", "Sold out")) }
+        if state == "ended" { return L17TdStatus(tint: CheinPaper.ink3, word: L17Copy("已截止", "Closed")) }
         if applied {
-            return (CheinColor.success, liveMode ? L17Copy("已报名", "Signed up") : L17Copy("已购 · 90 天内可玩", "Bought · playable for 90 days"),
-                    (L17Copy("票夹", "Tickets"), "ticket-wallet"))
+            let word = liveMode ? L17Copy("已报名", "Signed up") : L17Copy("已购 · 90 天内可玩", "Bought · playable for 90 days")
+            return L17TdStatus(tint: CheinColor.success, word: word, link: (L17Copy("票夹", "Tickets"), "ticket-wallet"))
         }
-        if signedOut { return (CheinPaper.ink3, L17Copy("未登录", "Signed out"), (L17Copy("登录", "Sign in"), "login")) }
+        if signedOut { return L17TdStatus(tint: CheinPaper.ink3, word: L17Copy("未登录", "Signed out"), link: (L17Copy("登录", "Sign in"), "login")) }
         return nil
     }
 
