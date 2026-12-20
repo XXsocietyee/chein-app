@@ -173,15 +173,16 @@ struct L06PeopleCell: View {
             Button(action: { action?() }) {
                 HStack(spacing: L06PeopleCellMetrics.gap) {
                     if let icon {
+                        // Reference `.cell .ic`: a small glyph (~15 pt) centred in the 40 pt disc.
                         Image(systemName: icon)
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: L06PeopleCellMetrics.icon, height: L06PeopleCellMetrics.icon)
                             .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        L06Label(title, weight: .medium, color: destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                        L06Label(title, weight: .semibold, color: destructive ? CheinColor.destructive : CheinColor.textPrimary)
                         if let subtitle {
                             L06Label(subtitle, style: .subhead, color: CheinColor.textSecondary)
                         }
@@ -232,7 +233,7 @@ struct L06PeopleToggleCell: View {
             if separator { L06PeopleHairline() }
             Toggle(isOn: Binding(get: { isOn }, set: { isOn = $0; onChange($0) })) {
                 VStack(alignment: .leading, spacing: 3) {
-                    L06Label(title, weight: .medium)
+                    L06Label(title, weight: .semibold)
                     if let subtitle {
                         L06Label(subtitle, style: .subhead, color: CheinColor.textSecondary)
                     }
@@ -259,7 +260,14 @@ struct L06PeopleRadioCell: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if separator { L06PeopleHairline() }
+            // Reference (social-privacy, report reasons): radio rows keep a visible hairline between options.
+            if separator {
+                CheinColor.separator
+                    .frame(height: 0.5)
+                    .padding(.leading, L06PeopleCellMetrics.side)
+                    .padding(.trailing, L06PeopleCellMetrics.side)
+                    .accessibilityHidden(true)
+            }
             Button(action: action) {
                 HStack(spacing: L06PeopleCellMetrics.gap) {
                     VStack(alignment: .leading, spacing: 3) {

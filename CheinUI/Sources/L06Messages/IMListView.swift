@@ -441,6 +441,16 @@ struct IMListView: View {
                 hold(key)
             }
         )
+        // Reference: a hairline between conversations, inset to start under the title column.
+        .overlay(alignment: .top) {
+            if index > 0 {
+                CheinColor.separator
+                    .frame(height: 0.5)
+                    .padding(.leading, CheinSpace.side + L06IMListMetric.avatar + CheinRadius.s)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .opacity(shown ? 1 : 0)
         .offset(y: shown ? 0 : CheinRadius.xs)
         .animation(reduceMotion ? nil : CheinMotion.push.delay(delay), value: appeared)

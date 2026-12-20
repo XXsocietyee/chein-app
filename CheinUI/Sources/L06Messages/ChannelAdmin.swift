@@ -218,8 +218,9 @@ fileprivate struct L06ChannelCellIcon: View {
     let name: String
 
     var body: some View {
+        // Reference `.cell .ic`: a small filled glyph centred in the 40 pt disc.
         Image(systemName: name)
-            .font(.chein(.body, weight: .medium))
+            .font(.chein(.footnote, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: L06ChannelMetric.cellIcon, height: L06ChannelMetric.cellIcon)
             .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
@@ -423,16 +424,16 @@ fileprivate struct L06ChannelField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             if let label {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L06Label(label, style: .caption, weight: .medium, color: CheinColor.textSecondary)
-                        .accessibilityHidden(true)
-                    TextField(prompt.text(lang), text: $text)
-                        .focused($focused)
-                        .accessibilityLabel(Text(label.text(lang)))
-                }
-                .padding(.vertical, CheinRadius.s)
-                .frame(minHeight: CheinSpace.rowHeight + CheinRadius.xs / 2)
-                .modifier(L06ChannelFieldSkin(focused: focused, error: error, tall: false, onSheet: onSheet))
+                // Reference `.field label`: the label sits above the field as a small grey caption; the field shows
+                // only the placeholder (channel-create 群名称).
+                L06Label(label, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                    .padding(.horizontal, CheinRadius.xs * 0.75)
+                    .padding(.top, CheinRadius.s)
+                    .accessibilityHidden(true)
+                TextField(prompt.text(lang), text: $text)
+                    .focused($focused)
+                    .accessibilityLabel(Text(label.text(lang)))
+                    .modifier(L06ChannelFieldSkin(focused: focused, error: error, tall: false, onSheet: onSheet))
             } else {
                 input
             }
@@ -820,11 +821,11 @@ struct ChannelCreateView: View {
 
     private var settingsCard: some View {
         L06ChannelCard {
-            L06ChannelCell(icon: "person.2", title: CheinCopy(zh: "关联俱乐部", en: "Linked club"), value: clubTitle) {
+            L06ChannelCell(icon: "person.2.fill", title: CheinCopy(zh: "关联俱乐部", en: "Linked club"), value: clubTitle) {
                 showClubs = true
                 session.bump(.light)
             }
-            L06ChannelToggleCell(icon: "lock", title: CheinCopy(zh: "入群需要审核", en: "Joining the group requires approval"), isOn: $review) { _ in
+            L06ChannelToggleCell(icon: "lock.fill", title: CheinCopy(zh: "入群需要审核", en: "Joining the group requires approval"), isOn: $review) { _ in
                 session.bump(.selection)
             }
             L06ChannelToggleCell(icon: "globe", title: CheinCopy(zh: "允许通过链接加入", en: "Allow joining by link"), isOn: $linkJoin) { _ in
@@ -1404,7 +1405,7 @@ struct ChannelInfoView: View {
         VStack(spacing: 0) {
             L06ChannelGroupTitle(copy: CheinCopy(zh: "管理", en: "Manage"))
             L06ChannelCard {
-                L06ChannelToggleCell(icon: "lock", title: CheinCopy(zh: "入群需要审核", en: "Joining the group requires approval"), isOn: $review) { _ in
+                L06ChannelToggleCell(icon: "lock.fill", title: CheinCopy(zh: "入群需要审核", en: "Joining the group requires approval"), isOn: $review) { _ in
                     session.bump(.selection)
                 }
                 L06ChannelToggleCell(icon: "megaphone", title: CheinCopy(zh: "仅群主和管理员可以发言", en: "Only the group owner and admins can speak"), isOn: $ownersOnly) { _ in

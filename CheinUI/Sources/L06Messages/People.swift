@@ -236,7 +236,7 @@ struct L06NewMessages: View {
                     L06PeopleGroup {
                         // Live: new group chats are not issued from here (channel-create has no live page).
                         if !live {
-                            L06PeopleCell(title: CheinCopy(zh: "新建群聊", en: "New group chat"), icon: "person.2") {
+                            L06PeopleCell(title: CheinCopy(zh: "新建群聊", en: "New group chat"), icon: "person.2.fill") {
                                 session.go(CheinLink.to("channel-create"))
                             }
                         }
@@ -359,9 +359,10 @@ struct L06NewMessages: View {
                 }
             } label: {
                 HStack(spacing: CheinRadius.m) {
-                    L06PeopleAvatar(id: person.id, letter: person.letter, picture: person.picture)
+                    // Reference: 44 pt memoji discs, semibold names, ~72 pt rows.
+                    L06PeopleAvatar(id: person.id, size: CheinRadius.l + CheinRadius.m, letter: person.letter, style: .body, picture: person.picture)
                     VStack(alignment: .leading, spacing: 3) {
-                        L06Label(person.name, weight: .medium)
+                        L06Label(person.name, weight: .semibold)
                         L06Label(person.detail, style: .subhead, color: CheinColor.textSecondary)
                     }
                     Spacer(minLength: CheinRadius.xs)

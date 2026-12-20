@@ -1520,10 +1520,11 @@ struct L06ChatView: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "消息内容", en: "Message content").text(lang)))
                 .onChange(of: model.draft) { old, new in draftChanged(old: old, new: new) }
             Button { sheet = .emoji } label: {
+                // Reference composer: a light line smiley in the ink colour.
                 Image(systemName: "face.smiling")
-                    .font(.chein(.title3))
+                    .font(.chein(.title3, weight: .light))
                     .dynamicTypeSize(composerIconSize)
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
