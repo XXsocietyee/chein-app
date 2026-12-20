@@ -442,21 +442,12 @@ struct L02MIClaimStore {
 struct L02MIClaimSheet: View {
     let onPick: (L02MIClaimStore) -> Void
     let onClose: () -> Void
+    /// QA-136: stores the account may claim, from a store search. The app has no store search (merchant back-office
+    /// stays in the mini-program, owner decision #3), so the live sheet gets none and shows its empty state.
+    /// Sample stores exist only for `#Preview`.
+    var stores: [L02MIClaimStore] = []
     @Environment(\.cheinLang) private var lang
     @State private var query = ""
-
-    private let stores: [L02MIClaimStore] = [
-        L02MIClaimStore(
-            name: CheinCopy(zh: "河畔咖啡", en: "Riverside Coffee"),
-            sub: CheinCopy(zh: "静安区南苏州路 1247 号 · 已有 128 位玩家到访", en: "1247 Nan Suzhou Rd, Jing'an · 128 players visited"),
-            ask: CheinCopy(zh: "认领「河畔咖啡」？", en: "Claim \u{201C}Riverside Coffee\u{201D}?")
-        ),
-        L02MIClaimStore(
-            name: CheinCopy(zh: "梧桐书房", en: "Wutong Study"),
-            sub: CheinCopy(zh: "徐汇区武康路 99 号 · 已有 56 位玩家到访", en: "99 Wukang Rd, Xuhui · 56 players visited"),
-            ask: CheinCopy(zh: "认领「梧桐书房」？", en: "Claim \u{201C}Wutong Study\u{201D}?")
-        )
-    ]
 
     private var shown: [L02MIClaimStore] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -469,6 +460,17 @@ struct L02MIClaimSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 L02MISheetHead(title: CheinCopy(zh: "认领已有门店", en: "Claim an existing store").text(lang), onClose: onClose)
                 L02MISearchField(placeholder: CheinCopy(zh: "搜索门店名称", en: "Search store name").text(lang), text: $query)
+                if shown.isEmpty {
+                    Text((stores.isEmpty
+                          ? CheinCopy(zh: "暂时搜不到可认领的门店", en: "No stores to claim right now")
+                          : CheinCopy(zh: "没有找到这家门店", en: "No store matches")).text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l02Wrap()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side * 2)
+                        .padding(.vertical, CheinRadius.xs)
+                }
                 VStack(spacing: 0) {
                     ForEach(Array(shown.enumerated()), id: \.offset) { _, store in
                         L02MICell(title: store.name.text(lang), sub: store.sub.text(lang)) {
@@ -501,3 +503,29 @@ struct L02MIRule: View {
             .frame(maxWidth: .infinity)
     }
 }
+
+#if DEBUG
+/// Preview-only claimable stores (QA-136). Never shown by the live app.
+enum L02MIClaimPreview {
+    static let stores: [L02MIClaimStore] = [
+        L02MIClaimStore(
+            name: CheinCopy(zh: "河畔咖啡", en: "Riverside Coffee"),
+            sub: CheinCopy(zh: "静安区南苏州路 1247 号 · 已有 128 位玩家到访", en: "1247 Nan Suzhou Rd, Jing'an · 128 players visited"),
+            ask: CheinCopy(zh: "认领「河畔咖啡」？", en: "Claim \u{201C}Riverside Coffee\u{201D}?")
+        ),
+        L02MIClaimStore(
+            name: CheinCopy(zh: "梧桐书房", en: "Wutong Study"),
+            sub: CheinCopy(zh: "徐汇区武康路 99 号 · 已有 56 位玩家到访", en: "99 Wukang Rd, Xuhui · 56 players visited"),
+            ask: CheinCopy(zh: "认领「梧桐书房」？", en: "Claim \u{201C}Wutong Study\u{201D}?")
+        )
+    ]
+}
+
+#Preview("认领已有门店") {
+    L02MIClaimSheet(onPick: { _ in }, onClose: {}, stores: L02MIClaimPreview.stores)
+}
+
+#Preview("认领已有门店 · live") {
+    L02MIClaimSheet(onPick: { _ in }, onClose: {})
+}
+#endif
