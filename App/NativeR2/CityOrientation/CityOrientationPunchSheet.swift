@@ -216,7 +216,7 @@ import SwiftUI
     @ViewBuilder private func stationHeader(snapshot: PlaySnapshot, node: PlayNode) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result),
-                               title: node.name ?? "",
+                               title: node.playerName ?? "",
                                aspectRatio: 2.4,
                                cornerRadius: cardRadius)
                 .overlay {
@@ -281,7 +281,7 @@ import SwiftUI
                 .accessibilityIdentifier("nativeR2.city.punch.cover")
 
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: node.name ?? "#\(nodeID)")
+                Text(verbatim: node.playerName ?? "#\(nodeID)")
                     .cyText(.sheetTitle)
                     .foregroundStyle(surface.text)
                     .cyLookTitle()
@@ -721,7 +721,7 @@ import SwiftUI
     /// MP 导航 (index.wxml:1187, 1203): only for a station with coordinates, through the existing maps chooser.
     @ViewBuilder private var navigateButton: some View {
         if let node, node.latitude != nil, node.longitude != nil, let makeExternalMaps, let mediaScope, model.hasCurrentMediaSnapshot {
-            PlatformExternalMapHost(destination: .init(name: node.name ?? "#\(node.id)", address: node.address,
+            PlatformExternalMapHost(destination: .init(name: node.playerName ?? "#\(node.id)", address: node.address,
                                                        latitude: node.latitude, longitude: node.longitude),
                                     scope: mediaScope, makeModel: makeExternalMaps)
                 .frame(maxWidth: .infinity)

@@ -391,7 +391,9 @@ public enum PlayNodeTask: String, CaseIterable {
         }
         guard mode == 1 else { return .unsupported }
         switch node.validationMethod {
-        case 0, 5: return .arrive
+        // MP pages/play/index.js onAdvancedReady and client-capabilities.js: 8/9/10
+        // (estimate, price pair, hidden object) finish by arrival after the kit, same as 0/5.
+        case 0, 5, 8, 9, 10: return .arrive
         case 1, 3: return .answer
         case 2: return .photo
         case 4: return .scan

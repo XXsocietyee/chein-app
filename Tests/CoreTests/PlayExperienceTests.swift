@@ -60,6 +60,13 @@ import FoundationNetworking
         let node: PlayNode = try PlayExperienceSyntheticFixtures.wire(#"{"nodeId":1,"validationMethod":999,"needGps":true}"#).decoded()
         XCTAssertEqual(PlayNodeTask.resolve(mode: 1, node: node), .unsupported)
     }
+    /// MP client-capabilities.js: estimate / price pair / hidden object (vm 8/9/10) finish by arrival after the kit.
+    func testKitStationsThatFinishByArrivalResolveAsArrive() throws {
+        for method in [8, 9, 10] {
+            let node: PlayNode = try PlayExperienceSyntheticFixtures.wire(#"{"nodeId":1,"validationMethod":\#(method)}"#).decoded()
+            XCTAssertEqual(PlayNodeTask.resolve(mode: 1, node: node), .arrive, "validationMethod \(method)")
+        }
+    }
     func testUnknownCompletionRemainsLockedAfterUnchangedReadback() async throws {
         let current = try session()
         let transport = PlayRecoveryRecordingTransport()

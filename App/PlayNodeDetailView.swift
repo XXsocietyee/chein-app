@@ -105,9 +105,9 @@ struct PlayNodeDetailView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
             LiquidFormSection {
-                PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result), title: node.name ?? "")
+                PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result), title: node.playerName ?? "")
                     .accessibilityIdentifier("play.node.artwork")
-                if let name = node.name, !name.isEmpty { Text(verbatim: name).cyText(.display).foregroundStyle(CYColor.textPrimary) }
+                if let name = node.playerName, !name.isEmpty { Text(verbatim: name).cyText(.display).foregroundStyle(CYColor.textPrimary) }
                 else { Text("play.node.untitled").cyText(.display).foregroundStyle(CYColor.textPrimary) }
                 if node.addressHidden != true, let address = node.address, !address.isEmpty {
                     Label { Text(verbatim: address) } icon: { Image(systemName: "mappin.and.ellipse") }

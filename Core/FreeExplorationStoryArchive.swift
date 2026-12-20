@@ -23,7 +23,7 @@ public struct FreeExplorationStoryArchive: Codable, Equatable {
         }
         /// Plain text to show, in the server's field order, without duplicates.
         public var paragraphs: [String] {
-            FreeExplorationStoryArchive.unique([description, cardHookLong, fragmentText, storyText])
+            FreeExplorationStoryArchive.unique([description, cardHookLong, fragmentText, storyText].map { PlayNode.isSeedLabel($0) ? nil : $0 })
         }
     }
     public struct Chapter: Codable, Equatable, Identifiable {

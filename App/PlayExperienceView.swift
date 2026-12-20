@@ -528,7 +528,7 @@ struct PlayThemeMusicKey: Equatable {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             CYRouteNodeRow(
                                 index: row.position,
-                                title: node.name ?? "#\(node.id)",
+                                title: node.playerName ?? "#\(node.id)",
                                 distanceAndETA: [node.address, node.businessTime].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " · "),
                                 requirement: PlayTaskStatusCardMapper.arrivalRequirement(for: node),
                                 completion: PlayTaskStatusCardMapper.routeCompletion(row.state),
@@ -620,7 +620,7 @@ struct PlayThemeMusicKey: Equatable {
                             .foregroundStyle(palette.textSecondary)
                         }
                         CYTaskStatusCard(
-                            title: node.name ?? "#\(node.id)",
+                            title: node.playerName ?? "#\(node.id)",
                             state: PlayTaskStatusCardMapper.state(
                                 node: node,
                                 snapshot: snapshot,
@@ -1713,7 +1713,7 @@ struct PlayThemeMusicKey: Equatable {
         }
     }
     private var journeyNodeNames: [Int: String] {
-        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.name.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.playerName.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
     }
     private static func finishClockText(_ seconds: Int) -> String? {
         guard seconds > 0 else { return nil }
@@ -1747,7 +1747,7 @@ struct PlayThemeMusicKey: Equatable {
 
 @MainActor private struct PlayExperienceNodeView: View {
     private var journeyNodeNames: [Int: String] {
-        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.name.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.playerName.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
     }
     let nodeID: Int
     @Bindable var model: PlayExperienceCoordinator
@@ -2037,7 +2037,7 @@ struct PlayThemeMusicKey: Equatable {
                                 // is not an album stamp, so no passport count and no album exit are shown (`inAlbum`).
                                 let art = node.imgHidden == true ? nil : PlayStationImageResolver.first(node.imageURL)
                                 celebrations.enqueue(.stamp(CYStampPayload(
-                                    id: "play-\(model.snapshot?.result.topicID ?? 0)-\(nodeID)", place: node.name,
+                                    id: "play-\(model.snapshot?.result.topicID ?? 0)-\(nodeID)", place: node.playerName,
                                     passportCount: nil, artURL: art, inAlbum: false)))
                             } else {
                                 UIKitHapticsDriver.ensureInstalled()
@@ -2252,7 +2252,7 @@ struct PlayThemeMusicKey: Equatable {
             NavigationLink("playx.advanced") {
                 PlayInteractionBoundContent(context: model.interactionContext) { advancedContext in
                     PlayAdvancedView(model: advanced, device: device, mediaScope: mediaScope, makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-                                      stationQuestion: node.question, stationName: node.name, stationPassText: node.passText) { state in
+                                      stationQuestion: node.question, stationName: node.playerName, stationPassText: node.passText) { state in
                         try? model.acceptAdvanced(state, context: advancedContext)
                     }
                 }
@@ -2287,7 +2287,7 @@ struct PlayThemeMusicKey: Equatable {
                 )
             }
             if let result = model.snapshot?.result {
-                PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: result), title: node.name ?? "")
+                PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: result), title: node.playerName ?? "")
                     .accessibilityIdentifier("playx.station.artwork")
             }
             PlayNodeTitle(name: node.playerName)
@@ -2390,11 +2390,11 @@ struct PlayThemeMusicKey: Equatable {
             PlatformChapterAudioHost(selection: PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: model.hasCurrentMediaSnapshot), scope: mediaScope, makeModel: makeAudio)
             if model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false {
                 if let audio = node.questionAudio, !audio.isEmpty { PlatformAudioHost(rawURL: audio, scope: mediaScope, makeModel: makeAudio) }
-                PlatformExternalMapHost(destination: .init(name: node.name ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
+                PlatformExternalMapHost(destination: .init(name: node.playerName ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
             }
             if let snapshot = model.snapshot {
                 CYTaskStatusCard(
-                    title: node.name ?? "#\(node.id)",
+                    title: node.playerName ?? "#\(node.id)",
                     state: PlayTaskStatusCardMapper.state(
                         node: node,
                         snapshot: snapshot,

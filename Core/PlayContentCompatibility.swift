@@ -93,7 +93,7 @@ public enum PlayClientCapabilities {
     /// STORY_BLOCKS (MP pages/play/utils/client-capabilities.js:20).
     public static let storyBlocks = ["node", "text", "image", "audio", "dream", "mood", "reveal", "odd", "voice",
                                      "thought", "divider", "gallery", "branch", "cap", "line"]
-    /// `PlayNodeTask.resolve`: validationMethod 0–7.
+    /// `PlayNodeTask.resolve`: validationMethod 0–7, and 8/9/10 which finish by arrival after the kit.
     static let answers = ["answer.arrive", "answer.text", "answer.photo", "answer.choice", "answer.scan",
                           "answer.gps", "answer.preference", "answer.sensor"]
     /// `PlayCompletionEvidence.sensor` accepts exactly these sensor types.
