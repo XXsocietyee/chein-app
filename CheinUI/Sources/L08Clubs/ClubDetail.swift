@@ -519,21 +519,17 @@ struct ClubDetailPage: View {
     private var contentList: some View {
         ScrollViewReader { proxy in
         List {
-            Section { hero }.listSectionSeparator(.hidden)
-            if !terminal {
-                Section { entries }.listSectionSeparator(.hidden)
-            }
-            Section { tabs }.listSectionSeparator(.hidden)
+            Section { hero }
+            Section { tabs }
             if role.manage {
-                Section { managerBar }.listSectionSeparator(.hidden)
+                Section { managerBar }
             }
-            Section { pane }.listSectionSeparator(.hidden)
+            Section { pane }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .listRowSeparator(.hidden)
-        .listSectionSeparator(.hidden)
-        .background(CheinSealTone.ground)
+        .background(CheinColor.ground)
         .coordinateSpace(name: "club-detail")
         .safeAreaInset(edge: .bottom) {
             ZStack {
@@ -719,57 +715,13 @@ struct ClubDetailPage: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .listRowInsets(EdgeInsets())
-        .listRowBackground(CheinSealTone.ground)
-    }
-
-    /// 12-18 entries above the tabs: next meetup, club calendar, shared invite page.
-    private var entries: some View {
-        var rows: [CheinSealRowModel] = []
-        if let next = eventRows.first {
-            let sample = live == nil
-            rows.append(CheinSealRowModel(
-                id: "club.next",
-                lead: .disc("calendar"),
-                title: CheinCopy(zh: "下一场聚会 · \(sample ? "外滩夜行" : next.name.zh)",
-                                 en: "Next meetup · \(sample ? "Bund night walk" : next.name.en)").text(lang),
-                subtitle: AnyView(Text(sample
-                    ? CheinCopy(zh: "周六 19:30 · 老码头东门 · 签到、找队友", en: "Sat 19:30 · Old Dock east gate · check in, find teammates").text(lang)
-                    : next.address.text(lang))),
-                action: { go("activity-detail", params: ["id": next.id, "clubId": club.id]) }
-            ))
-        }
-        rows.append(CheinSealRowModel(
-            id: "club.calendar",
-            lead: .disc("calendar"),
-            title: CheinCopy(zh: "俱乐部日历", en: "Club calendar").text(lang),
-            subtitle: AnyView(Text(live == nil
-                ? CheinCopy(zh: "订阅到 iOS 日历", en: "Subscribe in iOS Calendar").text(lang)
-                : CheinCopy(zh: "接下来的活动", en: "Upcoming events").text(lang))),
-            action: {
-                tabTaps += 1
-                withAnimation(CheinMotion.push) { tab = 1 }
-            }
-        ))
-        rows.append(CheinSealRowModel(
-            id: "club.invite",
-            lead: .disc("square.and.arrow.up"),
-            title: CheinCopy(zh: "分享出去的邀请页", en: "Shared invite page").text(lang),
-            subtitle: AnyView(Text(CheinCopy(zh: "朋友点链接看到的一屏邀请", en: "What a friend sees when opening the link").text(lang))),
-            action: {
-                posterStyle = 0
-                sheet = .poster
-            }
-        ))
-        return CheinSealList(rows, inset: CheinSpace.side, rules: false)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(CheinSealTone.ground)
-            .listRowSeparator(.hidden)
+        .listRowBackground(CheinColor.ground)
     }
 
     /// `.clubs-a-tabs` (margin 18 16 0) holding the `.cyt-fill` bar: 帖文 · 活动 · 概览 (+ 管理 for owner/admin).
     private var tabs: some View {
         let labels: [CheinCopy] = [L08Strings.posts, L08Strings.events, L08Strings.overview] + (role.manage ? [L08Strings.manage] : [])
-        return CheinSealSegmented(labels.map { $0.text(lang) }, selected: tab) { index in
+        return L08DtFillTabs(labels: labels, selected: tab) { index in
             guard tab != index else { return }
             tabTaps += 1
             withAnimation(CheinMotion.push) {
@@ -778,9 +730,9 @@ struct ClubDetailPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 25)
+        .padding(.top, 18 - CheinRadius.xs / 2)
         .listRowInsets(EdgeInsets())
-        .listRowBackground(CheinSealTone.ground)
+        .listRowBackground(CheinColor.ground)
         .listRowSeparator(.hidden)
     }
 
@@ -800,7 +752,7 @@ struct ClubDetailPage: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "管理", en: "Manage").text(lang)))
         .listRowInsets(EdgeInsets())
-        .listRowBackground(CheinSealTone.ground)
+        .listRowBackground(CheinColor.ground)
     }
 
     private func managerLink(_ title: CheinCopy, symbol: String, badge: String?, page: String) -> some View {
@@ -859,7 +811,7 @@ struct ClubDetailPage: View {
                 onPrimary: { retryPosts() }
             )
             .listRowInsets(EdgeInsets())
-            .listRowBackground(CheinSealTone.ground)
+            .listRowBackground(CheinColor.ground)
         } else if state == "posts-empty" || state == "manage-empty" || club.id == L08Data.taste.id || (live != nil && posts.isEmpty) {
             if role.canPost { composerRow }
             L08StateBox(
@@ -868,7 +820,7 @@ struct ClubDetailPage: View {
                 detail: role.joined ? nil : CheinCopy(zh: "入会后可发布", en: "Can publish after joining")
             )
             .listRowInsets(EdgeInsets())
-            .listRowBackground(CheinSealTone.ground)
+            .listRowBackground(CheinColor.ground)
         } else {
             if let notice = posts.first(where: { $0.notice }), !noticeHidden {
                 noticeRow(notice)
@@ -909,7 +861,7 @@ struct ClubDetailPage: View {
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
         .listRowInsets(EdgeInsets())
-        .listRowBackground(CheinSealTone.ground)
+        .listRowBackground(CheinColor.ground)
         .listRowSeparator(.hidden)
     }
 
@@ -973,8 +925,7 @@ struct ClubDetailPage: View {
         .accessibilityLabel(Text(CheinCopy(zh: "发布帖文", en: "Publish a post").text(lang)))
         .accessibilityHint(Text(CheinCopy(zh: "发布俱乐部动态", en: "Post a club update").text(lang)))
         .listRowInsets(EdgeInsets())
-        .listRowBackground(CheinSealTone.ground)
-        .listRowSeparator(.hidden)
+        .listRowBackground(CheinColor.ground)
     }
 
     private func noticeRow(_ notice: L08Post) -> some View {
@@ -985,7 +936,7 @@ struct ClubDetailPage: View {
             HStack(alignment: .center, spacing: CheinRadius.xs) {
                 Image(systemName: "pin.fill")
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinSealTone.accent)
+                    .foregroundStyle(CheinColor.warning)
                 Text(notice.body(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -994,18 +945,16 @@ struct ClubDetailPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinSealTone.accent)
+                    .foregroundStyle(CheinColor.warning)
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-            .background(CheinSealTone.card, in: CheinRadius.continuous(CheinRadius.s))
+            .background(CheinColor.warning.opacity(0.12), in: CheinRadius.continuous(CheinRadius.s))
         }
         .buttonStyle(L08PressStyle())
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 21)
         .listRowInsets(EdgeInsets())
-        .listRowBackground(CheinSealTone.ground)
-        .listRowSeparator(.hidden)
+        .listRowBackground(CheinColor.ground)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private func postCard(_ post: L08Post, index: Int) -> some View {
@@ -1184,7 +1133,7 @@ struct ClubDetailPage: View {
             sheet = .holdPost(post.id)
         }
         .listRowInsets(EdgeInsets(top: CheinRadius.xs / 2, leading: 0, bottom: CheinRadius.xs / 2, trailing: 0))
-        .listRowBackground(CheinSealTone.ground)
+        .listRowBackground(CheinColor.ground)
         .listRowSeparator(.hidden)
     }
 
@@ -1294,7 +1243,7 @@ struct ClubDetailPage: View {
                 eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
             }
             .listRowInsets(EdgeInsets())
-            .listRowBackground(CheinSealTone.ground)
+            .listRowBackground(CheinColor.ground)
             .listRowSeparator(.hidden)
         }
         if eventsHidden || club.topics == 0 {
@@ -1305,7 +1254,7 @@ struct ClubDetailPage: View {
                 onPrimary: role.perms.publish ? { sheet = .publish } : nil
             )
             .listRowInsets(EdgeInsets())
-            .listRowBackground(CheinSealTone.ground)
+            .listRowBackground(CheinColor.ground)
         } else {
             ForEach(Array(eventRows.enumerated()), id: \.element.id) { index, event in
                 eventCard(event)
@@ -1315,7 +1264,7 @@ struct ClubDetailPage: View {
                         sheet = .holdEvent(event.id)
                     }
                     .listRowInsets(EdgeInsets(top: CheinRadius.xs / 2, leading: 0, bottom: CheinRadius.xs / 2, trailing: 0))
-                    .listRowBackground(CheinSealTone.ground)
+                    .listRowBackground(CheinColor.ground)
                     .listRowSeparator(.hidden)
             }
         }
@@ -1676,7 +1625,7 @@ struct ClubDetailPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .listRowInsets(EdgeInsets())
-        .listRowBackground(CheinSealTone.ground)
+        .listRowBackground(CheinColor.ground)
     }
 
     /// The prototype's 榜单排序 only relabels the header and replays the board's rise (`.clubs-a-insert`);
@@ -2129,7 +2078,7 @@ struct ClubDetailPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .listRowInsets(EdgeInsets())
-        .listRowBackground(CheinSealTone.ground)
+        .listRowBackground(CheinColor.ground)
     }
 
     /// `hideProjects`: the owner's publish stage with no theme yet shows only the 发布主题 card.

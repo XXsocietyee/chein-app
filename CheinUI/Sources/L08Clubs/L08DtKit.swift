@@ -192,6 +192,53 @@ struct L08DtBusyPill: View {
     }
 }
 
+/// `.cyt-fill` tab bar of the club page: equal-width 44 pt tabs, a 36 pt × 3 pt bar under the selected label that
+/// springs across (left .42s cubic-bezier(.3,1.35,.5,1)), and a hairline under the whole bar.
+struct L08DtFillTabs: View {
+    let labels: [CheinCopy]
+    let selected: Int
+    let select: (Int) -> Void
+    @Environment(\.cheinLang) private var lang
+    @Namespace private var bar
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
+                Button {
+                    select(index)
+                } label: {
+                    Text(label.text(lang))
+                        .font(.chein(.subhead, weight: selected == index ? .bold : .semibold))
+                        .foregroundStyle(selected == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .overlay(alignment: .bottom) {
+                            if selected == index {
+                                Capsule()
+                                    .fill(CheinColor.textPrimary)
+                                    .frame(width: 36, height: 3)
+                                    .matchedGeometryEffect(id: "l08dt-tab-bar", in: bar)
+                                    .offset(y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L08PressStyle())
+                .accessibilityAddTraits(selected == index ? .isSelected : [])
+            }
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(0.08))
+                .frame(height: 1)
+        }
+        .animation(CheinMotion.pop, value: selected)
+        .accessibilityElement(children: .contain)
+    }
+}
+
 /// `.clubs-a-now .k i`: a 7 pt green dot that breathes (clubs-a-pulse 1.6 s, opacity 1 → .3).
 struct L08DtPulseDot: View {
     @State private var dim = false
