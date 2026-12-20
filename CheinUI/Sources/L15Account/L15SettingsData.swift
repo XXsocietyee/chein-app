@@ -17,6 +17,14 @@ public enum L15SettingsAccess: Sendable, Equatable {
     case ready(isClubLeader: Bool)
 }
 
+/// QA-160 (OWNER-DECISIONS-1219 #3): the merchant row on 设置.
+public enum L15SettingsMerchantEntry: Sendable, Equatable {
+    /// 成为商家: the intro that links to the mini-program.
+    case become
+    /// A merchant account: 切换到商家端. `inApp` false means the merchant side lives in the mini-program (the intro).
+    case merchant(inApp: Bool)
+}
+
 public enum L15SettingsClubRoute: Sendable, Equatable {
     case apply
     case create
@@ -306,10 +314,14 @@ public enum L15SettingsAppealResult: Sendable, Equatable {
     // 帮助与反馈
     /// False when the app has no reader for this 帮助与反馈 route ("appeal" / "report-list"); the row is hidden.
     func settingsHelpAvailable(_ route: String) -> Bool
+
+    /// 成为商家 for players; 切换到商家端 for a merchant account (QA-160).
+    func settingsMerchantEntry() -> L15SettingsMerchantEntry
 }
 
 public extension L15SettingsData {
     func settingsHelpAvailable(_ route: String) -> Bool { true }
+    func settingsMerchantEntry() -> L15SettingsMerchantEntry { .become }
 }
 
 @MainActor enum L15SettingsSource {

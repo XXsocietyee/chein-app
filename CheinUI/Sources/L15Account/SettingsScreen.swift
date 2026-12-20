@@ -19,6 +19,8 @@ struct SettingsScreen: View {
     /// Live download-cache size; nil keeps the prototype figure.
     @State private var liveCacheBytes: Int64?
     @State private var clubBusy = false
+    /// QA-160: 成为商家 vs 切换到商家端, from the live account role (prototype: 成为商家).
+    @State private var merchantEntry: L15SettingsMerchantEntry = .become
     @State private var presentedAudit = false
     @State private var choosingLanguage = false
 
@@ -164,6 +166,11 @@ struct SettingsScreen: View {
     @ViewBuilder private var identity: some View {
         if phase == "club" {
             AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag.fill", tint: .orange, action: openClub)
+        } else if case .merchant(let inApp) = merchantEntry {
+            // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
+            // Without the in-app merchant side the intro says the back-office is in the mini-program.
+            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro")) })
+                .accessibilityIdentifier("settings.switchToMerchant")
         } else {
             ZStack(alignment: .trailing) {
                 AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", tint: .orange, action: openClubApply)
@@ -173,10 +180,9 @@ struct SettingsScreen: View {
                         .allowsHitTesting(false)
                 }
             }
-            // The player app hides merchant onboarding (`L02MerchantAccess.hidden`): live would land on the home feed.
-            if L15SettingsSource.data == nil {
-                AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to("merchant-intro")) })
-            }
+            // QA-160 (OWNER-DECISIONS-1219 #3): 成为商家 opens the intro that links to the mini-program (merchant-intro).
+            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to("merchant-intro")) })
+                .accessibilityIdentifier("settings.becomeMerchant")
         }
     }
 
@@ -315,6 +321,7 @@ struct SettingsScreen: View {
         case .failed: next = "offline"
         case .ready(let isClubLeader): next = isClubLeader ? "club" : "normal"
         }
+        merchantEntry = live.settingsMerchantEntry()
         withAnimation(CheinMotion.pop) { phase = next }
     }
 

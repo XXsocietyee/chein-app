@@ -38,6 +38,13 @@ import UIKit
         }
     }
 
+    /// QA-160 (OWNER-DECISIONS-1219 #3): a merchant account gets 切换到商家端. The in-app merchant side follows the
+    /// Lane G gate (`PlayerLaunch.merchantCenterEnabled`); without it the row opens the mini-program intro.
+    func settingsMerchantEntry() -> L15SettingsMerchantEntry {
+        guard session.account?.effectiveRole == "merchant" else { return .become }
+        return .merchant(inApp: PlayerLaunch.merchantCenterEnabled)
+    }
+
     private func text(_ key: String) -> String {
         appLocalized(String.LocalizationValue(key), locale: .current)
     }

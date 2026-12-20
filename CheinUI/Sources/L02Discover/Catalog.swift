@@ -129,9 +129,9 @@ public struct L02DiscoverScreen: View {
         if L02Live.data != nil, L02Live.nativePages.contains(frame.id) {
             // Live data registered: this page is fully native (no old session screen).
             localScreen(frame)
-        } else if let sessionPage, let path = CheinSessionPage.pathUnlessNative(for: frame.id == "merchant-intro" ? "home-feed" : frame.id) {
-            // Wave 2: part-b pages (square, my-likes, notifications, notify-settings, scan-entry) and the
-            // borrowed home-feed id of merchant-intro skip the old screen once live data is registered.
+        } else if let sessionPage, let path = CheinSessionPage.pathUnlessNative(for: frame.id) {
+            // Wave 2: part-b pages (square, my-likes, notifications, notify-settings, scan-entry) skip the old screen
+            // once live data is registered. QA-160: merchant-intro has no old screen; hosted, it is the mini-program intro.
             sessionPage(path)
                 .environment(\.cheinLocalBack, { [weak session] in session?.pop() })
         } else {

@@ -553,6 +553,14 @@ extension MPParityRoute {
             } else {
                 MPParityDestination(route: .nativeEntry(path))
             }
+        case "merchant-home":
+            // QA-160: 切换到商家端 from 设置. Lane G keeps the in-app merchant side out of Release (the row opens the
+            // mini-program intro there instead); a direct link without it shows the unavailable state.
+            if PlayerLaunch.merchantCenterEnabled, session.account?.effectiveRole == "merchant" {
+                SessionMerchantWorkbenchView(session: session)
+            } else {
+                RouteUnavailableState()
+            }
         case "subpackageJourney/pages/xmas/index":
             PlayerChristmasRoutes(session: session)
         case "pages/play/circle/index":

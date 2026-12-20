@@ -166,6 +166,8 @@ public enum CheinSessionPage {
         case "publish-activity": "pages/publish/activity/index"
         case "publish-topic": "pages/publish/topicadd/topicadd"
         case "publish-template": "pages/publish/template-intro/index"
+        // QA-160: 切换到商家端 (merchant account, in-app merchant side enabled) opens the session's merchant workbench.
+        case "merchant-home": "merchant-home"
         case "my-projects", "project-edit", "template-editor", "topic-pricing", "publish-map",
              "topic-pricing-partner", "topic-merchant-info", "topic-merchant-apply":
             "subpackageA/pages/myproject/index"

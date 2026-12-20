@@ -1,6 +1,9 @@
 import SwiftUI
 import CheinDesign
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Merchant side is always light (OWNER-DECISIONS #12, proto `a1-skin-1219f.js` A1.light = ['merchant-intro']):
 /// inside this file `CheinColor` resolves to the light merchant roles of the one palette.
@@ -46,7 +49,69 @@ struct L02MerchantIntro: View {
             L02MerchantPreview(state: previewState)
                 .cheinMerchantSide()
         } else {
-            L02HomeFeed(state: "normal")
+            // QA-160 (OWNER-DECISIONS-1219 #3): merchant onboarding and the back-office stay in the mini-program for v1;
+            // the live app shows an intro that links there instead of the home feed.
+            L02MerchantMiniProgramIntro()
+                .cheinMerchantSide()
+        }
+    }
+}
+
+/// 成为商家 / 切换到商家端 in the player app: says where merchant work happens (城瘾小程序), copies the mini-program
+/// name and opens WeChat. No application data is collected here.
+private struct L02MerchantMiniProgramIntro: View {
+    @EnvironmentObject private var session: L02Session
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.openURL) private var openURL
+    @State private var copied = false
+    @State private var weChatMissing = false
+
+    private static let miniProgramName = "城瘾"
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: CheinSpace.side) {
+                L02MIStateBox(
+                    symbol: "storefront",
+                    title: CheinCopy(zh: "商家入驻与经营在城瘾小程序完成", en: "Merchant sign-up and management happen in the Chein mini program").text(lang),
+                    detail: CheinCopy(zh: "在微信里搜索「城瘾」小程序，进入 我的 › 设置 › 成为商家 提交入驻申请。审核通过后，店铺经营也在小程序商家端完成。", en: "In WeChat, search for the 城瘾 mini program and go to Me › Settings › Become a merchant to apply. Once approved, you run your shop from the mini program's merchant side.").text(lang),
+                    actionTitle: CheinCopy(zh: "复制小程序名称并打开微信", en: "Copy the name and open WeChat").text(lang)
+                ) {
+                    openMiniProgram()
+                }
+                if copied {
+                    Text((weChatMissing
+                          ? CheinCopy(zh: "已复制「城瘾」。没有打开微信，请手动打开微信搜索。", en: "Copied 城瘾. WeChat didn't open; open WeChat and search for it.")
+                          : CheinCopy(zh: "已复制「城瘾」，在微信搜索框粘贴即可", en: "Copied 城瘾. Paste it into WeChat search.")).text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .l02Wrap()
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityIdentifier("merchant.intro.copied")
+                }
+            }
+            .padding(.top, CheinSpace.sectionTop)
+        }
+        .l02SNBar(CheinCopy(zh: "成为商家", en: "Become a merchant").text(lang), large: false, onBack: leave)
+        .l02Screen()
+    }
+
+    private func openMiniProgram() {
+        #if canImport(UIKit) && !os(watchOS)
+        UIPasteboard.general.string = Self.miniProgramName
+        #endif
+        copied = true
+        weChatMissing = false
+        guard let url = URL(string: "weixin://") else { weChatMissing = true; return }
+        openURL(url) { accepted in weChatMissing = !accepted }
+    }
+
+    private func leave() {
+        if session.stack.count > 1 {
+            session.pop()
+        } else {
+            CheinRoute.exitRoute()
         }
     }
 }
