@@ -7484,6 +7484,7 @@ final class AppSession: ObservableObject {
         } catch {
             retryableRestoration = Task.isCancelled || SessionRestorationRetryPolicy.permits(error)
             guard !Task.isCancelled, !(error is CancellationError), gate.isCurrent(operation) else { return }
+            if SessionRestorationRetryPolicy.isUnreadableKeychainAtLaunch(error) { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
                 storedRoles?.clear(); cachedSessionAccount?.clear()
