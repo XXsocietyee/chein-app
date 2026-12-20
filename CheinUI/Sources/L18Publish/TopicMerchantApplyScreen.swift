@@ -443,7 +443,7 @@ struct TopicMerchantApplyScreen: View {
     private var target: some View {
         HStack(spacing: CheinRadius.s) {
             if liveTarget == nil {
-                CheinPicture("topic-template/covers/topic-old-movie.jpg")
+                CheinPicture(TopicMerchantInfoScreen.chapterCover)
                     .frame(width: 40, height: 40)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs + 2))
                     .accessibilityHidden(true)
@@ -532,11 +532,13 @@ struct TopicMerchantApplyScreen: View {
     private var ruleRow: some View {
         rowShell(CheinCopy(zh: "承接说明", en: "Hosting notes"), required: true, optional: nil, error: shown("rule"), top: true) {
             TextField(
-                CheinCopy(zh: "空间、安全条件、拍摄许可、物料", en: "Space, safety, filming permits, materials").text(lang),
+                CheinCopy(zh: "承接说明", en: "Hosting notes").text(lang),
                 text: $rule,
+                prompt: Text(CheinCopy(zh: "空间、安全条件、拍摄许可、物料", en: "Space, safety, filming permits, materials").text(lang))
+                    .foregroundStyle(CheinColor.placeholder),
                 axis: .vertical
             )
-            .font(.chein(.subhead))
+            .font(.chein(.body))
             .foregroundStyle(shown("rule") == nil ? CheinColor.textPrimary : CheinColor.destructive)
             .lineLimit(4...12)
             .lineSpacing(CheinRadius.xs / 2)
@@ -638,8 +640,9 @@ struct TopicMerchantApplyScreen: View {
     // MARK: rows
 
     private func groupTitle(_ copy: CheinCopy, top: CGFloat) -> some View {
-        L18TpmLabel(copy: copy, style: .footnote, color: CheinColor.textTertiary)
-            .padding(.horizontal, CheinSpace.side * 2)
+        // 12-20 reference: group labels sit on the 16 pt margin in the secondary ink.
+        L18TpmLabel(copy: copy, style: .footnote, color: CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, top)
             .padding(.bottom, CheinRadius.xs - 2)
             .accessibilityAddTraits(.isHeader)

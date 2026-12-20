@@ -256,7 +256,7 @@ struct PublishTemplateScreen: View {
             L18Label(copy: CheinCopy(zh: "节点玩法", en: "Stop games"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 .padding(.bottom, CheinRadius.xs)
             introLine(CheinCopy(zh: "把走过的一段路\n做成玩法", en: "Turn a walk you love\ninto a game"))
-                .font(.cheinSerif(introSize, relativeTo: .title))
+                .font(L18Serif.font(introSize, relativeTo: .title))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineSpacing(4)
                 .accessibilityAddTraits(.isHeader)

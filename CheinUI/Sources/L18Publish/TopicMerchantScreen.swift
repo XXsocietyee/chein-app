@@ -340,12 +340,11 @@ struct TopicMerchantInfoScreen: View {
 
     /// r2 `R.hero`: the cover as a stamp, inset from the edges, with the chapter seal over its lower right corner.
     private var hero: some View {
-        L18LivePicture(path: liveInfo.map { $0.coverURL.isEmpty ? Self.topicCover : $0.coverURL } ?? Self.topicCover)
+        // 12-20 parity: the reference shows the chapter's picture (消失的钟楼) full width, without a paper border.
+        L18LivePicture(path: liveInfo.map { $0.coverURL.isEmpty ? Self.chapterCover : $0.coverURL } ?? Self.chapterCover)
             .aspectRatio(5 / 4, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .clipShape(CheinRadius.continuous(2))
-            .padding(CheinSealMetric.stampPaper)
-            .background(CheinColor.surface, in: CheinRadius.continuous(4))
             .overlay(alignment: .bottomTrailing) {
                 CheinSeal(sealGlyph, size: 52, rotation: -8)
                     .offset(x: CheinRadius.s, y: CheinRadius.s)
@@ -372,7 +371,7 @@ struct TopicMerchantInfoScreen: View {
                 color: CheinColor.textSecondary
             )
             Text(topicTitleCopy.text(lang))
-                .font(.cheinSerif(30, relativeTo: .title))
+                .font(L18Serif.font(30, relativeTo: .title))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
