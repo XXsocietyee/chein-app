@@ -65,7 +65,8 @@ final class L02Session: ObservableObject {
     @Published var undo: L02UndoBox?
     @Published var city = L02City.shanghai
     @Published var history: [String] = ["外滩", "夜行"]
-    @Published var notices: [L02Notice] = L02Notice.seed
+    // QA-211: the seeded notices (bell badge 3) are preview-only; Release starts empty until the live read lands.
+    @Published var notices: [L02Notice] = CheinData.samplesAllowed ? L02Notice.seed : []
     @Published var hiddenFavs: Set<String> = []
     @Published var pushOn = false
     @Published var quietLabel: CheinCopy?
