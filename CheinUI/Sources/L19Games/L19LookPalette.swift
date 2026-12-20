@@ -97,3 +97,8 @@ enum L19XmasInk {
 
     static func route(_ index: Int) -> Color { routes[abs(index) % routes.count] }
 }
+
+/// nav-turn.js turn-by-turn map colours.
+enum L19NavInk {
+    static let casing = L19LookColor.rgb(8, 49, 92)       // route casing #08315c
+}

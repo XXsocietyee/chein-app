@@ -252,6 +252,17 @@ struct L19TurnSheet: View {
     private var map: some View {
         ZStack {
             L19Photo(name: L19Media.map)
+            // nav-turn.js .tn-map::after: radial-gradient(ellipse at 50% 46%, transparent 42%, rgba(0,0,0,.38))
+            EllipticalGradient(
+                stops: [
+                    .init(color: .clear, location: 0.42),
+                    .init(color: Color.black.opacity(0.38), location: 1),
+                ],
+                center: UnitPoint(x: 0.5, y: 0.46),
+                startRadiusFraction: 0,
+                endRadiusFraction: 0.71
+            )
+            .allowsHitTesting(false)
             L19NavRoute(follow: follow, phase: phase)
         }
         .contentShape(Rectangle())
@@ -472,6 +483,13 @@ private struct L19NavRoute: View {
                 path.move(to: first)
                 for point in points.dropFirst() { path.addLine(to: point) }
             }
+            // nav-turn.js: a #08315c casing 1.65x the route width under the #0A84FF route
+            .stroke(L19NavGlyph.casing, style: StrokeStyle(lineWidth: (follow ? 14 : 10) * 1.65, lineCap: .round, lineJoin: .round))
+            Path { path in
+                guard let first = points.first else { return }
+                path.move(to: first)
+                for point in points.dropFirst() { path.addLine(to: point) }
+            }
             .stroke(L19NavGlyph.route, style: StrokeStyle(lineWidth: follow ? 14 : 10, lineCap: .round, lineJoin: .round))
             // nav-turn.js puck: route-blue disc, white rim and heading arrow, a translucent cone ahead.
             ZStack {
@@ -508,6 +526,8 @@ private struct L19NavRoute: View {
 enum L19NavGlyph {
     /// nav-turn.js route / puck / follow / resume: #0A84FF.
     static let route = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
+    /// nav-turn.js route casing: #08315c.
+    static let casing = L19NavInk.casing
 
     /// .tn-ban / .tn-card: rgba(12,18,28,.78) glass with a 0.5 pt light border.
     static func panel(_ radius: CGFloat) -> some View {
