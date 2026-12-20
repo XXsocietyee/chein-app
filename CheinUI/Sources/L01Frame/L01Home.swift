@@ -1,382 +1,652 @@
 import CheinAssets
 import CheinDesign
-import Combine
+import CheinRoute
 import SwiftUI
 
-/// 首页 — `proto/pages/core/roots.js` (home) with the embedded `home-feed` from
-/// `proto/pages/home-search/feed.js`, the city sheet from `home-search/zz-citysheet.js`, and the
-/// English rules in `core/zz-en.js` (`.hm i` eyebrows are hidden in English).
+/// 首页 — proto/integrated-1218 `core/zzz-a1-roots-1219f.js` (home H) with the embedded `home-feed` from
+/// `home-search/zzz-a1-1219f.js`: the 冬季·老城 印章册, 开始探索, 我的票夹, then 推荐主题 / 附近 / 季节限定 / 发起 / 发现.
+/// Reference: handoff/parity-ref-1220/home.png. Live builds show only what the server answers: no sample stamps,
+/// unread counts or ticket counts.
 struct HomePage: View {
     @Environment(\.l01Account) private var source
     let state: String
     @Environment(\.cheinLoginHost) private var loginHost
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
     private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
     @State private var citySheet = false
     @State private var taps = 0
     @State private var retries = 0
+    @State private var feedKind = 0
+    @State private var live: CheinLoad<L01LiveTemplates>? = nil
+    @State private var locateAlert = false
+    @State private var privacySheet = false
 
-    private var showsFeed: Bool { state != "loading" && state != "error" }
-    private var showsLiveRow: Bool { showsFeed && !loginHost.isPreview }
+    private var preview: Bool { loginHost.isPreview }
+    private var signedOut: Bool { source.profileState(state) == "signed-out" }
+    private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
 
     var body: some View {
-        GeometryReader { viewport in
-            ScrollViewReader { proxy in
-                L01Scroll {
-                    VStack(spacing: 0) {
-                        hero(in: viewport)
-                            .padding(.bottom, showsFeed ? -L01HomeMetric.feedOverlap : 0)
-                        feedWrap(proxy)
-                    }
+        L01Scroll {
+            VStack(alignment: .leading, spacing: 0) {
+                switch state {
+                case "loading": skeleton
+                case "error": failure
+                default: content
                 }
             }
+            .padding(.top, 10)
         }
-        .overlay(alignment: .top) { topEdge }
-        .onPreferenceChange(L01FeedKey.self) { session.noteFeed($0) }
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) { topBar }
+        .background(CheinSealTone.ground.ignoresSafeArea())
         .cheinSheet(isPresented: $citySheet, kind: .tall) {
             L01HomeCitySheet(isPresented: $citySheet)
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
         }
+        .alert(t("允许“城瘾”使用你的位置？", "Allow “Chein” to use your location?"), isPresented: $locateAlert) {
+            Button(t("使用 App 时允许", "Allow While Using App")) { located(true) }
+            Button(t("允许一次", "Allow Once")) { located(true) }
+            Button(t("不允许", "Don’t Allow"), role: .cancel) { located(false) }
+        } message: {
+            Text(t("用来确定首页城市和附近的主题。", "Used to set your home city and nearby themes."))
+        }
+        .sheet(isPresented: $privacySheet) { privacyCard }
+        .onAppear {
+            locateAlert = state == "locate"
+            privacySheet = state == "privacy"
+        }
+        .task { await load() }
         .cheinHaptic(.light, trigger: taps)
         .cheinHaptic(.success, trigger: retries)
     }
 
-    // MARK: hero (.home-hero / .home-c)
-
-    private func hero(in viewport: GeometryProxy) -> some View {
-        ZStack(alignment: .top) {
-            // The shell already reserves the dock in the bottom safe area.
-            Color.clear
-                .frame(height: max(0, viewport.size.height + viewport.safeAreaInsets.bottom - L01HomeMetric.tabReserve))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                Text(verbatim: "CHEIN")
-                    .font(.chein(.largeTitle, weight: .bold).width(.condensed))
-                    .tracking(1)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.top, CheinSpace.side)
-                    // `.wordmark` margin-bottom 22 collapses with `.hm` margin-top; the first row's 40 pt frame adds 6 above its text.
-                    .padding(.bottom, L01HomeMetric.heroSide - L01HomeMetric.rowInset)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityLabel(Text(verbatim: "Chein"))
-                heroBody
-            }
-            .padding(.horizontal, L01HomeMetric.heroSide)
-            .padding(.top, CheinSpace.cardGap / 2)
-            // Include the last .hm row's 12 pt bottom margin.
-            .padding(.bottom, L01HomeMetric.heroBottom + L01HomeMetric.rowInset * 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .background {
-            L01HomeHeroArt().padding(.top, -viewport.safeAreaInsets.top)
-        }
+    private func go(_ page: String, params: [String: String] = [:]) {
+        taps += 1
+        session.open(page, params: params, fromCard: !params.isEmpty)
     }
 
-    private var header: some View {
-        HStack(spacing: CheinSpace.cardGap) {
-            HStack(spacing: CheinRadius.xs + 2) {
-                L01HomeLogo()
-                    .fill(CheinColor.textPrimary, style: FillStyle(eoFill: true))
-                    .frame(width: 30, height: 30)
-                    .accessibilityHidden(true)
+    // MARK: toolbar (d.nav: city · 首页 · search · bell)
+
+    private var topBar: some View {
+        ZStack {
+            Text(t("首页", "Home"))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinSealTone.ink)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 12) {
                 Button {
                     taps += 1
                     citySheet = true
                 } label: {
-                    HStack(spacing: CheinRadius.xs / 2) {
-                        L01APin(style: .footnote)
-                        Text(L01HomeCity.short(cityKey, lang))
+                    HStack(spacing: 6) {
+                        Image(systemName: "mappin.and.ellipse")
                             .font(.chein(.footnote, weight: .semibold))
-                            .fixedSize(horizontal: false, vertical: true)
+                            .opacity(0.8)
+                        Text(L01HomeCity.short(cityKey, lang))
+                            .font(.chein(.body, weight: .semibold))
                         Image(systemName: "chevron.down")
                             .font(.chein(.caption, weight: .semibold))
+                            .opacity(0.8)
                     }
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinRadius.s)
-                    .frame(minHeight: L01HomeMetric.chipHeight)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .foregroundStyle(CheinSealTone.ink)
+                    .padding(.leading, 12)
+                    .padding(.trailing, 14)
                     .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(CheinSealTone.ink.opacity(0.12), lineWidth: 0.5))
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(CheinSealPressStyle())
                 .accessibilityIdentifier("home.city")
-                .accessibilityLabel(Text(CheinCopy(zh: "切换城市：\(cityKey)", en: "Switch city: \(L01HomeCity.short(cityKey, .en))").text(lang)))
-            }
-            Spacer(minLength: CheinSpace.side)
-            Button {
-                taps += 1
-                session.open(source.profileState(state) == "signed-out" ? "login" : "me")
-            } label: {
-                // `.avatar-btn img` = data.me.avatar (assets/avatar.jpg), 40 pt, 2 pt white-22 % ring.
-                L01CurrentAvatar(size: 40)
-                    .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(L01PressStyle(scale: 0.9))
-            .accessibilityIdentifier("home.profile")
-            .accessibilityLabel(Text(CheinCopy(zh: "我的", en: "Profile").text(lang)))
-        }
-    }
-
-    @ViewBuilder
-    private var heroBody: some View {
-        if state == "loading" {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                ForEach(0..<5, id: \.self) { i in
-                    L01HomeShimmer(delay: Double(i) * 0.08)
-                        .frame(height: 30)
-                        .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in
-                            (width - L01HomeMetric.heroSide * 2) * 0.6
-                        }
-                }
-            }
-            .padding(.top, CheinSpace.side + 4)
-            .accessibilityElement()
-            .accessibilityLabel(Text(CheinCopy(zh: "正在加载首页", en: "Loading home").text(lang)))
-        } else {
-            VStack(alignment: .leading, spacing: 0) {
-                if state == "privacy" {
-                    privacyCard
-                        .padding(.vertical, CheinSpace.side)
-                }
-                if state == "error" {
-                    L01HomeNotice(
-                        text: CheinCopy(zh: "首页内容加载失败", en: "Couldn't load home content"),
-                        symbol: "exclamationmark.triangle.fill",
-                        tone: CheinColor.destructive,
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
-                    ) {
-                        retries += 1
-                        session.setState("home", "normal")
-                    }
-                    .padding(.vertical, CheinSpace.side + 4)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                let menu = L01Fixtures.homeMenu.filter { loginHost.isPreview || $0.page != "merchant-intro" }
-                ForEach(Array(menu.enumerated()), id: \.offset) { index, item in
-                    menuItem(item.title, item.eyebrow, big: false, index: index, id: "home.menu.\(item.page)") { session.open(item.page) }
-                }
-                if state != "error" {
-                    // `<div style="height:6px">` between the last row's 12 pt margin and `.hm.big`'s 22 pt margin.
-                    Color.clear.frame(height: 6 + L01HomeMetric.rowInset).accessibilityHidden(true)
-                    menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: menu.count, id: "home.explore") {
-                        session.open("roam")
-                    }
-                    if source.profileState(state) == "signed-out" {
-                        menuItem(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"), "SIGN IN", big: true, index: menu.count + 1, id: "home.signIn") {
-                            session.open("login")
-                        }
-                    } else {
-                        menuItem(CheinCopy(zh: "我的票夹", en: "My tickets"), "MY TICKETS", big: true, index: menu.count + 1, id: "home.tickets") {
-                            session.open("ticket-wallet")
-                        }
-                    }
-                }
+                .accessibilityLabel(Text(t("切换城市：\(cityKey)", "Switch city: \(L01HomeCity.short(cityKey, .en))")))
+                Spacer(minLength: 0)
+                glassCircle("magnifyingglass", label: t("搜索", "Search"), id: "home.search") { go("search") }
+                glassCircle("bell", label: preview ? t("通知，3 条未读", "Notifications, 3 unread") : t("通知", "Notifications"),
+                            id: "home.notifications", badge: preview ? 3 : nil) { go("notifications") }
             }
         }
-    }
-
-    /// `.hm`: zh title + condensed English eyebrow on one baseline; `.hm.big` stacks them.
-    private func menuItem(_ title: CheinCopy, _ eyebrow: String, big: Bool, index: Int, id: String, action: @escaping () -> Void) -> some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            Group {
-                if big || typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 2) {
-                        menuTitle(title, big: true)
-                        menuEyebrow(eyebrow)
-                    }
-                } else {
-                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs + 2) {
-                        menuTitle(title, big: false)
-                        menuEyebrow(eyebrow)
-                    }
-                }
-            }
-            // `.hm`: 27.6 pt line + collapsed 12 pt margin = 40 pt pitch; the hit area still reaches 44 pt.
-            .frame(minHeight: big ? CheinHit.minimum : L01HomeMetric.rowPitch, alignment: .leading)
-            .contentShape(Rectangle().inset(by: big ? 0 : -(CheinHit.minimum - L01HomeMetric.rowPitch) / 2))
-        }
-        .buttonStyle(L01HomeFadeStyle())
-        .accessibilityIdentifier(id)
-        // `.hm.big { margin-top: 22px }` (collapses with the 12 pt bottom margin of the row above).
-        .padding(.top, big ? L01HomeMetric.heroSide : 0)
-        .modifier(L01HomeRise(index: index))
-        .accessibilityLabel(Text(title.text(lang)))
-    }
-
-    private func menuTitle(_ title: CheinCopy, big: Bool) -> some View {
-        L01Text(title)
-            .font(.chein(big ? .title1 : .title2, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .multilineTextAlignment(.leading)
-    }
-
-    @ViewBuilder
-    private func menuEyebrow(_ eyebrow: String) -> some View {
-        if lang == .zh {
-            Text(verbatim: eyebrow)
-                .font(.chein(.subhead, weight: .semibold).width(.condensed))
-                .tracking(0.6)
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.92))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
-        }
-    }
-
-    // MARK: feed (.home-feedwrap)
-
-    /// `home?state=privacy`: the consent card sits in the hero, above the menu.
-    private var privacyCard: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            L01Text(CheinCopy(zh: "隐私保护", en: "Privacy protection"))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            L01Text(CheinCopy(zh: "仅在你使用对应功能时收集必要信息", en: "Collects only the necessary information when you use the related feature"))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-            L01Text(CheinCopy(zh: "位置仅用于确定首页城市与漫游记录，不作他用", en: "Location is used only to set the home city and the roam record, and for nothing else"))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-            L01Text(CheinCopy(zh: "可随时在「设置 · 隐私与定位」中撤回授权", en: "You can withdraw permission anytime in Settings · Privacy & Location"))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-            L01Text(CheinCopy(zh: "继续即表示同意《用户服务协议》《隐私保护指引》", en: "Continuing means you agree to the Terms of Service and the Privacy Guide"))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
-            CheinButton(CheinCopy(zh: "同意并继续", en: "Agree and continue").text(lang)) {
-                session.setState("home", "normal")
-            }
-            CheinButton(CheinCopy(zh: "暂不同意", en: "Don't agree yet").text(lang), kind: .secondary) {
-                session.setState("home", "normal")
-            }
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-    }
-
-    /// `home?state=locate` renders the home-feed locate card under the hero.
-    private var locateCard: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            L01Text(CheinCopy(zh: "首页城市定位", en: "Home city location"))
-                .font(.chein(.subhead, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            L01Text(CheinCopy(
-                zh: "精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。",
-                en: "Your precise location is sent to Chein to determine your home city, then updates automatically; it isn’t used to sort nearby results."
-            ))
-            .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textSecondary)
-            HStack(spacing: CheinRadius.s) {
-                CheinButton(CheinCopy(zh: "暂不定位", en: "Not now (location)").text(lang), kind: .secondary) {
-                    session.setState("home", "normal")
-                    session.toast(CheinCopy(
-                        zh: "已使用默认城市：\(L01HomeCity.short(cityKey, .zh))",
-                        en: "Using default city: \(L01HomeCity.short(cityKey, .en))"
-                    ))
-                }
-                CheinButton(CheinCopy(zh: "同意定位", en: "Allow location").text(lang)) {
-                    session.setState("home", "normal")
-                    session.toast(CheinCopy(zh: "已定位到上海市", en: "Located in Shanghai"))
-                }
-            }
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
-    }
-
-    private func feedWrap(_ proxy: ScrollViewProxy) -> some View {
-        Group {
-            if state == "locate" && showsFeed {
-                locateCard
-            }
-            if showsLiveRow {
-                HStack(spacing: CheinRadius.s) {
-                    Button { session.open("home-feed") } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                L01Text(CheinCopy(zh: "推荐主题", en: "Featured themes"))
-                                    .font(.chein(.title2, weight: .heavy))
-                                menuEyebrow("EDITOR'S PICKS")
-                            }
-                            .accessibilityAddTraits(.isHeader)
-                            Image(systemName: "chevron.right").accessibilityHidden(true)
-                        }
-                        .frame(minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(L01HomeFadeStyle())
-                    .accessibilityIdentifier("home.feed")
-                    Spacer(minLength: 0)
-                    L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search"), identifier: "home.search") { session.open("search") }
-                    L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), identifier: "home.notifications") { session.open("notifications") }
-                }
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, L01HomeMetric.heroSide)
-                .padding(.bottom, CheinSpace.side)
-            } else if showsFeed {
-                L01HomeFeed { target in
-                    taps += 1
-                    if reduceMotion {
-                        proxy.scrollTo(target, anchor: .top)
-                    } else {
-                        withAnimation(CheinMotion.push) { proxy.scrollTo(target, anchor: .top) }
-                    }
-                }
-            } else {
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .containerRelativeFrame(.vertical) { height, _ in height * 0.4 }
-                    .accessibilityHidden(true)
-            }
-        }
-        // Live home has no feed yet: the 推荐主题 row sits on the hero art's last 106 pt instead of a black band.
-        .background(showsLiveRow ? Color.clear : CheinColor.settingsGround)
+        .padding(.vertical, 4)
         .background {
-            GeometryReader { geo in
-                Color.clear.preference(key: L01FeedKey.self, value: geo.frame(in: .named("l01scroll")).minY)
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(CheinSealTone.ground.opacity(0.55))
+                .ignoresSafeArea(edges: .top)
+                .opacity(session.contentScrolled ? 1 : 0)
+                .animation(CheinMotion.glass, value: session.contentScrolled)
+        }
+    }
+
+    private func glassCircle(_ symbol: String, label: String, id: String, badge: Int? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .medium))
+                .foregroundStyle(CheinSealTone.ink)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinSealTone.ink.opacity(0.12), lineWidth: 0.5))
+                .overlay(alignment: .topTrailing) {
+                    if let badge {
+                        Text(verbatim: "\(badge)")
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(CheinSealTone.accent, in: Capsule())
+                            .offset(x: 4, y: -4)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(CheinSealPressStyle())
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(id)
+    }
+
+    // MARK: hero (A1.passport · a1-homebar · 我的票夹)
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L01HomeSealBook(progress: preview && !signedOut ? .sample : nil, signedOut: signedOut) {
+                go(signedOut ? "login" : "stamp-set")
+            }
+            Group {
+                if signedOut {
+                    CheinSealPrimaryButton(t("登录", "Sign in")) { go("login") }
+                        .accessibilityIdentifier("home.signIn")
+                } else {
+                    CheinSealPrimaryButton(t("开始探索", "Start exploring"), symbol: "safari") {
+                        taps += 1
+                        session.select(tab: .roam)
+                    }
+                    .accessibilityIdentifier("home.explore")
+                }
+            }
+            .padding(.horizontal, CheinSealMetric.side)
+            .padding(.top, 16)
+            CheinSealList([heroRow])
+                .padding(.top, 20)
+            feed
+        }
+    }
+
+    private var heroRow: CheinSealRowModel {
+        if signedOut {
+            return CheinSealRowModel(id: "browse", lead: .icon("safari.fill", tint: CheinSealTone.tileStone), title: t("先逛逛", "Look around first"),
+                                     subtitle: AnyView(Text(t("不登录也能看主题和活动", "Browse themes and events without signing in"))),
+                                     dense: true, action: { taps += 1; session.select(tab: .roam) })
+        }
+        return CheinSealRowModel(id: "tickets", lead: .icon("ticket.fill", tint: CheinSealTone.seal), title: t("我的票夹", "My tickets"),
+                                 value: preview ? t("2 张待使用", "2 to use") : nil, dense: true, action: { go("ticket-wallet") })
+    }
+
+    // MARK: embedded home-feed
+
+    private var feed: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            recommended
+                .padding(.top, 36)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("l01scroll")).minY } action: { session.noteFeed($0) }
+            if preview {
+                nearby.padding(.top, CheinSealMetric.section)
+                seasonal.padding(.top, CheinSealMetric.section)
+            }
+            start.padding(.top, CheinSealMetric.section)
+            if preview {
+                discover.padding(.top, CheinSealMetric.section)
             }
         }
     }
 
-    /// `.home-top`: the scroll edge (progressive blur + tint) that appears once the hero scrolls.
-    /// Covers the status bar plus one row under it, so scrolled content never runs under the clock.
-    private var topEdge: some View {
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: CheinSpace.rowHeight)
-            .background {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .overlay(CheinColor.ground.opacity(0.45))
-                    .mask(
-                        LinearGradient(
-                            stops: [
-                                .init(color: CheinColor.ground, location: 0),
-                                .init(color: CheinColor.ground, location: 0.6),
-                                .init(color: CheinColor.ground.opacity(0), location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .ignoresSafeArea(edges: .top)
+    private struct Reco: Identifiable {
+        let id: String
+        let title: String
+        let tag: String
+        let meta: String
+        let beta: Bool
+        let local: String
+        let coverURL: String?
+    }
+
+    private var recoItems: [Reco] {
+        if case .loaded(let value)? = live {
+            return value.themes.prefix(4).map {
+                Reco(id: $0.id, title: $0.title, tag: lang == .en ? $0.tagEn : $0.tagZh, meta: lang == .en ? $0.metaEn : $0.metaZh,
+                     beta: false, local: "", coverURL: $0.coverURL)
             }
-            .opacity(session.contentScrolled ? 1 : 0)
-            .animation(CheinMotion.glass, value: session.contentScrolled)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        }
+        guard preview else { return [] }
+        return L01HomeData.reco.map {
+            Reco(id: $0.id, title: $0.title.text(lang), tag: $0.tag.text(lang), meta: $0.meta.text(lang), beta: $0.beta,
+                 local: L01Pictures.topic($0.id), coverURL: nil)
+        }
+    }
+
+    @ViewBuilder private var recommended: some View {
+        let items = recoItems
+        VStack(alignment: .leading, spacing: 12) {
+            CheinSealSectionHeader(t("推荐主题", "Featured themes"), more: t("全部", "All")) { go("topic-list") }
+                .accessibilityIdentifier("home.feed")
+            if items.isEmpty, case .loading? = live {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 14) {
+                        ForEach(0..<2, id: \.self) { i in
+                            L01HomeShimmer(delay: Double(i) * 0.08, radius: 14).frame(width: 228, height: 300)
+                        }
+                    }
+                    .padding(.horizontal, CheinSealMetric.side)
+                }
+                .scrollDisabled(true)
+            } else if !items.isEmpty {
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(items) { item in recoCard(item) }
+                    }
+                    .scrollTargetLayout()
+                    .padding(.top, 4)
+                    .padding(.bottom, 8)
+                }
+                .contentMargins(.horizontal, CheinSealMetric.side, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    private func recoCard(_ item: Reco) -> some View {
+        Button { go("topic-detail", params: ["id": item.id]) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                CheinStamp(width: 228, height: 270) {
+                    L01LivePicture(local: item.local, url: item.coverURL)
+                }
+                .padding(.bottom, 12)
+                CheinSealDot(item.beta ? t("Beta 试玩", "Beta trial") : item.tag, tone: item.beta ? CheinSealTone.warn : CheinSealTone.accent)
+                    .padding(.bottom, 4)
+                Text(verbatim: item.title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinSealTone.ink)
+                    .lineLimit(2)
+                Text(verbatim: item.meta)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinSealTone.ink2)
+                    .lineLimit(1)
+                    .padding(.top, 2)
+            }
+            .frame(width: 228, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinSealPressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.reco." + item.id)
+    }
+
+    private var nearby: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CheinSealSectionHeader(t("附近", "Nearby"), more: t("官方活动", "Official events")) { go("activity-list") }
+            CheinSealList(L01HomeData.nearby.map { event in
+                let picture = event.page == "activity-detail" ? L01Pictures.activity(event.id) : L01Pictures.topic(event.id)
+                let sub: AnyView = event.distance == nil
+                    ? AnyView(CheinSealDot(event.badge.text(lang), tone: CheinSealTone.warn))
+                    : AnyView(Text(event.badge.text(lang)))
+                return CheinSealRowModel(id: "near." + event.id, lead: .picture(AnyView(L01HomePhoto(picture))), title: event.title.text(lang),
+                                         subtitle: sub, value: event.distance?.replacingOccurrences(of: "km", with: " km")) {
+                    go(event.page, params: ["id": event.id])
+                }
+            })
+        }
+    }
+
+    private static let xmasPictures = ["sh": "fe-night.jpg", "bj": "city-camera.jpg", "gz": "home-search/fog.jpg"]
+
+    private var seasonal: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinSealSectionHeader(t("季节限定", "Seasonal"))
+                .padding(.bottom, 12)
+            Button { go("xmas-intro") } label: {
+                ZStack(alignment: .bottomLeading) {
+                    CheinSealTone.ground
+                    L01HomePhoto("home-search/fog.jpg").opacity(0.82)
+                    LinearGradient(stops: [.init(color: CheinSealTone.ground.opacity(0), location: 0.35),
+                                           .init(color: CheinSealTone.ground.opacity(0.9), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(t("12月20日 – 12月26日", "Dec 20 – Dec 26"))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinSealTone.ink.opacity(0.85))
+                        Text(t("圣诞颂歌", "A Christmas Carol"))
+                            .font(.cheinSeal(size: 32))
+                            .foregroundStyle(CheinSealTone.ink)
+                            .padding(.top, 6)
+                            .padding(.bottom, 4)
+                        Text(t("\(L01HomeData.xmas.count) 座城 · \(L01HomeData.treeTotal) 棵树",
+                               "\(L01HomeData.xmas.count) cities · \(L01HomeData.treeTotal) trees"))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinSealTone.ink.opacity(0.85))
+                    }
+                    .padding(.horizontal, CheinSealMetric.side)
+                    .padding(.bottom, 18)
+                }
+                .overlay(alignment: .topTrailing) { CheinSeal("颂", size: 46, rotation: -7).padding(18) }
+                .frame(maxWidth: .infinity)
+                .frame(height: 300)
+                .clipShape(RoundedRectangle(cornerRadius: CheinSealMetric.hero, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: CheinSealMetric.hero, style: .continuous))
+            }
+            .buttonStyle(CheinSealPressStyle())
+            .padding(.horizontal, CheinSealMetric.side)
+            .accessibilityLabel(Text(t("圣诞颂歌", "A Christmas Carol")))
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(L01HomeData.xmas) { city in
+                        Button { go("xmas-hunt", params: ["city": city.id]) } label: {
+                            HStack(spacing: 10) {
+                                L01HomePhoto(Self.xmasPictures[city.id] ?? "fe-night.jpg")
+                                    .frame(width: 40, height: 40)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(verbatim: city.name.text(lang).components(separatedBy: " · ").first ?? "")
+                                        .font(.chein(.subhead, weight: .semibold))
+                                        .foregroundStyle(CheinSealTone.ink)
+                                    Text(t("\(city.trees) 棵树", "\(city.trees) trees"))
+                                        .font(.chein(.footnote))
+                                        .foregroundStyle(CheinSealTone.ink2)
+                                }
+                            }
+                            .padding(.leading, 8)
+                            .padding(.trailing, 16)
+                            .frame(minHeight: CheinSealMetric.denseRow)
+                            .background(CheinSealTone.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(CheinSealPressStyle())
+                    }
+                }
+                .padding(.top, 14)
+                .padding(.bottom, 2)
+            }
+            .contentMargins(.horizontal, CheinSealMetric.side, for: .scrollContent)
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private var start: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CheinSealSectionHeader(t("发起", "Start something"))
+            CheinSealList([
+                CheinSealRowModel(id: "make.publish", lead: .icon("doc.badge.plus", tint: CheinSealTone.seal), title: t("发布城市主题", "Publish a city theme"),
+                                  subtitle: AnyView(Text(t("地点 + 玩法 + 故事", "Places + games + story")))) { go("template") },
+                CheinSealRowModel(id: "make.club", lead: .icon("person.2.fill", tint: CheinSealTone.tileJade), title: t("创建俱乐部", "Create a club"),
+                                  subtitle: AnyView(Text(t("带同好走城市", "Walk the city with your people")))) { go("club-apply") }
+            ] + (preview ? [
+                CheinSealRowModel(id: "make.merchant", lead: .icon("storefront.fill", tint: CheinSealTone.tileGold), title: t("成为商家", "Become a merchant"),
+                                  subtitle: AnyView(Text(t("让你的店成为一站", "Make your shop a stop")))) { go("merchant-intro") }
+            ] : []))
+        }
+    }
+
+    private var discover: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinSealSectionHeader(t("发现", "Discover"))
+                .padding(.bottom, 12)
+            Picker(t("发现", "Discover"), selection: $feedKind) {
+                Text(t("主题", "Themes")).tag(0)
+                Text(t("活动", "Events")).tag(1)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, CheinSealMetric.side)
+            .padding(.bottom, 20)
+            let items = feedKind == 0 ? L01HomeData.feedTopics + L01HomeData.moreTopics : L01HomeData.feedActivities
+            LazyVStack(alignment: .leading, spacing: 28) {
+                ForEach(items) { item in feedCard(item, activity: feedKind == 1) }
+            }
+            Text(t("没有更多了", "No more"))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinSealTone.ink3)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 28)
+                .padding(.bottom, 28)
+        }
+    }
+
+    private func feedCard(_ item: L01HomeData.FeedItem, activity: Bool) -> some View {
+        Button { go(activity ? "activity-detail" : "topic-detail", params: ["id": item.id]) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                L01HomePhoto(activity ? L01Pictures.activity(item.id) : L01Pictures.topic(item.id))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 210)
+                    .background(CheinSealTone.raised)
+                    .clipShape(RoundedRectangle(cornerRadius: CheinSealMetric.group, style: .continuous))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(item.eyebrow.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinSealTone.accent)
+                    Text(item.name.text(lang))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinSealTone.ink)
+                        .padding(.top, 2)
+                    HStack(spacing: 6) {
+                        Text(item.price > 0 ? t("¥\(item.price) 起", "From ¥\(item.price)") : t("免费", "Free"))
+                            .fontWeight(.semibold)
+                            .foregroundStyle(CheinSealTone.ink)
+                        Text(verbatim: "·")
+                        Text(item.time.text(lang))
+                        Text(verbatim: "·")
+                        Text(item.place.text(lang)).lineLimit(1)
+                    }
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinSealTone.ink2)
+                    .padding(.top, 6)
+                }
+                .padding(.top, 14)
+                .padding(.horizontal, 2)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinSealPressStyle())
+        .padding(.horizontal, CheinSealMetric.side)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: states
+
+    private var skeleton: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            L01HomeShimmer(radius: CheinSealMetric.hero).frame(height: 300)
+            L01HomeShimmer(radius: CheinSealMetric.cta / 2).frame(height: CheinSealMetric.cta)
+            HStack(spacing: 14) {
+                ForEach(0..<2, id: \.self) { i in
+                    L01HomeShimmer(delay: Double(i) * 0.08, radius: 14).frame(width: 228, height: 300)
+                }
+            }
+            .padding(.top, 16)
+        }
+        .padding(.horizontal, CheinSealMetric.side)
+        .accessibilityElement()
+        .accessibilityLabel(Text(t("正在加载首页", "Loading home")))
+    }
+
+    private var failure: some View {
+        ContentUnavailableView {
+            Label(t("首页没有加载出来", "Home didn’t load"), systemImage: "wifi.slash")
+        } description: {
+            Text(t("检查网络后重试", "Check your connection and try again"))
+        } actions: {
+            Button(t("重试", "Retry")) {
+                retries += 1
+                session.setState("home", "normal")
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .foregroundStyle(CheinSealTone.ink)
+        .padding(.top, 48)
+    }
+
+    private func located(_ allowed: Bool) {
+        session.setState("home", "normal")
+        session.toast(allowed ? CheinCopy(zh: "已定位到上海市", en: "Located in Shanghai")
+                              : CheinCopy(zh: "已使用默认城市：\(L01HomeCity.short(cityKey, .zh))", en: "Using default city: \(L01HomeCity.short(cityKey, .en))"))
+    }
+
+    /// `home?state=privacy`: the consent sheet (three rows, legal line, 同意并继续 / 不同意).
+    private var privacyCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(t("隐私保护", "Privacy protection"))
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinSealTone.ink)
+                .accessibilityAddTraits(.isHeader)
+            CheinSealList([
+                CheinSealRowModel(id: "privacy.location", lead: .icon("mappin", tint: CheinSealTone.tileJade), title: t("位置只用于城市和漫游", "Location is only for your city and roams"), dense: true) {},
+                CheinSealRowModel(id: "privacy.minimal", lead: .icon("lock.fill", tint: CheinSealTone.tileStone), title: t("只在用到时收集", "Collected only when used"), dense: true) {},
+                CheinSealRowModel(id: "privacy.settings", lead: .icon("gearshape.fill", tint: CheinSealTone.tileStone), title: t("随时在设置里撤回", "Withdraw any time in Settings"), dense: true) {
+                    privacySheet = false
+                    go("privacy")
+                }
+            ])
+            .padding(.horizontal, -CheinSealMetric.side)
+            Text(t("继续即表示同意《用户服务协议》和《隐私保护指引》", "Continuing means you agree to the Terms of Service and the Privacy Guide"))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinSealTone.ink2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+            CheinSealPrimaryButton(t("同意并继续", "Agree and continue")) {
+                privacySheet = false
+                session.setState("home", "normal")
+            }
+            Button(t("不同意", "Don’t agree")) {
+                privacySheet = false
+                session.setState("home", "normal")
+            }
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinSealTone.ink)
+            .frame(maxWidth: .infinity, minHeight: 50)
+        }
+        .padding(.horizontal, CheinSealMetric.side)
+        .padding(.top, 24)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CheinSealTone.card)
+    }
+
+    private func load() async {
+        guard !preview, let provider = L01Live.provider else { return }
+        if live == nil { live = .loading }
+        let result = await provider.l01Templates()
+        guard !Task.isCancelled else { return }
+        live = result
+    }
+}
+
+/// `A1.passport`: the 冬季·老城 stamp book — kicker row, the big count, twelve seals, then 下一枚.
+struct L01HomeSealBook: View {
+    struct Progress {
+        let lit: Set<Int>
+        let next: String
+        let distance: String
+
+        static let sample = Progress(lit: [0, 1, 3, 4, 5], next: "老西门", distance: "1.2 km")
+    }
+
+    /// The set (design-direction A / bets-passport stamp-set): glyph, place.
+    static let set: [(String, String)] = [("园", "豫园"), ("庙", "城隍庙"), ("门", "老西门"), ("文", "文庙"), ("渡", "董家渡"), ("铺", "十六铺"),
+                                          ("浜", "方浜中路"), ("南", "小南门"), ("阁", "大境阁"), ("香", "露香园"), ("乔", "乔家路"), ("书", "书隐楼")]
+    static let tilt: [Double] = [-6, 4, -3, 7, -4, 3, -7, 5, -2, 6, -5, 2]
+
+    /// Nil when the progress is unknown (live builds until the stamp-set read exists).
+    let progress: Progress?
+    let signedOut: Bool
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 6)
+
+    private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(t("冬季 · 老城", "Winter · Old Town"))
+                    Spacer(minLength: 8)
+                    Text(t("印章册", "Stamp book"))
+                }
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinSealTone.ink2)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let progress {
+                        Text(verbatim: "\(progress.lit.count)")
+                            .font(.cheinSealNumber(size: 64))
+                            .tracking(-1)
+                            .foregroundStyle(CheinSealTone.ink)
+                        Text(t("/ 12 枚", "/ 12 seals"))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinSealTone.ink2)
+                    } else {
+                        Text(signedOut ? t("0", "0") : t("12", "12"))
+                            .font(.cheinSealNumber(size: 64))
+                            .tracking(-1)
+                            .foregroundStyle(CheinSealTone.ink)
+                        Text(signedOut ? t("/ 12 枚", "/ 12 seals") : t("枚待收集", "seals to collect"))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinSealTone.ink2)
+                    }
+                }
+                .padding(.top, 6)
+                .padding(.bottom, 16)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(Array(Self.set.enumerated()), id: \.offset) { index, seal in
+                        let lit = progress?.lit.contains(index) == true
+                        CheinSeal(seal.0, size: 38, rotation: lit ? Self.tilt[index] : 0, off: !lit)
+                    }
+                }
+                HStack(spacing: 8) {
+                    if signedOut {
+                        Text(t("登录后开始收集", "Sign in to start collecting"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else if let progress {
+                        Text(t("下一枚 · \(progress.next)", "Next · \(progress.next)"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(verbatim: progress.distance)
+                            .foregroundStyle(CheinSealTone.ink2)
+                    } else {
+                        Text(t("去漫游，盖下一枚印", "Roam to collect the next seal"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinSealTone.ink3)
+                }
+                .font(.chein(.subhead, weight: .medium))
+                .foregroundStyle(CheinSealTone.ink)
+                .padding(.top, 14)
+                .overlay(alignment: .top) { CheinSealTone.line.frame(height: 0.5) }
+                .padding(.top, 18)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 16)
+            .background {
+                RoundedRectangle(cornerRadius: CheinSealMetric.hero, style: .continuous)
+                    .fill(CheinSealTone.card)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CheinSealMetric.hero, style: .continuous)
+                            .fill(EllipticalGradient(colors: [CheinSealTone.passWash, CheinSealTone.passWash.opacity(0)],
+                                                     center: .topTrailing, startRadiusFraction: 0, endRadiusFraction: 0.75))
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CheinSealMetric.hero, style: .continuous)
+                            .strokeBorder(CheinSealTone.line, lineWidth: 0.5)
+                    }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: CheinSealMetric.hero, style: .continuous))
+        }
+        .buttonStyle(CheinSealPressStyle())
+        .padding(.horizontal, CheinSealMetric.side)
+        .accessibilityLabel(Text(progress.map { t("冬季·老城 印章册 \($0.lit.count)/12", "Winter · Old Town stamp book \($0.lit.count)/12") }
+                                 ?? t("冬季·老城 印章册", "Winter · Old Town stamp book")))
+        .accessibilityIdentifier("home.sealBook")
     }
 }
 
@@ -645,24 +915,6 @@ struct L01HomePhoto: View {
 
     var body: some View {
         CheinPicture(path)
-    }
-}
-
-/// `.home-bg` (home-bg.jpg, saturate 1.1) under its 55% → 25% → 65% black wash.
-private struct L01HomeHeroArt: View {
-    var body: some View {
-        ZStack {
-            CheinPicture("home-bg.jpg")
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.settingsGround.opacity(0.55), location: 0),
-                    .init(color: CheinColor.settingsGround.opacity(0.25), location: 0.45),
-                    .init(color: CheinColor.settingsGround.opacity(0.65), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
     }
 }
 
