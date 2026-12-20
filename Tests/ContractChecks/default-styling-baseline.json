@@ -1421,12 +1421,7 @@
       "default_list_form": 1
     },
     "CheinUI/Sources/L06Messages/IMListView.swift": {
-      "segmented_picker": 1,
       "untinted_toggle": 1
-    },
-    "CheinUI/Sources/L06Messages/PostComposeSheet.swift": {
-      "bordered_button": 2,
-      "default_list_form": 1
     },
     "CheinUI/Sources/L08Clubs/Chrome.swift": {
       "bordered_button": 1
@@ -1454,12 +1449,12 @@
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 749,
+  "total": 745,
   "totals": {
-    "bordered_button": 8,
-    "default_list_form": 454,
+    "bordered_button": 6,
+    "default_list_form": 453,
     "rounded_border_field": 15,
-    "segmented_picker": 14,
+    "segmented_picker": 13,
     "system_blue": 13,
     "unstyled_link": 20,
     "untinted_toggle": 225
