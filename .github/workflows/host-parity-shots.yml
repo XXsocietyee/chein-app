@@ -84,7 +84,8 @@ jobs:
           grep -q "BUILD SUCCEEDED" host.log
       - name: Errors (one per line)
         if: failure()
-        run: grep -oE "(CheinUI|CheinHost)/[^ ]*: error: .*" host.log | sort -u | head -200 || true
+        run: |
+          grep -oE "(CheinUI|CheinHost)/[^ ]*: error: .*" host.log | sort -u | head -200 || true
       - name: Shoot pages
         run: |
           udid=${{ steps.sim.outputs.udid }}
