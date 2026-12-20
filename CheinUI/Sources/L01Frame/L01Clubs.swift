@@ -20,7 +20,6 @@ struct ClubsPage: View {
     /// The prototype state, or the one the live read answers.
     private var shown: String {
         guard let live else { return state }
-        if !liveSignedIn { return "signed-out" }
         switch live {
         case .loading: return "loading"
         case .empty: return "empty"
@@ -63,10 +62,6 @@ struct ClubsPage: View {
             return
         }
         liveSignedIn = provider.l01IsSignedIn
-        guard liveSignedIn else {
-            live = .empty
-            return
-        }
         if live == nil { live = .loading }
         let result = await provider.l01Clubs()
         guard !Task.isCancelled else { return }
@@ -230,7 +225,13 @@ struct ClubsPage: View {
     @ViewBuilder
     private var pane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if shown == "loading" {
+            // QA-206: a guest browses 推荐 (the public directory); 我加入的 / 附近 ask to sign in.
+            if live != nil && !liveSignedIn && tab != 0 {
+                L01ClubsSignedOut(
+                    title: CheinCopy(zh: "登录后查看俱乐部", en: "Log in to view clubs"),
+                    detail: CheinCopy(zh: "登录后可查看我的俱乐部", en: "Log in to view my clubs")
+                )
+            } else if shown == "loading" {
                 L01ClubsSkeleton(kind: .cards)
                     .padding(.top, CheinSpace.side)
             } else if shown == "error" {
