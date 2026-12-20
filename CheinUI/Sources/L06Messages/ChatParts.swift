@@ -7,7 +7,7 @@ import CheinAssets
 
 // proto.css dark chat surfaces and discord.js role colours.
 enum L06ChatInk {
-    static let raised = Color(red: 42 / 255, green: 42 / 255, blue: 44 / 255)
+    static let raised = CheinColor.raised
     static let secondary = Color(white: 199 / 255)
     static let muted = Color(white: 168 / 255)
     static let admin = Color(red: 100 / 255, green: 168 / 255, blue: 1)

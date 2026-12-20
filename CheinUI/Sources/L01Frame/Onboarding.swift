@@ -1656,7 +1656,7 @@ fileprivate struct L01OnbStampCamera: View {
                     .onChange(of: card) { _, next in lastCard = next }
             }
         }
-        .background(Color(red: 8 / 255, green: 9 / 255, blue: 11 / 255).ignoresSafeArea())
+        .background(CheinColor.ground.ignoresSafeArea())
         .fullScreenCover(isPresented: $camera) {
             OnbStampCameraPicker { image in
                 camera = false

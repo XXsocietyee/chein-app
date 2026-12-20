@@ -69,20 +69,133 @@ extension EnvironmentValues {
     }
 }
 
+/// One palette app-wide (owner 12-19, FORMS-REVOLUT-1219 §1 + OWNER-DECISIONS #12; proto `zzzzz-forms-1219g/00-kit.js`
+/// DARK / LIGHT and `a1-skin-1219f.js`): the player side is always the A 朱印 warm paper-dark set, the merchant side is
+/// always the light paper set with the same roles. No page or section defines its own ground or surface shades — read
+/// these roles (or `@Environment(\.cheinPalette)` where a view can sit on either side).
+public struct CheinPalette: Sendable, Equatable {
+    public enum Side: String, Sendable { case player, merchant }
+
+    public let side: Side
+    /// `--bg` page ground.
+    public let ground: Color
+    /// `--elev` / `--fk-fill` cards, grouped rows and form fields at rest.
+    public let surface: Color
+    /// `--surface2` tall sheets (picker search sheet) and inset grounds.
+    public let sheet: Color
+    /// `--raised` / `--fk-fill-f` focused field, secondary capsule, raised card.
+    public let raised: Color
+    /// `--strong` pressed state on a raised element.
+    public let strong: Color
+    /// `--fk-fill-e` field in the error state.
+    public let fieldError: Color
+    /// `--ink` / `--ink2` / `--ink3` / `--ph`.
+    public let textPrimary: Color
+    public let textSecondary: Color
+    public let textTertiary: Color
+    public let placeholder: Color
+    /// `--line` hairlines between rows.
+    public let separator: Color
+    /// `--accent` / `--link` caret, selected check, links.
+    public let accent: Color
+    /// `--fk-err` error text and icon.
+    public let destructive: Color
+    public let success: Color
+    /// `--fk-pri` / `--fk-on-pri` the one primary capsule.
+    public let primaryFill: Color
+    public let primaryText: Color
+    /// `--fk-sec` the muted secondary capsule.
+    public let secondaryButton: Color
+    /// `--fk-dis` / `--fk-on-dis` disabled primary.
+    public let disabledFill: Color
+    public let disabledText: Color
+    /// `--fk-sys` / `--fk-sys2` system tracks: search pill, segmented track, sheet Close circle, switch off.
+    public let systemFill: Color
+    public let systemFillStrong: Color
+    /// `--fk-glass` the centred confirm card.
+    public let glass: Color
+    /// `--r2-seal` vermilion seal (full-screen flow glow).
+    public let seal: Color
+
+    private static func rgb(_ hex: UInt32, _ alpha: Double = 1) -> Color {
+        Color(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: alpha
+        )
+    }
+
+    /// Player side (always dark).
+    public static let player = CheinPalette(
+        side: .player,
+        ground: rgb(0x15110D), surface: rgb(0x231D17), sheet: rgb(0x1B1611), raised: rgb(0x2E261F),
+        strong: rgb(0x3A3128), fieldError: rgb(0x3A1714),
+        textPrimary: rgb(0xF2EBDF), textSecondary: rgb(0xB3A797), textTertiary: rgb(0x9C9081),
+        placeholder: rgb(0x8C8070), separator: rgb(0xF2EBDF, 0.10),
+        accent: rgb(0xFF6F61), destructive: rgb(0xFF6961), success: rgb(0x5FC2A4),
+        primaryFill: rgb(0xF2EBDF), primaryText: rgb(0x15110D), secondaryButton: rgb(0x2E261F),
+        disabledFill: rgb(0x2E261F), disabledText: rgb(0x7A6F62),
+        systemFill: rgb(0x766858, 0.24), systemFillStrong: rgb(0x766858, 0.32),
+        glass: rgb(0x2E261F, 0.72), seal: rgb(0xB8281F)
+    )
+
+    /// Merchant side (always light), same roles.
+    public static let merchant = CheinPalette(
+        side: .merchant,
+        ground: rgb(0xF5F0E6), surface: rgb(0xFFFDF8), sheet: rgb(0xF5F0E6), raised: rgb(0xEDE6D8),
+        strong: rgb(0xE2D9C8), fieldError: rgb(0xF8E1DD),
+        textPrimary: rgb(0x1F1A15), textSecondary: rgb(0x6A5F53), textTertiary: rgb(0x7D7265),
+        placeholder: rgb(0x8A7F72), separator: rgb(0x1F1A15, 0.12),
+        accent: rgb(0xB3202C), destructive: rgb(0xB3202C), success: rgb(0x1F6E5A),
+        primaryFill: rgb(0x1F1A15), primaryText: rgb(0xFFF7EE), secondaryButton: rgb(0xEDE6D8),
+        disabledFill: rgb(0xE2D9C8), disabledText: rgb(0x8A7F72),
+        systemFill: rgb(0x766858, 0.14), systemFillStrong: rgb(0x766858, 0.24),
+        glass: rgb(0xFFFDF8, 0.82), seal: rgb(0xB3202C)
+    )
+
+    /// Focused-field fill: one step lighter than the resting field on either side.
+    public var fieldFocus: Color { side == .player ? raised : Self.rgb(0xFFFFFF) }
+    public var colorScheme: ColorScheme { side == .player ? .dark : .light }
+}
+
+extension EnvironmentValues {
+    /// The side the current page sits on. Player pages never set it; merchant pages use `.cheinMerchantSide()`.
+    @Entry public var cheinPalette: CheinPalette = .player
+}
+
+extension View {
+    /// Merchant pages: the light palette for every kit component below, light system chrome, light ground.
+    public func cheinMerchantSide() -> some View {
+        environment(\.cheinPalette, .merchant)
+            .preferredColorScheme(.light)
+    }
+}
+
+/// Player-side roles as statics (most pages are player pages). All values come from `CheinPalette.player`.
 public enum CheinColor {
+    private static let p = CheinPalette.player
     public static let bannerOpacity = 0.14
-    public static let ground = Color(red: 10 / 255, green: 10 / 255, blue: 11 / 255)
-    public static let settingsGround = Color.black
-    public static let surface = Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255)
-    public static let primaryFill = Color(red: 248 / 255, green: 248 / 255, blue: 248 / 255)
-    public static let primaryText = Color.black
-    public static let secondaryFill = Color(white: 120 / 255, opacity: 0.28)
-    public static let destructive = Color(red: 255 / 255, green: 90 / 255, blue: 95 / 255)
+    public static let ground = p.ground
+    /// Same ground as every other page (one palette); kept as a name for existing call sites.
+    public static let settingsGround = p.ground
+    public static let surface = p.surface
+    public static let sheet = p.sheet
+    public static let raised = p.raised
+    public static let strong = p.strong
+    public static let fieldError = p.fieldError
+    public static let separator = p.separator
+    public static let placeholder = p.placeholder
+    public static let primaryFill = p.primaryFill
+    public static let primaryText = p.primaryText
+    public static let secondaryFill = p.systemFillStrong
+    public static let destructive = p.destructive
     public static let swipePin = Color(red: 99 / 255, green: 99 / 255, blue: 102 / 255)
     public static let swipeMute = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
     public static let swipeDelete = Color(red: 255 / 255, green: 59 / 255, blue: 48 / 255)
-    public static let accent = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
-    public static let success = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
+    public static let accent = p.accent
+    public static let success = p.success
     public static let warning = Color(red: 255 / 255, green: 159 / 255, blue: 10 / 255)
     // v36 zz-replay.js, shared by the route and its moving head.
     public static let replayRoute = Color(red: 127 / 255, green: 212 / 255, blue: 198 / 255)
@@ -102,9 +215,9 @@ public enum CheinColor {
     public static let collectionPaper = Color(red: 244 / 255, green: 238 / 255, blue: 226 / 255)
     public static let collectionInk = Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255)
     public static let sealInk = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
-    public static let textPrimary = Color(red: 248 / 255, green: 248 / 255, blue: 248 / 255)
-    public static let textSecondary = Color(white: 235 / 255, opacity: 0.6)
-    public static let textTertiary = Color(white: 235 / 255, opacity: 0.3)
+    public static let textPrimary = p.textPrimary
+    public static let textSecondary = p.textSecondary
+    public static let textTertiary = p.textTertiary
 }
 
 public enum CheinTextStyle {
@@ -213,7 +326,14 @@ public enum CheinRadius {
     public static let xs: CGFloat = 8
     public static let s: CGFloat = 12
     public static let m: CGFloat = 16
-    public static let card: CGFloat = 22
+    /// `.card` / `.group` (one radius for every card and grouped list, proto `00-kit.js` §2).
+    public static let card: CGFloat = 20
+    /// Single-line form fields and capsule buttons are capsules; multi-line fields use this.
+    public static let fieldArea: CGFloat = 24
+    /// One-time-code boxes.
+    public static let codeBox: CGFloat = 18
+    /// Centred confirm card.
+    public static let confirmCard: CGFloat = 40
     public static let l: CGFloat = 28
     public static let sheet: CGFloat = 38
 
@@ -247,40 +367,19 @@ public enum CheinHaptic: String, Sendable, CaseIterable {
     case error
 }
 
-/// `.amb > i` with no picture (proto.css:99): the default wash behind every non-photo screen — a cool blue glow
-/// from the top-left, a warm one top-right and a faint one from below, on #0A0A0B.
+/// `.amb > i` with no picture: since the one-palette pass (proto `00-kit.js` §1, `.amb>i:not(.img){background:var(--bg)}`)
+/// this is the flat token ground — no section-specific glows. Full-screen flows (login, onboarding) add
+/// `CheinFlowGlow` instead.
 public struct CheinAmbientGround: View {
+    @Environment(\.cheinPalette) private var palette
+
     public init() {}
 
     public var body: some View {
-        GeometryReader { geo in
-            let w: CGFloat = geo.size.width
-            let h: CGFloat = geo.size.height
-            ZStack {
-                CheinColor.ground
-                RadialGradient(
-                    colors: [Color(red: 92 / 255, green: 104 / 255, blue: 150 / 255).opacity(0.30), Color.clear],
-                    center: .topLeading,
-                    startRadius: 0,
-                    endRadius: max(w * 1.2, h * 0.55) * 0.62
-                )
-                RadialGradient(
-                    colors: [Color(red: 160 / 255, green: 118 / 255, blue: 84 / 255).opacity(0.24), Color.clear],
-                    center: UnitPoint(x: 1, y: 0.06),
-                    startRadius: 0,
-                    endRadius: max(w * 0.9, h * 0.45) * 0.6
-                )
-                RadialGradient(
-                    colors: [Color(red: 70 / 255, green: 80 / 255, blue: 104 / 255).opacity(0.22), Color.clear],
-                    center: UnitPoint(x: 0.5, y: 1.05),
-                    startRadius: 0,
-                    endRadius: max(w * 1.1, h * 0.5) * 0.7
-                )
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        palette.ground
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -291,7 +390,7 @@ public enum CheinGround {
 
 extension View {
     public func cheinGround(_ ground: CheinGround) -> some View {
-        background(ground == .settings ? CheinColor.settingsGround : CheinColor.ground)
+        modifier(CheinGroundFill())
     }
 
     @ViewBuilder
@@ -312,5 +411,14 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+/// One ground for every page on the current side.
+private struct CheinGroundFill: ViewModifier {
+    @Environment(\.cheinPalette) private var palette
+
+    func body(content: Content) -> some View {
+        content.background(palette.ground)
     }
 }

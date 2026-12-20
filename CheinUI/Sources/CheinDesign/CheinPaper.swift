@@ -1,24 +1,24 @@
 import SwiftUI
 
 /// Direction A 朱印, the approved prototype's player skin (proto `a1-skin-1219f.js` / `00-r2-1219f.js`): warm paper-dark
-/// ground, cream ink, vermilion seals and perforated stamp covers. Merchant pages keep the light set (`CheinColor`).
+/// ground, cream ink, vermilion seals and perforated stamp covers. Values come from `CheinPalette.player` (one palette); merchant pages use `CheinPalette.merchant`.
 public enum CheinPaper {
     /// `--r2-paper` page ground.
-    public static let ground = Color(red: 0x15 / 255, green: 0x11 / 255, blue: 0x0D / 255)
+    public static let ground = CheinPalette.player.ground
     /// `--r2-card` grouped rows and the stat cards.
-    public static let card = Color(red: 0x23 / 255, green: 0x1D / 255, blue: 0x17 / 255)
+    public static let card = CheinPalette.player.surface
     /// `--r2-ink` titles and values.
-    public static let ink = Color(red: 0xF2 / 255, green: 0xEB / 255, blue: 0xDF / 255)
+    public static let ink = CheinPalette.player.textPrimary
     /// `--r2-ink2` subtitles and labels.
-    public static let ink2 = Color(red: 0xB3 / 255, green: 0xA7 / 255, blue: 0x97 / 255)
+    public static let ink2 = CheinPalette.player.textSecondary
     /// `--r2-ink3` unstamped seals and quiet meta.
-    public static let ink3 = Color(red: 0x9A / 255, green: 0x8E / 255, blue: 0x7F / 255)
+    public static let ink3 = CheinPalette.player.textTertiary
     /// `--r2-line` hairlines.
     public static let line = ink.opacity(0.10)
     /// `--a1-press` chip and pressed-row fill.
     public static let press = ink.opacity(0.06)
     /// `--r2-seal` vermilion seal.
-    public static let seal = Color(red: 0xB8 / 255, green: 0x28 / 255, blue: 0x1F / 255)
+    public static let seal = CheinPalette.player.seal
     /// `--r2-on-seal` glyph on a seal.
     public static let onSeal = Color(red: 0xFF / 255, green: 0xF3 / 255, blue: 0xEA / 255)
     /// `.r2-stamp` paper border.
