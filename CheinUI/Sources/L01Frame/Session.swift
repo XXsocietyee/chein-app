@@ -766,8 +766,8 @@ final class L01Session: ObservableObject {
             L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { [weak self] in self?.open("publish-topic") },
             L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") }
         ]
-        // Game import has no backend yet; Release hides the entry.
-        if CheinData.showsSample("game-import") {
+        // QA-175 (owner #16 / #50): live opens the app's game import (api/external-game/*); samples keep the prototype.
+        if CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive {
             items.append(L01MenuItem(title: CheinCopy(zh: "导入游戏", en: "Import game")) { [weak self] in self?.open("game-import") })
         }
         return L01Menu(

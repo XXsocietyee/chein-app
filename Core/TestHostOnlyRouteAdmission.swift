@@ -103,6 +103,17 @@ public enum TestHostOnlyRouteAdmission {
         "POST /api/merchant/npc/voice/status",
         "POST /api/merchant/city-node/list",
         "POST /api/merchant/predict/inbox",
+        // QA-175 game import: 导入游戏 → 提交审核 / 我的提交 / 已发布目录 (ApiExternalGameController @RequestMapping("/api/external-game"):
+        // @PostMapping("/submissions"), @GetMapping("/submissions/mine"), @GetMapping("/submissions/{id}"),
+        // @PostMapping("/submissions/{id}/cancel"), @PostMapping("/submissions/{id}/resubmit"), @GetMapping("/catalog"),
+        // @GetMapping("/signing-key")). Catalog game ids are not numeric, so catalog/{gameId} detail + package stay refused.
+        "POST /api/external-game/submissions",
+        "GET /api/external-game/submissions/mine",
+        "GET /api/external-game/submissions/{}",
+        "POST /api/external-game/submissions/{}/cancel",
+        "POST /api/external-game/submissions/{}/resubmit",
+        "GET /api/external-game/catalog",
+        "GET /api/external-game/signing-key",
     ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)

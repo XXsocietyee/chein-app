@@ -322,7 +322,7 @@ struct L17MyTemplates: View {
             footButton(L17Copy("发布玩法模板", "Publish game")) { session.go("publish-template") }
         case .imported:
             VStack(spacing: CheinRadius.s - 2) {
-                if CheinData.showsSample("game-import") {
+                if CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive {
                     footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
                 }
                 // Owner 12-19 #16 / #51: AR model import sits beside game import (L18 ar-import).

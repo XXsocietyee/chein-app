@@ -573,6 +573,13 @@ extension MPParityRoute {
             } else {
                 MPParityDestination(route: .nativeEntry(path))
             }
+        case CheinSessionPage.externalGameImport:
+            // QA-175 (owner #16 / #50): 导入游戏 from the publish menu / 我的模板 — link, QR or package file, 提交审核, 我的提交.
+            if session.account == nil {
+                NativeLoginHost(session: session)
+            } else {
+                PlayerGameImport(session: session)
+            }
         case let member where member.hasPrefix("member-profile/"):
             if let id = Int(member.dropFirst("member-profile/".count)), id > 0 {
                 MPParityDestination(route: .screen(page: "pages/userinfo/userinfo", query: ["userId": String(id)]))
@@ -602,6 +609,23 @@ extension MPParityRoute {
         .cySheet(isPresented: $showsLogin) {
             LoginView(intent: .player).environmentObject(session)
         }
+    }
+}
+
+/// QA-175: the app's external game library and import, with the signed-in viewer's api/external-game bridge.
+@MainActor private struct PlayerGameImport: View {
+    let session: AppSession
+    @Environment(\.cheinLang) private var lang
+    @State private var store = ExternalGameStore()
+
+    var body: some View {
+        ScrollView {
+            ExternalGameLibrarySection(store: store, session: ExternalGameSessionRead.bridge(session))
+                .padding(.horizontal, CYSpacing.pageHorizontal)
+        }
+        .navigationTitle(Text(verbatim: lang == .zh ? "导入游戏" : "Import game"))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("publish.gameImport")
     }
 }
 
