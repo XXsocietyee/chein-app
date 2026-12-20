@@ -2429,7 +2429,7 @@ struct L13CoverHost: View {
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("refund"))
                 } else {
-                    session.toast(L13Copy.calling, haptic: .light)
+                    CheinSupportLine.call { session.toast(L13Copy.calling, haptic: .light) }
                 }
             }
             CheinButton(refunding ? L13Copy.notNow.text(lang) : L13Copy.cancel.text(lang), kind: .secondary, haptic: .selection) {

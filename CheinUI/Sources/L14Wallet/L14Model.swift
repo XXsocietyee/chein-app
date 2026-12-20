@@ -835,7 +835,7 @@ final class L14Session: ObservableObject {
 
     func placeCall() {
         closeDialog()
-        say(L14Copy.calling, .success)
+        CheinSupportLine.call { [weak self] in self?.say(L14Copy.calling, .warning) }
     }
 
     func pointGroups() -> [L14PointGroup] {

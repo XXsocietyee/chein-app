@@ -658,7 +658,7 @@ struct L13SheetHost: View {
                     confirm: L13Copy.call,
                     cancel: L13Copy.cancel,
                     destructive: false,
-                    onConfirm: { session.toast(L13Copy.calling, haptic: .light) }
+                    onConfirm: { CheinSupportLine.call { session.toast(L13Copy.calling, haptic: .light) } }
                 ))
             }
             service(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
