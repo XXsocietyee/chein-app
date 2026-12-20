@@ -44,15 +44,25 @@ struct RecordPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                L04Header(
-                    title: L04Copy.thisRoam,
-                    subtitle: mode == "normal" ? CheinCopy(zh: "\(run.dateFull.zh) · \(run.start)", en: "\(run.dateFull.en) · \(run.start)") : nil
-                )
+                L04Header(title: L04Copy.thisRoam, showsShare: showsRecord && mode != "server-fact", onShare: { showCard = true })
                 content
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .l04Fill(CheinColor.ground)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // `.r4-cta`: the one primary capsule, sticky over a fade into the page ground.
+            if showsRecord && mode != "server-fact" {
+                CheinButton(L04Copy.shareCard.text(lang)) { showCard = true }
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.top, 14)
+                    .padding(.bottom, 10)
+                    .background(
+                        LinearGradient(colors: [CheinPaper.ground.opacity(0), CheinPaper.ground], startPoint: .top, endPoint: .init(x: 0.5, y: 0.3))
+                            .ignoresSafeArea(edges: .bottom)
+                    )
+            }
+        }
         .overlay { recordSheets }
         .overlay {
             if askPhotos {
@@ -109,32 +119,42 @@ struct RecordPage: View {
             L04StateBox(symbol: "lock", title: L04Copy.footprintHidden, actionTitle: L04Copy.goRoam) {
                 session.open(CheinLink.to("roam"))
             }
-        case "normal", "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade", "share-denied":
-            replay
-            facts
-            section(L04Copy.rewards)
-            if run.medals.isEmpty {
-                Text(L04Copy.noNewReward.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l04Wrap()
-                    .padding(.horizontal, CheinSpace.side)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(run.medals, id: \.zh) { medal in
-                        rewardRow(medal)
+        case "normal", "no-track", "server-fact", "no-places", "no-rewards", "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade", "share-denied":
+            // owner-1219f R4 roam-record: moment title, map card with 回放, 3 × 2 numbers, 点亮的地点, 解锁奖励.
+            VStack(alignment: .leading, spacing: 0) {
+                L04Moment(title: run.title.text(lang), kicker: L04Copy.setOut(run.dateFull, run.start).text(lang))
+                Group {
+                    if mode == "no-track" || mode == "server-fact" { noMap } else { replay }
+                }
+                .padding(.top, 18)
+                CheinPaperStats([
+                    CheinPaperStat(L04Copy.distanceShort.text(lang), value: run.km, unit: "km"),
+                    CheinPaperStat(L04Copy.timeTaken.text(lang), value: run.time),
+                    CheinPaperStat(L04Copy.explored.text(lang), value: "\(run.pct)%"),
+                    CheinPaperStat(L04Copy.shopsShort.text(lang), value: "\(run.shops)"),
+                    CheinPaperStat(L04Copy.arrivedShort.text(lang), value: "\(run.foot)"),
+                    CheinPaperStat(L04Copy.sealsShort.text(lang), value: "\(run.stamps)")
+                ], size: 30, columns: 3)
+                .padding(.top, 24)
+                CheinPaperGroupTitle(L04Copy.placesLit.text(lang))
+                L04SealList {
+                    if litPlaces.isEmpty {
+                        L04SealRow(lead: .none, title: L04Copy.noNewPlaces.text(lang))
+                    }
+                    ForEach(Array(litPlaces.enumerated()), id: \.element.id) { index, place in
+                        placeRow(place, divider: index > 0)
+                    }
+                }
+                CheinPaperGroupTitle(L04Copy.rewardsUnlocked.text(lang))
+                L04SealList {
+                    if medals.isEmpty {
+                        L04SealRow(lead: .none, title: L04Copy.noNewRewards.text(lang))
+                    }
+                    ForEach(Array(medals.enumerated()), id: \.element.zh) { index, medal in
+                        rewardRow(medal, divider: index > 0)
                     }
                 }
             }
-            section(L04Copy.litPlaces)
-            VStack(spacing: 0) {
-                ForEach(shownPlaces) { place in
-                    placeRow(place)
-                }
-            }
-            CheinButton(L04Copy.shareCard.text(lang)) { showCard = true }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
         default:
             EmptyView()
         }
@@ -157,82 +177,60 @@ struct RecordPage: View {
             .accessibilityAddTraits(.updatesFrequently)
     }
 
-    private func section(_ copy: CheinCopy) -> some View {
-        Text(copy.text(lang))
-            .font(.chein(.title3, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .l04Wrap()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
-    }
-
+    /// `.r4-map`: a 220 pt map card (22 pt corners) with the glass 回放 chip bottom-right; the track stays hidden.
     private var replay: some View {
-        // `.§replay`: header strip 14/16, a 240pt map edge to edge, then a 4pt track — all clipped to a 22pt card.
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    Text(L04Copy.thisRoute.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .l04Wrap()
-                    Text(run.dateFull.text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l04Wrap()
-                }
-                Spacer(minLength: CheinSpace.side)
-                L04Hit(haptic: .light) { toggleReplay() } label: {
-                    HStack(spacing: CheinRadius.xs) {
-                        Text(replayTitle.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .l04Wrap()
-                        if playing == false {
-                            Image(systemName: "play.fill")
-                                .font(.chein(.caption, weight: .bold))
-                        }
-                    }
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Capsule())
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
-            L04FogMap(scene: .record(run.route), walked: CGFloat(progress) / 100) { id in
-                pinID = id
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: L04Metric.replay)
-            .clipped()
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                track
-                Text(progressLabel.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l04Wrap()
-                    .padding(.horizontal, CheinSpace.side)
-            }
-            .padding(.top, CheinRadius.s)
-            .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+        L04FogMap(scene: .record(run.route), walked: CGFloat(progress) / 100) { id in
+            pinID = id
         }
-        .background(CheinColor.surface)
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .frame(height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(alignment: .bottomTrailing) {
+            Button { toggleReplay() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: playing ? "forward.end.fill" : "play.fill")
+                        .font(.chein(.caption, weight: .bold))
+                        .accessibilityHidden(true)
+                    Text(replayTitle.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(CheinPaper.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(CheinPaper.ink.opacity(0.16), lineWidth: 0.5))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(CheinSealPressStyle())
+            .sensoryFeedback(.impact(weight: .light), trigger: playing)
+            .accessibilityValue(Text(progressLabel.text(lang)))
+            .padding(10)
+        }
+        .animation(CheinMotion.push, value: progress)
+        .padding(.horizontal, CheinPaperMetric.side)
     }
 
-    private var track: some View {
-        GeometryReader { geo in
-            let width = geo.size.width * CGFloat(progress) / 100
-            ZStack(alignment: .leading) {
-                Capsule().fill(CheinColor.textPrimary.opacity(0.12))
-                Capsule().fill(CheinColor.warning).frame(width: max(0, width))
-            }
+    private var litPlaces: [L04Place] { mode == "no-places" ? [] : shownPlaces }
+    private var medals: [CheinCopy] { mode == "no-rewards" ? [] : run.medals }
+
+    /// `.r4-nomap`: no continuous track (or a platform-only record) — a card with the route glyph and one line.
+    private var noMap: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                .font(.chein(.title2))
+                .accessibilityHidden(true)
+            Text((mode == "server-fact" ? L04Copy.platformOnly : L04Copy.noTrack).text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .l04Wrap(.center)
         }
-        .frame(height: CheinRadius.xs / 2)
-        .padding(.horizontal, CheinSpace.side)
-        .animation(CheinMotion.push, value: progress)
-        .accessibilityValue(Text("\(progress)"))
+        .foregroundStyle(CheinPaper.ink2)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 30)
+        .padding(.horizontal, 16)
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, CheinPaperMetric.side)
     }
 
     private var replayTitle: CheinCopy {
@@ -246,82 +244,30 @@ struct RecordPage: View {
         return L04Copy.replayDone
     }
 
-    private var facts: some View {
-        VStack(spacing: 0) {
-            fact(L04Copy.totalDistance, "\(run.km) km")
-            fact(L04Copy.duration, run.time)
-            fact(L04Copy.shops, L04Copy.shopVisits(run.shops).text(lang))
-            fact(L04Copy.arrivals, L04Copy.places(run.foot).text(lang))
-            fact(L04Copy.exploreLevel, "\(run.pct)%")
-        }
-        // `.§kv`: a plain hairline list on the page ground, 20pt in from the edges — not a card.
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func fact(_ label: CheinCopy, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            Text(label.text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap()
-            Spacer(minLength: CheinSpace.side)
-            Text(value)
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l04Wrap(.trailing)
-        }
-        .frame(minHeight: CheinSpace.rowHeight)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.textPrimary.opacity(0.10))
-                .frame(height: CheinRadius.xs / 16)
+    private var showsRecord: Bool {
+        switch mode {
+        case "normal", "no-track", "server-fact", "no-places", "no-rewards", "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade", "share-denied":
+            return true
+        default:
+            return false
         }
     }
 
-    private func rewardRow(_ medal: CheinCopy) -> some View {
-        L04Hit(haptic: .light) { session.open(CheinLink.to("p3-badge-wall")) } label: {
-            HStack(spacing: CheinSpace.side) {
-                L04Mark(symbol: "star", gold: true)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    Text(medal.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l04Wrap()
-                    Text(L04Copy.achievement.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .l04Wrap()
-                }
-                Spacer(minLength: CheinSpace.side)
-            }
-            .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .contentShape(Rectangle())
+    private func rewardRow(_ medal: CheinCopy, divider: Bool) -> some View {
+        L04SealRow(lead: .seal("行", .gold), title: medal.text(lang), sub: L04Copy.medalLine.text(lang), divider: divider) {
+            session.open(CheinLink.to("p3-badge-wall"))
         }
     }
 
-    private func placeRow(_ place: L04Place) -> some View {
-        L04Hit(haptic: .light) {
+    private func placeRow(_ place: L04Place, divider: Bool) -> some View {
+        L04SealRow(
+            lead: .seal(L04Data.placeGlyph(place.id, name: place.name.zh), .on),
+            title: place.name.text(lang),
+            sub: place.kind.text(lang) + " · " + L04Copy.litSuffix.text(lang),
+            divider: divider
+        ) {
             session.selectPlace(place.id)
             session.open(CheinLink.to("poi-detail"), params: ["id": place.id])
-        } label: {
-            HStack(spacing: CheinSpace.side) {
-                L04Mark(symbol: "mappin")
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    Text(place.name.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l04Wrap()
-                    Text(place.kind.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .l04Wrap()
-                }
-                Spacer(minLength: CheinSpace.side)
-            }
-            .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .contentShape(Rectangle())
         }
     }
 
@@ -342,18 +288,12 @@ struct RecordPage: View {
             CheinRadius.continuous(CheinRadius.s)
                 .fill(CheinColor.surface)
                 .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.side)
-            GeometryReader { geo in
-                CheinRadius.continuous(CheinRadius.s)
-                    .fill(CheinColor.surface)
-                    .frame(width: geo.size.width * 0.7, height: CheinSpace.titleToContent)
-            }
-            .frame(height: CheinSpace.titleToContent)
-            GeometryReader { geo in
-                CheinRadius.continuous(CheinRadius.s)
-                    .fill(CheinColor.surface)
-                    .frame(width: geo.size.width * 0.5, height: CheinSpace.side)
-            }
-            .frame(height: CheinSpace.side)
+            CheinRadius.continuous(CheinRadius.s)
+                .fill(CheinColor.surface)
+                .frame(width: 240, height: CheinSpace.titleToContent)
+            CheinRadius.continuous(CheinRadius.s)
+                .fill(CheinColor.surface)
+                .frame(width: 170, height: CheinSpace.side)
             CheinRadius.continuous(CheinRadius.m)
                 .fill(CheinColor.surface)
                 .frame(height: CheinSpace.rowHeight + CheinSpace.fieldHeight)

@@ -106,14 +106,10 @@ struct CityStampPage: View {
         }
     }
 
+    /// `.§sg{background:#000}` on the A ramp: the flat paper-black ground, no sky glow.
     private var backdrop: some View {
-        RadialGradient(
-            colors: [CheinCityStamp.sky, CheinCityStamp.ground],
-            center: .top,
-            startRadius: CheinSpace.side,
-            endRadius: L04Metric.photoWidth + L04Metric.photoWidth
-        )
-        .ignoresSafeArea()
+        CheinColor.ground
+            .ignoresSafeArea()
     }
 
     private var camera: some View {
@@ -432,7 +428,8 @@ struct CityStampPage: View {
     }
 
     /// `.§box`: the prototype's mailbox picture (roam-journey/mailbox.png), 150pt wide, deep drop shadow,
-    /// lifting 8pt and growing 4% while the note is held over it.
+    /// lifting 8pt and growing 4% while the note is held over it. The box is `hidden` at rest in the reference:
+    /// it fades in only while the note is being dragged, so it is there to aim at.
     private var mailbox: some View {
         // mailbox.png is 420 × 662: at the prototype's 150pt width it stands ~236pt tall (width:100%, height auto).
         CheinPicture("roam-journey/mailbox.png", mode: .fit)
@@ -441,9 +438,10 @@ struct CityStampPage: View {
             .scaleEffect(armed ? 1.04 : 1)
             .offset(y: armed ? -CheinRadius.xs : 0)
             .animation(CheinMotion.pop, value: armed)
+            .opacity(draggingNote || armed ? 1 : 0)
+            .animation(CheinMotion.push, value: draggingNote)
             .cheinHaptic(.selection, trigger: dropTick)
-            .accessibilityElement()
-            .accessibilityLabel(Text(L04Copy.c("信箱", "Mailbox").text(lang)))
+            .accessibilityHidden(true)
     }
 
     // The system top inset already includes the prototype's 58 pt status area.

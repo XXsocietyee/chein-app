@@ -22,6 +22,7 @@ public enum L04Passport {
             title: "本次漫游",
             states: [
                 "normal", "loading", "error", "missing-param", "shared-loading", "gone",
+                "no-track", "server-fact", "no-places", "no-rewards",
                 "share-open-error", "share-drawing", "share-no-track", "share-private",
                 "share-nolink", "share-fail", "share-unmade", "share-denied"
             ]
@@ -37,7 +38,7 @@ public enum L04Passport {
         CheinPageSpec(
             id: "citynode-code",
             title: "核销码",
-            states: ["normal", "loading", "error", "missing-param", "signed-out"]
+            states: ["normal", "loading", "error", "error-issue", "error-qr", "error-ttl", "missing-param", "signed-out"]
         ),
         CheinPageSpec(
             id: "tools-monthly-recap",

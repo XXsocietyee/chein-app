@@ -501,6 +501,8 @@ struct L04Header: View {
     var showsShare: Bool = false
     var back: (() -> Void)? = nil
     var titleSpacing: CGFloat = CheinSpace.side
+    /// The trailing share opens this instead of the generic share sheet (本次漫游 → 分享足迹卡).
+    var onShare: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
     @Environment(\.l04HasSystemBack) private var hasSystemBack
     @EnvironmentObject private var session: L04Session
@@ -526,7 +528,7 @@ struct L04Header: View {
             }
             if showsShare {
                 ToolbarItem(placement: .l04Trail) {
-                    Button { session.presentShare() } label: {
+                    Button { if let onShare { onShare() } else { session.presentShare() } } label: {
                         Image(systemName: "square.and.arrow.up")
                     }
                     .accessibilityLabel(Text(L04Copy.share.text(lang)))

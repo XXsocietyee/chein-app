@@ -10,7 +10,6 @@ struct JourneySettlePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var stars = 0
-    @State private var stepHeight: CGFloat?
     @ScaledMetric(relativeTo: .title) private var starSize: CGFloat = 32
     @State private var dimensions = [4, 4, 4]
     @State private var tags: Set<Int> = []
@@ -25,8 +24,9 @@ struct JourneySettlePage: View {
     @State private var pickTaps = 0
     @State private var toggleTaps = 0
     @FocusState private var reviewFocused: Bool
+    @State private var sealLanded = false
+    @State private var sealTaps = 0
 
-    private let steps = ["normal", "rank", "rate", "share"]
     private let tagCopies: [CheinCopy] = [
         CheinCopy(zh: "故事好", en: "Good story"),
         CheinCopy(zh: "地点选得好", en: "Good places"),
@@ -55,9 +55,6 @@ struct JourneySettlePage: View {
             return state
         }
     }
-    private var stepIndex: Int {
-        steps.firstIndex(of: stepKey) ?? 0
-    }
     private var rateNote: CheinCopy? {
         switch state {
         case "rate-failed":
@@ -77,20 +74,16 @@ struct JourneySettlePage: View {
     private var column: CGFloat { CheinSpace.titleToContent }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "结算", en: "Checkout"), showsLargeTitle: false) {
+        L05Screen(title: CheinCopy(zh: "结算", en: "Checkout")) {
             if blocked {
                 ScrollView { blockedBody }
             } else {
-                VStack(spacing: 0) {
-                    ScrollView {
-                        live
-                            .padding(.top, 10)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepHeight = $0 }
-                    }
-                    .frame(maxHeight: stepHeight)
-                    .scrollDismissesKeyboard(.interactively)
-                    cta.padding(.bottom, -CheinRadius.s)
+                ScrollView {
+                    live
+                        .padding(.top, 4)
                 }
+                .scrollDismissesKeyboard(.interactively)
+                .safeAreaInset(edge: .bottom, spacing: 0) { cta }
             }
         }
         .overlay {
@@ -111,6 +104,7 @@ struct JourneySettlePage: View {
         .cheinHaptic(.selection, trigger: starTaps)
         .cheinHaptic(.selection, trigger: pickTaps)
         .cheinHaptic(.selection, trigger: toggleTaps)
+        .cheinHaptic(.success, trigger: sealTaps)
         .onAppear { enter(state) }
         .onChange(of: state) { _, value in enter(value) }
         .task(id: state) { await countScore() }
@@ -137,8 +131,6 @@ struct JourneySettlePage: View {
     @ViewBuilder
     private var live: some View {
         VStack(spacing: 0) {
-            dots
-                .padding(.bottom, CheinRadius.s - 2)
             switch stepKey {
             case "rank": rankBody
             case "rate": rateBody
@@ -149,136 +141,64 @@ struct JourneySettlePage: View {
         .padding(.bottom, stepKey == "rate" || stepKey == "share" ? 0 : CheinSpace.side)
     }
 
-    /// `§dots`: four 22 × 4 bars, lit up to the current step (background .3 s).
-    private var dots: some View {
-        HStack(spacing: CheinRadius.xs - 2) {
-            ForEach(0..<steps.count, id: \.self) { index in
-                Capsule()
-                    .fill(index <= stepIndex ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.2))
-                    .frame(width: CheinSpace.titleToContent - 2, height: CheinRadius.xs / 2)
-            }
-        }
-        .animation(reduce ? nil : CheinMotion.glass, value: stepIndex)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(lang == .en ? "Step \(stepIndex + 1) of \(steps.count)" : "第 \(stepIndex + 1) 步，共 \(steps.count) 步"))
-    }
-
     // MARK: normal
 
+    /// R4 rebuild (`zzzz-r4-1219f.js` journey-settle): the 印 seal lands, moment title, three big numbers, 本局 list.
     private var summaryBody: some View {
-        VStack(spacing: 0) {
-            L05RptTrophy()
-            L05Text(copy: CheinCopy(zh: "已通关", en: "Cleared"), style: .subhead, color: CheinColor.textSecondary, align: .center)
-                .l05RptRise(1)
-            L05Text(copy: L05ReportData.theme, style: .title1, weight: .heavy, align: .center)
-                .padding(.top, CheinRadius.xs / 2)
-                .l05RptRise(2)
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                L05Text(copy: CheinCopy(zh: "本关", en: "This level"), style: .body)
-                Text(CheinCopy(zh: "第 3 名", en: "3rd place").text(lang))
-                    .font(.chein(.title1, weight: .black))
-                    .italic()
-                    .tracking(1)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, CheinRadius.xs / 2)
-            .accessibilityElement(children: .combine)
-            .l05RptRise(3)
-            summaryGrid
-                .padding(.vertical, CheinSpace.side)
-                .l05RptRise(4)
-            L05HitButton(action: { state = "share" }) { stubTicket }
-                .accessibilityLabel(Text(CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub").text(lang)))
-                .padding(.vertical, CheinSpace.side)
-                .l05RptRise(5)
-            if !CheinData.liveFlag {
-                L05HitButton(action: { l05.open(CheinLink.to("market")) }) { passRow }
-                    .l05RptRise(6)
-            }
-        }
-        .padding(.horizontal, column)
-    }
-
-    private var summaryGrid: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: CheinRadius.xs / 2) {
-                Text("\(Int(shownScore.rounded()))")
-                    .font(.chein(.title2, weight: .heavy))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .contentTransition(.identity)
-                L05Text(copy: CheinCopy(zh: "分数", en: "Score"), style: .caption, color: CheinColor.textTertiary, align: .center)
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(lang == .en ? "Score 905" : "分数 905"))
-            statDivider
-            statBlock("6/6", CheinCopy(zh: "节点", en: "Stop"))
-            statDivider
-            statBlock(CheinCopy(zh: "海报", en: "Poster").text(lang), CheinCopy(zh: "开局", en: "Round start"))
-        }
-        .padding(.vertical, CheinSpace.side + 2)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-    }
-
-    private var statDivider: some View {
-        Rectangle()
-            .fill(CheinColor.textPrimary.opacity(0.1))
-            .frame(width: 0.5, height: CheinSpace.titleToContent * 2)
-    }
-
-    private func statBlock(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(spacing: CheinRadius.xs / 2) {
-            Text(value)
-                .font(.chein(.title2, weight: .heavy))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            L05Text(copy: label, style: .caption, color: CheinColor.textTertiary, align: .center)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// `§ticket` 200 wide: 90 pt photo + "点击放大 / 保存纪念票根".
-    private var stubTicket: some View {
         VStack(alignment: .leading, spacing: 0) {
-            photo(L05Pic.cover(0))
-                .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2)
-            L05Text(copy: CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub"), style: .caption, color: CheinColor.primaryText)
-                .padding(CheinRadius.xs)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            CheinPlaySeal("印", size: 96, state: .on)
+                .modifier(L05RptDrop(index: 0, landed: sealLanded))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 18)
+                .padding(.bottom, 22)
+            L05RptMoment(title: L05ReportData.theme, kicker: L05ReportData.clearedOn)
+            L05RptBigStats(items: [
+                L05RptStatItem(value: "\(Int(shownScore.rounded()))", label: CheinCopy(zh: "分数", en: "Score")),
+                L05RptStatItem(value: "6/6", label: CheinCopy(zh: "节点", en: "Stops")),
+                L05RptStatItem(value: "3", unit: CheinCopy(zh: "名", en: "th"), label: CheinCopy(zh: "本关", en: "This level")) { state = "rank" }
+            ])
+            .padding(.top, 22)
+            CheinPaperGroupHeader(CheinCopy(zh: "本局", en: "This run").text(lang))
+            CheinPlayGroup {
+                L05RptRow(action: { state = "share" }) {
+                    HStack(spacing: 14) {
+                        CheinPicture(L05Pic.cover(0))
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            L05Text(copy: CheinCopy(zh: "纪念票根", en: "Souvenir stub"), style: .body, weight: .medium, color: CheinPaper.ink)
+                            L05Text(copy: CheinCopy(zh: "保存或分享", en: "Save or share"), style: .subhead, color: CheinPaper.ink2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink.opacity(0.38))
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 18)
+                    .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                L05RptPaperRow(
+                    lead: .icon("medal"),
+                    title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
+                    value: CheinCopy(zh: "第 3 名", en: "3rd place"),
+                    divider: true
+                ) { state = "rank" }
+            }
         }
-        .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side - 2)
-        .background(L05RptPaper(warmth: 0.07))
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .shadow(color: CheinColor.settingsGround.opacity(0.5), radius: CheinSpace.side + CheinRadius.xs / 2, y: CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.horizontal, CheinSpace.side)
+        .task(id: state) { await landSeal() }
     }
 
-    private var passRow: some View {
-        HStack(spacing: CheinRadius.s) {
-            Image(systemName: "ticket")
-                .font(.chein(.title3))
-                .foregroundStyle(CheinColor.textPrimary)
-                .accessibilityHidden(true)
-            L05Text(copy: CheinCopy(zh: "城市通行证 · 30 天", en: "City Pass · 30 days"), style: .body, weight: .bold)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text("¥ 68")
-                .font(.chein(.body))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.warning)
-            Image(systemName: "chevron.right")
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textTertiary)
-                .accessibilityHidden(true)
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .accessibilityElement(children: .combine)
+    private func landSeal() async {
+        sealLanded = false
+        guard state == "normal" else { return }
+        try? await Task.sleep(nanoseconds: 120_000_000)
+        sealLanded = true
+        sealTaps += 1
     }
 
     // MARK: rank
@@ -458,6 +378,7 @@ struct JourneySettlePage: View {
             .lineLimit(2...8)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
             .padding(CheinSpace.side + 2)
+            .background { L05FocusPad { reviewFocused = true } }
             .background {
                 CheinRadius.continuous(CheinRadius.card)
                     .fill(CheinColor.surface)
@@ -467,8 +388,6 @@ struct JourneySettlePage: View {
                     }
                     .animation(CheinMotion.glass, value: reviewFocused)
             }
-            .contentShape(Rectangle())
-            .onTapGesture { reviewFocused = true }
             .onChange(of: review) { _, value in
                 if value.count > reviewLimit { review = String(value.prefix(reviewLimit)) }
             }
@@ -635,11 +554,9 @@ struct JourneySettlePage: View {
             }
         default:
             L05RptCTA {
-                CheinButton(CheinCopy(zh: "5 秒评价与分享", en: "5s Reviews and sharing").text(lang)) { state = "rate" }
-                HStack(spacing: CheinSpace.sectionTop) {
-                    L05LinkButton(title: CheinCopy(zh: "看排行榜", en: "View leaderboard")) { state = "rank" }
-                    L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
-                }
+                Button(CheinCopy(zh: "评价与分享", en: "Rate and share").text(lang)) { state = "rate" }
+                    .buttonStyle(CheinPaperButtonStyle(prominent: true))
+                L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
             }
         }
     }
@@ -713,48 +630,6 @@ struct JourneySettlePage: View {
             guard state == "rate" || state == "rate-failed" || state == "rate-denied" else { return }
             state = "rated"
         }
-    }
-}
-
-/// `§trophy`: 150 pt radial gold glow breathing to ×1.06 every 2.4 s (rjglow ease-in-out), medal 90 pt.
-struct L05RptTrophy: View {
-    @Environment(\.accessibilityReduceMotion) private var reduce
-
-    private var size: CGFloat { 150 }
-    private let gold = Color.yellow
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduce)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let wave = reduce ? 0 : (1 - cos(t / 2.4 * 2 * Double.pi)) / 2
-            ZStack {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [gold.opacity(0.35), gold.opacity(0)],
-                            center: .center,
-                            startRadius: 0,
-                            endRadius: size * 0.495
-                        )
-                    )
-                Canvas { context, size in
-                    // proto.js medal glyph, 24 × 24 viewBox.
-                    context.scaleBy(x: size.width / 24, y: size.height / 24)
-                    context.fill(Path(ellipseIn: CGRect(x: 6.5, y: 9.5, width: 11, height: 11)), with: .color(gold))
-                    context.opacity = 0.6
-                    var ribbon = Path()
-                    ribbon.addLines([CGPoint(x: 7, y: 2), CGPoint(x: 11, y: 2), CGPoint(x: 13, y: 8), CGPoint(x: 9, y: 8)])
-                    ribbon.closeSubpath()
-                    ribbon.addLines([CGPoint(x: 17, y: 2), CGPoint(x: 13, y: 2), CGPoint(x: 11, y: 8), CGPoint(x: 15, y: 8)])
-                    ribbon.closeSubpath()
-                    context.fill(ribbon, with: .color(gold))
-                }
-                .frame(width: 90, height: 90)
-            }
-            .frame(width: size, height: size)
-            .scaleEffect(1 + 0.06 * wave)
-        }
-        .accessibilityHidden(true)
     }
 }
 

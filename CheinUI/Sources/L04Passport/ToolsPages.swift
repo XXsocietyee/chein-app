@@ -347,14 +347,14 @@ struct MonthlyPage: View {
 
     private func recordRow(_ title: String, _ subtitle: String) -> some View {
         L04Hit(haptic: .selection) { session.open(CheinLink.to("roam-record")) } label: {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.chein(.body))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
                 Text(subtitle)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap()
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
@@ -477,7 +477,6 @@ struct GoalsPage: View {
     @State private var liveTick = 0
     @Namespace private var metricThumb
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .largeTitle) private var goalSize: CGFloat = 64
 
     init(state: String) {
         self.state = state
@@ -599,8 +598,24 @@ struct GoalsPage: View {
                 ForEach(listed) { goal in
                     goalCard(goal)
                 }
-                if listed.isEmpty && mode != "loading" && mode != "error" {
-                    L04StateBox(symbol: "flag", title: L04Copy.noGoals)
+                if listed.isEmpty && mode != "loading" && mode != "error" && mode != "signed-out" {
+                    // `xcxArt`: the figure (168 × 150) over one 15 pt semibold line, on the page — not in a card.
+                    // Kit/asset request: empty_state_figure.svg is not in CheinAssets yet, a symbol stands in.
+                    VStack(spacing: 18) {
+                        Image(systemName: "figure.walk.motion")
+                            .font(.chein(.largeTitle))
+                            .imageScale(.large)
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(width: 168, height: 150)
+                            .accessibilityHidden(true)
+                        Text(L04Copy.noGoals.text(lang))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .l04Wrap(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 48)
+                    .padding(.horizontal, CheinSpace.titleToContent)
                 }
                 if listed.isEmpty == false {
                     L04Hit(haptic: .selection) { session.say(L04Copy.noMore) } label: {
@@ -710,7 +725,8 @@ struct GoalsPage: View {
             stepper {
                 step(L04Copy.decrease, -1)
                 Text("\(target)")
-                    .font(.system(size: goalSize, weight: .black).italic())
+                    // `.§step b`: 900 italic 64 pt display, scaled with Dynamic Type.
+                    .font(.custom("SF Pro Display", size: 64, relativeTo: .largeTitle).weight(.black).italic())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(CheinColor.textPrimary)

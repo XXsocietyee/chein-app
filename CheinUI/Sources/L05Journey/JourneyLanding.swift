@@ -12,9 +12,9 @@ struct PlayMode: Identifiable {
 
 enum L05Modes {
     static let all: [PlayMode] = [
-        PlayMode(id: 0, symbol: "person.2", title: CheinCopy(zh: "一起玩", en: "Play together"), detail: CheinCopy(zh: "同一张地图，分头找线索", en: "The same map, search for clues separately"), enabled: true),
+        PlayMode(id: 0, symbol: "person.2.fill", title: CheinCopy(zh: "一起玩", en: "Play together"), detail: CheinCopy(zh: "同一张地图，分头找线索", en: "The same map, search for clues separately"), enabled: true),
         PlayMode(id: 1, symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "各玩各的", en: "Everyone plays solo"), detail: CheinCopy(zh: "各自一条路线，终点会合", en: "Each takes their own route and meets at the finish"), enabled: true),
-        PlayMode(id: 2, symbol: "flag", title: CheinCopy(zh: "竞速", en: "Race"), detail: CheinCopy(zh: "人数不足 3 人", en: "Fewer than 3 people"), enabled: false)
+        PlayMode(id: 2, symbol: "flag.fill", title: CheinCopy(zh: "竞速", en: "Race"), detail: CheinCopy(zh: "人数不足 3 人", en: "Fewer than 3 people"), enabled: false)
     ]
 
     static let rules: [[(CheinCopy, Bool)]] = [
@@ -63,9 +63,11 @@ struct PlayModePicker: View {
         } label: {
             VStack(alignment: .leading, spacing: CheinRadius.xs - CheinRadius.xs / 4) {
                 Image(systemName: item.symbol)
-                    .font(.chein(.title3, weight: .semibold))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                L05Text(copy: item.title, style: .subhead, weight: .semibold)
+                    .frame(minHeight: CheinSpace.titleToContent, alignment: .leading)
+                    .accessibilityHidden(true)
+                L05Text(copy: item.title, style: .subhead, weight: .bold)
                 L05Text(copy: item.detail, style: .caption, color: CheinColor.textTertiary)
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
@@ -199,7 +201,7 @@ struct JourneyLandingPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var mode = 0
     @State private var rulePass = 0
-    @State private var covers: [L05Cover] = []
+    @State private var directions = false
     @State private var toast: CheinCopy?
 
     private var live: Bool {
@@ -212,7 +214,7 @@ struct JourneyLandingPage: View {
     }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "同行邀请", en: "Walk invite"), showsLargeTitle: false) {
+        L05Screen(title: CheinCopy(zh: "同行邀请", en: "Walk invite")) {
             if live {
                 ScrollView { liveBody }
                     .safeAreaInset(edge: .bottom, spacing: 0) { claimBar }
@@ -221,8 +223,23 @@ struct JourneyLandingPage: View {
             }
         }
         .overlay {
-            L05SheetStack(covers: $covers) { _ in
-                MapDirections { toast = $0 }
+            // `data-asheet` 导航: a system action sheet (B), each map reports what it opened.
+            if directions {
+                CheinActionsHost(
+                    CheinCopy(zh: "导航", en: "Directions").text(lang),
+                    actions: [
+                        CheinPopupAction(CheinCopy(zh: "苹果地图", en: "Apple Maps").text(lang)) {
+                            directions = false
+                            toast = CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps")
+                        },
+                        CheinPopupAction(CheinCopy(zh: "高德地图", en: "Amap").text(lang)) {
+                            directions = false
+                            toast = CheinCopy(zh: "打开高德地图", en: "Open Amap")
+                        }
+                    ],
+                    cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                    onClose: { directions = false }
+                )
             }
         }
         .l05Toast($toast)
@@ -273,7 +290,7 @@ struct JourneyLandingPage: View {
             L05Group {
                 L05Cell(title: CheinCopy(zh: "时间", en: "Time"), value: L05ReportData.meetTime, strong: true)
                 L05Cell(title: CheinCopy(zh: "集合", en: "Meet"), value: CheinCopy(zh: "外滩源 · 圆明园路口", en: "Rockbund · Yuanmingyuan Road corner"), strong: true, chevron: true) {
-                    covers.append(L05Cover(kind: "maps", full: false, title: CheinCopy(zh: "导航", en: "Directions")))
+                    directions = true
                 }
                 L05Cell(
                     title: CheinCopy(zh: "席位", en: "Seats"),
@@ -343,40 +360,6 @@ struct JourneyLandingPage: View {
                 l05.swap(CheinLink.to("home"))
             }
             .frame(maxWidth: .infinity)
-        }
-    }
-}
-
-/// `data-asheet` 导航 — Revolut-style action card: grey pills for each map, a ghost 取消, each tap reports what opened.
-private struct MapDirections: View {
-    var chosen: (CheinCopy) -> Void
-    @Environment(\.l05DismissSheet) private var dismissSheet
-
-    var body: some View {
-        VStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
-            choice(CheinCopy(zh: "苹果地图", en: "Apple Maps"), CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps"))
-            choice(CheinCopy(zh: "高德地图", en: "Amap"), CheinCopy(zh: "打开高德地图", en: "Open Amap"))
-            L05HitButton(haptic: .light) { dismissSheet() } label: {
-                L05Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary, align: .center)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .padding(.horizontal, CheinSpace.side)
-                    .background(CheinColor.textPrimary.opacity(0.07), in: Capsule())
-            }
-        }
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
-        .padding(.top, CheinRadius.xs)
-        .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
-    }
-
-    private func choice(_ title: CheinCopy, _ outcome: CheinCopy) -> some View {
-        L05HitButton(haptic: .light) {
-            dismissSheet()
-            chosen(outcome)
-        } label: {
-            L05Text(copy: title, style: .body, weight: .semibold, align: .center)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .padding(.horizontal, CheinSpace.side)
-                .background(CheinColor.secondaryFill, in: Capsule())
         }
     }
 }

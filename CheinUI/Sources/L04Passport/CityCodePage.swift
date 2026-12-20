@@ -46,7 +46,6 @@ struct CityCodePage: View {
     @State private var seconds = 30
     @State private var shown = 30
     @State private var cycle = 0
-    @State private var refreshing = false
 
     init(state: String, params: [String: String], hosted: Bool) {
         // Even a decimal route parameter can be a fixture. Only the host's verified
@@ -69,9 +68,20 @@ struct CityCodePage: View {
         L04Data.codeTitle(params["poiId"] ?? "p1")
     }
 
-    private var failed: Bool { mode == "error" }
+    /// `error` / `error-issue` / `error-qr` / `error-ttl`: the card turns dark with one line and 重试.
+    private var failed: Bool { mode.hasPrefix("error") }
     private var cardInk: Color { failed ? CheinColor.textPrimary : CheinColor.primaryText }
-    private var cardFill: Color { failed ? CheinColor.surface : CheinColor.primaryFill }
+    /// `.§qrcard`: a white card (#fff) on the dark ground.
+    private var cardFill: Color { failed ? CheinColor.surface : CheinCityStamp.paper }
+
+    private var failure: CheinCopy {
+        switch mode {
+        case "error-issue": L04Copy.c("暂时无法生成核销码，请稍后重试", "Can't generate a code right now. Try again later.")
+        case "error-qr": L04Copy.c("核销码二维码没能生成，请重试", "The QR code didn't generate. Try again.")
+        case "error-ttl": L04Copy.c("核销码有效期未确认，请重新生成", "The code's validity wasn't confirmed. Generate it again.")
+        default: L04Copy.c("网络异常，请稍后重试", "Network error. Try again later.")
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -101,15 +111,16 @@ struct CityCodePage: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case "signed-out":
-            gate(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginCode, action: L04Copy.login) {
+            gate(symbol: "person", title: L04Copy.loginToView, detail: nil, action: L04Copy.login) {
                 session.open(CheinLink.to("login"))
             }
         case "missing-param":
-            gate(symbol: "qrcode", title: L04Copy.codeWontOpen, detail: nil, action: L04Copy.back) {
+            gate(symbol: "info.circle", title: L04Copy.linkExpired, detail: nil, action: L04Copy.back) {
                 closeCode()
             }
         default:
-            // `.§qrcard` sits under an empty 44pt nav plus its 24pt margin; the hint is 14pt below, the button 28pt below that.
+            // `.§qrcard` sits under an empty 44pt nav plus its 24pt margin; the hint is 14pt below. No title, serial
+            // or refresh button on the card: the code renews itself every 30 s.
             VStack(spacing: 0) {
                 ticket
                 if failed == false {
@@ -119,9 +130,6 @@ struct CityCodePage: View {
                         .l04Wrap(.center)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinRadius.s + CheinRadius.xs / 4)
-                    refresh
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinSpace.titleToContent + CheinRadius.xs / 2)
                 }
                 Spacer(minLength: 0)
             }
@@ -150,13 +158,9 @@ struct CityCodePage: View {
                     .font(L04Font(.largeTitle))
                     .foregroundStyle(cardInk)
                     .padding(.top, CheinSpace.side)
-                Text(L04Copy.issueFailed.text(lang))
+                Text(failure.text(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(cardInk)
-                    .l04Wrap(.center)
-                Text(L04Copy.network.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(cardInk.opacity(0.6))
                     .l04Wrap(.center)
                 L04SpinButton(title: L04Copy.retry, compact: true) {
                     seconds = 30
@@ -164,30 +168,20 @@ struct CityCodePage: View {
                     withAnimation(CheinMotion.push) { mode = "normal" }
                 }
             } else {
-                Text(placeName.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(cardInk)
-                    .l04Wrap(.center)
-                    .padding(.horizontal, CheinSpace.titleToContent)
                 qr
-                VStack(spacing: CheinRadius.xs / 2) {
-                    Text(mode == "loading" ? L04Copy.issuing.text(lang) : countdown.text(lang))
+                    .accessibilityLabel(Text(placeName.text(lang) + " " + L04Copy.codeTitle.text(lang)))
+                if mode != "loading" {
+                    Text(countdown.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(cardInk.opacity(0.47))
                         .l04Wrap(.center)
                         .l04Counter(shown)
-                    if mode != "loading" {
-                        // `font-family: var(--mono)`, #555 on the white card.
-                        Text(L04QR.digits(seed: codeSeed))
-                            .font(.chein(.caption).monospaced())
-                            .foregroundStyle(cardInk.opacity(0.67))
-                            .l04Wrap(.center)
-                    }
                 }
             }
         }
-        .padding(CheinSpace.side + CheinRadius.xs)
-        .frame(maxWidth: L04Metric.photoWidth)
+        // `.§qrcard`: 312 pt wide, 25 pt padding, 16 pt corners.
+        .padding(25)
+        .frame(maxWidth: 312)
         .background(cardFill, in: CheinRadius.continuous(CheinRadius.m))
         .overlay(alignment: .topTrailing) { close }
         .padding(.horizontal, CheinSpace.side)
@@ -239,7 +233,6 @@ struct CityCodePage: View {
         .frame(width: L04Metric.qr, height: L04Metric.qr)
         .background(CheinColor.primaryFill)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
-        .accessibilityLabel(Text(L04Copy.codeTitle.text(lang)))
     }
 
     private var mark: some View {
@@ -257,43 +250,6 @@ struct CityCodePage: View {
                 .strokeBorder(CheinColor.primaryFill, lineWidth: 4)
         }
         .accessibilityHidden(true)
-    }
-
-    private var refresh: some View {
-        L04Hit(haptic: .medium) { refreshNow() } label: {
-            HStack(spacing: CheinRadius.s) {
-                if refreshing {
-                    ProgressView().tint(CheinColor.textPrimary)
-                }
-                Text(L04Copy.refreshNow.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l04Wrap(.center)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.secondaryFill, in: Capsule())
-            .overlay {
-                Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
-            }
-        }
-        .disabled(refreshing)
-        .accessibilityLabel(Text(L04Copy.refreshNow.text(lang)))
-    }
-
-    private func refreshNow() {
-        guard refreshing == false else { return }
-        refreshing = true
-        if mode == "normal" {
-            withAnimation(CheinMotion.glass) { seed += 1 }
-            seconds = 31
-            cycle += 1
-        }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(900))
-            session.succeed()
-            refreshing = false
-            session.say(L04Copy.codeRefreshed)
-        }
     }
 
     private var countdown: CheinCopy {
