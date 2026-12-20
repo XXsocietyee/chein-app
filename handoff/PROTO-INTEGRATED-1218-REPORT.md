@@ -4,8 +4,144 @@ Owner ask (12-18): "Incorporate all the new features and pages into the existing
 can make the necessary updates." Brief: `handoff/cloud-1218/PROTO-INTEGRATE.md` (branch `cloud/1218-briefs`).
 HTML prototype only; only `proto/` and `handoff/` changed.
 
-**12-19 round 4 · R2:** § “owner-1219f-R2” below. **12-19 round 4 · R3:** § “owner-1219f-R3” below. **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
+**12-19 · forms, palette, symmetry:** § “owner-1219g” below, `#/whats-new-1218?state=owner-1219g`, `#/forms-kit`. **12-19 round 4 · R2:** § “owner-1219f-R2” below. **12-19 round 4 · R3:** § “owner-1219f-R3” below. **Start here:** `proto/index.html#/whats-new-1218` — the first row in the review list. **12-19 round 3 (design standard):** `#/whats-new-1218?state=owner-1219d` and §§ “owner-1219e” (§7 components) and “owner-1219d” below. **12-19 round 2 + v4 alignment:** `#/whats-new-1218?state=owner-1219b` and §§ “owner-1219c” and “12-19 · owner review round 2” below. It has every new page, its
 feature, why, what it replaces or extends, its entry, a link per state, and the open owner questions.
+
+## 12-19 · owner-1219g · forms (current Revolut patterns), one palette, symmetry
+
+Brief: `handoff/FORMS-REVOLUT-1219.md` (binding; patterns from §3 and §5 = the CURRENT Revolut app from the owner's
+screenshots, not Mobbin's older version), with `NATIVE-RULES.md` and `DESIGN-DIRECTION-1219.md` (A 朱印). Only `proto/`
+and `handoff/` changed. New code: `proto/pages/zzzzz-forms-1219g/` (it loads after every lane):
+- `00-kit.js`: the palette layer, the symmetry normaliser and the form kit `P.fk`.
+- `05-en.js`: the English strings.
+- `10-forms.js`: the 17 rebuilt forms.
+- `20-gallery.js`: `#/forms-kit` and the whats-new section.
+
+**Open in the prototype:** `#/whats-new-1218?state=owner-1219g` (10 rows with state links; also at the top of the normal
+index) and the reference page **`#/forms-kit`** (registry: new · pending · 12-19). Every rebuilt form is marked
+`redesign · pending · 12-19` with an owner-1219g note.
+
+### 1 · One palette
+- **Before:** the 23 club-operator pages were drawn in R3's light paper set (`P.r3.LIGHT`). These were the director,
+  live board, workbench, check-in, customers, settlement, payout, event ops, governance, enroll, join requests, roles,
+  group code, notify, transfer, AI plan, edit, create, apply, badges and club topic pages. The player-side club pages
+  were dark, but some surfaces used neutral system greys (`#1A1A1C` skeletons, `rgba(118,118,128,…)` segmented tracks,
+  search pills, steppers and toggles, and `#2C2C2E` sheet ✕), not the warm tokens.
+- **After:** every player surface uses the same tokens as 首页 / 设置 (`--bg #15110D`, card `#231D17`, raised
+  `#2E261F`, ink `#F2EBDF`, accent `#FF6F61`). The club operator pages are player side, so they are dark now.
+- **Light pages:** only the true merchant pages stay on the A light set. These are merchant-intro, sc-merchant-home,
+  sc-make, topic-pricing, topic-pricing-partner, topic-merchant-info and topic-merchant-apply.
+- **Fills:** the neutral-grey fills are re-pointed to the warm `rgba(118,104,88,.24/.32)` fills that home already uses.
+- **Code changes:**
+  - `channel/00-r3-kit-1219f.js`: `r3.LIGHT` is now a sentinel list and the operator ids moved to `r3.DARK`.
+  - `clubs-a/zz-r3-1219f.js`: the same list change.
+  - `clubs-b/club-director.js`: removed the R3 light-sheet overrides and the paper fade.
+  - `club-live-board.js`: uses the dark map.
+- **Measured:** the page background of all 245 pages is `#15110D`, except the 7 merchant pages (paper) and the review
+  canvases (design-direction, whats-new, flow-map), plus channel and post-feed. The kit now also gives channel and
+  post-feed the token background.
+- Shots: `handoff/shots/owner-1219g/palette-before.jpg` / `palette-after.jpg`. They show director · workbench ·
+  club edit · settlement · live board · event ops · club detail · home · settings, 402×874.
+
+### 2 · Forms rebuilt (pattern → our style)
+Kit parts, all drawn with our tokens, type and radii:
+- **Field:** filled capsule field, 58 pt tall, r29, no border. The empty label sits at body size. When focused or
+  filled, a 13 pt floating label sits on top of the 17 pt value. The fill goes one step lighter on focus. A trailing
+  ⓧ clear button shows while editing.
+- **Helper and counter:** a helper on the left and a counter on the right, 6 pt below the field.
+- **Inline error:** validation starts after the first blur. It shows a red-tinted fill, a red ⓘ and the message under
+  the field. The primary button stays disabled until the form is valid. There are no alerts for field errors.
+- **Picker field:** the field has a trailing chevron and opens a large sheet. The search pill and the round Close
+  circle sit on one row. Rows show a trailing secondary code and a ✓ on the selection, and the sheet has an empty state.
+- **Split fields:** equal columns (年 / 月 / 日, 小时 / 分钟, 宽 / 高). Focus moves on when a column is full.
+- **One-time code:** 6 boxes in two groups of 3 with a dash. It auto-advances, accepts paste, auto-submits and shows
+  the 重新发送 00:57 countdown.
+- **Segmented choice, amount, switch row:** full-width segmented control; amount field with a leading ¥ and a decimal
+  pad; a switch row in the same capsule shape.
+- **Bottom dock:**
+  - A white primary capsule and a muted secondary capsule below it at the same width.
+  - Disabled is a grey capsule with a dim label. Loading replaces the label with a spinner and blocks a second tap.
+  - The dock sits above the (drawn) keyboard.
+- **Confirm card:** a centred glass card, r40, with the value line (flag + number), one legal line, a white 确认 and a
+  grey 返回.
+- **Info sheet:** title, 1–2 lines and 知道了.
+- **Permission priming:** illustration, title, one line, then 开启 / 暂不.
+- **Consent page:** grouped items (icon + title + body), document rows with chevrons, a legal line and 同意并继续.
+- **Chrome:** back and help are round glass circles on forms (§5). Login uses the soft warm glow at the bottom.
+
+Every form has the states **f-empty · f-focused (keyboard up) · f-filled · f-error · f-loading**. Its own states are
+mapped onto them where they meant the same (e.g. normal → f-empty, submitting → f-loading, invalid → f-error).
+
+| Form (page id) | Before | After | Own states mapped |
+|---|---|---|---|
+| Login (`login`) | Grouped rows 手机号 / 验证码 with inline 获取验证码, Apple, 登录 | 国家或地区 picker → +86 phone → confirm card → 6-box code (`code`, `code-error`, `code-loading`) → consent page (`consent`) | normal, submitting, error |
+| Age gate (`age-gate`) | Year / month / day wheel | Three equal 年 / 月 / 日 fields, age helper, "2 月没有 31 日" error | normal, submitting, error |
+| Guardian (`guardian-auth`) | 称呼 row + long date wheel; code boxes | 称呼 field + counter, split birth date, relation picker; child code in the kit OTP | guardian, child-enter, code-invalid |
+| Participant info (`address-edit`) | Bordered label fields, 使用本机号码 row | Name, +86 phone with 本机号码 action, relation picker, default switch | normal, edit, invalid, submitting |
+| Invoice title (`invoice-title-edit`) | Segmented + key–value rows | 单位 / 个人 segmented (personal hides 税号), name, tax ID check, email, default | normal, edit, submitting |
+| Appeal reason (`play-arrive`) | Info card + 填写申诉 / 先不申诉 | Reason picker, note (min 6, counter), photos; 填写申诉 now opens it | — (entry from appeal) |
+| Team create (`team-create`) | Grouped rows and a toggle | Session picker with time code, team name, size segmented 2 / 3 / 4, invite-only switch | normal, submitting, error |
+| Club create (`club-create`) | Step 3 grouped fields | Cover / logo tiles, name ("已被使用" error), intro counter, city picker | step3, name-taken |
+| Club edit (`club-edit`) | Light page, key–value rows | Dark; every field the same capsule; split 关键词 / 风格; type / focus pickers; switches; 解散 as a secondary-style button | normal, draft |
+| Publish post (`post-compose`) | Threads composer | Post-to picker, body with 500 counter, photo tiles, who-can-reply picker, 存草稿 secondary | draft, submitting |
+| Topic editor fields (`publish-topic`) | Inline title textarea | Name, intro, city, duration split, ¥ price amount (two-decimal error) | — (normal composer kept) |
+| Play editor fields (`template-editor`) | Grouped editor rows | Name, type picker, rules (min 10), answer, points / hints split | draft, submitting |
+| Game import (`game-import`) | Source rows + bordered fields | Link field with 粘贴 action and URL check, cover / screenshot, name, category picker, intro; 扫描二维码 secondary | normal, filled, reading, failed |
+| AR model import (`station-reveal`) | Slider and number rows | File picker (size code, "超过 20 MB" inline error), name, placement segmented, size split, fallback switch | too-big |
+| Merchant collectible (`sc-make`, light) | Details rows | File, name, story, rarity segmented, only-here switch, on the light merchant set | details |
+| Merchant invite (`club-director`) | Two-step sheet | Merchant search picker with distance, stop picker, ¥ per-person price, note, confirm card before sending | merchant-confirm |
+| Settings edit (`profile-edit`) | Row list → sub-sheets | Nickname (taken error, 30-day helper), bio counter, route and home-city pickers | editing, submitting, nick-error, save-taken, nick-checking |
+
+- No postal-address form exists in the app. The mini-program's `addressinfo` page is the participant form
+  (`address-edit`), so the "address" item in the brief is covered by that row.
+- Shots for each form:
+  - `handoff/shots/owner-1219g/<page>-before.jpg`: the original form, taken at `ef81a945a`.
+  - `<page>-after.jpg`: zh, the five states left to right.
+  - `<page>-after-en.jpg`: the same five states in en.
+- `forms-kit-after(.jpg|-en.jpg)`: overview, field states, picker sheet, confirm card, info sheet, buttons, priming,
+  consent.
+
+### 3 · Symmetry
+- **Side margin:** one 16 pt side margin (`--fk-m`) on every page. The shared classes (`.pad`, `.lt`, `.group`,
+  `.field`, `.a1-*`, chips and rails, docks) are set in CSS.
+- **Lane kits:** they hard-code 20 pt (r2, r3, r4, r5, clubs-b). A small normaliser runs after every render and on
+  sheets:
+  - Any block whose two side margins are both 20 becomes 16.
+  - A full-width container whose two side paddings are both 20 becomes 16.
+  - Card corners of 22 / 26 become the single card radius 20.
+  - Review canvases are left alone.
+- **Radii:** cards and groups r20; fields and buttons are capsules; sheets r38; the confirm card r40.
+- **Form rhythm:** title → subtitle 8 → first field 24 → fields 12 apart → helper 6. Grids are equal columns.
+- **Measured** (blocks with equal left and right edges, first state of every page): **983 blocks at 16 pt and 6 at
+  20 pt, vs 124 and 869 before.** The other values are nested inside cards: 16 + inner padding.
+
+### Checks (Playwright, 402×874)
+- Every page × every state, zh and en: **2,270 states in zh and 2,270 in en** (245 pages plus `forms-kit`, including the
+  new f-states). **0 page or console errors** and no render-error box.
+- Horizontal scroll: every hit from the first pass was re-shot after a 1.3 s settle, and **0 remain**. The hits were
+  the push animation caught mid-slide.
+  - en `roam?state=offline` was flagged once and was clean on 5 later runs, on both builds.
+  - Fixed in this pass:
+    - `onb-location`: the full-bleed dock still had −20 margins inside a 16 pt page.
+    - en `free-explore`: the “Change merchant” row was 20 pt too wide. This predates the pass; the row now wraps.
+- **Back → real parent:** 0 mismatches. Every pushed page's back lands on its `P.parentOf` parent. `forms-kit`
+  goes back to the whats-new index.
+- **Last element reachable:** every form has the bottom dock and nothing under it. The same 15 states are flagged on
+  the untouched baseline: roam passport ×2, post-feed ×6, channel ×5, set-reward and design-direction C home ×2. They
+  are hidden horizontal panes or rails that the detector counts, so they are not new.
+- `node vm.Script` passes on all four new files and the three edited lane files. `check_native_rules` was not run
+  from the cloud.
+- **Noted, not fixed:** one existing page requests `cdnjs.cloudflare.com` (blocked here, and blocked in China). It was
+  there before this pass (README rule 7). Lane owner to remove.
+
+### Open questions for the owner
+1. Club operator pages (director, workbench, settlement …) are now dark like every player page, because the brief
+   lists club-director among the pages to move onto the home / settings tokens. R3 had made them light as
+   "merchant-like". Confirm that dark is right for 主理人 tools.
+2. On forms, back is a glass circle (§5); elsewhere a plain dark page keeps the bare chevron (owner 12-12). Should
+   every page use the glass circle?
+3. post-compose and publish-topic keep their composer / step layout in `normal`; the kit form is in the f-states.
+   Should the kit replace the normal state too?
 
 ## 12-19 · owner-1219f-R2 · full restyle lane R2 (topic-template, ticketing-a, ticketing-b)
 

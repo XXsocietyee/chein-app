@@ -61,9 +61,12 @@
 /* ===== 1 · one palette ===== */
 #phone{${DARK.split(';').filter((d) => /^--fk-/.test(d)).join(';')}}
 #phone.fk-light{${LIGHT}}
-${DK}{${DARK}background:var(--bg);color-scheme:dark}
+${DK}{${DARK};background:var(--bg);color-scheme:dark}
 ${LT}{${LIGHT}}
 ${DK}>.amb>i:not(.img):not(.map){background:var(--bg)!important}
+${DK}>.amb>i.img{background:var(--bg)!important}
+${DK}>.amb>i.img::after{background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 15%,transparent) 0%,color-mix(in srgb,var(--bg) 45%,transparent) 38%,var(--bg) 78%)!important}
+${DK} .dc-panel{background:rgba(35,29,23,.56)!important}
 ${DK} .sk{background:linear-gradient(90deg,var(--fk-sk1) 25%,var(--fk-sk2) 37%,var(--fk-sk1) 63%)!important;background-size:400% 100%!important}
 ${LT} .sk{background:linear-gradient(90deg,var(--fk-sk1) 25%,var(--fk-sk2) 37%,var(--fk-sk1) 63%)!important;background-size:400% 100%!important}
 ${S} :is(.seg.cyt,.seg.cyt-segmented,.searchf,.stepper,.ivA-search,.ivA-seg,.mt-seg){background:var(--fk-sys)!important}
@@ -83,6 +86,8 @@ ${S} :is(.chips,.hscroll,.a1-rail){padding-left:var(--fk-m)!important;padding-ri
 ${S} :is(.seg.cyt-fill,.seg.cyt-wide,.seg.cyt-segmented){margin-left:var(--fk-m)!important;margin-right:var(--fk-m)!important}
 ${S} :is(.a1-dock,.clubs-a-bottom,.cdirect-foot,.cta){padding-left:var(--fk-m)!important;padding-right:var(--fk-m)!important}
 ${S} :is(.card,.group,.a1-list:not(.plain)){border-radius:20px}
+/* longer English button labels wrap instead of pushing the row past the margin (free-explore merchant card) */
+${S} .gameplay-card .row{flex-wrap:wrap;row-gap:8px}
 
 /* ===== 3 · form kit ===== */
 .screen:has(>.fk){display:flex;flex-direction:column}
@@ -502,6 +507,8 @@ ${S} :is(.card,.group,.a1-list:not(.plain)){border-radius:20px}
       const e = all[n]; if (e.closest(SKIP)) continue;
       const cs = getComputedStyle(e);
       if (cs.marginLeft === '20px' && cs.marginRight === '20px') { e.style.setProperty('margin-left', 'var(--fk-m,16px)', 'important'); e.style.setProperty('margin-right', 'var(--fk-m,16px)', 'important'); }
+      // full-bleed children of a 20 pt container (margin −20) follow it to −16
+      if (cs.marginLeft === '-20px' && cs.marginRight === '-20px') { e.style.setProperty('margin-left', 'calc(-1 * var(--fk-m,16px))', 'important'); e.style.setProperty('margin-right', 'calc(-1 * var(--fk-m,16px))', 'important'); }
       if (cs.paddingLeft === '20px' && cs.paddingRight === '20px') { const r = e.getBoundingClientRect(); const x = r.left - sr.left; if (r.width >= W - 1 && x > -1 && x < 1) { e.style.setProperty('padding-left', 'var(--fk-m,16px)', 'important'); e.style.setProperty('padding-right', 'var(--fk-m,16px)', 'important'); } }
       if ((cs.borderTopLeftRadius === '22px' || cs.borderTopLeftRadius === '26px') && cs.borderTopLeftRadius === cs.borderBottomRightRadius && e.offsetWidth >= 300 && e.offsetHeight > 60) e.style.setProperty('border-radius', '20px', 'important');
     }
