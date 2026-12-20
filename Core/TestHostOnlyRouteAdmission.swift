@@ -61,6 +61,48 @@ public enum TestHostOnlyRouteAdmission {
         // QA-171 profile save: nickname / bio / preferences (ApiUmsMemberController @RequestMapping("/api/user") @PostMapping("/update");
         // MP gerenziliao save). Avatar / picture uploads (api/common/uploadOSS) stay on the player write grant's avatar approval.
         "POST /api/user/update",
+        // QA-161 merchant workbench reads (切换到商家端 → MerchantHomeView): access, overview cards, upcoming runs, orders
+        // (ApiMerchantOperatorController @PostMapping("/access/me"); ApiMerchantController @RequestMapping("/api/merchant")
+        // /dashboard /todo-summary /events /upcoming-runs /orders /coupon-summary /marketing-home).
+        "POST /api/merchant/access/me",
+        "POST /api/merchant/dashboard",
+        "POST /api/merchant/todo-summary",
+        "POST /api/merchant/events",
+        "POST /api/merchant/upcoming-runs",
+        "POST /api/merchant/orders",
+        "POST /api/merchant/coupon-summary",
+        "POST /api/merchant/marketing-home",
+        // QA-161 merchant ledger / settlement / verify records, display only (ApiMerchantController /finance/overview
+        // /finance/redemptions /finance/redemption-detail /finance/settlement-entries /finance/public-transfer-batches
+        // /finance/public-transfer-batch-detail; ApiMerchantDeskController /arrivals/today). No path moves money.
+        "POST /api/merchant/finance/overview",
+        "POST /api/merchant/finance/redemptions",
+        "POST /api/merchant/finance/redemption-detail",
+        "POST /api/merchant/finance/settlement-entries",
+        "POST /api/merchant/finance/public-transfer-batches",
+        "POST /api/merchant/finance/public-transfer-batch-detail",
+        "POST /api/merchant/desk/arrivals/today",
+        // QA-161 merchant aftercare / customers / reviews / team reads (ApiMerchantAftercareController /list /detail
+        // /manual-case-detail; ApiMerchantCrmController /customers/list /customers/{customerMemberId}/detail;
+        // ApiMerchantReviewController /manage; ApiMerchantOperatorController /operators/list /operators/roles).
+        "POST /api/merchant/aftercare/list",
+        "POST /api/merchant/aftercare/detail",
+        "POST /api/merchant/aftercare/manual-case-detail",
+        "POST /api/merchant/crm/customers/list",
+        "POST /api/merchant/crm/customers/{}/detail",
+        "POST /api/merchant/reviews/manage",
+        "POST /api/merchant/operators/list",
+        "POST /api/merchant/operators/roles",
+        // QA-161 merchant brand-center reads (ApiMerchantController /info /business-status /coop-profile /npc/profile
+        // /npc/voice/status; ApiMerchantNodeController @RequestMapping("/api/merchant/city-node") /list;
+        // ApiPredictSettleController @RequestMapping("/api/merchant/predict") /inbox).
+        "POST /api/merchant/info",
+        "POST /api/merchant/business-status",
+        "POST /api/merchant/coop-profile",
+        "POST /api/merchant/npc/profile",
+        "POST /api/merchant/npc/voice/status",
+        "POST /api/merchant/city-node/list",
+        "POST /api/merchant/predict/inbox",
     ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)

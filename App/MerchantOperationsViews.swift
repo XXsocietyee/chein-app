@@ -73,7 +73,9 @@ struct MerchantOperationsHomeView: View {
                 // MC8-19-1: MP 看公开主页 under the store header.
                 MerchantDecorPublicHomeRow(access: access)
                 ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                    let visible = group.destinations.filter { access.allows($0) }
+                    // QA-161: 声音与形象 (.assets) also reads `api/merchant/npc/avatar/status`, which the backend does not
+                    // serve (no controller); live mode hides the row, the offline example keeps it.
+                    let visible = group.destinations.filter { access.allows($0) && ($0 != .assets || reader.isOfflineExample) }
                     let listed = visible.filter { $0 != .businessStatus }
                     // pp4 12-10: MP 合作经营 order — 承接设置, 口碑, 升级权益, then 成为城市节点 (templates stay last).
                     let trailing = listed.filter { $0 == .cityNodes || $0 == .templates }
