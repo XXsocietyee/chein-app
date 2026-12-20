@@ -107,11 +107,11 @@ struct TopicStoryView: View {
             VStack(spacing: CheinSpace.side) {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.chein(.title2, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Circle())
                 L10Text(copy: CheinCopy(zh: "剧情与玩法无法打开", en: "Story and gameplay can't be opened"), style: .title3, weight: .bold, alignment: .center)
-                L10Text(copy: CheinCopy(zh: "剧情与玩法加载失败，请重试", en: "Couldn't load story and gameplay. Please try again."), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                L10Text(copy: CheinCopy(zh: "剧情与玩法加载失败，请重试", en: "Couldn't load story and gameplay. Please try again."), style: .subhead, color: CheinPaper.ink2, alignment: .center)
                 Button {
                     guard !reloading else { return }
                     reloading = true
@@ -125,15 +125,15 @@ struct TopicStoryView: View {
                     HStack(spacing: CheinRadius.xs) {
                         Text(CheinCopy(zh: "重试", en: "Retry").text(lang))
                             .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.primaryText)
+                            .foregroundStyle(CheinPaper.onPrimary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                         if reloading {
-                            ProgressView().tint(CheinColor.primaryText)
+                            ProgressView().tint(CheinPaper.onPrimary)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
+                    .background(CheinPaper.primary, in: Capsule())
                 }
                 .buttonStyle(L10Press())
                 .disabled(reloading)
@@ -169,13 +169,13 @@ struct TopicStoryView: View {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L10Text(copy: chapter.title, style: .title3, weight: .bold)
                         .accessibilityAddTraits(.isHeader)
-                    L10Text(copy: chapter.meta, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: chapter.meta, style: .footnote, color: CheinPaper.ink2)
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.s + CheinRadius.xs)
                 if chapter.stops.isEmpty {
                     L10Card {
-                        L10Text(copy: CheinCopy(zh: "这一章还没有节点", en: "This chapter has no nodes yet"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                        L10Text(copy: CheinCopy(zh: "这一章还没有节点", en: "This chapter has no nodes yet"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
                             .frame(maxWidth: .infinity)
                             .padding(CheinSpace.side)
                     }
@@ -185,16 +185,16 @@ struct TopicStoryView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(chapter.stops.enumerated()), id: \.element.id) { index, stop in
                             if let walk = stop.walk {
-                                L10Text(copy: walk, style: .caption, color: CheinColor.textTertiary)
+                                L10Text(copy: walk, style: .caption, color: CheinPaper.ink3)
                                     .padding(.leading, CheinSpace.titleToContent + CheinRadius.s - CheinRadius.xs / 4)
                                     .padding(.vertical, CheinRadius.xs)
                             }
                             HStack(alignment: .top, spacing: CheinRadius.xs + CheinRadius.xs / 4) {
                                 Text("\(stop.seq)")
                                     .font(.chein(.caption, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .foregroundStyle(CheinPaper.ink)
                                     .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                                    .background(CheinColor.surface, in: Circle())
+                                    .background(CheinPaper.card, in: Circle())
                                     .padding(.top, CheinRadius.xs + CheinRadius.xs / 4)
                                 stopCard(stop)
                             }
@@ -205,7 +205,7 @@ struct TopicStoryView: View {
                     .background(alignment: .topLeading) {
                         // The thread that strings the stops together, as in the prototype timeline.
                         Rectangle()
-                            .fill(CheinColor.textTertiary.opacity(0.6))
+                            .fill(CheinPaper.ink3.opacity(0.6))
                             .frame(width: CheinRadius.xs / 4 * 1.5)
                             .padding(.top, CheinRadius.m - CheinRadius.xs / 4)
                             .padding(.bottom, CheinSpace.sectionTop)
@@ -225,14 +225,14 @@ struct TopicStoryView: View {
                 CheinColor.secondaryFill
                 Image(systemName: "camera")
                     .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinPaper.ink3)
             }
             .frame(width: CheinSpace.cta + CheinSpace.fieldHeight, height: CheinSpace.cta + CheinRadius.l)
             .clipShape(CheinRadius.continuous(CheinRadius.xs))
             .accessibilityLabel(Text(noPhoto(stop.name).text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    L10Text(copy: stop.time, style: .caption, color: CheinColor.textTertiary)
+                    L10Text(copy: stop.time, style: .caption, color: CheinPaper.ink3)
                     L10Text(copy: stop.name, style: .subhead, weight: .semibold)
                 }
                 Spacer(minLength: 0)
@@ -244,10 +244,10 @@ struct TopicStoryView: View {
                         HStack(spacing: CheinRadius.xs / 2) {
                             Image(systemName: "mappin")
                                 .font(.chein(.caption))
-                            L10Text(copy: address, style: .footnote, color: CheinColor.textSecondary)
+                            L10Text(copy: address, style: .footnote, color: CheinPaper.ink2)
                                 .multilineTextAlignment(.leading)
                         }
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinPaper.ink2)
                         .frame(minHeight: CheinHit.minimum, alignment: .leading)
                         .contentShape(Rectangle())
                     }
@@ -256,8 +256,8 @@ struct TopicStoryView: View {
                     HStack(spacing: CheinRadius.xs / 2) {
                         Image(systemName: "mappin")
                             .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                        L10Text(copy: CheinCopy(zh: "未填写地址", en: "No address provided"), style: .footnote, color: CheinColor.textTertiary)
+                            .foregroundStyle(CheinPaper.ink3)
+                        L10Text(copy: CheinCopy(zh: "未填写地址", en: "No address provided"), style: .footnote, color: CheinPaper.ink3)
                     }
                     .frame(minHeight: CheinHit.minimum, alignment: .leading)
                 }
@@ -265,7 +265,7 @@ struct TopicStoryView: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + CheinRadius.l, alignment: .leading)
         }
         .padding(CheinRadius.xs + CheinRadius.xs / 4)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
         .contentShape(CheinRadius.continuous(CheinRadius.card))
         .scaleEffect(pressedID == "stop-\(stop.id)" ? 0.98 : 1)
         .animation(CheinMotion.press, value: pressedID)
@@ -312,7 +312,7 @@ struct TopicStoryView: View {
             L10Card(raised: true) {
                 VStack(alignment: .leading, spacing: 0) {
                     if let story = current.story {
-                        L10Text(copy: story, style: .subhead, color: CheinColor.textSecondary)
+                        L10Text(copy: story, style: .subhead, color: CheinPaper.ink2)
                             .lineSpacing(CheinRadius.xs / 2)
                             .lineLimit(expanded ? nil : 4)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,7 +335,7 @@ struct TopicStoryView: View {
                             ? CheinCopy(zh: "收起本章剧情", en: "Collapse chapter story")
                             : CheinCopy(zh: "展开本章剧情全文", en: "Expand full chapter story")).text(lang)))
                     } else {
-                        L10Text(copy: CheinCopy(zh: "这一章还没有写剧情。", en: "This chapter has no story yet."), style: .subhead, color: CheinColor.textTertiary)
+                        L10Text(copy: CheinCopy(zh: "这一章还没有写剧情。", en: "This chapter has no story yet."), style: .subhead, color: CheinPaper.ink3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -371,7 +371,7 @@ struct TopicStoryView: View {
             L10Text(copy: title, style: .title3, weight: .bold)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: CheinRadius.xs)
-            L10Text(copy: trailing, style: .footnote, weight: .medium, color: CheinColor.textTertiary)
+            L10Text(copy: trailing, style: .footnote, weight: .medium, color: CheinPaper.ink3)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s + CheinRadius.xs + CheinRadius.xs / 4)
@@ -399,9 +399,9 @@ struct TopicStoryView: View {
                     ZStack {
                         Rectangle()
                             .fill(.ultraThinMaterial)
-                            .mask(LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .center))
+                            .mask(LinearGradient(colors: [CheinPaper.ground.opacity(0), CheinPaper.ground], startPoint: .top, endPoint: .center))
                         LinearGradient(
-                            colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.42)],
+                            colors: [CheinPaper.ground.opacity(0), CheinPaper.ground.opacity(0.42)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -413,7 +413,7 @@ struct TopicStoryView: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L10Text(copy: play.title, style: .body, weight: .bold)
-                L10Text(copy: play.meta, style: .footnote, color: CheinColor.textSecondary)
+                L10Text(copy: play.meta, style: .footnote, color: CheinPaper.ink2)
                 HStack(alignment: .top, spacing: CheinRadius.xs) {
                     playButton(
                         CheinCopy(zh: "看看模板", en: "Browse templates"),
@@ -438,20 +438,20 @@ struct TopicStoryView: View {
             L10Text(copy: play.badge, style: .caption, weight: .semibold)
                 .padding(.horizontal, CheinRadius.s)
                 .padding(.vertical, CheinRadius.xs / 2)
-                .background(CheinColor.ground.opacity(0.55), in: Capsule())
+                .background(CheinPaper.ground.opacity(0.55), in: Capsule())
                 .padding(CheinRadius.s)
         }
         .overlay(alignment: .topTrailing) {
             Text("\(index + 1)")
                 .font(.chein(.title1, weight: .heavy).italic())
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .opacity(0.85)
                 .padding(.top, CheinRadius.xs + CheinRadius.xs / 4)
                 .padding(.trailing, CheinRadius.s + CheinRadius.xs / 4)
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, minHeight: playHeight, maxHeight: playHeight)
-        .background(CheinColor.surface)
+        .background(CheinPaper.card)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .contentShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
@@ -497,7 +497,7 @@ struct TopicStoryView: View {
         return ZStack(alignment: .top) {
             Rectangle()
                 .fill(.ultraThinMaterial)
-                .overlay(CheinColor.ground.opacity(0.35))
+                .overlay(CheinPaper.ground.opacity(0.35))
                 .ignoresSafeArea()
                 .onTapGesture { closeMenu() }
                 .accessibilityLabel(Text(CheinCopy(zh: "关闭菜单", en: "Close menu").text(lang)))
@@ -511,7 +511,7 @@ struct TopicStoryView: View {
                     ForEach(Array(L10TopicStoryMenuItem.all.enumerated()), id: \.element.id) { offset, item in
                         if offset > 0 {
                             Rectangle()
-                                .fill(CheinColor.textTertiary.opacity(0.4))
+                                .fill(CheinPaper.ink3.opacity(0.4))
                                 .frame(height: CheinRadius.xs / 16)
                         }
                         menuRow(item) { runMenu(item, play: play) }
@@ -553,7 +553,7 @@ struct TopicStoryView: View {
                 Spacer(minLength: CheinRadius.xs)
                 Image(systemName: item.system)
                     .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -594,7 +594,7 @@ struct TopicStoryView: View {
     }
 
     private func groupTitle(_ copy: CheinCopy, first: Bool = false) -> some View {
-        L10Text(copy: copy, style: .footnote, color: CheinColor.textTertiary)
+        L10Text(copy: copy, style: .footnote, color: CheinPaper.ink3)
             .padding(.horizontal, CheinSpace.side * 2)
             .padding(.top, first ? CheinRadius.xs / 2 : CheinRadius.s + CheinRadius.xs + CheinRadius.xs / 4)
             .padding(.bottom, CheinRadius.xs - CheinRadius.xs / 8)
@@ -606,7 +606,7 @@ struct TopicStoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 TopicSheetTitle(title: CheinCopy(zh: "答案", en: "Answer"))
-                L10Text(copy: box.title, style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                L10Text(copy: box.title, style: .footnote, color: CheinPaper.ink3, alignment: .center)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinRadius.xs)
@@ -631,7 +631,7 @@ struct TopicStoryView: View {
             }
             .padding(.bottom, CheinRadius.s + CheinSpace.side)
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private var answerBody: some View {
@@ -671,7 +671,7 @@ struct TopicStoryView: View {
                 L10Text(
                     copy: CheinCopy(zh: "再看看门廊左边，铜牌上的年份和船票上的不一样。", en: "Look again at the left side of the porch. The year on the brass plaque differs from the one on the ship ticket."),
                     style: .subhead,
-                    color: CheinColor.textSecondary
+                    color: CheinPaper.ink2
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, CheinSpace.side)
@@ -710,7 +710,7 @@ struct TopicStoryView: View {
                         copy: titles[index],
                         style: .subhead,
                         weight: tab == index ? .bold : .semibold,
-                        color: tab == index ? CheinColor.textPrimary : CheinColor.textTertiary,
+                        color: tab == index ? CheinPaper.ink : CheinPaper.ink3,
                         alignment: .center
                     )
                     .lineLimit(1)
@@ -719,7 +719,7 @@ struct TopicStoryView: View {
                     .overlay(alignment: .bottom) {
                         if tab == index {
                             Capsule()
-                                .fill(CheinColor.textPrimary)
+                                .fill(CheinPaper.ink)
                                 .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs * 3 / 8)
                                 .matchedGeometryEffect(id: "story-thumb", in: tabThumb)
                                 .offset(y: CheinRadius.xs / 8)
@@ -732,7 +732,7 @@ struct TopicStoryView: View {
         }
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(CheinColor.textPrimary.opacity(0.08))
+                .fill(CheinPaper.ink.opacity(0.08))
                 .frame(height: CheinRadius.xs / 8)
         }
         .padding(.horizontal, CheinSpace.side)
@@ -793,12 +793,12 @@ struct TopicStoryView: View {
                 copy: title,
                 style: .footnote,
                 weight: .semibold,
-                color: primary ? CheinColor.primaryText : CheinColor.textPrimary,
+                color: primary ? CheinPaper.onPrimary : CheinPaper.ink,
                 alignment: .center
             )
             .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
             .padding(.horizontal, CheinSpace.side)
-            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }

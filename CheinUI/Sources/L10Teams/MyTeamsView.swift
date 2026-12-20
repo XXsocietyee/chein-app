@@ -210,7 +210,7 @@ struct MyTeamsView: View {
             } label: {
                 Text(CheinCopy(zh: "加入码", en: "Join code").text(lang))
                     .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 10)
@@ -230,7 +230,7 @@ struct MyTeamsView: View {
                         .font(.chein(.subhead, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .padding(.horizontal, 10)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Capsule())
@@ -260,9 +260,9 @@ struct MyTeamsView: View {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text("\(count)")
                         .font(.chein(.title1, weight: .black).italic())
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                     if let label = labels[key] {
-                        L10Text(copy: label, style: .footnote, color: CheinColor.textSecondary)
+                        L10Text(copy: label, style: .footnote, color: CheinPaper.ink2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -379,7 +379,7 @@ struct MyTeamsView: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Capsule())
             }
@@ -450,16 +450,16 @@ struct MyTeamsView: View {
                     faceStack(count: row.faceCount)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: row.name, style: .subhead, weight: .bold)
-                        L10Text(copy: row.subtitle, style: .footnote, color: CheinColor.textSecondary)
+                        L10Text(copy: row.subtitle, style: .footnote, color: CheinPaper.ink2)
                     }
                     Spacer(minLength: 0)
                     L10Badge(text: row.badge.text(lang), tone: row.tone)
                 }
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     HStack(spacing: 4) {
-                        L10Text(copy: row.members, style: .footnote, color: CheinColor.textSecondary)
+                        L10Text(copy: row.members, style: .footnote, color: CheinPaper.ink2)
                         if let pending = row.pending {
-                            L10Text(copy: CheinCopy(zh: "·", en: "·"), style: .footnote, color: CheinColor.textSecondary)
+                            L10Text(copy: CheinCopy(zh: "·", en: "·"), style: .footnote, color: CheinPaper.ink2)
                             L10Text(copy: pending, style: .footnote, color: CheinColor.warning)
                         }
                     }
@@ -474,7 +474,7 @@ struct MyTeamsView: View {
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L10Press())
         .overlay(alignment: .bottomTrailing) {
@@ -514,7 +514,7 @@ struct MyTeamsView: View {
                     faceStack(count: team.faceCount)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: team.name, style: .subhead, weight: .bold)
-                        L10Text(copy: team.subtitle, style: .footnote, color: CheinColor.textSecondary)
+                        L10Text(copy: team.subtitle, style: .footnote, color: CheinPaper.ink2)
                     }
                     Spacer(minLength: 0)
                     L10Badge(
@@ -525,7 +525,7 @@ struct MyTeamsView: View {
                     )
                 }
                 HStack {
-                    L10Text(copy: team.members, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: team.members, style: .footnote, color: CheinPaper.ink2)
                     Spacer(minLength: 0)
                     Color.clear.frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
@@ -535,7 +535,7 @@ struct MyTeamsView: View {
             .padding(.bottom, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L10Press())
         .overlay(alignment: .bottomTrailing) {
@@ -568,7 +568,7 @@ struct MyTeamsView: View {
                     .frame(width: size, height: size)
                     .background(CheinColor.secondaryFill)
                     .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(CheinColor.surface, lineWidth: CheinRadius.xs / 4))
+                    .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: CheinRadius.xs / 4))
                     .offset(x: xs[index], y: ys[index])
             }
         }

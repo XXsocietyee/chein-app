@@ -116,7 +116,7 @@ struct TeamCreateView: View {
                     en: "Teaming up or not doesn’t affect whether the event goes ahead, or order and refund rules."
                 ),
                 style: .subhead,
-                color: CheinColor.textSecondary
+                color: CheinPaper.ink2
             )
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.s)
@@ -143,12 +143,12 @@ struct TeamCreateView: View {
                                 L10Text(
                                     copy: CheinCopy(zh: "场次已开始，只能建仅邀请队伍。", en: "The session has started, so you can only create invite-only teams."),
                                     style: .footnote,
-                                    color: CheinColor.textSecondary
+                                    color: CheinPaper.ink2
                                 )
                             }
                             .padding(.vertical, L10TeamRow.verticalPadding)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: CheinCopy(zh: "已锁定", en: "Locked"), style: .subhead, color: CheinColor.textSecondary)
+                            L10Text(copy: CheinCopy(zh: "已锁定", en: "Locked"), style: .subhead, color: CheinPaper.ink2)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: L10TeamRow.minimumHeight)
@@ -162,17 +162,17 @@ struct TeamCreateView: View {
                             teamStyle: true
                         )
                     }
-                    Divider().overlay(CheinColor.textTertiary)
+                    Divider().overlay(CheinPaper.ink3)
                     Button {
                         sheet = .size
                     } label: {
                         HStack {
                             L10Text(copy: CheinCopy(zh: "叫上队友", en: "Invite teammates"), style: .subhead, weight: .medium)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: sizeCopy(size), style: .subhead, color: CheinColor.textSecondary)
+                            L10Text(copy: sizeCopy(size), style: .subhead, color: CheinPaper.ink2)
                             Image(systemName: "chevron.right")
                                 .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(CheinColor.textTertiary)
+                                .foregroundStyle(CheinPaper.ink3)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: L10TeamRow.minimumHeight)
@@ -206,9 +206,9 @@ struct TeamCreateView: View {
     @ViewBuilder private var createAction: some View {
         if phase == "submitting" {
             ProgressView()
-                .tint(CheinColor.primaryText)
+                .tint(CheinPaper.onPrimary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.primaryFill, in: Capsule())
+                .background(CheinPaper.primary, in: Capsule())
                 .accessibilityLabel(Text(CheinCopy(zh: "正在创建队伍", en: "Creating the team").text(lang)))
         } else {
             CheinButton(createTitle.text(lang)) { phase = "submitting" }
@@ -238,13 +238,13 @@ struct TeamCreateView: View {
                     .background(CheinColor.success.opacity(0.18), in: Circle())
                     .symbolEffect(.bounce, value: phase == "success")
                 L10Text(copy: CheinCopy(zh: "队伍已创建", en: "Team created"), style: .title3, weight: .bold, alignment: .center)
-                L10Text(copy: successDetail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                L10Text(copy: successDetail, style: .subhead, color: CheinPaper.ink2, alignment: .center)
             }
             .frame(maxWidth: .infinity)
             .padding(CheinSpace.sectionTop)
             .background {
                 CheinRadius.continuous(CheinRadius.card)
-                    .strokeBorder(CheinColor.textTertiary)
+                    .strokeBorder(CheinPaper.ink3)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
             .padding(.top, CheinSpace.side)
@@ -252,12 +252,12 @@ struct TeamCreateView: View {
 
             L10Card(radius: CheinRadius.m) {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    L10Text(copy: CheinCopy(zh: "你的队伍邀请码", en: "Your team invite code"), style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: CheinCopy(zh: "你的队伍邀请码", en: "Your team invite code"), style: .footnote, color: CheinPaper.ink2)
                     HStack(spacing: CheinRadius.s) {
                         Text(L10Word.teamCode)
                             .font(.chein(.title2, weight: .bold))
                             .monospaced()
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinPaper.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: CheinRadius.xs)
                         L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
@@ -353,14 +353,14 @@ struct TeamCreateView: View {
         HStack(spacing: CheinRadius.s) {
             VStack(alignment: .leading, spacing: L10TeamRow.labelSpacing) {
                 L10Text(copy: title, style: .subhead, weight: .medium)
-                L10Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                L10Text(copy: subtitle, style: .footnote, color: CheinPaper.ink2)
             }
             .padding(.vertical, L10TeamRow.verticalPadding)
             Spacer(minLength: CheinRadius.xs)
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinPaper.ink3)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -401,8 +401,8 @@ fileprivate struct TeamCreateCTABar<Content: View>: View {
             .background {
                 LinearGradient(
                     stops: [
-                        .init(color: CheinColor.ground.opacity(0), location: 0),
-                        .init(color: CheinColor.ground, location: 0.4)
+                        .init(color: CheinPaper.ground.opacity(0), location: 0),
+                        .init(color: CheinPaper.ground, location: 0.4)
                     ],
                     startPoint: .top,
                     endPoint: .bottom

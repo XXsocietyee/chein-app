@@ -118,12 +118,12 @@ struct TeamCreateLiveView: View {
                                 L10Text(copy: CheinCopy(zh: row.title, en: row.title), style: .body, weight: .semibold)
                                 if !row.subtitle.isEmpty {
                                     L10Text(copy: CheinCopy(zh: row.subtitle, en: row.subtitle), style: .footnote,
-                                            color: CheinColor.textSecondary)
+                                            color: CheinPaper.ink2)
                                 }
                             }
                             Spacer(minLength: 0)
                             Image(systemName: picked?.id == row.id ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(picked?.id == row.id ? CheinColor.accent : CheinColor.textTertiary)
+                                .foregroundStyle(picked?.id == row.id ? CheinColor.accent : CheinPaper.ink3)
                                 .accessibilityHidden(true)
                         }
                         .padding(CheinSpace.side)
@@ -162,7 +162,7 @@ struct TeamCreateLiveView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.cardGap / 2)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private func created(teamID: Int, code: String?) -> some View {
@@ -183,7 +183,7 @@ struct TeamCreateLiveView: View {
                 L10Card {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinColor.textSecondary)
+                            L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinPaper.ink2)
                             L10Text(copy: CheinCopy(zh: code, en: code), style: .title2, weight: .bold)
                                 .textSelection(.enabled)
                         }
@@ -379,7 +379,7 @@ struct TeamDetailLiveView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if team.members.isEmpty {
                     L10Text(copy: CheinCopy(zh: "队员名单没读到", en: "Member list unavailable"), style: .footnote,
-                            color: CheinColor.textSecondary)
+                            color: CheinPaper.ink2)
                         .padding(CheinSpace.side)
                 }
                 ForEach(team.members) { member in

@@ -341,7 +341,7 @@ struct L10StateBrowser: View {
             L10TeamsRoot(pageID: pageID, state: state)
                 .id(state)
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 }
 
