@@ -51,11 +51,21 @@ import SwiftUI
     var body: some View {
         Group {
             // Lane G: merchant-center, merchant-onboarding and coop pages are hidden in Release; open player home.
-            if PlayerLaunch.isHidden(page: page) { playerHomeFallback } else { screen }
+            if PlayerLaunch.isHidden(page: page) { playerHomeFallback }
+            // QA-214: a guest is asked to sign in before any editor (publish, club create / edit / notify).
+            else if session.account == nil, Self.guestSignInPages.contains(page) { CYSignInRequiredState(identifier: "mp.deepLink.signIn") }
+            else { screen }
         }
         .environment(\.rootSignIn, entrySignIn)
         .accessibilityIdentifier("mp.deepLink.screen")
     }
+
+    /// Editor pages that write as the signed-in author; a guest never sees the form (QA-214).
+    private static let guestSignInPages: Set<String> = [
+        "pages/publish/fabu/index", "pages/publish/topicadd/topicadd", "pages/publish/simple/index",
+        "pages/publish/activity/index", "pages/publish/templateadd/templateadd",
+        "pages/club/create/index", "pages/club/edit/index", "pages/club/notify/index"
+    ]
 
     /// Lane G fallback for a hidden page: the same handoff as `pages/index/index`.
     @ViewBuilder private var playerHomeFallback: some View {
