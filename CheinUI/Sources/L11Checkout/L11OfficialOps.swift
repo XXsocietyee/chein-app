@@ -1,0 +1,1060 @@
+import CheinDesign
+import CheinRoute
+import SwiftUI
+
+// MARK: - official-inbox (官方活动邀约) · official-mine (我发布的) · official-organizer (主办控制台)
+//
+// Prototype: proto/pages/ticketing-a/official-ops.js (copy verbatim from the mini-program pages/activity/official-*).
+// References: parity-ref-1220/all/official-{inbox,mine,organizer}.jpg. The app's data layer has no route for official
+// duties, broadcasts or the organiser commands yet, so outside the review host these pages show the honest unavailable
+// state (`L11OfficialUnavailable`). Every confirm is a system alert (owner: organizer bulk actions are confirmations).
+
+enum L11Official {
+    static let ids: Set<String> = ["official-inbox", "official-mine", "official-organizer"]
+
+    static func title(_ id: String) -> CheinCopy {
+        switch id {
+        case "official-inbox": CheinCopy(zh: "官方活动邀约", en: "Official event invites")
+        case "official-mine": CheinCopy(zh: "我发布的", en: "Published by me")
+        default: CheinCopy(zh: "主办控制台", en: "Organizer console")
+        }
+    }
+}
+
+/// A system confirmation (title, message, one action), shown with `.alert`.
+struct L11Confirm: Identifiable {
+    let id = UUID()
+    let title: CheinCopy
+    let message: CheinCopy
+    let action: CheinCopy
+    var destructive = false
+    let run: () -> Void
+}
+
+extension View {
+    func l11Confirm(_ item: Binding<L11Confirm?>, lang: CheinLang) -> some View {
+        alert(item.wrappedValue?.title.text(lang) ?? "", isPresented: Binding(
+            get: { item.wrappedValue != nil },
+            set: { if !$0 { item.wrappedValue = nil } }
+        ), presenting: item.wrappedValue) { ask in
+            Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
+            Button(ask.action.text(lang), role: ask.destructive ? .destructive : nil) { ask.run() }
+        } message: { ask in
+            Text(ask.message.text(lang))
+        }
+    }
+
+    /// System large title; the system back on a pushed page, the lane back only on a root that can leave.
+    func l11OpsNav(_ title: CheinCopy, lang: CheinLang, isRoot: Bool, back: @escaping () -> Void) -> some View {
+        self
+            .navigationTitle(title.text(lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.large)
+            #endif
+            .toolbar {
+                if isRoot && CheinRoute.hasExit {
+                    ToolbarItem(placement: .topBarLeading) { CheinBackButton(action: back) }
+                }
+            }
+    }
+}
+
+/// The app without an official-ops route: never sample duties or broadcasts.
+struct L11OfficialUnavailable: View {
+    let pageID: String
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinNavigationRoot {
+            ScrollView { CheinUnavailable() }
+                .background(CheinPaper.ground.ignoresSafeArea())
+                .l11OpsNav(L11Official.title(pageID), lang: lang, isRoot: true) { CheinRoute.exitRoute() }
+        }
+    }
+}
+
+// MARK: - Shared pieces
+
+private struct L11OpsCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+private struct L11OpsHeader: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    var trailing: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title.text(lang))
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: CheinSpace.side)
+            if let trailing {
+                Text(verbatim: trailing).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent)
+        .padding(.bottom, CheinRadius.s)
+    }
+}
+
+/// A full-width text action at the bottom of a card (`退出本场职责`, `安全恢复原投递`, `发布活动`): hairline above.
+private struct L11OpsCardAction: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    var symbol: String?
+    var tint: Color = CheinPaper.danger
+    var enabled = true
+    var busy = false
+    let run: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            CheinPaperHairline(inset: 0)
+            Button(action: run) {
+                HStack(spacing: 10) {
+                    if busy {
+                        ProgressView().tint(tint)
+                    } else if let symbol {
+                        Image(systemName: symbol).font(.chein(.body, weight: .semibold)).accessibilityHidden(true)
+                    }
+                    Text(title.text(lang)).font(.chein(.body, weight: .semibold))
+                }
+                .foregroundStyle(enabled ? tint : CheinPaper.ink3)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(CheinPaperRowPress())
+            .disabled(!enabled || busy)
+        }
+    }
+}
+
+private struct L11OpsBanner: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var retry: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.danger)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title.text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                if let detail {
+                    Text(detail.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let retry {
+                Button(CheinCopy(zh: "重试", en: "Retry").text(lang), action: retry)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(minHeight: CheinHit.minimum)
+            }
+        }
+        .padding(CheinRadius.s)
+        .background(CheinPaper.danger.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct L11OpsSync: View {
+    @Environment(\.cheinLang) private var lang
+    let copy: CheinCopy
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small).tint(CheinPaper.ink2)
+            Text(copy.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+private struct L11OpsSkeleton: View {
+    @Environment(\.cheinLang) private var lang
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            ForEach(0..<3, id: \.self) { _ in
+                CheinRadius.continuous(CheinRadius.card).fill(CheinPaper.card).frame(height: 180)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 8)
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+    }
+}
+
+// MARK: - official-inbox
+
+private struct L11Duty: Identifiable {
+    enum Role { case organizer, coOrganizer, fulfillment }
+    enum Status { case invited, accepted, active }
+
+    let id: String
+    let title: CheinCopy
+    let city: CheinCopy
+    let role: Role
+    let status: Status
+    let scope: CheinCopy
+    let window: CheinCopy
+    let capacity: String?
+    let summary: CheinCopy?
+    let paused: Bool
+
+    var roleLabel: CheinCopy {
+        switch role {
+        case .organizer: CheinCopy(zh: "主办方", en: "Organizer")
+        case .coOrganizer: CheinCopy(zh: "协办方", en: "Co-organizer")
+        case .fulfillment: CheinCopy(zh: "商家履约", en: "Merchant fulfilment")
+        }
+    }
+
+    var glyph: String {
+        switch role {
+        case .organizer: "主"
+        case .coOrganizer: "协"
+        case .fulfillment: "商"
+        }
+    }
+
+    var statusLabel: (CheinCopy, Color) {
+        switch status {
+        case .invited: (CheinCopy(zh: "待你确认", en: "Needs you"), CheinPaper.warn)
+        case .accepted: (CheinCopy(zh: "已接受", en: "Accepted"), CheinPaper.jade)
+        case .active: (CheinCopy(zh: "履约中", en: "Active"), CheinPaper.roamGreen)
+        }
+    }
+
+    static let fixtures: [L11Duty] = [
+        L11Duty(id: "p1", title: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Files"), city: CheinCopy(zh: "上海", en: "Shanghai"),
+                role: .coOrganizer, status: .invited, scope: CheinCopy(zh: "本场整体职责", en: "Whole-event duty"),
+                window: CheinCopy(zh: "12月1日 09:00 — 12月31日 22:00", en: "Dec 1 09:00 — Dec 31 22:00"), capacity: "2",
+                summary: CheinCopy(zh: "沿外滩负责夜间接待与集合点签到。", en: "Night reception along the Bund and meeting-point check-in."), paused: false),
+        L11Duty(id: "p2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), city: CheinCopy(zh: "全国", en: "Nationwide"),
+                role: .fulfillment, status: .accepted, scope: CheinCopy(zh: "指定节点职责", en: "Assigned stops"),
+                window: CheinCopy(zh: "未限定服务时段", en: "No service window"), capacity: nil,
+                summary: CheinCopy(zh: "在指定节点提供到店履约。", en: "In-store fulfilment at assigned stops."), paused: true),
+        L11Duty(id: "p3", title: CheinCopy(zh: "城市相机 · 秋日限定", en: "City Camera · Autumn"), city: CheinCopy(zh: "上海", en: "Shanghai"),
+                role: .organizer, status: .active, scope: CheinCopy(zh: "本场整体职责", en: "Whole-event duty"),
+                window: CheinCopy(zh: "10月1日 10:00 — 11月15日 18:00", en: "Oct 1 10:00 — Nov 15 18:00"), capacity: nil,
+                summary: nil, paused: false)
+    ]
+}
+
+struct OfficialInboxView: View {
+    let store: L11Store
+    let state: String
+    @Environment(\.cheinLang) private var lang
+    @State private var shown = ""
+    @State private var confirm: L11Confirm?
+    @State private var busy: String?
+
+    private var current: String { shown.isEmpty ? state : shown }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                switch current {
+                case "loading":
+                    L11OpsSkeleton()
+                case "error":
+                    CheinPaperUnavailable(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "邀约加载失败", en: "Couldn't load invites").text(lang),
+                                          detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again").text(lang),
+                                          actionTitle: CheinCopy(zh: "重试", en: "Retry").text(lang)) { shown = "normal" }
+                case "empty":
+                    CheinPaperUnavailable(symbol: "tray", title: CheinCopy(zh: "暂无待处理的活动职责", en: "No event duties waiting on you").text(lang))
+                        .padding(.top, 80)
+                case "signed-out":
+                    CheinPaperUnavailable(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
+                                          actionTitle: CheinCopy(zh: "登录", en: "Log in").text(lang)) { store.go("login") }
+                default:
+                    if current == "refreshing" { L11OpsSync(copy: CheinCopy(zh: "正在同步最新邀约…", en: "Syncing the latest invites…")) }
+                    ForEach(duties) { duty in card(duty) }
+                }
+            }
+            .padding(.top, 4)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .refreshable { shown = "normal" }
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .l11OpsNav(L11Official.title("official-inbox"), lang: lang, isRoot: store.path.isEmpty) { store.pop() }
+        .l11Confirm($confirm, lang: lang)
+    }
+
+    private var duties: [L11Duty] {
+        current == "submitting" || current == "action-error" ? Array(L11Duty.fixtures.prefix(1)) : L11Duty.fixtures
+    }
+
+    private func card(_ duty: L11Duty) -> some View {
+        let submitting = (current == "submitting" && duty.id == "p1") || busy == duty.id
+        let failed = current == "action-error" && duty.id == "p1"
+        return L11OpsCard {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    CheinSeal(duty.glyph, size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(duty.title.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                        Text(verbatim: "\(duty.city.text(lang)) · \(duty.roleLabel.text(lang))")
+                            .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    CheinPaperDot(duty.statusLabel.0.text(lang), color: duty.statusLabel.1)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    kv(CheinCopy(zh: "职责", en: "Duty"), duty.scope.text(lang))
+                    kv(CheinCopy(zh: "时段", en: "Window"), duty.window.text(lang))
+                    if let capacity = duty.capacity { kv(CheinCopy(zh: "承接名额", en: "Capacity"), capacity) }
+                    if duty.paused {
+                        CheinPaperDot(CheinCopy(zh: "本场已暂停 · 以主办通知为准", en: "Event paused · follow the organizer's notice").text(lang), color: CheinPaper.warn)
+                    }
+                    if let summary = duty.summary {
+                        Text(summary.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if duty.role == .organizer {
+                        Text(CheinCopy(zh: "要换主办，先邀请对方接受，再由你转交", en: "To change organizer, invite them to accept, then hand over").text(lang))
+                            .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3)
+                    }
+                    if failed {
+                        L11OpsBanner(title: CheinCopy(zh: "这次操作没有完成", en: "That didn't go through"),
+                                     detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")) { ask(.accept, duty) }
+                    }
+                }
+                .padding(.leading, 52)
+                .padding(.top, CheinRadius.s)
+                if duty.status == .invited {
+                    HStack(spacing: CheinRadius.s) {
+                        pill(submitting ? CheinCopy(zh: "正在拒绝…", en: "Declining…") : CheinCopy(zh: "拒绝", en: "Decline"),
+                             fill: CheinPaper.danger.opacity(0.22), ink: CheinPaper.danger, enabled: !submitting) { ask(.decline, duty) }
+                        pill(submitting ? CheinCopy(zh: "正在接受…", en: "Accepting…") : CheinCopy(zh: "接受职责", en: "Accept duty"),
+                             fill: CheinPaper.primary, ink: CheinPaper.onPrimary, enabled: !submitting) { ask(.accept, duty) }
+                    }
+                    .padding(.top, CheinSpace.side)
+                    if submitting {
+                        Text(CheinCopy(zh: "正在提交，请稍候", en: "Submitting, please wait").text(lang))
+                            .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
+                            .frame(maxWidth: .infinity).padding(.top, 6)
+                    }
+                }
+            }
+            .padding(CheinSpace.side)
+            if duty.status != .invited && duty.role != .organizer {
+                L11OpsCardAction(title: CheinCopy(zh: "退出本场职责", en: "Leave this duty")) { ask(.withdraw, duty) }
+            }
+        }
+        .contextMenu {
+            if duty.status != .invited && duty.role != .organizer {
+                Button(role: .destructive) { ask(.withdraw, duty) } label: {
+                    Label(CheinCopy(zh: "退出本场职责", en: "Leave this duty").text(lang), systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            }
+        }
+    }
+
+    private func kv(_ label: CheinCopy, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label.text(lang)).foregroundStyle(CheinPaper.ink2)
+            Spacer(minLength: CheinRadius.s)
+            Text(verbatim: value).foregroundStyle(CheinPaper.ink).multilineTextAlignment(.trailing)
+        }
+        .font(.chein(.subhead))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func pill(_ title: CheinCopy, fill: Color, ink: Color, enabled: Bool, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .background(fill, in: Capsule())
+                .opacity(enabled ? 1 : 0.6)
+        }
+        .buttonStyle(CheinPressStyle(.pill))
+        .disabled(!enabled)
+    }
+
+    private enum Action { case accept, decline, withdraw }
+
+    private func ask(_ action: Action, _ duty: L11Duty) {
+        let organizer = duty.role == .organizer
+        let title: CheinCopy
+        let message: CheinCopy
+        switch action {
+        case .accept:
+            title = organizer ? CheinCopy(zh: "接受主办邀约", en: "Accept the organizer invite") : CheinCopy(zh: "接受本场职责", en: "Accept this duty")
+            message = organizer
+                ? CheinCopy(zh: "接受后会成为本场唯一主办，或成为已接受的候任主办等待受控转交。", en: "You become the event's only organizer, or the accepted successor awaiting a controlled handover.")
+                : CheinCopy(zh: "接受后会计入活动履约覆盖。", en: "Accepting counts toward the event's fulfilment coverage.")
+        case .decline:
+            title = CheinCopy(zh: "拒绝本场邀约", en: "Decline this invite")
+            message = organizer ? CheinCopy(zh: "拒绝会保留在活动审计中。", en: "Declining is kept in the event audit.")
+                : CheinCopy(zh: "该决定会留在活动审计中，并重新计算履约缺口。", en: "This stays in the event audit and the fulfilment gap is recalculated.")
+        case .withdraw:
+            title = CheinCopy(zh: "退出本场职责", en: "Leave this duty")
+            message = CheinCopy(zh: "该决定会留在活动审计中，并重新计算履约缺口。", en: "This stays in the event audit and the fulfilment gap is recalculated.")
+        }
+        let accept = action == .accept
+        confirm = L11Confirm(title: title, message: message,
+                             action: accept ? CheinCopy(zh: "确认接受", en: "Accept") : CheinCopy(zh: "确认", en: "Confirm"),
+                             destructive: !accept) {
+            busy = duty.id
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                busy = nil
+                shown = "normal"
+                store.toast(accept ? CheinCopy(zh: "已接受", en: "Accepted").text(lang) : CheinCopy(zh: "已更新", en: "Updated").text(lang), haptic: .success)
+            }
+        }
+    }
+}
+
+// MARK: - official-mine
+
+private struct L11Broadcast: Identifiable {
+    let id: String
+    let title: CheinCopy
+    let line: CheinCopy
+    let sent: Bool
+    let stats: [(String, CheinCopy)]
+    let reach: CheinCopy
+    let recover: Bool
+
+    static let fixtures: [L11Broadcast] = [
+        L11Broadcast(id: "b1", title: CheinCopy(zh: "夜行集合提醒", en: "Night walk meeting reminder"),
+                     line: CheinCopy(zh: "立即发送 · 发给 已报名玩家", en: "Sent now · to signed-up players"), sent: true,
+                     stats: [("128", CheinCopy(zh: "站内入库", en: "In-app stored")), ("40", CheinCopy(zh: "渠道受理", en: "Channel accepted")),
+                             ("3", CheinCopy(zh: "明确拒绝", en: "Refused"))],
+                     reach: CheinCopy(zh: "站内已入库 128 · 订阅渠道受理 40 · 明确拒绝 3 · 未提交 12 · 可恢复 6 · 结果不明 1 · 历史待核 0 · 频控未发 2；不代表已读",
+                                      en: "In-app stored 128 · subscription accepted 40 · refused 3 · not submitted 12 · recoverable 6 · unknown 1 · pending audit 0 · rate-limited 2; not read receipts"),
+                     recover: true),
+        L11Broadcast(id: "b2", title: CheinCopy(zh: "胶片计划开场", en: "Film project opening"),
+                     line: CheinCopy(zh: "定时发送 · 发给 关注用户", en: "Scheduled · to followers"), sent: false,
+                     stats: [("0", CheinCopy(zh: "站内触达", en: "In-app reach"))],
+                     reach: CheinCopy(zh: "站内触达 0 人", en: "In-app reach 0"), recover: false)
+    ]
+}
+
+struct OfficialMineView: View {
+    let store: L11Store
+    let state: String
+    @Environment(\.cheinLang) private var lang
+    @State private var shown = ""
+    @State private var confirm: L11Confirm?
+    @State private var reach: L11Broadcast.ID?
+
+    private var current: String { shown.isEmpty ? state : shown }
+    private var emptyLists: Bool { current == "empty" }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                switch current {
+                case "loading":
+                    L11OpsSkeleton()
+                case "no-permission":
+                    CheinPaperUnavailable(symbol: "lock", title: CheinCopy(zh: "无官方发布权限", en: "No official publishing access").text(lang),
+                                          actionTitle: CheinCopy(zh: "返回", en: "Back").text(lang)) { store.pop() }
+                        .padding(.top, 80)
+                case "error":
+                    CheinPaperUnavailable(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "发布记录加载失败", en: "Couldn't load your publishing").text(lang),
+                                          actionTitle: CheinCopy(zh: "重试", en: "Retry").text(lang)) { shown = "normal" }
+                default:
+                    if current == "refreshing" { L11OpsSync(copy: CheinCopy(zh: "正在更新发布记录…", en: "Updating your publishing…")) }
+                    events
+                    broadcasts
+                }
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .refreshable { shown = "normal" }
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .l11OpsNav(L11Official.title("official-mine"), lang: lang, isRoot: store.path.isEmpty) { store.pop() }
+        .l11Confirm($confirm, lang: lang)
+        .sheet(item: Binding(get: { reach.map { L11ReachID(id: $0) } }, set: { reach = $0?.id })) { item in
+            reachSheet(L11Broadcast.fixtures.first { $0.id == item.id } ?? L11Broadcast.fixtures[0])
+        }
+    }
+
+    @ViewBuilder private var events: some View {
+        L11OpsHeader(title: CheinCopy(zh: "我发起的活动", en: "Events I started"), trailing: emptyLists ? "0" : "2")
+        if emptyLists {
+            CheinPaperUnavailable(symbol: "calendar", title: CheinCopy(zh: "还没发过活动", en: "No events yet").text(lang))
+        } else {
+            L11OpsCard {
+                CheinPaperRow(CheinCopy(zh: "外滩夜行档案", en: "Bund Night Files").text(lang),
+                              subtitle: CheinCopy(zh: "上海 · 城市探索", en: "Shanghai · City exploration").text(lang),
+                              action: { store.go("official-detail", params: ["id": "oe1"]) }, lead: { thumb("fe-night.jpg") }) {
+                    CheinPaperDot(CheinCopy(zh: "报名中", en: "Open").text(lang), color: CheinPaper.roamGreen)
+                }
+                CheinPaperRow(CheinCopy(zh: "主办控制台", en: "Organizer console").text(lang),
+                              subtitle: CheinCopy(zh: "发布 · 暂停 · 恢复", en: "Publish · pause · resume").text(lang),
+                              separator: 72,
+                              action: { store.go("official-organizer", params: ["id": "oe1"]) }) {
+                    CheinPaperLeadIcon("gearshape", tint: CheinPaper.ink, size: 44)
+                }
+                CheinPaperRow(CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project").text(lang),
+                              subtitle: CheinCopy(zh: "全国", en: "Nationwide").text(lang), separator: 72,
+                              action: { store.go("official-detail", params: ["id": "oe2"]) }, lead: { thumb("city-camera.jpg") }) {
+                    CheinPaperDot(CheinCopy(zh: "草稿", en: "Draft").text(lang), color: CheinPaper.ink3)
+                }
+            }
+        }
+    }
+
+    private func thumb(_ path: String) -> some View {
+        CheinPicture(path)
+            .frame(width: 44, height: 44)
+            .clipShape(CheinRadius.continuous(10))
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var broadcasts: some View {
+        L11OpsHeader(title: CheinCopy(zh: "我发的通知", en: "Notices I sent"), trailing: emptyLists ? "0" : "2")
+        if emptyLists {
+            CheinPaperUnavailable(symbol: "bell", title: CheinCopy(zh: "还没发过通知", en: "No notices yet").text(lang))
+        } else {
+            VStack(spacing: CheinRadius.s) {
+                ForEach(L11Broadcast.fixtures) { item in broadcastCard(item) }
+            }
+        }
+    }
+
+    private func broadcastCard(_ item: L11Broadcast) -> some View {
+        L11OpsCard {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    CheinPaperLeadIcon("megaphone.fill", tint: CheinPaper.ink, size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                        Text(item.line.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    CheinPaperDot(item.sent ? CheinCopy(zh: "已发送", en: "Sent").text(lang) : CheinCopy(zh: "待发送", en: "Scheduled").text(lang),
+                                  color: item.sent ? CheinPaper.jade : CheinPaper.warn)
+                }
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(item.stats.enumerated()), id: \.offset) { _, stat in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: stat.0).font(.cheinNumber(24, relativeTo: .title2)).monospacedDigit().foregroundStyle(CheinPaper.ink)
+                            Text(stat.1.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                    if item.stats.count < 3 { Spacer() }
+                }
+                if item.recover {
+                    if current == "stats" {
+                        Text(item.reach.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Button { reach = item.id } label: {
+                            Label(CheinCopy(zh: "全部触达数据", en: "All reach data").text(lang), systemImage: "info.circle")
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinPaper.ink2)
+                                .frame(minHeight: 32)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(CheinPressStyle(.row))
+                    }
+                    if current == "recover-error" {
+                        L11OpsBanner(title: CheinCopy(zh: "这次恢复没有完成", en: "The recovery didn't finish"))
+                    }
+                }
+            }
+            .padding(CheinSpace.side)
+            if item.recover {
+                L11OpsCardAction(title: CheinCopy(zh: "安全恢复原投递", en: "Safely restore original delivery"), symbol: "arrow.clockwise") {
+                    confirm = L11Confirm(
+                        title: CheinCopy(zh: "安全恢复原投递", en: "Safely restore original delivery"),
+                        message: CheinCopy(zh: "只会按原收件人恢复，结果不明或历史待核的不会重发。", en: "Restores to the original recipients only; unknown or pending-audit results are not resent."),
+                        action: CheinCopy(zh: "确定", en: "OK")
+                    ) {
+                        shown = "stats"
+                        store.toast(CheinCopy(zh: "已提交恢复", en: "Recovery submitted").text(lang), haptic: .success)
+                    }
+                }
+            }
+        }
+    }
+
+    private func reachSheet(_ item: L11Broadcast) -> some View {
+        NavigationStack {
+            ScrollView {
+                Text(item.reach.text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CheinSpace.side)
+            }
+            .background(CheinPaper.ground.ignoresSafeArea())
+            .navigationTitle(item.title.text(lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(CheinCopy(zh: "关闭", en: "Close").text(lang)) { reach = nil }.foregroundStyle(CheinPaper.ink)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CheinPaper.ground)
+    }
+}
+
+private struct L11ReachID: Identifiable { let id: String }
+
+// MARK: - official-organizer
+
+struct OfficialOrganizerView: View {
+    let store: L11Store
+    let state: String
+    @Environment(\.cheinLang) private var lang
+    @State private var shown = ""
+    @State private var confirm: L11Confirm?
+    @State private var picks: [String: String] = [:]
+    @State private var extras: [String: String] = [:]
+    @State private var resumeNote = ""
+    @State private var checkinCode = ""
+    @State private var formError = false
+    @State private var privacyShown = false
+
+    private var current: String {
+        let value = shown.isEmpty ? state : shown
+        return value == "normal" ? "ready" : value
+    }
+
+    private static let pauseFields: [(key: String, label: CheinCopy, presets: [CheinCopy])] = [
+        ("reason", CheinCopy(zh: "暂停原因", en: "Reason"), [
+            CheinCopy(zh: "天气或安全原因", en: "Weather or safety"), CheinCopy(zh: "场地或合作商家临时不可用", en: "Venue or partner unavailable"),
+            CheinCopy(zh: "活动内容或任务需要修正", en: "Content or tasks need fixing")]),
+        ("impactScope", CheinCopy(zh: "影响范围", en: "Impact"), [
+            CheinCopy(zh: "全部已报名玩家", en: "All signed-up players"), CheinCopy(zh: "部分节点或任务", en: "Some stops or tasks"),
+            CheinCopy(zh: "尚未报名的玩家", en: "Players not yet signed up")]),
+        ("alternativePlan", CheinCopy(zh: "替代方案", en: "Alternative"), [
+            CheinCopy(zh: "恢复后按原计划继续", en: "Continue as planned after resuming"), CheinCopy(zh: "改期，时间另行通知", en: "Reschedule, time to follow"),
+            CheinCopy(zh: "暂无替代方案，恢复前不开放", en: "None; closed until resumed")]),
+        ("notificationPlan", CheinCopy(zh: "通知策略", en: "Notification"), [
+            CheinCopy(zh: "站内通知全部已报名玩家", en: "Notify all signed-up players in app"), CheinCopy(zh: "主办方另行发布公告", en: "Organizer posts a notice"),
+            CheinCopy(zh: "影响较小，暂不单独通知", en: "Minor; no separate notice")])
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                switch current {
+                case "loading":
+                    VStack(spacing: CheinRadius.s) {
+                        ProgressView().tint(CheinPaper.ink2)
+                        Text(CheinCopy(zh: "正在确认主办身份", en: "Confirming organizer access").text(lang))
+                            .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 120)
+                case "missing":
+                    gate("info.circle", CheinCopy(zh: "链接已失效", en: "This link has expired"), nil, CheinCopy(zh: "返回", en: "Back")) { store.pop() }
+                case "denied":
+                    gate("lock", CheinCopy(zh: "只有本场主办方可以使用控制台", en: "Only this event's organizer can use the console"), nil,
+                         CheinCopy(zh: "返回", en: "Back")) { store.pop() }
+                case "error":
+                    gate("wifi.exclamationmark", CheinCopy(zh: "控制台加载失败", en: "Couldn't load the console"),
+                         CheinCopy(zh: "网络没连上，请重试", en: "No connection, please retry"), CheinCopy(zh: "重试", en: "Retry")) { shown = "ready" }
+                case "account":
+                    gate("person.crop.circle.badge.exclamationmark", CheinCopy(zh: "控制台加载失败", en: "Couldn't load the console"),
+                         CheinCopy(zh: "账号状态已变化，请重新加载", en: "Your account changed, please reload"), CheinCopy(zh: "重新加载", en: "Reload")) { shown = "ready" }
+                default:
+                    console
+                }
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { if current == "unknown" { shown = "ready" } }
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .l11OpsNav(L11Official.title("official-organizer"), lang: lang, isRoot: store.path.isEmpty) { store.pop() }
+        .l11Confirm($confirm, lang: lang)
+        .sheet(isPresented: $privacyShown) { privacySheet }
+    }
+
+    private func gate(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy?, _ action: CheinCopy, run: @escaping () -> Void) -> some View {
+        CheinPaperUnavailable(symbol: symbol, title: title.text(lang), detail: detail?.text(lang), actionTitle: action.text(lang), action: run)
+            .padding(.top, 80)
+    }
+
+    private var paused: Bool { current == "paused" }
+    private var published: Bool { paused || current == "success" }
+
+    @ViewBuilder private var console: some View {
+        if current == "recovery" { recoveryCard.padding(.top, 4) }
+        header.padding(.top, 4)
+        if current == "success" {
+            L11OpsCard {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(CheinCopy(zh: "活动已发布", en: "Event published").text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                    Text(CheinCopy(zh: "已按平台最新记录刷新。", en: "Refreshed from the latest platform record.").text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                }
+                .padding(CheinSpace.side)
+            }
+            .padding(.top, CheinRadius.s)
+            .accessibilityAddTraits(.updatesFrequently)
+        }
+        L11OpsHeader(title: CheinCopy(zh: "发布", en: "Publish"))
+        publishCard
+        L11OpsHeader(title: paused ? CheinCopy(zh: "恢复", en: "Resume") : CheinCopy(zh: "暂停", en: "Pause"))
+        if paused { resumeCard } else { pauseCards }
+        L11OpsHeader(title: CheinCopy(zh: "赛事联络与到场签到", en: "Contacts and on-site check-in"))
+        attendCard
+    }
+
+    private var header: some View {
+        L11OpsCard {
+            CheinPaperRow(CheinCopy(zh: "外滩夜行档案", en: "Bund Night Files").text(lang),
+                          subtitle: lifecycle.text(lang), titleWeight: .semibold,
+                          action: { store.go("official-detail", params: ["id": "oe1"]) },
+                          lead: {
+                              CheinPicture("fe-night.jpg").frame(width: 44, height: 44).clipShape(CheinRadius.continuous(10)).accessibilityHidden(true)
+                          }) {
+                CheinPaperDot(paused ? CheinCopy(zh: "已暂停", en: "Paused").text(lang) : CheinCopy(zh: "正常运行", en: "Running").text(lang),
+                              color: paused ? CheinPaper.warn : CheinPaper.jade)
+            }
+        }
+    }
+
+    private var lifecycle: CheinCopy {
+        if paused { return CheinCopy(zh: "已暂停 · 暂停原因：天气或安全原因", en: "Paused · reason: weather or safety") }
+        if published { return CheinCopy(zh: "已排期", en: "Scheduled") }
+        return CheinCopy(zh: "草稿", en: "Draft")
+    }
+
+    private var publishCard: some View {
+        let check: (symbol: String, tint: Color, title: CheinCopy, detail: CheinCopy) = {
+            switch current {
+            case "blocked":
+                return ("xmark", CheinPaper.danger, CheinCopy(zh: "发布检查未通过", en: "Publish check failed"), CheinCopy(zh: "需先处理：缺少任务", en: "Fix first: tasks missing"))
+            case "unknown":
+                return ("questionmark", CheinPaper.ink2, CheinCopy(zh: "发布检查结果没读到", en: "Couldn't read the publish check"), CheinCopy(zh: "下拉刷新后再试", en: "Pull to refresh and try again"))
+            default:
+                return ("checkmark", CheinPaper.jade, CheinCopy(zh: "发布检查已通过", en: "Publish check passed"), CheinCopy(zh: "发布后对报名可见", en: "Visible for sign-up once published"))
+            }
+        }()
+        let enabled = !(current == "blocked" || current == "unknown" || published)
+        let hint: CheinCopy? = current == "unknown" ? CheinCopy(zh: "活动状态没读到，刷新后再操作", en: "Status unknown; refresh before acting")
+            : (published ? CheinCopy(zh: "活动已发布，只有草稿需要发布", en: "Already published; only drafts need publishing") : nil)
+        return L11OpsCard {
+            HStack(spacing: CheinRadius.s) {
+                CheinPaperLeadIcon(check.symbol, tint: check.tint, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(check.title.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                    Text(check.detail.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(CheinSpace.side)
+            .accessibilityElement(children: .combine)
+            L11OpsCardAction(title: CheinCopy(zh: "发布活动", en: "Publish event"), symbol: "arrow.up", enabled: enabled, busy: current == "submitting") {
+                confirm = L11Confirm(
+                    title: CheinCopy(zh: "发布「外滩夜行档案」？", en: "Publish “Bund Night Files”?"),
+                    message: CheinCopy(zh: "通过发布检查后对报名可见，按设定的报名与开始时间自动推进。任务、绑定点位与履约需求一并生效。排期后活动详情对玩家可见；之后需要停下只能用暂停。此操作不可撤销，发布后无法退回草稿。",
+                                       en: "Once the check passes it opens for sign-up and advances on the set sign-up and start times. Tasks, bound spots and fulfilment needs take effect together. After scheduling players can see the event; to stop it later you can only pause. This can't be undone or returned to draft."),
+                    action: CheinCopy(zh: "发布活动", en: "Publish"), destructive: true
+                ) { finish("success", CheinCopy(zh: "活动已发布", en: "Event published")) }
+            }
+            if let hint {
+                Text(hint.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3)
+                    .padding(.horizontal, CheinSpace.side).padding(.bottom, CheinRadius.s)
+            }
+        }
+    }
+
+    @ViewBuilder private var pauseCards: some View {
+        VStack(spacing: CheinRadius.s) {
+            ForEach(Array(Self.pauseFields.enumerated()), id: \.offset) { _, field in
+                L11OpsCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(field.label.text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                        L11OpsWrap {
+                            ForEach(Array(field.presets.enumerated()), id: \.offset) { _, preset in
+                                let on = picks[field.key] == preset.zh
+                                CheinPaperChip(preset.text(lang), isOn: on) {
+                                    picks[field.key] = on ? nil : preset.zh
+                                    formError = false
+                                }
+                            }
+                        }
+                        CheinTextField(CheinCopy(zh: "补充说明", en: "Add a note").text(lang),
+                                       text: Binding(get: { extras[field.key] ?? "" }, set: { extras[field.key] = $0; formError = false }),
+                                       helper: CheinCopy(zh: "没有合适选项时必填", en: "Required when no option fits").text(lang),
+                                       limit: 200, multiline: true)
+                    }
+                    .padding(CheinSpace.side)
+                }
+            }
+            if formError || current == "form-error" {
+                L11OpsBanner(title: CheinCopy(zh: "还不能提交", en: "Can't submit yet"),
+                             detail: CheinCopy(zh: "暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句", en: "Pick or write something for the reason, impact, alternative and notification"))
+                    .padding(.horizontal, CheinSpace.side)
+            }
+            L11OpsDanger(title: CheinCopy(zh: "暂停活动", en: "Pause event")) { askPause() }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 4)
+        }
+    }
+
+    private var resumeCard: some View {
+        VStack(spacing: CheinRadius.s) {
+            L11OpsCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(CheinCopy(zh: "风险处理说明", en: "Risk handling note").text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                    CheinTextField(CheinCopy(zh: "说明暂停原因已如何处理", en: "How the pause reason was handled").text(lang),
+                                   text: $resumeNote, limit: 200, multiline: true)
+                }
+                .padding(CheinSpace.side)
+            }
+            CheinButton(CheinCopy(zh: "恢复活动", en: "Resume event").text(lang)) {
+                guard !resumeNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    store.toast(CheinCopy(zh: "恢复必须填写风险处理说明", en: "Resuming needs a risk handling note").text(lang), haptic: .warning)
+                    return
+                }
+                confirm = L11Confirm(
+                    title: CheinCopy(zh: "恢复「外滩夜行档案」？", en: "Resume “Bund Night Files”?"),
+                    message: CheinCopy(zh: "平台会先重新做发布检查，不通过会拒绝恢复并给出原因。恢复后活动按当前时间回到对应阶段。如果活动已过结束时间，会转入待结算而不是恢复运行。",
+                                       en: "The platform re-runs the publish check first and refuses with a reason if it fails. The event returns to the stage for the current time; past its end it moves to settlement instead."),
+                    action: CheinCopy(zh: "恢复活动", en: "Resume")
+                ) { finish("ready", CheinCopy(zh: "活动已恢复", en: "Event resumed")) }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private var attendCard: some View {
+        L11OpsCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(CheinCopy(zh: "主办值班 · 活动当天", en: "Organizer on duty · event day").text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                Text(CheinCopy(zh: "签到窗口：尚未配置（北京时间）", en: "Check-in window: not set (Beijing time)").text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                Text(CheinCopy(zh: "拨号不代表已接听或救援已受理；不上传你的位置。保险不是参与必要条件。", en: "Dialling doesn't mean answered or rescue accepted; your location isn't uploaded. Insurance isn't required to take part.").text(lang))
+                    .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)
+                Text(CheinCopy(zh: "我已确认以上岗位电话可公开，并负责其有效性", en: "I confirm these duty phones may be public and are valid").text(lang))
+                    .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
+                CheinButton(CheinCopy(zh: "保存联系与签到配置", en: "Save contacts and check-in").text(lang), kind: .secondary, haptic: .light) {
+                    store.toast(CheinCopy(zh: "已保存联系与签到配置", en: "Contacts and check-in saved").text(lang))
+                }
+                CheinTextField(CheinCopy(zh: "完整签到码（不是号码布）", en: "Full check-in code (not the bib)").text(lang), text: $checkinCode, keyboard: .capitals, submitLabel: .done)
+                HStack(spacing: CheinRadius.s) {
+                    CheinButton(CheinCopy(zh: "扫描候选码", en: "Scan a code").text(lang), kind: .secondary, haptic: .light) { privacyShown = true }
+                    CheinButton(CheinCopy(zh: "核验到场签到", en: "Verify check-in").text(lang), kind: .secondary, haptic: .light) {
+                        store.toast(CheinCopy(zh: "请使用完整的本场签到码，不是号码布或核销码", en: "Use this event's full check-in code, not the bib or redemption code").text(lang))
+                    }
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    private var recoveryCard: some View {
+        L11OpsCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                Text(CheinCopy(zh: "原请求结果待确认；输入已保留，请查询或按原请求重试", en: "The original request's result is pending; your input is kept. Query it or retry the original request.").text(lang))
+                    .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
+                Button(CheinCopy(zh: "复制请求号", en: "Copy request ID").text(lang)) {
+                    store.toast(CheinCopy(zh: "请求号已复制", en: "Request ID copied").text(lang))
+                }
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinPaper.coral)
+                .frame(minHeight: CheinHit.minimum)
+                CheinButton(CheinCopy(zh: "查询原请求", en: "Query the original request").text(lang), kind: .secondary, haptic: .light) {
+                    store.toast(CheinCopy(zh: "已查询原请求", en: "Original request queried").text(lang))
+                }
+                CheinButton(CheinCopy(zh: "按原输入重试", en: "Retry with the original input").text(lang), kind: .secondary, haptic: .light) {
+                    store.toast(CheinCopy(zh: "已按原输入重试", en: "Retried with the original input").text(lang))
+                }
+                CheinButton(CheinCopy(zh: "终止尚未执行的请求", en: "Stop the unexecuted request").text(lang), kind: .secondary, haptic: .warning) {
+                    store.toast(CheinCopy(zh: "已终止尚未执行的请求", en: "Unexecuted request stopped").text(lang))
+                }
+                Text(CheinCopy(zh: "终止只针对未执行的原请求；已经提交的业务不会撤销。", en: "Stopping only affects the unexecuted original request; submitted work isn't undone.").text(lang))
+                    .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    private var privacySheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                Text(CheinCopy(zh: "仅在你使用对应功能时收集必要信息", en: "We collect only what a feature needs, when you use it").text(lang))
+                    .font(.chein(.body)).foregroundStyle(CheinPaper.ink)
+                Text(CheinCopy(zh: "可随时在「设置 · 隐私与定位」中撤回授权", en: "Withdraw any time in Settings · Privacy & location").text(lang))
+                    .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                Spacer(minLength: CheinSpace.side)
+                Text(CheinCopy(zh: "继续即表示同意《用户服务协议》《隐私保护指引》", en: "By continuing you agree to the Terms of Service and Privacy Guidelines").text(lang))
+                    .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).frame(maxWidth: .infinity)
+                CheinButton(CheinCopy(zh: "同意并继续", en: "Agree and continue").text(lang)) {
+                    privacyShown = false
+                    store.go("scan-entry")
+                }
+                CheinButton(CheinCopy(zh: "暂不同意", en: "Not now").text(lang), kind: .secondary, haptic: .light) { privacyShown = false }
+            }
+            .padding(CheinSpace.side)
+            .background(CheinPaper.ground.ignoresSafeArea())
+            .navigationTitle(CheinCopy(zh: "隐私保护", en: "Privacy").text(lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(CheinCopy(zh: "关闭", en: "Close").text(lang)) { privacyShown = false }.foregroundStyle(CheinPaper.ink)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CheinPaper.ground)
+    }
+
+    private func askPause() {
+        let missing = Self.pauseFields.contains { field in
+            (picks[field.key] ?? "").isEmpty && (extras[field.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if missing {
+            formError = true
+            store.toast(CheinCopy(zh: "暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句", en: "Pick or write something for the reason, impact, alternative and notification").text(lang), haptic: .warning)
+            return
+        }
+        confirm = L11Confirm(
+            title: CheinCopy(zh: "暂停「外滩夜行档案」？", en: "Pause “Bund Night Files”?"),
+            message: CheinCopy(zh: "暂停后玩家侧显示活动已暂停，通知策略记为待执行。暂停期间不能报名、到达证据不计入、承接方不能变更履约；原定结束时间不变。填写的通知策略不会自动群发，状态记为「待执行」，需要按策略另行通知。",
+                               en: "Players see the event as paused and the notification plan is marked pending. While paused: no sign-ups, arrival evidence doesn't count, partners can't change fulfilment; the end time stays. The plan isn't sent automatically — notify per the plan yourself."),
+            action: CheinCopy(zh: "暂停活动", en: "Pause"), destructive: true
+        ) { finish("paused", CheinCopy(zh: "活动已暂停", en: "Event paused")) }
+    }
+
+    private func finish(_ next: String, _ toast: CheinCopy) {
+        shown = "submitting"
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            shown = next
+            store.toast(toast.text(lang), haptic: .success)
+        }
+    }
+}
+
+/// The destructive capsule (`btn danger`): our red fill, white label, system press.
+private struct L11OpsDanger: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    let run: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            run()
+        } label: {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinPaper.danger, in: Capsule())
+        }
+        .buttonStyle(CheinPressStyle(.pill))
+        .cheinHaptic(.warning, trigger: taps)
+    }
+}
+
+/// Wrapping chip row (`.xm-oo-chip`), leading aligned. Kit request: a shared flow layout in CheinDesign.
+private struct L11OpsWrap: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var line: CGFloat = 0
+        var widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                y += line + spacing
+                x = 0
+                line = 0
+            }
+            x += size.width + spacing
+            line = max(line, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                y += line + spacing
+                x = bounds.minX
+                line = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            line = max(line, size.height)
+        }
+    }
+}
+
+// MARK: - Previews (one per prototype state)
+
+#Preview("official-inbox normal") { L11CheckoutRoot(pageID: "official-inbox", state: "normal").l11CheckoutPreview(true) }
+#Preview("official-inbox loading") { L11CheckoutRoot(pageID: "official-inbox", state: "loading").l11CheckoutPreview(true) }
+#Preview("official-inbox error") { L11CheckoutRoot(pageID: "official-inbox", state: "error").l11CheckoutPreview(true) }
+#Preview("official-inbox empty") { L11CheckoutRoot(pageID: "official-inbox", state: "empty").l11CheckoutPreview(true) }
+#Preview("official-inbox signed-out") { L11CheckoutRoot(pageID: "official-inbox", state: "signed-out").l11CheckoutPreview(true) }
+#Preview("official-inbox refreshing") { L11CheckoutRoot(pageID: "official-inbox", state: "refreshing").l11CheckoutPreview(true) }
+#Preview("official-inbox submitting") { L11CheckoutRoot(pageID: "official-inbox", state: "submitting").l11CheckoutPreview(true) }
+#Preview("official-inbox action-error") { L11CheckoutRoot(pageID: "official-inbox", state: "action-error").l11CheckoutPreview(true) }
+
+#Preview("official-mine normal") { L11CheckoutRoot(pageID: "official-mine", state: "normal").l11CheckoutPreview(true) }
+#Preview("official-mine loading") { L11CheckoutRoot(pageID: "official-mine", state: "loading").l11CheckoutPreview(true) }
+#Preview("official-mine error") { L11CheckoutRoot(pageID: "official-mine", state: "error").l11CheckoutPreview(true) }
+#Preview("official-mine no-permission") { L11CheckoutRoot(pageID: "official-mine", state: "no-permission").l11CheckoutPreview(true) }
+#Preview("official-mine empty") { L11CheckoutRoot(pageID: "official-mine", state: "empty").l11CheckoutPreview(true) }
+#Preview("official-mine refreshing") { L11CheckoutRoot(pageID: "official-mine", state: "refreshing").l11CheckoutPreview(true) }
+#Preview("official-mine recover-error") { L11CheckoutRoot(pageID: "official-mine", state: "recover-error").l11CheckoutPreview(true) }
+#Preview("official-mine stats") { L11CheckoutRoot(pageID: "official-mine", state: "stats").l11CheckoutPreview(true) }
+
+#Preview("official-organizer ready") { L11CheckoutRoot(pageID: "official-organizer", state: "ready").l11CheckoutPreview(true) }
+#Preview("official-organizer loading") { L11CheckoutRoot(pageID: "official-organizer", state: "loading").l11CheckoutPreview(true) }
+#Preview("official-organizer missing") { L11CheckoutRoot(pageID: "official-organizer", state: "missing").l11CheckoutPreview(true) }
+#Preview("official-organizer denied") { L11CheckoutRoot(pageID: "official-organizer", state: "denied").l11CheckoutPreview(true) }
+#Preview("official-organizer error") { L11CheckoutRoot(pageID: "official-organizer", state: "error").l11CheckoutPreview(true) }
+#Preview("official-organizer account") { L11CheckoutRoot(pageID: "official-organizer", state: "account").l11CheckoutPreview(true) }
+#Preview("official-organizer blocked") { L11CheckoutRoot(pageID: "official-organizer", state: "blocked").l11CheckoutPreview(true) }
+#Preview("official-organizer unknown") { L11CheckoutRoot(pageID: "official-organizer", state: "unknown").l11CheckoutPreview(true) }
+#Preview("official-organizer paused") { L11CheckoutRoot(pageID: "official-organizer", state: "paused").l11CheckoutPreview(true) }
+#Preview("official-organizer form-error") { L11CheckoutRoot(pageID: "official-organizer", state: "form-error").l11CheckoutPreview(true) }
+#Preview("official-organizer submitting") { L11CheckoutRoot(pageID: "official-organizer", state: "submitting").l11CheckoutPreview(true) }
+#Preview("official-organizer success") { L11CheckoutRoot(pageID: "official-organizer", state: "success").l11CheckoutPreview(true) }
+#Preview("official-organizer recovery") { L11CheckoutRoot(pageID: "official-organizer", state: "recovery").l11CheckoutPreview(true) }

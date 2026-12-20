@@ -104,6 +104,9 @@ struct ClubDetailPage: View {
     @State private var viewerPath = ""
     @State private var holdLock = false
     @State private var holdPulse = 0
+    /// 分享出去的邀请页: the invite card (club-event) as a modal sheet (owner 12-19: invitations are never pages).
+    @State private var inviteShown = false
+    @State private var inviteNext: (page: String, state: String, params: [String: String])?
 
     private var sheet: L08DetailSheet? {
         get { sheetPile.last }
@@ -353,6 +356,29 @@ struct ClubDetailPage: View {
                 channelAdminNext = next
                 channelAdmin = false
             }
+        }
+        .sheet(isPresented: $inviteShown, onDismiss: {
+            guard let next = inviteNext else { return }
+            inviteNext = nil
+            go(next.page, state: next.state, params: next.params)
+        }) {
+            NavigationStack {
+                ClubEventPage(
+                    state: "normal",
+                    clubID: live?.clubID,
+                    params: nextMeetup.map { (event: L08Event) -> [String: String] in ["eventId": event.id] } ?? [:],
+                    onClose: { inviteShown = false },
+                    onNavigate: { page, state, params in
+                        // 打开俱乐部 lands on this club: just close the card.
+                        if page != "club-detail" { inviteNext = (page, state, params) }
+                        inviteShown = false
+                    }
+                )
+            }
+            .environmentObject(session)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(CheinPaper.ground)
         }
         .cheinHaptic(.medium, trigger: holdPulse)
         .modifier(L08DetailSheetStack(pile: $sheetPile, depth: 0) { AnyView(sheetBody($0)) })
@@ -750,8 +776,7 @@ struct ClubDetailPage: View {
                     title: CheinCopy(zh: "俱乐部日历", en: "Club calendar"),
                     subtitle: CheinCopy(zh: "订阅到 iOS 日历", en: "Subscribe in iOS Calendar")
                 ) {
-                    tabTaps += 1
-                    withAnimation(CheinMotion.push) { tab = 1 }
+                    go("club-calendar", params: clubParams)
                 }
                 hubDivider
                 hubRow(
@@ -759,8 +784,7 @@ struct ClubDetailPage: View {
                     title: CheinCopy(zh: "分享出去的邀请页", en: "Shared invite page"),
                     subtitle: CheinCopy(zh: "朋友点链接看到的一屏邀请", en: "What a friend sees when opening the link")
                 ) {
-                    posterStyle = 0
-                    sheet = .poster
+                    inviteShown = true
                 }
             }
             .padding(.horizontal, CheinSpace.side)

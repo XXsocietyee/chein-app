@@ -33,6 +33,12 @@ public enum L10Teams {
             id: "club-topic-story",
             title: "剧情与玩法",
             states: ["normal", "play", "empty", "loading", "error", "missing-param"]
+        ),
+        // N2 (12-20): 找队友 from proto zz-bets-clubs/pickup.js (no mini-program screen: always native).
+        CheinPageSpec(
+            id: "pickup-teams",
+            title: "找队友",
+            states: ["normal", "unverified", "joined", "leader", "all-full", "ended", "no-ticket"]
         )
     ]
 }
@@ -66,6 +72,8 @@ enum L10Entry: Equatable {
     static func resolve(_ id: String, hosted: Bool, live: Bool = false, teamID: Int? = nil,
                         registered: (String) -> Bool) -> Self {
         guard hosted else { return .preview }
+        // 找队友 has no old screen: the app always gets the native page (live, or its honest unavailable state).
+        if id == "pickup-teams" { return .live("pickup-teams") }
         if live {
             switch id {
             case "team-detail":
@@ -136,7 +144,9 @@ public struct L10TeamsRoot: View {
                                 teamID: params["teamId"].flatMap(Int.init),
                                 registered: { CheinSessionPage.path(for: $0) != nil }) {
         case .live(let destination):
-            if destination == "team-join", let code = params["code"], !code.isEmpty {
+            if destination == "pickup-teams" {
+                PickupTeamsView(state: "loading", live: liveData, hosted: true)
+            } else if destination == "team-join", let code = params["code"], !code.isEmpty {
                 // Owner 12-19: a received invitation is a sheet over 我的队伍, never the old join page.
                 MyTeamsView(state: "loading", live: liveData, inviteCode: code)
             } else if destination == "team-join" {
@@ -184,6 +194,8 @@ public struct L10TeamsRoot: View {
             TopicDetailView(state: state)
         case "club-topic-story":
             TopicStoryView(state: state)
+        case "pickup-teams":
+            PickupTeamsView(state: state)
         default:
             L10ExternalPage(pageID: id, state: state, params: params)
         }

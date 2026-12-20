@@ -3,3 +3,6 @@ official-detail
 checkout
 checkout-success
 participant-pick
+official-inbox
+official-mine
+official-organizer

@@ -16,7 +16,10 @@ enum L08ClubsContract {
         "club-group-code",
         "club-notify",
         "club-transfer",
-        "club-ai-plan"
+        "club-ai-plan",
+        "club-event",
+        "club-calendar",
+        "meetup-checkin"
     ]
 }
 

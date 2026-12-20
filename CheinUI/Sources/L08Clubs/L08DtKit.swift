@@ -19,7 +19,8 @@ enum L08DtLane {
     /// Pages this lane renders itself (`pages.txt`); they go through `L08Session.open` so they keep the session.
     static let pages: Set<String> = [
         "club-detail", "club-members", "club-mine", "club-badges", "club-apply", "club-create", "club-edit",
-        "club-enroll", "club-join-requests", "club-roles", "club-group-code", "club-notify", "club-transfer", "club-ai-plan"
+        "club-enroll", "club-join-requests", "club-roles", "club-group-code", "club-notify", "club-transfer", "club-ai-plan",
+        "club-calendar", "meetup-checkin"
     ]
 
     /// zz-club3 `chanFor(clubId)`: the channel conversation bound to a club (`P.chan.convs`: c1 → 外滩夜行俱乐部,

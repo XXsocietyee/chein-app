@@ -8,7 +8,8 @@ enum L10TeamsContract {
         "team-join",
         "my-teams",
         "club-topic-detail",
-        "club-topic-story"
+        "club-topic-story",
+        "pickup-teams"
     ]
 }
 

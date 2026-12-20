@@ -4,3 +4,4 @@ team-join
 my-teams
 club-topic-detail
 club-topic-story
+pickup-teams

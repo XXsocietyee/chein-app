@@ -702,7 +702,11 @@ extension L08Clubs {
         pages.contains { $0.id == pageID }
     }
 
+    /// N2 pages with no mini-program screen: always the native page (live, or its honest unavailable state).
+    static let nativeOnlyPages: Set<String> = ["club-event", "club-calendar", "meetup-checkin"]
+
     @MainActor static func isLiveNative(_ pageID: String) -> Bool {
-        (livePages.contains(pageID) && CheinData.resolve(L08ClubsData.self) != nil) || isAdminLiveNative(pageID)
+        nativeOnlyPages.contains(pageID)
+            || (livePages.contains(pageID) && CheinData.resolve(L08ClubsData.self) != nil) || isAdminLiveNative(pageID)
     }
 }

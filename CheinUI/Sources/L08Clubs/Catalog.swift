@@ -97,6 +97,22 @@ public enum L08Clubs {
             id: "club-ai-plan",
             title: "AI 策划",
             states: ["normal", "generating", "result", "error"]
+        ),
+        // N2 (12-20): club loop pages from proto zz-bets-clubs/event.js (no mini-program screen: always native).
+        CheinPageSpec(
+            id: "club-event",
+            title: "活动邀请页",
+            states: ["normal", "going", "paid", "full", "ended", "cancelled", "error"]
+        ),
+        CheinPageSpec(
+            id: "club-calendar",
+            title: "俱乐部日历",
+            states: ["normal", "subscribed", "empty", "loading"]
+        ),
+        CheinPageSpec(
+            id: "meetup-checkin",
+            title: "到场签到",
+            states: ["normal", "near", "checked", "early", "no-location", "no-app", "leader"]
         )
     ]
 }
