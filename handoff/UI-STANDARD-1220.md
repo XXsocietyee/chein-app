@@ -125,3 +125,10 @@ Adopted references and tools: Apple iOS & iPadOS 27 UI Kit (Figma/Sketch) for na
 System contribution criteria (useful, unique, usable, consistent, versatile) as the template for adding any new
 component to CheinDesign; Design Tokens Format Module 2025.10 (DTCG JSON) for the one token file; SnapshotPreviews
 (MIT) or swift-snapshot-testing (MIT) for snapshot tests from #Preview; Telegram-iOS source (GPL) for study only.
+
+## 9. Build hygiene for routines without a simulator (learned 12-20)
+
+- CheinUI targets iOS 17: wrap iOS 18+ APIs (`Group(subviews:)`, `Color.mix`, new modifiers) in `if #available` with a fallback.
+- Before deleting or renaming any type or member, `git grep` every use across CheinUI and App and update them all.
+- A PR is not done until its own CI run is green; "CI pending" is not a finish. If CI is queued, wait for it.
+- Keep lane boundaries: never move a shared symbol between files owned by different lanes.
