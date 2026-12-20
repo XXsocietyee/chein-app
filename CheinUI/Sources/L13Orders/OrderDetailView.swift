@@ -142,11 +142,8 @@ struct L13OrderDetailView: View {
                 }
                 refundBlock
                 teamBlock
-                // The timeline's step times are samples; the order read has no event log.
-                if session.data == nil {
-                    section(L13Copy.orderProgress) {
-                        L13Timeline(steps: timeline)
-                    }
+                section(L13Copy.orderProgress) {
+                    L13Timeline(steps: session.data == nil ? timeline : liveTimeline)
                 }
                 consentBlock
                 if paid {
@@ -231,7 +228,7 @@ struct L13OrderDetailView: View {
         .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
         .background {
             ZStack {
-                CheinPicture(L13Pictures.order(order.id))
+                L13CoverPicture(path: L13Pictures.order(order.id), url: order.coverURL)
                     .background(CheinColor.surface)
                 // `.ticketing-b-hero::after` scrim: .35 → .1 (35%) → .85 (88%) → ground.
                 LinearGradient(
@@ -610,6 +607,41 @@ struct L13OrderDetailView: View {
         content()
             .padding(CheinSpace.side)
             .background(CheinColor.ground)
+    }
+
+    /// Live: only the moments the order read carries (created, paid / signed up, first scan); the read has no
+    /// event log, so cancel and refund steps show without a time.
+    private var liveTimeline: [L13TimelineStep] {
+        let facts = order.facts
+        func time(_ raw: String?) -> CheinCopy? {
+            guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+            let shown = String(raw.prefix(16))
+            return CheinCopy(zh: shown, en: shown)
+        }
+        var steps: [L13TimelineStep] = [
+            L13TimelineStep(id: "created", title: L13Copy.created, time: time(facts?.signupDate), phase: .done)
+        ]
+        if paid || facts?.paidAt != nil {
+            steps.append(L13TimelineStep(id: "paid", title: order.free ? L13Copy.freeJoined : L13Copy.paidOk, time: time(facts?.paidAt), phase: .done))
+        }
+        switch status {
+        case .pendingPayment:
+            steps.append(L13TimelineStep(id: "wait", title: L13Copy.waitingPay, time: nil, phase: .current))
+        case .cancelled:
+            steps.append(L13TimelineStep(id: "cancelled", title: L13Copy.orderCancelled, time: nil, phase: .done))
+        case .refunding:
+            steps.append(L13TimelineStep(id: "back", title: L13Copy.refundingNow, time: nil, phase: .current))
+        case .refunded:
+            steps.append(L13TimelineStep(id: "back", title: L13Copy.refunded, time: nil, phase: .done))
+        case .manualRefund:
+            steps.append(L13TimelineStep(id: "check", title: L13Copy.supportChecking, time: nil, phase: .current))
+        case .inProgress, .completed:
+            steps.append(L13TimelineStep(id: "scan", title: L13Copy.firstScan, time: time(facts?.redeemedAt), phase: .done))
+            steps.append(L13TimelineStep(id: "done", title: L13Copy.finishRoute, time: nil, phase: status == .completed ? .done : .todo))
+        case .notStarted, .nonRefundable:
+            steps.append(L13TimelineStep(id: "show", title: L13Copy.showAtStart, time: nil, phase: .todo))
+        }
+        return steps
     }
 
     private var timeline: [L13TimelineStep] {

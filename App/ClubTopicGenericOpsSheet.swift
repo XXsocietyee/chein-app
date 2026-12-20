@@ -46,7 +46,7 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .task(id: action) { await readLedger() }
         .cyDialogSheet(Text(title), isPresented: $confirming, presenting: pendingPayload) { payload in
             Button("common.cancel", role: .cancel) {}

@@ -147,234 +147,62 @@ struct L11SwipeBack: ViewModifier {
     }
 }
 
-@Observable
-final class L11DragRelay {
-    var drag: CGFloat = 0
-    var release: CGFloat?
-    var lifted = false
-    var onLift: () -> Void = {}
-
-    func move(_ translation: CGFloat) {
-        if lifted == false {
-            lifted = true
-            onLift()
-        }
-        drag = translation
-    }
-
-    var releaseVelocity: CGFloat = 0
-
-    func finish(_ projected: CGFloat, velocity: CGFloat = 0) {
-        releaseVelocity = velocity
-        release = projected
-    }
-}
-
-private struct L11DragRelayKey: EnvironmentKey {
-    static let defaultValue = L11DragRelay()
-}
-
-extension EnvironmentValues {
-    var l11DragRelay: L11DragRelay {
-        get { self[L11DragRelayKey.self] }
-        set { self[L11DragRelayKey.self] = newValue }
-    }
-}
-
+/// Native sheets for `store.sheet`. Switching sheets keeps the previous one underneath; closing the top one returns to it.
 struct L11SheetStage<Content: View>: View {
     @Binding var sheet: L11Sheet?
-    var covered: Bool = false
-    var onLift: () -> Void
     @ViewBuilder var content: (L11Sheet, @escaping () -> Void) -> Content
 
     @State private var front: L11Sheet?
     @State private var behind: L11Sheet?
-    @State private var presented = false
-    @State private var cardHeight: CGFloat = 1
-    @State private var dismissing = false
-    @State private var dismissVelocity: CGFloat = 0
-    @State private var dismissTask: Task<Void, Never>?
-    @State private var relay = L11DragRelay()
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .bottom) {
-                if front != nil || behind != nil {
-                    CheinColor.ground
-                        .opacity(scrim)
-                        .ignoresSafeArea()
-                        .onTapGesture { requestDismiss() }
-                    ForEach(layers) { item in
-                        card(item, height: proxy.size.height)
-                            .scaleEffect(item.id == front?.id ? (covered ? 0.92 : 1) : 0.92)
-                            .offset(y: item.id == front?.id ? dragOffset : CheinRadius.s)
-                            .brightness(item.id == front?.id ? 0 : -0.2)
-                            .zIndex(item.id == front?.id ? 1 : 0)
-                            .allowsHitTesting(item.id == front?.id && !covered)
-                            .accessibilityHidden(item.id != front?.id || covered)
-                    }
-                }
-            }
-            .animation(CheinMotion.sheet, value: presented)
-            .animation(CheinMotion.sheet, value: front?.id)
-            .animation(CheinMotion.sheet, value: behind?.id)
-            .animation(CheinMotion.sheet, value: covered)
-            .allowsHitTesting(front != nil || behind != nil)
-        }
-        .onAppear {
-            relay.onLift = onLift
-            sync()
-        }
-        .onChange(of: sheet?.id) { _, _ in sync() }
-        .onChange(of: relay.release) { _, projected in
-            guard let projected else { return }
-            let velocity = relay.releaseVelocity
-            relay.release = nil
-            relay.releaseVelocity = 0
-            relay.lifted = false
-            let travel = max(cardHeight, 1)
-            if projected > travel * 0.5 || relay.drag > travel * 0.5 {
-                requestDismiss(velocity: velocity)
-            } else {
-                let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-                withAnimation(motion) { relay.drag = 0 }
-            }
-        }
-        .onChange(of: relay.lifted) { _, lifted in
-            guard lifted, dismissing else { return }
-            dismissTask?.cancel()
-            dismissTask = nil
-            dismissing = false
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { presented = true }
-        }
+        level(behind ?? front, top: behind == nil)
+            .onAppear(perform: sync)
+            .onChange(of: sheet?.id) { _, _ in sync() }
     }
 
-    private var layers: [L11Sheet] {
-        var rows: [L11Sheet] = []
-        if let behind { rows.append(behind) }
-        if let front, front.id != behind?.id { rows.append(front) }
-        return rows
-    }
-
-    private var drag: CGFloat { relay.drag }
-
-    private var scrim: Double {
-        let travel = max(cardHeight, 1)
-        let progress = min(1, max(0, drag) / travel)
-        return 0.55 * (presented ? 1 : 0) * (1 - progress)
-    }
-
-    private var dragOffset: CGFloat {
-        let base: CGFloat = presented ? 0 : cardHeight + CheinSpace.sectionTop
-        if drag >= 0 { return base + drag }
-        let up = -drag
-        return base - (up / (1 + up / 180))
-    }
-
-    private func card(_ item: L11Sheet, height: CGFloat) -> some View {
-        let limit = item == .share ? height * 0.55 : height * 0.92
-        return VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: 40, height: 5)
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, CheinRadius.xs)
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-                .gesture(headerDrag(for: item))
-                .accessibilityHidden(true)
-            content(item, { requestDismiss() })
-        }
-        .frame(maxWidth: .infinity)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-        .environment(\.l11DragRelay, relay)
-        .background {
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { if item.id == front?.id { cardHeight = max(proxy.size.height, 1) } }
-                    .onChange(of: proxy.size.height) { _, next in
-                        if item.id == front?.id { cardHeight = max(next, 1) }
+    @ViewBuilder
+    private func level(_ item: L11Sheet?, top: Bool) -> some View {
+        if let item {
+            CheinSheetHost(kind: Self.kind(item), onClose: top ? { requestDismiss() } : { sheet = nil }) {
+                content(item, { requestDismiss() })
+                    .overlay {
+                        if !top, let front {
+                            CheinSheetHost(kind: Self.kind(front), onClose: { requestDismiss() }) {
+                                content(front, { requestDismiss() })
+                            }
+                            .id(front.id)
+                        }
                     }
             }
+            .id(item.id)
         }
-        .frame(maxHeight: limit, alignment: .bottom)
     }
 
-    private func headerDrag(for item: L11Sheet) -> some Gesture {
-        DragGesture(minimumDistance: 4, coordinateSpace: .global)
-            .onChanged { value in
-                guard item.id == front?.id else { return }
-                if dismissing {
-                    dismissTask?.cancel()
-                    dismissTask = nil
-                    dismissing = false
-                    var transaction = Transaction()
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) { presented = true }
-                }
-                relay.move(value.translation.height)
-            }
-            .onEnded { value in
-                guard item.id == front?.id else { return }
-                relay.finish(value.predictedEndTranslation.height, velocity: value.velocity.height)
-            }
+    private static func kind(_ item: L11Sheet) -> CheinPresentationKind {
+        switch item {
+        case .review, .participantForm: .tall
+        default: .medium
+        }
     }
 
     private func sync() {
-        if let next = sheet {
-            dismissing = false
-            if front?.id == next.id { return }
-            if let front, front.id != next.id { behind = front }
-            front = next
-            relay.drag = 0
-            relay.release = nil
-            presented = false
-            withAnimation(CheinMotion.sheet) { presented = true }
-        } else if front != nil, dismissing == false {
-            beginDismiss()
-        }
-    }
-
-    private func requestDismiss(velocity: CGFloat = 0) {
-        if let behind {
-            let restore = behind
-            let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-            withAnimation(motion) {
-                self.behind = nil
-                front = restore
-                relay.drag = 0
-                presented = true
-            }
-            sheet = restore
-            return
-        }
-        dismissVelocity = velocity
-        sheet = nil
-    }
-
-    private func beginDismiss() {
-        dismissing = true
-        let velocity = dismissVelocity
-        dismissVelocity = 0
-        let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-        withAnimation(motion) {
-            presented = false
-            relay.drag = 0
-        }
-        dismissTask?.cancel()
-        dismissTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(340))
-            guard !Task.isCancelled else { return }
-            guard sheet == nil else { return }
+        guard let next = sheet else {
             front = nil
             behind = nil
-            dismissing = false
-            relay.drag = 0
-            presented = false
+            return
         }
+        if front?.id == next.id { return }
+        if behind?.id == next.id {
+            behind = nil
+        } else if let front {
+            behind = front
+        }
+        front = next
+    }
+
+    private func requestDismiss() {
+        sheet = behind
     }
 }
 
@@ -384,21 +212,6 @@ extension View {
     func l11Glass() -> some View { modifier(L11GlassIn()) }
     func l11SwipeBack(enabled: Bool, onFinish: @escaping () -> Void) -> some View {
         modifier(L11SwipeBack(enabled: enabled, onFinish: onFinish))
-    }
-    func l11SheetHeader() -> some View { modifier(L11SheetHeader()) }
-}
-
-struct L11SheetHeader: ViewModifier {
-    @Environment(\.l11DragRelay) private var relay
-
-    func body(content: Content) -> some View {
-        content
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                    .onChanged { relay.move($0.translation.height) }
-                    .onEnded { relay.finish($0.predictedEndTranslation.height, velocity: $0.velocity.height) }
-            )
     }
 }
 
@@ -838,11 +651,6 @@ struct L11Prompt: View {
     var store: L11Store
     var dialog: L11Dialog
     @Environment(\.cheinLang) private var lang
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @State private var cardHeight: CGFloat = 1
-    @State private var closing = false
-    @State private var closeTask: Task<Void, Never>?
 
     private var isSheet: Bool {
         switch dialog {
@@ -852,141 +660,17 @@ struct L11Prompt: View {
     }
 
     var body: some View {
-        ZStack {
-            CheinColor.ground
-                .opacity(scrim)
-                .ignoresSafeArea()
-                .onTapGesture { close(motion: isSheet ? CheinMotion.sheet : CheinMotion.pop) }
-            if isSheet {
-                VStack {
-                    Spacer(minLength: 0)
-                    card
-                        .scaleEffect(shown ? 1 : 0.6, anchor: .bottom)
-                        .offset(y: menuOffset)
-                        .padding(.horizontal, CheinRadius.s)
-                        .padding(.bottom, CheinRadius.s)
-                        .background {
-                            GeometryReader { proxy in
-                                Color.clear
-                                    .onAppear { cardHeight = max(proxy.size.height, 1) }
-                                    .onChange(of: proxy.size.height) { _, next in
-                                        cardHeight = max(next, 1)
-                                    }
-                            }
-                        }
-                }
-            } else {
-                card
-                    .scaleEffect(shown ? 1 : 0.6)
-                    .opacity(shown ? 1 : 0)
-                    .padding(.horizontal, CheinSpace.side)
+        let actions = items.filter { $0.role != .ghost }.map { item in
+            CheinPopupAction(item.title, role: item.role == .danger || item.role == .plainDanger ? .destructive : .standard) {
+                store.dialog = nil
+                item.action()
             }
         }
-        .onAppear {
-            withAnimation(CheinMotion.pop) { shown = true }
-        }
-    }
-
-    private var scrim: Double {
-        let base = shown ? 0.72 : 0
-        guard isSheet else { return base }
-        let progress = min(1, max(0, drag) / max(cardHeight, 1))
-        return base * (1 - progress)
-    }
-
-    private var menuOffset: CGFloat {
-        let resting: CGFloat = shown ? 0 : cardHeight + CheinSpace.sectionTop
-        if drag >= 0 { return resting + drag }
-        let up = -drag
-        return resting - (up / (1 + up / 180))
-    }
-
-    private var menuDrag: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { value in
-                closeTask?.cancel()
-                closeTask = nil
-                closing = false
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    shown = true
-                    drag = value.translation.height
-                }
-            }
-            .onEnded { value in
-                let travel = max(cardHeight, 1)
-                let projected = value.predictedEndTranslation.height
-                let velocity = value.velocity.height
-                if projected > travel * 0.5 || drag > travel * 0.5 {
-                    let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-                    close(motion: motion)
-                } else {
-                    let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) { drag = 0 }
-                }
-            }
-    }
-
-    @ViewBuilder
-    private var titleLabel: some View {
-        let text = Text(title)
-            .font(.chein(.title3, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
+        let cancel = items.first { $0.role == .ghost }?.title
         if isSheet {
-            text
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .gesture(menuDrag)
+            CheinActionsHost(title.isEmpty ? nil : title, message: message.isEmpty ? nil : message, actions: actions, cancel: cancel, onClose: close)
         } else {
-            text
-        }
-    }
-
-    private var card: some View {
-        VStack(alignment: .center, spacing: CheinRadius.s) {
-            if isSheet {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.rowHeight - CheinSpace.side, height: CheinRadius.xs / 2)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                    .gesture(menuDrag)
-            }
-            if showsWarn {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.warning)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .accessibilityHidden(true)
-            }
-            if title.isEmpty == false {
-                titleLabel
-            }
-            if message.isEmpty == false {
-                Text(message)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            VStack(spacing: CheinRadius.s) {
-                ForEach(items) { item in
-                    L11PromptButton(title: item.title, role: item.role, action: item.action)
-                }
-            }
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-    }
-
-    private var showsWarn: Bool {
-        switch dialog {
-        case .ownerConfirm, .deleteParticipant: true
-        default: false
+            CheinAlertHost(title, message: message.isEmpty ? nil : message, actions: actions, cancel: cancel, showsCancel: cancel != nil, onClose: close)
         }
     }
 
@@ -1092,23 +776,7 @@ struct L11Prompt: View {
     }
 
     private func close() {
-        close(motion: CheinMotion.pop)
-    }
-
-    private func close(motion: Animation) {
-        guard closing == false else { return }
-        closing = true
-        withAnimation(motion) {
-            shown = false
-            drag = 0
-        }
-        store.pulse(.selection)
-        closeTask?.cancel()
-        closeTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(360))
-            guard !Task.isCancelled else { return }
-            store.dialog = nil
-        }
+        store.dialog = nil
     }
 
     private func t(_ zh: String, _ en: String) -> String {
@@ -1117,68 +785,12 @@ struct L11Prompt: View {
 }
 
 struct L11PromptItem: Identifiable {
-    let id = UUID()
-    var title: String
-    var role: L11PromptButton.Role
-    var action: () -> Void
-}
-
-struct L11PromptButton: View {
     enum Role { case primary, danger, plain, plainDanger, ghost }
 
+    let id = UUID()
     var title: String
     var role: Role
     var action: () -> Void
-    @State private var taps = 0
-
-    @ViewBuilder var body: some View {
-        if role == .primary {
-            CheinButton(title, action: action)
-        } else {
-            Button {
-                taps += 1
-                action()
-            } label: {
-                Text(title)
-                    .font(.chein(.body, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(foreground)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .padding(.horizontal, CheinSpace.side)
-                    .background(background, in: Capsule())
-            }
-            .buttonStyle(L11PressStyle())
-            .frame(minHeight: CheinHit.minimum)
-            .cheinHaptic(haptic, trigger: taps)
-        }
-    }
-
-    private var foreground: Color {
-        switch role {
-        case .primary: CheinColor.primaryText
-        case .danger, .plainDanger: CheinColor.destructive
-        case .plain: CheinColor.textPrimary
-        case .ghost: CheinColor.textSecondary
-        }
-    }
-
-    private var background: Color {
-        switch role {
-        case .primary, .danger: CheinColor.primaryFill
-        case .plain, .plainDanger: CheinColor.secondaryFill
-        case .ghost: CheinColor.ground
-        }
-    }
-
-    private var haptic: CheinHaptic {
-        switch role {
-        case .primary: .medium
-        case .danger, .plainDanger: .light
-        case .plain: .light
-        case .ghost: .selection
-        }
-    }
 }
 
 enum L11Pages {
@@ -1224,9 +836,8 @@ struct L11ShareSheet: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinRadius.s)
-                    CheinGlassClose { store.sheet = nil }
+                    CheinRoundButton(systemName: "xmark", label: t("关闭", "Close")) { store.sheet = nil }
                 }
-                .l11SheetHeader()
                 L11ShareTargets(store: store)
             }
             .padding(CheinSpace.side)

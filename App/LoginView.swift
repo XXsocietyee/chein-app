@@ -338,9 +338,11 @@ private struct LoginConsentPrompt: ViewModifier {
     }
 
     private var sheet: some View {
+        // Not `cySheet`: it forces a visible grabber, and this sheet cannot be swiped away.
         UsageConsentGateView(market: market, onAgree: agree, onDecline: decline)
-            .cySheet(detents: [.medium, .large])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.hidden)
+            .roleThemedPresentation()
     }
 
     private func agree() {

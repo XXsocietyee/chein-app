@@ -73,121 +73,26 @@ fileprivate struct L06ChannelPrompt: Identifiable {
     }
 }
 
-@MainActor
 fileprivate struct L06ChannelPromptLayer: View {
     @Binding var prompt: L06ChannelPrompt?
     @EnvironmentObject private var session: L06Session
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ZStack {
-            if prompt != nil {
-                CheinColor.ground.opacity(0.6)
-                    .ignoresSafeArea()
-                    .cheinScrimButton { prompt = nil }
-                    .transition(.opacity)
-            }
-            if let current = prompt {
-                if current.style == .actions {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        actionCard(current)
-                    }
-                    .padding(.horizontal, L06ChannelMetric.gap10)
-                    .padding(.bottom, L06ChannelMetric.gap10)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else {
-                    dialogCard(current)
-                        .padding(.horizontal, L06ChannelMetric.gap18)
-                        .transition(.scale(scale: 1.08).combined(with: .opacity))
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(CheinMotion.sheet, value: prompt?.id)
-        .allowsHitTesting(prompt != nil)
-    }
-
-    private func actionCard(_ current: L06ChannelPrompt) -> some View {
-        VStack(spacing: L06ChannelMetric.gap10) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinRadius.l + CheinRadius.s, height: CheinRadius.xs * 0.625)
-                .padding(.bottom, CheinRadius.xs / 2)
-            L06Label(current.title, style: .title3, weight: .bold, alignment: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, CheinRadius.xs / 2)
-            if let message = current.message {
-                L06Label(message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-            }
-            ForEach(current.choices) { choice in
-                pill(choice.title, fill: CheinColor.secondaryFill, ink: choice.destructive ? CheinColor.destructive : CheinColor.textPrimary) {
+        if let current = prompt {
+            let actions = current.choices.map { choice in
+                CheinPopupAction(choice.title.text(lang), role: choice.destructive || current.danger ? .destructive : .standard) {
                     pick(choice)
                 }
             }
-            pill(CheinCopy(zh: "取消", en: "Cancel"), fill: CheinColor.textPrimary.opacity(0.07), ink: CheinColor.textSecondary) {
-                prompt = nil
+            let cancel = CheinCopy(zh: "取消", en: "Cancel").text(lang)
+            let close = { if prompt?.id == current.id { prompt = nil } }
+            if current.style == .actions {
+                CheinActionsHost(current.title.text(lang), message: current.message?.text(lang), actions: actions, cancel: cancel, onClose: close)
+            } else {
+                CheinAlertHost(current.title.text(lang), message: current.message?.text(lang), actions: actions, cancel: cancel, onClose: close)
             }
         }
-        .padding(.horizontal, L06ChannelMetric.gap18)
-        .padding(.top, L06ChannelMetric.gap10)
-        .padding(.bottom, L06ChannelMetric.gap18)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-        .gesture(
-            DragGesture(minimumDistance: CheinRadius.xs)
-                .onEnded { value in
-                    if value.translation.height > CheinSpace.rowHeight {
-                        prompt = nil
-                        session.bump(.light)
-                    }
-                }
-        )
-    }
-
-    private func dialogCard(_ current: L06ChannelPrompt) -> some View {
-        VStack(spacing: 0) {
-            if current.danger {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.chein(.title1, weight: .semibold))
-                    .foregroundStyle(CheinColor.warning)
-                    .padding(.bottom, L06ChannelMetric.gap14)
-                    .accessibilityHidden(true)
-            }
-            L06Label(current.title, style: .title3, weight: .bold, alignment: .center)
-                .frame(maxWidth: .infinity)
-            if let message = current.message {
-                L06Label(message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, L06ChannelMetric.gap10)
-            }
-            VStack(spacing: L06ChannelMetric.gap10) {
-                ForEach(current.choices) { choice in
-                    pill(choice.title, fill: CheinColor.primaryFill, ink: choice.destructive ? CheinColor.destructive : CheinColor.primaryText) {
-                        pick(choice)
-                    }
-                }
-                pill(CheinCopy(zh: "取消", en: "Cancel"), fill: CheinColor.secondaryFill, ink: CheinColor.textPrimary) {
-                    prompt = nil
-                }
-            }
-            .padding(.top, L06ChannelMetric.gap22)
-        }
-        .padding(.horizontal, L06ChannelMetric.gap22)
-        .padding(.top, CheinSpace.sectionTop)
-        .padding(.bottom, L06ChannelMetric.gap22)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-        .overlay(CheinRadius.continuous(CheinRadius.sheet).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
-    }
-
-    private func pill(_ title: CheinCopy, fill: Color, ink: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            L06Label(title, weight: .semibold, color: ink, alignment: .center)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(fill, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(L06ChannelViewsPressStyle())
     }
 
     private func pick(_ choice: L06ChannelChoice) {
@@ -1231,13 +1136,19 @@ struct ChannelInfoView: View {
         .overlay {
             L06DragSheet(
                 isPresented: sheetPresented,
-                recessed: showShare || prompt != nil,
                 fitsContent: (sheet ?? lastSheet) == .notice && !owner
             ) {
                 sheetBody(sheet ?? lastSheet)
+                    .overlay {
+                        L06DragSheet(isPresented: $showShare) {
+                            L06ShareSurface { showShare = false }
+                        }
+                    }
             }
-            L06DragSheet(isPresented: $showShare, recessed: prompt != nil) {
-                L06ShareSurface { showShare = false }
+            if !sheetPresented.wrappedValue {
+                L06DragSheet(isPresented: $showShare) {
+                    L06ShareSurface { showShare = false }
+                }
             }
             L06ChannelPromptLayer(prompt: $prompt)
         }

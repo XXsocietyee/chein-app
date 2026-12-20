@@ -113,11 +113,6 @@ struct PassportPage: View {
             }
             .allowsHitTesting(false)
         }
-        .overlay {
-            if session.path.isEmpty {
-                L04SheetBackdrop(level: session.sheetScrim) { session.shareOpen = false }
-            }
-        }
     }
 
     private var stats: some View {
@@ -246,22 +241,22 @@ struct PassportPage: View {
                         Text(verbatim: "🔥")
                             .font(.chein(.body, weight: .bold))
                             .accessibilityHidden(true)
-                        Text(L04Copy.streakTitle.text(lang))
+                        Text(streakTitle.text(lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .l04Wrap()
                     }
-                    Text(L04Copy.streakTomorrow.text(lang))
+                    Text(streakTomorrow.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                         .l04Wrap()
                 }
                 Spacer(minLength: tileGap)
                 VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
-                    Text(L04Copy.level.text(lang))
+                    Text(levelText.text(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
-                    Text(L04Copy.expLeft.text(lang))
+                    Text(expText.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                         .l04Wrap(.trailing)
@@ -270,11 +265,13 @@ struct PassportPage: View {
             streakBar
             HStack(spacing: CheinRadius.s / 2) {
                 ForEach(0..<7, id: \.self) { index in
+                    let on = dayOn(index)
                     Text(weekday(index))
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(index < 6 ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
+                        .foregroundStyle(on ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
                         .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
-                        .background(index < 6 ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(on ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             .padding(.top, CheinRadius.xs / 4)
@@ -291,11 +288,57 @@ struct PassportPage: View {
                 Capsule().fill(CheinColor.secondaryFill)
                 Capsule()
                     .fill(LinearGradient(colors: [CheinColor.accent, CheinColor.success], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: geo.size.width * 0.72)
+                    .frame(width: geo.size.width * streakFraction)
             }
         }
         .frame(height: CheinRadius.xs)
-        .accessibilityValue(Text("72"))
+        .accessibilityValue(Text("\(Int((streakFraction * 100).rounded()))"))
+    }
+
+    // Live: 连续漫游 / Lv / EXP from the growth center; a value it did not send reads "—". No live next-level target
+    // exists, so the bar shows this week's walked days instead of EXP progress.
+    private var streakTitle: CheinCopy {
+        guard let live else { return L04Copy.streakTitle }
+        let days = liveCount(live.streakDays)
+        return CheinCopy(zh: "连续漫游 \(days) 天", en: "Roam streak \(days) days")
+    }
+
+    private var streakTomorrow: CheinCopy {
+        guard let live else { return L04Copy.streakTomorrow }
+        guard let days = live.streakDays, days > 0 else {
+            return CheinCopy(zh: "今天走一走，开始连续漫游", en: "Walk today to start a streak")
+        }
+        return CheinCopy(zh: "明天继续漫游就是 \(days + 1) 天", en: "Roam tomorrow for \(days + 1) days")
+    }
+
+    private var levelText: CheinCopy {
+        guard let live else { return L04Copy.level }
+        return CheinCopy(zh: "Lv.\(liveCount(live.level))", en: "Lv.\(liveCount(live.level))")
+    }
+
+    private var expText: CheinCopy {
+        guard let live else { return L04Copy.expLeft }
+        let exp = liveCount(live.experience)
+        return CheinCopy(zh: "\(exp) EXP", en: "\(exp) XP")
+    }
+
+    /// Monday = 0, in Asia/Shanghai like the server's day boundary.
+    private var todayIndex: Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        return (calendar.component(.weekday, from: Date()) + 5) % 7
+    }
+
+    private func dayOn(_ index: Int) -> Bool {
+        guard let live else { return index < 6 }
+        let streak = live.streakDays ?? 0
+        let today = todayIndex
+        return index <= today && index > today - streak
+    }
+
+    private var streakFraction: CGFloat {
+        guard live != nil else { return 0.72 }
+        return CGFloat((0..<7).filter(dayOn).count) / 7
     }
 
     private func weekday(_ index: Int) -> String {

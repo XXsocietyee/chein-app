@@ -39,9 +39,10 @@ class RoamAuditLocationMapsChecks(unittest.TestCase):
         self.assertIn('Button("nativeR2.mapHome.start.action", action: startRoam)', sheet)
         self.assertIn('if let gate = dependencies.signInToStart { gate { model.showsLive = true } }', sheet)
     def test_empty_official_routes_offer_back_to_map(self):
-        # Coordinator 07:05: r3-roam-routes-empty needs a next step (MP goBack → pages/roam/index).
+        # PR #175 (c9de58a48) follows MP official-routes cy-empty: title only, no action; the sheet's back stays.
         routes = self.read('NativeR2/MapHome/RoamMapHomeRoutes.swift')
-        self.assertIn('Button("roamSub.w208.poi.backToMap") { dismiss() }', routes)
+        self.assertIn('CYEmptyState(systemImage: "point.topleft.down.to.point.bottomright.curvepath", "nativeR2.mapHome.routes.empty")', routes)
+        self.assertNotIn('roamSub.w208.poi.backToMap', routes)
 
     def test_live_lease_carries_presence_like_mp_report_presence(self):
         # P1-18: MP _reportPresence POST /api/roam/presence {sessionId, lat, lng, explorePct}, after the separate consent.
@@ -60,7 +61,8 @@ class RoamAuditLocationMapsChecks(unittest.TestCase):
         self.assertIn('var isOffered: Bool { readApproval() != nil && baseURL() != nil }', host)
         self.assertIn('if let host, host.isOffered {', host)
         self.assertIn('PersonalLocationShareOfferedLink(recipientId: nil', self.read('SettingsView.swift'))
-        self.assertIn('PersonalLocationShareOfferedLink(recipientId: Int64(memberID)', self.read('SocialPublicProfileView.swift'))
+        # 462e09b2d follows chengyin userinfo: another player's page has no location-share entry at all.
+        self.assertNotIn('PersonalLocationShareOfferedLink', self.read('SocialPublicProfileView.swift'))
 
     def test_roam_reads_have_a_production_lease(self):
         # Function audit P1-23: browser 活动 layer, received stamps, album metadata, tile memory, session facts.

@@ -139,7 +139,7 @@ private final class RetrySavedSessionWire: HTTPTransport {
             XCTAssertEqual(h.vault.clears, kind == 2 ? 1 : 0)
             XCTAssertEqual(h.defaults.bool(forKey: h.deployment.storageScope.restoreBlockedKey), kind == 2)
         }
-        let unconfigured = AppSession()
+        let unconfigured = AppCompositionRoot(deployment: .unconfigured, makeTransport: { RetrySavedSessionWire() }).makeSession()
         await unconfigured.bootstrap()
         XCTAssertNil(unconfigured.prepareSessionRestorationRetry())
     }
@@ -260,12 +260,27 @@ private final class RetrySavedSessionWire: HTTPTransport {
         XCTAssertEqual(h.vault.value, "synthetic-saved"); assertOnlyRestorationReads(h, count: 3)
     }
 
+    /// QA-082: `/api/userInfo` 409 (machine_cooldown on TEST) keeps the saved sign-in and offers the retry; it never signs out.
+    func testConflictOnRestoreKeepsTheSavedSessionAndRecoversOnRetry() async throws {
+        let h = try harness(); h.wire.status = 409
+        await h.session.bootstrap()
+        XCTAssertNil(h.session.account); XCTAssertTrue(h.session.canRetrySessionRestoration)
+        XCTAssertEqual(h.vault.value, "synthetic-saved"); XCTAssertEqual(h.vault.clears, 0)
+        XCTAssertFalse(h.defaults.bool(forKey: h.deployment.storageScope.restoreBlockedKey))
+        h.wire.status = 200
+        await h.session.retrySessionRestoration(try XCTUnwrap(h.session.prepareSessionRestorationRetry()))
+        XCTAssertEqual(h.session.account?.id, 7); XCTAssertEqual(h.vault.clears, 0)
+    }
+
     func testPolicyDoesNotTurnMalformedOrAuthorizationFailuresIntoRefresh() {
         XCTAssertTrue(SessionRestorationRetryPolicy.permits(URLError(.notConnectedToInternet)))
         XCTAssertTrue(SessionRestorationRetryPolicy.permits(CancellationError()))
         XCTAssertTrue(SessionRestorationRetryPolicy.permits(APIError.httpStatus(503)))
         XCTAssertTrue(SessionRestorationRetryPolicy.permits(KeychainTokenStore.StoreError.status(errSecInteractionNotAllowed)))
-        for error in [APIError.unauthorized, .notConfigured, .invalidRequest, .malformedResponse, .httpStatus(426), .businessCode(503)] {
+        for error in [APIError.httpStatus(409), .httpStatus(400), .businessCode(409), .businessCode(503)] {
+            XCTAssertTrue(SessionRestorationRetryPolicy.permits(error), "\(error)")
+        }
+        for error in [APIError.unauthorized, .notConfigured, .invalidRequest, .malformedResponse, .httpStatus(426), .httpStatus(403), .businessCode(401)] {
             XCTAssertFalse(SessionRestorationRetryPolicy.permits(error))
         }
         XCTAssertFalse(SessionRestorationRetryPolicy.permits(KeychainTokenStore.StoreError.invalidToken))

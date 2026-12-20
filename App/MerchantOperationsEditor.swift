@@ -177,7 +177,7 @@ struct MerchantOperationsEditor: View {
                                         address: place.address.isEmpty ? place.name : place.address)
                     model.edit(.decor(current))
                 }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
             }
         case .gallery(let value):
             Section("merchant.operations.gallery") {

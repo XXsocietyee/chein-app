@@ -88,12 +88,11 @@ import UniformTypeIdentifiers
         }
         .animation(reduceMotion ? nil : CYMotion.smooth, value: machine.page)
         .sensoryFeedback(.selection, trigger: selectTick)
-        .cySheet(isPresented: $scanning) {
+        .cyFullScreenCover(isPresented: $scanning) {
             NativeQRScanner { payload in
                 scanning = false
                 run(machine.received(origin: payload))
             }
-            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.zip, .data], allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first {

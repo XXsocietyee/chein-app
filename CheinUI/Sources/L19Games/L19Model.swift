@@ -41,7 +41,9 @@ struct L19Look: Equatable, Codable {
     }
 }
 
-struct L19Frame: Equatable {
+/// One in-lane step, pushed onto the navigation stack so the system back pops just that step (NATIVE-RULES R1).
+struct L19Frame: Hashable {
+    var id = UUID()
     var pageID: String
     var state: String
     var params: [String: String] = [:]
@@ -167,7 +169,10 @@ final class L19Session: ObservableObject {
     @Published var state: String
     /// Params for a page another lane owns (prototype `data-params`), passed to `CheinRoutedPage`.
     @Published var routeParams: [String: String] = [:]
-    @Published private(set) var stack: [L19Frame] = []
+    /// Steps pushed from this page; each is its own page (`L19Pushed`) with a session copied from this one.
+    @Published var pushes: [L19Frame] = []
+    /// Set while the page is pushed (by another lane or an earlier step): back pops that page, not the frame.
+    var leave: (() -> Void)?
     @Published var covered: [L19Sheet] = []
     @Published var sheet: L19Sheet? {
         didSet {
@@ -231,8 +236,6 @@ final class L19Session: ObservableObject {
 
     var theme: L19Theme { L19Content.theme(themeIndex) }
     var city: L19XmasCity? { L19Content.city(xmasCityID) }
-    var canGoBack: Bool { !stack.isEmpty }
-
     var playable: [L19Chapter] { theme.playable }
     var chapter: L19Chapter {
         let list = playable
@@ -272,6 +275,8 @@ final class L19Session: ObservableObject {
     @Published var liveStop: L19LiveStopRef?
     /// The station whose command is in flight; one command at a time.
     @Published var liveBusy: Int?
+    /// What the last command of the open station came to, shown in its sheet (the page's banner sits under the sheet).
+    @Published var liveNotice: L19LiveNotice?
     /// A live provider is registered (the signed-in app).
     var liveRegistered: Bool { CheinData.resolve(L19GamesData.self) != nil }
     /// A creator's 本地试玩 of a theme: no real play behind it, nothing reaches the server.
@@ -345,14 +350,10 @@ final class L19Session: ObservableObject {
 
     func go(_ id: String, state: String = "normal", params: [String: String] = [:], outcome: CheinCopy? = nil) {
         let target = CheinLink.to(id)
-        stack.append(L19Frame(pageID: pageID, state: self.state, params: routeParams))
-        routeParams = params
-        pageID = target
-        self.state = L19Session.known(target, state)
         shutSheets()
         dialog = nil
         seal = nil
-        gatePlaySession()
+        pushes.append(L19Frame(pageID: target, state: L19Session.known(target, state), params: params))
         if let outcome { report(outcome) }
     }
 
@@ -360,14 +361,44 @@ final class L19Session: ObservableObject {
         dialog = nil
         seal = nil
         shutSheets()
-        guard let last = stack.popLast() else {
-            if !CheinRoute.exitRoute(), !quietly { report(L19Copy.leftHere) }
-            return
-        }
-        pageID = last.pageID
-        state = last.state
-        routeParams = last.params
-        if !quietly { report(L19Copy.wentBack) }
+        if let leave { leave(); return }
+        if !CheinRoute.exitRoute(), !quietly { report(L19Copy.leftHere) }
+    }
+
+    /// Pops `frame` and every step pushed above it.
+    func pop(_ frame: L19Frame) {
+        guard let index = pushes.firstIndex(of: frame) else { return }
+        pushes.removeSubrange(index...)
+    }
+
+    /// The session of a step pushed from this page: the same theme, look, progress and settings, its own page.
+    func child(_ frame: L19Frame) -> L19Session {
+        let next = L19Session(pageID: frame.pageID, state: frame.state, cityID: xmasCityID, params: frame.params)
+        next.themeIndex = themeIndex
+        next.selectedTheme = selectedTheme
+        next.look = look
+        next.authorLook = authorLook
+        next.chapterIndex = chapterIndex
+        next.doneStops = doneStops
+        next.solved = solved
+        next.kitResults = kitResults
+        next.items = items
+        next.points = points
+        next.listenOn = listenOn
+        next.footprints = footprints
+        next.reminderOn = reminderOn
+        next.musicOn = musicOn
+        next.narration = narration
+        next.motionOn = motionOn
+        next.ambientOn = ambientOn
+        next.xmasCityID = xmasCityID
+        next.xmasRoute = xmasRoute
+        next.xmasStep = xmasStep
+        next.xmasGotByCity = xmasGotByCity
+        next.xmasResume = xmasResume
+        next.xmasLit = xmasLit
+        next.seat = seat
+        return next
     }
 
     func leaveGame() {
@@ -789,6 +820,7 @@ final class L19Session: ObservableObject {
     }
 
     func openLiveStop(_ id: Int) {
+        liveNotice = nil
         liveStop = L19LiveStopRef(id: id)
         pulse()
     }
@@ -815,6 +847,11 @@ final class L19Session: ObservableObject {
         await liveCommand(stationID) { data, scope in await data.l19Scan(scope: scope, stationID: stationID, code: text) }
     }
 
+    func liveStationPage(_ id: Int) -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19StationPage(scope: scope, stationID: id)
+    }
+
     func liveScanner(onCode: @escaping (String) -> Void) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19Scanner(onCode: onCode)
     }
@@ -830,16 +867,22 @@ final class L19Session: ObservableObject {
             accept(read)
             let done = read.stations.first { $0.id == stationID }?.done == true
             if done, liveStop?.id == stationID { liveStop = nil }
+            liveNotice = done ? nil : L19LiveNotice(text: L19LiveCopy.confirmedArrived, failed: false)
             report(done ? L19LiveCopy.confirmedDone : L19LiveCopy.confirmedArrived, haptic: .success)
         case .rejected(let refusal, let read):
             if let read { accept(read) }
-            report(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected), haptic: .warning)
+            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.rejected))
         case .pending(let read):
             if let read { accept(read) }
-            report(L19LiveCopy.pending, haptic: .warning)
+            notify(L19LiveCopy.pending)
         case .unavailable(let refusal):
-            report(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable), haptic: .warning)
+            notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable))
         }
+    }
+
+    private func notify(_ copy: CheinCopy) {
+        liveNotice = L19LiveNotice(text: copy, failed: true)
+        report(copy, haptic: .warning)
     }
 
     /// Sign-up target for the live 未报名 mask: the real activity when the read named one.
@@ -1025,4 +1068,9 @@ enum L19Format {
         if lang == .en { return "\(count) \(L19Copy.playingLine.en)" }
         return "\(count) \(L19Copy.playingLine.zh)"
     }
+}
+
+struct L19LiveNotice: Equatable {
+    let text: CheinCopy
+    let failed: Bool
 }

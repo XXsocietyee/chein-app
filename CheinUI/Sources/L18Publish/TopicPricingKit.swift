@@ -415,7 +415,7 @@ struct L18TpmSkeletonBlock: View {
 
 // MARK: - Dialog
 
-/// Centered alert over a dimmed page; it pops in with the prototype’s pop spring.
+/// System alert (A).
 struct L18TpmDialog: View {
     var title: CheinCopy
     var message: CheinCopy
@@ -423,28 +423,17 @@ struct L18TpmDialog: View {
     var danger: Bool
     var onConfirm: () -> Void
     var onCancel: () -> Void
-    @State private var shown = false
 
     var body: some View {
-        ZStack {
-            CheinColor.ground.opacity(shown ? 0.72 : 0)
-                .ignoresSafeArea()
-                .cheinScrimButton { onCancel() }
-            L18DialogCard(
-                title: title,
-                message: message,
-                confirm: confirm,
-                cancel: L18Copy.cancel,
-                danger: danger,
-                onConfirm: onConfirm,
-                onCancel: onCancel
-            )
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-        }
-        .animation(CheinMotion.pop, value: shown)
-        .task { shown = true }
-        .accessibilityAddTraits(.isModal)
+        L18DialogCard(
+            title: title,
+            message: message,
+            confirm: confirm,
+            cancel: L18Copy.cancel,
+            danger: danger,
+            onConfirm: onConfirm,
+            onCancel: onCancel
+        )
     }
 }
 

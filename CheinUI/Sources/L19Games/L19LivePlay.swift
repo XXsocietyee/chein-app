@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// L11: play-session for a real play. Stations, arrival and answers come from the server-authoritative runtime
@@ -39,11 +40,18 @@ struct L19LivePlay: View {
             }
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
-            .sheet(item: $model.liveStop) { ref in
-                L19LiveStopSheet(stationID: ref.id)
-                    .environmentObject(model)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
+            .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
+                if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
+                    L19LiveKitSheet(page: page)
+                        .environmentObject(model)
+                        .presentationDetents([.large])
+                } else {
+                    L19LiveStopSheet(stationID: ref.id)
+                        .environmentObject(model)
+                        .environment(\.cheinSystemBack, false)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                }
             }
         }
     }
@@ -127,7 +135,7 @@ struct L19LiveStopSheet: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 HStack {
                     Spacer()
-                    CheinGlassClose { model.liveStop = nil }
+                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { model.liveStop = nil }
                 }
                 if let station = model.liveStation(stationID) {
                     L19Text(text: station.name, style: .title3, weight: .bold)
@@ -143,7 +151,7 @@ struct L19LiveStopSheet: View {
             .padding(CheinSpace.side)
         }
         .background(CheinColor.ground)
-        .sheet(isPresented: $scanning) { scanner }
+        .sheet(isPresented: $scanning) { scanner.environment(\.cheinSystemBack, false) }
     }
 
     private var busy: Bool { model.liveBusy != nil }
@@ -151,6 +159,11 @@ struct L19LiveStopSheet: View {
 
     @ViewBuilder
     private func actions(_ station: L19PlayStation) -> some View {
+        if let notice = model.liveNotice, !station.done {
+            L19Banner(text: notice.text.text(lang), tone: notice.failed ? CheinColor.destructive : CheinColor.success,
+                      icon: notice.failed ? "exclamationmark.triangle" : "checkmark.circle")
+                .accessibilityIdentifier("play.live.notice")
+        }
         if station.done {
             L19Banner(text: L19LiveCopy.done.text(lang), tone: CheinColor.success, icon: "checkmark.seal")
                 .accessibilityIdentifier("play.live.stopDone")
@@ -240,6 +253,31 @@ struct L19LiveStopSheet: View {
                 CheinButton(L19LiveCopy.close.text(lang), kind: .secondary) { scanning = false }
             }
             .padding(CheinSpace.side)
+        }
+    }
+}
+
+/// A playkit station (MP advanced-game, then the base task) in the app's full station page, in its own stack.
+struct L19LiveKitSheet: View {
+    let page: AnyView
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinNavigationRoot {
+            page
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { close }
+                }
+        }
+        .cheinOwnsNavigation()
+    }
+
+    @ViewBuilder private var close: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close) { model.liveStop = nil }
+        } else {
+            Button(L19LiveCopy.close.text(lang)) { model.liveStop = nil }
         }
     }
 }

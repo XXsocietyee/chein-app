@@ -43,7 +43,7 @@ struct NPCChatDataReadPresentation: Identifiable {
             .foregroundStyle(CYColor.textPrimary)
             .accessibilityIdentifier("npcData.open")
         }
-        .cySheet(isPresented: $showsOptions) {
+        .cyOptionSheetDialog(isPresented: $showsOptions) {
             MemberAIChatRecordsOptionSheet(onSelect: { option in
                 showsOptions = false
                 let targetIdentity = pendingIdentity ?? session.npcChatDataReadIdentity

@@ -130,28 +130,24 @@ struct CustomerDetailScreen: View {
                 bodyContent
             }
         }
-        .overlay {
-            if showPhone {
-                OfficeActionCard(
-                    title: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"),
-                    actions: [
-                        (CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)"), {
-                            if let raw = liveDetail?.callURL, let url = URL(string: raw) {
-                                showPhone = false
-                                openURL(url)
-                            } else {
-                                office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
-                            }
-                        }),
-                        (CheinCopy(zh: "复制号码", en: "Copy number"), {
-                            OfficePasteboard.copy(person.phone.zh)
-                            office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
-                        })
-                    ],
-                    onCancel: { showPhone = false }
-                )
-            }
-        }
+        .officeActions(
+            CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"),
+            isPresented: $showPhone,
+            actions: [
+                (CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)"), {
+                    if let raw = liveDetail?.callURL, let url = URL(string: raw) {
+                        showPhone = false
+                        openURL(url)
+                    } else {
+                        office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
+                    }
+                }),
+                (CheinCopy(zh: "复制号码", en: "Copy number"), {
+                    OfficePasteboard.copy(person.phone.zh)
+                    office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
+                })
+            ]
+        )
         .overlay(alignment: .bottom) {
             if discarded != nil {
                 L09CheckinUndoBar(
@@ -181,7 +177,7 @@ struct CustomerDetailScreen: View {
             if value.count > 200 { draftRemark = String(value.prefix(200)) }
         }
         .task(id: liveRun) { await loadLive() }
-        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+        .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             signInSheet
         }
         .task(id: saving) {

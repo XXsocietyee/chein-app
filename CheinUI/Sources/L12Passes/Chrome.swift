@@ -717,58 +717,15 @@ struct L12DialogCover: View {
     var danger = false
     let onConfirm: () -> Void
     let onCancel: () -> Void
-    @State private var shown = false
 
     var body: some View {
-        ZStack {
-            Button(action: { dismiss(onCancel) }) {
-                Rectangle().fill(CheinColor.ground.opacity(shown ? 0.72 : 0))
-            }
-            .buttonStyle(.plain)
-            .ignoresSafeArea()
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if danger {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.warning)
-                        .frame(maxWidth: .infinity)
-                }
-                Text(title)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                if let message {
-                    Text(message)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                }
-                if danger {
-                    L12DangerButton(title: confirm, action: { dismiss(onConfirm) })
-                } else {
-                    CheinButton(confirm, action: { dismiss(onConfirm) })
-                }
-                CheinButton(cancel, kind: .secondary, action: { dismiss(onCancel) })
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-    }
-
-    private func dismiss(_ action: @escaping () -> Void) {
-        withAnimation(CheinMotion.pop, completionCriteria: .logicallyComplete) {
-            shown = false
-        } completion: {
-            action()
-        }
+        CheinAlertHost(
+            title,
+            message: message,
+            actions: [CheinPopupAction(confirm, role: danger ? .destructive : .standard, action: onConfirm)],
+            cancel: cancel,
+            onClose: onCancel
+        )
     }
 }
 
@@ -912,154 +869,16 @@ struct L12PressStyle: ButtonStyle {
 }
 
 struct L12DragSheet<Content: View>: View {
-    var recessed = false
-    var showsScrim = true
     let onDismiss: () -> Void
     @ViewBuilder var content: (_ dismiss: @escaping () -> Void) -> Content
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @State private var height: CGFloat = 1
-    @State private var dragging = false
-    @State private var dragOrigin: CGFloat = 0
-    @State private var closeToken = 0
-
-    private var travel: CGFloat {
-        if recessed { return 0 }
-        if !shown { return height + CheinSpace.side }
-        return drag
-    }
-
-    private var scrim: Double {
-        let span = max(height, 1)
-        let remain = 1 - min(1, max(0, travel) / span)
-        return remain * 0.5
-    }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            if showsScrim && !recessed {
-                Rectangle()
-                    .fill(CheinColor.ground.opacity(scrim))
-                    .ignoresSafeArea()
-                    .onTapGesture { close() }
-            }
-            VStack(spacing: L12Metric.none) {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.titleToContent + L12Metric.tight, height: L12Metric.hair)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                    .gesture(grab)
-                content { close() }
-            }
-            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-            .background(CheinColor.surface.opacity(0.66), in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(.horizontal, L12Metric.tight)
-            .padding(.bottom, L12Metric.tight)
-            .offset(y: recessed ? -L12Metric.tight : travel)
-            .scaleEffect(recessed ? 0.92 : 1, anchor: .bottom)
-            .background {
-                GeometryReader { geo in
-                    Color.clear.preference(key: L12SheetHeight.self, value: geo.size.height)
-                }
-            }
-        }
-        .onPreferenceChange(L12SheetHeight.self) { height = max($0, 1) }
-        .onAppear {
-            withAnimation(CheinMotion.sheet) { shown = true }
-        }
-        .animation(CheinMotion.sheet, value: recessed)
-        .animation(dragging ? nil : CheinMotion.sheet, value: shown)
-    }
-
-    private var grab: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                guard !recessed else { return }
-                if dragging == false {
-                    dragging = true
-                    closeToken += 1
-                    dragOrigin = drag
-                    if shown == false {
-                        var reveal = Transaction()
-                        reveal.disablesAnimations = true
-                        withTransaction(reveal) { shown = true }
-                    }
-                }
-                let raw = dragOrigin + value.translation.height
-                let next = raw < 0 ? raw / 3 : raw
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { drag = next }
-            }
-            .onEnded { value in
-                guard !recessed else { return }
-                dragging = false
-                let projected = dragOrigin + value.predictedEndTranslation.height
-                let velocity = value.velocity.height
-                if projected > height * 0.5 {
-                    close(velocity: velocity)
-                } else {
-                    let motion = velocity == 0 ? CheinMotion.sheet : L12Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) { drag = 0 }
-                }
-            }
-    }
-
-    private func close(velocity: CGFloat = 0) {
-        closeToken += 1
-        let token = closeToken
-        let motion = velocity == 0 ? CheinMotion.sheet : L12Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-        withAnimation(motion, completionCriteria: .logicallyComplete) {
-            shown = false
-            drag = height
-        } completion: {
-            guard token == closeToken else { return }
-            onDismiss()
+        CheinSheetHost(kind: .medium, onClose: onDismiss) {
+            L12SheetCloser(content: content)
         }
     }
 }
 
-struct L12MenuLayer<Content: View>: View {
-    var recessed = false
-    var showsScrim = true
-    let onDismiss: () -> Void
-    @ViewBuilder var content: () -> Content
-    @State private var shown = false
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            if showsScrim && !recessed {
-                Rectangle()
-                    .fill(CheinColor.ground.opacity(shown ? 0.5 : 0))
-                    .ignoresSafeArea()
-                    .onTapGesture { close() }
-            }
-            content()
-                .scaleEffect(recessed ? 0.92 : (shown ? 1 : 0.6), anchor: .bottom)
-                .opacity(shown || recessed ? 1 : 0)
-                .padding(.bottom, L12Metric.tight)
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-        .animation(CheinMotion.sheet, value: recessed)
-        .animation(CheinMotion.pop, value: shown)
-    }
-
-    private func close() {
-        withAnimation(CheinMotion.pop, completionCriteria: .logicallyComplete) {
-            shown = false
-        } completion: {
-            onDismiss()
-        }
-    }
-}
-
-private struct L12SheetHeight: PreferenceKey {
-    static var defaultValue: CGFloat = 1
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
 
 enum L12Sheet: String, Identifiable {
     case share

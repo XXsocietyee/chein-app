@@ -235,20 +235,16 @@ struct L11ParticipantForm: View {
     var body: some View {
         L11Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                ZStack {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
                     Text(store.editingID == nil ? t("新增参与人", "Add participant") : t("编辑参与人", "Edit participants"))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinHit.minimum)
-                    HStack {
-                        CheinGlassClose { store.sheet = nil }
-                        Spacer()
-                        CheinFormConfirm(isComplete: true, missing: "", action: save)
-                    }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    CheinFormConfirm(isComplete: true, missing: "", action: save)
+                    CheinRoundButton(systemName: "xmark", label: t("关闭", "Close")) { store.sheet = nil }
                 }
-                .l11SheetHeader()
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(t("姓名", "Name"))
                         .font(.chein(.footnote))

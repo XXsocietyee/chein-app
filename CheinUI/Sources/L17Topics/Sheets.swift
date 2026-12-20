@@ -564,122 +564,55 @@ extension View {
 
 private struct L17StageHost: View {
     @Binding var session: L17Session
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            ForEach(Array(session.stage.stack.enumerated()), id: \.element.id) { index, face in
-                L17FaceLayer(face: face, session: $session, behind: index < session.stage.stack.count - 1)
-                    .scaleEffect(index < session.stage.stack.count - 1 ? 0.92 : 1)
-                    .allowsHitTesting(index == session.stage.stack.count - 1)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityHidden(index < session.stage.stack.count - 1)
-                    .zIndex(Double(index))
+        L17StageLevel(session: $session, depth: 0)
+            .onAppear { session.stage.engage() }
+            .onDisappear { session.stage.disengage() }
+            .onChange(of: session.dialog != nil) { _, open in
+                if open { session.stage.closeAll() }
             }
-        }
-        .allowsHitTesting(!session.stage.stack.isEmpty)
-        .animation(reduceMotion ? nil : (session.stage.pop ? CheinMotion.pop : CheinMotion.sheet), value: session.stage.stack.map(\.id))
-        .onAppear { session.stage.engage() }
-        .onDisappear { session.stage.disengage() }
-        .onChange(of: session.dialog != nil) { _, open in
-            if open { session.stage.closeAll() }
-        }
     }
 }
 
-private struct L17FaceLayer: View {
-    let face: L17Face
+/// One stage face as a native pop-up (menu → B, sheet → C/D); the next face is presented from inside it.
+private struct L17StageLevel: View {
     @Binding var session: L17Session
-    var behind: Bool
-    @State private var drag: CGFloat = 0
-    @State private var glass = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let depth: Int
 
     var body: some View {
-        GeometryReader { geo in
-            let travel = max(geo.size.height, 1)
-            ZStack(alignment: face.pops ? .bottom : .bottom) {
-                if !behind {
-                    CheinColor.ground
-                        .opacity(0.55 * max(0, 1 - max(0, drag) / travel))
-                        .ignoresSafeArea()
-                        .cheinScrimButton { session.dismissSheet() }
-                        .animation(reduceMotion ? nil : CheinMotion.sheet, value: drag)
-                }
-                layer(travel)
-                    .offset(y: face.pops ? 0 : drag)
-            }
-        }
-        .transition(face.pops ? .scale(scale: 0.6).combined(with: .opacity) : .move(edge: .bottom))
-        .onAppear {
-            withAnimation(reduceMotion ? nil : CheinMotion.glass) { glass = true }
-        }
-    }
-
-    @ViewBuilder
-    private func layer(_ travel: CGFloat) -> some View {
-        if face.pops, case .item(.menu(let menu)) = face {
-            L17StageMenu(menu: menu, session: $session)
-                .padding(L17Metric.inset)
-        } else {
-            VStack(spacing: 0) {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: 5)
-                    .padding(.top, L17Metric.tight)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: CheinHit.minimum)
-                    .accessibilityLabel(Text(L17Copy("调整高度", "Adjust height").text(lang)))
-                Group {
-                    switch face {
-                    case .item(let item):
-                        L17SheetRouter(item: item, session: $session)
-                    case .history:
-                        L17RunHistorySheet(session: $session)
-                    case .textSize:
-                        L17TextSizeSheet(session: $session)
+        if depth < session.stage.stack.count {
+            let face = session.stage.stack[depth]
+            if face.pops, case .item(.menu(let menu)) = face {
+                L17StageMenu(menu: menu, session: $session)
+                    .id(face.id)
+                    .overlay { L17StageLevel(session: $session, depth: depth + 1) }
+            } else {
+                CheinSheetHost(kind: face.full ? .tall : .medium, onClose: { close(face) }) {
+                    Group {
+                        switch face {
+                        case .item(let item):
+                            L17SheetRouter(item: item, session: $session)
+                        case .history:
+                            L17RunHistorySheet(session: $session)
+                        case .textSize:
+                            L17TextSizeSheet(session: $session)
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(CheinColor.ground)
+                    .overlay { L17StageLevel(session: $session, depth: depth + 1) }
                 }
+                .id(face.id)
             }
-            .frame(maxWidth: .infinity, maxHeight: face.full ? .infinity : travel * 0.62, alignment: .top)
-            .background {
-                CheinRadius.continuous(CheinRadius.sheet)
-                    .fill(.ultraThinMaterial)
-                    .opacity(glass ? 1 : 0.6)
-            }
-            .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-            .simultaneousGesture(dragGesture(travel))
         }
     }
 
-    private func dragGesture(_ travel: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                guard value.startLocation.y < CheinSpace.rowHeight + CheinSpace.titleToContent else { return }
-                let raw = value.translation.height
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
-                }
-            }
-            .onEnded { value in
-                guard value.startLocation.y < CheinSpace.rowHeight + CheinSpace.titleToContent else {
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
-                    return
-                }
-                let projected = value.predictedEndTranslation.height
-                if projected > travel * 0.5 {
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
-                    session.dismissSheet()
-                } else {
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
-                }
-            }
+    private func close(_ face: L17Face) {
+        if session.stage.stack.last?.id == face.id { session.dismissSheet() }
     }
-
-    @Environment(\.cheinLang) private var lang
 }
+
 
 struct L17StageMenu: View {
     let menu: L17Menu
@@ -687,34 +620,17 @@ struct L17StageMenu: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: L17Metric.tight) {
-            if let title = menu.title {
-                L17Text(title, style: .title3, weight: .bold)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.horizontal, L17Metric.inset)
-            }
-            ForEach(menu.items) { item in
-                Button(action: {
+        CheinActionsHost(
+            menu.title?.text(lang),
+            actions: menu.items.map { item in
+                CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
                     session.dismissSheet()
                     session.pickMenu(item.id)
-                }) {
-                    L17Text(item.title, style: .body, weight: .semibold, color: item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(minHeight: CheinSpace.rowHeight)
-                        .padding(.horizontal, L17Metric.inset)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(L17PressStyle())
-            }
-            Button(action: { session.dismissSheet() }) {
-                L17Text(L17Copy("取消", "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-            }
-            .buttonStyle(L17PressStyle())
-        }
-        .padding(.vertical, L17Metric.inset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+            },
+            cancel: L17Copy("取消", "Cancel").text(lang),
+            onClose: { session.dismissSheet() }
+        )
     }
 }
 

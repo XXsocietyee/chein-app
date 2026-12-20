@@ -67,7 +67,6 @@ final class L08Session: ObservableObject {
     @Published var toast: CheinCopy?
     @Published var dialog: L08Dialog?
     @Published var sharePresented = false
-    @Published var shareClose = 0
     @Published var undo: L08UndoOffer?
     @Published var undoToken = 0
     /// Back from the lane root when it is shown inside another lane's page (that page pops); nil uses `exitRoute`.
@@ -96,12 +95,16 @@ final class L08Session: ObservableObject {
         self.dialog = dialog
     }
 
-    func showShare() {
+    /// Live share text for the system share sheet (links stay hidden while the share base URL is unset).
+    @Published var shareLine: CheinCopy?
+
+    func showShare(_ line: CheinCopy? = nil) {
+        shareLine = line
         sharePresented = true
     }
 
     func closeShare() {
-        shareClose += 1
+        sharePresented = false
     }
 
     func offerUndo(_ message: CheinCopy, restore: @escaping () -> Void) {
@@ -389,80 +392,46 @@ struct L08ShareSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    ForEach(items, id: \.0.zh) { item in
-                        Button {
-                            session.closeShare()
-                            session.say(item.2)
-                        } label: {
-                            VStack(spacing: CheinSpace.cardGap) {
-                                Image(systemName: item.1)
-                                    .font(.chein(.title3, weight: .semibold))
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .l08GlassIn()
-                                L08Text(copy: item.0, style: .caption, color: CheinColor.textSecondary)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(L08PressStyle())
-                        .foregroundStyle(CheinColor.textPrimary)
-                    }
+            if CheinData.resolve(L08ClubsData.self) != nil {
+                ShareLink(item: (session.shareLine ?? CheinCopy(zh: "在城瘾发现城市俱乐部", en: "Find city clubs in Chein")).text(lang)) {
+                    Label(CheinCopy(zh: "分享到…", en: "Share to…").text(lang), systemImage: "square.and.arrow.up")
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
+                .buttonStyle(.bordered)
                 .padding(.horizontal, CheinSpace.side)
+            } else {
+                prototypeTargets
             }
         }
         .padding(.vertical, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground)
     }
-}
 
-struct L08DialogCard: View {
-    @EnvironmentObject private var session: L08Session
-    @Environment(\.cheinLang) private var lang
-    let dialog: L08Dialog
-    @State private var shown = false
-
-    var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .ignoresSafeArea()
-                .opacity(shown ? 1 : 0)
-                .cheinScrimButton { session.dialog = nil }
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L08Text(copy: dialog.title, style: .title3, weight: .bold)
-                if let message = dialog.message {
-                    L08Text(copy: message, style: .body, color: CheinColor.textSecondary)
-                }
-                if dialog.destructive {
-                    L08DangerButton(title: dialog.confirmTitle) {
-                        session.dialog = nil
-                        dialog.onConfirm()
+    private var prototypeTargets: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                ForEach(items, id: \.0.zh) { item in
+                    Button {
+                        session.closeShare()
+                        session.say(item.2)
+                    } label: {
+                        VStack(spacing: CheinSpace.cardGap) {
+                            Image(systemName: item.1)
+                                .font(.chein(.title3, weight: .semibold))
+                                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                .background(.ultraThinMaterial, in: Circle())
+                                .l08GlassIn()
+                            L08Text(copy: item.0, style: .caption, color: CheinColor.textSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
-                } else {
-                    CheinButton(dialog.confirmTitle.text(lang), haptic: .light) {
-                        session.dialog = nil
-                        dialog.onConfirm()
-                    }
-                }
-                if let cancel = dialog.cancelTitle {
-                    CheinButton(cancel.text(lang), kind: .secondary) {
-                        session.dialog = nil
-                    }
+                    .buttonStyle(L08PressStyle())
+                    .foregroundStyle(CheinColor.textPrimary)
                 }
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
-            .scaleEffect(shown ? 1 : 0.86)
-            .opacity(shown ? 1 : 0)
-        }
-        .onAppear {
-            withAnimation(CheinMotion.pop) { shown = true }
+            .padding(.horizontal, CheinSpace.side)
         }
     }
 }
@@ -548,20 +517,13 @@ public struct L08Screen: View {
         } chrome: { page in
             page
                 .background(CheinColor.ground)
-                .overlay {
-                    if let dialog = session.dialog {
-                        L08DialogCard(dialog: dialog)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(CheinMotion.pop, value: session.dialog?.id)
+                .l08Pop($session.dialog)
                 .overlay(alignment: .bottom) {
                     L08Banners()
                 }
-                .overlay {
-                    if session.sharePresented {
-                        L08ShareCover()
-                    }
+                .cheinSheet(isPresented: $session.sharePresented, kind: .medium) {
+                    L08ShareSheet()
+                        .environmentObject(session)
                 }
                 .environmentObject(session)
         }
@@ -787,219 +749,36 @@ struct L08Back: View {
     }
 }
 
-private struct L08ShareCover: View {
-    @EnvironmentObject private var session: L08Session
 
-    var body: some View {
-        L08MotionLayer(menu: false, top: true, covered: false, requestClose: session.shareClose, onPop: { _ in
-            session.sharePresented = false
-        }) {
-            L08ShareSheet()
-        }
+extension View {
+    /// MP pages/club/governance promptAndSubmitCase: the member report carries a written reason (required).
+    func l08ReportReason(_ person: Binding<L08Person?>, lang: CheinLang, onSubmit: @escaping (L08Person, String) -> Void) -> some View {
+        modifier(L08ReportReason(person: person, lang: lang, onSubmit: onSubmit))
     }
 }
 
-struct L08MotionCover<Item: Identifiable, Content: View>: View {
-    let items: [Item]
-    let menu: (Item) -> Bool
-    var fits: (Item) -> Bool = { _ in false }
-    let requestClose: Int
-    var requestPop: Int = 0
-    let pop: (Bool) -> Void
-    @ViewBuilder var content: (Item) -> Content
+private struct L08ReportReason: ViewModifier {
+    @Binding var person: L08Person?
+    let lang: CheinLang
+    let onSubmit: (L08Person, String) -> Void
+    @State private var reason = ""
 
-    var body: some View {
-        ZStack {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                L08MotionLayer(
-                    menu: menu(item),
-                    fits: fits(item),
-                    top: index == items.count - 1,
-                    covered: index < items.count - 1,
-                    requestClose: requestClose,
-                    requestPop: requestPop,
-                    onPop: pop
-                ) {
-                    content(item)
-                }
-                .zIndex(Double(index))
+    func body(content: Content) -> some View {
+        let shown = Binding(get: { person != nil }, set: { if !$0 { person = nil } })
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        content.alert(
+            CheinCopy(zh: "举报 \(person?.name.zh ?? "")", en: "Report \(person?.name.en ?? "")").text(lang),
+            isPresented: shown,
+            presenting: person
+        ) { target in
+            TextField(CheinCopy(zh: "说明事实（必填）", en: "What happened (required)").text(lang), text: $reason, axis: .vertical)
+            Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) { reason = "" }
+            Button(CheinCopy(zh: "提交平台", en: "Submit").text(lang)) {
+                let text = trimmed
+                reason = ""
+                onSubmit(target, text)
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-private struct L08MenuDrag<G: Gesture>: ViewModifier {
-    let enabled: Bool
-    let gesture: G
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if enabled {
-            content.simultaneousGesture(gesture)
-        } else {
-            content
-        }
-    }
-}
-
-struct L08MotionLayer<Content: View>: View {
-    let menu: Bool
-    var fits = false
-    let top: Bool
-    let covered: Bool
-    let requestClose: Int
-    var requestPop: Int = 0
-    let onPop: (Bool) -> Void
-    @ViewBuilder var content: () -> Content
-
-    @State private var revealed = false
-    @State private var drag: CGFloat = 0
-    @State private var scrim: Double = 0
-    @State private var sent = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var finishToken = 0
-
-    var body: some View {
-        GeometryReader { geo in
-            let height = max(geo.size.height, 1)
-            ZStack(alignment: .bottom) {
-                if top {
-                    CheinColor.settingsGround
-                        .opacity(0.45 * scrim)
-                        .ignoresSafeArea()
-                        .contentShape(Rectangle())
-                        .cheinScrimButton { finish(height, closeAll: false) }
-                }
-                panel(height)
-                    .scaleEffect(scale, anchor: .bottom)
-                    .animation(CheinMotion.sheet, value: covered)
-                    .offset(y: menu ? drag : (revealed ? drag : height))
-                    .opacity(menu && !revealed ? 0 : 1)
-            }
-            .onAppear {
-                withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
-                    revealed = true
-                    scrim = 1
-                }
-            }
-            .onChange(of: covered) { _, isCovered in
-                withAnimation(CheinMotion.sheet) {
-                    if !isCovered { drag = 0 }
-                }
-            }
-            .onChange(of: requestClose) { _, _ in
-                guard top else { return }
-                finish(height, closeAll: true)
-            }
-            .onChange(of: requestPop) { _, _ in
-                guard top else { return }
-                finish(height, closeAll: false)
-            }
-        }
-        .ignoresSafeArea(edges: .bottom)
-        .cheinHaptic(.selection, trigger: snapTick)
-    }
-
-    private var scale: CGFloat {
-        if covered { return 0.92 }
-        if menu && !revealed { return 0.86 }
-        return 1
-    }
-
-    private func panel(_ height: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            if !menu {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.sectionTop, height: CheinRadius.xs)
-                    .padding(.top, CheinSpace.side)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                    .gesture(finger(height))
-            }
-            content()
-                .overlay(alignment: .top) {
-                    if !menu {
-                        CheinColor.ground.opacity(0)
-                            .frame(height: CheinSpace.rowHeight)
-                            .contentShape(Rectangle())
-                            .gesture(finger(height))
-                    }
-                }
-        }
-        .frame(maxWidth: .infinity, maxHeight: menu || fits ? nil : height * 0.92, alignment: .top)
-        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(.horizontal, menu ? CheinSpace.side : 0)
-        .padding(.bottom, menu ? CheinSpace.sectionTop : 0)
-        .modifier(L08MenuDrag(enabled: menu, gesture: finger(height)))
-    }
-
-    private func finger(_ height: CGFloat) -> some Gesture {
-        // The grabber moves with the panel. Measure travel in screen coordinates.
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .global)
-            .onChanged { value in
-                guard top else { return }
-                if sent {
-                    finishToken += 1
-                    sent = false
-                }
-                let raw = value.translation.height
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L08Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                    if !menu {
-                        let sheetHeight = height * 0.92
-                        scrim = max(0, 1 - Double(max(drag, 0) / sheetHeight))
-                    }
-                }
-                let sheetHeight = menu ? height : height * 0.92
-                let inZone = raw > sheetHeight * (menu ? 0.5 : 0.45)
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    snapTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard top else { return }
-                let projected = value.predictedEndTranslation.height
-                let sheetHeight = menu ? height : height * 0.92
-                let limit = sheetHeight * (menu ? 0.5 : 0.45)
-                if projected > limit {
-                    if snapArmed == false { snapTick += 1 }
-                    snapArmed = false
-                    finish(height, closeAll: false, velocity: value.velocity.height)
-                } else {
-                    snapArmed = false
-                    let fallback = menu ? CheinMotion.pop : CheinMotion.sheet
-                    let response = menu ? 0.36 : 0.33
-                    let damping = menu ? 0.78 : 1.0
-                    withAnimation(L08Feel.release(fallback, response: response, dampingFraction: damping, velocity: value.velocity.height)) {
-                        drag = 0
-                        scrim = 1
-                    }
-                }
-            }
-    }
-
-    private func finish(_ height: CGFloat, closeAll: Bool, velocity: CGFloat = 0) {
-        guard top else { return }
-        finishToken += 1
-        let token = finishToken
-        sent = true
-        let fallback = menu ? CheinMotion.pop : CheinMotion.sheet
-        let response = menu ? 0.36 : 0.33
-        let damping = menu ? 0.78 : 1.0
-        withAnimation(L08Feel.release(fallback, response: response, dampingFraction: damping, velocity: velocity)) {
-            revealed = false
-            scrim = 0
-            if !menu { drag = height }
-        } completion: {
-            guard token == finishToken else { return }
-            onPop(closeAll)
+            .disabled(trimmed.isEmpty)
         }
     }
 }

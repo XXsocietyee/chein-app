@@ -27,6 +27,8 @@ struct IMListView: View {
     @State private var spotlight = false
     @State private var inviteOpen = false
     @State private var alertsOn = false
+    /// 收件箱 (0) / 发件箱 (1): received rows vs the messages and invites you sent.
+    @State private var box: Int
     /// True when the app registered live data and the page opened in its normal state:
     /// the list shows the player's real conversations instead of the prototype seed.
     @State private var live: Bool
@@ -38,6 +40,7 @@ struct IMListView: View {
         _phase = State(initialValue: liveData ? "loading" : state)
         _items = State(initialValue: liveData ? [] : L06IMListSeed.items())
         _spotlight = State(initialValue: state == "outbox")
+        _box = State(initialValue: state == "outbox" ? 1 : 0)
         _alertsOn = State(initialValue: state == "alert-on")
     }
 
@@ -184,13 +187,33 @@ struct IMListView: View {
         if phase == "empty" { return [] }
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return items
-            .filter { !gone.contains($0.id) && $0.matches(needle) }
+            .filter { !gone.contains($0.id) && $0.isSent == (box == 1) && $0.matches(needle) }
             .sorted { $0.at > $1.at }
     }
 
     private var hasAny: Bool {
         if phase == "empty" { return false }
-        return items.contains { !gone.contains($0.id) }
+        return items.contains { !gone.contains($0.id) && $0.isSent == (box == 1) }
+    }
+
+    private var inboxUnread: Int {
+        items.filter { !gone.contains($0.id) && !$0.isSent }.reduce(0) { $0 + $1.unread }
+    }
+
+    private var boxes: some View {
+        let unread = inboxUnread
+        let inbox = CheinCopy(zh: unread > 0 ? "收件箱 \(unread)" : "收件箱", en: unread > 0 ? "Inbox \(unread)" : "Inbox")
+        return Picker(selection: $box.animation(CheinMotion.push)) {
+            Text(inbox.text(lang)).tag(0)
+            Text(CheinCopy(zh: "发件箱", en: "Sent").text(lang)).tag(1)
+        } label: {
+            Text(CheinCopy(zh: "消息分类", en: "Message box").text(lang))
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
+        .cheinHaptic(.selection, trigger: box)
+        .accessibilityIdentifier("im.box")
     }
 
     private var list: some View {
@@ -200,6 +223,7 @@ struct IMListView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     merchantStrip
                     banners
+                    boxes
                     L06Search(prompt: CheinCopy(zh: "搜索消息、通知和联系人", en: "Search messages, notifications and people"), text: $query)
                         .padding(.bottom, CheinRadius.xs)
                         .accessibilityLabel(Text(CheinCopy(zh: "搜索消息", en: "Search messages").text(lang)))
@@ -285,7 +309,7 @@ struct IMListView: View {
                     CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary) { inviteOpen = false }
                 }
                 .padding(CheinSpace.side)
-                .presentationDetents([.medium])
+                .cheinPresentation(.medium)
             }
         }
     }
@@ -320,10 +344,16 @@ struct IMListView: View {
         }
     }
 
+    @ViewBuilder
     private var empty: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            stateIcon("bubble.left.and.bubble.right")
-            L06Status(title: CheinCopy(zh: "还没有消息", en: "No messages yet"), detail: CheinCopy(zh: "私信、通知、互动和你发出的邀请都会出现在这里", en: "Direct messages, notifications, activity and invites you send all show up here"))
+            if box == 1 && phase != "empty" {
+                stateIcon("tray")
+                L06Status(title: CheinCopy(zh: "还没有发出的邀请", en: "No invites sent yet"))
+            } else {
+                stateIcon("bubble.left.and.bubble.right")
+                L06Status(title: CheinCopy(zh: "还没有消息", en: "No messages yet"), detail: CheinCopy(zh: "私信、通知、互动和你发出的邀请都会出现在这里", en: "Direct messages, notifications, activity and invites you send all show up here"))
+            }
         }
         .padding(.top, CheinSpace.cardGap)
         .transition(.opacity)

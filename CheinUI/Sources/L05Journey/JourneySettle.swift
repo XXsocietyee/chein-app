@@ -758,20 +758,14 @@ struct L05RptTrophy: View {
     }
 }
 
-/// The `rated` pop-up: black .6 scrim, a 280 pt card that rises in (rjup .5 s spring) with a 90 pt star, 谢谢, 去分享.
+/// The `rated` pop-up (C): a 90 pt star, 谢谢, 去分享.
 struct L05RptThanks: View {
     var go: () -> Void
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var shown = false
     @State private var arrived = 0
 
     var body: some View {
-        ZStack {
-            CheinColor.settingsGround.opacity(0.6)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture {}
+        CheinSheetHost(onClose: {}) {
             VStack(spacing: 0) {
                 Image(systemName: "star.fill")
                     .font(.chein(.largeTitle))
@@ -786,18 +780,9 @@ struct L05RptThanks: View {
             }
             .padding(.vertical, CheinRadius.l)
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-            .frame(maxWidth: CheinSpace.rowHeight * 4 + CheinSpace.titleToContent + CheinRadius.xs)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(CheinSpace.side)
-            .offset(y: shown || reduce ? 0 : CheinSpace.sectionTop)
-            .opacity(shown || reduce ? 1 : 0)
-        }
-        .accessibilityAddTraits(.isModal)
-        .cheinHaptic(.success, trigger: arrived)
-        .onAppear {
-            arrived += 1
-            guard !reduce else { return }
-            withAnimation(CheinMotion.pop) { shown = true }
+            .frame(maxWidth: .infinity)
+            .cheinHaptic(.success, trigger: arrived)
+            .onAppear { arrived += 1 }
         }
     }
 }

@@ -132,7 +132,7 @@ import UIKit
                     .accessibilityIdentifier("profile.avatar.select")
             }
         }
-        .cySheet(isPresented: Binding(get: { discardID != nil }, set: { if !$0 { discardID = nil } })) {
+        .memberConfirmAlert(isPresented: Binding(get: { discardID != nil }, set: { if !$0 { discardID = nil } })) {
             if let id = discardID {
                 MemberProfileDiscardConfirmSheet(kind: .avatarDiscard) {
                     model.discardAvatar(id: id)

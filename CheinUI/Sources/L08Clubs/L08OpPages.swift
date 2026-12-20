@@ -1952,13 +1952,13 @@ struct ClubAIPlanPage: View {
         .cheinHaptic(.success, trigger: successes)
         .cheinHaptic(.selection, trigger: picks)
         .overlay {
-            L08DragSheet(presented: sheet == .publish || sheet == .theme, buried: sheet == .theme, onDismiss: { sheet = nil }) {
+            L08DragSheet(presented: sheet == .publish || sheet == .theme, onDismiss: { sheet = nil }) {
                 sheetBody(.publish)
-            }
-        }
-        .overlay {
-            L08DragSheet(presented: sheet == .theme, full: true, cover: true, onDismiss: { sheet = .publish }) {
-                sheetBody(.theme)
+                    .overlay {
+                        L08DragSheet(presented: sheet == .theme, full: true, cover: true, onDismiss: { sheet = .publish }) {
+                            sheetBody(.theme)
+                        }
+                    }
             }
         }
     }

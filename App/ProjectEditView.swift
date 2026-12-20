@@ -399,7 +399,7 @@ import UIKit
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
-            .cySheet(item: $coverCropDraft) { draft in
+            .cyFullScreenCover(item: $coverCropDraft) { draft in
                 ScrollView {
                     TemplateImageCropView(
                         draft: draft,
@@ -414,8 +414,6 @@ import UIKit
                     .padding(.vertical, CYDS.Space.x4)
                 }
                 .background(CYDS.Tone.bg.ignoresSafeArea())
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
             }
     }
@@ -624,26 +622,26 @@ import UIKit
         }
         .cySheet(item: submissionBinding(presentedSubmission: presentedSubmission, submissionIncarnation: submissionIncarnation)) { receipt in
             submissionResult(receipt: receipt, submissionIncarnation: submissionIncarnation)
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
         }
         .cySheet(item: ownedCover.binding(coverPresentation)) { original in
             OwnedTopicCoverAuthorView(original: original, mayChange: { ownedCover.mayChange(original.opening) },
                 selected: { ownedCover.acceptedSelection($0); reviewRequest.retire(); approvedRelease.retire() }, close: { ownedCover.close(original) }, picker: ownedCoverPicker?())
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
         }
         .cySheet(item: approvedRelease.binding(releasePresentation)) { original in
             if approvedRelease.isPresented(original) {
                 ApprovedReleasePreparationView(original: original) { approvedRelease.close(original) }
-                    .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                    .presentationDetents([.large]).presentationDragIndicator(.visible)
                     .cyCreatorAuthoringRoot()
             }
         }
         .cySheet(item: reviewRequest.binding(reviewRequestPresentation)) { original in
             Group {
                 if reviewRequest.isPresented(original) { ApprovedTopicReviewRequestView(original: original) { reviewRequest.close(original) } }
-            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            }.presentationDetents([.large]).presentationDragIndicator(.visible)
             .cyCreatorAuthoringRoot()
         }
         .modifier(ProjectEditStarterPresentation(model: model, controller: starter))
@@ -1395,7 +1393,7 @@ import UIKit
                                 Image(systemName: "slider.horizontal.3")
                                     .cyText(.cardTitle)
                                     .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: isChinese ? "更多配色与字体设置" : "Advanced Palette & Fonts")
+                                Text(verbatim: isChinese ? "配色与字体" : "Colors and fonts")
                                     .cyText(.body)
                                     .foregroundStyle(CYDS.Tone.text)
                                 Spacer(minLength: 0)
@@ -1417,7 +1415,7 @@ import UIKit
                 .padding(.vertical, CYDS.Space.x4)
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
-            .navigationTitle(Text(verbatim: isChinese ? "故事风格与配色" : "Look & Palette"))
+            .navigationTitle(Text(verbatim: isChinese ? "画面风格" : "Visual style"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -1426,12 +1424,6 @@ import UIKit
             }
         }
         .cyCreatorAuthoringRoot()
-    }
-
-    private func createDefaultChapter(opening: ProjectEditStarterController.Lease?) {
-        let ordinal = model.draft.chapters.filter { $0.preserved["opening"] != .bool(true) }.count + 1
-        let name = String(localized: LocalizedStringResource("projectStarter.defaultChapter", defaultValue: "Chapter \(ordinal)", locale: locale))
-        starter.createChapter(lease: opening, name: name)
     }
 
     private func quickAddStop(chapterID: String) {
@@ -1579,6 +1571,18 @@ import UIKit
             }
         }
     }
+
+    private func createDefaultChapter(opening captured: ProjectEditStarterController.Lease?) {
+        // Recapture at tap: the overview lease is taken while drawing, and autosave or a chapter-id
+        // change can retire it before 创建章节. An open save/review sheet is dismissed first so the
+        // chapter sheet is the only sheet (R3).
+        if model.confirmation != nil { model.cancelReview() }
+        let opening = model.captureStarterLease() ?? captured
+        let ordinal = model.draft.chapters.filter { $0.preserved["opening"] != .bool(true) }.count + 1
+        let name = String(localized: LocalizedStringResource("projectStarter.defaultChapter", defaultValue: "Chapter \(ordinal)", locale: locale))
+        starter.createChapter(lease: opening, name: name)
+    }
+
     private func chapterIndex(_ id: String) -> Int { model.draft.chapters.firstIndex { $0.id == id } ?? 0 }
 
     @ViewBuilder
@@ -1920,7 +1924,7 @@ import UIKit
     /// Grouped rows moved from Page 1 overview into 主题详情 so Page 1 stays 1:1 with MP `fabu`.
     @ViewBuilder
     private var topicDetailAuthoringModules: some View {
-        Section(isChinese ? "外观与扩展设定" : "Look & Extended Settings") {
+        Section(isChinese ? "外观" : "Appearance") {
             Button {
                 topicDetailRequest = nil
                 showsThemeLookSheet = true
@@ -1931,7 +1935,7 @@ import UIKit
                         .foregroundStyle(CYDS.Tone.text2)
                 } label: {
                     Label {
-                        Text(verbatim: isChinese ? "故事风格与配色" : "Look & Palette")
+                        Text(verbatim: isChinese ? "画面风格" : "Visual style")
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text)
                     } icon: {
@@ -1955,7 +1959,7 @@ import UIKit
                         .foregroundStyle(CYDS.Tone.text2)
                 } label: {
                     Label {
-                        Text(verbatim: isChinese ? "封面裁剪" : "Cover Crop")
+                        Text(verbatim: isChinese ? "封面" : "Cover")
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text)
                     } icon: {
@@ -1973,12 +1977,12 @@ import UIKit
                 runtimeEndingsOpen = true
             } label: {
                 LabeledContent {
-                    Text(verbatim: isChinese ? "\(runtimeEndingCount) 个运行结局" : "\(runtimeEndingCount) runtime endings")
+                    Text(verbatim: isChinese ? "\(runtimeEndingCount) 个结局" : "\(runtimeEndingCount) endings")
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                 } label: {
                     Label {
-                        Text(verbatim: isChinese ? "多结局预览" : "Multi-Ending Preview")
+                        Text(verbatim: isChinese ? "结局" : "Endings")
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text)
                     } icon: {
@@ -2010,7 +2014,7 @@ import UIKit
             }
         }
 
-        Section(isChinese ? "高级玩法与检查" : "Advanced Rules & Checks") {
+        Section(isChinese ? "检查" : "Checks") {
             NativeAttributeAuthorProjectEntrySection(model: model)
             ProjectDraftStoryPreviewEntry(model: model)
             CollectSetAuthorEntry(model: model)
@@ -2021,7 +2025,9 @@ import UIKit
             NativeRpgPassiveRulesAuthorEntry(model: model)
             NativeStoryWalkingAuthorEntry(model: model)
             TopicPublishCheckSection(model: model)
-            AISafetyPrecheckStatusSection(gate: aiPrecheck)
+            if PlayerLaunch.aiCreationEnabled {
+                AISafetyPrecheckStatusSection(gate: aiPrecheck)
+            }
         }
     }
 
@@ -2256,25 +2262,36 @@ import UIKit
                 ?? (isChinese ? "加载失败" : "Load failed")
             return .saveFailed(reason: reason) { Task { await model.load(force: true) } }
         }
-        // The autosave (400 ms after an edit) ends in `projectEdit.localSaved`; until then the chip says 未存.
-        if model.draftMutationRevision > 0 && !model.coordinator.savedCloudDraft && model.canSaveLocal &&
-            model.coordinator.messageKey != "projectEdit.localSaved" {
-            return .unsavedChanges
+        switch overviewSaveState {
+        case .unsaved: return .unsavedChanges
+        case .failed: return .saveFailed(reason: isChinese ? "加载失败" : "Load failed") { Task { await model.load(force: true) } }
+        case .saved, .syncing:
+            if model.coordinator.state == .acknowledged || model.coordinator.savedCloudDraft {
+                return .savedDraft(updatedAt: isChinese ? "已存云端" : "Saved to cloud")
+            }
+            return .savedDraft(updatedAt: isChinese ? "本地草稿" : "Local draft")
         }
-        return .savedDraft(updatedAt: isChinese ? "本地草稿" : "Local draft")
     }
 
     private var overviewSaveState: EditorSaveState {
-        switch studioSaveState {
-        case .savedDraft: return chapterRemoval.saveUnconfirmed ? .unsaved : .saved
-        case .unsavedChanges: return .unsaved
-        case .saveFailed: return .failed
-        }
+        ProjectEditSaveChipPolicy.overview(
+            acknowledged: model.coordinator.state == .acknowledged,
+            savedCloudDraft: model.coordinator.savedCloudDraft,
+            dirty: model.draftMutationRevision > 0,
+            canSaveLocal: model.canSaveLocal,
+            locallySavedMessage: model.coordinator.messageKey == "projectEdit.localSaved",
+            chapterRemovalUnconfirmed: chapterRemoval.saveUnconfirmed,
+            blocked: model.coordinator.state == .blocked
+        )
     }
 
     private var overviewSaveDetail: Text? {
         switch studioSaveState {
-        case .savedDraft: return OpsR3Text.text("editor.save.local")
+        case .savedDraft:
+            if model.coordinator.state == .acknowledged || model.coordinator.savedCloudDraft {
+                return Text(verbatim: isChinese ? "已存云端" : "Saved to cloud")
+            }
+            return OpsR3Text.text("editor.save.local")
         case .unsavedChanges: return nil
         case .saveFailed(let reason, _): return Text(verbatim: reason)
         }

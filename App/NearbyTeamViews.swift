@@ -130,7 +130,7 @@ import SwiftUI
             }
             .cySheet(item: model.review) { review in
                 NearbyTeamReviewView(model: model, snapshot: review)
-                    .presentationDetents([.large])
+                    .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(.clear)
             }

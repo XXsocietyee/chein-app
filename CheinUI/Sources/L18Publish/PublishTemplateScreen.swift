@@ -108,7 +108,7 @@ struct PublishTemplateScreen: View {
             .ignoresSafeArea()
             .opacity(morph ? 1 : 0)
             .allowsHitTesting(false)
-            if info { infoDialog.l18Pop() }
+            if info { infoDialog }
         }
         .overlay(alignment: .bottom) { toastView }
         .animation(CheinMotion.push, value: morph)
@@ -328,21 +328,18 @@ struct PublishTemplateScreen: View {
     }
 
     private var infoDialog: some View {
-        ZStack {
-            CheinColor.ground.opacity(0.72).ignoresSafeArea()
-            L18DialogCard(
-                title: CheinCopy(zh: "创建节点玩法", en: "Create node game"),
-                message: CheinCopy(
-                    zh: "把你玩过的一段路，做成别人也能走的玩法。开始创建后直接进入编辑器，名字在编辑器顶部填写。",
-                    en: "Turn a stretch you've played into a game others can walk too. After you start creating, you go straight into the editor, where you enter the name at the top."
-                ),
-                confirm: L18Copy.gotIt,
-                cancel: nil,
-                danger: false,
-                onConfirm: { info = false },
-                onCancel: { info = false }
-            )
-        }
+        L18DialogCard(
+            title: CheinCopy(zh: "创建节点玩法", en: "Create node game"),
+            message: CheinCopy(
+                zh: "把你玩过的一段路，做成别人也能走的玩法。开始创建后直接进入编辑器，名字在编辑器顶部填写。",
+                en: "Turn a stretch you've played into a game others can walk too. After you start creating, you go straight into the editor, where you enter the name at the top."
+            ),
+            confirm: L18Copy.gotIt,
+            cancel: nil,
+            danger: false,
+            onConfirm: { info = false },
+            onCancel: { info = false }
+        )
     }
 
     @ViewBuilder

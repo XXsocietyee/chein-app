@@ -39,12 +39,14 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         // professional editor directly. 发布活动 / 我的项目 / 发布人登记 stay below as the native secondary section
         // (the MP reaches them from 我的项目 and the club pages).
         List {
-            // fix/1128c-ai-showcase: AI is the visible first step of creating (owner 11-28); the MP choices follow.
-            Section {
-                NavigationLink { SessionAICreationHubView() } label: {
-                    AICreationRow(title: "aiCreation.title", detail: "aiCreation.entry.detail", symbol: "wand.and.stars")
+            // v1: AI creation stays behind PlayerLaunch.aiCreationEnabled (off).
+            if PlayerLaunch.aiCreationEnabled {
+                Section {
+                    NavigationLink { SessionAICreationHubView() } label: {
+                        AICreationRow(title: "aiCreation.title", detail: "aiCreation.entry.detail", symbol: "wand.and.stars")
+                    }
+                    .accessibilityIdentifier("publishModes.ai")
                 }
-                .accessibilityIdentifier("publishModes.ai")
             }
             Section {
                 if let makeProfessional {
@@ -647,7 +649,7 @@ extension QuickPublishingView {
         }
         .cySheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } })) {
             pickerSheet
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
                 .cyCreatorAuthoringRoot()
         }
         .cySheet(isPresented: $localReview) {

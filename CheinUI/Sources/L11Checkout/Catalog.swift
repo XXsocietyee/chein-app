@@ -162,9 +162,8 @@ private struct L11CheckoutPreview: View {
         .preference(key: CheinInnerNavigation.self, value: !store.path.isEmpty)
         .onDisappear { store.stopPaymentPreview() }
         .animation(CheinMotion.push, value: store.path.count)
-        .accessibilityHidden(store.sheet != nil || store.dialog != nil)
         .overlay {
-            L11SheetStage(sheet: Binding(get: { store.sheet }, set: { store.sheet = $0 }), covered: store.dialog != nil, onLift: { store.pulse(.light) }) { item, dismiss in
+            L11SheetStage(sheet: Binding(get: { store.sheet }, set: { store.sheet = $0 })) { item, dismiss in
                 sheetBody(item, dismiss: dismiss)
             }
         }

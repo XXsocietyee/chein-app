@@ -727,11 +727,7 @@ final class DiscordSession: ObservableObject {
     let rootState: String
 
     @Published var path: [String] = []
-    /// The data sheet a newly opened sheet covers. It scales back to about 0.92.
-    @Published var sheetBehind: DiscordSheet?
-    @Published var sheet: DiscordSheet? {
-        didSet { rememberCoveredSheet(oldValue) }
-    }
+    @Published var sheet: DiscordSheet?
     @Published var dialog: DiscordDialog?
     /// Shown after the menu that asked for it has finished dismissing.
     var queuedDialog: DiscordDialog?
@@ -1001,21 +997,6 @@ final class DiscordSession: ObservableObject {
     func chooseRepeat(_ index: Int) {
         eventRepeat = index
         show(DiscordData.repeatToasts[index])
-    }
-
-    private func rememberCoveredSheet(_ old: DiscordSheet?) {
-        if let old, let sheet, isDataSheet(old), isDataSheet(sheet), old != sheet {
-            sheetBehind = old
-        } else if !isDataSheet(sheet) {
-            sheetBehind = nil
-        }
-    }
-
-    private func isDataSheet(_ kind: DiscordSheet?) -> Bool {
-        switch kind {
-        case .share, .invite, .setup: return true
-        default: return false
-        }
     }
 
     func createChannel() {

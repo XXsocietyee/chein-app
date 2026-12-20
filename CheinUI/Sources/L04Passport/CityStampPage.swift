@@ -757,31 +757,17 @@ struct CityStampPage: View {
     }
 
     private var settingsLayer: some View {
-        ZStack {
-            CheinColor.ground.opacity(0.45)
-                .ignoresSafeArea()
-                .onTapGesture { askSettings = false }
-            settingsDialog
-        }
-        .transition(.scale(scale: 0.6).combined(with: .opacity))
-    }
-
-    private var settingsDialog: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Text(L04Copy.openSettings.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l04Wrap()
-            CheinButton(L04Copy.goSettings.text(lang)) {
+        L04Confirm(
+            title: L04Copy.openSettings,
+            confirm: L04Copy.goSettings,
+            cancel: L04Copy.cancel,
+            onConfirm: {
                 askSettings = false
                 if live != nil { L04CameraAccess.openSettings() }
                 mode = "cam"
-            }
-            CheinButton(L04Copy.cancel.text(lang), kind: .secondary) { askSettings = false }
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(CheinSpace.side)
+            },
+            onCancel: { askSettings = false }
+        )
     }
 
     private func shoot() {

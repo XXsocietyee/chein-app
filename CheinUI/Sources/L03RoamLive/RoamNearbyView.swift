@@ -104,16 +104,13 @@ struct RoamNearbyPage: View {
         .overlay {
             L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("team") }, onPop: { sheet = nil }) { item in
                 sheetBody(item)
-            }
-        }
-        .overlay {
-            if let menu {
-                L03PopMenuBox(menu: menu) { self.menu = nil }
-            }
-        }
-        .overlay {
-            if let confirm {
-                L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+            } above: {
+                if let menu {
+                    L03PopMenuBox(menu: menu) { self.menu = nil }
+                }
+                if let confirm {
+                    L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+                }
             }
         }
         .cheinHaptic(.selection, trigger: filter)
@@ -521,7 +518,6 @@ struct RoamNearbyPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: team.name.text(lang)) { sheet = nil }
-                    .l03HeaderDrag()
                 HStack(spacing: -CheinRadius.s) {
                     ForEach(0..<team.faces, id: \.self) { index in
                         // Prototype: RJ.memoji faces, 44 pt, white fill, 2 pt black ring, overlapping by 12.
@@ -655,7 +651,6 @@ struct RoamNearbyPage: View {
     private func applySheet(_ team: L03Team) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: L03NearbyLive.applyTitle.text(lang)) { sheet = .team(team.id) }
-                .l03HeaderDrag()
             TextField(L03NearbyLive.applyHint.text(lang), text: $applyNote, axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -713,7 +708,6 @@ struct RoamNearbyPage: View {
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: title, showsDone: true) { sheet = nil }
-                .l03HeaderDrag()
             VStack(spacing: 0) {
                 ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                     Button {

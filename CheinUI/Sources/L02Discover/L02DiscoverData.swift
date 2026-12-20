@@ -40,10 +40,17 @@ public struct L02LiveCard: Sendable, Equatable, Identifiable {
     public var cover: String?
     public var distance: String?
     public var beta: Bool
+    /// Topic product type (1 城市定向, 2 自由探索); nil when not sent.
+    public var productType: Int?
+    /// Topic stop count (`locationCount`); nil when not sent.
+    public var stops: Int?
 
     public init(id: String, kind: L02LiveKind, title: String, intro: String = "", eyebrow: String = "",
                 tags: [String] = [], price: Int? = nil, time: String = "", place: String = "",
-                cover: String? = nil, distance: String? = nil, beta: Bool = false) {
+                cover: String? = nil, distance: String? = nil, beta: Bool = false,
+                productType: Int? = nil, stops: Int? = nil) {
+        self.productType = productType
+        self.stops = stops
         self.id = id
         self.kind = kind
         self.title = title
@@ -272,14 +279,15 @@ enum L02Live {
     }
 
     static func topic(_ card: L02LiveCard) -> L02Topic {
-        let place = copy(card.place.isEmpty ? "—" : card.place)
+        let place = copy(card.place.isEmpty ? "—" : district(card.place))
         let line = [card.place, card.time].filter { !$0.isEmpty }.joined(separator: " · ")
+        let label: CheinCopy = card.eyebrow.isEmpty ? (card.tags.first.map { copy($0) } ?? productType(card.productType)) : copy(card.eyebrow)
         return L02Topic(
             id: card.id,
             title: copy(card.title),
             sub: copy(card.intro),
-            tag: copy(card.eyebrow.isEmpty ? (card.tags.first ?? "") : card.eyebrow),
-            meta: copy(card.tags.joined(separator: " · ")),
+            tag: label,
+            meta: card.tags.isEmpty ? stops(card.stops) : copy(card.tags.joined(separator: " · ")),
             place: place,
             price: card.price ?? 0,
             beta: card.beta,
@@ -289,6 +297,35 @@ enum L02Live {
             cover: card.cover,
             unknownPrice: card.price == nil
         )
+    }
+
+    /// `.tcard .k` plate when the topic has no category: its product type.
+    static func productType(_ type: Int?) -> CheinCopy {
+        switch type {
+        case 1: return CheinCopy(zh: "城市定向", en: "City Orienteering")
+        case 2: return CheinCopy(zh: "自由探索", en: "Free Explore")
+        default: return CheinCopy(zh: "", en: "")
+        }
+    }
+
+    static func stops(_ count: Int?) -> CheinCopy {
+        guard let count, count > 0 else { return CheinCopy(zh: "", en: "") }
+        return CheinCopy(zh: "\(count) 个点位", en: count == 1 ? "1 stop" : "\(count) stops")
+    }
+
+    /// `上海市黄浦区南京东路 188 号` → `黄浦区` (the card's place pill is the district); other text stays as sent.
+    static func district(_ address: String) -> String {
+        let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        var start = text.startIndex
+        if let city = text.range(of: "市") { start = city.upperBound }
+        let rest = text[start...]
+        for marker in ["区", "县"] {
+            if let end = rest.range(of: marker) {
+                let name = String(rest[rest.startIndex..<end.upperBound])
+                if name.count >= 2 && name.count <= 6 { return name }
+            }
+        }
+        return text
     }
 
     static func feedCard(_ card: L02LiveCard) -> L02FeedCard {

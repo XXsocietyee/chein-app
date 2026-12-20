@@ -26,7 +26,6 @@ struct ComplaintPage: View {
     @State private var contact = ""
     @State private var sheet: ComplaintSheet?
     @State private var historyItem: ComplaintItem?
-    @State private var sheetClose = 0
     @State private var didFinish = false
     @State private var pickTaps = 0
     @State private var history: [ComplaintItem] = [
@@ -195,9 +194,7 @@ struct ComplaintPage: View {
         .accessibilityHidden(historyItem != nil)
         .overlay {
             if let row = historyItem {
-                L16MotionSheet(menu: true, dismissSignal: sheetClose, onDismiss: { historyItem = nil }) {
-                    historyMenu(row)
-                }
+                historyMenu(row)
             }
         }
         .l16Sheet(item: $sheet) { item in
@@ -272,39 +269,24 @@ struct ComplaintPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    /// Revolut action card: title, 复制处理说明, 继续投诉, 取消.
+    /// Action sheet (B): title, 复制处理说明, 继续投诉, 取消.
     private func historyMenu(_ row: ComplaintItem) -> some View {
-        VStack(spacing: CheinRadius.s) {
-            Text(row.topic.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .l16HeaderDrag()
-            CheinButton(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang), kind: .secondary, haptic: .selection) {
-                bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
-                sheetClose += 1
-            }
-            CheinButton(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang), kind: .secondary) {
-                didFinish = false
-                phase = "normal"
-                sheetClose += 1
-            }
-            Button {
-                sheetClose += 1
-            } label: {
-                Text(CheinCopy(zh: "取消", en: "Cancel").text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.textPrimary.opacity(0.07), in: Capsule())
-            }
-            .buttonStyle(L16Press())
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+        CheinActionsHost(
+            row.topic.text(lang),
+            actions: [
+                CheinPopupAction(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang)) {
+                    historyItem = nil
+                    bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
+                },
+                CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
+                    historyItem = nil
+                    didFinish = false
+                    phase = "normal"
+                }
+            ],
+            cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+            onClose: { historyItem = nil }
+        )
     }
 
     private var form: some View {

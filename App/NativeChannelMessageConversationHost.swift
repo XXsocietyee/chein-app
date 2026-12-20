@@ -66,15 +66,16 @@ import SwiftUI
                 }, retainWhileCovered: historyRouteIsActive,
                 composerAccessory: composerTools)
         }, locateOriginalMessage: locateOriginal, moreActions: moreActions)
-        .cySheet(item: $previewSelection, onDismiss: clearAttachment) { selection in Group {
+        .cyFullScreenCover(item: $previewSelection, onDismiss: clearAttachment) { selection in Group {
             NavigationStack {
                 NativeChannelAttachmentPreviewEntry(flow: selection.flow,
                     current: { attachmentIsCurrent(selection) })
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("action.close") { previewSelection = nil } }
+                    }
             }
             .presentationDragIndicator(.visible)
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
             .preferredColorScheme(.dark)
         }
         .task(id: previewSelection?.id) {
@@ -85,9 +86,8 @@ import SwiftUI
             }
         }
         .onChange(of: previewScene) { _, phase in if phase != .active { clearAttachment() } }
-        .cyDialogSheet("d7.channelChat.imageUnavailable", isPresented: $previewUnavailable) {
-            Button("action.close", role: .cancel) {}
-        }
+        .cyToast(message: Binding(get: { previewUnavailable ? "d7.channelChat.imageUnavailable" : nil },
+                                  set: { if $0 == nil { previewUnavailable = false } }))
         .onChange(of: history.client.identity) { _, _ in clearAttachment() }
         .onDisappear { clearAttachment() }
         .cySheet(isPresented: $voicePresented) { Group {

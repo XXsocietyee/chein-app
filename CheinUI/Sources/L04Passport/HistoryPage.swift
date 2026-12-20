@@ -13,6 +13,8 @@ struct HistoryPage: View {
     /// Live walks when the app registered `L04PassportData`; nil keeps the prototype runs.
     @State private var live: [L04LiveRun]?
     @State private var liveTick = 0
+    /// Server passport totals, so the summary shows even when this device holds no walks.
+    @State private var summary: L04LiveSummary?
 
     init(state: String) {
         self.state = state
@@ -82,11 +84,13 @@ struct HistoryPage: View {
                             if canLoadMore { more }
                         }
                     } else if mode == "in-progress" {
+                        if summary != nil { totals.padding(.bottom, CheinSpace.side) }
                         tools.padding(.bottom, CheinSpace.side)
                         historyState(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.roamingNow, detail: L04Copy.collectedAfter, actionTitle: L04Copy.backToMap) {
                             session.open(CheinLink.to("roam-session"))
                         }
                     } else if mode == "empty" {
+                        if summary != nil { totals.padding(.bottom, CheinSpace.side) }
                         tools.padding(.bottom, CheinSpace.side)
                         historyState(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.noHistory, actionTitle: L04Copy.firstRoam) {
                             session.open(CheinLink.to("roam-start"))
@@ -111,6 +115,7 @@ struct HistoryPage: View {
         if live == nil { mode = "loading" }
         let result: CheinLoad<L04LiveHistory> = await data.l04History()
         if Task.isCancelled { return }
+        if case .loaded(let value) = await data.l04Summary(), !Task.isCancelled { summary = value }
         switch result {
         case .loaded(let value):
             if value.runs.isEmpty {
@@ -179,7 +184,7 @@ struct HistoryPage: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 // `.§big`: 900 italic 64px — the largest Dynamic Type large title (60pt).
-                Text(settled.map { L04HistoryLive.totalKilometers($0) } ?? "13.6")
+                Text(totalKilometers)
                     .font(L04Font(.largeTitle, weight: .black, italic: true))
                     .dynamicTypeSize(.accessibility5)
                     .monospacedDigit()
@@ -189,9 +194,13 @@ struct HistoryPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
-                if let settled {
-                    mini("\(settled.count)", L04Copy.roamCount)
-                    mini("\(settled.reduce(0) { $0 + ($1.shops ?? 0) })", L04Copy.shopCount)
+                if let summary, settled?.isEmpty ?? true {
+                    mini("\(summary.trips)", L04Copy.roamCount)
+                    mini(summary.shops.map(String.init) ?? "—", L04Copy.shopCount)
+                    mini("—", L04Copy.timeTaken)
+                } else if let settled {
+                    mini("\(max(settled.count, summary?.trips ?? 0))", L04Copy.roamCount)
+                    mini(summary?.shops.map(String.init) ?? "\(settled.reduce(0) { $0 + ($1.shops ?? 0) })", L04Copy.shopCount)
                     mini(L04HistoryLive.totalTime(settled), L04Copy.timeTaken)
                 } else {
                     mini("4", L04Copy.roamCount)
@@ -201,6 +210,13 @@ struct HistoryPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+    }
+
+    /// Server distance first (all walks); confirmed device walks only when the server did not send it.
+    private var totalKilometers: String {
+        if let km = summary?.kilometers { return String(format: "%.1f", km) }
+        if let settled { return L04HistoryLive.totalKilometers(settled) }
+        return summary == nil ? "13.6" : "—"
     }
 
     /// Live walks the server has confirmed; a syncing walk has no stats to add.
@@ -220,31 +236,31 @@ struct HistoryPage: View {
     }
 
     private var tools: some View {
-        // `.§tools`: three equal 16pt-radius tiles 10pt apart, the prototype's calendar / filter / down glyphs.
+        // `.§tools`: three equal pills 10pt apart, icon beside the label (calendar / filter / download).
         HStack(alignment: .top, spacing: CheinRadius.xs + CheinRadius.xs / 4) {
             tool("calendar", L04Copy.anniversary, CheinLink.to("tools-anniversary"))
             tool("line.3.horizontal.decrease", L04Copy.monthly, CheinLink.to("tools-monthly-recap"))
-            tool("chevron.down", L04Copy.exportShort, CheinLink.to("tools-export"))
+            tool("square.and.arrow.down", L04Copy.exportShort, CheinLink.to("tools-export"))
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
     private func tool(_ symbol: String, _ title: CheinCopy, _ page: String) -> some View {
         L04Hit(haptic: .selection) { session.open(page) } label: {
-            VStack(spacing: CheinRadius.xs - CheinRadius.xs / 4) {
+            HStack(spacing: CheinRadius.xs) {
                 Image(systemName: symbol)
-                    .font(.chein(.title3))
+                    .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(height: CheinSpace.titleToContent)
+                    .accessibilityHidden(true)
                 Text(title.text(lang))
-                    .font(.chein(.caption))
+                    .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap(.center)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .padding(.vertical, CheinRadius.s)
-            .padding(.horizontal, CheinRadius.xs - CheinRadius.xs / 4)
-            .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.vertical, CheinRadius.xs)
+            .padding(.horizontal, CheinRadius.xs)
+            .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
         }
     }
 

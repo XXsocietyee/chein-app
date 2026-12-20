@@ -44,13 +44,17 @@ class K40AIContracts(unittest.TestCase):
 
     def test_ai_row_stays_first_in_the_player_create_menu(self):
         menu = read("App/PublishTabRootView.swift")
-        sheet = menu.split("private var publishMenu", 1)[1].split("private var creatorMenu", 1)[0]
-        self.assertLess(sheet.index("publishRoute = .aiCreation"), sheet.index("choose(.freeExplore)"))
-        self.assertLess(sheet.index("choose(.freeExplore)"), sheet.index("choose(.city)"))
-        self.assertLess(sheet.index("choose(.city)"), sheet.index("choose(.interaction)"))
+        sheet = menu.split("private struct PublishTabQuickSheet", 1)[1]
+        self.assertNotIn("aiCreation", sheet)
+        self.assertLess(sheet.index("publishTab.publish.freeExplore"), sheet.index("publishTab.publish.city"))
+        self.assertLess(sheet.index("publishTab.publish.city"), sheet.index("publishTab.publish.interaction"))
         modes = read("App/PublishingModesViews.swift")
         body = modes.split("var body: some View", 1)[1].split("@MainActor struct QuickPublishingView", 1)[0]
+        self.assertIn("if PlayerLaunch.aiCreationEnabled", body)
+        self.assertLess(body.index("if PlayerLaunch.aiCreationEnabled"), body.index('accessibilityIdentifier("publishModes.ai")'))
         self.assertLess(body.index('accessibilityIdentifier("publishModes.ai")'), body.index('accessibilityIdentifier("publishModes.pro.freeExplore")'))
+        launch = read("Core/PlayerLaunch.swift")
+        self.assertIn("public static let aiCreationEnabled = false", launch)
 
     def test_play_init_order_and_merchant_ai_stay_gated(self):
         leases = read("App/ReviewedPlayerWriteLeases.swift")

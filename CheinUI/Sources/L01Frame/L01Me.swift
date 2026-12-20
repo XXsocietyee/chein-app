@@ -39,6 +39,9 @@ struct MeRoot: View {
                     if source == .preview {
                         L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.presentSheet(.qr) }
                             .background(.ultraThinMaterial, in: Circle())
+                    } else if source.account != nil {
+                        L01IconButton(system: "qrcode.viewfinder", label: CheinCopy(zh: "扫一扫", en: "Scan code"), identifier: "me.scan") { session.open("scan-entry") }
+                            .background(.ultraThinMaterial, in: Circle())
                     }
                 }
                 .padding(.bottom, CheinRadius.xs)
@@ -58,37 +61,7 @@ struct MeRoot: View {
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { session.setState("me", "normal") }
                 } else if let account = source.account {
-                    Button { session.open("user-profile-self") } label: {
-                        HStack(spacing: CheinRadius.s + 2) {
-                            L01CurrentAvatar(size: L01MeSize.avatar)
-                                .overlay(Circle().stroke(CheinColor.accent, lineWidth: 2))
-                                .padding(CheinRadius.xs * 0.75)
-                            L01Text(account.displayName)
-                                .font(.chein(.title3, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                            Image(systemName: "chevron.right").accessibilityHidden(true)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs * 0.75)
-                    .padding(.bottom, CheinRadius.m)
-                    L01MeGroup {
-                        L01MeCell(title: CheinCopy(zh: "关注", en: "Following")) { session.open("follow-list") }
-                        L01MeDivider()
-                        L01MeCell(title: CheinCopy(zh: "粉丝", en: "Followers")) { session.open("follow-list", params: ["tab": "1"]) }
-                        L01MeDivider()
-                        L01MeCell(title: CheinCopy(zh: "扫一扫", en: "Scan code")) { session.open("scan-entry") }
-                        L01MeDivider()
-                        L01MeCell(title: CheinCopy(zh: "我的订单", en: "My orders")) { session.open("order-list") }
-                        L01MeDivider()
-                        L01MeCell(title: CheinCopy(zh: "我的票夹", en: "My tickets")) { session.open("ticket-wallet") }
-                        L01MeDivider()
-                        L01MeCell(title: CheinCopy(zh: "优惠券", en: "Coupons")) { session.open("coupon-wallet") }
-                        L01MeDivider()
-                        L01MeCell(title: CheinCopy(zh: "我的项目", en: "My projects")) { session.open("my-projects") }
-                    }
-                    .padding(.bottom, CheinSpace.rowHeight * 2)
+                    L01MeLive(account: account)
                 } else if state == "loading" {
                     L01TplSkeleton(kind: .profile)
                         .padding(.top, CheinSpace.side)
@@ -130,7 +103,7 @@ struct MeRoot: View {
             }
         }
         .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : "")) }
-        .sheet(isPresented: $backdropSheet) {
+        .cheinSheet(isPresented: $backdropSheet, kind: .tall) {
             L01BUserBgSheet(shown: $backdropSheet)
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)

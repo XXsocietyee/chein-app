@@ -1867,7 +1867,7 @@ extension EnvironmentValues {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 
@@ -1953,7 +1953,7 @@ extension EnvironmentValues {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 
@@ -2055,7 +2055,7 @@ private struct TemplateSectionTitle: View {
             }
             .onDisappear { editor.close() }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 }

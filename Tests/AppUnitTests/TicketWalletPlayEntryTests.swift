@@ -43,6 +43,17 @@ import XCTest
         XCTAssertEqual(topic.scope, .topic(9)); XCTAssertEqual(activity.scope, .activity(9))
         XCTAssertEqual(topic.registrationID, 41); XCTAssertEqual(activity.registrationID, 41)
     }
+    /// QA-060: TEST registration 992240, the ¥0 self-play pass (purchaseKind 2) the wallet's 开始游戏 must open.
+    func testSelfPlayPassOpensItsTopic() throws {
+        let row: [String: Any] = ["id": 992240, "ownerType": 1, "ownerId": 992001, "topicId": 992001, "purchaseKind": 2,
+                                  "registrationStatus": 2, "paymentStatus": 2, "verificationStatus": 0, "payableAmount": 0,
+                                  "usableState": "USABLE", "usableUntil": "2027-03-02 00:00:00", "clearState": "NOT_CLEARED",
+                                  "cmsTopic": ["id": 992001, "name": "外滩钟声", "productType": 1]]
+        let ticket = try JSONDecoder().decode(TicketWalletTicket.self, from: JSONSerialization.data(withJSONObject: row))
+        let entry = try XCTUnwrap(TicketWalletPlayEntry.entry(ticket: ticket, requestedID: 992240))
+        XCTAssertEqual(entry.scope, .topic(992001))
+        XCTAssertEqual(entry.scope.fields, ["topicId": "992001"])
+    }
     func testOnlyExactReadyRegistrationStatusIsEligible() throws {
         for status in [-1, 0, 1, 3, 4, 5, 99] {
             XCTAssertNil(TicketWalletPlayEntry.entry(ticket: try ticket(status: status, verification: 1), requestedID: 41))
@@ -173,5 +184,14 @@ import XCTest
         XCTAssertNil(entry.target); XCTAssertFalse(entry.matches(target, ticket: try ticket(), requestedID: 41, reader: reader, provider: source))
         entry.activate(ticket: try ticket(), requestedID: 41, reader: reader, provider: source, presentationID: presentation)
         XCTAssertNil(entry.target)
+    }
+
+    /// QA-075: playkit stations (advanced config) and photo tasks open the full station page; plain answers stay on the L19 sheet.
+    func testPlaykitAndPhotoStationsOpenTheStationPage() throws {
+        let raw = #"{"mode":1,"playable":true,"nodes":[{"nodeId":1,"name":"钟楼","validationMethod":1},{"nodeId":2,"name":"邮局","validationMethod":3,"advancedConfigJson":{"qa":{"mode":"PICK","enabled":true,"options":[{"id":"a","label":"绿色","correct":true}]},"schemaVersion":1}},{"nodeId":3,"name":"拱廊","validationMethod":2}]}"#
+        let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(raw.utf8))
+        let kit = result.nodes.map { L19GamesLive.needsStationPage($0, task: PlayNodeTask.resolve(mode: 1, node: $0), mode: 1) }
+        XCTAssertEqual(kit, [false, true, true])
+        XCTAssertFalse(L19GamesLive.needsStationPage(result.nodes[1], task: .answer, mode: 2))
     }
 }

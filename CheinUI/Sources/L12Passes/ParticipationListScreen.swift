@@ -99,8 +99,6 @@ struct ParticipationListScreen: View {
             guard !Task.isCancelled, live == "privacy" else { return }
             sheet = .privacy
         }
-        .allowsHitTesting(sheet == nil)
-        .accessibilityHidden(sheet != nil)
         .overlay {
             if sheet == .privacy {
                 L12LibraryDragSheet(onDismiss: { sheet = nil }) { dismiss in

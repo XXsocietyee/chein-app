@@ -14,7 +14,7 @@ struct MerchantOnboardingCategoryRow: View {
         .accessibilityIdentifier("merchant.onboarding.category")
         .cySheet(isPresented: $showsSheet) {
             MerchantOnboardingCategorySheet(model: model) { showsSheet = false }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
         }
     }
     private var summary: String {

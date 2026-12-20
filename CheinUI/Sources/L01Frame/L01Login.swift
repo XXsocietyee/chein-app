@@ -142,12 +142,16 @@ public struct L01SignInForm: View {
                         .padding(.horizontal, CheinSpace.side)
                         .accessibilityIdentifier("auth.error")
                 }
-                actions
-                    .padding(.top, CheinRadius.s)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDismissesKeyboard(.interactively)
+        // `.dock`: the legal line, then 登录 and Apple, pinned at the bottom (rides above the keyboard).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            actions
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinRadius.s)
+        }
         .background { CheinAmbientGround() }
         .cheinHaptic(.success, trigger: successes)
         .onAppear {
@@ -233,6 +237,7 @@ public struct L01SignInForm: View {
 
     private var actions: some View {
         VStack(spacing: CheinRadius.s) {
+            legal
             L01LoginPill(
                 title: CheinCopy(zh: "登录", en: "Sign in"),
                 primary: true,
@@ -253,7 +258,6 @@ public struct L01SignInForm: View {
                     busy: appleBusy
                 ) { signIn(apple: true) }
             }
-            legal
         }
         .padding(.horizontal, CheinSpace.side)
     }

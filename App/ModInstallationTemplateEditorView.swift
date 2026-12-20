@@ -189,7 +189,7 @@ import SwiftUI
                     }.formStyle(.grouped).cyGroupedSurface().toolbar { ToolbarItem(placement: .cancellationAction) { Button { editor.cancelReview(); review = nil } label: { Text("modInstallation.back", tableName: "ModInstallation") } } }
                 }
             }
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
     }
     private func prepare(_ action: String) { retireRehearsal(); editor.prepare(action); review = editor.review }

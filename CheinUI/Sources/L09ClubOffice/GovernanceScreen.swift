@@ -38,6 +38,7 @@ struct GovernanceScreen: View {
     private enum ActiveSheet: String, Identifiable {
         case member, transfer, duration, ban, unban, transferReason, report, appeal
         var id: String { rawValue }
+        var isForm: Bool { ![.member, .transfer, .duration].contains(self) }
     }
 
     private enum PendingKind: Equatable {
@@ -63,9 +64,9 @@ struct GovernanceScreen: View {
     @State private var duration = 1
     @State private var transferTo = -1
     @State private var unbanID: Int?
-    /// List pickers (member / transfer / duration) use the lane's medium sheet.
+    /// List pickers (member / transfer / duration) are C sheets.
     @State private var pick: ActiveSheet?
-    /// Prompt sheets hold a textarea, so they open full screen (prototype `openSheet` formy rule).
+    /// Prompt sheets hold a textarea, so they are D sheets (prototype `openSheet` formy rule).
     @State private var form: ActiveSheet?
     @State private var pickTick = 0
     @State private var draft = ""
@@ -149,11 +150,10 @@ struct GovernanceScreen: View {
                 manageBody
             }
         }
-        .clubSheet(item: $pick) { sheetBody($0) }
-        .l09GovernanceFormSheet(item: $form) { sheetBody($0) }
+        .clubSheet(item: shownSheet, kind: { $0.isForm ? .tall : .medium }) { sheetBody($0) }
         .cheinHaptic(.selection, trigger: pickTick)
         .task(id: liveRun) { await loadLive() }
-        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+        .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let officeData = L09Live.data {
                 officeData.l09SignInView()
             }
@@ -296,6 +296,11 @@ struct GovernanceScreen: View {
                 .frame(maxWidth: .infinity)
                 .padding(CheinSpace.side + CheinSpace.xsSpace / 2)
         }
+    }
+
+    /// Pickers (C) and prompt forms (D) share one native sheet, so 转让 → 转让原因 swaps instead of stacking.
+    private var shownSheet: Binding<ActiveSheet?> {
+        Binding(get: { form ?? pick }, set: { if $0 == nil { closeSheets() } })
     }
 
     private func closeSheets() {
@@ -541,14 +546,7 @@ struct GovernanceScreen: View {
             }
             onConfirm()
         }
-        return OfficeSheet(
-            title: title,
-            isComplete: ready,
-            missing: missing,
-            showsConfirm: true,
-            onConfirm: attempt,
-            onClose: { closeSheets() }
-        ) {
+        return OfficeTallSheet(title: title) {
             OfficeText(copy: message, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                 .frame(maxWidth: .infinity)
             TextField(placeholder.text(lang), text: $draft, axis: .vertical)
@@ -563,6 +561,7 @@ struct GovernanceScreen: View {
                 .onChange(of: draft) { _, new in
                     if new.count > max { draft = String(new.prefix(max)) }
                 }
+        } dock: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { closeSheets() }
                 if danger {
@@ -571,8 +570,8 @@ struct GovernanceScreen: View {
                     CheinButton(confirm.text(lang), action: attempt)
                 }
             }
-            .padding(.top, CheinSpace.xsSpace / 2)
         }
+        .cheinDirtyGuard(Binding(get: { !draft.isEmpty }, set: { if !$0 { draft = "" } }))
     }
 
     // MARK: live

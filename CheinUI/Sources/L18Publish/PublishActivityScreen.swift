@@ -1960,15 +1960,7 @@ struct PublishActivityScreen: View {
     }
 
     private func askCard(_ box: L18Ask<Ask>) -> some View {
-        ZStack {
-            CheinColor.ground.opacity(0.72)
-                .ignoresSafeArea()
-                .cheinScrimButton {
-                    guard box.cancel != nil else { return }
-                    pendingDelete = nil
-                    ask = nil
-                }
-                .accessibilityHidden(box.cancel == nil)
+        Group {
             L18DialogCard(title: box.title, message: box.message, confirm: box.confirm, cancel: box.cancel, danger: box.danger, onConfirm: {
                 ask = nil
                 switch box.action {
@@ -1992,7 +1984,6 @@ struct PublishActivityScreen: View {
                 pendingDelete = nil
                 ask = nil
             })
-            .l18Pop()
         }
     }
 

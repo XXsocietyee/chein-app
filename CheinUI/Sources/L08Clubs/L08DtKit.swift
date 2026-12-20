@@ -32,16 +32,28 @@ enum L08DtLane {
 /// The pushed page: the owning lane's real screen via `CheinRoutedPage`; the system back and swipe pop it.
 struct L08DtPushedPage: View {
     let push: L08DtPush
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
-            fallback
-        }
+        page
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground)
         .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
+        .environment(\.cheinSystemBack, sessionBacked)
+    }
+
+    @ViewBuilder private var page: some View {
+        if push.page == "club-chat", let sessionPage, let id = push.params["id"] {
+            sessionPage(CheinSessionPage.clubChat(id: id))
+        } else if push.page == "member-profile", let sessionPage, let id = push.params["id"] {
+            sessionPage(CheinSessionPage.memberProfile(id: id))
+        } else {
+            CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
+                fallback
+            }
+        }
     }
 
     /// Previews and unit tests run without the app resolver: a plain titled page.
@@ -58,6 +70,11 @@ struct L08DtPushedPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(CheinColor.ground)
         .navigationTitle(L08ExternalTitle.title(push.page).text(lang))
+    }
+
+    /// An App session page (e.g. the club group chat) sits under this stack's system bar, whose back pops it.
+    private var sessionBacked: Bool {
+        sessionPage != nil && (push.page == "club-chat" || CheinSessionPage.pathUnlessNative(for: push.page) != nil)
     }
 }
 

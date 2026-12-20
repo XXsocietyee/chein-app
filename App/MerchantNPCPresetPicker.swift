@@ -143,7 +143,7 @@ struct MerchantNPCPresetArtwork: View {
                         Group {
                             MerchantNPCPresetPicker(model: picker) { presentation.close(original.id) }
                         }
-                        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                        .presentationDetents([.large]).presentationDragIndicator(.visible)
                     }.id(original.id)
             }
         }

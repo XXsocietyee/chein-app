@@ -30,6 +30,7 @@ import CheinRoute
         L18PublishLiveRegistration.register(session)
         L20PlayLiveRegistration.register(session)
         CheinSafetyLiveRegistration.register(session)
+        CheinCommunityLiveRegistration.register(session)
         L19FinishLiveRegistration.register(session)
     }
 

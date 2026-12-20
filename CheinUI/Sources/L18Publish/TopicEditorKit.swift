@@ -501,8 +501,7 @@ struct L18TopicEdSkeleton: View {
 
 // MARK: - Overlays
 
-/// Revolut-style centred pop-up (proto.js `openDialog`): warning glyph for destructive asks,
-/// bold title, grey message, full-width white (or red) primary and a grey cancel.
+/// System alert (A) for proto.js `openDialog`.
 struct L18TopicEdDialog: View {
     @Environment(\.cheinLang) private var lang
     var title: CheinCopy
@@ -512,52 +511,20 @@ struct L18TopicEdDialog: View {
     var danger: Bool
     var onConfirm: () -> Void
     var onCancel: () -> Void
-    @State private var shown = false
 
     var body: some View {
-        ZStack {
-            CheinColor.ground.opacity(shown ? 0.72 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { if cancel != nil { close(onCancel) } }
-            VStack(spacing: CheinRadius.s) {
-                if danger {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.chein(.title1, weight: .semibold))
-                        .foregroundStyle(CheinColor.warning)
-                        .accessibilityHidden(true)
-                }
-                L18Label(copy: title, style: .title3, weight: .bold, align: .center)
-                L18Label(copy: message, style: .subhead, color: CheinColor.textSecondary, align: .center)
-                VStack(spacing: CheinRadius.xs + 2) {
-                    L18TopicEdPill(title: confirm, kind: danger ? .danger : .primary, grow: true) { close(onConfirm) }
-                    if let cancel {
-                        L18TopicEdPill(title: cancel, kind: .secondary, grow: true) { close(onCancel) }
-                    }
-                }
-                .padding(.top, CheinRadius.xs)
-            }
-            .padding(CheinSpace.titleToContent)
-            .frame(maxWidth: .infinity)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
-            .padding(.horizontal, CheinSpace.titleToContent)
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-        .accessibilityAddTraits(.isModal)
-    }
-
-    private func close(_ then: @escaping () -> Void) {
-        withAnimation(CheinMotion.glass) { shown = false }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 200_000_000)
-            then()
-        }
+        CheinAlertHost(
+            title.text(lang),
+            message: message.text(lang),
+            actions: [CheinPopupAction(confirm.text(lang), role: danger ? .destructive : .standard, action: onConfirm)],
+            cancel: cancel?.text(lang),
+            showsCancel: cancel != nil,
+            onClose: onCancel
+        )
     }
 }
 
-/// Revolut action sheet (proto.js `openActionSheet`): a dark card that springs up from the bottom with
-/// a grabber, optional title / message, one pill per item (red when destructive) and 取消.
+/// System action sheet (B) for proto.js `openActionSheet`.
 struct L18TopicEdActionSheet: View {
     @Environment(\.cheinLang) private var lang
     var title: CheinCopy?
@@ -565,67 +532,17 @@ struct L18TopicEdActionSheet: View {
     var items: [L18MenuItem]
     var onPick: (L18MenuItem) -> Void
     var onCancel: () -> Void
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.ground.opacity(shown ? 0.6 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { close(onCancel) }
-            VStack(spacing: CheinRadius.s) {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: 36, height: 5)
-                if let title {
-                    L18Label(copy: title, style: .body, weight: .bold, align: .center)
-                }
-                if let message {
-                    L18Label(copy: message, style: .footnote, color: CheinColor.textSecondary, align: .center)
-                }
-                VStack(spacing: CheinRadius.xs + 2) {
-                    ForEach(items) { item in
-                        L18TopicEdPill(
-                            title: item.title,
-                            kind: item.destructive ? .danger : (items.count == 1 ? .primary : .secondary),
-                            grow: true
-                        ) { close { onPick(item) } }
-                    }
-                    L18TopicEdPill(title: L18Copy.cancel, kind: .secondary, grow: true) { close(onCancel) }
-                }
-            }
-            .padding(.top, CheinRadius.xs + 2)
-            .padding([.horizontal, .bottom], CheinSpace.side + 2)
-            .frame(maxWidth: .infinity)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
-            .padding(.horizontal, CheinRadius.xs)
-            .padding(.bottom, CheinRadius.xs)
-            .offset(y: shown ? max(0, drag) : 420)
-            .gesture(
-                DragGesture(minimumDistance: CheinRadius.xs)
-                    .onChanged { value in drag = value.translation.height }
-                    .onEnded { value in
-                        if max(value.translation.height, value.predictedEndTranslation.height) > 120 {
-                            close(onCancel)
-                        } else {
-                            withAnimation(CheinMotion.sheet) { drag = 0 }
-                        }
-                    }
-            )
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-        .accessibilityAddTraits(.isModal)
-    }
-
-    private func close(_ then: @escaping () -> Void) {
-        withAnimation(CheinMotion.sheet) {
-            shown = false
-            drag = 0
-        }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 260_000_000)
-            then()
-        }
+        CheinActionsHost(
+            title?.text(lang),
+            message: message?.text(lang),
+            actions: items.map { item in
+                CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) { onPick(item) }
+            },
+            cancel: L18Copy.cancel.text(lang),
+            onClose: onCancel
+        )
     }
 }
 

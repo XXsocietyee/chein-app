@@ -106,7 +106,7 @@ struct BundleExitSwapView: View {
             }
         }
         .navigationTitle(copy("bundle.exit.title")).navigationBarTitleDisplayMode(.inline)
-        .cySheet(isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
+        .memberConfirmAlert(isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
             if let target = confirming {
                 MemberBundleSwapConfirmSheet(merchantName: target.merchantName ?? "—") {
                     confirming = nil

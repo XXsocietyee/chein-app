@@ -12,10 +12,12 @@ struct RoamPage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var citySheet = false
-    @State private var pinTaps = 0
+    /// `.xcx-peek.fold`: the 附近活动 / 本城推荐 band folded down to its header.
+    @State private var peekFolded = false
+    /// `.xcx-peek-tabs`: 0 附近活动, 1 本城推荐.
+    @State private var peekTab = 0
     @State private var taps = 0
-    @State private var ticketID: String? = L01Fixtures.topics.first?.id
+    @State private var cardID: Int? = 0
     @State private var tileFrames: [String: CGRect] = [:]
     @State private var zoomTile: L01Fixtures.PassTile?
     @State private var zoomOn = false
@@ -43,21 +45,6 @@ struct RoamPage: View {
     private var liveRoam: L01LiveRoam? {
         if case .loaded(let value)? = live { return value }
         return nil
-    }
-
-    private var ticketTopics: [L01Fixtures.Topic] {
-        guard let liveRoam else { return Array(L01Fixtures.topics.prefix(3)) }
-        return liveRoam.tickets.prefix(3).map { item in
-            var topic = L01Fixtures.Topic(
-                id: item.id,
-                title: CheinCopy(zh: item.title, en: item.title),
-                sub: CheinCopy(zh: item.sub, en: item.sub),
-                tag: CheinCopy(zh: item.tagZh, en: item.tagEn),
-                meta: CheinCopy(zh: item.metaZh, en: item.metaEn)
-            )
-            topic.coverURL = item.coverURL
-            return topic
-        }
     }
 
     private var activityCards: [L01Fixtures.Activity] {
@@ -99,7 +86,6 @@ struct RoamPage: View {
         guard !Task.isCancelled else { return }
         live = result
         if case .loaded(let value) = passportResult { livePassport = value } else { livePassport = nil }
-        if let first = ticketTopics.first?.id, !ticketTopics.contains(where: { $0.id == ticketID }) { ticketID = first }
     }
 
     /// Prototype error detail, or the live read's message.
@@ -113,7 +99,6 @@ struct RoamPage: View {
 
     private var signedOut: Bool { shown == "signed-out" }
     private var passportOn: Bool { !signedOut && session.roamTab == 1 }
-    private var showsPins: Bool { shown != "signed-out" && shown != "no-permission" && shown != "loading" && shown != "error" }
 
     var body: some View {
         L01Scroll {
@@ -215,41 +200,28 @@ struct RoamPage: View {
         .onChange(of: state) { _, next in
             if next == "passport-error" { session.roamTab = 1 }
         }
-        .sheet(isPresented: $citySheet) {
-            L01HomeCitySheet(isPresented: $citySheet)
-                .environmentObject(session)
-                .environment(\.cheinLang, lang)
-        }
         .cheinHaptic(.light, trigger: taps)
     }
 
-    // MARK: header — the large title sits on the row of the right-hand glass buttons
+    // MARK: header — `.xcx-chrome`: avatar (opens 我的), then the large title
 
     private var header: some View {
-        HStack(alignment: .center, spacing: CheinRadius.xs) {
-            L01Text(CheinCopy(zh: "漫游", en: "Roam"))
-                .font(.chein(.largeTitle, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: CheinSpace.side)
-            // Prototype glass button with the filled teardrop pin (`ic('pin')`), not SF `mappin`.
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             Button {
-                pinTaps += 1
-                citySheet = true
+                taps += 1
+                session.open(signedOut ? "login" : "me")
             } label: {
-                L01APin(style: .body)
-                    .foregroundStyle(CheinColor.textPrimary)
+                L01CurrentAvatar(size: L01RoamMetric.avatar)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Circle())
             }
             .buttonStyle(L01PressStyle(scale: 0.9))
-            .background(.ultraThinMaterial, in: Circle())
-            .accessibilityLabel(Text(CheinCopy(zh: "定位", en: "Location").text(lang)))
-            .cheinHaptic(.selection, trigger: pinTaps)
-            L01IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Maps")) {
-                session.open("roam-map")
-            }
-            .background(.ultraThinMaterial, in: Circle())
+            .accessibilityIdentifier("roam.profile")
+            .accessibilityLabel(Text(CheinCopy(zh: "打开我的", en: "Open profile").text(lang)))
+            L01Text(CheinCopy(zh: "漫游", en: "Roam"))
+                .font(.chein(.largeTitle, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -302,118 +274,123 @@ struct RoamPage: View {
                 session.open("topic-list")
             }
         } else {
-            tickets
+            modeCards
         }
-        mapWindow
+        Color.clear.frame(height: L01RoamMetric.mapWindow).accessibilityHidden(true)
         sectionHead
-        activities
+        if !peekFolded {
+            Group {
+                if peekTab == 1 {
+                    peekEmpty(CheinCopy(zh: "本城推荐暂未开放", en: "City picks aren't available yet"))
+                } else if activityCards.isEmpty {
+                    peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
+                } else {
+                    activities
+                }
+            }
+            .transition(.opacity)
+        }
         Color.clear.frame(height: CheinSpace.rowHeight).accessibilityHidden(true)
     }
 
-    private var tickets: some View {
-        let topics = ticketTopics
+    /// `.xcx-empty`: opens the map to look around.
+    private func peekEmpty(_ title: CheinCopy) -> some View {
+        Button {
+            taps += 1
+            session.open("roam-nearby")
+        } label: {
+            VStack(spacing: 4) {
+                L01Text(title)
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                L01Text(CheinCopy(zh: "打开地图寻找附近活动", en: "Open the map to find nearby events"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: L01RoamMetric.cardHeight)
+            .background(
+                LinearGradient(colors: [CheinColor.surface, CheinColor.settingsGround], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(CheinRadius.m)
+            )
+            .contentShape(CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(L01CardTap())
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// `.xcx-cards`: the three mode tickets of the mini-program roam root.
+    private var modeCards: some View {
+        let cards = L01RoamMode.all
         return VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: CheinRadius.s) {
-                    ForEach(Array(topics.enumerated()), id: \.element.id) { index, topic in
-                        L01Hold(make: { session.ticketHoldMenu(params: ["id": topic.id]) }) {
-                            Button {
-                                session.consumeTap {
-                                    taps += 1
-                                    session.open("play-hub", params: ["id": topic.id], fromCard: true)
-                                }
-                            } label: {
-                                L01RoamTicket(index: index, title: topic.title, sub: topic.sub)
-                            }
-                            .buttonStyle(L01CardTap())
-                            .accessibilityLabel(Text(topic.title.text(lang) + "，" + topic.sub.text(lang)))
-                            .accessibilityHint(Text(CheinCopy(zh: "长按查看更多操作", en: "Touch and hold for more actions").text(lang)))
+                    ForEach(cards) { card in
+                        Button {
+                            taps += 1
+                            session.open(card.page)
+                        } label: {
+                            L01RoamTicket(index: card.id, symbol: card.symbol, title: card.title, sub: card.sub)
                         }
+                        .buttonStyle(L01CardTap())
+                        .accessibilityIdentifier(card.identifier)
+                        .accessibilityLabel(Text(card.label.text(lang)))
+                        .id(card.id)
                     }
                 }
                 .scrollTargetLayout()
             }
             .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $ticketID)
+            .scrollPosition(id: $cardID)
             HStack(spacing: 5) {
-                ForEach(topics) { topic in
+                ForEach(cards) { card in
                     Capsule()
-                        .fill(topic.id == ticketID ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .frame(width: topic.id == ticketID ? 16 : 6, height: 6)
+                        .fill(card.id == (cardID ?? 0) ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .frame(width: card.id == (cardID ?? 0) ? 16 : 6, height: 6)
                 }
             }
-            .animation(CheinMotion.push, value: ticketID)
+            .animation(CheinMotion.push, value: cardID)
             .padding(.top, CheinRadius.xs + 2)
             .padding(.bottom, 4)
             .accessibilityHidden(true)
         }
     }
 
-    /// `.roam-mapwin`: an open 176 pt window onto the map; the pins live only inside it (AUDIT-5 P1-16).
-    private var mapWindow: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color.clear
-                if showsPins {
-                    L01RoamMe()
-                        .position(x: geo.size.width * 0.52, y: geo.size.height * 0.50)
-                    pin("flag.fill", x: 0.22, y: 0.30, page: "activity-detail", in: geo.size)
-                    pin("camera.fill", x: 0.80, y: 0.24, page: "activity-detail", in: geo.size)
-                    pin("star.fill", x: 0.68, y: 0.70, page: "activity-detail", in: geo.size)
-                    pin("point.topleft.down.to.point.bottomright.curvepath", x: 0.32, y: 0.72, page: "roam-start", id: "roam.startPin", in: geo.size)
-                }
-            }
-        }
-        .frame(height: L01RoamMetric.mapWindow)
-        .clipped()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(CheinCopy(zh: "地图", en: "Maps").text(lang)))
-    }
-
-    private func pin(_ symbol: String, x: CGFloat, y: CGFloat, page: String, id: String? = nil, in size: CGSize) -> some View {
-        Button {
-            taps += 1
-            session.open(page)
-        } label: {
-            Image(systemName: symbol)
-                .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum - 14, height: CheinHit.minimum - 14)
-                .background(.ultraThinMaterial, in: Circle())
-                .background(CheinColor.textPrimary.opacity(0.14), in: Circle())
-                .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.35), lineWidth: 1))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Circle())
-        }
-        .buttonStyle(L01PressStyle(scale: 0.88))
-        .accessibilityLabel(Text(CheinCopy(zh: "地图标记", en: "Map marker").text(lang)))
-        .modifier(L01OptionalIdentifier(id: id))
-        .position(x: size.width * x, y: size.height * y)
-    }
-
+    /// `.xcx-peek-h`: 附近活动 / 本城推荐 tabs and the fold chevron.
     private var sectionHead: some View {
-        HStack(alignment: .center) {
-            L01Text(CheinCopy(zh: "附近活动", en: "Nearby events"))
-                .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: CheinSpace.side)
+        HStack(alignment: .center, spacing: CheinSpace.side) {
+            ForEach(0..<2, id: \.self) { index in
+                Button {
+                    taps += 1
+                    withAnimation(CheinMotion.glass) {
+                        peekTab = index
+                        peekFolded = false
+                    }
+                } label: {
+                    L01Text(index == 0 ? CheinCopy(zh: "附近活动", en: "Nearby events") : CheinCopy(zh: "本城推荐", en: "City picks"))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(peekTab == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L01HomeFadeStyle())
+                .accessibilityAddTraits(peekTab == index ? [.isHeader, .isSelected] : .isHeader)
+            }
+            Spacer(minLength: 0)
             Button {
                 taps += 1
-                session.open("activity-list")
+                withAnimation(CheinMotion.sheet) { peekFolded.toggle() }
             } label: {
-                HStack(spacing: 2) {
-                    Text(CheinCopy(zh: "全部", en: "All").text(lang))
-                        .font(.chein(.subhead))
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.caption, weight: .semibold))
-                }
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
-                .contentShape(Rectangle())
+                Image(systemName: "chevron.down")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .rotationEffect(.degrees(peekFolded ? 180 : 0))
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(L01HomeFadeStyle())
+            .accessibilityLabel(Text(peekFolded ? CheinCopy(zh: "展开卡片带", en: "Expand cards").text(lang) : CheinCopy(zh: "收起卡片带", en: "Collapse cards").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop - CheinRadius.xs)
@@ -477,7 +454,7 @@ struct RoamPage: View {
         if live != nil {
             guard let livePassport else { return "—" }
             switch stat.id {
-            case "trips": return "\(livePassport.trips)"
+            case "trips": return livePassport.trips.map { "\($0)" } ?? "—"
             case "shops": return livePassport.shops.map { "\($0)" } ?? "—"
             case "days": return livePassport.days.map { "\($0)" } ?? "—"
             case "km": return livePassport.kilometers.map { String(format: "%.1f", $0) } ?? "—"
@@ -505,6 +482,11 @@ struct RoamPage: View {
 
     private var passport: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if live == nil || livePassport != nil {
+                L01RoamStreakCard(live: live == nil ? nil : livePassport)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+            }
             HStack(alignment: .top, spacing: 0) {
                 ForEach(L01Fixtures.passportStats) { stat in
                     VStack(alignment: .leading, spacing: 2) {
@@ -683,13 +665,93 @@ struct RoamPage: View {
 
 // MARK: - pieces
 
+/// `passport.js` `.ro-exp` streak card: 🔥 连续漫游 N 天, Lv / EXP, the week bar and weekday chips.
+/// Live values come from the growth center; without a next-level target the bar shows this week's walked days.
+private struct L01RoamStreakCard: View {
+    let live: L01LivePassport?
+    @Environment(\.cheinLang) private var lang
+
+    private func text(_ value: Int?) -> String { value.map(String.init) ?? "—" }
+
+    private var streak: Int { live == nil ? 6 : (live?.streakDays ?? 0) }
+
+    private var todayIndex: Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        return (calendar.component(.weekday, from: Date()) + 5) % 7
+    }
+
+    private func on(_ index: Int) -> Bool {
+        guard live != nil else { return index < 6 }
+        return index <= todayIndex && index > todayIndex - streak
+    }
+
+    var body: some View {
+        let days = live == nil ? "6" : text(live?.streakDays)
+        let level = live == nil ? "6" : text(live?.level)
+        let marks = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
+        let walked = (0..<7).filter(on).count
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    L01Text(CheinCopy(zh: "🔥 连续漫游 \(days) 天", en: "🔥 Roam streak \(days) days"))
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    L01Text(streak > 0
+                        ? CheinCopy(zh: "明天继续漫游就是 \(streak + 1) 天", en: "Roam tomorrow for \(streak + 1) days")
+                        : CheinCopy(zh: "今天走一走，开始连续漫游", en: "Walk today to start a streak"))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
+                    Text(verbatim: "Lv.\(level)")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Text(verbatim: (live == nil ? "1,280" : text(live?.experience)) + (lang == .en ? " XP" : " EXP"))
+                        .font(.chein(.caption))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(CheinColor.secondaryFill)
+                    Capsule()
+                        .fill(LinearGradient(colors: [CheinColor.accent, CheinColor.success], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: geo.size.width * CGFloat(walked) / 7)
+                }
+            }
+            .frame(height: CheinRadius.xs)
+            .accessibilityHidden(true)
+            HStack(spacing: CheinRadius.s / 2) {
+                ForEach(0..<7, id: \.self) { index in
+                    Text(verbatim: marks[index])
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(on(index) ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
+                        .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
+                        .background(on(index) ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface.opacity(0.72), in: CheinRadius.continuous(CheinRadius.card))
+        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.10), lineWidth: 0.5))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private enum L01RoamMetric {
     /// `.roam-mapwin` height.
     static let mapWindow: CGFloat = 176
     /// `.ticket` 310 × 96.
-    static let ticketWidth: CGFloat = 310
-    static let ticketHeight: CGFloat = 96
-    static let stubWidth: CGFloat = 84
+    /// `.xcx-ticket`: 192 rpx tall, stub 184 rpx (402 pt phone).
+    static let ticketWidth: CGFloat = 330
+    static let ticketHeight: CGFloat = 103
+    static let stubWidth: CGFloat = 98
+    /// `.xcx-ava`: 77 rpx.
+    static let avatar: CGFloat = 41
     /// `.pcard` 250 × 170 on 漫游.
     static let cardWidth: CGFloat = 250
     static let cardHeight: CGFloat = 170
@@ -758,11 +820,35 @@ private struct L01RoamPlainTabs: View {
     }
 }
 
-/// `.ticket`: glass stub ticket with a coloured edge, tinted stub and a dashed tear line.
+/// One `.xcx-ticket` on the roam root.
+private struct L01RoamMode: Identifiable {
+    let id: Int
+    let symbol: String
+    let title: CheinCopy
+    let sub: CheinCopy?
+    let label: CheinCopy
+    let page: String
+    let identifier: String
+
+    static let all: [L01RoamMode] = [
+        L01RoamMode(id: 0, symbol: "point.topleft.down.to.point.bottomright.curvepath",
+                    title: CheinCopy(zh: "开始漫游", en: "Start roaming"), sub: nil,
+                    label: CheinCopy(zh: "开始漫游", en: "Start roaming"), page: "roam-start", identifier: "roam.startPin"),
+        L01RoamMode(id: 1, symbol: "map",
+                    title: CheinCopy(zh: "打开地图", en: "Open the map"), sub: CheinCopy(zh: "寻找组队", en: "Find a team"),
+                    label: CheinCopy(zh: "打开地图，寻找组队", en: "Open the map and find a team"), page: "roam-nearby", identifier: "roam.map"),
+        L01RoamMode(id: 2, symbol: "person.3",
+                    title: CheinCopy(zh: "我的队伍", en: "My teams"), sub: nil,
+                    label: CheinCopy(zh: "我的队伍", en: "My teams"), page: "my-teams", identifier: "roam.teams")
+    ]
+}
+
+/// `.xcx-ticket`: solid coloured stub (route green / map blue / team orange), dashed tear, white body.
 private struct L01RoamTicket: View {
     let index: Int
+    let symbol: String
     let title: CheinCopy
-    let sub: CheinCopy
+    let sub: CheinCopy?
 
     private var tone: Color {
         switch index {
@@ -772,56 +858,47 @@ private struct L01RoamTicket: View {
         }
     }
 
-    private var symbol: String {
-        ["point.topleft.down.to.point.bottomright.curvepath", "safari", "flag"][min(index, 2)]
-    }
-
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 Image(systemName: symbol)
                     .font(.chein(.title2, weight: .semibold))
-                    .foregroundStyle(tone)
+                    .foregroundStyle(CheinColor.ground)
                 Spacer(minLength: CheinRadius.xs)
                 Text(verbatim: String(format: "NO.0%d", index + 1))
-                    .font(.chein(.caption, weight: .semibold).monospaced())
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.caption, weight: .medium).monospaced())
+                    .foregroundStyle(CheinColor.ground)
             }
-            .padding(.leading, CheinSpace.side - 2)
-            .padding(.trailing, CheinRadius.xs + 2)
-            .padding(.top, CheinRadius.s)
-            .padding(.bottom, CheinRadius.xs + 2)
+            .padding(CheinRadius.s)
             .frame(width: L01RoamMetric.stubWidth, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .leading)
-            .background(tone.opacity(0.14))
+            .background(tone)
             .overlay(alignment: .trailing) {
                 L01RoamDash()
-                    .stroke(CheinColor.textPrimary.opacity(0.16), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .stroke(CheinColor.ground.opacity(0.28), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     .frame(width: 1.5)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 L01Text(title)
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                L01Text(sub)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.title3, weight: .heavy))
+                    .foregroundStyle(CheinColor.ground)
+                    .lineLimit(1)
+                if let sub {
+                    L01Text(sub)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.ground.opacity(0.72))
+                        .lineLimit(1)
+                }
             }
             .multilineTextAlignment(.leading)
-            .padding(CheinSpace.side - 2)
+            .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(width: L01RoamMetric.ticketWidth)
         .frame(minHeight: L01RoamMetric.ticketHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .background(CheinColor.surface.opacity(0.78))
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .leading) {
-            Rectangle().fill(tone).frame(width: 4)
-        }
+        .background(CheinColor.textPrimary)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .overlay(CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
-        .shadow(color: CheinColor.settingsGround.opacity(0.35), radius: 14, y: 10)
     }
 }
 
@@ -831,30 +908,6 @@ private struct L01RoamDash: Shape {
         path.move(to: CGPoint(x: rect.midX, y: rect.minY))
         path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
         return path
-    }
-}
-
-/// `.roam-me`: the blue position dot with its 2.4 s pulse ring.
-private struct L01RoamMe: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { context in
-            let p = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
-            let eased = 1 - pow(1 - p, 3)
-            ZStack {
-                Circle()
-                    .fill(CheinColor.accent.opacity(0.25))
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .scaleEffect(reduceMotion ? 1 : 0.4 + 1.2 * eased)
-                    .opacity(reduceMotion ? 0.6 : 1 - eased)
-                Circle()
-                    .fill(CheinColor.accent)
-                    .frame(width: 16, height: 16)
-                    .overlay(Circle().stroke(CheinColor.textPrimary, lineWidth: 3))
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 

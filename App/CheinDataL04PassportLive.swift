@@ -34,8 +34,19 @@ import L04Passport
         do {
             let value: RoamPassportServerSummary = try await session.roamPassportHistoryReader.summary()
             let kilometers: Double? = value.distanceM.map { Double($0) / 1000 }
+            // 连续漫游 / Lv / EXP come from the growth center (成长中心); a failed read leaves them nil.
+            var center: GrowthCenterRecord?
+            var progress: GrowthPlayProgress?
+            let growth = session.growthCenterReader
+            if growth.isAuthenticated, let overview = try? await growth.overview() {
+                center = overview.center.value
+                progress = overview.progress.value
+            }
             return .loaded(L04LiveSummary(trips: Self.clamp(value.trips), shops: value.shops.map { Self.clamp($0) },
-                                          days: value.days.map { Self.clamp($0) }, kilometers: kilometers))
+                                          days: value.days.map { Self.clamp($0) }, kilometers: kilometers,
+                                          streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
+                                          level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
+                                          experience: GrowthCenterFormatting.nonnegative(center?.experience)))
         } catch {
             return .failed(message: Self.describe(error))
         }

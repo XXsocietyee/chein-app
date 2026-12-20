@@ -52,11 +52,12 @@ import SwiftUI
             if controller.saveUnconfirmed { Text("projectNodeGameplay.saveUnconfirmed", tableName: "ProjectNodeGameplayRemoval") }
             else if !controller.available { Text("projectNodeGameplay.unavailable", tableName: "ProjectNodeGameplayRemoval").font(.caption) }
         }
-        .confirmationDialog(Text("projectNodeGameplay.confirmTitle", tableName: "ProjectNodeGameplayRemoval"),
-                            isPresented: controller.binding(original), titleVisibility: .visible, presenting: original) { pending in
+        .alert(Text("projectNodeGameplay.confirmTitle", tableName: "ProjectNodeGameplayRemoval"),
+                            isPresented: controller.binding(original), presenting: original) { pending in
             Button(role: .destructive) { controller.clear(pending) } label: {
                 Text("projectNodeGameplay.confirm", tableName: "ProjectNodeGameplayRemoval")
             }
+            Button("action.cancel", role: .cancel) {}
         } message: { pending in
             Self.message(pending)
         }

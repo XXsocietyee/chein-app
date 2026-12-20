@@ -246,8 +246,9 @@ struct MerchantContentBoundary: View {
             if c.locked && allowsRecovery {
                 Button("merchant.content.reconcile") { Task { await model.reconcile() } }.disabled(c.busy)
                 Button("merchant.content.retryOriginal") { confirmsRetry = true }.disabled(c.busy || !c.service.permitsWrites)
-                    .confirmationDialog(Text("merchant.content.retryOriginalWarning"), isPresented: $confirmsRetry, titleVisibility: .visible) {
+                    .alert(Text("merchant.content.retryOriginalWarning"), isPresented: $confirmsRetry) {
                         Button("merchant.content.retryOriginal", role: .destructive) { Task { await model.retryStation() } }
+                        Button("action.cancel", role: .cancel) {}
                     }
             }
         }
@@ -845,7 +846,7 @@ struct MerchantContentCodeView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(model.coordinator.busy)
     }

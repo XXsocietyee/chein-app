@@ -232,41 +232,18 @@ struct L18MenuSheet: View {
     var title: CheinCopy?
     var items: [L18MenuItem]
     var onPick: (L18MenuItem) -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.l18StageClose) private var close
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                if let title {
-                    L18Label(copy: title, style: .title3, weight: .bold)
-                        .padding(.horizontal, CheinSpace.side)
-                }
-                L18Card {
-                    ForEach(items) { item in
-                        Button {
-                            // Rendered inside the lane's own sheet stage (`l18Stage`), not a system sheet:
-                            // `dismiss()` here would pop the page itself. The caller closes the stage.
-                            onPick(item)
-                        } label: {
-                            L18Label(
-                                copy: item.title,
-                                style: .body,
-                                color: item.destructive ? CheinColor.destructive : CheinColor.textPrimary
-                            )
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(minHeight: CheinHit.minimum)
-                            .padding(.horizontal, CheinSpace.side)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(L18PressStyle())
-                    }
-                }
-            }
-            .padding(.top, CheinSpace.titleToContent)
-        }
-        .background(CheinColor.ground.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(CheinColor.ground)
+        CheinActionsHost(
+            title?.text(lang),
+            actions: items.map { item in
+                CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) { onPick(item) }
+            },
+            cancel: L18Copy.cancel.text(lang),
+            onClose: close
+        )
     }
 }
 
@@ -282,32 +259,18 @@ struct L18DialogCard: View {
     @State private var taps = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L18Label(copy: title, style: .title3, weight: .bold)
-            L18Label(copy: message, style: .body, color: CheinColor.textSecondary)
-            if danger {
-                Button {
-                    taps += 1
-                    onConfirm()
-                } label: {
-                    Text(confirm.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.destructive, in: Capsule())
-                }
-                .buttonStyle(L18PressStyle())
-                .cheinHaptic(.warning, trigger: taps)
-            } else {
-                CheinButton(confirm.text(lang), haptic: .success, action: onConfirm)
-            }
-            if let cancel {
-                CheinButton(cancel.text(lang), kind: .secondary, haptic: .selection, action: onCancel)
-            }
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(CheinSpace.side)
+        CheinAlertHost(
+            title.text(lang),
+            message: message.text(lang),
+            actions: [CheinPopupAction(confirm.text(lang), role: danger ? .destructive : .standard) {
+                taps += 1
+                onConfirm()
+            }],
+            cancel: cancel?.text(lang),
+            showsCancel: cancel != nil,
+            onClose: onCancel
+        )
+        .cheinHaptic(danger ? .warning : .success, trigger: taps)
     }
 }
 
@@ -343,8 +306,7 @@ struct L18ShareSheet: View {
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground.ignoresSafeArea())
-        .presentationDetents([.medium])
-        .presentationBackground(CheinColor.ground)
+        .cheinPresentation(.medium)
     }
 }
 
@@ -356,16 +318,14 @@ struct L18SheetHeader: View {
     var onConfirm: (() -> Void)? = nil
 
     var body: some View {
-        HStack {
-            CheinGlassClose(action: onClose)
-            Spacer(minLength: CheinSpace.side)
-            L18Label(copy: title, style: .body, weight: .semibold, align: .center)
-            Spacer(minLength: CheinSpace.side)
+        HStack(spacing: CheinRadius.s) {
+            L18Label(copy: title, style: .title3, weight: .bold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
             if let onConfirm {
                 CheinFormConfirm(isComplete: complete, missing: missing.text(lang), action: onConfirm)
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
+            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -418,9 +378,7 @@ extension View {
         preference(key: L18SheetFullKey.self, value: full)
             .frame(maxWidth: .infinity, maxHeight: full ? .infinity : nil, alignment: .top)
             .background(CheinColor.ground.ignoresSafeArea())
-            .presentationDetents(full ? [.large] : [.medium, .large])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(CheinColor.ground)
+            .cheinPresentation(full ? .tall : .medium)
     }
 
     func l18Pop() -> some View {
@@ -432,12 +390,9 @@ extension View {
         kind: @escaping (Item) -> L18SheetKind = { _ in .sheet },
         @ViewBuilder content: @escaping (Item) -> Sheet
     ) -> some View {
-        accessibilityElement(children: .contain)
-            .accessibilityHidden(item.wrappedValue != nil)
-            .allowsHitTesting(item.wrappedValue == nil)
-            .overlay {
-                L18SheetHost(item: item, kind: kind, content: content)
-            }
+        overlay {
+            L18SheetHost(item: item, kind: kind, content: content)
+        }
     }
 
     func l18TitleMode(large: Bool) -> some View {
@@ -483,216 +438,99 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
     var kind: (Item) -> L18SheetKind
     @ViewBuilder var content: (Item) -> Sheet
     @State private var layers: [Item] = []
-    @State private var drag: CGFloat = 0
-    @State private var topShown = false
-    @State private var height: CGFloat = 1
-    @State private var full = true
-    @State private var dismissTick = 0
-    @State private var snapTick = 0
-    @State private var generation = 0
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            if !layers.isEmpty {
-                CheinColor.ground.opacity(0.72 * scrim)
-                    .ignoresSafeArea()
-                    .cheinScrimButton { dismissAnimated() }
-                ForEach(Array(layers.enumerated()), id: \.element.id) { index, layer in
-                    let top = index == layers.count - 1
-                    layerView(layer, top: top)
-                        .scaleEffect(top ? 1 : 0.92)
-                        .allowsHitTesting(top)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityAddTraits(.isModal)
-                        .accessibilityAction(.escape) { dismissAnimated() }
-                        .accessibilityHidden(!top)
-                        .zIndex(Double(index))
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(CheinMotion.sheet, value: layers.map(\.id))
-        .animation(CheinMotion.glass, value: topShown)
-        .allowsHitTesting(!layers.isEmpty)
-        .onAppear(perform: adopt)
-        .onChange(of: item) { _, new in sync(new) }
-        .onPreferenceChange(L18SheetFullKey.self) { full = $0 }
-        .cheinHaptic(.light, trigger: dismissTick)
-        .cheinHaptic(.selection, trigger: snapTick)
-    }
-
-    private var scrim: CGFloat {
-        guard height > 1 else { return layers.isEmpty ? 0 : 1 }
-        return max(0, 1 - max(0, drag) / height)
-    }
-
-    @ViewBuilder
-    private func layerView(_ layer: Item, top: Bool) -> some View {
-        let style = kind(layer)
-        let menu = style == .menu
-        let fitted = style == .fitted || style == .fittedHeader
-        GeometryReader { geo in
-            let limit = (full || fitted) && !menu ? geo.size.height - CheinSpace.sectionTop : geo.size.height * 0.62
-            VStack(spacing: 0) {
-                Spacer(minLength: fitted ? CheinSpace.sectionTop : 0).allowsHitTesting(false)
-                VStack(spacing: 0) {
-                    if !menu {
-                        Capsule()
-                            .fill(CheinColor.textTertiary)
-                            .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs / 2)
-                            .padding(.top, CheinRadius.xs)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                            .gesture(dragGesture)
-                    }
-                    ZStack(alignment: .top) {
-                        if style == .fitted {
-                            ViewThatFits(in: .vertical) {
-                                content(layer).fixedSize(horizontal: false, vertical: true)
-                                ScrollView { content(layer) }
-                            }
-                        } else {
-                            content(layer)
-                        }
-                        if !menu {
-                            HStack(spacing: 0) {
-                                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).allowsHitTesting(false)
-                                Color.clear.frame(maxWidth: .infinity).frame(height: CheinHit.minimum).contentShape(Rectangle()).gesture(dragGesture)
-                                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).allowsHitTesting(false)
-                            }
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.top, CheinSpace.side)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: menu || fitted ? nil : limit, alignment: .top)
-                .background(.ultraThinMaterial)
-                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-                .padding(.horizontal, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.xs)
-                .background(
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: L18SheetHeightKey.self, value: proxy.size.height)
-                    }
-                )
-                .scaleEffect(menu ? (top && topShown ? 1 : 0.6) : 1, anchor: .bottom)
-                .opacity(menu && top && !topShown ? 0 : 1)
-                .offset(y: menu ? 0 : (top ? (topShown ? drag : limit) : 0))
-                .animation(menu ? CheinMotion.pop : CheinMotion.sheet, value: topShown)
-            }
-        }
-        .ignoresSafeArea(.container, edges: style == .fittedHeader ? .bottom : [])
-        .onPreferenceChange(L18SheetHeightKey.self) { if $0 > 1 { height = $0 } }
-    }
-
-    private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
-            .onChanged { value in
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { drag = rubber(value.translation.height) }
-            }
-            .onEnded { value in
-                finishDrag(translation: value.translation.height, predicted: value.predictedEndTranslation.height)
-            }
-    }
-
-    private func rubber(_ y: CGFloat) -> CGFloat {
-        y < 0 ? -CGFloat(pow(Double(-y), 0.7)) : y
-    }
-
-    private func finishDrag(translation: CGFloat, predicted: CGFloat) {
-        let limit = max(height * 0.5, CheinHit.minimum)
-        if max(translation, predicted) > limit {
-            dismissTick += 1
-            withAnimation(CheinMotion.sheet) { drag = height + CheinSpace.rowHeight }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 330_000_000)
-                guard drag > limit else { return }
-                popLayer()
-            }
-        } else {
-            snapTick += 1
-            withAnimation(CheinMotion.sheet) { drag = 0 }
-        }
-    }
-
-    private func dismissAnimated() {
-        guard let top = layers.last else { return }
-        if kind(top) == .menu {
-            withAnimation(CheinMotion.pop) { topShown = false }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 360_000_000)
-                popLayer()
-            }
-        } else {
-            dismissTick += 1
-            withAnimation(CheinMotion.sheet) { drag = height + CheinSpace.rowHeight }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 330_000_000)
-                popLayer()
-            }
-        }
+        L18SheetLevel(layers: layers, depth: 0, kind: kind, content: content, close: popLayer)
+            .onAppear(perform: adopt)
+            .onChange(of: item) { _, new in sync(new) }
     }
 
     private func popLayer() {
         guard !layers.isEmpty else { return }
         layers.removeLast()
-        drag = 0
-        if let last = layers.last {
-            topShown = true
-            item = last
-        } else {
-            topShown = false
-            item = nil
-        }
+        item = layers.last
     }
 
     private func adopt() {
         guard let item, layers.isEmpty else { return }
         layers = [item]
-        let motion: Animation = kind(item) == .menu ? CheinMotion.pop : CheinMotion.sheet
-        withAnimation(motion) { topShown = true }
     }
 
+    /// Setting `item` to nil closes the top layer and uncovers the one below.
     private func sync(_ new: Item?) {
-        generation += 1
         guard let new else {
             if layers.count > 1 {
                 layers.removeLast()
-                drag = 0
-                topShown = true
                 item = layers.last
-                return
-            }
-            guard !layers.isEmpty else { return }
-            let token = generation
-            let menu = layers.last.map { kind($0) == .menu } ?? false
-            withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
-                drag = height + CheinSpace.rowHeight
-                topShown = false
-            }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: menu ? 360_000_000 : 330_000_000)
-                guard token == generation else { return }
+            } else {
                 layers.removeAll()
-                drag = 0
             }
             return
         }
         guard layers.last != new else { return }
-        drag = 0
-        topShown = false
-        layers.append(new)
-        let motion: Animation = kind(new) == .menu ? CheinMotion.pop : CheinMotion.sheet
-        withAnimation(motion) { topShown = true }
+        if let index = layers.firstIndex(of: new) {
+            layers = Array(layers.prefix(index + 1))
+        } else {
+            layers.append(new)
+        }
     }
 }
 
-private struct L18SheetHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+/// One stage layer as a native pop-up (menu → B, sheet → C/D), presenting the next layer from inside it.
+private struct L18SheetLevel<Item: Identifiable & Equatable, Sheet: View>: View {
+    let layers: [Item]
+    let depth: Int
+    let kind: (Item) -> L18SheetKind
+    let content: (Item) -> Sheet
+    let close: () -> Void
+    @State private var full = true
+
+    var body: some View {
+        if depth < layers.count {
+            let layer = layers[depth]
+            let style = kind(layer)
+            let next = L18SheetLevel(layers: layers, depth: depth + 1, kind: kind, content: content, close: close)
+            if style == .menu {
+                content(layer)
+                    .environment(\.l18StageClose, closeIfTop)
+                    .id(layer.id)
+                    .overlay { next }
+            } else {
+                CheinSheetHost(kind: style == .sheet && full ? .tall : .medium, onClose: closeIfTop) {
+                    Group {
+                        if style == .fitted {
+                            ScrollView { content(layer) }
+                        } else {
+                            content(layer)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(CheinColor.ground.ignoresSafeArea())
+                    .onPreferenceChange(L18SheetFullKey.self) { full = $0 }
+                    .environment(\.l18StageClose, closeIfTop)
+                    .overlay { next }
+                }
+                .id(layer.id)
+            }
+        }
+    }
+
+    private func closeIfTop() {
+        if depth == layers.count - 1 { close() }
+    }
 }
+
+private struct L18StageCloseKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var l18StageClose: () -> Void {
+        get { self[L18StageCloseKey.self] }
+        set { self[L18StageCloseKey.self] = newValue }
+    }
+}
+
 
 private struct L18PopModifier: ViewModifier {
     @State private var shown = false
@@ -792,38 +630,16 @@ struct L18ActionList: View {
     var items: [L18MenuItem]
     var onPick: (L18MenuItem) -> Void
     var onCancel: () -> Void
-    @State private var taps = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L18Label(copy: title, style: .title3, weight: .bold)
-            ForEach(items) { item in
-                if item.destructive {
-                    Button {
-                        taps += 1
-                        onPick(item)
-                    } label: {
-                        Text(item.title.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.destructive, in: Capsule())
-                    }
-                    .buttonStyle(L18PressStyle())
-                    .cheinHaptic(.warning, trigger: taps)
-                } else {
-                    CheinButton(item.title.text(lang), kind: items.count == 1 ? .primary : .secondary) {
-                        onPick(item)
-                    }
-                }
-            }
-            CheinButton(L18Copy.cancel.text(lang), kind: .secondary, haptic: .selection, action: onCancel)
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(CheinSpace.side)
+        CheinActionsHost(
+            title.text(lang),
+            actions: items.map { item in
+                CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) { onPick(item) }
+            },
+            cancel: L18Copy.cancel.text(lang),
+            onClose: onCancel
+        )
     }
 }
 

@@ -299,7 +299,7 @@ struct PlayThemeMusicKey: Equatable {
                 .cyThemePlay(themeFacts?.look)
         }
         .sheet(isPresented: $showPlayTools) {
-            // PlayToolsAndLeadSheetView sets the medium / large detents and the grabber itself.
+            // PlayToolsAndLeadSheetView sets the large detent and the grabber itself.
             playToolsSheet
                 .cyPlayerSheetGlass().cyLookSheetSurface().cyThemePlay(themeFacts?.look)
         }
@@ -356,7 +356,7 @@ struct PlayThemeMusicKey: Equatable {
                                 .accessibilityIdentifier("playx.stage.continue")
                         }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
         }
@@ -3250,5 +3250,40 @@ struct PlayLeadGatherAvatars: View {
             .accessibilityHidden(true)
             .accessibilityIdentifier("playx.lead.gather.avatars")
         }
+    }
+}
+
+/// L19 live play (CheinUI play-session): one city-orientation station on the same coordinator as the L19 list, with
+/// every task this page runs (MP pages/play: advanced-game first, then the base task).
+@MainActor struct PlayLiveStationPage: View {
+    @ObservedObject var session: AppSession
+    let scope: PlaySessionScope
+    let nodeID: Int
+
+    var body: some View {
+        Group {
+            if let model = session.playExperience(for: scope) {
+                PlayExperienceNodeView(nodeID: nodeID, model: model,
+                    device: session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
+                    advanced: session.playAdvanced(scope: scope, nodeID: nodeID, topicID: model.snapshot?.result.topicID, lifetime: model.makeInteractionLifetime()),
+                    stillness: nil,
+                    preference: session.playPreference(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
+                    journey: nil, narrative: nil, shopNPC: nil,
+                    mediaScope: session.platformConsumers.scope,
+                    makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
+                    approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
+                    spatialApproval: session.playKitSpatialApproval)
+            } else {
+                CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
+            }
+        }
+        .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
+        .cySheet(isPresented: Binding(get: { session.playNativeDeviceProvider.showingCamera }, set: { if !$0 { session.playNativeDeviceProvider.cancel() } })) {
+            PlayNativeCameraSheet(provider: session.playNativeDeviceProvider).ignoresSafeArea().cySheet(detents: [.large])
+        }
+        .cySheet(isPresented: Binding(get: { session.playNativeDeviceProvider.showingLibraryPicker }, set: { if !$0 { session.playNativeDeviceProvider.cancel() } })) {
+            PlayKitNativePhotoLibrarySheet(provider: session.playNativeDeviceProvider).cySheet(detents: [.large])
+        }
+        .onDisappear { session.playNativeDeviceProvider.cancel() }
     }
 }

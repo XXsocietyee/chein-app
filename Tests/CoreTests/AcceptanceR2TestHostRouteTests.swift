@@ -40,4 +40,63 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
             XCTAssertNil(ChinaReviewedRouteCapability.forcedOff(path), path)
         }
     }
+
+    /// Owner decision #15: the TEST host admits community reads (feed, post detail, comments); production never does.
+    func testCommunityReadsOpenOnlyOnTheTestHostAndOnlyAsBodylessGets() {
+        let reads = ["api/v1/community/feeds/LATEST", "api/v1/community/feeds/NEARBY", "api/v1/community/posts/42",
+                     "api/v1/community/posts/42/comments", "api/v1/community/capabilities"]
+        TestHostOnlyRouteAdmission.testHostActive = false
+        for path in reads {
+            XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: path, method: "GET", body: nil), path)
+        }
+        TestHostOnlyRouteAdmission.testHostActive = true
+        for path in reads {
+            XCTAssertTrue(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: path, method: "GET", body: nil), path)
+            XCTAssertTrue(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: path, method: "GET", body: Data()), path)
+        }
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/v1/community/posts/42/actions", method: "POST", body: Data("{}".utf8)))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/v1/community/posts", method: "GET", body: Data("{}".utf8)))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/v1/community/../pay/create", method: "GET", body: nil))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/pay/create", method: "GET", body: nil))
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(relative: "api/creativesquare/list", method: "GET", body: nil))
+    }
+
+    /// QA-078: the exact request from the TEST log, `GET /prod-api/api/v1/community/feeds/LATEST`, against the shipped base.
+    func testTheShippedFeedRequestShapeIsAdmittedOnTheTestHost() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let feed = try XCTUnwrap(URL(string: "https://www.chengyinhub.com/prod-api/api/v1/community/feeds/LATEST?limit=20"))
+        XCTAssertEqual(base.appendingPathComponent("api/v1/community/feeds/LATEST").path, "/prod-api/api/v1/community/feeds/LATEST")
+        var request = URLRequest(url: feed)
+        request.httpMethod = "GET"
+        request.setValue("synthetic-token", forHTTPHeaderField: "Authorization")
+        TestHostOnlyRouteAdmission.testHostActive = false
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base))
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertTrue(TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base))
+        var other = request
+        other.url = URL(string: "https://evil.example/prod-api/api/v1/community/feeds/LATEST?limit=20")
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(other, baseURL: base))
+        other.url = URL(string: "https://www.chengyinhub.com/api/v1/community/feeds/LATEST")
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(other, baseURL: base))
+        var write = request
+        write.httpMethod = "POST"
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(write, baseURL: base))
+    }
+
+    /// QA-078: the production wire guard under every reviewed composition refused this exact request with `notConfigured`.
+    func testTheProductionWireGuardPassesTheFeedReadOnlyOnTheTestHost() throws {
+        defer { TestHostOnlyRouteAdmission.testHostActive = false }
+        var request = URLRequest(url: try XCTUnwrap(URL(string: "https://www.chengyinhub.com/prod-api/api/v1/community/feeds/LATEST?limit=20")))
+        request.httpMethod = "GET"
+        TestHostOnlyRouteAdmission.testHostActive = false
+        XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        var write = request
+        write.httpMethod = "POST"
+        write.httpBody = Data("{}".utf8)
+        if !ChinaReviewedRouteCapability.admitsChinaProductionCall(try XCTUnwrap(write.url)) {
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(write))
+        }
+    }
 }

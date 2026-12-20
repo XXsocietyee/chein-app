@@ -63,174 +63,75 @@ private struct L06HeightKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-@MainActor
 struct L06DragSheet<Content: View>: View {
     @Binding var isPresented: Bool
-    var recessed = false
     var fitsContent = false
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var session: L06Session
-    @Environment(\.cheinLang) private var lang
-    @State private var visible = false
-    @State private var dragY: CGFloat = 0
-    @State private var panel: CGFloat = 1
 
     var body: some View {
-        GeometryReader { geo in
-            let cap = max(geo.size.height * 0.92, 1)
-            let limit = fitsContent && panel > 1 ? min(panel, cap) : cap
-            ZStack(alignment: .bottom) {
-                if isPresented || visible {
-                    CheinColor.ground
-                        .opacity(0.45 * max(0, 1.0 - max(0, dragY) / limit))
-                        .ignoresSafeArea()
-                        .onTapGesture { finish(true, limit: limit) }
-                    VStack(spacing: CheinRadius.s) {
-                        Capsule()
-                            .fill(CheinColor.textTertiary)
-                            .frame(width: CheinRadius.l + CheinRadius.xs, height: CheinRadius.xs / 2)
-                            .padding(.top, CheinRadius.s)
-                            .frame(maxWidth: .infinity)
-                            .l06HeaderDrag()
-                            .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Resize").text(lang)))
-                        if fitsContent {
-                            ViewThatFits(in: .vertical) {
-                                content().fixedSize(horizontal: false, vertical: true)
-                                ScrollView { content() }
-                            }
-                        } else {
-                            content()
-                        }
+        Color.clear
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .sheet(isPresented: $isPresented) {
+                Group {
+                    if fitsContent {
+                        ScrollView { content() }
+                            .scrollBounceBehavior(.basedOnSize)
+                    } else {
+                        content()
                     }
-                    .frame(maxWidth: .infinity, maxHeight: fitsContent ? nil : cap, alignment: .top)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                    .background {
-                        if fitsContent {
-                            GeometryReader { bounds in
-                                Color.clear.preference(key: L06HeightKey.self, value: bounds.size.height)
-                            }
-                        }
-                    }
-                    .onPreferenceChange(L06HeightKey.self) { panel = $0 }
-                    .padding(.horizontal, fitsContent ? CheinRadius.xs : 0)
-                    .padding(.top, fitsContent ? max(geo.size.height - cap, 0) : 0)
-                    .scaleEffect(recessed ? 0.92 : 1)
-                    .offset(y: (visible ? 0 : limit) + max(0, dragY) + (recessed ? CheinRadius.xs : 0))
-                    .environment(\.l06SheetDrag, L06SheetDrag(move: { y in
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) { dragY = max(0, y) }
-                    }, end: { y, predicted in
-                        finish(predicted > limit * 0.5 || y > limit * 0.5, limit: limit)
-                    }))
                 }
+                .padding(.top, CheinSpace.side)
+                .cheinPresentation(fitsContent ? .medium : .tall)
+                .environmentObject(session)
             }
-            .animation(CheinMotion.sheet, value: visible)
-            .animation(CheinMotion.sheet, value: recessed)
-            .animation(CheinMotion.sheet, value: dragY)
-            .animation(CheinMotion.glass, value: visible)
-        }
-        .allowsHitTesting(isPresented || visible)
-        .onAppear { if isPresented { visible = true } }
-        .onChange(of: isPresented) { _, on in
-            if on {
-                dragY = 0
-                withAnimation(CheinMotion.sheet) { visible = true }
-            } else {
-                withAnimation(CheinMotion.sheet) { visible = false; dragY = 0 }
-            }
-        }
-    }
-
-    private func finish(_ dismiss: Bool, limit: CGFloat) {
-        if dismiss {
-            session.bump(.light)
-            withAnimation(CheinMotion.sheet) { dragY = limit; visible = false }
-            isPresented = false
-        } else {
-            withAnimation(CheinMotion.sheet) { dragY = 0 }
-        }
     }
 }
 
-@MainActor
 struct L06MotionChrome: View {
     @Binding var menu: L06Menu?
     @Binding var dialog: L06Dialog?
     @Environment(\.cheinLang) private var lang
-    @EnvironmentObject private var session: L06Session
 
     var body: some View {
-        ZStack {
-            if menu != nil || dialog != nil {
-                CheinColor.ground.opacity(0.4)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        withAnimation(CheinMotion.pop) {
-                            menu = nil
-                            dialog = nil
-                        }
+        L06Popups(menu: $menu, dialog: $dialog)
+    }
+}
+
+/// The lane's menu (B) and dialog (A) as system pop-ups.
+struct L06Popups: View {
+    @Binding var menu: L06Menu?
+    @Binding var dialog: L06Dialog?
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        if let menu {
+            CheinActionsHost(
+                menu.title?.text(lang),
+                actions: menu.items.map { item in
+                    CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
+                        self.menu = nil
+                        item.action()
                     }
-            }
-            if let menu {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let title = menu.title {
-                        L06Label(title, style: .title3, weight: .bold)
-                            .padding(CheinSpace.side)
-                    }
-                    ForEach(menu.items) { item in
-                        Button {
-                            let action = item.action
-                            withAnimation(CheinMotion.pop) { self.menu = nil }
-                            action()
-                        } label: {
-                            L06Label(item.title, weight: .semibold, color: item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                                .padding(.horizontal, CheinSpace.side)
-                        }
-                        .buttonStyle(L06ChannelViewsPressStyle())
-                    }
-                }
-                .frame(maxWidth: CheinSpace.rowHeight * 5)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
-            }
-            if let dialog {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L06Label(dialog.title, style: .title3, weight: .bold)
-                        .frame(maxWidth: .infinity)
-                    if let message = dialog.message {
-                        L06Label(message, style: .footnote, color: CheinColor.textSecondary)
-                            .frame(maxWidth: .infinity)
-                    }
-                    Button {
-                        let action = dialog.action
-                        withAnimation(CheinMotion.pop) { self.dialog = nil }
-                        action()
-                    } label: {
-                        L06Label(dialog.confirm, weight: .semibold, color: CheinColor.primaryText, alignment: .center)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.primaryFill, in: Capsule())
-                    }
-                    .buttonStyle(L06ChannelViewsPressStyle())
-                    Button {
-                        withAnimation(CheinMotion.pop) { self.dialog = nil }
-                    } label: {
-                        L06Label(CheinCopy(zh: "取消", en: "Cancel"), weight: .semibold, alignment: .center)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
-                    }
-                    .buttonStyle(L06ChannelViewsPressStyle())
-                }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: CheinSpace.rowHeight * 6)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
-            }
+                },
+                cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                onClose: { if self.menu?.id == menu.id { self.menu = nil } }
+            )
         }
-        .animation(CheinMotion.pop, value: menu?.id)
-        .animation(CheinMotion.pop, value: dialog?.id)
-        .allowsHitTesting(menu != nil || dialog != nil)
+        if let dialog {
+            CheinAlertHost(
+                dialog.title.text(lang),
+                message: dialog.message?.text(lang),
+                actions: [CheinPopupAction(dialog.confirm.text(lang)) {
+                    self.dialog = nil
+                    dialog.action()
+                }],
+                cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                onClose: { if self.dialog?.id == dialog.id { self.dialog = nil } }
+            )
+        }
     }
 }
 

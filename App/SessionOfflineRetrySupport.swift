@@ -536,15 +536,17 @@ struct SessionOfflineBannerModifier: ViewModifier {
                     .padding(.bottom, CYSpacing.xs)
                 }
             }
-            .sheet(isPresented: $showsFlashlightRecovery) {
+            .fullScreenCover(isPresented: $showsFlashlightRecovery) {
                 SessionFlashlightOfflineRecoverySheet(
                     reachability: reachability,
                     session: session,
                     syncModel: syncModel,
                     onConnected: { showsFlashlightRecovery = false }
                 )
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
+                .overlay(alignment: .topTrailing) {
+                    CYCircleButton.close { showsFlashlightRecovery = false }
+                        .padding(CYDS.Space.pageX)
+                }
             }
             .onAppear {
                 syncModel.bind(session: session)

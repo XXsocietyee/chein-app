@@ -112,7 +112,11 @@ public struct TopicSelfPlayReview: Equatable, Identifiable {
     public let price: Decimal
     public let document: TopicSelfPlayDocument
 }
-public enum TopicSelfPlayFailure: Error, Equatable { case unavailable, changed, invalid, consent, priceChanged, unknown }
+public enum TopicSelfPlayFailure: Error, Equatable {
+    case unavailable, changed, invalid, consent, priceChanged, unknown
+    /// The server answered create with a business refusal; `message` is its `msg` verbatim.
+    case refused(String)
+}
 
 public struct TopicSelfPlayPaymentReview: Identifiable, Equatable {
     public let id: UUID

@@ -57,7 +57,7 @@ import SwiftUI
         }
         .cySheet(isPresented: $showingPins,onDismiss:finishLocation) {
             NavigationStack { NativeChannelMessagePinsView(coordinator: coordinator, locateOriginal: {pendingLocation=$0;showingPins=false}) }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .cySheet(isPresented: $showingSearch,onDismiss:finishLocation) {
             NavigationStack { NativeChannelMessageSearchView(model: coordinator.search, locateOriginal: {pendingLocation=$0;showingSearch=false}) }

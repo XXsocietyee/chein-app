@@ -151,7 +151,7 @@ struct L13RefundView: View {
             // `.lrow` (+ late override `padding:14px 16px; gap:16px; img radius 16`): 112 × 70 thumb,
             // 17 pt title, 13 pt ticket line, 12 pt paid line, hairline under the text.
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                L13Thumb(path: L13Pictures.order(order.id), width: 112, height: 70, radius: CheinRadius.m)
+                L13Thumb(path: L13Pictures.order(order.id), width: 112, height: 70, radius: CheinRadius.m, url: order.coverURL)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(order.title.text(lang))
                         .font(.chein(.body, weight: .semibold))

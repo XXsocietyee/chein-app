@@ -146,7 +146,7 @@ import SwiftUI
             } message: {
                 Text("club.schedule.discardMessage")
             }
-            .cyDialogSheet(ClubSeriesScheduleRemovalCopy.confirmTitle(day: pendingRemoval?.day ?? "", locale: locale),
+            .confirmationDialog(ClubSeriesScheduleRemovalCopy.confirmTitle(day: pendingRemoval?.day ?? "", locale: locale),
                                 isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 titleVisibility: .visible) {
                 Button("club.schedule.remove", role: .destructive) {

@@ -1,0 +1,39 @@
+import Foundation
+import Testing
+@testable import L06Messages
+
+@Test func liveComposerNeverShowsTheExplorerPlaceholder() {
+    #expect(L06PostComposeRules.identityName(liveRegistered: true, signedIn: true, viewerName: "阿年", accountName: "探索者", preview: false) == "阿年")
+    #expect(L06PostComposeRules.identityName(liveRegistered: true, signedIn: true, viewerName: nil, accountName: "林间", preview: false) == "林间")
+    #expect(L06PostComposeRules.identityName(liveRegistered: true, signedIn: true, viewerName: "  ", accountName: nil, preview: false) == "城瘾玩家")
+    #expect(L06PostComposeRules.identityName(liveRegistered: true, signedIn: false, viewerName: "阿年", accountName: "阿年", preview: false) == nil)
+    #expect(L06PostComposeRules.identityName(liveRegistered: false, signedIn: false, viewerName: nil, accountName: nil, preview: true) == "探索者")
+    #expect(L06PostComposeRules.identityName(liveRegistered: false, signedIn: false, viewerName: nil, accountName: "阿年", preview: false) == "阿年")
+}
+
+@Test func dirtyCancelAsksBeforeClosing() {
+    #expect(L06PostComposeRules.cancelDecision(dirty: false) == .close)
+    #expect(L06PostComposeRules.cancelDecision(dirty: true) == .confirmDiscard)
+    #expect(L06PostComposeRules.isDirty(text: "  ", photoCount: 0) == false)
+    #expect(L06PostComposeRules.isDirty(text: "夜跑", photoCount: 0) == true)
+    #expect(L06PostComposeRules.isDirty(text: "", photoCount: 1) == true)
+}
+
+@Test func squarePublishNeedsABodyAndAtMostSixPhotos() {
+    #expect(L06PostComposeRules.canSubmit(text: "", photoCount: 1, editing: false) == false)
+    #expect(L06PostComposeRules.canSubmit(text: "外滩夜行", photoCount: 0, editing: false) == true)
+    #expect(L06PostComposeRules.canSubmit(text: "外滩夜行", photoCount: 6, editing: false) == true)
+    #expect(L06PostComposeRules.canSubmit(text: "外滩夜行", photoCount: 7, editing: false) == false)
+    #expect(L06PostComposeRules.canSubmit(text: String(repeating: "字", count: 5001), photoCount: 0, editing: false) == false)
+    #expect(L06PostComposeRules.remainingPhotoSlots(current: 4) == 2)
+    #expect(L06PostComposeRules.remainingPhotoSlots(current: 6) == 0)
+}
+
+@Test func libraryPhotosBecomeJpegOrPngForUpload() {
+    let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10])
+    #expect(L06PostComposeRules.uploadImage(from: jpeg)?.mimeType == "image/jpeg")
+    var png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+    png.append(contentsOf: [0x00, 0x00, 0x00, 0x0D])
+    #expect(L06PostComposeRules.uploadImage(from: png)?.mimeType == "image/png")
+    #expect(L06PostComposeRules.uploadImage(from: Data()) == nil)
+}

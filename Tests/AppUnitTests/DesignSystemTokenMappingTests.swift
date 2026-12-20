@@ -130,6 +130,7 @@ final class DesignSystemTokenMappingTests: XCTestCase {
         // (player dark, merchant light). Only the play stage palette is pinned dark by itself.
         XCTAssertNil(ThemeDomain.player.forcedColorScheme)
         XCTAssertNil(ThemeDomain.merchant.forcedColorScheme)
+        XCTAssertNil(ThemeDomain.topicEditor.forcedColorScheme)
         XCTAssertEqual(ThemeDomain.game.forcedColorScheme, .dark)
         let player = CYDomainPalette(.player)
         XCTAssertFalse(player.isDarkDomain)

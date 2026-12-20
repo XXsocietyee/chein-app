@@ -40,6 +40,34 @@ enum L13Pictures {
     static let ayouAvatar = "member/memoji-2.webp"
 }
 
+/// A live order's cover over the plain surface, or the prototype picture for a sample order.
+struct L13CoverPicture: View {
+    let path: String
+    let url: String?
+
+    private var remote: URL? {
+        guard let text = url?.trimmingCharacters(in: .whitespacesAndNewlines), text.lowercased().hasPrefix("https://") else { return nil }
+        return URL(string: text)
+    }
+
+    var body: some View {
+        if let remote {
+            AsyncImage(url: remote) { phase in
+                if let image = phase.image {
+                    Color.clear.overlay { image.resizable().aspectRatio(contentMode: .fill) }.clipped()
+                } else {
+                    CheinColor.surface
+                }
+            }
+            .accessibilityHidden(true)
+        } else if url != nil {
+            CheinColor.surface
+        } else {
+            CheinPicture(path)
+        }
+    }
+}
+
 /// Round avatar picture (`.ob-seat img`: 40 pt circle, object-fit cover).
 struct L13Avatar: View {
     let path: String
@@ -59,9 +87,11 @@ struct L13Thumb: View {
     let width: CGFloat
     let height: CGFloat
     let radius: CGFloat
+    /// Live cover; when set the bundled picture is not drawn underneath.
+    var url: String? = nil
 
     var body: some View {
-        CheinPicture(path)
+        L13CoverPicture(path: path, url: url)
             .frame(width: width, height: height)
             .background(CheinColor.surface)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))

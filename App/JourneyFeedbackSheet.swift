@@ -83,7 +83,7 @@ import SwiftUI
             ) { picked in
                 nodeID = picked.id
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .themeDomain(.player)

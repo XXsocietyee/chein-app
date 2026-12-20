@@ -109,12 +109,7 @@
   P.sheets['player-code'] = () => `<h4>我的玩家码</h4><div class="om-code"><div class="qr" role="img" aria-label="玩家二维码">${I('qr', 160)}</div><b>${LV.code}</b><p class="muted small" style="margin:0">好友扫码或输入玩家码注册，你们各得 200 积分。已邀请 3 人。</p><div class="row" style="width:100%;gap:10px"><button class="btn secondary" data-toast="玩家码已复制">复制玩家码</button><button class="btn primary" data-sheet="share">发给好友</button></div></div>`;
   P.sheets['share-profile'] = () => `<h4>分享我的主页</h4><div class="pad"><div style="border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#2b2a5a,#0b1730);padding:20px;display:flex;flex-direction:column;gap:12px" role="img" aria-label="主页分享卡片"><div class="row"><img class="avatar" src="${P.data.me.avatar}" width="54" height="54" alt=""><div><b style="font:700 20px var(--sysd)">${esc(P.data.me.name)}</b><div class="small muted">Lv.${LV.lv} ${esc(LV.name)} · 上海</div></div></div><div class="row" style="gap:18px"><div><b style="font:700 20px var(--sysd)">18</b><div class="tiny muted">印章</div></div><div><b style="font:700 20px var(--sysd)">12.9%</b><div class="tiny muted">城市点亮</div></div><div><b style="font:700 20px var(--sysd)">42.6</b><div class="tiny muted">公里</div></div></div><div class="tiny muted">${LV.code} · 城瘾 CHEIN</div></div><div class="row" style="gap:10px;margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button><button class="btn primary" data-sheet="share">分享</button></div></div>`;
 
-  /* ---------------- growth: level + streak first ---------------- */
-  const gr = P.pages.growth;
-  if (gr) {
-    const r0 = gr.render;
-    gr.render = (ctx) => { const h = r0(ctx); if (['signed-out', 'no-permission', 'loading', 'error'].includes(ctx.state)) return h; return h.replace('<div class="lt">成长中心</div>', '<div class="lt">成长中心</div>' + levelCard(false)); };
-  }
+  /* Growth center is the mini-program page. It does not have this level card. */
 
   /* ---------------- 收集册 ---------------- */
   const DECKS = {

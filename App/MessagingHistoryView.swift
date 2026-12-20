@@ -259,6 +259,7 @@ struct MessagingHistoryView: View {
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x3)
                     .padding(.bottom, SquarePostsMP.rpx(20))
+                    .background(CYDS.Tone.bg)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("messaging.history.hero")
             }
@@ -1045,15 +1046,15 @@ private struct MessagingBubble: View {
                 }
             } label: {
                 Label("im.chat.more", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
             }
             .accessibilityLabel(Text("im.chat.more"))
             .accessibilityIdentifier("im.chat.more")
-            .cyDialogSheet(Text("im.reportPeer.noPeerMessage"), isPresented: $peerReportClosed) {
-                Button("d7.channelChat.ok", role: .cancel) {}
-            }
+            .cyToast(message: Binding(get: { peerReportClosed ? "im.reportPeer.noPeerMessage" : nil },
+                                      set: { if $0 == nil { peerReportClosed = false } }))
             .cySheet(isPresented: $showPeerReport) {
                 CommunityMemberReportSheet(memberID: peerReportMemberID)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
         }
@@ -1328,12 +1329,7 @@ private struct ChatHistoryStatus: View {
 
     private func reviewing(_ action: IMSafetyAction) -> some View {
         let copy = IMSafetyCopy(action)
-        let extraKeys: [String] = switch action {
-        case .unblock: ["im.safety.unblock.c1", "im.safety.unblock.c2"]
-        case .report, .reportWithReason: ["im.safety.report.c1"]
-        default: []
-        }
-        let allKeys = copy.consequenceKeys + extraKeys
+        let allKeys = copy.consequenceKeys
         let consequences = Array(allKeys.enumerated()).map { index, key in
             CYConfirmConsequence(
                 systemImage: (confirmsDestructively(action) && index == allKeys.count - 1) ? "exclamationmark.triangle" : "info.circle",
@@ -1434,15 +1430,7 @@ private struct ChatHistoryStatus: View {
     }
 
     private func confirmationMessage(_ copy: IMSafetyCopy) -> String {
-        var lines: [String] = []
-        if let key = copy.contentKey {
-            lines.append(appLocalized(String.LocalizationValue(key), locale: locale))
-        }
-        for key in copy.consequenceKeys {
-            lines.append(appLocalized(String.LocalizationValue(key), locale: locale))
-        }
-        let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? ChatDisplay.unknown : text
+        copy.contentKey.map { appLocalized(String.LocalizationValue($0), locale: locale) } ?? ""
     }
 
     /// Hide and block stay destructive. Report and unblock keep one primary confirm.

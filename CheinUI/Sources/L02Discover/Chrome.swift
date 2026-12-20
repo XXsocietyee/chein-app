@@ -373,8 +373,13 @@ struct L02SharePanel: View {
     @State private var taps = 0
 
     var body: some View {
-        L02Cover(title: L02Copy.share.text(lang), onClose: onClose) {
+        CheinSheetHost(onClose: onClose) {
             VStack(spacing: CheinSpace.cardGap) {
+                Text(L02Copy.share.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .accessibilityAddTraits(.isHeader)
                 row(L02Copy.wechat, L02Copy.sentWechat, "bubble.left")
                 row(L02Copy.moments, L02Copy.sentMoments, "sparkles")
                 row(L02Copy.copyLink, L02Copy.linkCopied, "link")
@@ -411,103 +416,12 @@ struct L02SharePanel: View {
 
 struct L02Cover<Content: View>: View {
     let title: String
-    var confirm: (() -> Void)?
-    var confirmReady = false
-    var missing = ""
-    var covered = false
     let onClose: () -> Void
     @ViewBuilder var content: () -> Content
-    @Environment(\.cheinLang) private var lang
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
 
     var body: some View {
-        GeometryReader { geo in
-            let height = max(geo.size.height, 1)
-            let travel = max(drag, 0)
-            let scrim = (shown ? 1 : 0) * max(0, 1 - travel / height)
-            ZStack(alignment: .bottom) {
-                CheinColor.ground.opacity(0.45 * scrim)
-                    .ignoresSafeArea()
-                    .cheinScrimButton { dismiss(height) }
-                VStack(alignment: .leading, spacing: 0) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.sectionTop + CheinSpace.cardGap, height: CheinRadius.xs / 2)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .gesture(pull(height))
-                        .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
-                    HStack(spacing: CheinSpace.side) {
-                        CheinGlassClose { dismiss(height) }
-                            .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
-                        Spacer(minLength: CheinSpace.side)
-                        Text(title)
-                            .font(.chein(.title3, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .l02Wrap()
-                            .multilineTextAlignment(.center)
-                            .gesture(pull(height))
-                        Spacer(minLength: CheinSpace.side)
-                        if let confirm {
-                            CheinFormConfirm(isComplete: confirmReady, missing: missing, action: confirm)
-                        } else {
-                            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    ScrollView { content() }
-                }
-                .frame(maxWidth: .infinity, maxHeight: height, alignment: .top)
-                .background {
-                    Rectangle()
-                        .fill(.ultraThinMaterial)
-                        .opacity(shown ? 1 : 0)
-                        .animation(CheinMotion.glass, value: shown)
-                }
-                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-                .offset(y: shown ? travel : height)
-                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
-                .animation(CheinMotion.sheet, value: covered)
-            }
-            .onAppear { withAnimation(CheinMotion.sheet) { shown = true } }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(!covered)
-    }
-
-    private func pull(_ height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinSpace.cardGap / 2)
-            .onChanged { value in
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    dragging = true
-                    let raw = value.translation.height
-                    drag = raw < 0 ? raw / 3 : raw
-                }
-            }
-            .onEnded { value in
-                dragging = false
-                let projected = value.predictedEndTranslation.height
-                if projected > height * 0.5 {
-                    dismiss(height)
-                } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
-                }
-            }
-    }
-
-    private func dismiss(_ height: CGFloat) {
-        dragging = false
-        withAnimation(CheinMotion.sheet) {
-            shown = false
-            drag = height
-        }
-        Task {
-            try? await Task.sleep(nanoseconds: L02Timing.beat)
-            onClose()
+        CheinSheetHost(kind: .tall, onClose: onClose) {
+            CheinTallSheet(title: title) { content() }
         }
     }
 }
@@ -520,37 +434,16 @@ struct L02ConfirmCard: View {
     var danger = false
     let onConfirm: () -> Void
     let onCancel: () -> Void
-    @State private var shown = false
 
     var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .opacity(shown ? 1 : 0)
-                .ignoresSafeArea()
-                .animation(CheinMotion.glass, value: shown)
-                .cheinScrimButton { onCancel() }
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Text(title)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                Text(message)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l02Wrap()
-                CheinButton(confirm, haptic: danger ? .warning : .medium, action: onConfirm)
-                if let cancel {
-                    CheinButton(cancel, kind: .secondary, haptic: .light, action: onCancel)
-                }
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+        CheinAlertHost(
+            title,
+            message: message,
+            actions: [CheinPopupAction(confirm, role: danger ? .destructive : .standard, action: onConfirm)],
+            cancel: cancel,
+            showsCancel: cancel != nil,
+            onClose: onCancel
+        )
     }
 }
 
@@ -605,65 +498,14 @@ struct L02Menu: View {
     let rows: [(String, Bool, () -> Void)]
     let onClose: () -> Void
     @Environment(\.cheinLang) private var lang
-    @State private var shown = false
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.ground.opacity(shown ? 0.45 : 0)
-                .ignoresSafeArea()
-                .animation(CheinMotion.glass, value: shown)
-                .cheinScrimButton { close() }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                    .frame(maxWidth: .infinity)
-                    .padding(CheinSpace.side)
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    Button(action: row.2) {
-                        HStack {
-                            Text(row.0)
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(row.1 ? CheinColor.destructive : CheinColor.textPrimary)
-                                .l02Wrap()
-                            Spacer(minLength: CheinSpace.side)
-                        }
-                        .frame(minHeight: CheinSpace.rowHeight)
-                        .padding(.horizontal, CheinSpace.side)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L02PressStyle())
-                }
-                Button(action: close) {
-                    Text(L02Copy.cancel.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l02Wrap()
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L02PressStyle())
-            }
-            .background {
-                RoundedRectangle(cornerRadius: CheinRadius.sheet, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .opacity(shown ? 1 : 0)
-                    .animation(CheinMotion.glass, value: shown)
-            }
-            .padding(CheinSpace.side)
-            .scaleEffect(shown ? 1 : 0.6, anchor: .bottom)
-            .opacity(shown ? 1 : 0)
-        }
-        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-    }
-
-    private func close() {
-        withAnimation(CheinMotion.pop) { shown = false }
-        Task {
-            try? await Task.sleep(nanoseconds: L02Timing.beat)
-            onClose()
-        }
+        CheinActionsHost(
+            title,
+            actions: rows.map { CheinPopupAction($0.0, role: $0.1 ? .destructive : .standard, action: $0.2) },
+            cancel: L02Copy.cancel.text(lang),
+            onClose: onClose
+        )
     }
 }
 

@@ -206,7 +206,7 @@ struct CustomersScreen: View {
             applyKeyword()
         }
         .task(id: liveKey) { await loadLive() }
-        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+        .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             signInSheet
         }
         .task(id: reloading) {

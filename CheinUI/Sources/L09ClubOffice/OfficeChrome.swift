@@ -121,10 +121,10 @@ struct OfficeHost<Content: View>: View {
         )
         // Each linked page is a real navigation push: the system back and edge swipe pop exactly one.
         CheinLaneStack(path: pushes) {
-            OfficeSwipeGate { content() }
+            content()
                 .environment(\.office, actions)
         } destination: { push in
-            OfficeSwipeGate { OfficeLinkedPage(pageID: push.page) }
+            OfficeLinkedPage(pageID: push.page)
                 .environment(\.office, actions)
         } chrome: { page in
             page.overlay(alignment: .bottom) {
@@ -148,7 +148,7 @@ struct OfficeHost<Content: View>: View {
                 noticeTick += 1
                 shareItem = nil
             }
-            .officeFullSheet()
+            .cheinPresentation(.medium)
         }
         .task(id: noticeTick) {
             guard notice != nil else { return }
@@ -191,18 +191,6 @@ private extension View {
                 .cheinOwnsNavigation()
         }
         #endif
-    }
-}
-
-/// While a page's own sheet covers it, the system swipe must not pop the page underneath.
-private struct OfficeSwipeGate<Page: View>: View {
-    @ViewBuilder var page: () -> Page
-    @State private var sheetOpen = false
-
-    var body: some View {
-        page()
-            .onPreferenceChange(OfficeSheetCoverKey.self) { sheetOpen = $0 }
-            .cheinSystemSwipeBack(sheetOpen ? false : nil)
     }
 }
 
@@ -874,35 +862,121 @@ struct OfficeInlineError: View {
     }
 }
 
-struct OfficeDialog: View {
+/// The copy of an A alert (`.officeAlert`): title, consequence, one confirm and the cancel title.
+struct OfficeDialog {
     let title: CheinCopy
     var message: CheinCopy?
     let confirm: CheinCopy
     var destructive: Bool = false
     var cancelTitle: CheinCopy = CheinCopy(zh: "取消", en: "Cancel")
     let onConfirm: () -> Void
-    let onCancel: () -> Void
+}
+
+extension View {
+    /// C (`.medium`) or D (`.tall`) on the CheinDesign kit; `officeSheetDismiss` inside closes it.
+    func officeSheet<Item: Identifiable, V: View>(
+        item: Binding<Item?>,
+        kind: @escaping (Item) -> CheinPresentationKind = { _ in .medium },
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping (Item) -> V
+    ) -> some View {
+        sheet(item: item, onDismiss: onDismiss) { value in
+            content(value)
+                .environment(\.officeSheetDismiss, { item.wrappedValue = nil })
+                .cheinPresentation(kind(value))
+        }
+    }
+
+    func officeSheet<V: View>(
+        isPresented: Binding<Bool>,
+        kind: CheinPresentationKind = .medium,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> V
+    ) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
+            content()
+                .environment(\.officeSheetDismiss, { isPresented.wrappedValue = false })
+                .cheinPresentation(kind)
+        }
+    }
+
+    /// A — the system alert for a confirm.
+    func officeAlert(isPresented: Binding<Bool>, dialog: @escaping () -> OfficeDialog?) -> some View {
+        modifier(OfficeAlertModifier(isPresented: isPresented, dialog: dialog))
+    }
+
+    /// B — the system action sheet (call / copy number, 更多).
+    func officeActions(_ title: CheinCopy? = nil, isPresented: Binding<Bool>, actions: [(CheinCopy, () -> Void)]) -> some View {
+        modifier(OfficeActionsModifier(title: title, isPresented: isPresented, actions: actions))
+    }
+}
+
+private struct OfficeAlertModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    let dialog: () -> OfficeDialog?
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        let dialog = dialog()
+        content.cheinAlert(
+            dialog?.title.text(lang) ?? "",
+            message: dialog?.message?.text(lang),
+            isPresented: $isPresented,
+            actions: dialog.map { [CheinPopupAction($0.confirm.text(lang), role: $0.destructive ? .destructive : .standard, action: $0.onConfirm)] } ?? [],
+            cancel: dialog?.cancelTitle.text(lang)
+        )
+    }
+}
+
+private struct OfficeActionsModifier: ViewModifier {
+    let title: CheinCopy?
+    @Binding var isPresented: Bool
+    let actions: [(CheinCopy, () -> Void)]
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        content.cheinActions(
+            title?.text(lang),
+            isPresented: $isPresented,
+            actions: actions.map { CheinPopupAction($0.0.text(lang), action: $0.1) }
+        )
+    }
+}
+
+/// Body of an L09 D sheet: the kit tall sheet with the lane's content spacing and the action pinned in the dock.
+struct OfficeTallSheet<Content: View, Dock: View>: View {
+    let title: CheinCopy
+    var subtitle: CheinCopy?
+    @ViewBuilder var content: () -> Content
+    @ViewBuilder var dock: () -> Dock
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ZStack {
-            CheinColor.ground.ignoresSafeArea()
+        CheinTallSheet(title: title.text(lang), subtitle: subtitle?.text(lang)) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                OfficeText(copy: title, style: .title3, weight: .bold)
-                if let message {
-                    OfficeText(copy: message, style: .subhead, color: CheinColor.textSecondary)
-                }
-                if destructive {
-                    OfficeDangerButton(title: confirm.text(lang), action: onConfirm)
-                } else {
-                    CheinButton(confirm.text(lang), action: onConfirm)
-                }
-                CheinButton(cancelTitle.text(lang), kind: .secondary, action: onCancel)
+                content()
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.sectionTop)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } dock: {
+            dock()
         }
+    }
+}
+
+/// Body of an L09 C sheet: the card padding, scrolling when it outgrows the medium detent.
+struct OfficeSheetCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            content()
+                .padding(CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 }
 
@@ -919,7 +993,7 @@ struct OfficeSheet<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                CheinGlassClose(action: onClose)
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
                 OfficeText(copy: title, style: .title3, weight: .bold)
                     .frame(maxWidth: .infinity)
                 if showsConfirm {
@@ -941,7 +1015,6 @@ struct OfficeSheet<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground.ignoresSafeArea())
     }
 }
 
@@ -1043,17 +1116,6 @@ enum OfficePasteboard {
         #elseif canImport(AppKit)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        #endif
-    }
-}
-
-extension View {
-    @ViewBuilder
-    func officeFullSheet() -> some View {
-        #if os(iOS)
-        self.presentationDetents([.large]).presentationDragIndicator(.visible)
-        #else
-        self
         #endif
     }
 }
@@ -1174,176 +1236,6 @@ extension EnvironmentValues {
     }
 }
 
-struct OfficeSheetCoverKey: PreferenceKey {
-    static var defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
-    }
-}
-
-private struct OfficeCardHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
-enum OfficeSurfaceKind {
-    case sheet
-    case menu
-}
-
-struct OfficePresenter<Content: View>: View {
-    var kind: OfficeSurfaceKind = .sheet
-    let onDismiss: () -> Void
-    @ViewBuilder var content: () -> Content
-    @State private var presented = false
-    @State private var drag: CGFloat = 0
-    @State private var leaving = false
-    @State private var cardHeight: CGFloat = 0
-    @State private var covered = false
-    @State private var lightTick = 0
-    @State private var snapArmed = false
-    @State private var dismissToken = 0
-
-    private var motion: Animation {
-        kind == .menu ? CheinMotion.pop : CheinMotion.sheet
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                CheinColor.ground
-                    .opacity(0.72 * scrimFade)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .cheinScrimButton { dismiss() }
-                surface
-                    .background { face }
-                    .padding(CheinSpace.side)
-                    .background {
-                        GeometryReader { card in
-                            Color.clear.preference(key: OfficeCardHeightKey.self, value: card.size.height)
-                        }
-                    }
-                    .onPreferenceChange(OfficeCardHeightKey.self) { cardHeight = $0 }
-                    .onPreferenceChange(OfficeSheetCoverKey.self) { next in
-                        guard next != covered else { return }
-                        withAnimation(CheinMotion.sheet) { covered = next }
-                    }
-                    .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
-                    .brightness(covered ? -0.2 : 0)
-                    .offset(y: yOffset(geo.size.height))
-                    .simultaneousGesture(sheetDrag)
-                    .preference(key: OfficeSheetCoverKey.self, value: true)
-                    .environment(\.officeSheetDismiss, { dismiss() })
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear {
-            DispatchQueue.main.async {
-                withAnimation(motion) { presented = true }
-            }
-        }
-        .cheinHaptic(.light, trigger: lightTick)
-    }
-
-    private var surface: some View {
-        content()
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder
-    private var face: some View {
-        if kind == .sheet {
-            ZStack {
-                CheinRadius.continuous(CheinRadius.sheet)
-                    .fill(.ultraThinMaterial)
-                CheinRadius.continuous(CheinRadius.sheet)
-                    .fill(CheinColor.surface.opacity(0.66))
-            }
-            .opacity(presented && !leaving ? 1 : 0)
-            .animation(CheinMotion.glass, value: presented)
-            .animation(CheinMotion.glass, value: leaving)
-        } else {
-            CheinRadius.continuous(CheinRadius.sheet)
-                .fill(CheinColor.surface)
-        }
-    }
-
-    private var scrimFade: Double {
-        if !presented || leaving { return 0 }
-        let height = max(cardHeight, 1)
-        let remain = max(CGFloat(0), CGFloat(1) - max(CGFloat(0), drag) / height)
-        return Double(remain)
-    }
-
-    private func yOffset(_ container: CGFloat) -> CGFloat {
-        if covered { return -CheinRadius.xs }
-        if leaving || !presented { return container }
-        return drag
-    }
-
-    private func dismiss(velocity: CGFloat = 0, tick: Bool = true) {
-        guard presented else {
-            onDismiss()
-            return
-        }
-        if tick { lightTick += 1 }
-        snapArmed = false
-        dismissToken += 1
-        let token = dismissToken
-        let response = kind == .menu ? 0.36 : 0.33
-        let damping = kind == .menu ? 0.78 : 1.0
-        withAnimation(L09Feel.release(motion, response: response, dampingFraction: damping, velocity: velocity)) {
-            leaving = true
-        } completion: {
-            guard token == dismissToken else { return }
-            onDismiss()
-        }
-    }
-
-    private var sheetDrag: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
-            .onChanged { value in
-                guard !covered else { return }
-                if leaving {
-                    dismissToken += 1
-                    leaving = false
-                }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                let raw = value.translation.height
-                withTransaction(transaction) {
-                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
-                }
-                let height = max(cardHeight, 1)
-                let inZone = raw > height / 2
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    lightTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard !covered else { return }
-                let height = max(cardHeight, 1)
-                if value.predictedEndTranslation.height > height / 2 {
-                    dismiss(velocity: value.velocity.height, tick: snapArmed == false)
-                } else {
-                    snapArmed = false
-                    let response = kind == .menu ? 0.36 : 0.33
-                    let damping = kind == .menu ? 0.78 : 1.0
-                    withAnimation(L09Feel.release(motion, response: response, dampingFraction: damping, velocity: value.velocity.height)) {
-                        drag = 0
-                    }
-                }
-            }
-    }
-}
-
 struct OfficeSheetCancel: View {
     var filled: Bool = false
     @Environment(\.officeSheetDismiss) private var dismiss
@@ -1365,45 +1257,6 @@ struct OfficeSheetCancel: View {
         }
         .buttonStyle(OfficePressStyle())
         .cheinHaptic(.light, trigger: taps)
-    }
-}
-
-private struct OfficeSheetItem: View {
-    let title: String
-    let action: () -> Void
-    @Environment(\.officeSheetDismiss) private var dismiss
-
-    var body: some View {
-        CheinButton(title, kind: .secondary) {
-            action()
-            dismiss()
-        }
-    }
-}
-
-struct OfficeActionCard: View {
-    var title: CheinCopy?
-    let actions: [(CheinCopy, () -> Void)]
-    let onCancel: () -> Void
-    @Environment(\.cheinLang) private var lang
-
-    var body: some View {
-        OfficePresenter(kind: .menu, onDismiss: onCancel) {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinHit.minimum, height: CheinRadius.xs)
-                    .frame(maxWidth: .infinity)
-                if let title {
-                    OfficeText(copy: title, style: .title3, weight: .bold, alignment: .center)
-                        .frame(maxWidth: .infinity)
-                }
-                ForEach(Array(actions.enumerated()), id: \.offset) { _, item in
-                    OfficeSheetItem(title: item.0.text(lang), action: item.1)
-                }
-                OfficeSheetCancel(filled: true)
-            }
-        }
     }
 }
 

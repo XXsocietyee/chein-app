@@ -29,6 +29,8 @@ extension L01Pictures {
 extension L01Fixtures.FeedCard {
     /// 我的 → 帖文 republishes cards as `me-<id>`; pictures follow the original card.
     var bBaseID: String { id.hasPrefix("me-") ? String(id.dropFirst(3)) : id }
+    /// 帖文详情 and 回复: a live card opens the server post id.
+    var detailParams: [String: String] { ["id": liveID.map(String.init) ?? bBaseID] }
     var bPictures: [String] { L01Pictures.feedPhotos(bBaseID) }
     /// threads.js: your own posts use `P.data.me.avatar`.
     var bFace: String { mine ? L01Pictures.meAvatar : L01Pictures.feedFace(bBaseID) }
@@ -78,7 +80,7 @@ struct L01BAmbient: View {
 /// then 恢复默认. Picking applies to 主页 and 帖文 at once and toasts the outcome.
 struct L01BUserBgSheet: View {
     @Binding var shown: Bool
-    /// False when hosted inside the shell's sheet, which already draws the glass ✕.
+    /// False when hosted inside the shell's sheet, which already draws the round ×.
     var showsClose: Bool = true
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -90,15 +92,16 @@ struct L01BUserBgSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                HStack(alignment: .center) {
-                    L01Text(CheinCopy(zh: "主页背景", en: "Profile background"))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Spacer(minLength: CheinSpace.side)
-                    if showsClose {
-                        CheinGlassClose { shown = false }
+                if showsClose {
+                    HStack {
+                        Spacer(minLength: 0)
+                        CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { shown = false }
                     }
                 }
+                L01Text(CheinCopy(zh: "主页背景", en: "Profile background"))
+                    .font(.chein(.title1, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 L01Text(CheinCopy(zh: "我的主页和帖文都会用这张图，保持模糊效果", en: "Your profile and posts both use this picture, softly blurred"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -136,10 +139,6 @@ struct L01BUserBgSheet: View {
             .padding(.bottom, CheinSpace.side)
         }
         .cheinHaptic(.selection, trigger: picks)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(CheinRadius.sheet)
-        .presentationBackground(.ultraThinMaterial)
     }
 
     private func preset(_ path: String) -> some View {

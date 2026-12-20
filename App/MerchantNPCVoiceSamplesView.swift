@@ -64,11 +64,11 @@ import SwiftUI
             if model.coordinator.unresolved { Text("merchantVoice.unknown").accessibilityIdentifier("merchantVoice.unknown") }
             MerchantNPCIssue(failure: model.coordinator.failure)
         }
-        .cySheet(isPresented: Binding(
+        .cyConfirmAlert(isPresented: Binding(
             get: { resetVisible && scenePhase == .active && reset != nil && model.coordinator.resetReview?.id == reset?.id },
             set: { showing in if !showing, let reset { model.coordinator.cancelLocalReset(reset.id) } }
         )) {
-            if let captured = reset {
+            reset.map { captured in
                 CYConfirmSheet(
                     title: appLocalized("merchantVoice.reset.title", locale: locale),
                     message: appLocalized("merchantVoice.reset.message", locale: locale),
@@ -80,8 +80,6 @@ import SwiftUI
                     guard resetVisible, scenePhase == .active else { return }
                     _ = model.coordinator.confirmLocalReset(captured.id)
                 }
-                .cyDomainSheet(detents: [.half])
-                .themeDomain(.merchant)
             }
         }
         .onChange(of: ownsVoice) { _, _ in model.coordinator.attest(ownsVoice: ownsVoice, consent: consent) }

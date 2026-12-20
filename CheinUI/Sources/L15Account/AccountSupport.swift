@@ -492,153 +492,20 @@ struct AccountSheetWrap<Content: View>: View {
 
 struct AccountChromeModifier: ViewModifier {
     @EnvironmentObject private var hub: AccountHub
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var dragOrigin: CGFloat = 0
-    @State private var dismissArmed = false
-    @State private var closeToken = 0
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHidden(hub.sheet != nil)
-            .overlay { sheetLayer }
+            .overlay { AccountSheetLevel() }
             .overlay { dialogLayer }
             .overlay { actionLayer }
             .overlay(alignment: .top) { toastLayer }
             .cheinHaptic(hub.haptic, trigger: hub.hapticTick)
-            .animation(CheinMotion.sheet, value: hub.sheet?.id)
-            .animation(CheinMotion.sheet, value: hub.buried.count)
-            .animation(CheinMotion.pop, value: hub.dialog?.id)
-            .animation(CheinMotion.pop, value: hub.actions.map(\.id))
             .animation(CheinMotion.sheet, value: hub.toast)
-            .onChange(of: hub.sheet?.id) { _, id in
-                if id == nil {
-                    drag = 0
-                    dragging = false
-                    dismissArmed = false
-                }
-            }
             .task(id: hub.toast) {
                 guard hub.toast != nil else { return }
                 try? await Task.sleep(for: .seconds(1.6))
                 hub.toast = nil
             }
-    }
-
-    private var stack: [AccountSheetBox] {
-        hub.buried + (hub.sheet.map { [$0] } ?? [])
-    }
-
-    @ViewBuilder private var sheetLayer: some View {
-        GeometryReader { geo in
-            let height = geo.size.height
-            ZStack(alignment: .bottom) {
-                if !stack.isEmpty {
-                    CheinColor.settingsGround
-                        .opacity(AccountMetrics.scrim * max(0, 1 - drag / max(height, 1)))
-                        .ignoresSafeArea()
-                        .onTapGesture { dismissTop(height: height) }
-                        .accessibilityHidden(true)
-                }
-                ForEach(Array(stack.enumerated()), id: \.element.id) { index, box in
-                    let top = index == stack.count - 1
-                    sheetCard(box, height: height)
-                        .scaleEffect(top ? 1 : 0.92)
-                        .offset(y: top ? drag : CheinRadius.xs)
-                        .brightness(top ? 0 : -0.2)
-                        .allowsHitTesting(top)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityAddTraits(.isModal)
-                        .accessibilityHidden(!top)
-                        .accessibilityAction(.escape) { hub.closeSheet() }
-                        .zIndex(Double(index))
-                }
-            }
-            .animation(dragging ? nil : CheinMotion.sheet, value: drag)
-        }
-        .ignoresSafeArea(hub.sheet?.form == true ? .container : .all)
-    }
-
-    private func sheetCard(_ box: AccountSheetBox, height: CGFloat) -> some View {
-        let inset = CheinSpace.sectionTop + (box.form ? CheinSpace.titleToContent : 0)
-        let limit = box.full ? max(0, height - inset) : height * 0.62
-        return VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: AccountMetrics.hair)
-                .frame(maxWidth: .infinity)
-                .frame(height: CheinHit.minimum)
-                .contentShape(Rectangle())
-            box.content
-        }
-        .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(.horizontal, box.full ? 0 : CheinRadius.xs)
-        .padding(.bottom, box.full ? 0 : CheinRadius.xs)
-        .simultaneousGesture(headerDrag(height: limit))
-        .frame(maxHeight: limit, alignment: .bottom)
-        .transition(.move(edge: .bottom))
-    }
-
-    private func headerDrag(height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .local)
-            .onChanged { value in
-                guard value.startLocation.y < CheinHit.minimum + CheinSpace.rowHeight else { return }
-                if dragging == false {
-                    dragging = true
-                    closeToken += 1
-                    dragOrigin = drag
-                }
-                let raw = dragOrigin + value.translation.height
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
-                }
-                let inZone = raw > height * 0.5
-                if inZone, dismissArmed == false {
-                    dismissArmed = true
-                    hub.pulse(.light)
-                } else if inZone == false {
-                    dismissArmed = false
-                }
-            }
-            .onEnded { value in
-                guard value.startLocation.y < CheinHit.minimum + CheinSpace.rowHeight else { return }
-                if dragging == false { dragOrigin = drag }
-                finishDrag(
-                    dragOrigin + value.predictedEndTranslation.height,
-                    height: height,
-                    velocity: value.velocity.height
-                )
-            }
-    }
-
-    private func finishDrag(_ projected: CGFloat, height: CGFloat, velocity: CGFloat) {
-        dragging = false
-        if projected > height * 0.5 {
-            let armed = dismissArmed
-            dismissArmed = false
-            dismissTop(height: height, haptic: !armed, velocity: velocity)
-        } else {
-            dismissArmed = false
-            let motion = velocity == 0 ? CheinMotion.sheet : L15Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-            withAnimation(motion) { drag = 0 }
-        }
-    }
-
-    private func dismissTop(height: CGFloat, haptic: Bool = true, velocity: CGFloat = 0) {
-        if haptic { hub.pulse(.light) }
-        closeToken += 1
-        let token = closeToken
-        let motion = velocity == 0 ? CheinMotion.sheet : L15Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
-        withAnimation(motion, completionCriteria: .logicallyComplete) {
-            drag = height
-        } completion: {
-            guard token == closeToken else { return }
-            hub.closeSheet()
-            drag = 0
-        }
     }
 
     @ViewBuilder private var toastLayer: some View {
@@ -660,97 +527,58 @@ struct AccountChromeModifier: ViewModifier {
 
     @ViewBuilder private var dialogLayer: some View {
         if let dialog = hub.dialog {
-            ZStack {
-                CheinColor.settingsGround.opacity(AccountMetrics.scrim)
-                    .ignoresSafeArea()
-                    .onTapGesture { hub.dialog = nil }
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    Text(hub.text(dialog.title))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let message = dialog.message {
-                        Text(hub.text(message))
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    pill(
-                        dialog.confirmTitle,
-                        primary: !dialog.destructive,
-                        destructive: dialog.destructive
-                    ) {
+            CheinAlertHost(
+                hub.text(dialog.title),
+                message: dialog.message.map(hub.text),
+                actions: [
+                    CheinPopupAction(hub.text(dialog.confirmTitle), role: dialog.destructive ? .destructive : .standard) {
                         hub.dialog = nil
                         dialog.onConfirm()
                     }
-                    if let cancel = dialog.cancelTitle {
-                        pill(cancel, primary: false, destructive: false) {
-                            hub.dialog = nil
-                        }
-                    }
-                }
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(CheinSpace.side)
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
-            }
+                ],
+                cancel: dialog.cancelTitle.map(hub.text),
+                showsCancel: dialog.cancelTitle != nil,
+                onClose: { hub.dialog = nil }
+            )
+            .id(dialog.id)
         }
     }
 
     @ViewBuilder private var actionLayer: some View {
         if !hub.actions.isEmpty {
-            ZStack(alignment: .bottom) {
-                CheinColor.settingsGround.opacity(AccountMetrics.scrim)
-                    .ignoresSafeArea()
-                    .onTapGesture { hub.dismissOverlays() }
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.cta, height: AccountMetrics.hair)
-                        .frame(maxWidth: .infinity)
-                    if let title = hub.actionTitle {
-                        Text(hub.text(title))
-                            .font(.chein(.title3, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if let message = hub.actionMessage {
-                        Text(hub.text(message))
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    ForEach(hub.actions) { item in
-                        let solo = hub.actions.count == 1 && !item.destructive
-                        pill(item.title, primary: solo || item.primary, destructive: item.destructive) {
-                            hub.dismissOverlays()
-                            item.onTap()
-                        }
-                    }
-                    pill(C("取消", "Cancel"), primary: false, destructive: false) {
+            CheinActionsHost(
+                hub.actionTitle.map(hub.text),
+                message: hub.actionMessage.map(hub.text),
+                actions: hub.actions.map { item in
+                    CheinPopupAction(hub.text(item.title), role: item.destructive ? .destructive : .standard) {
                         hub.dismissOverlays()
+                        item.onTap()
                     }
-                }
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(CheinSpace.side)
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
-            }
+                },
+                cancel: hub.text(C("取消", "Cancel")),
+                onClose: hub.dismissOverlays
+            )
         }
     }
+}
 
-    private func pill(_ title: CheinCopy, primary: Bool, destructive: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(hub.text(title))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(destructive ? CheinColor.destructive : (primary ? CheinColor.primaryText : CheinColor.textPrimary))
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(primary && !destructive ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+/// `buried` + `sheet` as native sheets, each presented from inside the one below.
+private struct AccountSheetLevel: View {
+    var depth = 0
+    @EnvironmentObject private var hub: AccountHub
+
+    var body: some View {
+        let stack = hub.buried + (hub.sheet.map { [$0] } ?? [])
+        if depth < stack.count {
+            let box = stack[depth]
+            let top = depth == stack.count - 1
+            CheinSheetHost(kind: box.full || box.form ? .tall : .medium, onClose: { if top { hub.closeSheet() } }) {
+                box.content
+                    .overlay { AccountSheetLevel(depth: depth + 1) }
+                    .environmentObject(hub)
+            }
+            .id(box.id)
         }
-        .buttonStyle(AccountPressStyle())
     }
 }
 
@@ -1519,22 +1347,21 @@ struct AccountSheetHeader: View {
     var onConfirm: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: AccountMetrics.tight) {
-            CheinGlassClose { hub.closeSheet() }
+        HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
             Text(hub.text(title))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
             if let onConfirm {
                 CheinFormConfirm(isComplete: isComplete, missing: missing, action: onConfirm)
                     .accessibilityLabel(Text(hub.text(C("完成", "Done"))))
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
+            CheinRoundButton(systemName: "xmark", label: hub.text(C("关闭", "Close"))) { hub.closeSheet() }
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
     }
 }
 

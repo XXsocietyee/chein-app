@@ -174,8 +174,8 @@ struct L13SectionTitle: View {
     let copy: CheinCopy
 
     var body: some View {
-        L13Text(copy: copy, style: .footnote, color: CheinColor.textTertiary)
-            .padding(.horizontal, CheinSpace.side)
+        L13Text(copy: copy, style: .title3, weight: .bold, color: CheinColor.textPrimary)
+            .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.titleToContent)
             .frame(maxWidth: .infinity, alignment: .leading)

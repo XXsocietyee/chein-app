@@ -52,7 +52,8 @@ import Testing
     let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Sources")
-    let sheetOnly: Set<String> = ["CheinRoute/CheinLaneStack.swift", "L07Discord/Chrome.swift", "L03RoamLive/RoamWalkLiveView.swift"]
+    let sheetOnly: Set<String> = ["CheinRoute/CheinLaneStack.swift", "L07Discord/Chrome.swift", "L03RoamLive/RoamWalkLiveView.swift",
+                                  "L06Messages/PostComposeSheet.swift"]
     var offenders: [String] = []
     let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
     while let file = files?.nextObject() as? URL {

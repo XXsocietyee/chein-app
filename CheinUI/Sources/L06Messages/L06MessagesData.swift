@@ -45,6 +45,7 @@ public struct L06LivePost: Sendable {
     public let verified: Bool
     public let topic: String
     public let body: String
+    /// Server publish time as sent; the page formats it (`CheinPostTime`).
     public let when: String
     public let likes: Int?
     public let comments: Int?
@@ -157,10 +158,23 @@ public enum L06PostComposeResult: Sendable {
     case failed(message: String)
 }
 
+/// One library picture ready for `uploadOSS` (`image/jpeg` or `image/png`).
+public struct L06PostComposeImage: Sendable {
+    public let data: Data
+    public let mimeType: String
+
+    public init(data: Data, mimeType: String) {
+        self.data = data
+        self.mimeType = mimeType
+    }
+}
+
 @MainActor
 public protocol L06MessagesData: AnyObject {
     /// False for a guest; pages that need sign-in show their prototype signed-out state.
     var isSignedIn: Bool { get }
+    /// The signed-in player's nickname for the composer header; nil when unknown (no sample name stands in).
+    var viewerName: String? { get }
 
     /// im-list: the player's conversations, newest first is not required (the page sorts).
     func conversations() async -> CheinLoad<[L06LiveConversation]>
@@ -175,7 +189,7 @@ public protocol L06MessagesData: AnyObject {
     func editablePost(id: Int) async -> CheinLoad<String>
 
     /// post-compose: validate and prepare a publish (reads the current guideline). No write yet.
-    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?) async -> L06PostComposePrepared
+    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage]) async -> L06PostComposePrepared
 
     /// post-compose: publish the prepared draft. `acceptGuideline` is the player's explicit acceptance.
     func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult

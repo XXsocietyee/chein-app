@@ -72,7 +72,7 @@ struct RoamLiveTopicInfo: Equatable {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .task(id: target.topicID) { await load() }
     }
 

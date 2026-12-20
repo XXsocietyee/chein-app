@@ -417,6 +417,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
                 UserDefaults.standard.set((lang == .en ? AppLanguage.english : AppLanguage.simplifiedChinese).rawValue, forKey: AppLanguage.storageKey)
             }
             .modifier(NativeSessionServices(session: session))
+            .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
@@ -494,6 +495,21 @@ extension MPParityRoute {
                     squareReader: session.squareReader, actions: session.socialActionCoordinator)
                     .id(session.contentDetailRevision)
             }
+        case "my-posts":
+            if let account = session.account, account.id > 0 {
+                if let capabilities = session.socialRoamCapabilities(), let service = capabilities.squareMine {
+                    SquareMineListView(list: .posts, service: service, token: capabilities.token,
+                                       detailReader: session.squareReader, detailActions: session.socialActionCoordinator)
+                } else {
+                    List {
+                        ProfileAuthorPostsSection(memberID: account.id, accountReader: session.socialAccountReader,
+                                                  squareReader: session.squareReader, actions: session.socialActionCoordinator)
+                    }
+                    .navigationTitle(Text(verbatim: lang == .zh ? "我的帖文" : "My posts"))
+                }
+            } else {
+                NativeLoginHost(session: session)
+            }
         case "user-profile-self":
             if let id = session.account?.id, id > 0 {
                 MPReviewedPageScreen(page: "pages/userinfo/userinfo", query: ["userId": String(id)])
@@ -526,10 +542,33 @@ extension MPParityRoute {
                     return AnyView(SessionTopicDetailView(id: id, session: session))
                 })
                 .environment(\.roamPassportHistoryReader, session.roamPassportHistoryReader)
+        case let record where record.hasPrefix("roam-record/"):
+            // QA-063: 漫游记录 rows carry `server:<sessionId>` (api/roam/passport/history) or a local walk's ts.
+            let id = String(record.dropFirst("roam-record/".count))
+            if id.hasPrefix("server:"), RoamPassportHistoryContract.isSessionID(String(id.dropFirst("server:".count))) {
+                RoamPassportRecordView(reader: session.roamPassportHistoryReader, sessionID: String(id.dropFirst("server:".count)),
+                                       localReader: session.roamExperienceReader)
+            } else if let ts = Int64(id), ts > 0 {
+                RoamHistoryDetailView(reader: session.roamExperienceReader, timestamp: ts)
+            } else {
+                MPParityDestination(route: .nativeEntry(path))
+            }
         case "subpackageJourney/pages/xmas/index":
             PlayerChristmasRoutes(session: session)
         case "pages/play/circle/index":
             PlayCircleRetiredLinkView { rootTab?("home", nil, nil) }
+        case let chat where chat.hasPrefix("club-chat/"):
+            if let id = Int(chat.dropFirst("club-chat/".count)), id > 0 {
+                SessionClubChatView(clubID: id, session: session)
+            } else {
+                MPParityDestination(route: .nativeEntry(path))
+            }
+        case let member where member.hasPrefix("member-profile/"):
+            if let id = Int(member.dropFirst("member-profile/".count)), id > 0 {
+                MPParityDestination(route: .screen(page: "pages/userinfo/userinfo", query: ["userId": String(id)]))
+            } else {
+                MPParityDestination(route: .nativeEntry(path))
+            }
         default:
             MPParityDestination(route: .nativeEntry(path))
         }
@@ -575,32 +614,13 @@ extension MPParityRoute {
     }
 }
 
+/// MP xmas/index.js: the hunt is the bundled catalogue ("不发请求"); a route's topic is read when it opens.
 @MainActor private struct PlayerChristmasRoutes: View {
     let session: AppSession
-    @Environment(\.cheinLang) private var lang
-    @State private var live: Bool?
 
     var body: some View {
-        Group {
-            if live == true {
-                XmasHuntHomeView(account: session.account.map { String($0.id) } ?? "",
-                    topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) })
-            } else if live == false {
-                ContentUnavailableView {
-                    Label(lang == .zh ? "暂时无法查看圣诞路线" : "Christmas routes unavailable", systemImage: "map")
-                } actions: {
-                    CYStateActions {
-                        Button(lang == .zh ? "重试" : "Retry") { live = nil }
-                    }
-                }
-            } else {
-                ProgressView().task {
-                    guard let first = XmasHuntCatalogSource.topicIDs.min() else { live = false; return }
-                    let available = (try? await session.topicReader.topicDetail(id: first)) != nil
-                    if !Task.isCancelled { live = available }
-                }
-            }
-        }
+        XmasHuntHomeView(account: session.account.map { String($0.id) } ?? "",
+            topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) })
     }
 }
 
@@ -634,7 +654,7 @@ extension MPParityRoute {
             if session.nativeEntry?.id == owned.id { session.dismissNativeEntry() }
             entry = nil
         }
-        .cySheet(isPresented: $scanning, onDismiss: openScannedPage) {
+        .cyFullScreenCover(isPresented: $scanning, onDismiss: openScannedPage) {
             NativeQRScanner { raw in
                 let router = ScanRouter(links: NativeEntryLinkPolicy(verifiedHTTPSOrigins: AppSession.verifiedLinkOrigins()))
                 switch router.route(raw) {
@@ -646,7 +666,6 @@ extension MPParityRoute {
                 case .unrecognized: invalid = true
                 }
             }
-            .cySheet(detents: [.large])
         }
         .cySheet(item: Binding<NativeEntryPresentation?>(
             get: { entry },

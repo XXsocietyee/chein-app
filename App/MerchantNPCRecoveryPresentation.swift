@@ -79,7 +79,7 @@ import SwiftUI
                 }
             }
         }
-        .cySheet(isPresented: $showsConfirmation, onDismiss: { presentation.cancel() }) {
+        .cyConfirmAlert(isPresented: $showsConfirmation, onDismiss: { presentation.cancel() }) {
             CYConfirmSheet(
                 title: appLocalized("merchantNPCRecovery.confirmTitle", locale: locale),
                 message: appLocalized("merchantNPCRecovery.abandonConsequences", locale: locale),
@@ -90,8 +90,6 @@ import SwiftUI
                     presentation.confirm(confirmation, coordinator: coordinator, revision: currentRevision(), sceneActive: scenePhase == .active)
                 }
             }
-            .cyDomainSheet(detents: [.half])
-            .themeDomain(.merchant)
         }
         .onAppear { presentation.appear(active: scenePhase == .active) }
         .onDisappear { presentation.disappear(); showsConfirmation = false }

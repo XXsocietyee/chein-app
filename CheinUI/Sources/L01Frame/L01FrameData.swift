@@ -62,9 +62,19 @@ public struct L01LivePost: Sendable, Equatable, Identifiable {
     public let verified: Bool
     public let photoURLs: [String]
     public let avatarURL: String?
+    /// The author's member id (opens their profile); nil when the server sent none.
+    public let authorID: Int?
+    /// The signed-in viewer wrote this post: 编辑 / 删除 instead of 举报 / 屏蔽.
+    public let mine: Bool
+    /// The viewer has liked it; `likes` already counts that like.
+    public let liked: Bool
 
     public init(id: String, author: String, topic: String?, createTime: String, body: String, likes: Int?, comments: Int?,
-                reposts: Int?, verified: Bool, photoURLs: [String], avatarURL: String?) {
+                reposts: Int?, verified: Bool, photoURLs: [String], avatarURL: String?,
+                authorID: Int? = nil, mine: Bool = false, liked: Bool = false) {
+        self.authorID = authorID
+        self.mine = mine
+        self.liked = liked
         self.id = id
         self.author = author
         self.topic = topic
@@ -170,21 +180,6 @@ public struct L01LiveRoam: Sendable, Equatable {
     }
 }
 
-/// 漫游护照 totals from the server summary; nil fields are unknown and stay a dash.
-public struct L01LivePassport: Sendable, Equatable {
-    public let trips: Int
-    public let shops: Int?
-    public let days: Int?
-    public let kilometers: Double?
-
-    public init(trips: Int, shops: Int?, days: Int?, kilometers: Double?) {
-        self.trips = trips
-        self.shops = shops
-        self.days = days
-        self.kilometers = kilometers
-    }
-}
-
 /// One record of the month (a route, place or stamp) from the monthly recap.
 public struct L01LiveMonthItem: Sendable, Equatable, Identifiable {
     public let id: String
@@ -252,10 +247,87 @@ public protocol L01FrameData: AnyObject {
     func l01Templates() async -> CheinLoad<L01LiveTemplates>
     /// 漫游: tickets (the first topic templates of the shelf) and the first page of 附近活动.
     func l01Roam() async -> CheinLoad<L01LiveRoam>
-    /// 漫游护照: the account's server totals (`GET api/roam/passport/summary`), so they survive a reinstall.
-    func l01Passport() async -> CheinLoad<L01LivePassport>
     /// 本月足迹: this month's recap counts and route records.
     func l01Month() async -> CheinLoad<L01LiveMonth>
+    /// 主页: the signed-in player's public profile, growth numbers and the newest orders.
+    func l01Profile() async -> CheinLoad<L01LiveProfile>
+    /// 漫游护照 pane: server totals (`GET api/roam/passport/summary`, so they survive a reinstall) plus the growth
+    /// center's streak, level and EXP.
+    func l01Passport() async -> CheinLoad<L01LivePassport>
+}
+
+public extension L01FrameData {
+    func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
+    func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
+}
+
+/// 漫游护照 readings; nil = not sent (shown as "—").
+public struct L01LivePassport: Sendable, Equatable {
+    public let trips: Int?
+    public let shops: Int?
+    public let days: Int?
+    public let kilometers: Double?
+    public let streakDays: Int?
+    public let level: Int?
+    public let experience: Int?
+
+    public init(trips: Int?, shops: Int?, days: Int?, kilometers: Double?, streakDays: Int?, level: Int?, experience: Int?) {
+        self.trips = trips
+        self.shops = shops
+        self.days = days
+        self.kilometers = kilometers
+        self.streakDays = streakDays
+        self.level = level
+        self.experience = experience
+    }
+}
+
+/// One 我的订单 cover card on 主页.
+public struct L01LiveOrderCard: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let coverURL: String?
+
+    public init(id: String, title: String, coverURL: String?) {
+        self.id = id
+        self.title = title
+        self.coverURL = coverURL
+    }
+}
+
+/// 主页 header, counters, 成就 and 关于. Every number is nil when the server did not send it (never painted as 0).
+public struct L01LiveProfile: Sendable, Equatable {
+    public let level: Int?
+    public let city: String?
+    public let following: Int?
+    public let followers: Int?
+    public let intro: String
+    /// "yyyy-MM-dd…" as sent.
+    public let joinDate: String?
+    public let streakDays: Int?
+    public let experience: Int?
+    public let points: Int?
+    public let pointsRank: Int?
+    public let badgeCount: Int?
+    /// Nil when the order history could not be read.
+    public let orders: [L01LiveOrderCard]?
+
+    public init(level: Int?, city: String?, following: Int?, followers: Int?, intro: String, joinDate: String?,
+                streakDays: Int?, experience: Int?, points: Int?, pointsRank: Int?, badgeCount: Int?,
+                orders: [L01LiveOrderCard]?) {
+        self.level = level
+        self.city = city
+        self.following = following
+        self.followers = followers
+        self.intro = intro
+        self.joinDate = joinDate
+        self.streakDays = streakDays
+        self.experience = experience
+        self.points = points
+        self.pointsRank = pointsRank
+        self.badgeCount = badgeCount
+        self.orders = orders
+    }
 }
 
 /// Page-side helpers shared by the live pages.

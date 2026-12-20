@@ -733,10 +733,11 @@ extension EnvironmentValues {
     @State private var model: PlatformExternalMaps?
     @State private var review = false
     @Environment(\.cyThemeLook) private var look
+    @Environment(\.scenePhase) private var scenePhase
     private var surface: CYDSSurface { CYDSSurface(look: look) }
 
     var body: some View {
-        Button { review = true } label: {
+        Button { model?.refreshApps(); review = true } label: {
             Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
                 .fontDesign(look?.buttonDesign ?? .default)
                 .foregroundStyle(look != nil ? surface.link : surface.accent)
@@ -759,7 +760,8 @@ extension EnvironmentValues {
             model?.select(destination)
         }
         .onChange(of: destination) { _, next in review = false; model?.select(next) }
-        .onDisappear { review = false; model?.invalidate(); model = nil }
+        .onChange(of: scenePhase) { _, next in if next == .active { model?.select(destination) } }
+        .onDisappear { review = false; model?.invalidate() }
     }
 }
 

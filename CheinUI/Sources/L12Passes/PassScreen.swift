@@ -151,16 +151,18 @@ struct MarketPassScreen: View {
         .task { await loadLive() }
         .overlay {
             if sheet == .giftDone {
-                L12DragSheet(recessed: shareFromGift, showsScrim: !shareFromGift, onDismiss: {
+                L12DragSheet(onDismiss: {
                     shareFromGift = false
                     sheet = nil
                 }) { dismiss in
                     giftDone(dismiss: dismiss)
-                }
-            }
-            if shareFromGift {
-                L12DragSheet(onDismiss: { shareFromGift = false }) { dismiss in
-                    L12ShareSheet(dismiss: dismiss)
+                        .overlay {
+                            if shareFromGift {
+                                L12DragSheet(onDismiss: { shareFromGift = false }) { dismiss in
+                                    L12ShareSheet(dismiss: dismiss)
+                                }
+                            }
+                        }
                 }
             }
         }

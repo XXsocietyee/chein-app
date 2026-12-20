@@ -78,6 +78,8 @@ struct L17Game: Identifiable {
     var symbol: String
     var lead: CheinCopy?
     var rest: CheinCopy?
+    /// Server rating text; nil when the live read omitted it.
+    var rating: String? = nil
 }
 
 struct L17Theme: Identifiable {
@@ -380,6 +382,9 @@ enum L17Data {
         if let id, let live = L17LiveCache.games[id] { return live }
         let pool = games + shelfGames + guideTemplates
         if let id, let found = pool.first(where: { $0.id == id }) { return found }
+        if !showsSamples {
+            return L17Game(id: id ?? "", title: L17Copy("", ""), short: L17Copy("", ""), group: "city", minutes: 0, people: L17Copy("", ""), difficulty: L17Copy("", ""), uses: 0, symbol: "sparkles")
+        }
         return games[0]
     }
 

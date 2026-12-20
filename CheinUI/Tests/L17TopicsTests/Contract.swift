@@ -44,3 +44,29 @@ enum L17TopicsContract {
     #expect(L17Topics.sessionEntry(for: "topic-detail?id=3") == nil)
     #expect(L17Topics.sessionEntry(for: "my-templates") == nil)
 }
+
+@Test func templateDetailKeepsThePushIDAndDoesNotFallBackToSampleG1WhenLive() {
+    #expect(L17Live.gameID(params: ["id": "42"], handoff: "g1", samplesAllowed: false) == "42")
+    #expect(L17Live.gameID(params: [:], handoff: "live-9", samplesAllowed: false) == "live-9")
+    #expect(L17Live.gameID(params: [:], handoff: nil, samplesAllowed: false) == nil)
+    #expect(L17Live.gameID(params: [:], handoff: nil, samplesAllowed: true) == "g1")
+}
+
+@Test func liveTemplateStatsUseServerValuesAndOmitAMissingRating() {
+    let withRating = L17Live.stats(uses: 12, minutes: 35, rating: "4.8", live: true)
+    #expect(withRating.map(\.value) == ["12", "4.8", "35 分钟"])
+    let missingRating = L17Live.stats(uses: 0, minutes: 0, rating: nil, live: true)
+    #expect(missingRating.map(\.value) == ["0", "0 分钟"])
+    #expect(!missingRating.contains(where: { $0.value == "4.6" || $0.value == "1280" }))
+    let livePlaceholder = L17Live.stats(uses: 0, minutes: 0, rating: nil, live: true)
+    #expect(livePlaceholder.map(\.value) == ["0", "0 分钟"])
+}
+
+@Test func liveGameMappingKeepsServerMinutesAndRating() {
+    let live = L17LiveGame(id: 7, title: "Night walk", summary: "Look around", minutes: 35, players: "1-4 人", difficulty: "简单", uses: 12, rating: "4.8")
+    let game = L17Live.game(live, samples: [], id: "42")
+    #expect(game.minutes == 35)
+    #expect(game.uses == 12)
+    #expect(game.rating == "4.8")
+    #expect(game.short.zh == "Look around")
+}

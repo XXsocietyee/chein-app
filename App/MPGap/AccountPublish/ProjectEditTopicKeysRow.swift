@@ -172,7 +172,7 @@ import QuestifyCore
         .task { await store.load() }
         .cySheet(isPresented: $open) {
             ProjectEditTopicKeysSheet(model: model, store: store)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
     }

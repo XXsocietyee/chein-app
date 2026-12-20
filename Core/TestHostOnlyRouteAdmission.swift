@@ -27,4 +27,24 @@ public enum TestHostOnlyRouteAdmission {
     public static func admits(_ path: String) -> Bool {
         testHostActive && paths.contains(path)
     }
+
+    /// Owner decision #15 (2026-12-19): community reads (feeds, post detail, comments, capabilities) open on the TEST host
+    /// for any viewer, as the MP reads them. GET with no body under `api/v1/community/` only; writes keep the player grant.
+    /// `relative` is the path below the API base, without a leading slash.
+    public static func admitsCommunityRead(relative: String, method: String?, body: Data?) -> Bool {
+        testHostActive && method == "GET" && (body?.isEmpty ?? true) && relative.hasPrefix("api/v1/community/")
+            && !relative.contains("..") && !relative.contains("//")
+    }
+
+    /// QA-078: the request as the app sends it, e.g. `GET https://www.chengyinhub.com/prod-api/api/v1/community/feeds/LATEST?limit=20`
+    /// against the `…/prod-api/` base. Same scheme, host and port as the base; the path below the base path is the relative path.
+    public static func admitsCommunityRead(_ request: URLRequest, baseURL: URL) -> Bool {
+        guard testHostActive, let url = request.url, url.fragment == nil, url.user == nil, url.password == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              request.httpBodyStream == nil else { return false }
+        let base = baseURL.path.hasSuffix("/") ? String(baseURL.path.dropLast()) : baseURL.path
+        guard url.path.hasPrefix(base + "/") else { return false }
+        let relative = String(url.path.dropFirst(base.count + 1))
+        return admitsCommunityRead(relative: relative, method: request.httpMethod, body: request.httpBody)
+    }
 }

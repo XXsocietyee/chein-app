@@ -186,15 +186,22 @@ struct CheckinScreen: View {
                 }
             }
         }
-        .overlay {
-            if showsActionCard {
-                actionCard
-            } else if sheet == .refund {
-                refundCard
-            }
+        .officeActions(
+            sheet == .phone ? CheinCopy(zh: "联系 \(shown.name)", en: "Contact \(shown.nameEn)") : nil,
+            isPresented: Binding(get: { showsActionCard }, set: { if !$0 { sheet = nil } }),
+            actions: sheet == .phone ? phoneActions(shown) : moreActions(shown)
+        )
+        .officeAlert(isPresented: Binding(get: { sheet == .refund }, set: { if !$0 { sheet = nil } })) {
+            OfficeDialog(
+                title: CheinCopy(zh: "取消「林夏」的报名？", en: "Cancel Lin Xia's sign-up?"),
+                message: CheinCopy(zh: "原路退还 ¥128.00，对方从本团名册移出。此操作不可撤销。", en: "Refund ¥128.00 to the original method, and remove them from this group's roster. This can't be undone."),
+                confirm: CheinCopy(zh: "退款并清退", en: "Refund and remove"),
+                destructive: true,
+                onConfirm: { withAnimation(CheinMotion.glass) { state = "refunding" } }
+            )
         }
         .task(id: liveRun) { await loadLive() }
-        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+        .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let officeData = L09Live.data {
                 officeData.l09SignInView()
             }
@@ -509,30 +516,17 @@ struct CheckinScreen: View {
         return CheinCopy(zh: "退款结果确认前请勿重复提交", en: "Don't submit again until the refund result is confirmed")
     }
 
-    @ViewBuilder
-    private var actionCard: some View {
-        let person = shown
-        if sheet == .phone {
-            OfficeActionCard(
-                title: CheinCopy(zh: "联系 \(person.name)", en: "Contact \(person.nameEn)"),
-                actions: [
-                    (CheinCopy(zh: "呼叫 \(person.phone)", en: "Call \(person.phone)"), {
-                        office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
-                        if record != nil { dial(person.phone) }
-                    }),
-                    (CheinCopy(zh: "复制号码", en: "Copy number"), {
-                        OfficePasteboard.copy(person.phone)
-                        office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
-                    })
-                ],
-                onCancel: { sheet = nil }
-            )
-        } else {
-            OfficeActionCard(
-                actions: moreActions(person),
-                onCancel: { sheet = nil }
-            )
-        }
+    private func phoneActions(_ person: Shown) -> [(CheinCopy, () -> Void)] {
+        [
+            (CheinCopy(zh: "呼叫 \(person.phone)", en: "Call \(person.phone)"), {
+                office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
+                if record != nil { dial(person.phone) }
+            }),
+            (CheinCopy(zh: "复制号码", en: "Copy number"), {
+                OfficePasteboard.copy(person.phone)
+                office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
+            })
+        ]
     }
 
     /// 更多: 查看客户 only when the record names the member; 复制单号 always.
@@ -555,37 +549,6 @@ struct CheckinScreen: View {
         let digits: String = phone.filter { (character: Character) -> Bool in character.isNumber || character == "+" }
         guard !digits.isEmpty, let url = URL(string: "tel:\(digits)") else { return }
         openURL(url)
-    }
-
-    private var refundCard: some View {
-        OfficePresenter(onDismiss: { sheet = nil }) {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinHit.minimum, height: CheinRadius.xs)
-                    .frame(maxWidth: .infinity)
-                OfficeText(copy: CheinCopy(zh: "取消「林夏」的报名？", en: "Cancel Lin Xia's sign-up?"), style: .body, weight: .semibold, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                HStack(alignment: .top, spacing: CheinRadius.s) {
-                    Image(systemName: "ticket")
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.side, height: CheinSpace.side)
-                    OfficeText(
-                        copy: CheinCopy(zh: "原路退还 ¥128.00，对方从本团名册移出。此操作不可撤销。", en: "Refund ¥128.00 to the original method, and remove them from this group's roster. This can't be undone."),
-                        style: .subhead,
-                        color: CheinColor.textSecondary
-                    )
-                }
-                OfficeDangerButton(
-                    title: CheinCopy(zh: "退款并清退", en: "Refund and remove").text(lang),
-                    closesSheet: true
-                ) {
-                    withAnimation(CheinMotion.glass) { state = "refunding" }
-                }
-                OfficeSheetCancel()
-            }
-        }
     }
 }
 

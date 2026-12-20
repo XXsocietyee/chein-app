@@ -1135,7 +1135,7 @@ struct ProfileEditView: View {
             guard model.canRequestExit else { return }
             if model.requestExit() { dismiss() }
         }
-        .cySheet(isPresented: $showExitConfirmation) {
+        .memberConfirmAlert(isPresented: $showExitConfirmation) {
             if let value = model.exitConfirmation {
                 MemberProfileDiscardConfirmSheet(kind: .exitDiscard, onCancel: { model.cancelExit() }) {
                     showExitConfirmation = false
@@ -1146,7 +1146,7 @@ struct ProfileEditView: View {
         .onChange(of: model.exitConfirmation?.id) { _, id in showExitConfirmation = id != nil }
         .onChange(of: showExitConfirmation) { _, showing in if !showing { model.cancelExit() } }
         .onChange(of: model.preferencePicker?.id) { _, _ in model.cancelExit() }
-        .cySheet(isPresented: $showReloadConfirmation) {
+        .memberConfirmAlert(isPresented: $showReloadConfirmation) {
             if let value = model.reloadConfirmation {
                 MemberProfileDiscardConfirmSheet(kind: .reloadDiscard, onCancel: { model.cancelReload() }) {
                     showReloadConfirmation = false

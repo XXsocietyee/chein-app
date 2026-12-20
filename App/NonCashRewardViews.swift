@@ -171,7 +171,7 @@ private struct NonCashRewardCard: View {
                 }
             }
             }
-            .presentationDetents([.large])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
         .cySheet(item: merchantBinding, onDismiss: merchantDismissed) { selection in

@@ -77,6 +77,7 @@ final class L01FrameLive: L01FrameData {
         } catch {
             return .failed(message: "")
         }
+        let viewer: Int? = session.account?.id
         let posts: [L01LivePost] = page.items
             .filter { !$0.showsSelfOnlyRejection }
             .map { post in
@@ -91,7 +92,10 @@ final class L01FrameLive: L01FrameData {
                     reposts: post.repostCount,
                     verified: post.verified,
                     photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
-                    avatarURL: L01FrameLive.nonempty(post.avatar)
+                    avatarURL: L01FrameLive.nonempty(post.avatar),
+                    authorID: post.memberID > 0 ? post.memberID : nil,
+                    mine: viewer.map { $0 > 0 && $0 == post.memberID } ?? false,
+                    liked: post.isLiked == 1
                 )
             }
         return posts.isEmpty ? .empty : .loaded(posts)
@@ -171,8 +175,8 @@ final class L01FrameLive: L01FrameData {
             metaZh.append("\(minutes) 分钟")
             metaEn.append("\(minutes) min")
         }
-        if let players = item.playersText {
-            metaZh.append(players + " 人")
+        if let players = item.playersRange {
+            metaZh.append(players + "人")
             metaEn.append(players + " players")
         }
         let categoryIDs: [String] = item.categoryId.map { [String($0)] } ?? []
@@ -228,24 +232,6 @@ final class L01FrameLive: L01FrameData {
         return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
     }
 
-    func l01Passport() async -> CheinLoad<L01LivePassport> {
-        guard let session else { return .failed(message: "") }
-        let reader = session.roamPassportHistoryReader
-        guard reader.isConfigured else { return .failed(message: "") }
-        do {
-            let value: RoamPassportServerSummary = try await reader.summary()
-            return .loaded(L01LivePassport(trips: Self.clamp(value.trips), shops: value.shops.map { Self.clamp($0) },
-                                           days: value.days.map { Self.clamp($0) },
-                                           kilometers: value.distanceM.map { Double($0) / 1000 }))
-        } catch {
-            return .failed(message: "")
-        }
-    }
-
-    private static func clamp(_ value: Int64) -> Int {
-        value > Int64(Int.max) ? Int.max : Int(value)
-    }
-
     // MARK: 本月足迹
 
     func l01Month() async -> CheinLoad<L01LiveMonth> {
@@ -276,6 +262,75 @@ final class L01FrameLive: L01FrameData {
             partial: page.hasMore
         )
         return value.isEmpty ? .empty : .loaded(value)
+    }
+
+    // MARK: 主页
+
+    /// Same readers as 个人主页 (`socialAccountReader`), 成长中心 (`growthCenterReader`) and 我的订单
+    /// (`ownedOrderReader`, first page). A part that cannot be read stays nil; only a failure of all three fails.
+    func l01Profile() async -> CheinLoad<L01LiveProfile> {
+        guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: "") }
+        var profile: SocialPublicProfile?
+        let accountReader: SocialAccountSessionReader = session.socialAccountReader
+        if accountReader.isConfigured, let read = try? await accountReader.publicProfile(memberID: owner), read.id == owner {
+            profile = read
+        }
+        var center: GrowthCenterRecord?
+        var progress: GrowthPlayProgress?
+        var rank: Int?
+        let growthReader = session.growthCenterReader
+        if growthReader.isAuthenticated, let overview = try? await growthReader.overview() {
+            center = overview.center.value
+            progress = overview.progress.value
+            rank = overview.rank.value?.me.rank
+        }
+        var orders: [L01LiveOrderCard]?
+        if let page = try? await session.ownedOrderReader.profileOrderHistory(pageNum: 1) {
+            orders = page.rows.prefix(6).map { row in
+                L01LiveOrderCard(id: String(row.id), title: L01FrameLive.nonempty(row.title) ?? "", coverURL: L01FrameLive.nonempty(row.coverURL))
+            }
+        }
+        guard session.account?.id == owner else { return .failed(message: "") }
+        guard profile != nil || center != nil || progress != nil || orders != nil else { return .failed(message: "") }
+        return .loaded(L01LiveProfile(
+            level: GrowthCenterFormatting.nonnegative(profile?.level ?? center?.level ?? progress?.level),
+            city: L01FrameLive.nonempty(profile?.city),
+            following: GrowthCenterFormatting.nonnegative(profile?.following),
+            followers: GrowthCenterFormatting.nonnegative(profile?.followers),
+            intro: L01FrameLive.nonempty(profile?.introduction) ?? "",
+            joinDate: L01FrameLive.nonempty(profile?.joinDate),
+            streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
+            experience: GrowthCenterFormatting.nonnegative(center?.experience),
+            points: GrowthCenterFormatting.nonnegative(center?.points),
+            pointsRank: rank,
+            badgeCount: center.map { $0.badges.count },
+            orders: orders
+        ))
+    }
+
+    // MARK: 漫游护照
+
+    /// Same server summary as the 漫游护照 page (`roamPassportHistoryReader.summary()`) and the growth center.
+    func l01Passport() async -> CheinLoad<L01LivePassport> {
+        guard let session, session.account != nil else { return .failed(message: "") }
+        let summary: RoamPassportServerSummary? = try? await session.roamPassportHistoryReader.summary()
+        var center: GrowthCenterRecord?
+        var progress: GrowthPlayProgress?
+        let growth = session.growthCenterReader
+        if growth.isAuthenticated, let overview = try? await growth.overview() {
+            center = overview.center.value
+            progress = overview.progress.value
+        }
+        guard summary != nil || center != nil || progress != nil else { return .failed(message: "") }
+        return .loaded(L01LivePassport(
+            trips: summary.map { Int(clamping: max($0.trips, 0)) },
+            shops: summary?.shops.map { Int(clamping: max($0, 0)) },
+            days: summary?.days.map { Int(clamping: max($0, 0)) },
+            kilometers: summary?.distanceM.map { Double(max($0, 0)) / 1000 },
+            streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
+            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
+            experience: GrowthCenterFormatting.nonnegative(center?.experience)
+        ))
     }
 
     // MARK: helpers

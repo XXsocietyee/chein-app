@@ -114,188 +114,36 @@ enum L02MCDetent {
 struct L02MCSheet<Content: View>: View {
     let title: String
     var detent: L02MCDetent = .medium
-    var sunk = false
     var closeToken = 0
     let onClose: () -> Void
     @ViewBuilder var content: () -> Content
-    @Environment(\.cheinLang) private var lang
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @State private var headerHeight: CGFloat = 0
-    @State private var contentHeight: CGFloat = 0
-    @State private var measured: CGFloat = 0
-    @State private var closing = false
-    @State private var closeTaps = 0
-
-    /// Sheet padding-bottom (26 pt).
-    private var bottomPad: CGFloat { CheinSpace.titleToContent + 2 }
-    /// left / right / bottom inset of a floating sheet (8 pt).
-    private var inset: CGFloat { CheinRadius.xs }
 
     var body: some View {
-        GeometryReader { geo in
-            let room = max(geo.size.height, 1)
-            let phone = room + geo.safeAreaInsets.top
-            let full = isFull(phone)
-            ZStack(alignment: .bottom) {
-                scrim
-                panel(room: room, phone: phone, full: full)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        }
-        .ignoresSafeArea(.container, edges: .bottom)
-        .cheinHaptic(.light, trigger: closeTaps)
-        .onAppear { withAnimation(CheinMotion.sheet) { shown = true } }
-        .onChange(of: closeToken) { dismiss() }
-    }
-
-    private var natural: CGFloat { headerHeight + contentHeight + bottomPad }
-
-    private func isFull(_ phone: CGFloat) -> Bool {
-        switch detent {
-        case .full: return true
-        case .fit: return false
-        case .medium: return contentHeight > 0 && natural > phone * 0.62
-        }
-    }
-
-    private var scrim: some View {
-        let height = max(measured, 1)
-        let fade = max(0, 1 - max(drag, 0) / height)
-        return CheinColor.ground
-            .opacity(shown ? 0.5 * fade : 0)
-            .ignoresSafeArea()
-            .onTapGesture { dismiss() }
-            .accessibilityHidden(true)
-    }
-
-    private func panelHeight(room: CGFloat, phone: CGFloat, full: Bool) -> CGFloat? {
-        if full { return room }
-        switch detent {
-        case .fit: return nil
-        case .full: return room
-        case .medium: return contentHeight > 0 ? natural : phone * 0.62
-        }
-    }
-
-    private func panel(room: CGFloat, phone: CGFloat, full: Bool) -> some View {
-        let height = panelHeight(room: room, phone: phone, full: full)
-        let rest = (height ?? max(measured, phone * 0.4)) + inset + CheinSpace.sectionTop
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: CheinRadius.sheet,
-            bottomLeadingRadius: full ? 0 : CheinRadius.sheet,
-            bottomTrailingRadius: full ? 0 : CheinRadius.sheet,
-            topTrailingRadius: CheinRadius.sheet,
-            style: .continuous
-        )
-        return VStack(spacing: 0) {
-            header
-            if detent == .fit {
-                content()
-                    .padding(.bottom, bottomPad)
-            } else {
-                ScrollView {
+        CheinSheetHost(kind: detent == .full ? .tall : .medium, onClose: onClose) {
+            VStack(spacing: 0) {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, CheinHit.minimum)
+                    .padding(.top, CheinSpace.side + CheinRadius.xs)
+                    .padding(.bottom, CheinSpace.side + 2)
+                    .accessibilityAddTraits(.isHeader)
+                if detent == .fit {
                     content()
-                        .background(
-                            GeometryReader { box in
-                                Color.clear
-                                    .onAppear { contentHeight = box.size.height }
-                                    .onChange(of: box.size.height) { contentHeight = box.size.height }
-                            }
-                        )
-                        .padding(.bottom, bottomPad)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .scrollBounceBehavior(.basedOnSize)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: height, alignment: .top)
-        .frame(maxHeight: detent == .fit ? phone * 0.86 : nil, alignment: .top)
-        .background(.ultraThinMaterial, in: shape)
-        .overlay(shape.stroke(CheinColor.textTertiary.opacity(0.4), lineWidth: 0.5))
-        .clipShape(shape)
-        .background(
-            GeometryReader { box in
-                Color.clear
-                    .onAppear { measured = box.size.height }
-                    .onChange(of: box.size.height) { measured = box.size.height }
-            }
-        )
-        .padding(.horizontal, full ? 0 : inset)
-        .padding(.bottom, full ? 0 : inset)
-        .scaleEffect(sunk ? 0.92 : 1)
-        .brightness(sunk ? -0.2 : 0)
-        .offset(y: shown ? drag + (sunk ? inset : 0) : rest)
-        .animation(CheinMotion.sheet, value: sunk)
-        .animation(CheinMotion.sheet, value: full)
-        .allowsHitTesting(!sunk && !closing)
-        .accessibilityAddTraits(.isModal)
-    }
-
-    private var header: some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2 + 1)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l02Wrap()
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, CheinHit.minimum)
-                .padding(.top, CheinRadius.xs + 2)
-                .padding(.bottom, CheinSpace.side + 2)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .contentShape(Rectangle())
-        .gesture(pull)
-        .background(
-            GeometryReader { box in
-                Color.clear
-                    .onAppear { headerHeight = box.size.height }
-                    .onChange(of: box.size.height) { headerHeight = box.size.height }
-            }
-        )
-        .accessibilityAction(named: Text(L02Copy.close.l02(lang))) { dismiss() }
-    }
-
-    private var pull: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs * 0.75, coordinateSpace: .global)
-            .onChanged { value in
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    let raw = value.translation.height
-                    drag = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+                        .padding(.bottom, CheinSpace.titleToContent + 2)
+                    Spacer(minLength: 0)
+                } else {
+                    ScrollView {
+                        content()
+                            .padding(.bottom, CheinSpace.titleToContent + 2)
+                    }
                 }
             }
-            .onEnded { value in
-                let height = max(measured, 1)
-                let projected = drag + value.velocity.height * 0.2
-                if projected > height * 0.45 {
-                    closeTaps += 1
-                    dismiss()
-                    return
-                }
-                withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
-            }
-    }
-
-    private func dismiss() {
-        guard !closing else { return }
-        closing = true
-        withAnimation(CheinMotion.swipeBackFinish) {
-            shown = false
-            drag = 0
         }
-        Task {
-            try? await Task.sleep(nanoseconds: L02Timing.beat / 2)
-            onClose()
-        }
+        .onChange(of: closeToken) { onClose() }
     }
 }
 

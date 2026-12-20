@@ -29,12 +29,8 @@ tags:
     timeout: 20000
 - tapOn:
     id: "nav.back"
-- scrollUntilVisible:
-    element: "我的票夹"
-    direction: DOWN
-    timeout: 15000
-    centerElement: true
-- tapOn: "我的票夹"
+- tapOn:
+    id: "me.tickets"
 # "票夹" also matches the row label. Wait for the wallet's own loading or empty state.
 - extendedWaitUntil:
     visible: "正在加载我的票|还没有票|票夹没能打开|登录后查看票夹|开始游戏|查看记录"

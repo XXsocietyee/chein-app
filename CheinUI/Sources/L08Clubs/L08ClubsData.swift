@@ -651,8 +651,10 @@ public protocol L08ClubsData: AnyObject {
     func clubMembers(clubID: String) async -> CheinLoad<L08LiveMembers>
     /// Temporary ban (`api/club/governance/ban`) through the governance coordinator.
     func banMember(clubID: String, memberID: String, days: Int) async -> L08WriteResult
-    /// Report a member (`api/club/governance/cases/report`, target MEMBER).
-    func reportMember(clubID: String, memberID: String) async -> L08WriteResult
+    /// Report a member (`api/club/governance/cases/report`, target MEMBER) with the reporter's written reason.
+    func reportMember(clubID: String, memberID: String, reason: String) async -> L08WriteResult
+    /// The signed-in member's id, so the viewer's own row never offers 举报.
+    var viewerMemberID: String? { get }
     /// Remove a member (`api/club/remove-member`, owner only) through the club management coordinator.
     func removeMember(clubID: String, memberID: String) async -> L08WriteResult
 

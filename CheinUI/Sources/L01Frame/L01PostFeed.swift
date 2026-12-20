@@ -120,6 +120,7 @@ struct PostFeedPage: View {
     @State private var liveSignedIn = true
     @State private var reloads = 0
     @State private var reloading = false
+    @ObservedObject private var blocked = CheinBlocked.shared
 
     /// The prototype state, or the one the live read answers.
     private var shown: String {
@@ -138,13 +139,13 @@ struct PostFeedPage: View {
         return source.profileState(state) == "signed-out"
     }
 
-    private static func card(_ post: L01LivePost) -> L01Fixtures.FeedCard {
+    static func card(_ post: L01LivePost) -> L01Fixtures.FeedCard {
         var card = L01Fixtures.FeedCard(
             id: "live-" + post.id,
             name: post.author.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: post.author, en: post.author),
             follow: nil,
             topic: post.topic.map { CheinCopy(zh: $0, en: $0) },
-            when: CheinCopy(zh: L01Live.shortTime(post.createTime), en: L01Live.shortTime(post.createTime)),
+            when: CheinPostTime.label(post.createTime),
             body: CheinCopy(zh: post.body, en: post.body),
             likes: post.likes ?? -1,
             comments: post.comments ?? -1,
@@ -153,10 +154,13 @@ struct PostFeedPage: View {
             verified: post.verified,
             photos: post.photoURLs.count,
             play: nil,
-            mine: false
+            mine: post.mine
         )
         card.photoURLs = post.photoURLs
         card.avatarURL = post.avatarURL
+        card.liveID = Int(post.id).flatMap { $0 > 0 ? $0 : nil }
+        card.authorID = post.authorID.flatMap { $0 > 0 ? $0 : nil }
+        card.liveLiked = post.liked
         return card
     }
 
@@ -256,7 +260,7 @@ struct PostFeedPage: View {
         // Local drafts and sample posts have no verified account ownership.
         let cards: [L01Fixtures.FeedCard]
         if case .loaded(let posts)? = live {
-            cards = posts.map(PostFeedPage.card).filter { !session.posts.removed.contains($0.id) }
+            cards = posts.map(PostFeedPage.card).filter { !session.posts.removed.contains($0.id) && !blocked.contains($0.authorID) }
         } else if source == .preview {
             cards = session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
         } else {
@@ -358,13 +362,20 @@ private struct L01FeedComposeRow: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
+    /// Signed-in nickname, else the mini-program default. The sample 探索者 stays in previews only.
+    private var composeName: CheinCopy {
+        if let account = source.account { return account.displayName }
+        if source == .preview { return L01Fixtures.meName }
+        return CheinCopy(zh: "城瘾玩家", en: "Chein player")
+    }
+
     var body: some View {
         Button { session.open("post-compose") } label: {
             HStack(alignment: .center, spacing: CheinRadius.s - 2) {
                 L01CurrentAvatar(size: L01FeedSize.avatar)
                     .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 0) {
-                    L01Text(source.account?.displayName ?? L01Fixtures.meName)
+                    L01Text(composeName)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     L01Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?"))
@@ -437,6 +448,16 @@ private struct L01FeedBurstFrame {
 }
 
 /// The one Threads post renderer (`P.thread.post`) shared by 帖文, 我的 → 帖文 and detail-style lists.
+/// What ⋯ / long-press offers on a live post: the author edits or deletes it, anyone else blocks or reports the author.
+/// 复制链接 only while a share base URL is set.
+enum L01LivePostAction: Equatable {
+    case copyLink, edit, delete, block, report
+
+    static func offered(mine: Bool, canCopyLink: Bool) -> [L01LivePostAction] {
+        (canCopyLink ? [.copyLink] : []) + (mine ? [.edit, .delete] : [.block, .report])
+    }
+}
+
 struct L01ThreadCard: View {
     let card: L01Fixtures.FeedCard
     @EnvironmentObject private var session: L01Session
@@ -449,8 +470,22 @@ struct L01ThreadCard: View {
     @State private var tileBursts: [Int: Int] = [:]
     @State private var burstPoints: [Int: CGPoint] = [:]
     @State private var selection: L01FeedSelection?
+    /// A live like the server confirmed: the new state and count.
+    @State private var liveLike: (liked: Bool, likes: Int)?
+    @State private var liking = false
 
-    private var liked: Bool { session.liked.contains(card.id) }
+    private var liked: Bool {
+        if card.liveID != nil { return liveLike?.liked ?? card.liveLiked }
+        return session.liked.contains(card.id)
+    }
+    private var likeCount: String {
+        if card.liveID != nil {
+            let likes = liveLike?.likes ?? card.likes
+            return likes < 0 ? "" : l01FeedCount(likes, lang)
+        }
+        return card.likes < 0 ? "" : l01FeedCount(card.likes + (liked ? 1 : 0), lang)
+    }
+    /// A live post opens post-detail by its server id; sample posts keep their catalog id.
     private var reposted: Bool { session.reposted.contains(card.id) }
     private var pictures: [String] {
         if !card.photoURLs.isEmpty { return card.photoURLs }
@@ -458,7 +493,7 @@ struct L01ThreadCard: View {
     }
 
     var body: some View {
-        L01Hold(make: { session.postHoldMenu() }) {
+        L01Hold(make: { card.liveID != nil ? liveMenu() : session.postHoldMenu() }) {
             HStack(alignment: .top, spacing: CheinRadius.xs / 4) {
                 avatarColumn
                 VStack(alignment: .leading, spacing: 0) {
@@ -481,7 +516,7 @@ struct L01ThreadCard: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs / 2)
             .contentShape(Rectangle())
-            .onTapGesture { session.consumeTap { session.open("post-detail", params: ["id": card.bBaseID], fromCard: true) } }
+            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams, fromCard: true) } }
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
@@ -491,10 +526,17 @@ struct L01ThreadCard: View {
     // MARK: avatar + follow badge
 
     /// threads.js `prof`: push friend-profile with the author's name (your own posts go to 主页).
+    /// A live author opens their public profile by member id.
     private func openProfile() {
         session.consumeTap {
             if card.mine {
                 session.open("me")
+            } else if card.liveID != nil {
+                if let author = card.authorID {
+                    session.open("member-profile", params: ["id": String(author)])
+                } else {
+                    session.toast(CheinCopy(zh: "暂时打不开这位玩家的主页", en: "This player's profile can't be opened right now"))
+                }
             } else {
                 session.open("friend-profile", params: ["name": card.name.zh])
             }
@@ -601,7 +643,7 @@ struct L01ThreadCard: View {
         Spacer(minLength: 0)
         // threads.js `.th2-hd .mk`: outside a club the more-button shows the 帖文 mark (`sv('mark', 17)`), not dots.
         Button {
-            session.consumeTap { session.menu = session.postMoreMenu() }
+            session.consumeTap { session.menu = card.liveID != nil ? liveMenu() : session.postMoreMenu() }
         } label: {
             L01AThreadsMark(size: 17)
                 .foregroundStyle(CheinColor.textTertiary)
@@ -660,6 +702,10 @@ struct L01ThreadCard: View {
             burstPoints[i] = point
             tileBursts[i, default: 0] += 1
             lightTicks += 1
+            if card.liveID != nil {
+                if !wasLiked { toggleLiveLike() }
+                return
+            }
             session.forceLike(card.id)
             if !wasLiked { likeTicks += 1 }
         }
@@ -668,7 +714,9 @@ struct L01ThreadCard: View {
         .accessibilityLabel(Text(CheinCopy(zh: "图片 \(i + 1)", en: "Image \(i + 1)").text(lang)))
         .accessibilityAddTraits([.isImage, .isButton])
         .accessibilityAction { openPhoto(i) }
-        .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) { session.forceLike(card.id) }
+        .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) {
+            if card.liveID != nil { if !liked { toggleLiveLike() } } else { session.forceLike(card.id) }
+        }
     }
 
     private func openPhoto(_ index: Int) {
@@ -804,12 +852,16 @@ struct L01ThreadCard: View {
         HStack(spacing: CheinRadius.xs / 4) {
             actButton(
                 symbol: liked ? "heart.fill" : "heart",
-                count: card.likes < 0 ? "" : l01FeedCount(card.likes + (liked ? 1 : 0), lang),
+                count: likeCount,
                 label: CheinCopy(zh: "赞", en: "Like"),
                 tint: liked ? CheinColor.sealInk : CheinColor.textSecondary,
                 pop: likeTicks,
                 spin: false
             ) {
+                if card.liveID != nil {
+                    toggleLiveLike()
+                    return
+                }
                 let was = liked
                 session.toggleLike(card.id)
                 lightTicks += 1
@@ -823,7 +875,7 @@ struct L01ThreadCard: View {
                 pop: 0,
                 spin: false
             ) {
-                session.open("post-detail", params: ["id": card.bBaseID], fromCard: true)
+                session.open("post-detail", params: card.detailParams, fromCard: true)
             }
             actButton(
                 symbol: "arrow.2.squarepath",
@@ -855,6 +907,127 @@ struct L01ThreadCard: View {
         }
         .padding(.leading, -CheinRadius.xs)
         .padding(.top, CheinRadius.xs / 8)
+    }
+
+    // MARK: live post writes (MP 广场: like, delete, report, block)
+
+    /// The heart and count change only after the server confirms the like.
+    private func toggleLiveLike() {
+        guard let id = card.liveID, !liking else { return }
+        guard let community = CheinCommunity.data else {
+            session.toast(CheinCopy(zh: "暂时无法点赞", en: "Liking isn't available right now"))
+            return
+        }
+        let was = liked
+        let before = liveLike?.likes ?? card.likes
+        liking = true
+        lightTicks += 1
+        Task { @MainActor in
+            let result = await community.setLike(postID: id, liked: !was)
+            liking = false
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                session.toast(CheinCopy(zh: text.zh, en: text.en))
+                return
+            }
+            liveLike = (!was, before < 0 ? before : max(0, before + (was ? -1 : 1)))
+            if !was { likeTicks += 1 }
+        }
+    }
+
+    /// ⋯ and long-press on a live post.
+    private func liveMenu() -> L01Menu {
+        guard let id = card.liveID else { return L01Menu(items: []) }
+        let link = CheinShareLink.link("pages/square/detail/index?id=\(id)")
+        let items: [L01MenuItem] = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil).map { action in
+            switch action {
+            case .copyLink:
+                return L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [session] in
+                    #if canImport(UIKit)
+                    UIPasteboard.general.string = link
+                    #endif
+                    session.toast(CheinCopy(zh: "已复制链接", en: "Link copied"))
+                }
+            case .edit:
+                return L01MenuItem(symbol: "pencil", title: CheinCopy(zh: "编辑", en: "Edit")) { [session] in
+                    session.open("post-compose", params: ["edit": String(id)])
+                }
+            case .delete:
+                return L01MenuItem(symbol: "trash", title: CheinCopy(zh: "删除", en: "Delete"), destructive: true) { askDelete(id) }
+            case .block:
+                return L01MenuItem(symbol: "hand.raised", title: CheinCopy(zh: "屏蔽", en: "Block")) { askBlock() }
+            case .report:
+                return L01MenuItem(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [session] in
+                    let reasons = reportMenu(id)
+                    // The system menu has to finish closing before the next one can present.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(400))
+                        session.menu = reasons
+                    }
+                }
+            }
+        }
+        return L01Menu(items: items)
+    }
+
+    private func askDelete(_ id: Int) {
+        session.askConfirm(L01Ask(
+            title: CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"),
+            message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."),
+            confirm: CheinCopy(zh: "删除", en: "Delete"),
+            destructive: true
+        ) { [session, card] in
+            guard let community = CheinCommunity.data else { return }
+            Task { @MainActor in
+                let result = await community.delete(postID: id)
+                guard result == .done else {
+                    let text = CheinSafety.failureText(result)
+                    session.toast(CheinCopy(zh: text.zh, en: text.en))
+                    return
+                }
+                session.posts.remove(id: card.id)
+                session.toast(CheinCopy(zh: "帖文已删除", en: "Post deleted"))
+            }
+        })
+    }
+
+    private func askBlock() {
+        guard let member = card.authorID, let safety = CheinSafety.data else {
+            session.toast(CheinCopy(zh: "这里暂时还不能屏蔽", en: "Blocking isn't available here yet"))
+            return
+        }
+        let name = card.name
+        session.askConfirm(L01Ask(
+            title: CheinCopy(zh: "屏蔽 \(name.zh)？", en: "Block \(name.en)?"),
+            message: CheinCopy(zh: "屏蔽后不再显示 TA 的帖文和评论，TA 也不能给你发消息。", en: "You won't see their posts or comments, and they can't message you."),
+            confirm: CheinCopy(zh: "屏蔽", en: "Block"),
+            destructive: true
+        ) { [session] in
+            Task { @MainActor in
+                let result = await safety.block(memberID: member, name: name.zh)
+                let text = result == .done ? (zh: "已屏蔽，不再显示 TA 的内容", en: "Blocked. Their posts are hidden.") : CheinSafety.failureText(result)
+                session.toast(CheinCopy(zh: text.zh, en: text.en))
+            }
+        })
+    }
+
+    private func reportMenu(_ id: Int) -> L01Menu {
+        let reasons: [CheinCopy] = [
+            CheinCopy(zh: "垃圾广告", en: "Spam"), CheinCopy(zh: "色情低俗", en: "Sexual content"),
+            CheinCopy(zh: "辱骂攻击", en: "Harassment"), CheinCopy(zh: "违法违规", en: "Illegal content"),
+            CheinCopy(zh: "虚假信息", en: "False information"), CheinCopy(zh: "侵犯隐私", en: "Privacy"),
+            CheinCopy(zh: "其他", en: "Other")
+        ]
+        return L01Menu(title: CheinCopy(zh: "选择举报原因", en: "Choose a report reason"), items: reasons.map { reason in
+            L01MenuItem(title: reason) { [session] in
+                guard let safety = CheinSafety.data else { return }
+                Task { @MainActor in
+                    let result = await safety.report(.post(id: id), reason: reason.zh, note: "")
+                    let text = result == .done ? (zh: "已提交举报，我们会尽快处理", en: "Report sent. We'll review it soon.") : CheinSafety.failureText(result)
+                    session.toast(CheinCopy(zh: text.zh, en: text.en))
+                }
+            }
+        })
     }
 
     private func actButton(symbol: String, count: String, label: CheinCopy, tint: Color, pop: Int, spin: Bool, action: @escaping () -> Void) -> some View {
@@ -1121,7 +1294,7 @@ private struct L01FeedViewer: View {
     let report: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var scanPath: String?
-    @State private var scanResult: String?
+    @State private var scanToasts: [CheinToast] = []
     @State private var page: Int
     @Environment(\.accessibilityReduceMotion) private var reduce
     @GestureState private var drag: CGFloat = 0
@@ -1197,14 +1370,10 @@ private struct L01FeedViewer: View {
             guard !Task.isCancelled else { return }
             scanPath = nil
             if path == request {
-                scanResult = text ?? CheinCopy(zh: "未识别到二维码", en: "No QR code detected").text(lang)
+                scanToasts.append(CheinToast(title: scanTitle, message: text ?? CheinCopy(zh: "未识别到二维码", en: "No QR code detected").text(lang)))
             }
         }
-        .alert(scanTitle, isPresented: Binding(get: { scanResult != nil }, set: { if !$0 { scanResult = nil } })) {
-            Button(CheinCopy(zh: "知道了", en: "OK").text(lang), role: .cancel) {}
-        } message: {
-            Text(verbatim: scanResult ?? "")
-        }
+        .overlay(alignment: .top) { CheinToastStack(toasts: $scanToasts) }
         .simultaneousGesture(
             DragGesture(minimumDistance: CheinSpace.side)
                 .updating($drag) { value, offset, _ in

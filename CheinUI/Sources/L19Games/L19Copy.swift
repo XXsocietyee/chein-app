@@ -3,7 +3,9 @@ import SwiftUI
 
 enum L19Copy {
     static let back = CheinCopy(zh: "返回", en: "Back")
-    static let wentBack = CheinCopy(zh: "已返回上一页", en: "Back on the previous page")
+    static let leaveRunTitle = CheinCopy(zh: "离开这一局？", en: "Leave this run?")
+    static let leaveRun = CheinCopy(zh: "离开", en: "Leave")
+    static let localRunLost = CheinCopy(zh: "本地试玩的进度不会保存。", en: "Progress in a local game isn't saved.")
     static let leftHere = CheinCopy(zh: "已离开这一页", en: "Left this page")
     static let leftGame = CheinCopy(zh: "已离开这局游戏", en: "Left this game")
     static let close = CheinCopy(zh: "关闭", en: "Close")

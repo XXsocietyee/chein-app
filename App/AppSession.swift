@@ -4377,10 +4377,10 @@ final class AppSession: ObservableObject {
     private var retainedSelfPlayFlows: [String: TopicSelfPlayFlow] = [:]; var topicSelfPlayOnSale: Bool { TopicSelfPlaySaleGate.onSale(factory: businessRuntimeFactory, hasAPI: regionalConfiguration?.apiConfiguration != nil, hasDocument: runtimeDependencies.signupDocument != nil) }
     func topicSelfPlayFlow(topic: TopicDetail) -> TopicSelfPlayFlow? {
         guard let factory = businessRuntimeFactory, let configuration = regionalConfiguration?.apiConfiguration,
-              factory.configuration.selfPlayExternalCheckoutApproved, factory.permits(.topicSelfPlayRead), factory.permits(.topicSelfPlayCreate),
+              TopicSelfPlaySaleGate.flowApproved(topic: topic, externalCheckoutApproved: factory.configuration.selfPlayExternalCheckoutApproved), factory.permits(.topicSelfPlayRead), factory.permits(.topicSelfPlayCreate),
               factory.permits(.topicSelfPlayConsentRead), factory.permits(.topicSelfPlayConsentWrite),
               let document = runtimeDependencies.signupDocument, let directory = safetyDirectory("TopicSelfPlayConsent"),
-              let session = publishingSession, ["player", "club"].contains(session.role), topic.selfPlay == 1 else { return nil }
+              let session = publishingSession, ["player", "club"].contains(session.role) else { return nil }
         let captured = factory.captured
         let key = "\(session.storageKey)|\(session.epoch)|\(topic.id)"
         if let retained = retainedSelfPlayFlows[key] { return retained }
@@ -4393,7 +4393,7 @@ final class AppSession: ObservableObject {
             readsEnabled: true, writesEnabled: true,
             legalApproved: { [weak self] subject, scope in subject == .signup && self?.currentRuntimeDependencyContext == captured && self?.complianceSession == scope })
         let client = playerContentSelfPlayClient(TopicSelfPlayHTTPClient(configuration: configuration, transport: transport, consent: compliance,
-            complianceSession: { [weak self] in self?.complianceSession }, documentProvider: document, captured: captured,
+            complianceSession: { [weak self] in self?.complianceSession }, documentProvider: LatestSignupNoticeDocument(base: document, compliance: compliance, scope: { [weak self] in self?.complianceSession }), captured: captured,
             current: { [weak self] in self?.currentRuntimeDependencyContext }, credentials: { [weak self] in
                 guard let self, self.currentRuntimeDependencyContext == captured, let session = self.publishingSession, let token = self.token else { return nil }
                 return try? PublishingCredentials(session: session, token: token)

@@ -308,13 +308,6 @@ struct GameImportScreen: View {
                     form
                 }
             }
-            .accessibilityHidden(overlayShown)
-            if overlayShown {
-                CheinColor.primaryText.opacity(0.5)
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-                    .accessibilityHidden(true)
-            }
             if phase == "confirm" {
                 L18DialogCard(
                     title: GameImportCopy.confirmTitle(draft.name),
@@ -325,14 +318,15 @@ struct GameImportScreen: View {
                     onConfirm: { go("done") },
                     onCancel: { go("ready") }
                 )
-                .l18Pop()
-                .accessibilityAddTraits(.isModal)
             }
             if phase == "failed" {
-                failureCard
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                    .accessibilityAddTraits(.isModal)
+                CheinAlertHost(
+                    GameImportCopy.failTitle.text(lang),
+                    message: GameImportCopy.failMessage.text(lang),
+                    actions: [CheinPopupAction(L18Copy.gotIt.text(lang)) { go("filled") }],
+                    showsCancel: false,
+                    onClose: { go("filled") }
+                )
             }
         }
         .overlay(alignment: .top) {
@@ -878,28 +872,6 @@ struct GameImportScreen: View {
 
     // MARK: Failure + done
 
-    private var failureCard: some View {
-        VStack(spacing: CheinRadius.s) {
-            Image(systemName: "xmark")
-                .font(.chein(.title2, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: 56, height: 56)
-                .background(CheinColor.destructive, in: Circle())
-                .accessibilityHidden(true)
-                .padding(.top, CheinRadius.xs)
-            L18Label(copy: GameImportCopy.failTitle, style: .title3, weight: .bold, align: .center)
-                .accessibilityAddTraits(.isHeader)
-            L18Label(copy: GameImportCopy.failMessage, style: .subhead, color: CheinColor.textSecondary, align: .center)
-            pill(L18Copy.gotIt, primary: true, haptic: .light) { go("filled") }
-                .padding(.top, CheinRadius.xs)
-        }
-        .padding(CheinSpace.side + 4)
-        .frame(maxWidth: .infinity)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
-        .padding(.horizontal, CheinRadius.xs)
-        .padding(.bottom, CheinRadius.xs)
-    }
-
     private var donePage: some View {
         let category = draft.category ?? GameImportCategory(group: 0, item: 1)
         let name = draft.name.isEmpty ? GameImportFixture.sample(lang).name : draft.name
@@ -1180,7 +1152,7 @@ private struct GameImportFittedSheet<Content: View>: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
-        .presentationDragIndicator(.hidden)
+        .presentationDragIndicator(.visible)
         .presentationCornerRadius(CheinRadius.sheet)
         .presentationBackground(CheinColor.ground)
     }

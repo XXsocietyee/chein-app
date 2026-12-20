@@ -274,6 +274,12 @@ struct L06Chrome: View {
         Binding(get: { session.reportWhat != nil }, set: { if !$0 { session.reportWhat = nil } })
     }
 
+    /// Empty chrome must not sit over the compose toolbar or the photo / publish controls.
+    private var chromeActive: Bool {
+        session.reportWhat != nil || session.menu != nil || session.dialog != nil
+            || session.undo != nil || session.toastText != nil || session.share
+    }
+
     var body: some View {
         ZStack {
             L06DragSheet(isPresented: reportShown) {
@@ -281,61 +287,8 @@ struct L06Chrome: View {
                     session.reportWhat = nil
                 }
             }
-            if session.dialog != nil || session.menu != nil {
-                Color.black.opacity(0.72)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        session.dialog = nil
-                        session.menu = nil
-                    }
-                    .transition(.opacity)
-            }
-            if let dialog = session.dialog {
-                popCard {
-                    L06Label(dialog.title, style: .title3, weight: .bold)
-                        .frame(maxWidth: .infinity)
-                    if let message = dialog.message {
-                        L06Label(message, style: .footnote, color: CheinColor.textSecondary)
-                            .frame(maxWidth: .infinity)
-                    }
-                    CheinButton(dialog.confirm.text(lang), haptic: .success) {
-                        let action = dialog.action
-                        session.dialog = nil
-                        action()
-                    }
-                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
-                        session.dialog = nil
-                    }
-                }
-                .padding(CheinSpace.side)
-                .transition(AnyTransition.scale.combined(with: .opacity))
-            }
-            if let menu = session.menu {
-                popCard {
-                    if let title = menu.title {
-                        L06Label(title, style: .title3, weight: .bold)
-                            .frame(maxWidth: .infinity)
-                    }
-                    ForEach(menu.items) { item in
-                        Button {
-                            session.run(item)
-                        } label: {
-                            L06Label(item.title, style: .body, weight: .semibold, color: item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
-                                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                                .background(item.destructive ? CheinColor.surface : CheinColor.secondaryFill, in: Capsule())
-                        }
-                        .buttonStyle(L06PressStyle())
-                    }
-                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
-                        session.menu = nil
-                    }
-                }
-                .padding(CheinSpace.side)
-                .transition(AnyTransition.scale.combined(with: .opacity))
-            }
+            L06Popups(menu: $session.menu, dialog: $session.dialog)
         }
-        .animation(CheinMotion.pop, value: session.dialog?.id)
-        .animation(CheinMotion.pop, value: session.menu?.id)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .overlay(alignment: .bottom) {
             VStack(spacing: CheinSpace.cardGap) {
@@ -386,15 +339,7 @@ struct L06Chrome: View {
             try? await Task.sleep(for: .seconds(CheinUndo.window))
             session.toastText = nil
         }
-    }
-
-    private func popCard<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            inner()
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+        .allowsHitTesting(chromeActive)
     }
 }
 

@@ -22,12 +22,12 @@ env:
 - runFlow: subflows/dismiss-consent.yaml
 - tapOn:
     id: "dock.avatar"
-- scrollUntilVisible:
-    element: "我的票夹"
-    direction: DOWN
+- extendedWaitUntil:
+    visible:
+      id: "me.tickets"
     timeout: 20000
-    centerElement: true
-- tapOn: "我的票夹"
+- tapOn:
+    id: "me.tickets"
 - extendedWaitUntil:
     visible: "开始游戏"
     timeout: 20000

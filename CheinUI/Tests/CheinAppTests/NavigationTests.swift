@@ -14,11 +14,14 @@ import CheinRoute
         session.roamTab = 1
         session.open("post-detail", params: ["id": "p1"])
         session.open("post-compose", fromCard: true)
+        #expect(session.composePresented)
+        session.composePresented = false
         session.presentSheet(.share)
         session.presentSheet(.qr)
         session.dismissSheet()
         #expect(CheinRoute.hasExit)
-        #expect(session.coveredSheets == [.share])
+        #expect(session.sheet == .share)
+        #expect(session.coveredSheets.isEmpty)
 
         session.switchRoot(target, nil, nil)
 
@@ -30,7 +33,7 @@ import CheinRoute
         #expect(!session.hidesDock)
         #expect(session.sheet == nil)
         #expect(session.coveredSheets.isEmpty)
-        #expect(!session.sheetDismissing)
+        #expect(!session.composePresented)
         if let tab = dock[target] { #expect(session.tab == tab) }
         if target == "roam" { #expect(session.roamTab == 0) }
         session.back()
@@ -55,6 +58,7 @@ import CheinRoute
     #expect(session.state(for: "clubs") == "signed-out")
 
     session.open("post-compose")
+    #expect(session.composePresented)
     let result = CheinCopy(zh: "已发布到 帖文", en: "Published to Posts")
     session.switchRoot("post-feed", nil, result)
     #expect(session.currentID == "post-feed")
@@ -169,6 +173,7 @@ import CheinRoute
         "follow-list": "follow-list",
         "follow-list-followers": "follow-list-followers",
         "user-profile-self": "user-profile-self",
+        "my-posts": "my-posts",
         "journey-xmas": "subpackageJourney/pages/xmas/index",
         "play-circle": "pages/play/circle/index",
         "poi-challenge": "pages/play/poi-challenge/index",

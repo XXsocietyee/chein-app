@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import CheinDesign
 import CheinRoute
 
@@ -123,8 +124,10 @@ public struct L17LiveGame: Sendable, Identifiable {
     public let players: String
     public let difficulty: String
     public let uses: Int
+    /// Server rating text (`api/template/info`); nil when the read omitted it.
+    public let rating: String?
 
-    public init(id: Int, title: String, summary: String, minutes: Int, players: String, difficulty: String, uses: Int) {
+    public init(id: Int, title: String, summary: String, minutes: Int, players: String, difficulty: String, uses: Int, rating: String? = nil) {
         self.id = id
         self.title = title
         self.summary = summary
@@ -132,6 +135,7 @@ public struct L17LiveGame: Sendable, Identifiable {
         self.players = players
         self.difficulty = difficulty
         self.uses = uses
+        self.rating = rating
     }
 }
 
@@ -230,12 +234,39 @@ public struct L17LiveChapter: Sendable, Identifiable {
     public let title: String
     public let story: String
     public let stops: [L17LiveStop]
+    /// Server chapter time (`totalTime`) in minutes; nil when not sent.
+    public let minutes: Int?
+    /// First chapter picture (`imgArr`); nil when none.
+    public let coverURL: String?
 
-    public init(id: Int, title: String, story: String, stops: [L17LiveStop]) {
+    public init(id: Int, title: String, story: String, stops: [L17LiveStop], minutes: Int? = nil, coverURL: String? = nil) {
         self.id = id
         self.title = title
         self.story = story
         self.stops = stops
+        self.minutes = minutes
+        self.coverURL = coverURL
+    }
+}
+
+/// One sellable session of a topic detail (`tickets[]`).
+public struct L17LiveTicket: Sendable, Identifiable, Equatable {
+    public let id: Int
+    public let name: String
+    /// Yuan, rounded up; 0 when free or unknown.
+    public let price: Int
+    /// Server start / end text, already joined; empty when the row has none.
+    public let time: String
+    public let remaining: Int?
+    public let soldOut: Bool
+
+    public init(id: Int, name: String, price: Int, time: String, remaining: Int?, soldOut: Bool) {
+        self.id = id
+        self.name = name
+        self.price = price
+        self.time = time
+        self.remaining = remaining
+        self.soldOut = soldOut
     }
 }
 
@@ -259,8 +290,17 @@ public struct L17LiveTopic: Sendable, Identifiable {
     public let soldOut: Bool
     public let ended: Bool
     public let signedUp: Bool
+    /// Server cover (`imgUrl` / `imgArr`); nil when none.
+    public let coverURL: String?
+    /// Self-play (自助开玩) price in yuan; nil when the topic has no self-play. Empty for list rows.
+    public let selfPlayPrice: Int?
+    /// Empty for list rows.
+    public let tickets: [L17LiveTicket]
 
-    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool) {
+    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool, coverURL: String? = nil, selfPlayPrice: Int? = nil, tickets: [L17LiveTicket] = []) {
+        self.coverURL = coverURL
+        self.selfPlayPrice = selfPlayPrice
+        self.tickets = tickets
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -313,6 +353,16 @@ public struct L17LiveThemeDetail: Sendable {
     func l17Game(id: Int) async -> CheinLoad<L17LiveGame>
     /// Public topic template detail.
     func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail>
+    /// The app's free self-play sign-up for a topic `l17Topic` read; nil while it can't open (signed out, not
+    /// free, not approved). It owns its navigation, so the lane presents it as a sheet.
+    func l17SelfPlayPage(topicID: Int) -> AnyView?
+    /// Why this account can't sign up when `l17SelfPlayPage` is nil (the server's rule, e.g. merchants); nil when unknown.
+    func l17SelfPlayRefusal(topicID: Int) -> CheinCopy?
+}
+
+public extension L17TopicsData {
+    func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
+    func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
 }
 
 // MARK: - Lane-side cache
@@ -333,9 +383,17 @@ enum L17LiveCache {
     static var topicOrder: [String] = []
     /// Live topic states (sold-out / ended / applied) by lane id.
     static var topicStates: [String: String] = [:]
+    /// Self-play price (yuan) of a live topic detail with self-play on, by lane id.
+    static var selfPlayPrices: [String: Int] = [:]
+    /// Sessions of a live topic detail, by lane id.
+    static var tickets: [String: [L17LiveTicket]] = [:]
     /// Chapters by owner key (topic `live-<id>`, theme id). `L17Data.chapters` reads `chaptersKey`'s entry.
     static var chapters: [String: [L17Chapter]] = [:]
     static var chaptersKey: String?
+    /// Server picture URLs by lane id (topic `live-<id>`, chapter `live-<id>-ch<id>`).
+    static var covers: [String: String] = [:]
+    /// Server chapter minutes by chapter lane id.
+    static var chapterMinutes: [String: Int] = [:]
     /// Server ids of shelf / guide games and themes whose lane id is a curated sample id.
     static var gameServerIDs: [String: Int] = [:]
     /// Themes read from the public topic template detail, by lane id.
@@ -456,17 +514,37 @@ enum L17LiveCache {
             sold: live.sold,
             rating: live.rating,
             author: copy(live.author),
-            city: copy(live.place),
+            city: copy(city(live.place)),
             symbol: free ? "point.topleft.down.to.point.bottomright.curvepath" : "flag",
             look: L17Copy("城市", "City")
         )
     }
 
-    /// Stores a live topic (and its chapters / state) in the lane cache; returns the lane topic.
+    /// `上海市黄浦区外滩钟楼广场` → `上海` (the topic sends only an address); text without a city stays as sent.
+    static func city(_ address: String) -> String {
+        var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let province = text.range(of: "省"), text.distance(from: text.startIndex, to: province.lowerBound) <= 4 {
+            text = String(text[province.upperBound...])
+        }
+        if let mark = text.range(of: "市") {
+            let name = String(text[text.startIndex..<mark.lowerBound])
+            if (2...4).contains(name.count) { return name }
+        }
+        return address.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Stores a live topic (and its chapters / state) in the lane cache; returns the lane topic. Only a `detail`
+    /// read sets self-play and sessions (list rows carry neither).
     @discardableResult
-    static func remember(_ live: L17LiveTopic) -> L17Topic {
+    static func remember(_ live: L17LiveTopic, detail: Bool = false) -> L17Topic {
         let mapped = topic(live)
         L17LiveCache.topics[mapped.id] = mapped
+        if let url = live.coverURL, !url.isEmpty { L17LiveCache.covers[mapped.id] = url }
+        for chapter in live.chapters {
+            let key = "\(mapped.id)-ch\(chapter.id)"
+            if let url = chapter.coverURL, !url.isEmpty { L17LiveCache.covers[key] = url }
+            if let minutes = chapter.minutes, minutes > 0 { L17LiveCache.chapterMinutes[key] = minutes }
+        }
         let liveChapters: [L17Chapter] = chapters(live.chapters, prefix: mapped.id)
         if !liveChapters.isEmpty {
             L17LiveCache.chapters[mapped.id] = liveChapters
@@ -475,10 +553,17 @@ enum L17LiveCache {
         else if live.soldOut { L17LiveCache.topicStates[mapped.id] = "sold-out" }
         else if live.ended { L17LiveCache.topicStates[mapped.id] = "ended" }
         else { L17LiveCache.topicStates[mapped.id] = nil }
+        if detail {
+            L17LiveCache.selfPlayPrices[mapped.id] = live.selfPlayPrice
+            L17LiveCache.tickets[mapped.id] = live.tickets
+        }
         return mapped
     }
 
-    static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
+    /// v1 opens only free self-play; a paid one stays behind the app's money switch.
+    static func offersFreeSelfPlay(_ laneID: String) -> Bool { L17LiveCache.selfPlayPrices[laneID] == 0 }
+
+    nonisolated static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
     static func income(_ row: L17LiveIncomeRow) -> L17Income {
         L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount)
@@ -494,8 +579,33 @@ enum L17LiveCache {
         )
     }
 
+    /// Which play-template the detail page opens. The push `id` wins, then the in-lane handoff.
+    /// Live pages with neither id do not fall back to the sample `g1` card.
+    nonisolated static func gameID(params: [String: String], handoff: String?, samplesAllowed: Bool) -> String? {
+        if let id = params["id"]?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty { return id }
+        if let handoff, !handoff.isEmpty { return handoff }
+        return samplesAllowed ? "g1" : nil
+    }
+
+    /// Live detail stats follow MP `buildDetailStats`: real use count, rating and duration, omit what the server did not send.
+    nonisolated static func stats(uses: Int, minutes: Int, rating: String?, live: Bool) -> [(value: String, labelZH: String, labelEN: String)] {
+        var rows: [(String, String, String)] = []
+        if live {
+            rows.append(("\(uses)", "采用次数", "Times adopted"))
+            if let rating, !rating.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                rows.append((rating, "评分", "Rating"))
+            }
+            rows.append(("\(minutes) 分钟", "预计时长", "Estimated duration"))
+            return rows
+        }
+        rows.append(("\(uses)", "采用次数", "Times adopted"))
+        if let rating, !rating.isEmpty { rows.append((rating, "评分", "Rating")) }
+        rows.append(("\(minutes) 分钟", "预计时长", "Estimated duration"))
+        return rows
+    }
+
     /// A guide card for a live game. A curated sample with the same title keeps its group and symbol.
-    static func game(_ live: L17LiveGame, samples: [L17Game], id laneID: String? = nil) -> L17Game {
+    nonisolated static func game(_ live: L17LiveGame, samples: [L17Game], id laneID: String? = nil) -> L17Game {
         let curated: L17Game? = samples.first(where: { $0.title.zh == live.title })
         var short: CheinCopy = copy(live.summary)
         if let curated, live.summary.isEmpty || curated.short.zh == live.summary {
@@ -506,13 +616,14 @@ enum L17LiveCache {
             title: curated?.title ?? copy(live.title),
             short: short,
             group: curated?.group ?? "city",
-            minutes: live.minutes > 0 ? live.minutes : (curated?.minutes ?? 0),
+            minutes: live.minutes,
             people: live.players.isEmpty ? (curated?.people ?? copy("")) : copy(live.players),
             difficulty: live.difficulty.isEmpty ? (curated?.difficulty ?? copy("")) : copy(live.difficulty),
             uses: live.uses,
             symbol: curated?.symbol ?? "sparkles",
             lead: curated?.lead,
-            rest: curated?.rest
+            rest: curated?.rest,
+            rating: live.rating
         )
     }
 

@@ -115,25 +115,6 @@ enum L10Feel {
     }
 }
 
-/// One sheet-drag sample. Predicted end decides the settle; velocity seeds only that release spring.
-struct L10SheetSample {
-    var translation: CGFloat
-    var predictedEnd: CGFloat
-    var velocity: CGFloat
-    var ended: Bool
-}
-
-private struct L10SheetDragKey: EnvironmentKey {
-    static let defaultValue: ((L10SheetSample) -> Void)? = nil
-}
-
-private struct L10SheetCoveredKey: PreferenceKey {
-    static var defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
-    }
-}
-
 extension EnvironmentValues {
     var l10Router: L10Router {
         get { self[L10RouterKey.self] }
@@ -144,187 +125,63 @@ extension EnvironmentValues {
         get { self[L10CloseKey.self] }
         set { self[L10CloseKey.self] = newValue }
     }
-
-    var l10SheetDrag: ((L10SheetSample) -> Void)? {
-        get { self[L10SheetDragKey.self] }
-        set { self[L10SheetDragKey.self] = newValue }
-    }
 }
 
 enum L10SheetKind {
     case sheet
     case cover
-    case pop
 }
 
-struct L10SheetChrome<Content: View>: View {
+/// C/D native sheet. `above` is the next layer, presented from inside this sheet.
+struct L10SheetChrome<Content: View, Above: View>: View {
     var kind: L10SheetKind = .sheet
-    var covered = false
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
-
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @State private var panelHeight: CGFloat = 1
-    @State private var closing = false
-    @State private var dismissTick = 0
-    @State private var snapArmed = false
-    @State private var dismissTask: Task<Void, Never>?
-    @State private var childCovered = false
+    @ViewBuilder var above: () -> Above
 
     var body: some View {
-        GeometryReader { geo in
-            let travel = geo.size.height
-            let offset = kind == .pop ? 0 : (shown ? drag : travel)
-            let scrim = shown ? max(0, 1 - max(0, offset) / max(panelHeight, 1)) : 0
-            ZStack(alignment: kind == .pop ? .center : .bottom) {
-                Color.black.opacity(0.72 * scrim)
-                    .ignoresSafeArea()
-                    .onTapGesture { close(animated: true) }
-                panel(in: geo)
-                    .offset(y: kind == .pop ? 0 : offset)
-                    .scaleEffect(scale, anchor: kind == .pop ? .center : .bottom)
-                    .animation(CheinMotion.sheet, value: covered || childCovered)
-                    .opacity(kind == .pop && !shown ? 0 : 1)
-            }
-            .onAppear {
-                withAnimation(kind == .pop ? CheinMotion.pop : CheinMotion.sheet) { shown = true }
-            }
-        }
-        .ignoresSafeArea()
-        .onPreferenceChange(L10SheetCoveredKey.self) { childCovered = $0 }
-        .preference(key: L10SheetCoveredKey.self, value: true)
-        .cheinHaptic(.light, trigger: dismissTick)
-    }
-
-    private var scale: CGFloat {
-        if covered || childCovered { return 0.92 }
-        if kind == .pop { return shown ? 1 : 0.6 }
-        return 1
-    }
-
-    @ViewBuilder
-    private func panel(in geo: GeometryProxy) -> some View {
-        if kind == .pop {
-            content()
-                .environment(\.l10Close, { close(animated: true) })
-                .environment(\.l10SheetDrag, { _ in })
-        } else {
-            sheetPanel(in: geo)
-        }
-    }
-
-    private func sheetPanel(in geo: GeometryProxy) -> some View {
-        let full = kind == .cover
-        return VStack(spacing: 0) {
-            if kind == .sheet {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.side + CheinSpace.side, height: CheinRadius.xs / 2)
-                    .padding(.top, CheinRadius.s)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                    .gesture(dragGesture)
-                    .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(.zh)))
-            }
-            content()
-        }
-        .background {
-            GeometryReader { proxy in
-                Color.clear.preference(key: L10PanelHeightKey.self, value: proxy.size.height)
-            }
-        }
-        .onPreferenceChange(L10PanelHeightKey.self) { panelHeight = max($0, 1) }
-        .frame(maxWidth: .infinity, maxHeight: full ? .infinity : geo.size.height * 0.92, alignment: .top)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(full ? CheinRadius.sheet : CheinRadius.sheet))
-        .padding(.horizontal, full ? 0 : CheinRadius.xs)
-        .padding(.bottom, full ? 0 : CheinRadius.xs)
-        .environment(\.l10Close, { close(animated: true) })
-        .environment(\.l10SheetDrag, { sample in
-            handleDrag(sample)
-        })
-        .allowsHitTesting(!covered)
-    }
-
-    private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .local)
-            .onChanged { value in
-                handleDrag(L10SheetSample(
-                    translation: value.translation.height,
-                    predictedEnd: value.predictedEndTranslation.height,
-                    velocity: value.velocity.height,
-                    ended: false
-                ))
-            }
-            .onEnded { value in
-                handleDrag(L10SheetSample(
-                    translation: value.translation.height,
-                    predictedEnd: value.predictedEndTranslation.height,
-                    velocity: value.velocity.height,
-                    ended: true
-                ))
-            }
-    }
-
-    private func handleDrag(_ sample: L10SheetSample) {
-        guard kind != .pop else { return }
-        if sample.ended {
-            let dismiss = sample.predictedEnd > panelHeight * 0.5
-            if dismiss, snapArmed == false { dismissTick += 1 }
-            snapArmed = false
-            if dismiss {
-                close(animated: true, velocity: sample.velocity)
-            } else {
-                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: sample.velocity)) {
-                    drag = 0
-                }
-            }
-        } else {
-            dismissTask?.cancel()
-            closing = false
-            shown = true
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                drag = L10Feel.resist(sample.translation, range: 0...CGFloat.greatestFiniteMagnitude)
-            }
-            let inZone = sample.translation > panelHeight * 0.5
-            if inZone, snapArmed == false {
-                snapArmed = true
-                dismissTick += 1
-            } else if inZone == false {
-                snapArmed = false
-            }
-        }
-    }
-
-    private func close(animated: Bool, velocity: CGFloat = 0) {
-        dismissTask?.cancel()
-        if animated {
-            closing = true
-            let fallback = kind == .pop ? CheinMotion.pop : CheinMotion.sheet
-            let response = kind == .pop ? 0.36 : 0.33
-            let damping = kind == .pop ? 0.78 : 1.0
-            withAnimation(L10Feel.release(fallback, response: response, dampingFraction: damping, velocity: velocity)) {
-                shown = false
-                drag = panelHeight
-            }
-            dismissTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 360_000_000)
-                guard Task.isCancelled == false else { return }
-                onDismiss()
-            }
-        } else {
-            onDismiss()
+        CheinSheetHost(kind: kind == .cover ? .tall : .medium, onClose: onDismiss) {
+            L10SheetCloser { content() }
+                .overlay { above() }
         }
     }
 }
 
-private struct L10PanelHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 1
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
+extension L10SheetChrome where Above == EmptyView {
+    init(kind: L10SheetKind = .sheet, onDismiss: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
+        self.init(kind: kind, onDismiss: onDismiss, content: content, above: { EmptyView() })
+    }
+}
+
+private struct L10SheetCloser<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        content().environment(\.l10Close, { dismiss() })
+    }
+}
+
+/// A pile of native sheets, each presented from the one below; `above` sits on the top one.
+struct L10SheetStack<Item: Identifiable, Content: View, Above: View>: View {
+    let items: [Item]
+    var depth = 0
+    let kind: (Item) -> L10SheetKind
+    let onDismiss: (Item) -> Void
+    @ViewBuilder let content: (Item) -> Content
+    @ViewBuilder let above: () -> Above
+
+    var body: some View {
+        if depth < items.count {
+            let item = items[depth]
+            L10SheetChrome(kind: kind(item), onDismiss: { onDismiss(item) }) {
+                content(item)
+            } above: {
+                L10SheetStack(items: items, depth: depth + 1, kind: kind, onDismiss: onDismiss, content: content, above: above)
+            }
+        } else {
+            above()
+        }
     }
 }
 
@@ -1098,67 +955,20 @@ struct L10Scaffold<Content: View>: View {
     }
 }
 
-extension View {
-    @ViewBuilder
-    func l10Detents(full: Bool) -> some View {
-        #if os(iOS)
-        self
-            .presentationDetents(full ? [.large] : [.medium, .large])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(CheinColor.ground)
-        #else
-        self
-        #endif
-    }
-}
-
 struct L10SheetTitle: View {
     let title: CheinCopy
-    var centered = false
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
     @Environment(\.l10Close) private var l10Close
-    @Environment(\.l10SheetDrag) private var l10SheetDrag
 
     var body: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
-            if centered {
-                CheinGlassClose { l10Close() }
-                L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                Color.clear.frame(width: CheinHit.minimum, height: 1)
-            } else {
-                L10Text(copy: title, style: .title3, weight: .bold)
-                Spacer(minLength: CheinRadius.xs)
-                CheinGlassClose {
-                    dismiss()
-                    l10Close()
-                }
-            }
+        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+            L10Text(copy: title, style: .title3, weight: .bold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { l10Close() }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, centered ? 0 : CheinSpace.side)
-        .contentShape(Rectangle())
-        .simultaneousGesture(headerDrag)
-    }
-
-    private var headerDrag: some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .local)
-            .onChanged { value in
-                l10SheetDrag?(L10SheetSample(
-                    translation: value.translation.height,
-                    predictedEnd: value.predictedEndTranslation.height,
-                    velocity: value.velocity.height,
-                    ended: false
-                ))
-            }
-            .onEnded { value in
-                l10SheetDrag?(L10SheetSample(
-                    translation: value.translation.height,
-                    predictedEnd: value.predictedEndTranslation.height,
-                    velocity: value.velocity.height,
-                    ended: true
-                ))
-            }
+        .padding(.top, CheinSpace.side)
     }
 }
 
@@ -1459,56 +1269,15 @@ struct L10Dialog: View {
     let onCancel: () -> Void
 
     @Environment(\.cheinLang) private var lang
-    @State private var flag = L10DialogFlag()
 
     var body: some View {
-        L10SheetChrome(kind: .pop, onDismiss: { flag.confirmed ? onConfirm() : onCancel() }) {
-            L10DialogCard(
-                title: title,
-                message: message,
-                confirm: confirm,
-                cancel: cancel,
-                danger: danger,
-                lang: lang,
-                choose: { flag.confirmed = $0 }
-            )
-        }
-    }
-}
-
-private final class L10DialogFlag {
-    var confirmed = false
-}
-
-private struct L10DialogCard: View {
-    let title: CheinCopy
-    var message: CheinCopy?
-    let confirm: CheinCopy
-    let cancel: CheinCopy
-    var danger: Bool
-    var lang: CheinLang
-    var choose: (Bool) -> Void
-
-    @Environment(\.l10Close) private var l10Close
-
-    var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-                .frame(maxWidth: .infinity)
-            if let message {
-                L10Text(copy: message, style: .body, color: CheinColor.textSecondary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-            }
-            if danger {
-                L10DangerButton(title: confirm.text(lang), action: { choose(true); l10Close() })
-            } else {
-                CheinButton(confirm.text(lang), action: { choose(true); l10Close() })
-            }
-            CheinButton(cancel.text(lang), kind: .secondary, action: { choose(false); l10Close() })
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(CheinSpace.side)
+        CheinAlertHost(
+            title.text(lang),
+            message: message?.text(lang),
+            actions: [CheinPopupAction(confirm.text(lang), role: danger ? .destructive : .standard, action: onConfirm)],
+            cancel: cancel.text(lang),
+            onClose: onCancel
+        )
     }
 }
 

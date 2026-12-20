@@ -136,7 +136,7 @@ struct ClubDirectorTeamSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("club.topic.director.teamSheet")
     }

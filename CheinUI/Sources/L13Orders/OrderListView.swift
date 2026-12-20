@@ -365,7 +365,7 @@ struct L13OrderCard: View {
     }
 
     private var cover: some View {
-        L13Thumb(path: L13Pictures.order(order.id), width: 118, height: 74, radius: 8)
+        L13Thumb(path: L13Pictures.order(order.id), width: 118, height: 74, radius: 8, url: order.coverURL)
     }
 
     private var modeInk: Color {

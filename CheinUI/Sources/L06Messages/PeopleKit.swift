@@ -404,158 +404,40 @@ struct L06PeopleAlert: Identifiable {
 
 /// Bottom Revolut card for action sheets (grab, bold title, grey text, full-width pills, ghost 取消) and the centred
 /// Revolut dialog (warning icon when destructive, white primary pill, grey 取消). The card can be dragged down to close.
-@MainActor
 struct L06PeoplePopups: View {
     @Binding var sheet: L06PeopleActionSheet?
     @Binding var alert: L06PeopleAlert?
     @EnvironmentObject private var session: L06Session
-    @State private var drag: CGFloat = 0
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ZStack {
-            if sheet != nil || alert != nil {
-                CheinColor.ground.opacity(0.6)
-                    .ignoresSafeArea()
-                    .onTapGesture { dismiss() }
-                    .transition(.opacity)
-                    .accessibilityHidden(true)
-            }
-            if let sheet {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    sheetCard(sheet)
-                        .offset(y: drag)
-                        .gesture(sheetDrag)
-                }
-                .padding(.horizontal, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.xs)
-                .transition(.move(edge: .bottom))
-            }
-            if let alert {
-                alertCard(alert)
-                    .padding(.horizontal, CheinSpace.side * 2)
-                    .transition(.scale(scale: 0.88).combined(with: .opacity))
-            }
-        }
-        .animation(CheinMotion.sheet, value: sheet?.id)
-        .animation(CheinMotion.pop, value: alert?.id)
-        .allowsHitTesting(sheet != nil || alert != nil)
-    }
-
-    private func dismiss() {
-        withAnimation(CheinMotion.sheet) {
-            sheet = nil
-            alert = nil
-            drag = 0
-        }
-    }
-
-    private var sheetDrag: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs / 2)
-            .onChanged { value in
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { drag = max(0, value.translation.height) }
-            }
-            .onEnded { value in
-                if value.predictedEndTranslation.height > CheinSpace.rowHeight * 2 || value.translation.height > CheinSpace.rowHeight * 1.5 {
-                    session.bump(.light)
-                    dismiss()
-                } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
-                }
-            }
-    }
-
-    private func sheetCard(_ spec: L06PeopleActionSheet) -> some View {
-        let solo = spec.actions.count == 1
-        return VStack(spacing: CheinRadius.s) {
-            Capsule()
-                .fill(CheinColor.textTertiary)
-                .frame(width: CheinRadius.sheet, height: CheinRadius.xs / 2 + 1)
-                .padding(.bottom, CheinRadius.xs / 2)
-                .accessibilityHidden(true)
-            if let title = spec.title {
-                L06Label(title, style: .title3, weight: .bold, alignment: .center)
-                    .frame(maxWidth: .infinity)
-            }
-            if let message = spec.message {
-                L06Label(message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-            }
-            VStack(spacing: CheinRadius.xs + 2) {
-                ForEach(spec.actions) { action in
-                    Button {
-                        if action.destructive { session.bump(.warning) }
-                        let run = action.run
-                        withAnimation(CheinMotion.sheet) {
-                            sheet = nil
-                            drag = 0
-                        }
-                        run()
-                    } label: {
-                        L06Label(action.title, weight: .semibold, color: action.destructive ? CheinColor.destructive : (solo ? CheinColor.primaryText : CheinColor.textPrimary), alignment: .center)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(solo && !action.destructive ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-                            .contentShape(Capsule())
+        if let spec = sheet {
+            CheinActionsHost(
+                spec.title?.text(lang),
+                message: spec.message?.text(lang),
+                actions: spec.actions.map { action in
+                    CheinPopupAction(action.title.text(lang), role: action.destructive ? .destructive : .standard) {
+                        sheet = nil
+                        action.run()
                     }
-                    .buttonStyle(L06ChannelViewsPressStyle())
-                }
-                Button {
-                    session.bump(.selection)
-                    dismiss()
-                } label: {
-                    L06Label(CheinCopy(zh: "取消", en: "Cancel"), weight: .semibold, color: CheinColor.textSecondary, alignment: .center)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.secondaryFill.opacity(0.35), in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(L06ChannelViewsPressStyle())
-            }
-            .padding(.top, CheinRadius.xs / 2)
+                },
+                cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                onClose: { if sheet?.id == spec.id { sheet = nil } }
+            )
         }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.top, CheinRadius.xs + 2)
-        .padding(.bottom, CheinSpace.side + 2)
-        .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .background(CheinColor.surface.opacity(0.85), in: CheinRadius.continuous(CheinRadius.sheet))
-    }
-
-    private func alertCard(_ spec: L06PeopleAlert) -> some View {
-        VStack(spacing: CheinRadius.s) {
-            if spec.danger {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.chein(.title1, weight: .semibold))
-                    .foregroundStyle(CheinColor.warning)
-                    .padding(.bottom, CheinRadius.xs / 2)
-                    .accessibilityHidden(true)
-            }
-            L06Label(spec.title, style: .title3, weight: .bold, alignment: .center)
-                .frame(maxWidth: .infinity)
-            if let message = spec.message {
-                L06Label(message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-            }
-            VStack(spacing: CheinRadius.xs + 2) {
-                L06PeoplePill(title: spec.confirm, primary: true, destructiveText: spec.danger) {
+        if let spec = alert {
+            CheinAlertHost(
+                spec.title.text(lang),
+                message: spec.message?.text(lang),
+                actions: [CheinPopupAction(spec.confirm.text(lang), role: spec.danger ? .destructive : .standard) {
                     if spec.danger { session.bump(.warning) }
-                    let run = spec.run
-                    withAnimation(CheinMotion.pop) { alert = nil }
-                    run()
-                }
-                L06PeoplePill(title: CheinCopy(zh: "取消", en: "Cancel"), primary: false) {
-                    session.bump(.selection)
-                    withAnimation(CheinMotion.pop) { alert = nil }
-                }
-            }
-            .padding(.top, CheinRadius.xs)
+                    alert = nil
+                    spec.run()
+                }],
+                cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                onClose: { if alert?.id == spec.id { alert = nil } }
+            )
         }
-        .padding(CheinSpace.side + CheinRadius.xs / 2)
-        .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
-        .background(CheinColor.surface.opacity(0.85), in: CheinRadius.continuous(CheinRadius.l))
-        .accessibilityAddTraits(.isModal)
     }
 }
 
