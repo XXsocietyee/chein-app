@@ -95,6 +95,9 @@ public struct L21CollectScreen: View {
             }
         } destination: { route in
             L21Page(route: route)
+        } chrome: { content in
+            // Inside another lane's stack each pushed page is built by that stack: hand it the lane's navigation.
+            content.environmentObject(nav)
         }
         .environmentObject(nav)
         .l21Cover(item: $nav.cover) { route in
