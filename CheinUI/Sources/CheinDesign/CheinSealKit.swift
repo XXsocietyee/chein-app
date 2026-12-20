@@ -47,9 +47,10 @@ public enum CheinSealMetric {
 }
 
 extension Font {
-    /// The seal glyph face (`--a1-serif`: Noto Serif SC / Songti SC, 900), scaled with Dynamic Type.
+    /// The seal glyph face (`.a1-seal i{font:900 … var(--a1-serif)}`): the bundled Noto Serif SC Black, scaled with
+    /// Dynamic Type. (Was Songti SC, which iOS does not ship by default, so the glyph fell back to the sans face.)
     public static func cheinSeal(size: CGFloat) -> Font {
-        .custom("Songti SC", size: size, relativeTo: .body).weight(.black)
+        .custom(CheinSerifFace.display, size: size, relativeTo: .body)
     }
 
     /// The big progress number (`.a1-pass-n b`, 800 64 pt display, tabular), scaled with Dynamic Type.

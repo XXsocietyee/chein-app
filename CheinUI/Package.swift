@@ -35,7 +35,7 @@ let package = Package(
         .target(name: "CheinRoute", dependencies: ["CheinDesign"], path: "Sources/CheinRoute", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "CheinApp", dependencies: ["CheinDesign", "CheinRoute", "L01Frame", "L02Discover", "L03RoamLive", "L04Passport", "L05Journey", "L06Messages", "L07Discord", "L08Clubs", "L09ClubOffice", "L10Teams", "L11Checkout", "L12Passes", "L13Orders", "L14Wallet", "L15Account", "L16Growth", "L17Topics", "L18Publish", "L19Games", "L20Play"], path: "Sources/CheinApp", swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CheinAppTests", dependencies: ["CheinApp"], path: "Tests/CheinAppTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "CheinDesign", path: "Sources/CheinDesign", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "CheinDesign", path: "Sources/CheinDesign", resources: [.copy("Fonts")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CheinRouteTests", dependencies: ["CheinRoute"], path: "Tests/CheinRouteTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L01Frame", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L01Frame", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L01FrameTests", dependencies: ["L01Frame"], path: "Tests/L01FrameTests", swiftSettings: [.swiftLanguageMode(.v5)]),
