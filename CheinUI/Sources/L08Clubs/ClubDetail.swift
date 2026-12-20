@@ -312,22 +312,23 @@ struct ClubDetailPage: View {
             case "loading":
                 loading
             case "error":
-                L08StateBox(
-                    symbol: "exclamationmark.triangle",
+                L08DtStateBox(
+                    symbol: "exclamationmark.triangle.fill",
                     title: CheinCopy(zh: "俱乐部没能打开", en: "Couldn't open the club"),
                     detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
                     primary: L08Strings.back,
-                    primaryBack: true
+                    onPrimary: { session.back() }
                 )
             case "signed-out":
                 signInCard
             case "gone":
-                L08StateBox(
-                    symbol: "exclamationmark.triangle",
+                // detail.js `gone`: 看看其他俱乐部 (data-tab="clubs"), not back.
+                L08DtStateBox(
+                    symbol: "exclamationmark.triangle.fill",
                     title: CheinCopy(zh: "分享链接已失效", en: "Share link has expired"),
                     detail: CheinCopy(zh: "俱乐部已解散或分享已过期", en: "Club disbanded or share link expired"),
-                    primary: L08Strings.back,
-                    primaryBack: true
+                    primary: CheinCopy(zh: "看看其他俱乐部", en: "See other clubs"),
+                    onPrimary: { go("clubs") }
                 )
             case "dissolved":
                 dissolved
@@ -510,13 +511,13 @@ struct ClubDetailPage: View {
     private var contentList: some View {
         ScrollViewReader { proxy in
         List {
-            Section { hero }
-            Section { hub }
-            Section { tabs }
+            Section { hero.listRowSeparator(.hidden) }
+            Section { hub.listRowSeparator(.hidden) }
+            Section { tabs.listRowSeparator(.hidden) }
             if role.manage {
-                Section { managerBar }
+                Section { managerBar.listRowSeparator(.hidden) }
             }
-            Section { pane }
+            Section { pane.listRowSeparator(.hidden) }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -898,8 +899,8 @@ struct ClubDetailPage: View {
             postSkeleton
         } else if postsFailed {
             if role.canPost { composerRow }
-            L08StateBox(
-                symbol: "exclamationmark.triangle",
+            L08DtStateBox(
+                symbol: "exclamationmark.triangle.fill",
                 title: CheinCopy(zh: "帖文加载失败", en: "Couldn't load post"),
                 detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
                 primary: L08Strings.retry,
@@ -909,8 +910,8 @@ struct ClubDetailPage: View {
             .listRowBackground(CheinPaper.ground)
         } else if state == "posts-empty" || state == "manage-empty" || club.id == L08Data.taste.id || (live != nil && posts.isEmpty) {
             if role.canPost { composerRow }
-            L08StateBox(
-                symbol: "bubble.left",
+            L08DtStateBox(
+                symbol: "bubble.left.fill",
                 title: CheinCopy(zh: "暂无帖文", en: "No posts yet"),
                 detail: role.joined ? nil : CheinCopy(zh: "入会后可发布", en: "Can publish after joining")
             )
@@ -1117,7 +1118,7 @@ struct ClubDetailPage: View {
                             color: CheinPaper.ink2
                         )
                         Spacer(minLength: CheinRadius.xs)
-                        L08IconButton(symbol: "ellipsis.circle", label: CheinCopy(zh: "更多", en: "More")) {
+                        L08IconButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
                             guard !holdLock else { return }
                             sheet = .postMenu(post.id)
                         }
@@ -1342,7 +1343,7 @@ struct ClubDetailPage: View {
             .listRowSeparator(.hidden)
         }
         if eventsHidden || club.topics == 0 {
-            L08StateBox(
+            L08DtStateBox(
                 symbol: "calendar",
                 title: CheinCopy(zh: "暂时俱乐部还没有活动", en: "This club has no events yet"),
                 primary: role.perms.publish ? CheinCopy(zh: "发布主题", en: "Publish theme") : nil,
@@ -1884,8 +1885,8 @@ struct ClubDetailPage: View {
         if state == "manage-loading" || manageRetrying {
             manageSkeleton
         } else if state == "manage-error" && !manageRecovered {
-            L08StateBox(
-                symbol: "exclamationmark.triangle",
+            L08DtStateBox(
+                symbol: "exclamationmark.triangle.fill",
                 title: CheinCopy(zh: "管理数据没能加载", en: "Couldn't load club management"),
                 detail: CheinCopy(zh: "项目、成员和活动数据暂时取不到，请重试", en: "Projects, members and events can't be loaded right now. Try again."),
                 primary: CheinCopy(zh: "重新加载", en: "Reload"),
@@ -2619,12 +2620,15 @@ struct ClubDetailPage: View {
                 L08SectionTitle(copy: CheinCopy(zh: "开放设置", en: "Open settings"))
                 L08Group {
                     Toggle(isOn: $publicClub) { L08Text(copy: CheinCopy(zh: "俱乐部公开可见", en: "Club is publicly visible")) }
+                        .toggleStyle(.chein)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
                     Toggle(isOn: $merchantOpen) { L08Text(copy: CheinCopy(zh: "开放商家承接", en: "Open to merchants")) }
+                        .toggleStyle(.chein)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
                     Toggle(isOn: $membersPost) { L08Text(copy: CheinCopy(zh: "允许成员发帖", en: "Allow members to post")) }
+                        .toggleStyle(.chein)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
                     CheinRow(CheinCopy(zh: "入会欢迎语", en: "Welcome message for new members").text(lang), subtitle: welcomeText.isEmpty ? CheinCopy(zh: "未设置", en: "Not set").text(lang) : welcomeText) {
@@ -4031,7 +4035,10 @@ struct L08ChannelAdminSheet: View {
                     }
                 }
                 .accessibilityIdentifier("club.channelAdmin.\(row.id)")
+                .foregroundStyle(row.destructive ? CheinColor.destructive : CheinPaper.ink)
+                .listRowBackground(CheinPaper.card)
             }
+            .cheinListSkin()
             .navigationTitle(CheinCopy(zh: "频道管理", en: "Channel management").text(lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

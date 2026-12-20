@@ -234,6 +234,8 @@ struct L09SettlementRow: View {
     var value: CheinCopy?
     var valueColor: Color = CheinColor.textTertiary
     var divided: Bool = false
+    /// `B.row({ lead: B.mark(...) })`: an avatar mark before the text (the hairline then starts after it).
+    var lead: OfficeMark? = nil
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -244,6 +246,9 @@ struct L09SettlementRow: View {
             action()
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
+                if let lead {
+                    lead
+                }
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(title.text(lang))
                         .font(.chein(.subhead, weight: .medium))
@@ -278,7 +283,7 @@ struct L09SettlementRow: View {
                     VStack(spacing: 0) {
                         Divider()
                     }
-                    .padding(.leading, CheinSpace.side)
+                    .padding(.leading, CheinSpace.side + (lead.map { $0.diameter + CheinRadius.s } ?? 0))
                 }
             }
         }

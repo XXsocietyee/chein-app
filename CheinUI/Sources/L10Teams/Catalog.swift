@@ -22,7 +22,7 @@ public enum L10Teams {
         CheinPageSpec(
             id: "my-teams",
             title: "我的队伍",
-            states: ["normal", "teams", "invite-open", "nearby", "empty", "loading", "error", "signed-out", "nearby-loading", "nearby-error", "nearby-empty"]
+            states: ["normal", "teams", "rows", "open", "nearby-rows", "invites", "invite-open", "invite-joined", "invite-expired", "invite-full", "invite-ticket", "join-code", "join-code-error", "nearby", "empty", "loading", "error", "signed-out", "nearby-loading", "nearby-error", "nearby-empty"]
         ),
         CheinPageSpec(
             id: "club-topic-detail",
@@ -35,6 +35,21 @@ public enum L10Teams {
             states: ["normal", "play", "empty", "loading", "error", "missing-param"]
         )
     ]
+}
+
+extension L10Teams {
+    /// zz-invite-1219d.js REDIRECT['team-join']: the old page's states on 我的队伍 (unknown states → the open invite).
+    static func joinRedirect(_ state: String) -> String {
+        switch state {
+        case "joined": "invite-joined"
+        case "expired", "invite-expired": "invite-expired"
+        case "full": "invite-full"
+        case "ticket-required": "invite-ticket"
+        case "code-entry": "join-code"
+        case "code-error": "join-code-error"
+        default: "invite-open"
+        }
+    }
 }
 
 /// The lane receives prototype parameters, never verified team or registration IDs.
@@ -82,15 +97,9 @@ public struct L10TeamsRoot: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
+    /// Pages pushed above the root. Each is a real `NavigationStack` page (`CheinLaneStack`): system push, system
+    /// back and the interactive edge swipe, never a hand-driven offset.
     @State private var path: [L10StackEntry] = []
-    @State private var rootID = UUID()
-    @State private var drag: CGFloat = 0
-    @State private var pageWidth: CGFloat = 1
-    @State private var edgeArmed = false
-    @State private var popping = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var popTask: Task<Void, Never>?
     @StateObject private var session = L10Session()
 
     public init(pageID: String, state: String = "normal") {
@@ -99,126 +108,25 @@ public struct L10TeamsRoot: View {
     }
 
     public var body: some View {
-        GeometryReader { geo in
-            let width = max(geo.size.width, 1)
-            ZStack {
-                // Keep each stack item's SwiftUI identity and local state until it is popped.
-                ForEach(entries) { entry in
-                    let isTop = entry.id == entries.last?.id
-                    let isUnder = entry.id == entries.dropLast().last?.id
-                    page(entry.pageID, state: entry.state, params: entry.params)
-                        .offset(x: isTop ? drag : -width * 0.3 * (1 - min(max(drag, 0), width) / width))
-                        .opacity(isTop || isUnder ? 1 : 0)
-                        .allowsHitTesting(isTop)
-                        .accessibilityHidden(!isTop)
-                        .simultaneousGesture(edgeSwipe(width: width))
-                }
-            }
-            .onAppear { pageWidth = width }
-            .onChange(of: width) { _, next in pageWidth = next }
-        }
-        .environment(\.l10Router, L10Router(
-            openPage: { id, next in
-                push(id, state: next, params: [:])
-            },
-            back: { pop() },
-            openWithParams: { id, next, params in
-                push(id, state: next, params: params)
-            }
-        ))
-        .environmentObject(session)
-        .preference(key: CheinInnerNavigation.self, value: !path.isEmpty || pageID == "club-topic-detail" || pageID == "club-topic-story")
-        .cheinHaptic(session.haptic, trigger: session.hapticTick)
-        .cheinHaptic(.selection, trigger: snapTick)
-        .overlay(alignment: .bottom) {
-            if let toast = session.toast {
-                L10ToastBar(text: toast, undo: session.undoLabel) {
-                    session.performUndo()
-                }
-                .padding(CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-            }
-        }
-    }
-
-    private var entries: [L10StackEntry] {
-        [L10StackEntry(id: rootID, pageID: pageID, state: state, params: [:])] + path
-    }
-
-    private func push(_ id: String, state next: String, params: [String: String]) {
-        let entry = L10StackEntry(id: UUID(), pageID: id, state: next, params: params)
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            path.append(entry)
-            drag = pageWidth
-        }
-        Task { @MainActor in
-            withAnimation(CheinMotion.push) { drag = 0 }
-        }
-    }
-
-    private func pop(velocity: CGFloat = 0) {
-        if path.isEmpty { CheinRoute.exitRoute(); return }
-        popTask?.cancel()
-        popping = true
-        withAnimation(L10Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: velocity)) {
-            drag = pageWidth
-        }
-        popTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 360_000_000)
-            guard Task.isCancelled == false else { return }
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                if path.isEmpty == false { path.removeLast() }
-                drag = 0
-                popping = false
-            }
-        }
-    }
-
-    private func edgeSwipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                guard path.isEmpty == false else { return }
-                let edge = CheinSpace.side + CheinRadius.xs
-                if edgeArmed == false {
-                    guard value.startLocation.x < edge else { return }
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    edgeArmed = true
-                    popTask?.cancel()
-                    popping = false
-                }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L10Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = value.translation.width > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    snapTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                let wasArmed = edgeArmed
-                edgeArmed = false
-                guard wasArmed else { return }
-                let projected = value.predictedEndTranslation.width
-                if projected > width * 0.5 {
-                    if snapArmed == false { snapTick += 1 }
-                    snapArmed = false
-                    pop(velocity: value.velocity.width)
-                } else {
-                    snapArmed = false
-                    withAnimation(L10Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
-                        drag = 0
+        CheinLaneStack(path: $path) {
+            L10PageHost(path: $path) { page(pageID, state: state, params: [:]) }
+        } destination: { entry in
+            L10PageHost(path: $path) { page(entry.pageID, state: entry.state, params: entry.params) }
+        } chrome: { content in
+            content
+                .environmentObject(session)
+                .cheinHaptic(session.haptic, trigger: session.hapticTick)
+                .overlay(alignment: .bottom) {
+                    if let toast = session.toast {
+                        L10ToastBar(text: toast, undo: session.undoLabel) {
+                            session.performUndo()
+                        }
+                        .padding(CheinSpace.side)
+                        .padding(.bottom, CheinSpace.side)
                     }
                 }
-            }
+        }
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !path.isEmpty) }
     }
 
     @ViewBuilder
@@ -232,7 +140,8 @@ public struct L10TeamsRoot: View {
                 // Owner 12-19: a received invitation is a sheet over 我的队伍, never the old join page.
                 MyTeamsView(state: "loading", live: liveData, inviteCode: code)
             } else if destination == "team-join" {
-                TeamJoinView(state: "code-entry", live: liveData)
+                // 加入码 is a sheet over 我的队伍 too (zz-invite-1219d.js), not a page of its own.
+                MyTeamsView(state: "loading", live: liveData, joinCode: true)
             } else if destination == "team-create", let liveData {
                 TeamCreateLiveView(live: liveData)
             } else {
@@ -253,27 +162,7 @@ public struct L10TeamsRoot: View {
             TeamDetailView(state: "missing-param")
         case .missingTopic, .missingStory:
             // Preserve the missing-link state without offering to share a sample event.
-            let story = id == "club-topic-story"
-            let title = CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")
-            L10Scaffold(title: story ? title : nil, collapsesTitle: story) {
-                if story {
-                    L10Text(copy: title, style: .largeTitle, weight: .bold)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CheinSpace.side)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                L10Status(
-                    title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
-                    detail: story
-                        ? CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "Theme info is missing. Re-enter from the club page")
-                        : CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
-                    systemImage: "exclamationmark.triangle",
-                    primary: CheinCopy(zh: "返回", en: "Back"),
-                    primaryKind: .secondary,
-                    onPrimary: { pop() }
-                )
-            }
-            .topicSwipeBack(enabled: true) { pop() }
+            L10MissingLink(story: id == "club-topic-story")
         case .preview:
             previewPage(id, state: state, params: params)
         }
@@ -287,7 +176,8 @@ public struct L10TeamsRoot: View {
         case "team-detail":
             TeamDetailView(state: state)
         case "team-join":
-            TeamJoinView(state: state)
+            // The prototype retired team-join as a destination: its states land on 我的队伍 with the sheet up.
+            MyTeamsView(state: L10Teams.joinRedirect(state))
         case "my-teams":
             MyTeamsView(state: state)
         case "club-topic-detail":
@@ -300,7 +190,66 @@ public struct L10TeamsRoot: View {
     }
 }
 
-private struct L10StackEntry: Identifiable {
+/// 链接已失效 for a topic console / story opened without its topic; 返回 is the page's own back.
+private struct L10MissingLink: View {
+    let story: Bool
+    @Environment(\.l10Router) private var router
+
+    var body: some View {
+        let title = CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")
+        L10Scaffold(title: story ? title : nil, collapsesTitle: story) {
+            if story {
+                L10Text(copy: title, style: .largeTitle, weight: .bold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            L10Status(
+                title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
+                detail: story
+                    ? CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "Theme info is missing. Re-enter from the club page")
+                    : CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
+                systemImage: "exclamationmark.triangle",
+                primary: CheinCopy(zh: "返回", en: "Back"),
+                primaryKind: .secondary,
+                onPrimary: { router.back() }
+            )
+        }
+    }
+}
+
+/// One page of the lane's stack: hands the page its `l10Router` (push = append to the system path; back = pop the
+/// top page, or at the root leave through whatever presented the lane).
+private struct L10PageHost<Content: View>: View {
+    @Binding var path: [L10StackEntry]
+    @ViewBuilder var content: () -> Content
+    @Environment(\.cheinLocalBack) private var localBack
+
+    var body: some View {
+        content()
+            .environment(\.l10Router, L10Router(
+                openPage: { id, next in
+                    path.append(L10StackEntry(id: UUID(), pageID: id, state: next, params: [:]))
+                },
+                back: { back() },
+                openWithParams: { id, next, params in
+                    path.append(L10StackEntry(id: UUID(), pageID: id, state: next, params: params))
+                }
+            ))
+    }
+
+    private func back() {
+        if !path.isEmpty {
+            path.removeLast()
+        } else if let localBack {
+            localBack()
+        } else {
+            CheinRoute.exitRoute()
+        }
+    }
+}
+
+private struct L10StackEntry: Identifiable, Hashable {
     let id: UUID
     let pageID: String
     let state: String

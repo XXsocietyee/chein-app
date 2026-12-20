@@ -19,7 +19,6 @@ struct TopicStoryView: View {
     @State private var place: PlaceSheet?
     @State private var reloading = false
     @State private var pressedID: String?
-    @Namespace private var tabThumb
 
     init(state: String) {
         _phase = State(initialValue: state)
@@ -223,7 +222,7 @@ struct TopicStoryView: View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
             ZStack {
                 CheinColor.secondaryFill
-                Image(systemName: "camera")
+                Image(systemName: "camera.fill")
                     .font(.chein(.title3))
                     .foregroundStyle(CheinPaper.ink3)
             }
@@ -694,50 +693,18 @@ struct TopicStoryView: View {
         }
     }
 
-    /// `ui.seg(…, 'story')` → `.cyt-fill`: equal-width tabs, a 36 × 3 pt bar that springs between them, a hairline under.
+    /// 路线 / 玩法: the prototype's segmented track (same as 我的队伍), not an underline strip that switches content.
     private var storyTabs: some View {
-        let titles = [
-            CheinCopy(zh: "路线", en: "Route"),
-            CheinCopy(zh: "玩法", en: "Games")
-        ]
-        return HStack(alignment: .bottom, spacing: 0) {
-            ForEach(titles.indices, id: \.self) { index in
-                Button {
-                    guard tab != index else { return }
-                    withAnimation(CheinMotion.pop) { tab = index }
-                } label: {
-                    L10Text(
-                        copy: titles[index],
-                        style: .subhead,
-                        weight: tab == index ? .bold : .semibold,
-                        color: tab == index ? CheinPaper.ink : CheinPaper.ink3,
-                        alignment: .center
-                    )
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                    .overlay(alignment: .bottom) {
-                        if tab == index {
-                            Capsule()
-                                .fill(CheinPaper.ink)
-                                .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs * 3 / 8)
-                                .matchedGeometryEffect(id: "story-thumb", in: tabThumb)
-                                .offset(y: CheinRadius.xs / 8)
-                        }
-                    }
-                }
-                .buttonStyle(L10Press())
-                .accessibilityAddTraits(tab == index ? [.isSelected, .isButton] : .isButton)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinPaper.ink.opacity(0.08))
-                .frame(height: CheinRadius.xs / 8)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .cheinHaptic(.selection, trigger: tab)
-        .accessibilityElement(children: .contain)
+        L10Segment(
+            titles: [
+                CheinCopy(zh: "路线", en: "Route"),
+                CheinCopy(zh: "玩法", en: "Games")
+            ],
+            index: $tab,
+            teamStyle: true
+        )
+        .padding(.horizontal, CheinSpace.side - 20)
+        .padding(.bottom, CheinRadius.xs)
     }
 
     private func placeTitle(_ item: PlaceSheet) -> CheinCopy {

@@ -277,10 +277,18 @@ struct PayoutScreen: View {
                 )
                 }
             }
+            // `.clubs-b-note`: 8 pt under the card, 13 pt faint ink, inset to the row text.
+            OfficeText(
+                copy: CheinCopy(zh: "收入分账到你本人的微信", en: "Income goes to your own WeChat"),
+                style: .footnote,
+                color: CheinColor.textTertiary
+            )
+            .padding(.horizontal, CheinSpace.side + CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
             if liveStatus == nil || live?.l09PayoutWritesOpen == true {
                 actions
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.titleToContent)
+                    .padding(.top, CheinSpace.sectionTop)
             }
             if let liveNotice {
                 Text(liveNotice)
@@ -290,20 +298,13 @@ struct PayoutScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.xsSpace)
             }
-            OfficeText(
-                copy: CheinCopy(zh: "只认服务端给的绑定状态，不在端上推断资金结果。", en: "Uses only the binding status from the server. Fund results aren't inferred on the device."),
-                style: .caption,
-                color: CheinColor.textTertiary
-            )
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
         }
     }
 
-    /// The prototype's `.clubs-b-cta` is a flex row: 重新绑定 and 解除绑定 sit side by side when paused.
+    /// The prototype's `.clubs-b-cta` is a column (`flex-direction:column`): 重新绑定 above 解除绑定 when paused.
     @ViewBuilder
     private var actions: some View {
-        HStack(alignment: .top, spacing: CheinSpace.xsSpace) {
+        VStack(spacing: CheinRadius.s) {
             if mode == "binding" {
                 ProgressView()
                     .tint(CheinColor.primaryText)

@@ -150,7 +150,7 @@ enum L09GovernanceLiveMap {
 
     static func expiry(until: String?, platformPermanent: Bool) -> CheinCopy {
         if platformPermanent { return CheinCopy(zh: "平台永久封禁", en: "Permanently banned by the platform") }
-        guard let until else { return CheinCopy(zh: "—", en: "—") }
+        guard let until else { return CheinCopy(zh: "未设期限", en: "No end date") }
         return CheinCopy(zh: "至 \(until)", en: "until \(until)")
     }
 

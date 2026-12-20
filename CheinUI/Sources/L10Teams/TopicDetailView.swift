@@ -9,7 +9,6 @@ struct TopicDetailView: View {
     /// QA-135: merchants and participants have no read on this page; the live app gets the empty model.
     @Environment(\.l10TopicConsole) private var console
 
-    @ScaledMetric(relativeTo: .title2) private var headingSize: CGFloat = 24
     @State private var phase: String
     @State private var coopOpen = true
     @State private var pinned = false
@@ -226,7 +225,7 @@ struct TopicDetailView: View {
                 }
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10Word.topicName.text(lang))
-                    .font(.system(size: headingSize, weight: .bold))
+                    .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 FlowRow(spacing: CheinRadius.s) {
@@ -252,8 +251,8 @@ struct TopicDetailView: View {
 
     private var quickActions: some View {
         HStack(alignment: .top, spacing: 0) {
-            round("bag", CheinCopy(zh: "商家", en: "Merchant")) { present(.merchants) }
-            round("person.2", CheinCopy(zh: "报名参与者", en: "Participants")) { present(.customers) }
+            round("bag.fill", CheinCopy(zh: "商家", en: "Merchant")) { present(.merchants) }
+            round("person.2.fill", CheinCopy(zh: "报名参与者", en: "Participants")) { present(.customers) }
             round("qrcode", CheinCopy(zh: "团码", en: "Group code")) { router.to(CheinLink.to("club-group-code")) }
             round("ellipsis", CheinCopy(zh: "更多", en: "More")) { present(.more) }
         }
@@ -1404,15 +1403,22 @@ struct TopicDetailView: View {
                 present(.customers)
             }
         } label: {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            // `.clubs-b-stat3`: a hairline on top, 30 pt heavy figure, 13 pt ink3 label — no tile.
+            VStack(alignment: .leading, spacing: 2) {
                 Text(value)
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.chein(.title1, weight: .heavy))
+                    .monospacedDigit()
                     .foregroundStyle(CheinPaper.ink)
-                L10Text(copy: label, style: .caption, color: CheinPaper.ink3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                L10Text(copy: label, style: .footnote, color: CheinPaper.ink3)
             }
+            .padding(.top, 14)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-            .padding(CheinRadius.s)
-            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
+            .overlay(alignment: .top) {
+                Rectangle().fill(CheinPaper.line).frame(height: 0.5)
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(L10Press())
     }
@@ -1846,14 +1852,18 @@ struct TopicSheetTitle: View {
     @Environment(\.topicClose) private var topicClose
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            L10Text(copy: title, style: .title3, weight: .bold)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+        // Sheet header (kit D): Close in the leading (cancellation) position, the title centred between equal sides.
+        HStack(alignment: .center, spacing: CheinRadius.xs) {
             CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: topicClose)
+            L10Text(copy: title, style: .body, weight: .semibold, alignment: .center)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+            Color.clear
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.xs)
+        .padding(.top, CheinRadius.s)
         .animation(CheinMotion.glass, value: title.zh)
     }
 }
@@ -1959,75 +1969,19 @@ private struct TopicDeckCloser<Content: View>: View {
     }
 }
 
+/// Edge swipe-back for the topic pages: the system interactive pop (the lane is a `NavigationStack`), turned off while
+/// this page's own sheets or dialog are up so the swipe never pops the page from under them.
 struct TopicSwipeBack: ViewModifier {
     var enabled: Bool
-    var back: () -> Void
-
-    @State private var offset: CGFloat = 0
-    @State private var dragging = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var popTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
-        GeometryReader { geo in
-            content
-                .offset(x: offset)
-                .gesture(
-                    DragGesture(minimumDistance: 8).onChanged { value in
-                        guard enabled, value.startLocation.x < 24 else { return }
-                        if dragging == false, abs(value.translation.width) < 12 || abs(value.translation.width) < abs(value.translation.height) * 1.4 {
-                            return
-                        }
-                        if dragging == false {
-                            popTask?.cancel()
-                        }
-                        dragging = true
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            offset = L10Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
-                        }
-                        let inZone = value.translation.width > geo.size.width * 0.5
-                        if inZone, snapArmed == false {
-                            snapArmed = true
-                            snapTick += 1
-                        } else if inZone == false {
-                            snapArmed = false
-                        }
-                    }.onEnded { value in
-                        let was = dragging
-                        dragging = false
-                        guard enabled, was else { return }
-                        let projected = value.predictedEndTranslation.width
-                        let go = projected > geo.size.width * 0.5
-                        if go, snapArmed == false { snapTick += 1 }
-                        snapArmed = false
-                        let fallback = go ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel
-                        let response = go ? 0.32 : 0.36
-                        let damping = go ? 1.0 : 0.84
-                        withAnimation(L10Feel.release(fallback, response: response, dampingFraction: damping, velocity: value.velocity.width)) {
-                            offset = go ? geo.size.width : 0
-                        }
-                        if go {
-                            popTask?.cancel()
-                            popTask = Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 280_000_000)
-                                guard Task.isCancelled == false else { return }
-                                back()
-                                offset = 0
-                            }
-                        }
-                    }
-                )
-                .cheinHaptic(.selection, trigger: snapTick)
-        }
+        content.cheinSystemSwipeBack(enabled ? true : false)
     }
 }
 
 extension View {
-    func topicSwipeBack(enabled: Bool, back: @escaping () -> Void) -> some View {
-        modifier(TopicSwipeBack(enabled: enabled, back: back))
+    func topicSwipeBack(enabled: Bool, back _: @escaping () -> Void) -> some View {
+        modifier(TopicSwipeBack(enabled: enabled))
     }
 }
 

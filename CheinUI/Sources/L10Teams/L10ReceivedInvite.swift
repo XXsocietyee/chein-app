@@ -466,6 +466,73 @@ struct L10ReceivedInviteSheet: View {
     }
 }
 
+/// 输入加入码 (zz-invite-1219d.js `teamJoinCode`, was the team-join page): a C sheet with one capsule field, the hint or
+/// the error under it, then 粘贴 / 查找队伍. Close sits in the cancellation position; a found team opens the RECEIVED sheet.
+struct L10JoinCodeSheet: View {
+    @Binding var code: String
+    /// The refusal under the field (wrong code, network); nil shows the hint.
+    var error: String?
+    var busy: Bool = false
+    let onPaste: () -> Void
+    let onFind: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+
+    private var hasCode: Bool { !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 0) {
+                CheinTextField(
+                    CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the leader’s code").text(lang),
+                    text: $code,
+                    helper: error == nil ? CheinCopy(zh: "也可以直接打开队长分享的链接", en: "Or open the link the leader shared").text(lang) : nil,
+                    error: error,
+                    keyboard: .capitals,
+                    submitLabel: .search,
+                    focus: $focused,
+                    onSubmit: { if hasCode && !busy { onFind() } }
+                )
+                .onChange(of: code) { _, next in
+                    if next.count > 40 { code = String(next.prefix(40)) }
+                }
+                HStack(spacing: 10) {
+                    CheinCapsuleButton(CheinCopy(zh: "粘贴", en: "Paste").text(lang), kind: .secondary, haptic: .selection) {
+                        onPaste()
+                    }
+                    CheinCapsuleButton(CheinCopy(zh: "查找队伍", en: "Find team").text(lang), isLoading: busy) {
+                        onFind()
+                    }
+                    .disabled(!hasCode)
+                }
+                .padding(.top, 20)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(CheinPaper.ground)
+            .navigationTitle(CheinCopy(zh: "输入加入码", en: "Enter join code").text(lang))
+            .l10InlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if #available(iOS 26.0, macOS 26.0, *) {
+                        Button(role: .close) { dismiss() }
+                    } else {
+                        Button(CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
+                    }
+                }
+            }
+        }
+        .cheinOwnsNavigation()
+        .presentationDetents([.height(300), .medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CheinPaper.ground)
+    }
+}
+
 extension View {
     @ViewBuilder
     fileprivate func l10InlineTitle() -> some View {

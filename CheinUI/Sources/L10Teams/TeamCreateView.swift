@@ -108,14 +108,11 @@ struct TeamCreateView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L10Text(copy: CheinCopy(zh: "和队友一起出发", en: "Set out with your teammates"), style: .title1, weight: .bold)
+            L10Text(copy: CheinCopy(zh: "和队友一起出发", en: "Set out with your teammates"), style: .largeTitle, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
             L10Text(
-                copy: CheinCopy(
-                    zh: "组队与否不影响活动举行，也不改变订单与退款规则。",
-                    en: "Teaming up or not doesn’t affect whether the event goes ahead, or order and refund rules."
-                ),
-                style: .subhead,
+                copy: CheinCopy(zh: "不影响订单与退款", en: "Doesn't change orders or refunds"),
+                style: .footnote,
                 color: CheinPaper.ink2
             )
             .padding(.horizontal, CheinSpace.side)
@@ -141,7 +138,7 @@ struct TeamCreateView: View {
                             VStack(alignment: .leading, spacing: L10TeamRow.labelSpacing) {
                                 L10Text(copy: CheinCopy(zh: "仅邀请可加入", en: "Join by invite only"), style: .subhead, weight: .medium)
                                 L10Text(
-                                    copy: CheinCopy(zh: "场次已开始，只能建仅邀请队伍。", en: "The session has started, so you can only create invite-only teams."),
+                                    copy: CheinCopy(zh: "场次已开始", en: "Session has started"),
                                     style: .footnote,
                                     color: CheinPaper.ink2
                                 )
@@ -156,8 +153,8 @@ struct TeamCreateView: View {
                         L10ToggleRow(
                             title: CheinCopy(zh: "仅邀请可加入", en: "Join by invite only"),
                             subtitle: inviteOnly
-                                ? CheinCopy(zh: "只有拿到邀请码的人能加入", en: "Only people with the invite code can join")
-                                : CheinCopy(zh: "默认公开：附近持本场票的玩家可以申请", en: "Public by default: nearby players with a ticket for this session can apply"),
+                                ? CheinCopy(zh: "只能用邀请码加入", en: "Join with an invite code only")
+                                : CheinCopy(zh: "附近持票玩家可申请", en: "Nearby ticket holders can apply"),
                             isOn: $inviteOnly,
                             teamStyle: true
                         )
@@ -181,14 +178,6 @@ struct TeamCreateView: View {
                     .buttonStyle(L10Press())
                 }
             }
-            L10Foot(
-                copy: CheinCopy(
-                    zh: "建队这一刻选的公开 / 仅邀请，之后队长可以在队伍详情里随时切换。",
-                    en: "The public/invite-only choice you make when creating the team can be changed anytime by the captain in team details."
-                ),
-                wide: true
-            )
-            .lineSpacing(2)
 
             if phase == "error" {
                 L10InlineError(
@@ -216,15 +205,9 @@ struct TeamCreateView: View {
     }
 
     private var successActions: some View {
-        HStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
-            L10IconPrimaryButton(title: L10Word.invite.text(lang), systemImage: "square.and.arrow.up") {
-                sheet = .invite
-            }
-            .frame(maxWidth: .infinity)
-            CheinButton(CheinCopy(zh: "进入队伍", en: "Join team").text(lang), kind: .secondary) {
-                router.to(CheinLink.to("team-detail"), state: "normal")
-            }
-            .frame(maxWidth: .infinity)
+        // Prototype success: one primary 进入队伍 (inviting lives on the team's own toolbar).
+        CheinButton(CheinCopy(zh: "进入队伍", en: "Open team").text(lang)) {
+            router.to(CheinLink.to("team-detail"), state: "normal")
         }
     }
 
@@ -242,10 +225,6 @@ struct TeamCreateView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(CheinSpace.sectionTop)
-            .background {
-                CheinRadius.continuous(CheinRadius.card)
-                    .strokeBorder(CheinPaper.ink3)
-            }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
             .padding(.top, CheinSpace.side)
             .l10Settle()
@@ -303,8 +282,8 @@ struct TeamCreateView: View {
         let modeZH: String = inviteOnly ? "仅邀请" : "公开招募"
         let modeEN: String = inviteOnly ? "Invite only" : "Open recruitment"
         return CheinCopy(
-            zh: "\(size) 人队伍 · \(modeZH)。把邀请码发给队友，他们就能加入。",
-            en: "\(size)-person team · \(modeEN). Send the invite code to teammates so they can join."
+            zh: "\(size) 人队伍 · \(modeZH)",
+            en: "\(size)-person team · \(modeEN)"
         )
     }
 

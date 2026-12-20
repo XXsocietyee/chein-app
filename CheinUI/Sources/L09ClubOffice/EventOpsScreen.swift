@@ -116,7 +116,8 @@ struct EventOpsScreen: View {
     @State private var liveRun = 0
     @State private var liveLoaded = false
     @State private var liveCancelReason: String?
-    @State private var liveCorrection: CheinCopy?
+    @State private var liveCorrection: L09EventOpsCorrection?
+    @State private var correctionInfo = false
     @State private var signingIn = false
     @Namespace private var recurThumb
     @Environment(\.office) private var office
@@ -665,42 +666,19 @@ struct EventOpsScreen: View {
                 .buttonStyle(ClubPressStyle())
                 .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -10)
             }
-            if let correction = correctionCaption {
-                OfficeText(
-                    copy: correction,
-                    style: .caption,
-                    color: CheinColor.warning
-                )
-                .lineSpacing(3)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(rosterTabs, id: \.0) { key, label in
-                        let n = roster[key]?.count ?? 0
-                        let active = tab == key
-                        Button {
-                            guard tab != key else { return }
-                            withAnimation(CheinMotion.push) { tab = key }
-                        } label: {
-                            Text(n > 0 ? "\(label.text(lang)) \(n)" : label.text(lang))
-                                .font(.chein(.subhead, weight: active ? .semibold : .medium))
-                                .foregroundStyle(active ? CheinColor.primaryText : CheinColor.textPrimary)
-                                .padding(.horizontal, CheinSpace.side)
-                                .frame(minHeight: 36)
-                                .background(active ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-                                .overlay { Capsule().strokeBorder(CheinColor.textPrimary.opacity(active ? 0 : 0.14), lineWidth: 1) }
-                                .frame(minHeight: CheinHit.minimum)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(ClubPressStyle())
-                        .accessibilityAddTraits(tab == key ? .isSelected : [])
-                    }
+            // `.seg.cyt-segmented`: the four roster buckets as one equal-width segmented track (not a chip row).
+            CheinPaperSegmented(
+                rosterTabs.map { (item: (String, CheinCopy)) -> String in
+                    let n: Int = roster[item.0]?.count ?? 0
+                    return n > 0 ? "\(item.1.text(lang)) \(n)" : item.1.text(lang)
+                },
+                selected: rosterTabs.firstIndex(where: { $0.0 == tab }) ?? 0,
+                select: { index in
+                    guard rosterTabs.indices.contains(index) else { return }
+                    withAnimation(CheinMotion.push) { tab = rosterTabs[index].0 }
                 }
-                .padding(.horizontal, CheinSpace.side)
-            }
-            .cheinHaptic(.selection, trigger: tab)
+            )
+            .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.s)
             if mode == "cancelled" && tab != "waitlist" && !list.isEmpty {
                 OfficeText(
@@ -737,7 +715,44 @@ struct EventOpsScreen: View {
                     .transition(L09EventOpsMotion.appear)
                 }
             }
+            if let correction = correctionCaption, mode != "roster-error" {
+                correctionNote(correction)
+            }
         }
+    }
+
+    /// `.clubs-b-note` under the roster: 可更正至 <end> and an ⓘ that opens the 48-hour rule (A alert, 知道了).
+    private func correctionNote(_ correction: L09EventOpsCorrection) -> some View {
+        HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
+            OfficeText(
+                copy: CheinCopy(zh: "可更正至 \(correction.until)", en: "Correctable until \(correction.until)"),
+                style: .footnote,
+                color: CheinColor.textTertiary
+            )
+            Button { correctionInfo = true } label: {
+                Image(systemName: "info.circle")
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.destructive)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(ClubPressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "签到更正规则", en: "Check-in correction rule").text(lang)))
+        }
+        .padding(.leading, CheinSpace.side + CheinSpace.side)
+        .padding(.trailing, CheinSpace.side)
+        .padding(.vertical, -CheinRadius.s)
+        .padding(.top, CheinRadius.xs)
+        .cheinAlert(
+            CheinCopy(zh: "签到更正", en: "Check-in corrections").text(lang),
+            message: CheinCopy(
+                zh: "活动开始至结束后 48 小时内可更正。本场：\(correction.window)",
+                en: "Corrections are allowed from the start until 48 hours after the end. This session: \(correction.window)"
+            ).text(lang),
+            isPresented: $correctionInfo,
+            actions: [],
+            cancel: CheinCopy(zh: "知道了", en: "Got it").text(lang)
+        )
     }
 
     private func memberRow(_ person: Person, first: Bool) -> some View {
@@ -1228,10 +1243,7 @@ struct EventOpsScreen: View {
                 }
             }
             if let start = roster.correctionStart, let end = roster.correctionEnd {
-                liveCorrection = CheinCopy(
-                    zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：\(start) – \(end)",
-                    en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: \(start) – \(end)"
-                )
+                liveCorrection = L09EventOpsCorrection(until: end, window: "\(start) – \(end)")
             } else {
                 liveCorrection = nil
             }
@@ -1337,10 +1349,10 @@ struct EventOpsScreen: View {
     }
 
     /// The correction-window caption: the roster's own window when live (hidden when the server sent none).
-    private var correctionCaption: CheinCopy? {
+    private var correctionCaption: L09EventOpsCorrection? {
         if liveLoaded || live != nil || office09 != nil { return liveCorrection }
         #if DEBUG
-        return CheinCopy(zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30", en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: Dec 13, 19:30 – Dec 15, 22:30")
+        return L09EventOpsCorrection(until: "12月15日 22:30", window: "12月13日 19:30 – 12月15日 22:30")
         #else
         return nil
         #endif
