@@ -37,5 +37,15 @@ class SupportContactCopyChecks(unittest.TestCase):
             self.assertIn("CheinSupportLine.call", text, site)
 
 
+    def test_legal_and_about_call_actually_dial(self):
+        """QA-140: 呼叫 on the legal page and 拨打 in About open the dialer through the shared line."""
+        legal = (ROOT / "CheinUI/Sources/L15Account/LegalScreen.swift").read_text(encoding="utf-8")
+        self.assertIn(".confirmationDialog(", legal)
+        self.assertIn("CheinSupportLine.call {", legal)
+        self.assertNotIn("hub.choose(", legal)
+        about = (ROOT / "CheinUI/Sources/L15Account/AboutScreen.swift").read_text(encoding="utf-8")
+        self.assertIn("callPhone(CheinSupportLine.digits)", about)
+        self.assertNotIn('"Call 152 2902 0419")) { hub.say', about)
+
 if __name__ == "__main__":
     unittest.main()

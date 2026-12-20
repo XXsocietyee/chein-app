@@ -1,12 +1,18 @@
 import CheinRoute
 import CheinDesign
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct LegalScreen: View {
     @EnvironmentObject private var hub: AccountHub
     let state: String
     let params: [String: String]
     @State private var closed: Set<Int> = []
+    @State private var phoneOptions = false
     /// nil = no live data registered (prototype document); otherwise the live read.
     @State private var live: CheinLoad<LegalDocument>?
     // A 15 pt subheadline already contributes 3 pt of leading toward v36’s 26 pt line height.
@@ -87,6 +93,23 @@ struct LegalScreen: View {
             }
         }
         .task { await loadLive() }
+        .confirmationDialog(hub.text(C("客服电话 \(CheinSupportLine.display)", "Support \(CheinSupportLine.display)")), isPresented: $phoneOptions, titleVisibility: .visible) {
+            Button(hub.text(C("呼叫 \(CheinSupportLine.display)", "Call \(CheinSupportLine.display)"))) {
+                CheinSupportLine.call { hub.say(C("这台设备无法拨号，请用手机拨打 \(CheinSupportLine.display)", "This device can't place calls. Dial \(CheinSupportLine.display) from a phone."), haptic: .warning) }
+            }
+            Button(hub.text(C("复制号码", "Copy number"))) { copyPhone() }
+            Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
+        }
+    }
+
+    private func copyPhone() {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = CheinSupportLine.digits
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(CheinSupportLine.digits, forType: .string)
+        #endif
+        hub.say(C("已复制", "Copied"))
     }
 
     private func loadLive() async {
@@ -142,7 +165,7 @@ struct LegalScreen: View {
 
     private func bodyText(_ copy: CheinCopy) -> some View {
         let raw = hub.text(copy)
-        let phone = "15229020419"
+        let phone = CheinSupportLine.digits
         var attr = AttributedString(raw)
         if let range = attr.range(of: phone) {
             attr[range].font = .chein(.subhead, weight: .semibold)
@@ -158,10 +181,7 @@ struct LegalScreen: View {
             .padding(.bottom, AccountMetrics.hair)
             .environment(\.openURL, OpenURLAction { url in
                 guard url.host == "phone.chein" else { return .systemAction }
-                hub.choose(nil, [
-                    AccountAction(title: C("呼叫 15229020419", "Call 15229020419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
-                    AccountAction(title: C("复制号码", "Copy number")) { hub.say(C("已复制", "Copied")) }
-                ])
+                phoneOptions = true
                 return .handled
             })
     }

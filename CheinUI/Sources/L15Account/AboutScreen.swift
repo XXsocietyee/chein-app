@@ -262,7 +262,7 @@ struct AboutScreen: View {
         }
         deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
             LaneItem(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) },
-            LaneItem(title: C("拨打 152 2902 0419", "Call 152 2902 0419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
+            LaneItem(title: C("拨打 \(CheinSupportLine.display)", "Call \(CheinSupportLine.display)")) { callPhone(CheinSupportLine.digits) },
             LaneItem(title: C("复制客服邮箱", "Copy support email")) { hub.say(C("已复制", "Copied")) }
         ])
     }
