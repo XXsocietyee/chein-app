@@ -1,9 +1,13 @@
 import CheinRoute
 import CheinDesign
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct LegalScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.openURL) private var systemOpenURL
     let state: String
     let params: [String: String]
     @State private var closed: Set<Int> = []
@@ -159,8 +163,15 @@ struct LegalScreen: View {
             .environment(\.openURL, OpenURLAction { url in
                 guard url.host == "phone.chein" else { return .systemAction }
                 hub.choose(nil, [
-                    AccountAction(title: C("呼叫 15229020419", "Call 15229020419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
-                    AccountAction(title: C("复制号码", "Copy number")) { hub.say(C("已复制", "Copied")) }
+                    AccountAction(title: C("呼叫 15229020419", "Call 15229020419")) {
+                        if let tel = URL(string: "tel:\(phone)") { systemOpenURL(tel) }
+                    },
+                    AccountAction(title: C("复制号码", "Copy number")) {
+                        #if canImport(UIKit)
+                        UIPasteboard.general.string = phone
+                        #endif
+                        hub.say(C("已复制", "Copied"))
+                    }
                 ])
                 return .handled
             })
