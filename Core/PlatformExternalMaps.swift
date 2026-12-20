@@ -87,12 +87,18 @@ extension PlatformMapDestination {
     private let copier: any PlatformAddressCopying
     private let enabled: Bool
     private var generation = 0
+    /// `installedApps()` probes `canOpenURL`; views read `apps` on every redraw, so it runs once per presentation.
+    @ObservationIgnored private var installed: [PlatformMapApp]?
     public init(opener: any PlatformMapOpening, copier: any PlatformAddressCopying, enabled: Bool = false) {
         self.opener = opener; self.copier = copier; self.enabled = enabled
     }
-    public func select(_ destination: PlatformMapDestination?) { generation += 1; selected = destination; state = enabled ? .idle : .gated }
-    /// Map apps the review dialog offers, Apple Maps first; empty while gated.
-    public var apps: [PlatformMapApp] { enabled ? opener.installedApps() : [] }
+    public func select(_ destination: PlatformMapDestination?) { generation += 1; installed = nil; selected = destination; state = enabled ? .idle : .gated }
+    /// Map apps the review dialog offers, Apple Maps first; empty while gated. Probed once, again after `select` / `invalidate`.
+    public var apps: [PlatformMapApp] {
+        guard enabled else { return [] }
+        if let installed { return installed }
+        let probed = opener.installedApps(); installed = probed; return probed
+    }
     /// Only call after the user confirms this selected destination will be sent to Apple Maps.
     public func openReviewedDestination(_ destination: PlatformMapDestination, in app: PlatformMapApp = .apple) async {
         guard enabled, selected == destination, state != .opening else { return }
@@ -107,7 +113,7 @@ extension PlatformMapDestination {
         guard enabled, let selected else { return }
         do { try copier.copy(selected.copyText); state = .copied } catch { state = .copyFailed }
     }
-    public func invalidate() { generation += 1; selected = nil; state = enabled ? .idle : .gated }
+    public func invalidate() { generation += 1; installed = nil; selected = nil; state = enabled ? .idle : .gated }
 }
 @MainActor public final class SyntheticPlatformMapAdapter: PlatformMapOpening, PlatformAddressCopying {
     public var result = false
@@ -116,9 +122,10 @@ extension PlatformMapDestination {
     public private(set) var opened: [PlatformMapDestination] = []
     public private(set) var openedApps: [PlatformMapApp] = []
     public private(set) var copied: [String] = []
+    public private(set) var installedProbes = 0
     public init() {}
     public func open(_ destination: PlatformMapDestination) async -> Bool { opened.append(destination); return result }
-    public func installedApps() -> [PlatformMapApp] { installed }
+    public func installedApps() -> [PlatformMapApp] { installedProbes += 1; return installed }
     public func open(_ destination: PlatformMapDestination, in app: PlatformMapApp) async -> Bool {
         openedApps.append(app); opened.append(destination); return result
     }
