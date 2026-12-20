@@ -258,7 +258,12 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     /// runs in its own pay step (`api/registration/pay/app` → WeChat SDK → one `api/registration/info` read), so a
     /// 审核支付 button would only end in `.dispatchDisabled`. The first entry is the pinned primary action.
     nonisolated public static func detailActions(detail: OrderLifecycleDetail) -> [OrderLifecycleAction] {
-        OrderLifecycleAction.allCases.filter { $0 != .payment && isReviewable($0, detail: detail) }
+        OrderLifecycleAction.allCases.filter { action in
+            guard action != .payment, isReviewable(action, detail: detail) else { return false }
+            // Owner decision #4: the order page keeps refund and drops cancel.
+            if OwnerDecisionV1.ordersReadOnlyExceptRefund, action == .cancel { return false }
+            return true
+        }
     }
     nonisolated public static func isReviewable(_ action: OrderLifecycleAction, detail: OrderLifecycleDetail) -> Bool {
         // Unknown, closed or contradictory status never authorizes cancellation or payment.

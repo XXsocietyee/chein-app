@@ -255,12 +255,6 @@ struct MeRoot: View {
                         title: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"),
                         sub: CheinCopy(zh: "8月1日 · 已发布", en: "Aug 1 · Published")
                     ) { session.open("project-detail") }
-                    L01MeDivider()
-                    L01MeCell(
-                        symbol: "sparkles",
-                        title: CheinCopy(zh: "视频悬赏", en: "Video bounty"),
-                        sub: CheinCopy(zh: "参与城市影像征集", en: "Join the city video call-out")
-                    ) { session.open("video-bounty") }
                 }
                 .l01TplRise(1)
             }

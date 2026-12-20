@@ -214,6 +214,11 @@ enum WalletPayoutCapability {
     @State private var moreOpened: WalletEarningsMoreItem?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.withdrawalSupportReader) private var withdrawalSupportReader
+    /// #41: hide 提现 until a counterpart WeChat is known. A failed read keeps the entry so retry can run.
+    private enum CounterpartEntry { case unknown, present, absent, failed }
+    @State private var counterpartEntry: CounterpartEntry = .unknown
+    private var showsWithdrawEntry: Bool { counterpartEntry == .present || counterpartEntry == .failed }
     private var format: WalletFormatting { .init(locale: locale) }
     let reader: WalletCommerceReader
     let visibility: WalletCommerceVisibility
@@ -283,6 +288,7 @@ enum WalletPayoutCapability {
                 await loadEarnings()
                 await loadFunds()
                 await loadMonth()
+                await loadCounterpartEntry()
             }
             // pp8 (MP scene-asset-earnings 更多 = a bottom menu sheet with no title): tier-2 layered sheet of plain rows.
             // A row closes the menu and its page then pushes on the wallet's stack (no stack inside the sheet).
@@ -291,9 +297,9 @@ enum WalletPayoutCapability {
             .onDisappear { isVisible = false; earnings.clear(); funds.clear(); monthModel.cancel() }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { earnings.clear(); funds.clear() }
-                else if isVisible { Task { await loadEarnings(); await loadFunds(); await loadMonth() } }
+                else if isVisible { Task { await loadEarnings(); await loadFunds(); await loadMonth(); await loadCounterpartEntry() } }
             }
-            .refreshable { await loadEarnings(); await loadFunds(); monthModel.reset(); await loadMonth() }
+            .refreshable { await loadEarnings(); await loadFunds(); monthModel.reset(); await loadMonth(); await loadCounterpartEntry() }
             .onChange(of: earnings.loading) { _, isLoading in
                 if WalletLoadAnnouncement.shouldAnnounce(wasLoading: true, isLoading: isLoading, hasValue: earnings.value != nil) {
                     AccessibilityNotification.Announcement(WalletLoadAnnouncement.text(locale: locale)).post()
@@ -327,7 +333,7 @@ enum WalletPayoutCapability {
             // R11-PC-D-1 / R9-PC-D5-1 MP-first: 提现 always runs the 暂无提现权限 gate, then the platform CS popup, whether
             // payout is on or off. MP removed the bank form (PG-033; subpackageA/pages/assetcenter/earnings/index.js:61-76).
             // Owner 2026-12-01 (v1 without IAP): withdrawals are off, so 提现 (and its 联系客服提现 sheet) is not built.
-            if showsWithdrawalSupport, WalletPayoutCapability.isOn {
+            if showsWithdrawalSupport, WalletPayoutCapability.isOn, showsWithdrawEntry {
                 out.append(.init(title: "withdrawal.support.title", icon: "arrow.up.right", id: "wallet.withdrawalSupport.open", destination: { AnyView(WalletWithdrawPermissionGate()) }))
             }
             // FIN-19-2: 提现记录 is a read; only the apply entry follows the withdrawal switch.
@@ -548,6 +554,26 @@ enum WalletPayoutCapability {
         guard visibility.income, isVisible, scenePhase == .active else { return }
         await monthModel.load(reader, kind: .income(.all))
     }
+    private func loadCounterpartEntry() async {
+        guard showsWithdrawalSupport, WalletPayoutCapability.isOn else {
+            counterpartEntry = .absent
+            return
+        }
+        guard let withdrawalSupportReader else {
+            counterpartEntry = .absent
+            return
+        }
+        do {
+            _ = try await withdrawalSupportReader.read()
+            counterpartEntry = .present
+        } catch is CancellationError {
+            return
+        } catch let failure as WithdrawalSupportFailure where failure == .unavailable || failure == .expired {
+            counterpartEntry = .absent
+        } catch {
+            counterpartEntry = .failed
+        }
+    }
     private func loadEarnings() async {
         guard visibility.income, isVisible, scenePhase == .active else { return }
         await earnings.loadEarnings(reader)
@@ -600,7 +626,7 @@ enum WalletPayoutCapability {
             CYGroupedCard {
                 // R11-PC-D-1: same 暂无提现权限 gate + CS popup as the quick row (MP earnings/index.js:61-76).
                 // v1 (no IAP): `WalletPayoutCapability.isOn` is off, so the withdraw row is not built.
-                if WalletPayoutCapability.isOn {
+                if WalletPayoutCapability.isOn, showsWithdrawEntry {
                     NavigationLink { WalletWithdrawPermissionGate() } label: { WalletLinkRow(systemImage: "arrow.up.right", title: "withdrawal.support.title") }
                         .buttonStyle(CYPressScaleStyle())
                         .accessibilityIdentifier("wallet.assets.withdraw")
@@ -1790,6 +1816,45 @@ extension EnvironmentValues {
     }
 }
 
+/// Owner decision #41: no withdraw contact without a counterpart WeChat.
+@MainActor private struct WalletWithdrawCounterpartGate: View {
+    @Environment(\.withdrawalSupportReader) private var reader
+    private enum Phase { case loading, ready, missing, failed }
+    @State private var phase: Phase = .loading
+    var body: some View {
+        Group {
+            switch phase {
+            case .loading: CYSkeleton(variant: .formSection, label: "wallet.loading").padding(.horizontal).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            case .ready: WithdrawalSupportContactView()
+            case .missing:
+                ContentUnavailableView("暂无对方微信", systemImage: "person.crop.circle.badge.questionmark")
+                    .accessibilityIdentifier("wallet.withdraw.noCounterpart")
+            case .failed:
+                ContentUnavailableView {
+                    Label("加载失败", systemImage: "exclamationmark.triangle")
+                } actions: {
+                    Button("重试") { Task { await load() } }
+                }
+            }
+        }
+        .task { await load() }
+    }
+    private func load() async {
+        phase = .loading
+        guard let reader else { phase = .missing; return }
+        do {
+            _ = try await reader.read()
+            phase = .ready
+        } catch is CancellationError {
+            return
+        } catch let failure as WithdrawalSupportFailure where failure == .unavailable || failure == .expired {
+            phase = .missing
+        } catch {
+            phase = .failed
+        }
+    }
+}
+
 @MainActor struct WalletWithdrawPermissionGate: View {
     @Environment(\.walletWithdrawPermission) private var readPermission
     private enum Phase: Equatable { case loading, allowed, denied, failed }
@@ -1798,7 +1863,7 @@ extension EnvironmentValues {
         Group {
             switch phase {
             case .loading: CYSkeleton(variant: .formSection, label: "wallet.loading").padding(.horizontal).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            case .allowed: WithdrawalSupportContactView()
+            case .allowed: WalletWithdrawCounterpartGate()
             case .denied:
                 CYEmptyState(systemImage: "lock", "wallet.withdraw.noPermission")
                     .accessibilityIdentifier("wallet.withdraw.noPermission")

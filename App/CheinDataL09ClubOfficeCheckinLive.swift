@@ -26,7 +26,11 @@ extension L09ClubOfficeLive: L09CheckinData {
         let page: ClubCheckinDetailPage = ClubCheckinDetailPage.bind(clientCapabilityPresent: true, value: value)
         switch page.phase {
         case .ready(let facts)?:
-            return .loaded(Self.l09CheckinRecord(facts: facts, value: value, registrationID: registrationID))
+            var record = Self.l09CheckinRecord(facts: facts, value: value, registrationID: registrationID)
+            if snapshot.permissions?.roleCodes.contains("CLUB_OWNER") != true {
+                record = record.hidingPersonalData()
+            }
+            return .loaded(record)
         case .empty?:
             return .failed(message: L09CheckinMessage.missing)
         case .error(let kind)?:

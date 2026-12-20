@@ -132,6 +132,8 @@ struct ClubCheckinDetailRows: View {
     /// vf 12-11 (MP checkin-detail wxml:20-41 `.ckd-head` sits on the canvas, wxml:44 `.ckd-card` holds the voucher).
     var showsHead: Bool = true
     var showsVoucher: Bool = true
+    /// Owner decision #30 / #43: phone and other roster personal data stay with the club owner.
+    var showsPersonalData: Bool = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
@@ -222,7 +224,7 @@ struct ClubCheckinDetailRows: View {
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let phone = text("phoneText") {
+                if showsPersonalData, let phone = text("phoneText") {
                     HStack(spacing: CYSpacing.sm) {
                         Text(verbatim: phone)
                             .font(.subheadline)

@@ -77,6 +77,8 @@ public struct PublicMerchantHome: Decodable, Equatable {
     public let suitActivityTypes: String?
     public let demand: String?
     public let npc: NPC?
+    /// Present only when the server reveals the merchant WeChat. Used as the withdraw counterpart.
+    public let wechat: String?
     public let featured: PublicMerchantFeatured?
     public struct Category: Decodable, Equatable { public let categoryName: String? }
     public struct NPC: Decodable, Equatable {
@@ -95,7 +97,7 @@ public struct PublicMerchantHome: Decodable, Equatable {
     }
     /// Source retains a static NPC card while chat is disabled. No provider is activated here.
     public var hasNPCIdentity: Bool { id.flatMap(PublicMerchantRowID.init) != nil && !(npc?.name ?? "").isEmpty }
-    public func canOfferNPCChat(shopNpcChat: Bool) -> Bool { hasNPCIdentity && shopNpcChat }
+    public func canOfferNPCChat(shopNpcChat: Bool) -> Bool { OwnerDecisionV1.shopNPCChatVisible && hasNPCIdentity && shopNpcChat }
     private static func semicolonList(_ value: String?) -> [String] {
         (value ?? "").split(separator: ";").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }

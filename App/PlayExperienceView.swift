@@ -2110,7 +2110,7 @@ struct PlayThemeMusicKey: Equatable {
             }.accessibilityIdentifier("journey.record.open.questions.\(nodeID)")
         }
         nodeBriefSection(node: node, context: context)
-        if model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false, node.npc != nil, let shopNPC {
+        if OwnerDecisionV1.shopNPCChatVisible, model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false, node.npc != nil, let shopNPC {
             Section {
                 ShopNPCNodeEntrance(name: shopNPC.name, makeCoordinator: shopNPC.makeCoordinator, greeting: shopNPC.greeting,
                     makeScriptedGuide: { scope in ShopNPCScriptedGuideSource(runtime: model, nodeID: nodeID, conversation: scope) })

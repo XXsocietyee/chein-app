@@ -7,6 +7,9 @@ import UIKit
 /// The destination is a read-only probe, not a replacement topic service or writer.
 @MainActor final class RoamAnniversaryHostRestorationTests: XCTestCase {
     override class func setUp() { super.setUp(); HostedAccessibilityRuntime.enable() }
+    override func setUp() async throws {
+        try XCTSkipUnless(OwnerDecisionV1.anniversaryVisible, "Anniversary is hidden for v1")
+    }
     func testBrowserPassportReadFailureRetryExactTopicAndBack() async throws {
         let r = try AnniversaryHostRig(); r.wire.status = 503
         let window = mount(r); defer { close(window) }

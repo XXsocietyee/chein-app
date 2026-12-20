@@ -32,6 +32,7 @@ import Charts
     var body: some View {
         let _ = (pageOwner, isConfigured, privateScope, privateConfigured)
         Section("roam.tools.title") {
+            if OwnerDecisionV1.anniversaryVisible {
             NavigationLink { RoamAnniversaryView(reader: reader, routeDestination: routeDestination) } label: {
                 Label("roam.tools.anniversary", systemImage: "calendar")
                     .background {
@@ -43,6 +44,7 @@ import Charts
                         }
                     }
             }.accessibilityIdentifier("roam.tools.anniversary.open")
+            }
             NavigationLink { RoamMonthlyRecapView(reader: reader, routeDestination: routeDestination) } label: {
                 Label("roam.tools.recap", systemImage: "chart.bar")
                     .background {

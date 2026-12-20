@@ -126,12 +126,12 @@ enum L01FrameContract {
     #expect(preview.sheet != nil)
 }
 
-@MainActor @Test func merchantHomePageIsPreviewOnly() {
+@MainActor @Test func merchantHomePageStaysOnTheHostedHome() {
     let hosted = L01HomeFeed.pageOrder(preview: false)
     let preview = L01HomeFeed.pageOrder(preview: true)
     #expect(preview.contains("l01home.shop"))
-    #expect(hosted == preview.filter { $0 != "l01home.shop" })
-    #expect(hosted.drop(while: { $0 != "l01home.club" }).dropFirst().first == "l01home.pub")
+    #expect(hosted == preview)
+    #expect(hosted.drop(while: { $0 != "l01home.club" }).dropFirst().first == "l01home.shop")
 }
 
 @Test func backSwipeRequiresRightwardDominance() {

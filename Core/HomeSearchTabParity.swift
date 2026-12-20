@@ -155,9 +155,11 @@ public enum HomeIndexParityPresentation {
         ActionBanner(id: "merchant_apply", title: "成为商家", routePath: "pages/merchant/apply")
     ]
 
-    /// Lane G: the fixed banners the player build shows. `成为商家` (merchant onboarding) is hidden in Release.
+    /// Player home banners. `成为商家` stays and opens the mini-program intro (owner decision #3).
     public static var playerActionBanners: [ActionBanner] {
-        fixedActionBanners.filter { !PlayerLaunch.isHidden(page: $0.routePath) }
+        fixedActionBanners.filter { banner in
+            banner.id == "merchant_apply" || !PlayerLaunch.isHidden(page: banner.routePath)
+        }
     }
 
     /// E2E-20261113b: the discoverable external HTML game entry. Shown only where the external-games switch is open.

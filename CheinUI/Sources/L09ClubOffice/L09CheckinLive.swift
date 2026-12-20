@@ -66,6 +66,17 @@ public struct L09CheckinRecord: Sendable, Equatable {
         self.refunded = refunded
         self.memberID = memberID
     }
+
+    /// Owner decision #30 / #43: admins may redeem, and the phone stays with the club owner.
+    public func hidingPersonalData() -> L09CheckinRecord {
+        L09CheckinRecord(registrationID: registrationID, displayName: displayName, avatarURL: avatarURL,
+                         phoneText: "", phoneCallable: false, statusCode: statusCode, statusText: statusText,
+                         statusTimeText: statusTimeText, sessionTimeText: sessionTimeText, topicName: topicName,
+                         topicID: topicID, coverURL: coverURL, orderNo: orderNo, ticketText: ticketText,
+                         orderTimeText: orderTimeText, paidAmountText: paidAmountText, verifyTimeText: verifyTimeText,
+                         storeName: storeName, operatorName: operatorName, railStep: railStep, refunded: refunded,
+                         memberID: memberID)
+    }
 }
 
 /// Live read for `club-checkin`.

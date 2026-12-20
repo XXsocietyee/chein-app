@@ -684,8 +684,8 @@ import FoundationNetworking
         XCTAssertTrue(PlayerLaunch.isHidden(page: "pages/merchant/home/index", enabled: false))
         XCTAssertTrue(PlayerLaunch.isHidden(page: "pages/coop/index", enabled: false))
         XCTAssertTrue(PlayerLaunch.isHidden(page: "pages/cooperation/index", enabled: false))
-        XCTAssertTrue(PlayerLaunch.isHidden(page: "pages/topic/merchantapply/index", enabled: false))
-        XCTAssertTrue(PlayerLaunch.isHidden(page: "pages/topic/merchantinfo/merchantinfo", enabled: false))
+        XCTAssertFalse(PlayerLaunch.isHidden(page: "pages/topic/merchantapply/index", enabled: false))
+        XCTAssertFalse(PlayerLaunch.isHidden(page: "pages/topic/merchantinfo/merchantinfo", enabled: false))
         XCTAssertFalse(PlayerLaunch.isHidden(page: "pages/merchant/profile/index", enabled: false))
         XCTAssertFalse(PlayerLaunch.isHidden(page: "pages/index/index", enabled: false))
     }

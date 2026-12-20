@@ -150,7 +150,9 @@ enum RoamHistoryToolDestination: Hashable {
     var openTool: (RoamHistoryToolDestination) -> Void = { _ in }
     var body: some View {
         HStack(spacing: 12) {
-            toolButton(.anniversary, "roamSub.w208.history.tool.anniversary", "calendar", id: "roamSub.w208.history.tool.anniversary")
+            if OwnerDecisionV1.anniversaryVisible {
+                toolButton(.anniversary, "roamSub.w208.history.tool.anniversary", "calendar", id: "roamSub.w208.history.tool.anniversary")
+            }
             toolButton(.recap, "roamSub.w208.history.tool.recap", "list.bullet", id: "roamSub.w208.history.tool.recap")
             if privateTools != nil {
                 toolButton(.export, "roamSub.w208.history.tool.export", "arrow.down.doc", id: "roamSub.w208.history.tool.export", accessibilityLabel: "roamSub.w208.history.tool.exportLabel")

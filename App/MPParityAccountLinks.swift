@@ -55,7 +55,7 @@ import SwiftUI
                     }
                     .accessibilityIdentifier("account.mp.promo")
                 }
-                if bindings.videoBounty != nil {
+                if OwnerDecisionV1.videoBountyVisible, bindings.videoBounty != nil {
                     NavigationLink { MPParityDestination(route: .videoBounty(campaignKey: nil, topicID: nil)) } label: {
                         CYListRow("mp.account.videoBounty", trailing: .none) { CYRowIcon(systemImage: "film") }
                     }

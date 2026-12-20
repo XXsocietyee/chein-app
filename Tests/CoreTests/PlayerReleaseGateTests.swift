@@ -27,8 +27,6 @@ final class PlayerReleaseGateTests: XCTestCase {
         "pages/merchant/aftercare/detail/index",
         "pages/merchant/aftercare/index",
         "pages/merchant/aiInsight",
-        "pages/merchant/apply",
-        "pages/merchant/apply/index",
         "pages/merchant/brand",
         "pages/merchant/cityNode",
         "pages/merchant/citynode/create/index",
@@ -70,8 +68,6 @@ final class PlayerReleaseGateTests: XCTestCase {
         "pages/merchant/verify",
         "pages/merchant/verify-records/index",
         "pages/merchant/workbench",
-        "pages/topic/merchantapply/index",
-        "pages/topic/merchantinfo/merchantinfo",
         "pages/topic/settlement/index",
     ]
 
@@ -79,6 +75,10 @@ final class PlayerReleaseGateTests: XCTestCase {
     static let playerPages: [String] = [
         "pages/index/index",
         "pages/merchant/profile/index",
+        "pages/merchant/apply",
+        "pages/merchant/apply/index",
+        "pages/topic/merchantapply/index",
+        "pages/topic/merchantinfo/merchantinfo",
         "pages/play/merchant/index",
         "pages/topic/index/index",
         "pages/activity/detail/index",
@@ -144,12 +144,10 @@ final class PlayerReleaseGateTests: XCTestCase {
         XCTAssertEqual(PlayerLaunch.gate(.routeError(.unsupported), enabled: false), .routeError(.unsupported))
     }
 
-    func testMerchantOnboardingBannerIsDroppedFromThePlayerHome() {
+    func testMerchantOnboardingBannerStaysAndOpensTheMiniProgramIntro() {
         let all = HomeIndexParityPresentation.fixedActionBanners.map(\.id)
         XCTAssertTrue(all.contains("merchant_apply"))
-        let release = HomeIndexParityPresentation.fixedActionBanners.filter { !PlayerLaunch.isHidden(page: $0.routePath, enabled: false) }
-        XCTAssertEqual(release.map(\.id), ["activity_list", "club_apply"])
-        // DEBUG keeps every banner.
+        XCTAssertFalse(PlayerLaunch.isHidden(page: "pages/merchant/apply", enabled: false))
         XCTAssertEqual(HomeIndexParityPresentation.playerActionBanners.map(\.id), all)
     }
 }

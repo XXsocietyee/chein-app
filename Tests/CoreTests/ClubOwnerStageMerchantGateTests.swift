@@ -34,6 +34,6 @@ final class ClubOwnerStageMerchantGateTests: XCTestCase {
         #if !(DEBUG || TEST)
         XCTAssertFalse(PlayerLaunch.merchantCenterEnabled)
         #endif
-        XCTAssertFalse(ClubOwnerStageInput(isOwner: true, canGovern: true, clubID: 1).merchantEnabled != PlayerLaunch.merchantCenterEnabled)
+        XCTAssertTrue(ClubOwnerStageInput(isOwner: true, canGovern: true, clubID: 1).merchantEnabled)
     }
 }

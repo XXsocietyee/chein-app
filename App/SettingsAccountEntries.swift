@@ -33,9 +33,8 @@ import SwiftUI
                     .foregroundStyle(CYDS.Tone.text)
                     .disabled(loadingClubs)
                     .accessibilityIdentifier("settings.becomeClubHost")
-                if PlayerLaunch.merchantCenterEnabled { // Lane G: 成为商家 (merchant onboarding) is hidden in Release
                 NavigationLink {
-                    MerchantOnboardingView(session: session, coordinator: session.merchantOnboardingCoordinator)
+                    MerchantMiniProgramIntroView()
                 } label: {
                     HStack(spacing: CYDS.Space.x2) {
                         Label { Text("settings.becomeMerchant") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconShop) }
@@ -46,7 +45,6 @@ import SwiftUI
                     .contentShape(Rectangle())
                 }
                     .accessibilityIdentifier("settings.becomeMerchant")
-                }
             }
             .listRowBackground(CYDS.Tone.card)
             .navigationDestination(isPresented: $pushesHostStatus) {
