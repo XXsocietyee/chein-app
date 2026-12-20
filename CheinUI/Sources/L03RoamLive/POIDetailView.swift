@@ -265,9 +265,9 @@ struct POIDetailPage: View {
     /// `.r4-acts`: four 60 pt tiles, accent glyph over a 13 pt label.
     private var actions: some View {
         HStack(spacing: L03Measure.tight) {
-            actionTile(saved ? L03Text.saved.text(lang) : L03Text.save.text(lang), symbol: saved ? "heart.fill" : "heart") { toggleSave() }
+            actionTile(saved ? L03Text.saved.text(lang) : L03Text.save.text(lang), symbol: "heart.fill") { toggleSave() }
                 .disabled(saving)
-            actionTile(L03Text.navigate.text(lang), symbol: "mappin.and.ellipse") {
+            actionTile(L03Text.navigate.text(lang), symbol: "mappin") {
                 maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
             }
             actionTile(L03Text.drop.text(lang), symbol: "camera.fill") {
@@ -281,9 +281,10 @@ struct POIDetailPage: View {
 
     private func actionTile(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 4) {
+            VStack(spacing: 6) {
+                // `.r4-act i`: a 14 pt filled accent glyph.
                 Image(systemName: symbol)
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.accent)
                 Text(title)
                     .font(.chein(.footnote, weight: .medium))

@@ -508,7 +508,8 @@ struct L04Header: View {
     @EnvironmentObject private var session: L04Session
 
     var body: some View {
-        Group {
+        // A VStack, not a Group: with no subtitle a Group has no children and its title / toolbar modifiers vanish.
+        VStack(alignment: .leading, spacing: 0) {
             if let subtitle {
                 Text(subtitle.text(lang))
                     .font(.chein(.subhead))

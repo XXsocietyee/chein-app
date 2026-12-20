@@ -490,7 +490,6 @@ struct L05XmsMapCanvas: View {
             var fog = context
             fog.opacity = 0.92
             fog.fill(blocks, with: .color(CheinColor.surface))
-            fog.fill(blocks, with: .color(CheinColor.textPrimary.opacity(0.065)))
             var dots = fog
             dots.clip(to: blocks)
             let tile = L05XmsGeo.tile
@@ -508,8 +507,9 @@ struct L05XmsMapCanvas: View {
                 }
                 column += tile
             }
-            fog.stroke(blocks, with: .color(CheinColor.surface), style: streetStyle)
-            fog.stroke(blocks, with: .color(CheinColor.textPrimary.opacity(0.07)), style: streetStyle)
+            // `.§fog` stroke #2b2f36 sits clearly lighter than the fog fill, so the street grid reads through the fog.
+            fog.stroke(blocks, with: .color(CheinColor.strong), style: streetStyle)
+            fog.stroke(blocks, with: .color(CheinColor.textPrimary.opacity(0.04)), style: streetStyle)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

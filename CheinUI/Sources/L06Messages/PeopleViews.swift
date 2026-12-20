@@ -912,17 +912,19 @@ struct BlockedUsersView: View {
         VStack(spacing: 0) {
             if index > 0 { L06PeopleHairline(inset: CheinSpace.side + CheinRadius.l + CheinRadius.xs + CheinRadius.s) }
             HStack(spacing: CheinRadius.m) {
-                L06PeopleAvatar(id: person.id, letter: person.letter, tint: person.tint)
+                // Reference: 44 pt letter disc, semibold name, outlined secondary 移出 capsule (`.btn.secondary.small`).
+                L06PeopleAvatar(id: person.id, size: CheinRadius.l + CheinRadius.m, letter: person.letter, tint: person.tint, style: .body)
                 VStack(alignment: .leading, spacing: 3) {
-                    L06Label(person.name, weight: .medium)
+                    L06Label(person.name, weight: .semibold)
                     L06Label(person.detail, style: .subhead, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinRadius.xs)
                 Button { remove(person, at: index) } label: {
                     L06Label(CheinCopy(zh: "移出", en: "Remove"), style: .footnote, weight: .semibold, alignment: .center)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinRadius.l + CheinRadius.xs)
+                        .padding(.horizontal, CheinSpace.side + 2)
+                        .frame(minHeight: CheinRadius.l + CheinRadius.xs - 2)
                         .background(CheinColor.secondaryFill, in: Capsule())
+                        .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
                         .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
@@ -931,7 +933,7 @@ struct BlockedUsersView: View {
             }
             .padding(.leading, CheinSpace.side + 2)
             .padding(.trailing, CheinSpace.side)
-            .padding(.vertical, CheinRadius.xs)
+            .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(person.name.text(lang)))
@@ -1031,7 +1033,7 @@ struct SocialPrivacyView: View {
                         }
                     }
                     L06PeopleGroup {
-                        L06PeopleCell(title: CheinCopy(zh: "黑名单", en: "Blocked"), value: CheinCopy(zh: "\(book.blocked.count)", en: "\(book.blocked.count)"), icon: "lock") {
+                        L06PeopleCell(title: CheinCopy(zh: "黑名单", en: "Blocked"), value: CheinCopy(zh: "\(book.blocked.count)", en: "\(book.blocked.count)"), icon: "lock.fill") {
                             session.go(CheinLink.to("blocked-users"))
                         }
                     }

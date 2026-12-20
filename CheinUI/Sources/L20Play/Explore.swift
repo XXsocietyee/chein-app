@@ -1446,10 +1446,8 @@ struct FreeExplorePage: View {
                 ledger
             }
         } bottom: {
-            if session.state == "catalog" {
-                PButton("购买权益包") { session.open(CheinLink.to("topic-pricing"), params: ["id": "t1"]) }
-                    .padding(.bottom, -CheinSpace.side)
-            }
+            // Owner decision #2: tickets are bought in the mini-program; the app has no buy button.
+            EmptyView()
         }
         .overlay {
             LaneLayer(owned: [.exploreDate, .exploreSwap, .exploreReview, .exploreRefund, .reserveActions])
@@ -1611,30 +1609,35 @@ struct FreeExplorePage: View {
 
     private func unit(_ name: String, _ status: String, _ perk: String) -> some View {
         PlayCard {
-            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                Txt(name, weight: .bold)
-                Spacer(minLength: CheinSpace.side)
-                // GP.pill: a rounded-rect tag, 12 pt side padding, ~32 pt tall.
-                Txt(status, style: .footnote, weight: .semibold, role: status == "可用" ? .success : status == "已预约" ? .warning : .primary)
-                    .padding(.horizontal, CheinRadius.s)
-                    .frame(minHeight: CheinSpace.sectionTop + 2)
-                    .background(
-                        (status == "可用" ? CheinColor.success : status == "已预约" ? CheinColor.warning : CheinColor.textSecondary).opacity(0.22),
-                        in: CheinRadius.continuous(CheinRadius.xs)
-                    )
-            }
-            Txt("\(perk) · 有效期至 2026-12-31", en: "\(L20Copy.s(perk).en) · valid through 2026-12-31", style: .footnote, role: .secondary)
-            // free-explore.js `.row` of `.btn.small`: auto-width chips, primary 预约 then secondary 开始导航 / 更换商家.
-            if status == "已预约" {
-                Flow(spacing: CheinRadius.xs) {
-                    FEUnitChip(zh: "改期") { session.setState("reserve") }
-                    FEUnitChip(zh: "取消预约") { session.dialog = .cancelBooking }
+            // `.gameplay-sub` margin 4 pt above and 10 pt below, not the card's 16 pt stack gap.
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                    Txt(name, weight: .bold)
+                    Spacer(minLength: CheinSpace.side)
+                    // GP.pill: a rounded-rect tag, 12 pt side padding, 12 pt radius, 44 pt tall (zzz-fix min-height).
+                    Txt(status, style: .footnote, weight: .semibold, role: status == "可用" ? .success : status == "已预约" ? .warning : .primary)
+                        .padding(.horizontal, CheinRadius.s)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(
+                            (status == "可用" ? CheinColor.success : status == "已预约" ? CheinColor.warning : CheinColor.textSecondary).opacity(0.22),
+                            in: CheinRadius.continuous(CheinRadius.s)
+                        )
                 }
-            } else if status != "已使用" {
-                Flow(spacing: CheinRadius.xs) {
-                    FEUnitChip(zh: "预约", primary: true) { session.setState("reserve") }
-                    FEUnitChip(zh: "开始导航") { navigate() }
-                    FEUnitChip(zh: "更换商家") { session.sheet = .exploreSwap }
+                Txt("\(perk) · 有效期至 2026-12-31", en: "\(L20Copy.s(perk).en) · valid through 2026-12-31", style: .footnote, role: .secondary)
+                    .padding(.top, 4)
+                    .padding(.bottom, status == "已使用" ? 0 : 10)
+                // free-explore.js `.row` of `.btn.small`: auto-width chips, primary 预约 then secondary 开始导航 / 更换商家.
+                if status == "已预约" {
+                    Flow(spacing: CheinRadius.xs) {
+                        FEUnitChip(zh: "改期") { session.setState("reserve") }
+                        FEUnitChip(zh: "取消预约") { session.dialog = .cancelBooking }
+                    }
+                } else if status != "已使用" {
+                    Flow(spacing: CheinRadius.xs) {
+                        FEUnitChip(zh: "预约", primary: true) { session.setState("reserve") }
+                        FEUnitChip(zh: "开始导航") { navigate() }
+                        FEUnitChip(zh: "更换商家") { session.sheet = .exploreSwap }
+                    }
                 }
             }
         }

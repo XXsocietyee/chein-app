@@ -105,12 +105,12 @@ struct DiscordServerCreatePage: View {
         }
     }
 
-    /// Reference: 选择模板 — one grouped card of template rows (white symbol on a coloured 32 pt tile, title,
-    /// chevron, hairlines from the text); 已有邀请 — one row to join with an invite link.
+    /// Reference: 选择模板 — one grouped card of template rows (white symbol on a coloured 40 pt tile, title,
+    /// chevron, hairlines from the tile's leading edge); 已有邀请 — one row to join with an invite link.
     private var templates: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DiscordSectionTitle(copy: CheinCopy(zh: "选择模板", en: "Choose a template"))
-                .padding(.top, -CheinSpace.sectionTop + CheinRadius.s)
+            DiscordSectionTitle(copy: CheinCopy(zh: "选择模板", en: "Choose a template"), small: true)
+                .padding(.top, -DiscordMeasure.formGap + CheinRadius.s)
             DiscordChoiceGroup {
                 ForEach(DiscordData.templates) { template in
                     templateRow(
@@ -125,8 +125,8 @@ struct DiscordServerCreatePage: View {
                     }
                 }
             }
-            .padding(.top, CheinRadius.s)
-            DiscordSectionTitle(copy: CheinCopy(zh: "已有邀请", en: "Have an invite"))
+            .padding(.top, CheinRadius.xs)
+            DiscordSectionTitle(copy: CheinCopy(zh: "已有邀请", en: "Have an invite"), small: true)
             DiscordChoiceGroup {
                 templateRow(
                     title: CheinCopy(zh: "通过邀请链接加入", en: "Join with an invite link"),
@@ -137,7 +137,7 @@ struct DiscordServerCreatePage: View {
                     session.open(CheinLink.to("dc-join"))
                 }
             }
-            .padding(.top, CheinRadius.s)
+            .padding(.top, CheinRadius.xs)
         }
         .padding(.bottom, CheinSpace.sectionTop)
     }
@@ -146,26 +146,25 @@ struct DiscordServerCreatePage: View {
         Button(action: action) {
             HStack(spacing: CheinRadius.s) {
                 Image(systemName: symbol)
-                    .font(.chein(.subhead, weight: .bold))
+                    .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: 32, height: 32)
-                    .background(fill, in: CheinRadius.continuous(CheinRadius.xs))
-                HStack(spacing: CheinRadius.s) {
-                    DiscordText(copy: title, style: .body, weight: .medium)
-                    Spacer(minLength: CheinRadius.s)
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
-                .frame(maxHeight: .infinity)
-                .overlay(alignment: .top) {
-                    if separator {
-                        Rectangle().fill(CheinColor.separator).frame(height: 0.5).accessibilityHidden(true)
-                    }
-                }
+                    .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+                    .background(fill, in: CheinRadius.continuous(CheinRadius.xs + 2))
+                DiscordText(copy: title, style: .body, weight: .medium)
+                Spacer(minLength: CheinRadius.s)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .overlay(alignment: .top) {
+                if separator {
+                    Rectangle().fill(CheinColor.separator).frame(height: 0.5)
+                        .padding(.leading, CheinSpace.side)
+                        .accessibilityHidden(true)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(DiscordPress())
@@ -208,7 +207,7 @@ struct DiscordServerCreatePage: View {
             .accessibilityLabel(CheinCopy(zh: "上传图标", en: "Upload icon").text(lang))
             .padding(.top, CheinSpace.cardGap)
 
-            DiscordField(label: CheinCopy(zh: "服务器名称", en: "Server name"), insetLabel: true) {
+            DiscordField(label: CheinCopy(zh: "服务器名称", en: "Server name")) {
                 TextField("", text: session.binding(\.serverName))
                     .submitLabel(.done)
                     .onSubmit { submitServer() }
@@ -605,22 +604,35 @@ struct DiscordJoinPage: View {
     }
 
     var body: some View {
-        ScrollView {
+        // Reference: no subtitle; the label sits under the large title and the primary button follows the
+        // content 120 pt below it.
+        DiscordSetupForm(
+            title: CheinCopy(zh: "加入服务器", en: "Join server").text(lang),
+            showsBack: showsBack
+        ) {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordField(
                     label: CheinCopy(zh: "邀请链接", en: "Invite link"),
                     hint: showError ? nil : CheinCopy(zh: "例如 c1x7Kz", en: "e.g. c1x7Kz"),
-                    error: showError ? CheinCopy(zh: "邀请链接无效或已过期", en: "Invite link is invalid or expired") : nil,
-                    insetLabel: true
+                    error: showError ? CheinCopy(zh: "邀请链接无效或已过期", en: "Invite link is invalid or expired") : nil
                 ) {
-                    TextField("chein.cn/i/c1x7Kz", text: session.binding(\.joinLink))
-                        .autocorrectionDisabled()
-                        .submitLabel(.join)
-                        .onSubmit { submitJoin() }
-                        .discordInsetInput(error: showError)
-                        .onChange(of: session.joinLink) { _ in
-                            if DiscordData.linkIsValid(session.joinLink) { session.joinTried = false }
-                        }
+                    HStack(spacing: CheinRadius.s) {
+                        Image(systemName: "link")
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .accessibilityHidden(true)
+                        TextField("chein.cn/i/c1x7Kz", text: session.binding(\.joinLink), prompt: Text(verbatim: "chein.cn/i/c1x7Kz").foregroundStyle(CheinColor.placeholder))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .textFieldStyle(.plain)
+                            .autocorrectionDisabled()
+                            .submitLabel(.join)
+                            .onSubmit { submitJoin() }
+                    }
+                    .discordPrefixInput(error: showError)
+                    .onChange(of: session.joinLink) { _ in
+                        if DiscordData.linkIsValid(session.joinLink) { session.joinTried = false }
+                    }
                 }
                 DiscordSectionTitle(copy: CheinCopy(zh: "或者", en: "Or"))
                 DiscordGroup {
@@ -631,10 +643,9 @@ struct DiscordJoinPage: View {
                         session.open(CheinLink.to("clubs"))
                     }
                 }
-                Color.clear.frame(height: CheinSpace.sectionTop)
+                Color.clear.frame(height: 120)
             }
-        }
-        .safeAreaInset(edge: .bottom) {
+        } footer: {
             DiscordPrimaryBar(
                 title: CheinCopy(zh: "通过邀请链接加入", en: "Join with invite link"),
                 isComplete: ready,
@@ -644,10 +655,7 @@ struct DiscordJoinPage: View {
             ) {
                 submitJoin()
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.ground)
         }
-        .discordChrome(title: CheinCopy(zh: "加入服务器", en: "Join server").text(lang), showsBack: showsBack)
         .onAppear {
             switch state {
             case "invalid":

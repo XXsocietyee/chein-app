@@ -128,7 +128,8 @@ struct L19GameShell: View {
                     .frame(maxWidth: .infinity)
             }
             if showsPlayHUD {
-                L19GamePlayHUD(onStartNav: resumeNav)
+                // the reference draws the glass 更多 pill over play-session only; orienteering keeps just 开始导航
+                L19GamePlayHUD(showsTools: model.pageID == "play-session", onStartNav: resumeNav)
             }
             if sessionPage != nil {
                 Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
@@ -216,6 +217,7 @@ struct L19GameShell: View {
 private struct L19GamePlayHUD: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    var showsTools = true
     let onStartNav: () -> Void
 
     var body: some View {
@@ -237,6 +239,7 @@ private struct L19GamePlayHUD: View {
             .padding(.trailing, CheinSpace.side)
             .ignoresSafeArea(edges: .top)
 
+            if showsTools {
             Button {
                 model.sheet = .tools
                 model.pulse()
@@ -260,6 +263,7 @@ private struct L19GamePlayHUD: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .padding(.leading, CheinSpace.side)
             .padding(.bottom, CheinRadius.xs)
+            }
         }
     }
 }

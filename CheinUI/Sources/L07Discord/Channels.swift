@@ -55,15 +55,18 @@ struct DiscordChannelCreatePage: View {
                     label: CheinCopy(zh: "名称", en: "Name"),
                     hint: session.channelNameError ? nil : CheinCopy(zh: "文字、数字和连字符", en: "Letters, numbers, and hyphens"),
                     error: session.channelNameError ? missing : nil,
-                    counter: "\(session.channelName.count)/20",
-                    insetLabel: true
+                    counter: "\(session.channelName.count)/20"
                 ) {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: DiscordData.channelKinds[session.channelType].symbol)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textSecondary)
                             .contentTransition(.symbolEffect(.replace))
-                        TextField(CheinCopy(zh: "新频道", en: "New channel").text(lang), text: session.binding(\.channelName))
+                        TextField(
+                            CheinCopy(zh: "新频道", en: "New channel").text(lang),
+                            text: session.binding(\.channelName),
+                            prompt: Text(CheinCopy(zh: "新频道", en: "New channel").text(lang)).foregroundStyle(CheinColor.placeholder)
+                        )
                             .focused($nameFocused)
                             .submitLabel(.done)
                             .onSubmit { submitChannel() }
@@ -71,9 +74,6 @@ struct DiscordChannelCreatePage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
-                    // Prototype `.field>label` floats inside the `.dcx-prefix` box: content sits below it.
-                    .padding(.top, CheinSpace.titleToContent)
-                    .padding(.bottom, CheinRadius.xs)
                     .discordPrefixInput(error: session.channelNameError)
                     .onChange(of: session.channelName) { value in
                         if value.count > 20 { session.channelName = String(value.prefix(20)) }
@@ -83,41 +83,42 @@ struct DiscordChannelCreatePage: View {
                     }
                 }
 
-                DiscordSectionTitle(copy: CheinCopy(zh: "分类", en: "Category"))
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: CheinRadius.s) {
-                        ForEach(categories.indices, id: \.self) { index in
-                            CheinChip(categories[index].text(lang), isOn: session.channelCategory == index) {
-                                session.channelCategory = index
+                // Reference: one card — 分类 row (value + chevron) over the 私密频道 toggle, no icons.
+                DiscordGroup(top: DiscordMeasure.formGap) {
+                    Menu {
+                        Picker(selection: session.binding(\.channelCategory)) {
+                            ForEach(categories.indices, id: \.self) { index in
+                                Text(categories[index].text(lang)).tag(index)
                             }
+                        } label: {
+                            Text(CheinCopy(zh: "分类", en: "Category").text(lang))
                         }
+                        Divider()
                         Button {
                             session.open(CheinLink.to("dc-category-create"))
                         } label: {
-                            HStack(spacing: CheinRadius.xs) {
-                                Image(systemName: "plus")
-                                    .font(.chein(.footnote, weight: .bold))
-                                Text(CheinCopy(zh: "新分类", en: "New category").text(lang))
-                                    .font(.chein(.footnote, weight: .semibold))
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                            Label(CheinCopy(zh: "新分类", en: "New category").text(lang), systemImage: "plus")
                         }
-                        .buttonStyle(DiscordPress())
+                    } label: {
+                        HStack(spacing: CheinRadius.s) {
+                            DiscordText(copy: CheinCopy(zh: "分类", en: "Category"), style: .body, weight: .semibold)
+                            Spacer(minLength: CheinRadius.s)
+                            Text(categories[min(max(session.channelCategory, 0), categories.count - 1)].text(lang))
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textTertiary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: DiscordMeasure.cell, alignment: .leading)
+                        .padding(.horizontal, DiscordMeasure.cellSide)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                }
-                .padding(.top, CheinRadius.s)
-                .cheinHaptic(.selection, trigger: session.channelCategory)
-
-                DiscordGroup {
+                    .buttonStyle(DiscordPress())
+                    .cheinHaptic(.selection, trigger: session.channelCategory)
                     DiscordRow(
                         title: CheinCopy(zh: "私密频道", en: "Private channel"),
-                        subtitle: CheinCopy(zh: "只有选定的成员和身份组可以查看", en: "Only selected members and role groups can view"),
-                        symbol: "lock",
+                        subtitle: CheinCopy(zh: "仅选定的成员可见", en: "Only selected members can view"),
                         toggle: session.binding(\.channelPrivate)
                     )
                 }
@@ -168,11 +169,19 @@ struct DiscordCategoryCreatePage: View {
     private var missing: CheinCopy { CheinCopy(zh: "请填写分类名称", en: "Enter a category name") }
 
     var body: some View {
-        ScrollView {
+        // Reference: the primary button follows the content (120 pt below it), as in channel settings.
+        DiscordSetupForm(
+            title: CheinCopy(zh: "创建分类", en: "Create category").text(lang),
+            showsBack: showsBack
+        ) {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: DiscordData.server)
-                DiscordField(label: CheinCopy(zh: "名称", en: "Name"), error: session.categoryNameError ? missing : nil, insetLabel: true) {
-                    TextField(CheinCopy(zh: "例如：路线讨论", en: "e.g. Route discussion").text(lang), text: session.binding(\.categoryName))
+                DiscordField(label: CheinCopy(zh: "名称", en: "Name"), error: session.categoryNameError ? missing : nil) {
+                    TextField(
+                        CheinCopy(zh: "例如：路线讨论", en: "e.g. Route discussion").text(lang),
+                        text: session.binding(\.categoryName),
+                        prompt: Text(CheinCopy(zh: "例如：路线讨论", en: "e.g. Route discussion").text(lang)).foregroundStyle(CheinColor.placeholder)
+                    )
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .onSubmit { submitCategory() }
@@ -184,7 +193,7 @@ struct DiscordCategoryCreatePage: View {
                             }
                         }
                 }
-                DiscordGroup {
+                DiscordGroup(top: DiscordMeasure.formGap) {
                     DiscordRow(
                         title: CheinCopy(zh: "私密分类", en: "Private category"),
                         subtitle: CheinCopy(zh: "新频道默认私密", en: "New channels are private"),
@@ -192,17 +201,13 @@ struct DiscordCategoryCreatePage: View {
                         toggle: session.binding(\.categoryPrivate)
                     )
                 }
-                Color.clear.frame(height: CheinSpace.sectionTop)
+                Color.clear.frame(height: 120)
             }
-        }
-        .safeAreaInset(edge: .bottom) {
+        } footer: {
             DiscordPrimaryBar(title: CheinCopy(zh: "创建分类", en: "Create category"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.categoryNameError = true }) {
                 submitCategory()
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.ground)
         }
-        .discordChrome(title: CheinCopy(zh: "创建分类", en: "Create category").text(lang), showsBack: showsBack)
         .onChange(of: session.refusal) { _ in nameFocused = true }
         .onAppear {
             switch state {
@@ -243,8 +248,7 @@ struct DiscordChannelSettingsPage: View {
                 DiscordSubtitle(copy: DiscordData.server)
                 DiscordField(
                     label: CheinCopy(zh: "名称", en: "Name"),
-                    error: session.settingsNameError ? missing : nil,
-                    insetLabel: true
+                    error: session.settingsNameError ? missing : nil
                 ) {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: "number")
@@ -255,27 +259,23 @@ struct DiscordChannelSettingsPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
-                    .padding(.top, CheinSpace.titleToContent)
-                    .padding(.bottom, CheinRadius.xs)
                     .discordPrefixInput(error: session.settingsNameError)
                 }
-                .padding(.bottom, session.settingsNameError ? 0 : -CheinRadius.s)
-                DiscordField(label: CheinCopy(zh: "主题", en: "Topic"), insetLabel: true) {
+                DiscordField(label: CheinCopy(zh: "主题", en: "Topic")) {
                     TextField(
                         CheinCopy(zh: "这个频道聊什么", en: "What's this channel about").text(lang),
                         text: session.binding(\.settingsTopic),
+                        prompt: Text(CheinCopy(zh: "这个频道聊什么", en: "What's this channel about").text(lang)).foregroundStyle(CheinColor.placeholder),
                         axis: .vertical
                     )
                     .lineLimit(2...8)
-                    .frame(minHeight: 48, alignment: .topLeading)
+                    .frame(minHeight: DiscordMeasure.textArea - 30, alignment: .topLeading)
                     .discordInsetInput()
                 }
-                .padding(.bottom, -CheinRadius.s)
-                DiscordGroup {
+                DiscordGroup(top: DiscordMeasure.formGap) {
                     DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Message marked"), value: "2", symbol: "pin.fill", chevron: true) {
                         session.show(CheinCopy(zh: "打开已标记消息", en: "Open marked message"))
                     }
-                    .padding(.top, 6)
                     DiscordRow(title: CheinCopy(zh: "邀请", en: "Invite"), symbol: "link", chevron: true) {
                         showInvite = true
                     }
@@ -286,9 +286,8 @@ struct DiscordChannelSettingsPage: View {
                     ) {
                         session.open(CheinLink.to("dc-roles"))
                     }
-                    .padding(.vertical, 8)
                 }
-                DiscordSectionTitle(copy: CheinCopy(zh: "慢速模式", en: "Slow mode"))
+                DiscordSectionTitle(copy: CheinCopy(zh: "慢速模式", en: "Slow mode"), small: true)
                 DiscordChoiceGroup {
                     ForEach(slowTitles.indices, id: \.self) { index in
                         DiscordRadioRow(title: slowTitles[index], selected: session.slowIndex == index, separator: index > 0) {
@@ -296,8 +295,8 @@ struct DiscordChannelSettingsPage: View {
                         }
                     }
                 }
-                .padding(.top, CheinRadius.s)
-                DiscordSectionTitle(copy: CheinCopy(zh: "不活跃后隐藏", en: "Hide after inactivity"))
+                .padding(.top, CheinRadius.xs)
+                DiscordSectionTitle(copy: CheinCopy(zh: "不活跃后隐藏", en: "Hide after inactivity"), small: true)
                 DiscordChoiceGroup {
                     ForEach(hideTitles.indices, id: \.self) { index in
                         DiscordRadioRow(title: hideTitles[index], selected: session.hideIndex == index, separator: index > 0) {
@@ -305,7 +304,7 @@ struct DiscordChannelSettingsPage: View {
                         }
                     }
                 }
-                .padding(.top, CheinRadius.s)
+                .padding(.top, CheinRadius.xs)
                 DiscordGroup {
                     DiscordRow(title: CheinCopy(zh: "删除频道", en: "Delete channel"), symbol: "trash", destructive: true) {
                         askDelete()

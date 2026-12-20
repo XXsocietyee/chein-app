@@ -462,9 +462,10 @@ struct L19ThemePicker: View {
                 path.move(to: .zero)
                 path.addLine(to: CGPoint(x: geo.size.width, y: 0))
             }
+            // `.ft` border-top: 1px dashed rgba(255,255,255,.18)
             .stroke(
-                CheinColor.textTertiary,
-                style: StrokeStyle(lineWidth: 1, dash: [CheinSpace.side / 4, CheinSpace.side / 4])
+                CheinColor.textPrimary.opacity(0.18),
+                style: StrokeStyle(lineWidth: 1, dash: [3, 3])
             )
         }
         .frame(height: 1)

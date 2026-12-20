@@ -20,12 +20,13 @@ struct AlbumChips<Tools: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: CheinRadius.xs) {
-                // Offered space first, so the tools keep their size and the segments shrink below 228 pt only
-                // on narrow phones.
+            HStack(alignment: .center, spacing: 0) {
+                // The tools keep their ideal size (全部 never wraps to two lines); the segments take what is left,
+                // up to 228 pt, and only shrink on narrow phones.
                 segments.layoutPriority(1)
                 Spacer(minLength: CheinRadius.xs)
                 HStack(spacing: CheinRadius.xs) { tools() }
+                    .fixedSize()
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 segments

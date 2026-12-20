@@ -1434,7 +1434,8 @@ private struct L19XmasMap: View {
                                 Circle()
                                     .fill(selected == index ? routeTint(index) : L19XmasInk.ink)
                                     .overlay(Circle().strokeBorder(L19XmasInk.deep, lineWidth: 2))
-                                    .frame(width: selected == index ? 22 : 12, height: selected == index ? 22 : 12)
+                                    // SVG strokes centre on r: outer diameter 2r + 2 (14, or 24 when open)
+                                    .frame(width: selected == index ? 24 : 14, height: selected == index ? 24 : 14)
                                 if selected == index {
                                     Text("\(stopIndex + 1)")
                                         .font(.system(size: 11, weight: .heavy))

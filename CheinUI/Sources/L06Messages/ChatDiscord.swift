@@ -305,7 +305,8 @@ extension L06ChatView {
             fill = CheinColor.warning.opacity(0.18)
             ink = CheinColor.exploreQueue
         case "admin":
-            fill = CheinColor.accent.opacity(0.2)
+            // Reference: the 管理员 chip is the admin blue on a blue tint, not the red accent.
+            fill = L06ChatInk.admin.opacity(0.2)
             ink = L06ChatInk.admin
         default:
             fill = CheinColor.primaryFill
@@ -394,7 +395,7 @@ extension L06ChatView {
     func dcBody(_ bubble: L06Bubble) -> some View {
         switch bubble.kind {
         case .text:
-            Text(L06ChatText.mentions(bubble.text.text(lang), ink: CheinColor.textPrimary, mention: L06ChatInk.mention, fill: CheinColor.accent.opacity(0.24)))
+            Text(L06ChatText.mentions(bubble.text.text(lang), ink: CheinColor.textPrimary, mention: L06ChatInk.mention, fill: L06ChatInk.admin.opacity(0.24)))
                 .font(.chein(.subhead))
                 .lineSpacing(4)
                 .padding(.vertical, 2)
@@ -463,7 +464,7 @@ extension L06ChatView {
     func dcEmbed(_ bubble: L06Bubble) -> some View {
         let accent: Color
         switch bubble.kind {
-        case .location: accent = L06Lists.groupColors[1]
+        case .location: accent = L06ChatInk.admin
         case .route: accent = CheinColor.success
         default: accent = CheinColor.warning
         }

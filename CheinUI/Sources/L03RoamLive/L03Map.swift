@@ -9,24 +9,11 @@ extension View {
     }
 }
 
+/// Page ground behind the roam detail pages: the R4 references are flat ground, no corner glow.
 struct L03Ambient: View {
     var body: some View {
-        ZStack {
-            CheinColor.ground
-            RadialGradient(
-                colors: [CheinColor.accent.opacity(0.30), .clear],
-                center: .topLeading,
-                startRadius: 0,
-                endRadius: CheinSpace.rowHeight * 7
-            )
-            RadialGradient(
-                colors: [CheinColor.warning.opacity(0.22), .clear],
-                center: .topTrailing,
-                startRadius: 0,
-                endRadius: CheinSpace.rowHeight * 6
-            )
-        }
-        .ignoresSafeArea()
+        CheinColor.ground
+            .ignoresSafeArea()
     }
 }
 
@@ -305,7 +292,7 @@ struct L03Map: View {
             if pinLabels {
                 // `.§pinl`: 600 12 in map units, so it grows with the map scale (≈ 13–14 pt on the city map).
                 Text(poi.name.text(lang))
-                    .font(.chein(.footnote, weight: .bold))
+                    .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .l03Fit()
@@ -313,6 +300,8 @@ struct L03Map: View {
                     .shadow(color: CheinColor.primaryText, radius: 1.5)
                     .frame(maxWidth: CheinSpace.rowHeight * 2.5)
                     .fixedSize()
+                    // Clear of the white ring, as the R4 map labels.
+                    .padding(.bottom, 2)
                     .alignmentGuide(.top) { $0[.bottom] }
             }
         }

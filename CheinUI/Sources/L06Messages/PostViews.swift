@@ -538,7 +538,8 @@ struct PostDetailView: View {
                         .padding(2)
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(lineWidth: 1))
                 } else {
-                    Image(systemName: name).font(.chein(.title3))
+                    // Reference `.th2-replybar` glyphs are ~18 pt line icons.
+                    Image(systemName: name).font(.chein(.body))
                 }
             }
             .foregroundStyle(threadSecondary)

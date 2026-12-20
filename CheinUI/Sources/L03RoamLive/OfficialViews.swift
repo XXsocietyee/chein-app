@@ -87,7 +87,7 @@ struct OfficialRoutesPage: View {
         liveRoutes == nil ? routes : routes.filter { !liveTopics.contains($0.id) }
     }
 
-    /// R4 rebuild: perforated stamp carousel (圣诞寻树 + the first four topics), 城市线路 seal list, 更多主题 list.
+    /// R4 rebuild: perforated stamp carousel (圣诞寻树 + the first three topics), 城市线路 seal list, 更多主题 list.
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -110,7 +110,7 @@ struct OfficialRoutesPage: View {
                         }
                     }
                 }
-                let more = Array(topics.dropFirst(4))
+                let more = Array(topics.dropFirst(3))
                 if !more.isEmpty {
                     L03R4Header(text: L03OfficialFixture.moreTopics.text(lang))
                     L03R4Group {
@@ -143,7 +143,7 @@ struct OfficialRoutesPage: View {
                 }
                 .buttonStyle(L03OfficialPressStyle())
                 .accessibilityLabel(L03Text.xmas.text(lang))
-                ForEach(Array(topics.prefix(4).enumerated()), id: \.element.id) { index, route in
+                ForEach(Array(topics.prefix(3).enumerated()), id: \.element.id) { index, route in
                     Button { openTopic(route) } label: {
                         stamp(picture: route.cover, title: route.name.text(lang), line: route.city.text(lang), tilt: index % 2 == 0 ? 1 : -1)
                     }

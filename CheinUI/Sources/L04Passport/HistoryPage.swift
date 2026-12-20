@@ -368,7 +368,8 @@ enum L04HistoryLive {
         var lastMonth = ""
         for (index, item) in live.enumerated() {
             let date = Date(timeIntervalSince1970: Double(item.recordedAtMs) / 1000)
-            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .weekday], from: date)
+            let weekday = max(0, min(6, (parts.weekday ?? 1) - 1))
             let year = parts.year ?? 0
             let month = parts.month ?? 1
             let day = parts.day ?? 1
@@ -389,7 +390,7 @@ enum L04HistoryLive {
             let run = L04Run(
                 id: item.id,
                 title: title,
-                dateCard: CheinCopy(zh: "\(month)月\(day)日", en: "\(englishMonthShort(month)) \(day)"),
+                dateCard: CheinCopy(zh: "\(month)月\(day)日 \(zhWeekdays[weekday])", en: "\(enWeekdays[weekday]), \(englishMonthShort(month)) \(day)"),
                 dateFull: CheinCopy(zh: "\(year)年\(month)月\(day)日", en: "\(englishMonthShort(month)) \(day), \(year)"),
                 start: start,
                 km: km,
@@ -421,6 +422,10 @@ enum L04HistoryLive {
         let minutes = total / 60
         return String(format: "%d:%02d", minutes / 60, minutes % 60)
     }
+
+    /// `R4` roam-history row date: `10月29日 周四` (Sunday first, as `Calendar.weekday`).
+    private static let zhWeekdays: [String] = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+    private static let enWeekdays: [String] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
     private static func englishMonth(_ month: Int) -> String {
         let names: [String] = ["January", "February", "March", "April", "May", "June", "July",

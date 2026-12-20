@@ -365,8 +365,8 @@ struct CityStampPage: View {
             TextField(L04Copy.sampleHint.text(lang), text: $note, axis: .vertical)
                 .disabled(stampID != nil)
                 .font(.chein(.body, weight: .semibold))
-                .padding(.leading, CheinRadius.s)
-                .frame(minHeight: CheinSpace.fieldHeight, alignment: .top)
+                // `.§note`: the line sits flush with the card's text column, one 36 pt line tall.
+                .frame(minHeight: CheinSpace.titleToContent + CheinRadius.s, alignment: .top)
                 .foregroundStyle(ink)
                 .tint(ink)
                 .onChange(of: note) { old, next in
