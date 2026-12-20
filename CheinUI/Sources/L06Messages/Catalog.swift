@@ -144,6 +144,9 @@ private struct L06RouteStack: View {
         switch route.pageID {
         case "im-list":
             return route.state == "normal"
+        case "im-new":
+            // QA-169: recent direct chats from the live conversation list (People.swift L06NewMessages).
+            return route.state == "normal"
         case "im-chat":
             guard let raw = route.params["conversation"], let id = Int(raw) else { return false }
             return id > 0
