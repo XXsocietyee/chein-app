@@ -97,7 +97,6 @@ struct CustomersScreen: View {
     @State private var searchReady = false
     @State private var reloading = false
     @State private var reloaded = 0
-    @State private var chipTaps = 0
     @FocusState private var searchFocused: Bool
     /// Live rows (server-filtered); nil while the page shows the prototype samples.
     @State private var liveRows: [ClubCustomer]?
@@ -176,8 +175,8 @@ struct CustomersScreen: View {
                 OfficeStatus(
                     symbol: "lock",
                     title: CheinCopy(zh: "当前身份不能查看客户", en: "Your current role can't view customers"),
-                    detail: CheinCopy(zh: "请联系主理人调整角色权限", en: "Contact the club host to adjust role permissions"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                    primary: false,
                     hugAction: true,
                     action: { office.back() }
                 )
@@ -257,20 +256,20 @@ struct CustomersScreen: View {
                 color: CheinColor.textTertiary
             )
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, OfficeFilterChip.spacing)
+            .padding(.bottom, CheinSpace.side)
 
-            chips
-
+            // `.searchf` (margin 0 20 12) then the `.cyt-segmented` filter.
             searchField
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.xsSpace)
+                .padding(.bottom, CheinRadius.s)
+
+            chips
 
             Group {
                 if sourceEmpty && !filtering {
                     OfficeStatus(
                         symbol: "person.2",
-                        title: CheinCopy(zh: "还没有客户", en: "No customers yet"),
-                        detail: CheinCopy(zh: "有人在你的俱乐部报名后，会按人汇总在这里", en: "When someone signs up for your club, it's summarized by person here")
+                        title: CheinCopy(zh: "还没有客户", en: "No customers yet")
                     )
                     .padding(.top, CheinSpace.titleToContent)
                 } else if rows.isEmpty {
@@ -284,23 +283,26 @@ struct CustomersScreen: View {
                     .padding(.top, CheinSpace.titleToContent)
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
-                        VStack(spacing: 0) {
+                        // `#clubs-b-cu-list.clubs-b-card` (margin-top 16).
+                        L09SettlementCard {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, customer in
-                                VStack(spacing: 0) {
-                                    if index > 0 {
-                                        Divider()
-                                            .padding(.leading, CheinSpace.rowHeight)
+                                customerRow(customer)
+                                    .overlay(alignment: .top) {
+                                        if index > 0 {
+                                            Rectangle()
+                                                .fill(CheinColor.separator)
+                                                .frame(height: 0.5)
+                                                .padding(.leading, CheinSpace.side + CheinHit.minimum + CheinRadius.s)
+                                        }
                                     }
-                                    customerRow(customer)
-                                }
-                                .modifier(L09CustomersEnter(index: index))
-                                .onAppear {
-                                    guard liveRows != nil, index == rows.count - 1, liveHasMore, !liveMoreFailed else { return }
-                                    Task { await loadMore() }
-                                }
+                                    .modifier(L09CustomersEnter(index: index))
+                                    .onAppear {
+                                        guard liveRows != nil, index == rows.count - 1, liveHasMore, !liveMoreFailed else { return }
+                                        Task { await loadMore() }
+                                    }
                             }
                         }
-                        .padding(.top, CheinSpace.xsSpace)
+                        .padding(.top, CheinSpace.side)
                         listFooter
                     }
                 }
@@ -309,7 +311,7 @@ struct CustomersScreen: View {
         }
     }
 
-    /// 没有更多了 for the samples and a finished live list; a live list with more pages shows its paging state.
+    /// A live list with more pages shows its paging state; a finished list ends at the card, as in the prototype.
     @ViewBuilder private var listFooter: some View {
         if liveRows != nil && liveLoadingMore {
             ProgressView()
@@ -324,10 +326,6 @@ struct CustomersScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
             .buttonStyle(OfficePressStyle())
-        } else if liveRows == nil || !liveHasMore {
-            OfficeText(copy: CheinCopy(zh: "没有更多了", en: "No more"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinSpace.xsSpace)
         }
     }
 
@@ -422,23 +420,13 @@ struct CustomersScreen: View {
         }
     }
 
+    /// `.seg.cyt.cyt-segmented` 全部 · 回头客 · 新客 · 有备注 (the kit's skinned segmented control).
     private var chips: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: OfficeFilterChip.spacing) {
-                ForEach(Array(filters.enumerated()), id: \.offset) { index, item in
-                    OfficeFilterChip(item.text(lang), isOn: shownFilter == index) {
-                        chooseFilter(index)
-                    }
-                    .accessibilityLabel(Text(CheinCopy(zh: "按 \(item.zh) 筛选客户", en: "Filter customers by \(item.en)").text(lang)))
-                    .accessibilityAddTraits(shownFilter == index ? [.isSelected] : [])
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
+        CheinPaperSegmented(filters.map { $0.text(lang) }, selected: shownFilter) { index in
+            chooseFilter(index)
         }
-        .scrollIndicators(.hidden)
-        .accessibilityElement(children: .contain)
+        .padding(.horizontal, CheinSpace.side)
         .accessibilityLabel(Text(CheinCopy(zh: "筛选客户", en: "Filter customers").text(lang)))
-        .cheinHaptic(.selection, trigger: chipTaps)
     }
 
     private var searchField: some View {
@@ -456,19 +444,25 @@ struct CustomersScreen: View {
                 .onSubmit { applyKeyword() }
                 .accessibilityLabel(Text(CheinCopy(zh: "搜索客户", en: "Search customers").text(lang)))
             if !keyword.isEmpty {
-                OfficeIconButton(systemName: "xmark", label: CheinCopy(zh: "清除", en: "Remove"), tint: CheinColor.textTertiary) {
-                    clearFilters()
+                // The kit's ⓧ clear glyph (`fk-clear`): clears the keyword and the filter (`cuClear`).
+                Button(action: clearFilters) {
+                    CheinClearGlyph()
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(OfficePressStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").text(lang)))
                 .transition(.opacity)
             }
         }
-        .padding(.leading, CheinSpace.xsSpace)
-        .padding(.trailing, keyword.isEmpty ? CheinSpace.xsSpace : 0)
+        .padding(.leading, CheinRadius.s + 2)
+        .padding(.trailing, keyword.isEmpty ? CheinRadius.s + 2 : 0)
         .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.secondaryFill, in: Capsule())
         .animation(CheinMotion.glass, value: keyword.isEmpty)
     }
 
+    /// `.clubs-b-member` row (min 72): mark 44, name, one-line `B.custMeta`, then 待核销 / 备注 and the chevron.
     private func customerRow(_ customer: ClubCustomer) -> some View {
         Button {
             searchFocused = false
@@ -476,31 +470,23 @@ struct CustomersScreen: View {
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 OfficeMark(name: customer.name.zh, diameter: CheinHit.minimum, avatar: customer.avatar)
-                VStack(alignment: .leading, spacing: 0) {
-                    OfficeWrap(spacing: CheinSpace.xsSpace) {
-                        Text(customer.name.text(lang))
-                            .font(.chein(.subhead, weight: .medium))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !customer.remark.zh.isEmpty {
-                            Text(CheinCopy(zh: "备注", en: "Note").text(lang))
-                                .font(.chein(.caption, weight: .semibold))
-                                .foregroundStyle(CheinColor.textSecondary)
-                                .padding(.horizontal, CheinRadius.xs)
-                                .padding(.vertical, CheinRadius.xs / 4)
-                                .background(CheinColor.secondaryFill, in: Capsule())
-                        }
-                    }
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    Text(customer.name.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(1)
                     Text(customer.summary.text(lang))
-                        .font(.chein(.caption))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(customer.remark.zh.isEmpty ? customer.phone.text(lang) : customer.remark.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                if customer.pending > 0 {
+                    L09Dot(tone: CheinColor.warning, word: CheinCopy(zh: "待核销", en: "To redeem"))
+                } else if !customer.remark.zh.isEmpty {
+                    L09Dot(tone: CheinColor.textTertiary, word: CheinCopy(zh: "备注", en: "Note"))
+                }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -508,10 +494,10 @@ struct CustomersScreen: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.s)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(L09CustomersRowPress())
+        .buttonStyle(L09SettlementRowPress())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(customer.openLabel.text(lang)))
         .accessibilityValue(Text(customer.summary.text(lang)))
@@ -536,7 +522,6 @@ struct CustomersScreen: View {
     }
 
     private func chooseFilter(_ index: Int) {
-        chipTaps += 1
         if mode == "no-match" {
             keyword = ""
             applied = ""
@@ -571,17 +556,6 @@ fileprivate struct L09CustomersEnter: ViewModifier {
                     shown = true
                 }
             }
-    }
-}
-
-/// Row press: the prototype brightens the tapped row (`.tap-hl`) before the push. Here the row lifts a highlight
-/// on touch-down and settles back with the press curve.
-fileprivate struct L09CustomersRowPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(CheinColor.secondaryFill.opacity(configuration.isPressed ? 0.6 : 0))
-            .scaleEffect(configuration.isPressed ? 0.99 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
 

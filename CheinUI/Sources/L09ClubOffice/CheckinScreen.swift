@@ -353,178 +353,173 @@ struct CheckinScreen: View {
         let current = stage
         let masked = record.map { (value: L09CheckinRecord) -> Bool in value.refunded } ?? (current.text.zh == "已退款")
         let person = shown
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .top, spacing: CheinRadius.s) {
-                L09CheckinRemoteImage(url: person.avatarURL) {
-                    OfficeMark(name: person.name, diameter: CheinSpace.cta, avatar: person.avatar)
-                }
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                    OfficeText(copy: shownName, style: .subhead, weight: .semibold)
-                    OfficeText(copy: L09Live.server(person.session), style: .footnote, color: CheinColor.textTertiary)
-                    HStack(alignment: .center, spacing: CheinSpace.xsSpace) {
-                        OfficeText(
-                            copy: masked
-                                ? CheinCopy(zh: "已退款订单不展示号码", en: "Refunded orders don't show numbers")
-                                : L09Live.server(person.phone),
-                            style: .footnote,
-                            color: masked ? CheinColor.textTertiary : CheinColor.textSecondary
-                        )
-                        // `.row{gap:8px}`: the call button sits right after the number, not pinned to the edge.
-                        if !masked, person.callable {
-                            OfficeCallButton(label: CheinCopy(zh: "拨打 \(person.name) 的电话", en: "Call \(person.nameEn)")) {
-                                sheet = .phone
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: CheinSpace.xsSpace) {
-                    Text(current.text.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(current.tone)
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !current.time.isEmpty {
-                        Text(current.time)
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .multilineTextAlignment(.trailing)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: CheinSpace.rowHeight + CheinSpace.fieldHeight, alignment: .trailing)
+        return VStack(alignment: .leading, spacing: 0) {
+            memberCard(person, masked: masked)
+
+            // `P.r3.dot(tone, text)` left, the stage time right (margin 14 pt above).
+            HStack(alignment: .center, spacing: CheinSpace.side) {
+                L09Dot(tone: current.tone, word: current.text)
+                Spacer(minLength: 0)
+                OfficeText(copy: L09Live.server(current.time.isEmpty ? person.session : current.time), style: .footnote, color: CheinColor.textTertiary)
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s + 2)
 
-            OfficeCard(raised: true) {
-                Button {
-                    if let topicID = person.topicID {
-                        office.open(CheinLink.to("club-topic-detail") + "?topicId=\(topicID)")
-                    }
-                } label: {
-                    HStack(alignment: .top, spacing: CheinSpace.side) {
-                        // `<img src="assets/fe-night.jpg">` 125 × 86, radius 12, object-fit:cover.
-                        L09CheckinRemoteImage(url: person.coverURL) {
-                            if record == nil {
-                                CheinPicture("fe-night.jpg")
-                            } else {
-                                Image(systemName: "photo")
-                                    .font(.chein(.body))
-                                    .foregroundStyle(CheinColor.textTertiary)
-                            }
-                        }
-                            .frame(
-                                width: CheinSpace.rowHeight + CheinSpace.rowHeight,
-                                height: CheinSpace.rowHeight + CheinSpace.side + CheinRadius.xs
-                            )
-                            .background(CheinColor.secondaryFill)
-                            .clipShape(CheinRadius.continuous(CheinRadius.s))
-                        VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                            OfficeText(copy: L09Live.server(person.session), style: .caption, color: CheinColor.textTertiary)
-                            OfficeText(copy: person.topic, style: .subhead, weight: .semibold)
-                            OfficeText(copy: person.orderLine, style: .caption, color: CheinColor.textTertiary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+            L09SettlementSection(CheinCopy(zh: "订单", en: "Order"))
+            orderCard(person)
+                .padding(.top, CheinRadius.s)
+
+            L09KVCard(rows: [
+                L09KVItem(key: CheinCopy(zh: "票种", en: "Ticket type"), value: person.ticket.text(lang)),
+                L09KVItem(key: CheinCopy(zh: "下单时间", en: "Order time"), value: person.orderTime),
+                L09KVItem(
+                    key: CheinCopy(zh: "实付", en: "Paid"),
+                    value: person.paid,
+                    valueColor: masked ? CheinColor.textTertiary : CheinColor.textPrimary,
+                    strike: masked,
+                    strong: !masked
+                ),
+                L09KVItem(
+                    key: CheinCopy(zh: "核销时间", en: "Redemption time"),
+                    value: current.verify.text(lang),
+                    valueColor: current.verifyOK ? CheinColor.success : CheinColor.textPrimary
+                ),
+                L09KVItem(key: CheinCopy(zh: "核销门店", en: "Redemption store"), value: person.store.text(lang)),
+                L09KVItem(key: CheinCopy(zh: "操作人", en: "Operator"), value: operatorText(person, step: current.step))
+            ])
+            .padding(.top, CheinRadius.s)
+
+            L09SettlementSection(CheinCopy(zh: "履约", en: "Fulfillment"))
+            L09SettlementCard {
+                if current.step < 0 {
+                    L09Dot(tone: CheinColor.destructive, word: CheinCopy(
+                        zh: "已退款 · \(current.time)",
+                        en: "Refunded · \(current.time)"
+                    ))
                     .padding(CheinSpace.side)
+                } else {
+                    // c7.steps: the step after the record's stage is the current one.
+                    L09Steps(labels: rail.map { $0.0 }, current: current.step + 1)
+                        .padding(.top, 18)
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.bottom, 14)
                 }
-                .buttonStyle(L09CheckinPressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "查看活动", en: "View event").text(lang)))
-                .accessibilityAddTraits(.isLink)
-
-                Divider().padding(.horizontal, CheinSpace.side)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    OfficeKV(key: CheinCopy(zh: "票种", en: "Ticket type").text(lang), value: person.ticket.text(lang), tall: false, keyColor: CheinColor.textTertiary)
-                    OfficeKV(key: CheinCopy(zh: "下单时间", en: "Order time").text(lang), value: person.orderTime, tall: false, keyColor: CheinColor.textTertiary)
-                    OfficeKV(
-                        key: CheinCopy(zh: "实付", en: "Paid").text(lang),
-                        value: person.paid,
-                        valueColor: masked ? CheinColor.textTertiary : CheinColor.textPrimary,
-                        strike: masked,
-                        strong: !masked,
-                        tall: false, keyColor: CheinColor.textTertiary
-                    )
-                    OfficeKV(
-                        key: CheinCopy(zh: "核销时间", en: "Redemption time").text(lang),
-                        value: current.verify.text(lang),
-                        valueColor: current.verifyOK ? CheinColor.success : CheinColor.textPrimary,
-                        tall: false, keyColor: CheinColor.textTertiary
-                    )
-                    OfficeKV(key: CheinCopy(zh: "核销门店", en: "Redemption store").text(lang), value: person.store.text(lang), tall: false, keyColor: CheinColor.textTertiary)
-                    OfficeKV(
-                        key: CheinCopy(zh: "操作人", en: "Operator").text(lang),
-                        value: operatorText(person, step: current.step),
-                        tall: false, keyColor: CheinColor.textTertiary
-                    )
-                }
-                .padding(.horizontal, CheinSpace.side)
-
-                Divider().padding(.horizontal, CheinSpace.side)
-
-                railView(step: current.step)
-                    .padding(CheinSpace.side)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(Text(CheinCopy(zh: "履约轨迹", en: "Fulfillment trail").text(lang)))
             }
+            .padding(.top, CheinRadius.s)
 
             if current.canRefund {
                 refundFoot
-                    .padding(.top, CheinRadius.s)
+                    .padding(.top, CheinSpace.sectionTop)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
     }
 
-    private func railView(step: Int) -> some View {
-        // Dot slot = halo diameter, so the dashed track runs through every dot's centre.
-        let slot = CheinSpace.titleToContent
-        return ZStack(alignment: .top) {
-            GeometryReader { geo in
-                OfficeRailDash()
-                    .stroke(CheinColor.textTertiary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
-                    .frame(height: 1)
-                    .padding(.horizontal, geo.size.width * 0.12)
-                    .padding(.top, slot / 2)
-            }
-            .frame(height: slot)
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(Array(rail.enumerated()), id: \.offset) { index, item in
-                    let lit = step >= 0 && index <= step
-                    let current = lit && index == step
-                    let color = lit ? (item.1 ? CheinColor.success : CheinColor.warning) : CheinColor.textTertiary
-                    VStack(spacing: CheinSpace.xsSpace) {
-                        ZStack {
-                            if current {
-                                // Prototype: 0 0 0 7px <tone>33 halo around the current step.
-                                Circle()
-                                    .fill(color.opacity(0.2))
-                                    .frame(width: slot, height: slot)
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                            // 0 0 0 4px var(--elev) ring that cuts the track around each dot.
-                            Circle()
-                                .fill(CheinColor.surface)
-                                .frame(width: CheinRadius.s + CheinRadius.xs, height: CheinRadius.s + CheinRadius.xs)
-                            Circle()
-                                .fill(color)
-                                .frame(width: CheinRadius.s, height: CheinRadius.s)
-                        }
-                        .frame(width: slot, height: slot)
-                        .animation(CheinMotion.pop, value: step)
-                        Text(item.0.text(lang))
-                            .font(.chein(.caption, weight: lit && index == step ? .semibold : .regular))
-                            .foregroundStyle(color)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
+    /// `B.row({ html: name, sub: phone, lead: avatar 48, right: call })` → 客户详情.
+    private func memberCard(_ person: Shown, masked: Bool) -> some View {
+        let callable = !masked && person.callable
+        return L09SettlementCard {
+            Button {
+                if let memberID = person.memberID {
+                    office.open(CheinLink.to("club-customer-detail") + "?memberId=\(memberID)")
+                }
+            } label: {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    L09CheckinRemoteImage(url: person.avatarURL) {
+                        OfficeMark(name: person.name, diameter: 48, avatar: person.avatar)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(width: 48, height: 48)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                        OfficeText(copy: shownName, style: .subhead, weight: .semibold)
+                        OfficeText(
+                            copy: masked
+                                ? CheinCopy(zh: "号码已隐藏", en: "Number hidden")
+                                : L09Live.server(person.phone),
+                            style: .footnote,
+                            color: CheinColor.textTertiary
+                        )
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if callable {
+                        // Room for the call button laid over this row.
+                        Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinRadius.xs)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L09SettlementRowPress())
+            .accessibilityLabel(Text(shownName.text(lang)))
+            .accessibilityHint(Text(CheinCopy(zh: "查看客户", en: "View customer").text(lang)))
+            .overlay(alignment: .trailing) {
+                if callable {
+                    HStack(spacing: CheinRadius.s) {
+                        OfficeCallButton(label: CheinCopy(zh: "拨打 \(person.name) 的电话", en: "Call \(person.nameEn)")) {
+                            sheet = .phone
+                        }
+                        .environment(\.officeEventOps, true)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .hidden()
+                    }
+                    .padding(.trailing, CheinSpace.side)
                 }
             }
+        }
+    }
+
+    /// `B.row({ html: topic, sub: 'session · 单号', lead: cover 64 × 48 r10 })` → 主题详情.
+    private func orderCard(_ person: Shown) -> some View {
+        L09SettlementCard {
+            Button {
+                if let topicID = person.topicID {
+                    office.open(CheinLink.to("club-topic-detail") + "?topicId=\(topicID)")
+                }
+            } label: {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    L09CheckinRemoteImage(url: person.coverURL) {
+                        if record == nil {
+                            CheinPicture("fe-night.jpg")
+                        } else {
+                            Image(systemName: "photo")
+                                .font(.chein(.body))
+                                .foregroundStyle(CheinColor.textTertiary)
+                        }
+                    }
+                    .frame(width: 64, height: 48)
+                    .background(CheinColor.secondaryFill)
+                    .clipShape(CheinRadius.continuous(10))
+                    .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                        OfficeText(copy: person.topic, style: .subhead, weight: .semibold)
+                        Text(L09Live.server(person.session).text(lang) + " · " + person.orderLine.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinRadius.xs)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L09SettlementRowPress())
+            .accessibilityLabel(Text(person.topic.text(lang)))
+            .accessibilityHint(Text(CheinCopy(zh: "查看活动", en: "View event").text(lang)))
+            .accessibilityAddTraits(.isLink)
         }
     }
 
@@ -615,15 +610,6 @@ struct CheckinScreen: View {
         let digits: String = phone.filter { (character: Character) -> Bool in character.isNumber || character == "+" }
         guard !digits.isEmpty, let url = URL(string: "tel:\(digits)") else { return }
         openURL(url)
-    }
-}
-
-private struct OfficeRailDash: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        return path
     }
 }
 

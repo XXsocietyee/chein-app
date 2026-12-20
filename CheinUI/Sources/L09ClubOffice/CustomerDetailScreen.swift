@@ -85,10 +85,9 @@ struct CustomerDetailScreen: View {
 
     var body: some View {
         OfficePage(
-            title: person.name,
-            navTitle: CheinCopy(zh: "客户", en: "Customers"),
-            showsLargeTitle: !isStatus,
-            titleAccessory: isStatus ? nil : AnyView(OfficeMark(name: person.name.zh, diameter: CheinSpace.fieldHeight, avatar: person.avatar))
+            title: CheinCopy(zh: "客户", en: "Customer"),
+            navTitle: CheinCopy(zh: "客户", en: "Customer"),
+            showsLargeTitle: !isStatus
         ) {
             switch mode {
             case "loading":
@@ -102,8 +101,8 @@ struct CustomerDetailScreen: View {
                 OfficeStatus(
                     symbol: "lock",
                     title: CheinCopy(zh: "当前身份不能查看客户", en: "Your current role can't view customers"),
-                    detail: CheinCopy(zh: "请联系主理人调整角色权限，或返回客户列表", en: "Contact the club host to adjust role permissions, or go back to the customer list"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                    primary: false,
                     hugAction: true,
                     action: { office.back() }
                 )
@@ -227,119 +226,76 @@ struct CustomerDetailScreen: View {
         let refunded: String = liveDetail.map { (detail: L09LiveCustomerDetail) -> String in String(detail.refundedCount) } ?? "1"
         let paidText: String = liveDetail?.paidAmountText ?? "¥1,280.00"
         let canEdit: Bool = liveDetail?.canEdit ?? true
-        let stats: [(String, CheinCopy)] = [
-            ("\(person.verified)", CheinCopy(zh: "到店次数", en: "Store visits")),
-            ("\(person.pending)", CheinCopy(zh: "待核销", en: "Awaiting redemption")),
-            (refunded, CheinCopy(zh: "已退款", en: "Refunded"))
+        let stats: [L09StatItem] = [
+            L09StatItem(value: "\(person.verified)", label: CheinCopy(zh: "到店次数", en: "Store visits")),
+            L09StatItem(value: "\(person.pending)", label: CheinCopy(zh: "待核销", en: "To redeem"), dot: person.pending > 0 ? CheinColor.warning : nil),
+            L09StatItem(value: refunded, label: CheinCopy(zh: "已退款", en: "Refunded"))
         ]
         return VStack(alignment: .leading, spacing: 0) {
+            // `.clubs-b-pt` name (34 pt bold) with the 60 pt mark on the right.
+            HStack(alignment: .center, spacing: CheinSpace.side) {
+                OfficeText(copy: person.name, style: .largeTitle, weight: .bold)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                OfficeMark(name: person.name.zh, diameter: 60, avatar: person.avatar)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, 2)
+
             OfficeText(copy: recentLine, style: .footnote, color: CheinColor.textTertiary)
                 .padding(.horizontal, CheinSpace.side)
 
-            VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                OfficeText(copy: CheinCopy(zh: "累计实付", en: "Total paid"), style: .caption, color: CheinColor.textTertiary)
+            Group {
                 if locked {
-                    OfficeText(copy: CheinCopy(zh: "无查看权限", en: "No view permission"), style: .title3, weight: .semibold, color: CheinColor.textTertiary)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                        OfficeText(copy: CheinCopy(zh: "无查看权限", en: "No view permission"), style: .title2, weight: .heavy, color: CheinColor.textTertiary)
+                        OfficeText(copy: CheinCopy(zh: "累计实付", en: "Total paid"), style: .subhead, weight: .medium, color: CheinColor.textTertiary)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
                 } else {
-                    Text(paidText)
-                        .font(.chein(.title1, weight: .heavy))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    L09Hero(value: liveDetail == nil ? "1,280" : paidText, label: CheinCopy(zh: "累计实付", en: "Total paid"), currency: liveDetail == nil ? "¥" : nil)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, CheinSpace.titleToContent + 4)
 
-            HStack(alignment: .center, spacing: CheinSpace.side) {
-                OfficeText(copy: person.phone, style: .subhead, color: CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            // `.row{gap:8px}`: the number, then the call button right after it.
+            HStack(alignment: .center, spacing: CheinRadius.xs) {
+                OfficeText(copy: person.phone, style: .footnote, color: CheinColor.textSecondary)
                 if person.showsCall {
                     OfficeCallButton(
                         label: CheinCopy(zh: "拨打 \(person.name.zh) 的电话", en: "Call \(person.name.en)"),
                         action: { showPhone = true }
                     )
+                    .environment(\.officeEventOps, true)
                 }
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.xs)
 
-            OfficeSection(CheinCopy(zh: "客户概览", en: "Customer overview"))
-            HStack(alignment: .top, spacing: CheinRadius.xs) {
-                ForEach(Array(stats.enumerated()), id: \.offset) { _, item in
-                    VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                        Text(item.0)
-                            .font(.chein(.title1, weight: .heavy))
-                            .monospacedDigit()
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(item.1.text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
+            L09SettlementSection(CheinCopy(zh: "客户概览", en: "Customer overview"))
+            L09Stats(items: stats)
+                .padding(.top, CheinRadius.xs)
 
-            OfficeSection(CheinCopy(zh: "参与记录", en: "Participation history"))
+            L09SettlementSection(CheinCopy(zh: "参与记录", en: "Participation history"))
+                .padding(.top, CheinRadius.s)
             if shownRecords.isEmpty {
-                OfficeCard {
-                    OfficeText(copy: CheinCopy(zh: "暂无参与记录", en: "No participation records yet"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                L09SettlementCard {
+                    OfficeText(copy: CheinCopy(zh: "暂无参与记录", en: "No participation records yet"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                         .frame(maxWidth: .infinity)
-                        .padding(CheinRadius.card)
+                        .padding(22)
                 }
+                .padding(.top, CheinRadius.xs)
             } else {
-                VStack(spacing: CheinRadius.xs) {
-                    ForEach(shownRecords) { record in
-                        Button {
-                            if !record.live {
-                                office.open(CheinLink.to("topic-detail") + "?id=t1")
-                            } else if let topicID = record.topicID {
-                                office.open(CheinLink.to("topic-detail") + "?id=\(topicID)")
-                            }
-                        } label: {
-                            HStack(alignment: .center, spacing: CheinSpace.side) {
-                                VStack(spacing: CheinSpace.xsSpace) {
-                                    Text(record.day)
-                                        .font(.chein(.title2, weight: .bold))
-                                        .foregroundStyle(CheinColor.textPrimary)
-                                    OfficeText(copy: record.month, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                                }
-                                .frame(minWidth: CheinHit.minimum)
-                                VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                                    OfficeText(copy: record.title, style: .subhead, weight: .medium)
-                                    HStack(alignment: .firstTextBaseline, spacing: CheinSpace.xsSpace) {
-                                        Text(record.status.text(lang))
-                                            .font(.chein(.footnote))
-                                            .foregroundStyle(record.tone)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                        OfficeText(copy: CheinCopy(zh: "· 查看活动", en: "· View event"), style: .footnote, color: CheinColor.textTertiary)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                Image(systemName: "chevron.right")
-                                    .font(.chein(.footnote, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textTertiary)
-                            }
-                            .padding(.horizontal, CheinSpace.side - CheinRadius.xs / 4)
-                            .padding(.vertical, CheinRadius.s)
-                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                            .contentShape(CheinRadius.continuous(CheinRadius.m))
-                        }
-                        .buttonStyle(L09CheckinPressStyle())
-                        .accessibilityLabel(Text(record.openLabel.text(lang)))
-                        .accessibilityAddTraits(.isLink)
+                L09SettlementCard {
+                    ForEach(Array(shownRecords.enumerated()), id: \.element.id) { index, record in
+                        recordRow(record, divided: index > 0)
                     }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs)
             }
 
-            OfficeSection(editing ? CheinCopy(zh: "编辑标签与备注", en: "Edit tags and notes") : CheinCopy(zh: "标签与备注", en: "Tags and notes")) {
+            L09SettlementSection(editing ? CheinCopy(zh: "编辑标签与备注", en: "Edit tags and notes") : CheinCopy(zh: "标签与备注", en: "Tags and notes")) {
                 if editing {
                     Button {
                         cancelEdit()
@@ -355,6 +311,7 @@ struct CustomerDetailScreen: View {
 
             if editing {
                 OfficeSettle { editor }
+                    .padding(.top, CheinRadius.xs)
                     .transition(.opacity)
             } else {
                 OfficeCard {
@@ -384,9 +341,56 @@ struct CustomerDetailScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, CheinSpace.side - CheinRadius.xs / 4)
                 }
+                .padding(.top, CheinRadius.xs)
                 .transition(.opacity)
             }
         }
+    }
+
+    /// `B.row({ lead: day/month, html: title, right: r3.dot(tone, status) })` → 活动详情.
+    private func recordRow(_ record: Record, divided: Bool) -> some View {
+        Button {
+            if !record.live {
+                office.open(CheinLink.to("topic-detail") + "?id=t1")
+            } else if let topicID = record.topicID {
+                office.open(CheinLink.to("topic-detail") + "?id=\(topicID)")
+            }
+        } label: {
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                VStack(spacing: 2) {
+                    Text(record.day)
+                        .font(.chein(.title2, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textPrimary)
+                    OfficeText(copy: record.month, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                }
+                .frame(width: CheinHit.minimum)
+                OfficeText(copy: record.title, style: .subhead, weight: .semibold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                L09Dot(tone: record.tone, word: record.status)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if divided {
+                    Rectangle()
+                        .fill(CheinColor.separator)
+                        .frame(height: 0.5)
+                        .padding(.leading, CheinSpace.side)
+                }
+            }
+        }
+        .buttonStyle(L09SettlementRowPress())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(record.openLabel.text(lang)))
+        .accessibilityValue(Text(record.status.text(lang)))
+        .accessibilityAddTraits(.isLink)
     }
 
     private var recentLine: CheinCopy {
@@ -409,65 +413,26 @@ struct CustomerDetailScreen: View {
                 if !draftTags.isEmpty {
                     tagWrap(draftTags, removable: true)
                 }
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    ZStack(alignment: .leading) {
-                        if tagDraft.isEmpty {
-                            Text(CheinCopy(zh: "加个标签，例如：常客", en: "Add a tag, e.g. Regular").text(lang))
-                                .font(.chein(.body))
-                                .foregroundStyle(CheinColor.textTertiary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .allowsHitTesting(false)
-                        }
-                        TextField("", text: $tagDraft)
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .focused($tagFocused)
-                            .onSubmit(addTag)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                    .background(
-                        tagFocused ? CheinColor.textPrimary.opacity(0.14) : CheinColor.secondaryFill,
-                        in: CheinRadius.continuous(CheinRadius.s)
+                // FORMS-REVOLUT capsule fields (kit `CheinTextField`): floating label, native focus, ⓧ clear.
+                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                    CheinTextField(
+                        CheinCopy(zh: "加个标签，例如：常客", en: "Add a tag, e.g. Regular").text(lang),
+                        text: $tagDraft,
+                        submitLabel: .done,
+                        focus: $tagFocused,
+                        onSubmit: addTag
                     )
-                    .contentShape(CheinRadius.continuous(CheinRadius.s))
-                    .onTapGesture { tagFocused = true }
-                    .animation(CheinMotion.glass, value: tagFocused)
-                    .accessibilityLabel(Text(CheinCopy(zh: "新标签", en: "New tag").text(lang)))
                     OfficeMiniButton(title: CheinCopy(zh: "添加", en: "Add").text(lang)) { addTag() }
                 }
-                ZStack(alignment: .topLeading) {
-                    if draftRemark.isEmpty {
-                        Text(CheinCopy(zh: "备注：口味偏好、常带谁、下次要留意什么", en: "Note: taste preferences, who they usually bring, what to watch for next time").text(lang))
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .allowsHitTesting(false)
-                    }
-                    TextField("", text: $draftRemark, axis: .vertical)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(3...8)
-                        .focused($remarkFocused)
-                }
-                .padding(.horizontal, CheinSpace.side - CheinRadius.xs / 4)
-                .padding(.vertical, CheinRadius.s)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight + CheinSpace.cta, alignment: .topLeading)
-                .background(
-                    remarkFocused ? CheinColor.textPrimary.opacity(0.14) : CheinColor.secondaryFill,
-                    in: CheinRadius.continuous(CheinRadius.s)
+                CheinTextField(
+                    CheinCopy(zh: "备注", en: "Note").text(lang),
+                    text: $draftRemark,
+                    helper: CheinCopy(zh: "口味偏好、常带谁、下次要留意什么", en: "Taste, who they bring, what to watch for").text(lang),
+                    limit: 200,
+                    multiline: true,
+                    submitLabel: .return,
+                    focus: $remarkFocused
                 )
-                .contentShape(CheinRadius.continuous(CheinRadius.s))
-                .onTapGesture { remarkFocused = true }
-                .animation(CheinMotion.glass, value: remarkFocused)
-                .accessibilityLabel(Text(CheinCopy(zh: "备注", en: "Note").text(lang)))
-                OfficeText(
-                    copy: CheinCopy(zh: "\(draftRemark.count)/200", en: "\(draftRemark.count)/200"),
-                    style: .caption,
-                    color: CheinColor.textTertiary,
-                    alignment: .trailing
-                )
-                .frame(maxWidth: .infinity, alignment: .trailing)
                 if saveError {
                     OfficeInlineError(
                         title: CheinCopy(zh: "标签与备注没保存成功", en: "Tags and notes weren't saved"),
