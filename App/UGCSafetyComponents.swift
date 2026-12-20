@@ -531,7 +531,8 @@ struct UGCReportSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if reason.isEmergency {
-                    CYStatusChip("ugc.safety.status.urgent", tone: .danger, systemImage: "bolt.fill")
+                    // QA-165: the key lives in UGCSafety.xcstrings; without the table the chip painted the raw key.
+                    CYStatusChip("ugc.safety.status.urgent", tone: .danger, systemImage: "bolt.fill", tableName: "UGCSafety")
                 }
             }
             .padding(CYSpacing.md)
