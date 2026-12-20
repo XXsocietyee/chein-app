@@ -1,0 +1,173 @@
+import XCTest
+@testable import Questify
+
+final class LocalStoryStudioTests: XCTestCase {
+    func testBothOriginalThemesHaveDistinctPlayableBranches() throws {
+        let ferry = StudioStory.ferry(), greenhouse = StudioStory.greenhouse()
+        XCTAssertNotEqual(ferry.style, greenhouse.style)
+        for story in [ferry, greenhouse] {
+            XCTAssertFalse(story.scenes.contains { $0.game == .field })
+        }
+        let files = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: "StudioStories") ?? []
+        XCTAssertEqual(StudioStory.examples.count, files.count)
+        for story in [ferry, greenhouse] + StudioStory.examples {
+            XCTAssertEqual(try StudioStory.decodeDocument(story.encodedFile()), story)
+            XCTAssertNil(story.issue)
+            for choice in [0, 1] {
+                var run = StudioRun()
+                var visited = Set<UUID>()
+                while story.scenes.indices.contains(run.index) {
+                    let scene = story.scenes[run.index]
+                    guard visited.insert(scene.id).inserted else { return XCTFail("Unexpected loop") }
+                    let before = run
+                    run.advance(from: scene.id, in: story)
+                    XCTAssertEqual(before, run)
+                    let answer: StudioRun.Answer
+                    switch scene.game {
+                    case .scratch: answer = .reveal
+                    case .quiz, .find: answer = .pick(scene.choices[0])
+                    case .partners: answer = .partners(scene.choices[0], read: [1, 2])
+                    case .order: answer = .order(scene.choices)
+                    case .fork: answer = .pick(scene.choices[choice])
+                    case .shake: answer = .pulses(3)
+                    case .field: answer = .field
+                    }
+                    guard run.submit(answer, for: scene.id, in: story) else { return XCTFail("Unplayable scene") }
+                    XCTAssertFalse(run.submit(answer, for: scene.id, in: story))
+                    run.advance(from: scene.id, in: story)
+                    run = try JSONDecoder().decode(StudioRun.self, from: JSONEncoder().encode(run))
+                    XCTAssertTrue(run.valid(in: story))
+                }
+                let selected: StudioStory.Route = choice == 0 ? .first : .second
+                let expected = story.scenes.filter { $0.route == .both || $0.route == selected }
+                XCTAssertEqual(visited, Set(expected.map(\.id)))
+                XCTAssertEqual(run.route, story.scenes.contains { $0.game == .fork } ? selected : .both)
+            }
+        }
+    }
+
+    func testChangingLookPreservesTheCompleteSceneGraph() throws {
+        XCTAssertEqual(Set(StudioStory.Style.allCases.map { $0.rawValue.uppercased() }), Set(CYThemeLook.Style.allCases.map { $0.rawValue }))
+        let original = StudioStory.greenhouse()
+        for style in StudioStory.Style.allCases {
+            var next = original
+            next.style = style
+            let copy = try StudioStory.decodeDocument(next.encodedFile())
+            XCTAssertEqual(copy.style, style)
+            XCTAssertEqual(copy.scenes, original.scenes)
+        }
+    }
+
+    func testWrongGuessesPartialTeamAndStaleCallbacksCannotPass() {
+        for kind in [StudioStory.Game.quiz, .find, .partners, .order, .shake, .scratch] {
+            let scene = StudioStory.Scene(game: kind, prompt: "判断", items: "甲\n乙", payoff: "完成", clueA: "一", clueB: "二")
+            let story = StudioStory(title: "验题", style: .paper, scenes: [scene])
+            var run = StudioRun()
+            XCTAssertNil(story.issue)
+            for wrong in [StudioRun.Answer.pick("乙"), .partners("甲", read: [1]), .order(["乙", "甲"]), .pulses(2), .field] {
+                XCTAssertFalse(run.submit(wrong, for: scene.id, in: story))
+            }
+            XCTAssertFalse(run.submit(.reveal, for: UUID(), in: story))
+            XCTAssertEqual(run, StudioRun())
+        }
+    }
+
+    func testDraftCanChangeWhileFrozenVersionsAndTheirBookmarksSurviveReloadAndRollback() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("library.json")
+        var project = StudioProject(draft: .ferry())
+        let original = project.draft
+        try project.freeze()
+        var run = StudioRun()
+        XCTAssertTrue(run.submit(.reveal, for: original.scenes[0].id, in: original))
+        run.advance(from: original.scenes[0].id, in: original)
+        project.draft.title = "重写"
+        project.draft.scenes[0].game = .shake
+        try project.freeze()
+        try project.freeze()
+        try project.bookmark(run, version: 1)
+        XCTAssertEqual(project.current, 2)
+        XCTAssertEqual(project.editions.count, 2)
+        XCTAssertEqual(project.editions[1].run, StudioRun())
+        let archive = StudioArchive(projects: [project])
+        try archive.save(to: file)
+        let copies = try StudioArchive.frozenCopies(from: file)
+        XCTAssertEqual(copies.map(\.version), [2, 1])
+        XCTAssertEqual(copies.last?.story, original)
+        var restored = try XCTUnwrap(StudioArchive.read(from: file).projects.first)
+        XCTAssertEqual(restored, project)
+        restored.restore(1)
+        XCTAssertEqual(restored.current, 1)
+        XCTAssertEqual(restored.draft, original)
+        XCTAssertEqual(restored.editions[0].run.index, 1)
+        XCTAssertEqual(restored.editions[1].story.title, "重写")
+        XCTAssertThrowsError(try restored.bookmark(run, version: 3))
+        try Data("{}".utf8).write(to: file)
+        XCTAssertThrowsError(try StudioArchive.read(from: file))
+    }
+
+    func testBrokenDraftCannotBecomeEditionOrOverwriteHistory() throws {
+        var project = StudioProject(draft: .ferry())
+        try project.freeze()
+        let saved = project.editions
+        project.draft.scenes.removeAll { $0.route == .first }
+        XCTAssertThrowsError(try project.freeze())
+        project.draft = .greenhouse()
+        project.draft.scenes[0].clueB = " "
+        XCTAssertThrowsError(try project.freeze())
+        project.draft = .ferry()
+        project.draft.scenes[0].route = .second
+        XCTAssertThrowsError(try project.freeze())
+        project.draft = .ferry()
+        project.draft.scenes[1].items = "鹤\n鹤"
+        XCTAssertThrowsError(try project.freeze())
+        project.draft = .greenhouse()
+        project.draft.scenes.append(project.draft.scenes[0])
+        XCTAssertThrowsError(try project.freeze())
+        XCTAssertEqual(project.editions, saved)
+    }
+
+    func testTransferIncludesOnlyContentAndGetsFreshLocalIdentity() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        var project = StudioProject(draft: .ferry())
+        try project.freeze()
+        project.draft.title = "尚未冻结的草稿"
+        let bytes = try project.editions[0].story.encodedFile()
+        let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        XCTAssertEqual(Set(envelope.keys), ["format", "story"])
+        let content = try XCTUnwrap(envelope["story"] as? [String: Any])
+        XCTAssertEqual(Set(content.keys), ["title", "style", "scenes"])
+        try bytes.write(to: file)
+        let imported = try StudioStory.readFile(file)
+        XCTAssertNotEqual(imported.title, project.draft.title)
+        XCTAssertTrue(Set(imported.scenes.map(\.id)).isDisjoint(with: project.draft.scenes.map(\.id)))
+        XCTAssertEqual(imported.scenes.map(\.prompt), project.draft.scenes.map(\.prompt))
+        XCTAssertNil(imported.issue)
+    }
+
+    func testFieldKeyIsBoundAndOnlyFieldResultAdvancesIt() {
+        var scene = StudioStory.Scene(game: .field, prompt: "调频", items: "unknown-plugin", payoff: "调谐完成")
+        XCTAssertNotNil(scene.issue)
+        scene.items = "director"
+        XCTAssertNotNil(scene.issue)
+        scene.clueA = "人物线"; scene.clueB = "物证线"
+        XCTAssertNil(scene.issue)
+        scene.items = "site"
+        XCTAssertNotNil(scene.issue)
+        scene.clueA = "演练城 · 纸桥"
+        scene.clueB = "档案里画有三座桥。\n答案：3|三|三座"
+        XCTAssertNil(scene.issue)
+        let evidence = StudioSitePuzzle(scene: scene)
+        XCTAssertEqual(evidence?.evidence, "档案里画有三座桥。")
+        XCTAssertEqual(evidence?.accepts("三座", via: .archive), true)
+        scene.items = "dial"
+        let story = StudioStory(title: "调频实验", style: .cyber, scenes: [scene])
+        XCTAssertNil(story.issue)
+        var run = StudioRun()
+        XCTAssertFalse(run.submit(.pick("dial"), for: scene.id, in: story))
+        XCTAssertFalse(run.submit(.reveal, for: scene.id, in: story))
+        XCTAssertTrue(run.submit(.field, for: scene.id, in: story))
+    }
+}

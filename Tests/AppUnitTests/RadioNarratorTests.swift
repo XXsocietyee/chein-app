@@ -128,4 +128,19 @@ final class RadioNarratorTests: XCTestCase {
         #endif
         throw XCTSkip("Chinese on-device model unavailable on this host")
     }
+
+    func testCustomDirectorSeesOnlyTheNewStoryAndPersistsNoText() async throws {
+        let direction = RadioNarrator.Direction(person: "画家留下的信", evidence: "颜料瓶上的标签")
+        let question = "昨天是谁拿走了画框"
+        let context = direction.context(raining: true, minutes: 10, question: question)
+        let cue = await RadioNarrator.select(RadioNarrator.fallback(raining: true, minutes: 10, evidenceCount: 0), context: context) { input in
+            XCTAssertTrue(input.contains(question) && input.contains("画家") && input.contains("颜料瓶"))
+            XCTAssertTrue(input.contains("雨天室内") && input.contains("10分钟"))
+            XCTAssertFalse(input.contains("旧电台") || input.contains("小满"))
+            return ("repair", "direct")
+        }
+        XCTAssertEqual(cue.branch, .repair)
+        let saved = String(decoding: try JSONEncoder().encode(cue), as: UTF8.self)
+        XCTAssertFalse(saved.contains("画家") || saved.contains(question) || saved.contains("颜料瓶"))
+    }
 }

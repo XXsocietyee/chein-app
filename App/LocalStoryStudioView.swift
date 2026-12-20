@@ -1,0 +1,626 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+private typealias StudioReview = (UUID, Int, UUID?) -> AnyView
+
+private struct StudioPlay: Identifiable {
+    let id = UUID()
+    let projectID: UUID
+    let version: Int?
+    let story: StudioStory
+    let initial: StudioRun
+}
+
+/// Device library. TEST transfers use separate explicit actions and never publish a topic.
+@MainActor struct LocalStoryStudioView: View {
+    private let review: StudioReview?
+    #if DEBUG
+    @Environment(\.studioRemotePreview) private var remotePreview
+    @Environment(\.studioVault) private var vaultAPI
+    @State private var vaultVisit: StudioVaultVisit?
+    @State private var remoteEdition: StudioProject.Edition?
+    #endif
+    private let file = StudioArchive.localFile
+    @Environment(\.dismiss) private var dismiss
+    @State private var library = StudioArchive()
+    @State private var loaded = false
+    @State private var unreadable = false
+    @State private var importing = false
+    @State private var importFailed = false
+    @State private var editing: StudioProject?
+    @State private var playing: StudioPlay?
+    @State private var deleting: StudioProject?
+    @State private var restoring: StudioProject?
+    @State private var failed = false
+
+    init() { review = nil }
+    init<Review: View>(@ViewBuilder review: @escaping (UUID, Int, UUID?) -> Review) {
+        self.review = { AnyView(review($0, $1, $2)) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if unreadable {
+                    Text("本机草稿暂时无法读取，原文件已保留。请解锁设备后重新打开。")
+                } else if loaded {
+                    Section("功能测试 · 待 UI 设计") {
+                        #if DEBUG
+                        if let vaultAPI, vaultAPI.current {
+                            Button("TEST 我的云端版本") { vaultVisit = StudioVaultVisit(api: vaultAPI) }
+                                .accessibilityIdentifier("studio.vault.open")
+                        }
+                        #endif
+                        Button("导入 JSON 草稿") { importing = true }.accessibilityIdentifier("studio.import")
+                        ForEach(Array(StudioStory.examples.enumerated()), id: \.offset) { index, example in
+                            Button(example.title) { importDraft(example) }
+                                .accessibilityIdentifier("studio.example.\(index)")
+                        }
+                    }
+                    Section {
+                        Button("渡口的蓝信封 · 纸笺") { editing = StudioProject(draft: .ferry()) }
+                            .accessibilityIdentifier("studio.ferry")
+                        Button("温室断讯 · 霓虹") { editing = StudioProject(draft: .greenhouse()) }
+                            .accessibilityIdentifier("studio.greenhouse")
+                    } header: { Text("用模板新建") }
+                    footer: { Text("仅供本机试玩，不会发布。能使用这台设备的人可以打开草稿。") }
+                    ForEach(library.projects) { project in
+                        projectSection(project)
+                    }
+                }
+            }
+            .accessibilityIdentifier("studio.list")
+            .navigationTitle("本机创作")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("关闭") { dismiss() }.accessibilityIdentifier("studio.close") }
+        }
+        #if DEBUG
+        .sheet(item: $remoteEdition) { edition in
+            if let remotePreview { remotePreview(edition.story) }
+        }
+        .sheet(item: $vaultVisit) { visit in
+            StudioVaultView(session: visit.api.session, api: visit.api, store: store)
+        }
+        .onChange(of: vaultAPI?.revision) { _, _ in
+            remoteEdition = nil
+            vaultVisit = nil
+        }
+        #endif
+        .task {
+            do { library = try StudioArchive.read(from: file); loaded = true }
+            catch { unreadable = true }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
+            do {
+                guard let url = try result.get().first else { return }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                importDraft(try StudioStory.readFile(url))
+            } catch { importFailed = true }
+        }
+        .alert("文件无法导入，请核对主题格式、场景与分支。", isPresented: $importFailed) {}
+        .sheet(item: $editing) { project in
+            StudioEditor(project: project) { updated in store(updated) }
+        }
+        .fullScreenCover(item: $playing) { play in
+            StudioPlayer(play: play, review: review) { run in
+                guard let version = play.version,
+                      var project = library.projects.first(where: { $0.id == play.projectID }),
+                      (try? project.bookmark(run, version: version)) != nil else { return false }
+                return store(project)
+            }
+        }
+        .confirmationDialog("清除全部本机版本和书签？", isPresented: pending($deleting), presenting: deleting) { project in
+            Button("删除主题", role: .destructive) {
+                var updated = library
+                updated.projects.removeAll { $0.id == project.id }
+                failed = !write(updated)
+            }
+        }
+        .confirmationDialog("恢复此版本并替换当前草稿？已有试玩版本和各自的书签都会保留。",
+                            isPresented: pending($restoring), presenting: restoring) { project in
+            Button("恢复为当前版") { failed = !store(project) }.accessibilityIdentifier("studio.restore.confirm")
+        }
+        .alert("保存失败，原文件已保留。", isPresented: $failed) {}
+    }
+
+    @ViewBuilder private func projectSection(_ project: StudioProject) -> some View {
+        Section {
+            Button("编辑草稿") { editing = project }.accessibilityIdentifier("studio.edit")
+            ForEach(project.editions.reversed()) { edition in
+                let current = project.current == edition.id
+                let resume = edition.run != StudioRun() && edition.run.index < edition.story.scenes.count
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: "\(edition.story.title) · v\(edition.id)" + (current ? " · 当前" : ""))
+                        .accessibilityIdentifier("studio.edition.\(edition.id)")
+                    HStack {
+                        Button(resume ? "继续试玩" : "试玩") {
+                            if edition.run.index == edition.story.scenes.count, let first = edition.story.scenes.first {
+                                PlayReviewEvent.note(storyID: project.id, version: edition.id, sceneID: first.id, action: .replay)
+                            }
+                            playing = StudioPlay(projectID: project.id, version: edition.id, story: edition.story,
+                                                 initial: resume ? edition.run : StudioRun())
+                        }
+                        .accessibilityIdentifier("studio.play.\(edition.id)")
+                        if !current || edition.story != project.draft {
+                            Button("恢复版本") {
+                                var next = project
+                                next.restore(edition.id)
+                                restoring = next
+                            }
+                            .accessibilityIdentifier("studio.restore.\(edition.id)")
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                    if let review {
+                        NavigationLink("查看本版试玩记录") {
+                            ScrollView { review(project.id, edition.id, nil).padding() }
+                        }
+                        .accessibilityIdentifier("studio.review.\(edition.id)")
+                    }
+                    StudioExportButton(story: edition.story, version: edition.id)
+                        .buttonStyle(.borderless)
+                    #if DEBUG
+                    if remotePreview != nil {
+                        Button("TEST 预览") { remoteEdition = edition }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("studio.test.\(edition.id)")
+                    }
+                    #endif
+                }
+            }
+            Button("删除主题", role: .destructive) { deleting = project }
+        } header: {
+            Text(verbatim: project.draft.title.isEmpty ? "未命名草稿" : project.draft.title)
+        }
+    }
+
+    private func pending(_ value: Binding<StudioProject?>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
+
+    private func importDraft(_ story: StudioStory) {
+        guard story.issue == nil else { importFailed = true; return }
+        var copy = story
+        for i in copy.scenes.indices { copy.scenes[i].id = UUID() }
+        let project = StudioProject(draft: copy)
+        guard store(project) else { failed = true; return }
+        editing = project
+    }
+
+    private func store(_ project: StudioProject) -> Bool {
+        var next = library
+        if let i = next.projects.firstIndex(where: { $0.id == project.id }) {
+            next.projects[i] = project
+        } else {
+            next.projects.insert(project, at: 0)
+        }
+        return write(next)
+    }
+
+    private func write(_ updated: StudioArchive) -> Bool {
+        do {
+            try updated.save(to: file)
+            library = updated
+            return true
+        } catch { return false }
+    }
+}
+
+
+/// Only story content crosses the export boundary. An explicit Save in Files chooses
+/// the destination. The document never receives a project, revision, run or event log.
+private struct StudioDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    let data: Data
+    init(story: StudioStory) throws { data = try story.encodedFile() }
+    init(configuration: ReadConfiguration) throws { throw CocoaError(.fileReadUnsupportedScheme) }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+@MainActor private struct StudioExportButton: View {
+    let story: StudioStory
+    let version: Int?
+    @State private var document: StudioDocument?
+    @State private var presenting = false
+    @State private var failed = false
+
+    var body: some View {
+        Button("导出 JSON（含谜底）") {
+            do {
+                document = try StudioDocument(story: story)
+                presenting = true
+            } catch { failed = true }
+        }
+        .accessibilityIdentifier(version.map { "studio.export.\($0)" } ?? "studio.export")
+        .fileExporter(isPresented: $presenting, document: document, contentType: .json,
+                      defaultFilename: version.map { "story-v\($0)" } ?? "story-draft") { result in
+            document = nil
+            if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
+                failed = true
+            }
+        }
+        .alert("未导出，请检查主题内容和存储空间。", isPresented: $failed) {}
+    }
+}
+
+@MainActor private struct StudioEditor: View {
+    let project: StudioProject
+    let store: (StudioProject) -> Bool
+    @State private var draft: StudioStory
+    @Environment(\.dismiss) private var dismiss
+    @State private var preview: StudioPlay?
+    @State private var failed = false
+    @State private var discarding = false
+
+    init(project: StudioProject, store: @escaping (StudioProject) -> Bool) {
+        self.project = project
+        self.store = store
+        _draft = State(initialValue: project.draft)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("草稿") {
+                    TextField("主题名", text: $draft.title).accessibilityIdentifier("studio.title")
+                    Picker("风格", selection: $draft.style) {
+                        Text("纸笺").tag(StudioStory.Style.paper)
+                        Text("霓虹").tag(StudioStory.Style.cyber)
+                        Text("星尘").tag(StudioStory.Style.stardust)
+                        Text("生存").tag(StudioStory.Style.survival)
+                    }
+                }
+                Section("场景") {
+                    ForEach($draft.scenes) { $scene in
+                        NavigationLink {
+                            StudioSceneEditor(scene: $scene)
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: scene.game.label + routeName(scene.route)).font(.headline)
+                                Text(verbatim: scene.prompt).lineLimit(2).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .onDelete { draft.scenes.remove(atOffsets: $0) }
+                    .onMove { draft.scenes.move(fromOffsets: $0, toOffset: $1) }
+                    Menu("添加游戏") {
+                        ForEach(StudioStory.Game.allCases, id: \.self) { kind in
+                            Button(kind.label) {
+                                draft.scenes.append(.init(game: kind, prompt: "", payoff: ""))
+                            }
+                        }
+                    }
+                }
+                Section {
+                    if let issue = draft.issue { Text(verbatim: issue).foregroundStyle(.secondary) }
+                    Button("预览草稿") {
+                        preview = StudioPlay(projectID: project.id, version: nil, story: draft, initial: StudioRun())
+                    }
+                    .disabled(draft.issue != nil).accessibilityIdentifier("studio.preview")
+                    Button("保存为本机试玩版") { save(freeze: true) }
+                        .disabled(draft.issue != nil).accessibilityIdentifier("studio.freeze")
+                    StudioExportButton(story: draft, version: nil)
+                }
+            }
+            .navigationTitle("编辑主题")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") {
+                    if draft != project.draft { discarding = true } else { dismiss() }
+                } }
+                ToolbarItem(placement: .primaryAction) { EditButton() }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("存草稿") { save(freeze: false) }.accessibilityIdentifier("studio.save")
+                }
+            }
+        }
+        .interactiveDismissDisabled(draft != project.draft)
+        .fullScreenCover(item: $preview) { StudioPlayer(play: $0, review: nil, save: { _ in true }) }
+        .confirmationDialog("放弃尚未保存的修改？", isPresented: $discarding, titleVisibility: .visible) {
+            Button("放弃修改", role: .destructive) { dismiss() }
+        }
+        .alert("未保存。请检查设备空间，或缩短草稿后再试。", isPresented: $failed) {}
+    }
+
+    private func routeName(_ route: StudioStory.Route) -> String {
+        switch route { case .both: return ""; case .first: return " · 路线一"; case .second: return " · 路线二" }
+    }
+
+    private func save(freeze: Bool) {
+        var next = project
+        next.draft = draft
+        if freeze {
+            do { try next.freeze() } catch { failed = true; return }
+        }
+        if store(next) { dismiss() } else { failed = true }
+    }
+}
+
+@MainActor private struct StudioSceneEditor: View {
+    @Binding var scene: StudioStory.Scene
+    var body: some View {
+        Form {
+            Picker("游戏", selection: $scene.game) {
+                ForEach(StudioStory.Game.allCases, id: \.self) { Text(verbatim: $0.label).tag($0) }
+            }
+            Picker("出现场合", selection: $scene.route) {
+                Text("共同").tag(StudioStory.Route.both)
+                Text("路线一").tag(StudioStory.Route.first)
+                Text("路线二").tag(StudioStory.Route.second)
+            }
+            Section("剧情与任务") {
+                TextField("玩家要做什么？", text: $scene.prompt, axis: .vertical).accessibilityIdentifier("studio.prompt")
+                TextField("提示（可选）", text: $scene.hint, axis: .vertical)
+            }
+            if scene.game == .partners {
+                Section("各自阅读，合起来解题") {
+                    TextField("甲的线索", text: $scene.clueA, axis: .vertical)
+                    TextField("乙的线索", text: $scene.clueB, axis: .vertical)
+                }
+            }
+            if scene.game == .field {
+                Picker("场景互动", selection: $scene.items) {
+                    if !StudioField.keys.contains(scene.items) { Text("请选择").tag(scene.items) }
+                    ForEach(StudioField.keys, id: \.self) { Text(verbatim: fieldLabel($0)).tag($0) }
+                }
+                if scene.items == "site" {
+                    TextField("城市和可搜索的地点", text: $scene.clueA, axis: .vertical)
+                    Text("地名以“仅查档”或“虚构”开头时不提供导航。").font(.caption)
+                    TextField("档案证据，最后一行写答案", text: $scene.clueB, axis: .vertical)
+                    Text("最后一行示例「答案：3|三|三座」").font(.footnote)
+                } else if scene.items == "director" {
+                    TextField("人物线提示", text: $scene.clueA, axis: .vertical)
+                    TextField("物证线提示", text: $scene.clueB, axis: .vertical)
+                } else {
+                    TextField("场景线索 A（选填）", text: $scene.clueA, axis: .vertical)
+                    TextField("场景线索 B（选填）", text: $scene.clueB, axis: .vertical)
+                }
+            } else if scene.game != .shake {
+                Section {
+                    TextField("填写内容", text: $scene.items, axis: .vertical).lineLimit(3...12)
+                        .accessibilityIdentifier("studio.items")
+                } header: { Text(verbatim: instruction) }
+            }
+            Section("完成后") {
+                TextField("剧情回应", text: $scene.payoff, axis: .vertical)
+                if let issue = scene.issue { Text(verbatim: issue).foregroundStyle(.secondary) }
+            }
+        }
+        .navigationTitle("编辑场景")
+    }
+
+    private func fieldLabel(_ key: String) -> String {
+        ["beacon": "空间信标", "dial": "旋钮调频", "walk": "行走观察", "filter": "滤波调试",
+         "tape": "录像线索", "duet": "双人联机", "site": "地点证据", "director": "意图与天气",
+         "sound": "17 秒声音"][key] ?? key
+    }
+
+    private var instruction: String {
+        switch scene.game {
+        case .fork: return "每行一个选择，按顺序对应路线一和路线二"
+        case .order: return "按正确顺序填写，每行一项"
+        case .find: return "第一行是目标，其余是干扰物，每行一项"
+        case .scratch: return "刮开后看到的内容"
+        default: return "第一行是正确答案，其余是干扰项，每行一项"
+        }
+    }
+}
+
+@MainActor private struct StudioPlayer: View {
+    let play: StudioPlay
+    let review: StudioReview?
+    let save: (StudioRun) -> Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var run: StudioRun
+    @State private var failed = false
+    @State private var reviewing = false
+
+    init(play: StudioPlay, review: StudioReview?, save: @escaping (StudioRun) -> Bool) {
+        self.play = play
+        self.review = review
+        self.save = save
+        _run = State(initialValue: play.initial)
+    }
+
+    private var look: CYThemeLook {
+        switch play.story.style {
+        case .paper: CYThemeLook(style: .paper, palette: .white)
+        case .cyber: CYThemeLook(style: .cyber)
+        case .stardust: CYThemeLook(style: .stardust)
+        case .survival: CYThemeLook(style: .survival)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(verbatim: play.story.title).font(.title.bold()).cyLookTitle()
+                        .accessibilityIdentifier("studio.play.title")
+                    if play.story.scenes.indices.contains(run.index) {
+                        let scene = play.story.scenes[run.index]
+                        Text(verbatim: scene.prompt).font(.body).cyLookCard()
+                            .accessibilityIdentifier("studio.play.prompt")
+                        if run.solved {
+                            if scene.game == .scratch { Text(verbatim: scene.items).font(.headline) }
+                            Text(verbatim: scene.payoff).font(.headline)
+                            Button("继续") { advance(scene) }
+                                .buttonStyle(.borderedProminent).accessibilityIdentifier("studio.next")
+                        } else {
+                            StudioInteraction(scene: scene, hint: {
+                                if let version = play.version {
+                                    PlayReviewEvent.note(storyID: play.projectID, version: version, sceneID: scene.id, action: .hint)
+                                }
+                            }, respond: { answer in submit(answer, scene: scene) })
+                            .id(scene.id)
+                        }
+                        if let version = play.version, let review {
+                            Button("本场评测") { reviewing = true }
+                                .sheet(isPresented: $reviewing) { review(play.projectID, version, scene.id) }
+                        }
+                    } else {
+                        Text("故事结束").font(.headline).accessibilityIdentifier("studio.finished")
+                        Button("完成") { dismiss() }
+                    }
+                }
+                .frame(maxWidth: 620, alignment: .leading)
+                .padding(22)
+            }
+            .background(look.colors.bg.swiftUIColor)
+            .cyThemeLook(look)
+            .navigationTitle(play.version.map { "本机试玩 · v\($0)" } ?? "草稿预览")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                Button("关闭") {
+                    if let version = play.version, play.story.scenes.indices.contains(run.index) {
+                        PlayReviewEvent.note(storyID: play.projectID, version: version,
+                                             sceneID: play.story.scenes[run.index].id, action: .exit)
+                    }
+                    dismiss()
+                }.accessibilityIdentifier("studio.play.close")
+            }
+            .onChange(of: run.index, initial: true) { _, index in
+                guard let version = play.version, play.story.scenes.indices.contains(index) else { return }
+                PlayReviewEvent.note(storyID: play.projectID, version: version,
+                                     sceneID: play.story.scenes[index].id, action: .visit)
+            }
+            .alert("保存书签失败，原进度已保留。", isPresented: $failed) {}
+        }
+    }
+
+    private func submit(_ answer: StudioRun.Answer, scene: StudioStory.Scene) -> Bool {
+        guard !run.solved, play.story.scenes.indices.contains(run.index),
+              play.story.scenes[run.index].id == scene.id else { return false }
+        var next = run
+        let success = next.submit(answer, for: scene.id, in: play.story)
+        if success {
+            guard save(next) else { failed = true; return false }
+            run = next
+        }
+        if let version = play.version {
+            PlayReviewEvent.note(storyID: play.projectID, version: version,
+                                 sceneID: scene.id, action: success ? .solve : .wrong)
+        }
+        return success
+    }
+
+    private func advance(_ scene: StudioStory.Scene) {
+        var next = run
+        next.advance(from: scene.id, in: play.story)
+        guard next != run else { return }
+        guard save(next) else { failed = true; return }
+        run = next
+        if let version = play.version, next.index == play.story.scenes.count {
+            PlayReviewEvent.note(storyID: play.projectID, version: version, sceneID: scene.id, action: .finish)
+        }
+    }
+}
+
+@MainActor private struct StudioInteraction: View {
+    let scene: StudioStory.Scene
+    let hint: () -> Void
+    let respond: (StudioRun.Answer) -> Bool
+    @State private var sequence: [String] = []
+    @State private var pulses = 0
+    @State private var reading: Int?
+    @State private var read: Set<Int> = []
+    @State private var options: [String]
+    @State private var wrong = false
+    @State private var showingHint = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    init(scene: StudioStory.Scene, hint: @escaping () -> Void, respond: @escaping (StudioRun.Answer) -> Bool) {
+        self.scene = scene
+        self.hint = hint
+        self.respond = respond
+        let values = scene.choices
+        var choices = scene.game == .find ? scene.findBoard : values
+        if scene.game != .fork && scene.game != .find { choices.shuffle() }
+        if scene.game == .order && choices == values, !choices.isEmpty { choices.append(choices.removeFirst()) }
+        _options = State(initialValue: choices)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            switch scene.game {
+            case .field:
+                StudioFieldView(scene: scene) { submit(.field) }
+            case .scratch:
+                CYScratchCard(coverLabel: "线索", onReveal: { _ in submit(.reveal) }) {
+                    Text(verbatim: scene.items).font(.headline)
+                }
+                if reduced { Button("已读线索") { submit(.reveal) }.accessibilityIdentifier("studio.scratch.read") }
+            case .shake:
+                Button("点按或轻摇  \(pulses) / 3") { pulse() }
+                    .buttonStyle(.borderedProminent)
+                    .cyOnShake(enabled: !reduced) { pulse() }
+            case .partners:
+                partners
+            case .order:
+                if !sequence.isEmpty {
+                    Text(verbatim: sequence.joined(separator: " → "))
+                    Button("重排") { sequence = []; wrong = false }
+                }
+                ForEach(options, id: \.self) { item in
+                    Button(item) {
+                        sequence.append(item)
+                        if sequence.count == options.count {
+                            submit(.order(sequence))
+                            sequence = []
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(sequence.contains(item))
+                }
+            case .find:
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+                    ForEach(options.indices, id: \.self) { index in
+                        Button { submit(.pick(options[index])) } label: {
+                            Text(verbatim: options[index]).frame(maxWidth: .infinity, minHeight: 58)
+                        }.buttonStyle(.bordered)
+                    }
+                }
+            case .quiz, .fork:
+                answers
+            }
+            if wrong { Text("再对照一下线索，换个答案试试。").font(.callout) }
+            if !scene.hint.isEmpty {
+                if showingHint { Text(verbatim: scene.hint) }
+                else { Button("提示") { hint(); showingHint = true } }
+            }
+        }
+    }
+
+    @ViewBuilder private var partners: some View {
+        if let reading {
+            Text(verbatim: reading == 1 ? scene.clueA : scene.clueB).cyLookCard()
+            Button("收起并交给搭档") { read.insert(reading); self.reading = nil }
+        } else {
+            ForEach([1, 2], id: \.self) { person in
+                Button { reading = person } label: {
+                    Label(person == 1 ? "甲的线索" : "乙的线索", systemImage: read.contains(person) ? "checkmark.circle" : "envelope")
+                }
+            }
+            if read.count == 2 { answers }
+        }
+    }
+
+    private var answers: some View {
+        ForEach(options, id: \.self) { option in
+            Button(option) {
+                submit(scene.game == .partners ? .partners(option, read: read) : .pick(option))
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private func pulse() {
+        pulses += 1
+        if pulses == 3 { submit(.pulses(pulses)); pulses = 0 }
+    }
+
+    private func submit(_ answer: StudioRun.Answer) { wrong = !respond(answer) }
+}

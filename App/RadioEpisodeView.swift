@@ -11,6 +11,15 @@ import SwiftUI
     @State private var reset = false
     @State private var question = ""
     @State private var damaged = false
+    @State private var studio = false
+    private static let reviewID = UUID(uuidString: "C12A41B6-206D-472F-ACBE-51BA39025117")!
+
+    private func note(_ action: PlayReviewEvent.Action, scene: Int) {
+        guard (1...9).contains(scene) else { return }
+        var bytes = Self.reviewID.uuid
+        bytes.15 = UInt8(scene)
+        PlayReviewEvent.note(storyID: Self.reviewID, version: 1, sceneID: UUID(uuid: bytes), action: action)
+    }
 
     var body: some View {
         NavigationStack {
@@ -39,7 +48,7 @@ import SwiftUI
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }.accessibilityIdentifier("radio.close")
+                    Button("关闭") { if run.ending == nil { note(.exit, scene: run.scene) }; dismiss() }.accessibilityIdentifier("radio.close")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if run.scene > 0 {
@@ -49,11 +58,17 @@ import SwiftUI
             }
             .confirmationDialog("清除这台设备的本剧进度？", isPresented: $reset, titleVisibility: .visible) {
                 Button("清除并重来", role: .destructive) {
+                    note(.replay, scene: run.scene)
                     directing = false
                     question = ""
                     run = RadioRun()
                     bookmark = Data()
                 }.accessibilityIdentifier("radio.erase")
+            }
+        }
+        .sheet(isPresented: $studio) {
+            LocalStoryStudioView { story, version, scene in
+                PlayReviewView(storyID: story, version: version, sceneID: scene)
             }
         }
         .preferredColorScheme(.dark)
@@ -69,7 +84,12 @@ import SwiftUI
                 edition = loaded
             } catch { failed = true }
         }
-        .onChange(of: run) { _, state in
+        .onChange(of: run) { old, state in
+            if old.scene != state.scene { note(.visit, scene: state.scene) }
+            if old.scene == state.scene && !old.resolved && state.resolved {
+                note(.solve, scene: state.scene)
+                if state.ending != nil { note(.finish, scene: state.scene) }
+            }
             if state.scene > 0, let data = try? JSONEncoder().encode(state) { bookmark = data }
         }
         .task(id: directing) {
@@ -99,6 +119,15 @@ import SwiftUI
             }.pickerStyle(.segmented)
             Text("免费中文剧 · 单人 / 同屏 / 附近双机。仅本机记进度，不计分。雨天留在室内，天气由你选择。").font(.footnote)
             primary("装上母带", id: "radio.start") { run.advance() }
+            studioTools
+        }
+    }
+
+    private var studioTools: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button("创作与试玩 · 待 UI 设计") { studio = true }
+                .buttonStyle(.bordered).accessibilityIdentifier("radio.studio")
+            PlayReviewView(storyID: Self.reviewID, version: 1, sceneID: nil)
         }
     }
 
@@ -113,7 +142,9 @@ import SwiftUI
                 Text(run.ending == .letter ? "私信 · 桥的另一头" : "公播 · 全城静默")
                     .font(.title.bold()).accessibilityIdentifier("radio.ending")
                 Text(verbatim: ending)
+                RadioSoundEnding(run: run)
                 primary("收好母带", id: "radio.finish") { dismiss() }
+                studioTools
             } else if directing {
                 ProgressView("选择下一段录音")
                 Button("使用本地规则继续") {
@@ -168,7 +199,7 @@ import SwiftUI
     }
 }
 
-private struct RadioTape: View {
+struct RadioTape: View {
     let url: URL
     @Environment(\.scenePhase) private var phase
     @State private var player: AVPlayer?
@@ -208,7 +239,7 @@ private struct RadioQuestion: View {
     }
 }
 
-private struct RadioDial: View {
+struct RadioDial: View {
     let edition: RadioEdition
     let onSolved: () -> Void
     @State private var native = false
@@ -228,7 +259,7 @@ private struct RadioDial: View {
     }
 }
 
-private struct RadioPartners: View {
+struct RadioPartners: View {
     let done: (Bool) -> Void
     @State private var linked = false
     @State private var tape = false

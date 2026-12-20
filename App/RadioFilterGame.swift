@@ -43,6 +43,7 @@ struct RadioFilterRound {
 }
 
 @MainActor struct RadioFilterGame: View {
+    var studio = false
     let onSolved: () -> Void
     @State private var round = RadioFilterRound()
     @State private var sweep: RadioFilterSweep?
@@ -53,7 +54,7 @@ struct RadioFilterRound {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("最后十七秒里，电流声比说话声大。阿禾说“让指针停在中间那段亮色里，我就能把它滤掉。”")
+            Text(studio ? "让指针停在中间的亮色区，滤去杂音。" : "最后十七秒里，电流声比说话声大。阿禾说“让指针停在中间那段亮色里，我就能把它滤掉。”")
                 .fixedSize(horizontal: false, vertical: true)
             if round.mode != .solved {
                 HStack {
@@ -102,6 +103,9 @@ struct RadioFilterRound {
                 .accessibilityIdentifier("radio.filter.confirm")
             case .solved:
                 EmptyView()
+            }
+            if round.mode != .solved {
+                RadioSoundControl(sound: .monitor, position: { sweep?.position ?? round.position })
             }
             if !feedback.isEmpty {
                 Text(verbatim: feedback).font(.callout)
@@ -184,7 +188,7 @@ struct RadioFilterRound {
         let restored = round.confirm(sample: sample)
         syncSweep()
         if restored {
-            feedback = "电流声退了，最后十七秒的人声清晰了。"
+            feedback = studio ? "杂音消失了。" : "电流声退了，最后十七秒的人声清晰了。"
             announce(feedback)
             onSolved()
         } else {

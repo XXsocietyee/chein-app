@@ -1,0 +1,290 @@
+import Foundation
+
+/// Local rehearsals are device-private fiction. These types carry no server IDs, author
+/// rights, capabilities, signed packages, live gameplay commands or rewards.
+struct StudioStory: Codable, Equatable {
+    enum Style: String, Codable, CaseIterable { case paper, cyber, stardust, survival }
+    enum Route: String, Codable, CaseIterable { case both, first, second }
+    enum Game: String, Codable, CaseIterable {
+        case quiz, order, find, scratch, fork, shake, partners, field
+        var label: String {
+            switch self {
+            case .quiz: return "单选"
+            case .order: return "排序"
+            case .find: return "找物"
+            case .scratch: return "刮卡"
+            case .fork: return "分支选择"
+            case .shake: return "摇动或点按"
+            case .partners: return "同屏合作"
+            case .field: return "场景互动"
+            }
+        }
+    }
+
+    struct Scene: Identifiable, Codable, Equatable {
+        var id = UUID()
+        var game: Game
+        var prompt: String
+        var items = ""
+        var payoff: String
+        var route: Route = .both
+        var hint = ""
+        var clueA = ""
+        var clueB = ""
+
+        var choices: [String] {
+            items.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
+
+        /// Include all distractors in pairs. More than four pairs need a taller grid.
+        var findBoard: [String] {
+            let values = choices
+            guard game == .find, (2...8).contains(values.count) else { return [] }
+            var cards = [values[0]]
+            for i in 0..<max(4, values.count - 1) {
+                let item = values[1 + i % (values.count - 1)]
+                cards += [item, item]
+            }
+            return cards.shuffled()
+        }
+
+        var issue: String? {
+            guard !prompt.studioBlank, !payoff.studioBlank else { return "请填写剧情和完成后的回应" }
+            switch game {
+            case .shake: return nil
+            case .field:
+                guard StudioField.keys.contains(items) else { return "请选择可用的场景互动" }
+                if items == "site" { return StudioSitePuzzle.issue(for: self) }
+                if items == "director" && (clueA.studioBlank || clueB.studioBlank) {
+                    return "请分别填写人物线和物证线提示"
+                }
+                return nil
+            case .scratch: return items.studioBlank ? "请填写刮开的内容" : nil
+            case .partners:
+                guard !clueA.studioBlank, !clueB.studioBlank else { return "两位玩家各需要一份线索" }
+            default: break
+            }
+            let values = choices
+            let count = game == .fork ? 2...2 : 2...8
+            guard count.contains(values.count) else { return game == .fork ? "分支需要两行选项" : "请写 2 至 8 行选项" }
+            guard Set(values).count == values.count else { return "选项不能重复" }
+            return nil
+        }
+    }
+
+    var title: String
+    var style: Style
+    var scenes: [Scene]
+
+    var issue: String? {
+        guard !title.studioBlank else { return "请填写主题名称" }
+        guard !scenes.isEmpty else { return "请添加一个场景" }
+        guard Set(scenes.map(\.id)).count == scenes.count else { return "场景编号重复" }
+        var fork = false, routes = Set<Route>()
+        for (index, scene) in scenes.enumerated() {
+            let prefix = "第 \(index + 1) 场 · "
+            if let issue = scene.issue { return prefix + issue }
+            if scene.game == .fork {
+                if fork || scene.route != .both { return prefix + "只支持一次共同分支选择" }
+                fork = true
+            }
+            if scene.route != .both {
+                guard fork else { return prefix + "要先放置分支选择" }
+                routes.insert(scene.route)
+            }
+        }
+        if fork && routes.count != 2 { return "请在分支选择之后，分别安排第一条和第二条路线的场景" }
+        return nil
+    }
+}
+
+private extension String {
+    var studioBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
+struct StudioRun: Codable, Equatable {
+    enum Answer {
+        case pick(String), order([String]), reveal, pulses(Int), field, partners(String, read: Set<Int>)
+    }
+    private(set) var index = 0
+    private(set) var route: StudioStory.Route = .both
+    private(set) var solved = false
+
+    func valid(in story: StudioStory) -> Bool {
+        guard (0...story.scenes.count).contains(index) else { return false }
+        let passed = story.scenes.prefix(index + (solved ? 1 : 0))
+        guard passed.contains(where: { $0.game == .fork }) == (route != .both) else { return false }
+        if index == story.scenes.count { return !solved }
+        let scene = story.scenes[index]
+        return scene.route == .both || scene.route == route
+    }
+
+    /// Stale view callbacks cannot solve a later scene. Failed guesses change no state.
+    mutating func submit(_ answer: Answer, for id: UUID, in story: StudioStory) -> Bool {
+        guard !solved, story.scenes.indices.contains(index) else { return false }
+        let scene = story.scenes[index]
+        guard scene.id == id, scene.issue == nil, valid(in: story) else { return false }
+        let choices = scene.choices
+        switch (scene.game, answer) {
+        case (.quiz, .pick(let item)), (.find, .pick(let item)):
+            guard item == choices.first else { return false }
+        case (.order, .order(let ordered)):
+            guard ordered == choices else { return false }
+        case (.fork, .pick(let item)):
+            guard let choice = choices.firstIndex(of: item) else { return false }
+            route = choice == 0 ? .first : .second
+        case (.partners, .partners(let item, let read)):
+            guard read == [1, 2], item == choices.first else { return false }
+        case (.shake, .pulses(let count)):
+            guard count == 3 else { return false }
+        case (.scratch, .reveal), (.field, .field): break
+        default: return false
+        }
+        solved = true
+        return true
+    }
+
+    mutating func advance(from id: UUID, in story: StudioStory) {
+        guard solved, story.scenes.indices.contains(index), story.scenes[index].id == id else { return }
+        solved = false
+        index += 1
+        while index < story.scenes.count {
+            let next = story.scenes[index].route
+            if next == .both || next == route { break }
+            index += 1
+        }
+    }
+}
+
+struct StudioProject: Identifiable, Equatable, Codable {
+    struct Edition: Identifiable, Equatable, Codable {
+        let id: Int
+        let story: StudioStory
+        var run = StudioRun()
+    }
+    let id: UUID
+    var draft: StudioStory
+    private(set) var editions: [Edition] = []
+    private(set) var current: Int?
+
+    init(draft: StudioStory) { id = UUID(); self.draft = draft }
+
+    mutating func freeze() throws {
+        guard draft.issue == nil else { throw StudioArchive.Failure.invalid }
+        if let existing = editions.last(where: { $0.story == draft }) {
+            current = existing.id
+        } else {
+            let number = editions.count + 1
+            editions.append(.init(id: number, story: draft))
+            current = number
+        }
+    }
+
+    mutating func restore(_ version: Int) {
+        guard let saved = editions.first(where: { $0.id == version }) else { return }
+        current = saved.id
+        draft = saved.story
+    }
+
+    mutating func bookmark(_ run: StudioRun, version: Int) throws {
+        guard let i = editions.firstIndex(where: { $0.id == version }), run.valid(in: editions[i].story)
+        else { throw StudioArchive.Failure.invalid }
+        editions[i].run = run
+    }
+
+    fileprivate var valid: Bool {
+        guard Set(draft.scenes.map(\.id)).count == draft.scenes.count,
+              current.map({ $0 >= 1 && $0 <= editions.count }) ?? editions.isEmpty else { return false }
+        return editions.enumerated().allSatisfy { offset, edition in
+            edition.id == offset + 1 && edition.story.issue == nil && edition.run.valid(in: edition.story)
+        }
+    }
+}
+
+struct StudioArchive: Codable, Equatable {
+    enum Failure: Error { case invalid, storageLimit }
+    static let localFile = URL.applicationSupportDirectory.appending(path: "LocalStoryStudio/library.json")
+
+    struct FrozenCopy: Identifiable {
+        let id: String
+        let version: Int
+        let story: StudioStory
+    }
+
+    /// Local selection only. The caller can explicitly export a story, never this identifier or the run.
+    static func frozenCopies(from file: URL = localFile) throws -> [FrozenCopy] {
+        try read(from: file).projects.flatMap { project in
+            project.editions.reversed().map { edition in
+                FrozenCopy(id: "\(project.id.uuidString)-v\(edition.id)", version: edition.id, story: edition.story)
+            }
+        }
+    }
+
+    var projects: [StudioProject] = []
+    private static let maximumBytes = 8 * 1024 * 1024
+    private var valid: Bool {
+        Set(projects.map(\.id)).count == projects.count && projects.allSatisfy(\.valid)
+    }
+
+    static func read(from file: URL) throws -> StudioArchive {
+        guard FileManager.default.fileExists(atPath: file.path) else { return .init() }
+        guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size <= maximumBytes else { throw Failure.storageLimit }
+        let archive = try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
+        guard archive.valid else { throw Failure.invalid }
+        return archive
+    }
+
+    func save(to file: URL) throws {
+        guard valid else { throw Failure.invalid }
+        let bytes = try JSONEncoder().encode(self)
+        guard bytes.count <= Self.maximumBytes else { throw Failure.storageLimit }
+        var directory = file.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #if os(iOS)
+        var attributes = URLResourceValues()
+        attributes.isExcludedFromBackup = true
+        try directory.setResourceValues(attributes)
+        try bytes.write(to: file, options: [.atomic, .completeFileProtection])
+        #else
+        try bytes.write(to: file, options: .atomic)
+        #endif
+    }
+}
+
+extension StudioStory {
+    /// Each tap starts a genuinely separate editable draft, including fresh scene identities.
+    static func ferry() -> Self {
+        .init(title: "渡口的蓝信封", style: .paper, scenes: [
+            .init(game: .scratch, prompt: "你在家整理外婆留下的信箱。末班船今晚停航，她要寄出的那封信还压在箱底。刮去信封上沾住的旧邮票。",
+                  items: "蓝信封上有一只朝左飞的纸鹤。", payoff: "外婆的便条写着「找到纸鹤，我才知道信没寄错」。"),
+            .init(game: .find, prompt: "箱底有一层夹袋。找出和邮票底纹一样的东西。",
+                  items: "纸鹤\n纸船\n海鸥\n风筝", payoff: "纸鹤里夹着两张便签。一张写给掌舵的人，另一张留给岸上的人。",
+                  hint: "再想想蓝信封上的折纸。"),
+            .init(game: .fork, prompt: "只有一张邮票。你想先替外婆回哪一张？",
+                  items: "船上的人\n岸上的人", payoff: "你把另一张夹回信箱，摊开选中的便签。"),
+            .init(game: .order, prompt: "船长问，回家的路还记得吗？外婆画了三格。先离开码头，绕过浮标，最后靠岸。按顺序复原航程。",
+                  items: "离开码头\n绕过浮标\n靠岸", payoff: "船长认出了那条航线。他回信说，旧船退役后，船铃会留给外婆。", route: .first),
+            .init(game: .quiz, prompt: "岸上看灯的人写道「日落才点灯，日出就收灯」。你替外婆约他在灯亮的那一刻见面。",
+                  items: "日落\n正午\n日出", payoff: "他把第一盏灯留在了窗边。往后外婆在家里就能看见它。", route: .second),
+            .init(game: .shake, prompt: "外婆在信封背后画了三道短线。轻摇或点按三次，替她敲响回家的门。",
+                  payoff: "你把回信收进蓝信封。末班船停了，外婆等的那声招呼却到了。")
+        ])
+    }
+
+    static func greenhouse() -> Self {
+        .init(title: "温室断讯", style: .cyber, scenes: [
+            .init(game: .partners, prompt: "屋顶温室停止供水。你和搭档共用一台终端，轮流查看各自的记录，合起来选出没被锁住的舱门。一个人也能轮流读。",
+                  items: "蓝色三号\n红色三号\n蓝色二号", payoff: "舱门滑开。储水还够，但两条水管只能先接一条。",
+                  clueA: "值班记录写着，红色舱门全部检修。", clueB: "传感器显示，二号门全部上锁。"),
+            .init(game: .fork, prompt: "苗床里是今晚要发芽的新种，花房里是明天开放的旧花。先救哪一边？",
+                  items: "苗床\n花房", payoff: "你把备用水管插进选中的接口。"),
+            .init(game: .quiz, prompt: "幼苗的湿度目标是四成，现在只有三成。每档上升一成。该开几档？",
+                  items: "一档\n二档\n三档", payoff: "种壳裂开，一点新绿顶了出来。", route: .first),
+            .init(game: .order, prompt: "旧花怕冷。控制柜上写着「先加热，再开阀，浇完关阀」。复原操作顺序。",
+                  items: "加热\n开阀\n关阀", payoff: "第一片花瓣在温水里展开。", route: .second),
+            .init(game: .scratch, prompt: "水泵重新运转。擦去终端上的雾气，看看搭档留下的消息。",
+                  items: "我已经接好另一根管子了。", payoff: "两排水滴在玻璃上汇成一条线。明天你们会一起回来。")
+        ])
+    }
+}

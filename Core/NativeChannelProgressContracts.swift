@@ -37,6 +37,14 @@ public struct NativeChannelProgressBoard: Decodable, Equatable, Identifiable {
     public let topicId: Int64
     public let activityId: Int64
     public let filterSchemaJson: [String: String]
+
+    /// A club board is a discovery reference, not a registration, team or player session.
+    public enum Detail: Equatable { case activity(Int), topic(Int) }
+    public var linkedDetail: Detail? {
+        guard visible, topicId > 0, activityId >= 0, let topic = Int(exactly: topicId),
+              let activity = Int(exactly: activityId) else { return nil }
+        return activity == 0 ? .topic(topic) : .activity(activity)
+    }
 }
 
 /// Optional facts are absent when the original producer reports UNCONFIRMED or no effort.

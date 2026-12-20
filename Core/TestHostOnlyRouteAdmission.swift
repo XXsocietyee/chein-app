@@ -8,6 +8,30 @@ import Foundation
 /// Only the DEBUG E2E composition turns this on (`RegionalLaunchConfiguration.composition`). Release compiles a constant
 /// false, so production never admits these paths. No path here moves money.
 public enum TestHostOnlyRouteAdmission {
+    #if DEBUG
+    /// Keep the ordinary production table closed. Only the exact request approved in the
+    /// signed-in TEST composition may also cross the inner reviewed transport.
+    @TaskLocal static var studioRequest: URLRequest?
+
+    static func admitsStudioRequest(_ request: URLRequest) -> Bool {
+        guard testHostActive, let approved = studioRequest, let target = request.url,
+              let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
+              request.httpBodyStream == nil, !request.httpShouldHandleCookies,
+              request.url?.absoluteString == approved.url?.absoluteString,
+              request.httpMethod == approved.httpMethod, request.httpBody == approved.httpBody,
+              request.allHTTPHeaderFields == approved.allHTTPHeaderFields,
+              let token = request.value(forHTTPHeaderField: "Authorization"),
+              AuthRequestBuilder.isValidToken(token), target.fragment == nil else { return false }
+        let urls = request.httpMethod == "GET" ? ["api/studio/channel/state", "api/studio/vault/read"] :
+            ["api/studio/preview", "api/studio/channel/start", "api/studio/channel/answer",
+             "api/studio/vault/open", "api/studio/vault/save", "api/studio/vault/restore", "api/studio/vault/delete"]
+        return ["GET", "POST"].contains(request.httpMethod ?? "") && urls.contains {
+            target.absoluteString.split(separator: "?", maxSplits: 1).first.map(String.init)
+                == base.appendingPathComponent($0).absoluteString
+        }
+    }
+    #endif
+
     public static let rawPaths: [String] = [
         "/api/topic/edit-requests/read",
         "/api/topic/edit-requests/submit",

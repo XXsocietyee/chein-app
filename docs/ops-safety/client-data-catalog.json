@@ -4,6 +4,33 @@
   "note": "Facts are from source comments and code at the time of writing. Purpose/retention/deletion marked pending are open items for privacy review, not decisions. No store is uploaded by this catalog.",
   "entries": [
     {
+      "file": "App/LocalStoryStudio.swift",
+      "kinds": [
+        "file"
+      ],
+      "purpose": "Device-shared authored drafts, editions including solutions and rehearsal bookmarks. Excluded from backup.",
+      "retention": "Until deletion or app data removal.",
+      "deletion": "Delete the project. Exported copies are managed by their recipients."
+    },
+    {
+      "file": "App/PlayReviewEvent.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Optional local rehearsal counters per story version, round and scene. User can share a CSV of IDs, version, round and counts. No free text, location or account ID.",
+      "retention": "Most recent 512 scene records until withdrawal or erasure.",
+      "deletion": "Erase the notebook or withdraw consent. Shared copies are separate."
+    },
+    {
+      "file": "App/PlayReviewView.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Device-local opt-in switch for rehearsal counters, initially off. Round selection and explicit share sheet only.",
+      "retention": "Until withdrawal or erasure.",
+      "deletion": "Turn off recording or erase the notebook."
+    },
+    {
       "file": "App/RadioEpisodeView.swift",
       "kinds": ["userDefaults"],
       "purpose": "One device-local public story bookmark. Scene, preset ambience, weather, duration, branch, pair flag and ending only. No message, name, coordinate, recording, transcript or pairing code.",
