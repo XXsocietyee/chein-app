@@ -250,7 +250,7 @@ public struct CheinPaperA1Row<Value: View>: View {
                 .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .accessibilityHidden(true)
         case .seal(let glyph, let angle, let stamped):
-            CheinSeal(glyph, size: dense ? 30 : 40, angle: angle, stamped: stamped)
+            CheinPaperSeal(glyph, size: dense ? 30 : 40, angle: angle, stamped: stamped)
         case .well(let symbol):
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .medium))

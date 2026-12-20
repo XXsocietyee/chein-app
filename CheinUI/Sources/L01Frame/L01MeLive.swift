@@ -104,7 +104,7 @@ struct L01MeLive: View {
                     .overlay(Circle().strokeBorder(CheinPaper.coral.opacity(0.7), lineWidth: 1.5).padding(-1.5))
                     .overlay(alignment: .bottomTrailing) {
                         if (profile?.stampBook?.stamped ?? 0) > 0 {
-                            CheinSeal("探", size: 30, angle: -8)
+                            CheinPaperSeal("探", size: 30, angle: -8)
                                 .offset(x: 6 - 3, y: 2 - 3)
                         }
                     }
@@ -156,7 +156,7 @@ struct L01MeLive: View {
             HStack(spacing: 12) {
                 HStack(spacing: 4) {
                     ForEach(Array(book.seals.prefix(8).enumerated()), id: \.offset) { i, seal in
-                        CheinSeal(seal.glyph, size: 24, angle: seal.stamped ? angles[i % angles.count] : 0, stamped: seal.stamped)
+                        CheinPaperSeal(seal.glyph, size: 24, angle: seal.stamped ? angles[i % angles.count] : 0, stamped: seal.stamped)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
