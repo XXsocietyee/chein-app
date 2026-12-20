@@ -9,3 +9,4 @@ topic-pricing-partner
 topic-merchant-info
 topic-merchant-apply
 game-import
+ar-import

@@ -321,8 +321,14 @@ struct L17MyTemplates: View {
         case .mine:
             footButton(L17Copy("发布玩法模板", "Publish game")) { session.go("publish-template") }
         case .imported:
-            if CheinData.showsSample("game-import") {
-                footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
+            VStack(spacing: CheinRadius.s - 2) {
+                if CheinData.showsSample("game-import") {
+                    footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
+                }
+                // Owner 12-19 #16 / #51: AR model import sits beside game import (L18 ar-import).
+                if CheinData.showsSample("ar-import") {
+                    footButton(L17Copy("导入 AR 模型", "Import AR model")) { session.go("ar-import") }
+                }
             }
         case .fav:
             EmptyView()
