@@ -440,6 +440,14 @@ extension View {
             }
     }
 
+    func l18TitleMode(large: Bool) -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(large ? .large : .inline)
+        #else
+        self
+        #endif
+    }
+
     /// An editor's Cancel (leading, `.cancellationAction`): `cancel` asks before dropping edits, and a swipe
     /// cannot dismiss the cover while there are edits.
     func l18EditorCancel(dirty: Bool, cancel: @escaping () -> Void) -> some View {
@@ -1398,4 +1406,14 @@ enum L18English {
         "项没填好": "items not filled in correctly",
         "可多选 · 已选": "Multi-select · Selected ",
     ]
+}
+
+extension ToolbarItemPlacement {
+    static var l18Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
 }

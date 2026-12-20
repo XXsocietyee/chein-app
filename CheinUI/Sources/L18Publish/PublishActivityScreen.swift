@@ -145,7 +145,7 @@ struct PublishActivityScreen: View {
             CheinColor.ground.ignoresSafeArea()
             VStack(spacing: 0) {
                 content
-                    .id(live)
+                    .id(wizardStates.contains(live) ? "wizard" : live)
                     .transition(.opacity)
             }
             .animation(CheinMotion.sheet, value: live)
@@ -182,6 +182,8 @@ struct PublishActivityScreen: View {
         .cheinHaptic(.warning, trigger: warnTick)
         .cheinHaptic(.success, trigger: successTick)
         .accessibilityIdentifier(opened ?? "publish-activity")
+        .navigationTitle(Self.title.text(lang))
+        .l18TitleMode(large: true)
         .l18EditorCancel(dirty: editing && dirty) { back() }
         .l18Push($pushed)
         .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
@@ -201,11 +203,11 @@ struct PublishActivityScreen: View {
 
     // MARK: chrome
 
-    private var largeTitle: some View {
-        L18Label(copy: CheinCopy(zh: "发布活动", en: "Publish event"), style: .largeTitle, weight: .bold)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
-            .accessibilityAddTraits(.isHeader)
+    private static let title = CheinCopy(zh: "发布活动", en: "Publish event")
+
+    /// Every state that renders the step wizard (the steps are pushes on this cover's stack).
+    private var wizardStates: Set<String> {
+        ["normal", "step2", "step3", "submitting", "failed", "editing", "net-fail"]
     }
 
     @ViewBuilder
@@ -214,7 +216,6 @@ struct PublishActivityScreen: View {
         case "loading":
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    largeTitle
                     VStack(spacing: CheinRadius.s) {
                         ForEach(0..<3, id: \.self) { _ in L18PASkeletonCard() }
                     }
@@ -227,7 +228,6 @@ struct PublishActivityScreen: View {
         case "error":
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    largeTitle
                     L18PAStateBox(
                         icon: "exclamationmark.triangle",
                         title: CheinCopy(zh: "暂时无法确认身份", en: "Can't confirm identity right now"),
@@ -241,7 +241,6 @@ struct PublishActivityScreen: View {
         case "signed-out":
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    largeTitle
                     L18PAStateBox(
                         icon: "person",
                         title: CheinCopy(zh: "登录后发布活动", en: "Log in to publish events"),
@@ -260,7 +259,6 @@ struct PublishActivityScreen: View {
         case "load-error":
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    largeTitle
                     L18PAStateBox(
                         icon: "exclamationmark.triangle",
                         title: CheinCopy(zh: "活动加载失败", en: "Couldn't load event"),
@@ -278,7 +276,6 @@ struct PublishActivityScreen: View {
     private var permission: some View {
         ScrollView {
             VStack(spacing: 0) {
-                largeTitle
                 L18PAStateBox(
                     icon: "lock",
                     title: CheinCopy(zh: "暂时不能发布活动", en: "Can't publish events right now"),
@@ -297,17 +294,33 @@ struct PublishActivityScreen: View {
 
     // MARK: wizard
 
+    /// Step 1 is the cover's root; steps 2 and 3 are pushes, so the system back is 上一步.
     private var wizard: some View {
+        wizardPage(0)
+            .navigationDestination(isPresented: stepShown(1)) {
+                wizardPage(1)
+                    .navigationDestination(isPresented: stepShown(2)) { wizardPage(2) }
+            }
+    }
+
+    private func stepShown(_ index: Int) -> Binding<Bool> {
+        Binding(
+            get: { step >= index },
+            set: { shown in
+                if !shown, step >= index { go(index - 1) }
+            }
+        )
+    }
+
+    private func wizardPage(_ index: Int) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    largeTitle
-                        .padding(.bottom, CheinRadius.s)
                     stepDots
                         .padding(.bottom, CheinRadius.s)
                     Group {
-                        if step == 0 { stepBasic }
-                        else if step == 1 { stepContent }
+                        if index == 0 { stepBasic }
+                        else if index == 1 { stepContent }
                         else { stepTicket }
                     }
                     .opacity(busy ? 0.5 : 1)
@@ -316,9 +329,25 @@ struct PublishActivityScreen: View {
                 .padding(.bottom, CheinSpace.titleToContent)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if busy { busyNote } }
             .onAppear { scrollIfAsked(proxy, animated: false) }
             .onChange(of: scrollAsk) { _, _ in scrollIfAsked(proxy, animated: true) }
+        }
+        .background(CheinColor.ground.ignoresSafeArea())
+        .navigationTitle(Self.title.text(lang))
+        .l18TitleMode(large: index == 0)
+        .navigationBarBackButtonHidden(busy)
+        .cheinSystemSwipeBack(busy ? false : nil)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                if busy {
+                    ProgressView()
+                } else {
+                    Button { if index < 2 { go(index + 1) } else { submit() } } label: {
+                        L18Label(copy: index < 2 ? CheinCopy(zh: "下一步", en: "Next") : CheinCopy(zh: "发布", en: "Publish"), style: .body, weight: .semibold)
+                    }
+                }
+            }
         }
     }
 
@@ -376,42 +405,12 @@ struct PublishActivityScreen: View {
         .accessibilityAddTraits(cur ? [.isSelected, .isButton] : .isButton)
     }
 
-    /// Sticky glass bar: 96 pt secondary + flexible white primary. The primary dims (`is-off`) until the step
-    /// is complete but stays tappable, so an early tap says what is missing.
-    private var bar: some View {
-        VStack(spacing: CheinRadius.xs) {
-            if busy {
-                L18Label(copy: CheinCopy(zh: "正在发布，请稍候", en: "Publishing, please wait"), style: .caption, color: CheinColor.textSecondary, align: .center)
-                    .frame(maxWidth: .infinity)
-                    .transition(.opacity)
-            }
-            HStack(alignment: .center, spacing: CheinRadius.s - 2) {
-                Group {
-                    if step == 0 {
-                        CheinButton(L18Copy.cancel.text(lang), kind: .secondary, haptic: .selection, action: back)
-                    } else {
-                        CheinButton(CheinCopy(zh: "上一步", en: "Previous step").text(lang), kind: .secondary, enabled: !busy, haptic: .selection) {
-                            go(step - 1)
-                        }
-                    }
-                }
-                .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s - 2)
-                L18PAPrimary(
-                    title: step < 2 ? CheinCopy(zh: "下一步", en: "Next") : CheinCopy(zh: "发布", en: "Publish"),
-                    off: !stepErrors(step).isEmpty,
-                    busy: busy
-                ) {
-                    if step < 2 { go(step + 1) } else { submit() }
-                }
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.s)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) {
-            Rectangle().fill(CheinColor.textPrimary.opacity(0.08)).frame(height: 0.5)
-        }
-        .animation(CheinMotion.glass, value: busy)
+    private var busyNote: some View {
+        L18Label(copy: CheinCopy(zh: "正在发布，请稍候", en: "Publishing, please wait"), style: .caption, color: CheinColor.textSecondary, align: .center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CheinRadius.s)
+            .background(.ultraThinMaterial)
+            .transition(.opacity)
     }
 
     // MARK: step 1 · 基本信息
@@ -2373,49 +2372,6 @@ fileprivate struct L18PAGlassButton: View {
         .buttonStyle(L18PressStyle(scale: 0.88))
         .accessibilityLabel(label.text(lang))
         .cheinHaptic(.selection, trigger: taps)
-    }
-}
-
-/// White primary pill. `off` dims it (`is-off`, .45) but keeps it tappable; `busy` swaps the label for a spinner.
-fileprivate struct L18PAPrimary: View {
-    @Environment(\.cheinLang) private var lang
-    var title: CheinCopy
-    var off: Bool
-    var busy: Bool
-    var action: () -> Void
-    @State private var taps = 0
-    @State private var warns = 0
-
-    var body: some View {
-        Button {
-            guard !busy else { return }
-            if off { warns += 1 } else { taps += 1 }
-            action()
-        } label: {
-            ZStack {
-                Text(title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .opacity(busy ? 0 : 1)
-                if busy {
-                    ProgressView()
-                        .tint(CheinColor.primaryText)
-                        .transition(.opacity)
-                }
-            }
-            .foregroundStyle(CheinColor.primaryText)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.primaryFill, in: Capsule())
-            .opacity(off && !busy ? 0.45 : 1)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(L18PressStyle(scale: 0.98))
-        .animation(CheinMotion.glass, value: off)
-        .animation(CheinMotion.glass, value: busy)
-        .accessibilityLabel(Text(title.text(lang)))
-        .accessibilityValue(busy ? Text(CheinCopy(zh: "正在发布", en: "Publishing").text(lang)) : Text(""))
-        .accessibilityHint(off ? Text(CheinCopy(zh: "请先填写必填项", en: "Fill in the required fields first").text(lang)) : Text(""))
-        .cheinHaptic(.medium, trigger: taps)
-        .cheinHaptic(.warning, trigger: warns)
     }
 }
 
