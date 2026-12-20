@@ -119,6 +119,7 @@ struct L03WalkLivePage: View {
     @State private var visiting: String?
     @State private var stampTaps = 0
     @State private var presenceBusy = false
+    @State private var confirmingEnd = false
 
     private var snap: L03WalkSnapshot { model.snap }
 
@@ -150,6 +151,14 @@ struct L03WalkLivePage: View {
         .l03HideBar()
         .l03HideSystemBack()
         .sheet(isPresented: $placesShown) { placesSheet }
+        .alert(L03Text.endTitle.text(lang), isPresented: $confirmingEnd) {
+            Button(L03Text.end.text(lang), role: .destructive) {
+                Task { await data.finish() }
+            }
+            Button(L03Text.cancel.text(lang), role: .cancel) {}
+        } message: {
+            Text(L03WalkText.endMsg.text(lang))
+        }
         .cheinHaptic(.heavy, trigger: stampTaps)
         .onAppear {
             model.bind(data, foreground: scenePhase == .active)
@@ -633,9 +642,7 @@ struct L03WalkLivePage: View {
     }
 
     private func askEnd() {
-        chrome.ask(L03Dialog(title: L03Text.endTitle, message: L03WalkText.endMsg, confirm: L03Text.end, destructive: true) {
-            Task { await data.finish() }
-        })
+        confirmingEnd = true
     }
 
     private func leave() {
