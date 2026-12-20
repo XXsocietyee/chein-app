@@ -547,7 +547,8 @@ private struct L17Chrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(L17SwipeBack(session: $session))
+            // The system swipe pops the page; while a stage sheet is up it must not pop the page under it.
+            .cheinSystemSwipeBack(session.stage.stack.isEmpty ? nil : false)
             .allowsHitTesting(session.stage.stack.isEmpty)
             .accessibilityElement(children: .contain)
             .accessibilityHidden(!session.stage.stack.isEmpty)
@@ -558,47 +559,6 @@ private struct L17Chrome: ViewModifier {
 extension View {
     func l17Chrome(_ session: Binding<L17Session>) -> some View {
         modifier(L17Chrome(session: session))
-    }
-}
-
-private struct L17SwipeBack: ViewModifier {
-    @Binding var session: L17Session
-    @State private var drag: CGFloat = 0
-    @State private var width: CGFloat = 1
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: max(0, drag))
-            .background {
-                GeometryReader { proxy in
-                    Color.clear
-                        .onAppear { width = max(proxy.size.width, 1) }
-                        .onChange(of: proxy.size.width) { _, next in width = max(next, 1) }
-                }
-            }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { value in
-                        guard value.startLocation.x < CheinSpace.titleToContent else { return }
-                        let raw = value.translation.width
-                        drag = raw < 0 ? raw / 3 : raw
-                    }
-                    .onEnded { value in
-                        guard value.startLocation.x < CheinSpace.titleToContent else {
-                            if drag != 0 { withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 } }
-                            return
-                        }
-                        let projected = value.predictedEndTranslation.width
-                        if projected > width * 0.5 {
-                            withAnimation(reduceMotion ? nil : CheinMotion.swipeBackFinish) { drag = width }
-                            session.back()
-                            drag = 0
-                        } else {
-                            withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 }
-                        }
-                    }
-            )
     }
 }
 
