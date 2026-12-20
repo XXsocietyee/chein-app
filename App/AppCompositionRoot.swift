@@ -371,6 +371,10 @@ extension KeychainTokenStore: AppTokenStorage {}
     var mapPublicLayerReadApproval: @MainActor (RuntimeDependencyContext) -> MapPublicLayerReadApproval? = { _ in nil }
     /// 俱乐部动态读取 (`api/club/post/list`, `feed`, `comment/list`, `history`). Dormant until a reviewed lease exists.
     var clubCommunityReadApproval: @MainActor (RuntimeDependencyContext) -> ClubCommunityReadApproval? = { _ in nil }
+    /// 我的申诉 (`api/orient/scoring/mine`, `session/{}`, `api/member/reputation`) when no lease was selected.
+    var memberScoreReadApproval: @MainActor (RuntimeDependencyContext) -> MemberScoreListApproval? = { _ in nil }
+    /// 我的举报 (`api/community-trust/reports/mine`, `{}`, `taxonomy`) when no lease was selected.
+    var memberReportProgressApproval: @MainActor (RuntimeDependencyContext) -> MemberReportProgressApproval? = { _ in nil }
     var clubPublicRosterApproval: @MainActor (RuntimeDependencyContext) -> ClubPublicRosterApproval? = { _ in nil }
     var clubPublicTopicsApproval: @MainActor (ClubPublicTopicsContext, Int) -> ClubPublicTopicsApproval? = { _, _ in nil }
     var clubPostOriginalApproval: @MainActor (RuntimeDependencyContext) -> ClubPostOriginalApproval? = { _ in nil }

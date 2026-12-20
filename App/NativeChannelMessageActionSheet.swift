@@ -22,11 +22,11 @@ import SwiftUI
         current && snapshot.kind == .text && snapshot.senderType == 1
             && snapshot.mentions != nil && snapshot.mentionEveryone != nil
             && snapshot.senderID?.rawValue == coordinator.client.identity.map({ String($0.accountID) })
-            && coordinator.client.allows(.mutate(.edit))
+            && coordinator.client.offers(.mutate(.edit))
     }
     private var canRecall: Bool {
         current && snapshot.senderType != nil && snapshot.senderType != 4
-            && coordinator.client.allows(.mutate(.recall))
+            && coordinator.client.offers(.mutate(.recall))
     }
     private var canConfirmEditRecall: Bool {
         coordinator.canStart && coordinator.client.allows(.receipt) && phase == .active && !editRecallSubmitting
@@ -38,7 +38,7 @@ import SwiftUI
                 if canEdit {
                     Button { coordinator.prepareEdit(snapshot); editing = true } label: { Label { Text("message.edit", tableName: "NativeChannelMessage") } icon: { Image(systemName: "pencil") } }.disabled(!canConfirmEditRecall)
                 }
-                if snapshot.pinned != nil, coordinator.client.allows(.mutate(snapshot.pinned == true ? .unpin : .pin)) {
+                if snapshot.pinned != nil, coordinator.client.offers(.mutate(snapshot.pinned == true ? .unpin : .pin)) {
                     Button { preparePin() } label: {
                         Label { Text(snapshot.pinned == true ? "pins.remove" : "pins.add", tableName: "NativeChannelMessage") } icon: { Image(systemName: snapshot.pinned == true ? "pin.slash" : "pin") }
                     }.disabled(!coordinator.canStart || phase != .active || !coordinator.client.allows(.receipt))

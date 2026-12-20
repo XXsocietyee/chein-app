@@ -37,13 +37,11 @@ enum L14Sheet: String, Identifiable {
 enum L14Dialog: Identifiable, Equatable {
     case withdrawInvoice(String)
     case deleteTitle(String)
-    case callSupport
 
     var id: String {
         switch self {
         case .withdrawInvoice(let id): return "wi-\(id)"
         case .deleteTitle(let id): return "dt-\(id)"
-        case .callSupport: return "call"
         }
     }
 }
@@ -279,6 +277,7 @@ final class L14Session: ObservableObject {
         let live = CheinData.resolve(L14WalletData.self)
         self.live = live
         self.lang = lang
+        if live != nil { email = "" }
         var titleID: String? = pageID == "invoice-title-edit" ? params["id"] : nil
         if live == nil, pageID == "invoice-title-edit", state == "edit", titleID == nil {
             titleID = "h1"
@@ -831,11 +830,6 @@ final class L14Session: ObservableObject {
             if self.sheet == .send { self.closeSheet() }
             self.say(L14Copy.emailSent, .success)
         }
-    }
-
-    func placeCall() {
-        closeDialog()
-        say(L14Copy.calling, .success)
     }
 
     func pointGroups() -> [L14PointGroup] {

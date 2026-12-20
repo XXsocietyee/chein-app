@@ -225,7 +225,7 @@ struct PostDetailView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(L06ChannelViewsPressStyle())
-                    if !item.mine && livePost == nil {
+                    if !item.mine, livePost == nil {
                         Button { toggleFollow() } label: {
                             Image(systemName: following ? "checkmark" : "plus")
                                 .font(.chein(.caption, weight: .bold))
@@ -303,7 +303,9 @@ struct PostDetailView: View {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "magnifyingglass").font(.chein(.footnote))
                 L06Label(post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : post.topic, style: .footnote, weight: .semibold)
-                L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
+                if L06Live.data == nil {
+                    L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
+                }
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(threadMetadata)
@@ -558,19 +560,19 @@ struct PostDetailView: View {
     }
 
     private func replyMenu(_ reply: ThreadReply) {
-        var items: [L06MenuItem?] = [
-            livePost == nil ? L06MenuItem("回复", "Reply") { target(reply) } : nil,
+        var items = [
             L06MenuItem("复制", "Copy") {
                 L06Paste.copy(reply.text.text(lang))
                 session.toast("已复制", "Copied")
             }
         ]
+        if livePost == nil { items.insert(L06MenuItem("回复", "Reply") { target(reply) }, at: 0) }
         if reply.authorID == "me" {
             items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
         } else {
             items.append(L06MenuItem("举报", "Report", destructive: true) { session.report(target: Self.commentTarget(reply)) })
         }
-        stageMenu(reply.who, items: items.compactMap { $0 })
+        stageMenu(reply.who, items: items)
     }
 
     // MARK: - Media (threads.js .th2-media: single photo 4:3 full width, several photos 202×270 strip; double tap = heart burst)
@@ -1224,8 +1226,7 @@ struct PostDetailView: View {
         }
     }
 
-    /// Reposts, follows, comment likes and replies to a comment have no live write yet: a live post hides those
-    /// controls, and this refuses any path left to them rather than fake the result locally.
+    /// Reposts, follows, comment likes and replies to a comment on a live post are not wired to a write yet: their entries are hidden.
     private func liveInteractionBlocked() -> Bool {
         guard livePost != nil else { return false }
         session.toast("暂时无法在这里互动", "You can't interact with this post here yet", haptic: .warning)
