@@ -692,13 +692,13 @@ struct L17TopicDetail: View {
     /// `R2.hero`: 20 pt sides, the stamp 6 pt further in with the 54 pt seal over its lower-right corner.
     private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CheinStamp {
+            CheinPaperStamp {
                 Color.clear
                     .aspectRatio(5 / 4, contentMode: .fit)
                     .overlay { L17TdArt(symbol: topic.symbol, picture: topic.cover) }
             }
             .overlay(alignment: .bottomTrailing) {
-                CheinSeal(topicSeal, size: 54, angle: -7)
+                CheinPaperSeal(topicSeal, size: 54, angle: -7)
                     .shadow(color: .black.opacity(0.35), radius: 8, y: 6)
                     .offset(x: 6, y: 18)
             }
@@ -878,7 +878,7 @@ struct L17TopicDetail: View {
                 ForEach(Array(nodes.enumerated()), id: \.element.id) { index, node in
                     Button(action: { withAnimation(reduceMotion ? nil : CheinMotion.push) { tab = 2 } }) {
                         VStack(spacing: 8) {
-                            CheinSeal(stopSeal(node), size: 40, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: index < stampedStops)
+                            CheinPaperSeal(stopSeal(node), size: 40, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: index < stampedStops)
                             Text(node.name.text(lang))
                                 .font(.caption2)
                                 .foregroundStyle(CheinPaper.ink2)
