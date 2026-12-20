@@ -596,6 +596,9 @@ enum L04Entry: Equatable {
         default: return .local
         }
     }
+
+    /// The App's run detail for one 漫游记录 row.
+    static func recordPath(_ id: String) -> String { "roam-record/" + id }
 }
 
 struct L04Router: View {
@@ -616,19 +619,29 @@ struct L04Router: View {
                 CheinBackButton { close() }
             }
         case .missingRecord:
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                    L04Header(title: L04Copy.thisRoam, back: close)
-                    L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath",
-                                title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
-                        session.open(CheinLink.to("roam-history"))
-                    }
-                }
+            if let sessionPage, let id = params["ts"], !id.isEmpty {
+                // MP subpackageRoam/session?sessionId=: the history row's own id (server:<sessionId> or a local ts).
+                sessionPage(L04Entry.recordPath(id))
+                    .environment(\.cheinLocalBack, { close() })
+            } else {
+                missingRecord
             }
-            .l04Fill(CheinColor.ground)
         case .local:
             localPage
         }
+    }
+
+    private var missingRecord: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                L04Header(title: L04Copy.thisRoam, back: close)
+                L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath",
+                            title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+                    session.open(CheinLink.to("roam-history"))
+                }
+            }
+        }
+        .l04Fill(CheinColor.ground)
     }
 
     private func close() {
