@@ -7,7 +7,7 @@ struct ClubManagedProjectRow: Identifiable, Equatable {
     let cover: URL?
     /// MP `item.nextSessionStart ? item.timeText : '还没有场次'` (wxml:461). Nil = no upcoming session.
     let nextSessionText: String?
-    /// MP `item.signupCount != null ? N + ' 人报名' : '—'`.
+    /// MP `item.signupCount != null ? N + ' 人报名' : '—'`; the app leaves the segment out when nil (QA-114).
     let signupCount: Int?
     /// MP wxml:465-468: 活动导演台 for the owner or an admin when the topic has the game module.
     let showsDirector: Bool
@@ -247,18 +247,18 @@ struct ClubManagedProjectPermissions: Equatable {
         .accessibilityHidden(true)
     }
 
-    /// MP wxml:461: 「timeText · N 人报名」, 还没有场次 without a session, — without a count.
+    /// MP wxml:461: 「timeText · N 人报名」, 还没有场次 without a session. QA-114: no count drops the segment (no "—").
     private func meta(_ project: ClubManagedProjectRow) -> Text {
         let time: Text = project.nextSessionText.map { Text(verbatim: $0) } ?? Text("club.topic.noSessions")
-        let count: Text = project.signupCount.map { Text("club.projects.signups \($0)") } ?? Text(verbatim: "—")
-        return time + Text(verbatim: " · ") + count
+        guard let signups = project.signupCount else { return time }
+        return time + Text(verbatim: " · ") + Text("club.projects.signups \(signups)")
     }
 
-    /// VoiceOver for the meta line: a missing sign-up count is spoken "Unknown" / "未知", not "dash".
+    /// VoiceOver for the meta line; a missing sign-up count is left out like the visible line.
     private func metaSpoken(_ project: ClubManagedProjectRow) -> Text {
         let time: Text = project.nextSessionText.map { Text(verbatim: $0) } ?? Text("club.topic.noSessions")
-        let count: Text = project.signupCount.map { Text("club.projects.signups \($0)") } ?? Text("growth.unknownValue")
-        return time + Text(verbatim: ", ") + count
+        guard let signups = project.signupCount else { return time }
+        return time + Text(verbatim: ", ") + Text("club.projects.signups \(signups)")
     }
 
     @ViewBuilder private func sessionPicker(_ picker: SessionPicker) -> some View {
