@@ -122,10 +122,10 @@ struct L21MakePage: View {
 
     private var header: (String, String?)? {
         switch state {
-        case "intro", "no-lidar": (t("招牌收藏品", "Signature collectible"), nil)
-        case "import", "heavy", "blocked": (t("导入模型", "Import model"), t("第 3 步，共 4 步", "Step 3 of 4"))
-        case "rejected": (t("修改后重新提交", "Edit and resubmit"), t("第 4 步，共 4 步", "Step 4 of 4"))
-        default: nil
+        case "intro", "no-lidar": return (t("招牌收藏品", "Signature collectible"), nil)
+        case "import", "heavy", "blocked": return (t("导入模型", "Import model"), t("第 3 步，共 4 步", "Step 3 of 4"))
+        case "rejected": return (t("修改后重新提交", "Edit and resubmit"), t("第 4 步，共 4 步", "Step 4 of 4"))
+        default: return nil
         }
     }
 
@@ -530,9 +530,9 @@ struct L21ModelCard: View {
 
     private var model: (String, String, String, L21Chip.Tone) {
         switch kind {
-        case "heavy": ("riverside-kettle-hd.usdz", t("USDZ · 31.6 MB · 16.4 万个面 · 贴图 3072", "USDZ · 31.6 MB · 164k faces · 3072 texture"), t("偏大", "Large"), .orange)
-        case "blocked": ("riverside-kettle-raw.usdz", t("USDZ · 58.3 MB · 34.0 万个面 · 贴图 4096", "USDZ · 58.3 MB · 340k faces · 4096 texture"), t("不能用", "Can't use"), .red)
-        default: ("riverside-kettle.glb", t("USDZ · 12.4 MB · 8.7 万个面 · 贴图 2048", "USDZ · 12.4 MB · 87k faces · 2048 texture"), t("已从 GLB 转成 USDZ", "Converted from GLB"), .green)
+        case "heavy": return ("riverside-kettle-hd.usdz", t("USDZ · 31.6 MB · 16.4 万个面 · 贴图 3072", "USDZ · 31.6 MB · 164k faces · 3072 texture"), t("偏大", "Large"), .orange)
+        case "blocked": return ("riverside-kettle-raw.usdz", t("USDZ · 58.3 MB · 34.0 万个面 · 贴图 4096", "USDZ · 58.3 MB · 340k faces · 4096 texture"), t("不能用", "Can't use"), .red)
+        default: return ("riverside-kettle.glb", t("USDZ · 12.4 MB · 8.7 万个面 · 贴图 2048", "USDZ · 12.4 MB · 87k faces · 2048 texture"), t("已从 GLB 转成 USDZ", "Converted from GLB"), .green)
         }
     }
 
