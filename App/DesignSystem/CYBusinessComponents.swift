@@ -558,40 +558,26 @@ public struct CYTaskStatusCard: View {
             Text("cyTask.method \(methodLabel)")
                 .cyText(.meta)
                 .foregroundStyle(tokens.detailForeground)
-        case .submitting(let requestId):
+        // Request, receipt and draft ids stay internal: players see only the state.
+        case .submitting:
             HStack(spacing: CYSpacing.sm) {
                 CYButtonSpinner(tint: palette.info)
-                Text("cyTask.submitting \(requestId)")
-                    .cyText(.meta, monospacedDigit: true)
-                    .foregroundStyle(tokens.detailForeground)
-            }
-        case .completed(let receiptNo, let completedAt, _):
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text("cyTask.completed \(completedAt)")
-                    .cyText(.meta, monospacedDigit: true)
-                    .foregroundStyle(tokens.detailForeground)
-                Text("cyTask.receiptNo \(receiptNo)")
-                    .cyText(.caption, monospacedDigit: true)
-                    .foregroundStyle(palette.textTertiary)
-            }
-        case .retryableFailure(let requestId, let detail, _, _):
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: detail)
+                Text("cyTask.badge.submitting")
                     .cyText(.meta)
                     .foregroundStyle(tokens.detailForeground)
-                Text("cyTask.retryHint \(requestId)")
-                    .cyText(.caption, monospacedDigit: true)
-                    .foregroundStyle(palette.textTertiary)
             }
-        case .offlineAwaitingSync(let draftId, let savedAt, _, _):
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text("cyTask.offline \(savedAt)")
-                    .cyText(.meta)
-                    .foregroundStyle(tokens.detailForeground)
-                Text("cyTask.draftId \(draftId)")
-                    .cyText(.caption, monospacedDigit: true)
-                    .foregroundStyle(palette.textTertiary)
-            }
+        case .completed(_, let completedAt, _):
+            Text("cyTask.completed \(completedAt)")
+                .cyText(.meta, monospacedDigit: true)
+                .foregroundStyle(tokens.detailForeground)
+        case .retryableFailure(_, let detail, _, _):
+            Text(verbatim: detail)
+                .cyText(.meta)
+                .foregroundStyle(tokens.detailForeground)
+        case .offlineAwaitingSync(_, let savedAt, _, _):
+            Text("cyTask.offline \(savedAt)")
+                .cyText(.meta)
+                .foregroundStyle(tokens.detailForeground)
         }
     }
 

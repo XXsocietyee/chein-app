@@ -92764,13 +92764,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're offline. Your answer is saved (%@) and isn't marked done yet."
+            "value": "You're offline. Your answer is saved on this phone (%@); submit it once you're back online."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网络离线，答案未丢失（保存于 %@），切勿显示为已完成。"
+            "value": "网络离线，答案已保存在手机上（%@），联网后再提交。"
           }
         }
       }
@@ -92781,13 +92781,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check result"
+            "value": "Refresh result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原回执"
+            "value": "刷新结果"
           }
         }
       }
@@ -92883,13 +92883,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View local draft"
+            "value": "View saved answer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看本地草稿"
+            "value": "查看已保存的答案"
           }
         }
       }
@@ -92900,13 +92900,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View receipt"
+            "value": "View result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看回执"
+            "value": "查看结果"
           }
         }
       }

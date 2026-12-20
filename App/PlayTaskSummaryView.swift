@@ -121,7 +121,7 @@ enum PlayTaskStatusCardMapper {
             case .failed(_, let refusal):
                 return .retryableFailure(
                     requestId: "REQ-\(node.id)",
-                    detail: refusal.message ?? copy.t("提交未生效，可先核对原回执或重试", "Submission not applied; check receipt or retry"),
+                    detail: refusal.message ?? copy.t("这次提交没有生效，可以再试一次", "That submission didn't go through. You can try again."),
                     onQueryOriginalReceipt: onRefresh,
                     onRetry: onOpen
                 )
@@ -140,7 +140,7 @@ enum PlayTaskStatusCardMapper {
         if model.unresolved || model.phase == .failed {
             return .retryableFailure(
                 requestId: "REQ-\(node.id)",
-                detail: copy.t("结果尚未确认，先刷新回执而不重复扣次", "Outcome unconfirmed; refresh receipt before retrying"),
+                detail: copy.t("结果还在确认中，先刷新看看，不会重复扣次数", "Still confirming the result. Refresh first; you won't be charged twice."),
                 onQueryOriginalReceipt: onRefresh,
                 onRetry: onOpen
             )
