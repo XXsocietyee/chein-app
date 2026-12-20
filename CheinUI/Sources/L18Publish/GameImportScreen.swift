@@ -246,6 +246,7 @@ private enum GameImportSheet: String, Identifiable {
 private enum GameImportField: Hashable { case name, desc, link }
 
 struct GameImportScreen: View {
+    @Environment(\.l18HasSystemBack) private var hasSystemBack
     var state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -370,7 +371,7 @@ struct GameImportScreen: View {
                 }
             }
         }
-        .l18SwipeBack(enabled: sheet == nil && !overlayShown) { leave() }
+        .l18SwipeGuard(sheet == nil && !overlayShown)
         .onAppear {
             if !touched { draft = GameImportFixture.seed(phase, lang) }
         }
@@ -444,7 +445,7 @@ struct GameImportScreen: View {
 
     private var nav: some View {
         HStack {
-            CheinBackButton { leave() }
+            if !hasSystemBack { CheinBackButton { leave() } }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, CheinRadius.xs)

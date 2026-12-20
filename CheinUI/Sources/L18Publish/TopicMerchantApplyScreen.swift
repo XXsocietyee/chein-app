@@ -172,7 +172,7 @@ struct TopicMerchantApplyScreen: View {
         }
         .l18Stage(item: $sheet, kind: { _ in .fitted }) { sheetBody($0) }
         .l18TpmToast($toast, bottom: isForm ? CheinSpace.cta + CheinSpace.sectionTop : CheinSpace.sectionTop, onUndo: undoDelete)
-        .l18SwipeBack(enabled: sheet == nil && pushed == nil) { goBack() }
+        .l18SwipeGuard(sheet == nil && pushed == nil)
         .onChange(of: state) { _, next in
             withAnimation(CheinMotion.pop) { live = next }
             if L18TpmApplyEdit.requested {

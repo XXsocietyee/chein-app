@@ -144,7 +144,6 @@ struct PublishActivityScreen: View {
         ZStack {
             CheinColor.ground.ignoresSafeArea()
             VStack(spacing: 0) {
-                navBar
                 content
                     .id(live)
                     .transition(.opacity)
@@ -158,7 +157,7 @@ struct PublishActivityScreen: View {
         }
         .overlay(alignment: .bottom) { toastLayer }
         .l18Stage(item: $sheet, kind: { $0 == .cover ? .menu : .sheet }) { sheetBody($0) }
-        .l18SwipeBack(enabled: sheet == nil && ask == nil, perform: back)
+        .l18SwipeGuard(sheet == nil && ask == nil)
         .animation(CheinMotion.pop, value: ask)
         .animation(CheinMotion.pop, value: toastSeq)
         .animation(CheinMotion.pop, value: undoSeq)
@@ -183,6 +182,7 @@ struct PublishActivityScreen: View {
         .cheinHaptic(.warning, trigger: warnTick)
         .cheinHaptic(.success, trigger: successTick)
         .accessibilityIdentifier(opened ?? "publish-activity")
+        .l18EditorCancel(dirty: editing && dirty) { back() }
         .l18Push($pushed)
         .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
         .onChange(of: coverItem) { _, item in
@@ -200,15 +200,6 @@ struct PublishActivityScreen: View {
     }
 
     // MARK: chrome
-
-    /// Bare chevron on plain ground (owner rule). On an unfinished form it asks before discarding (`accancel`); elsewhere it just pops (`data-back`).
-    private var navBar: some View {
-        HStack {
-            CheinBackButton { back() }
-            Spacer(minLength: CheinSpace.side)
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
 
     private var largeTitle: some View {
         L18Label(copy: CheinCopy(zh: "发布活动", en: "Publish event"), style: .largeTitle, weight: .bold)

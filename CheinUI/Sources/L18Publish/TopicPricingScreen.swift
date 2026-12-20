@@ -76,7 +76,7 @@ struct TopicPricingScreen: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
-            .l18SwipeBack(enabled: partner == nil && pushed == nil) { goBack() }
+            .l18SwipeGuard(partner == nil && pushed == nil)
 
             if let pick = partner {
                 TopicPricingPartnerScreen(state: "normal", partnerIndex: pick.id, price: price) {
@@ -717,7 +717,7 @@ struct TopicPricingPartnerScreen: View {
                 bodyContent
             }
         }
-        .l18SwipeBack(enabled: sheet == nil && pushed == nil) { back() }
+        .l18SwipeGuard(sheet == nil && pushed == nil)
         .l18Stage(item: $sheet, kind: { _ in .fitted }) { _ in profileSheet }
         .l18TpmToast($toast)
         .onChange(of: state) { _, next in withAnimation(CheinMotion.glass) { live = next } }

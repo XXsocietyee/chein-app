@@ -440,8 +440,20 @@ extension View {
             }
     }
 
-    func l18SwipeBack(enabled: Bool = true, perform: @escaping () -> Void) -> some View {
-        modifier(L18ChromeSwipeBack(enabled: enabled, perform: perform))
+    /// An editor's Cancel (leading, `.cancellationAction`): `cancel` asks before dropping edits, and a swipe
+    /// cannot dismiss the cover while there are edits.
+    func l18EditorCancel(dirty: Bool, cancel: @escaping () -> Void) -> some View {
+        toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button { cancel() } label: { L18Label(copy: L18Copy.cancel, style: .body) }
+            }
+        }
+        .interactiveDismissDisabled(dirty)
+    }
+
+    /// Keeps the system swipe from popping this page while its own sheet, dialog or drag is up.
+    func l18SwipeGuard(_ enabled: Bool) -> some View {
+        cheinSystemSwipeBack(enabled ? nil : false)
     }
 }
 
@@ -682,66 +694,6 @@ private struct L18PopModifier: ViewModifier {
             .scaleEffect(shown ? 1 : 1.08)
             .opacity(shown ? 1 : 0)
             .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
-    }
-}
-
-private struct L18ChromeSwipeBack: ViewModifier {
-    var enabled: Bool
-    var perform: () -> Void
-    @State private var drag: CGFloat = 0
-    @State private var width: CGFloat = 1
-    @State private var armed = false
-    @State private var went = 0
-    @State private var cancelled = 0
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: max(0, drag))
-            .background(
-                GeometryReader { geo in
-                    Color.clear
-                        .onAppear { width = geo.size.width }
-                        .onChange(of: geo.size.width) { _, new in width = new }
-                }
-            )
-            .simultaneousGesture(
-                DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
-                    .onChanged { value in
-                        guard enabled else { return }
-                        if !armed {
-                            guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
-                            guard value.translation.width > abs(value.translation.height) else { return }
-                            armed = true
-                        }
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) { drag = max(0, value.translation.width) }
-                    }
-                    .onEnded { value in
-                        defer { armed = false }
-                        guard enabled, armed || value.startLocation.x < CheinSpace.side + CheinRadius.s else {
-                            drag = 0
-                            return
-                        }
-                        let projected = max(value.translation.width, value.predictedEndTranslation.width)
-                        if projected > width * 0.5 {
-                            went += 1
-                            withAnimation(CheinMotion.swipeBackFinish) { drag = width }
-                            perform()
-                            Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 360_000_000)
-                                drag = 0
-                            }
-                        } else if armed {
-                            cancelled += 1
-                            withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
-                        }
-                    }
-            )
-            .cheinHaptic(.light, trigger: went)
-            // While a sheet or discard prompt blocks this gesture, the frame must not pop instead.
-            .preference(key: CheinInnerNavigation.self, value: true)
-            .cheinHaptic(.selection, trigger: cancelled)
     }
 }
 

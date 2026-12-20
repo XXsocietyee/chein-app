@@ -116,7 +116,7 @@ struct TemplateEditorScreen: View {
             if !now, lift != nil { withAnimation(CheinMotion.pop) { lift = nil } }
         }
         .l18Stage(item: $overlay, kind: { self.sheetKind($0) }) { sheet($0) }
-        .l18SwipeBack(enabled: overlay == nil && ask == nil && lift == nil, perform: back)
+        .l18SwipeGuard(overlay == nil && ask == nil && lift == nil)
         .animation(CheinMotion.pop, value: ask)
         .cheinHaptic(.medium, trigger: liftTick)
         .cheinHaptic(.selection, trigger: picks)
@@ -136,13 +136,12 @@ struct TemplateEditorScreen: View {
         .task(id: undoToken) { await expireUndo() }
         .task { liveGate() }
         .accessibilityIdentifier(opened ?? "template-editor")
+        .l18EditorCancel(dirty: guardedBack && dirty) { back() }
         .l18Push($pushed)
     }
 
     private var nav: some View {
         HStack(spacing: CheinRadius.xs) {
-            CheinBackButton { back() }
-                .background(.ultraThinMaterial, in: Circle())
             Spacer(minLength: CheinSpace.side)
             if live == "draft" {
                 HStack(spacing: 4) {
