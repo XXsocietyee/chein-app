@@ -155,6 +155,17 @@ extension StudioChannelState {
             if current { StudioPerformanceMeter(scene: StudioPerformanceMeter.label(game: room?.game, field: room?.field)) }
         }
         .navigationTitle("TEST 频道试局")
+        .toolbar {
+            if current {
+                ToolbarItem(placement: .topBarTrailing) {
+                    InGameChannelToolbarButton(scope: .team(id: source.teamID),
+                                               titleKey: "ingame.channel.team",
+                                               accessibilityID: "studio.channel.chat")
+                        .environment(\.inGameChannelHost, session.inGameChannelHost)
+                        .id(source.conversationID)
+                }
+            }
+        }
         .alert("上传完整剧本并开局？", isPresented: Binding(
             get: { current && selection != nil }, set: { if !$0 { selection = nil } }
         ), presenting: selection) { copy in
@@ -223,7 +234,9 @@ extension StudioChannelState {
                     return
                 }
                 submit(answer, room)
-            }.id(board.challengeId).buttonStyle(.borderless)
+            }
+            .environment(\.studioKitSelection, kitSelection(for: room))
+            .id(board.challengeId).buttonStyle(.borderless)
         } else if room.kind == .order {
             Text(order.joined(separator: " → "))
             ForEach(room.options ?? [], id: \.self) { option in
@@ -273,9 +286,21 @@ extension StudioChannelState {
                               requestId: UUID(), answer: value)))
     }
 
+    private func kitSelection(for target: StudioChannelState) -> Binding<StudioKitSelection?> {
+        Binding(get: { checkpoint.progress.kit }, set: { value in
+            guard current, scenePhase == .active, !storageFailed, checkpoint.pending == nil,
+                  checkpoint.progress.kit != value, let latest = room,
+                  StudioChannelRecovery.Binding(target) == StudioChannelRecovery.Binding(latest) else { return }
+            var draft = progress
+            draft.kit = value
+            guard draft.fits(latest) else { return }
+            save(draft, pending: nil, room: latest)
+        })
+    }
+
     private var progress: StudioChannelRecovery.Progress {
         .init(order: order, entry: siteEntry, field: siteRoute.map { $0 == .field },
-              pulses: pulses, revealed: revealed)
+              pulses: pulses, revealed: revealed, kit: checkpoint.progress.kit)
     }
 
     private func journal() throws -> StudioChannelRecovery {

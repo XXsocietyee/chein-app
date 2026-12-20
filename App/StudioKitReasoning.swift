@@ -12,7 +12,7 @@ struct StudioKitReasoningRound: Equatable {
         case barter
     }
 
-    enum Bin: Int, CaseIterable {
+    enum Bin: Int, CaseIterable, Codable {
         case a = 0
         case b = 1
 
@@ -41,7 +41,7 @@ struct StudioKitReasoningRound: Equatable {
         case exchange(String, String)
     }
 
-    struct Selection: Equatable {
+    struct Selection: Equatable, Codable {
         var items: [Int] = []
         var pairs: [Int: Int] = [:]
         var bins: [Int: Bin] = [:]
@@ -83,6 +83,33 @@ struct StudioKitReasoningRound: Equatable {
 
         self.board = board
         self.kind = kind
+    }
+
+    var checkpoint: StudioKitSelection? {
+        selection == Selection() && pendingLeft == nil ? nil : .reasoning(selection, pendingLeft)
+    }
+
+    /// Rebuild only legal editing actions. A review screen must always be confirmed again.
+    init?(board: StudioKitBoard, restoring saved: StudioKitSelection) {
+        self.init(board: board)
+        guard case .reasoning(let value, let pending) = saved,
+              value.items.count <= cards.count, value.pairs.count <= half, value.bins.count <= cards.count
+        else { return nil }
+        switch kind {
+        case .sort, .silentOrder, .compare, .pricePair:
+            for index in value.items { apply(.select(index)) }
+        case .match:
+            for left in value.pairs.keys.sorted() {
+                if let right = value.pairs[left] { apply(.select(left)); apply(.select(right)) }
+            }
+            if let pending { apply(.select(pending)) }
+        case .classify:
+            for (i, bin) in value.bins.sorted(by: { $0.key < $1.key }) { apply(.assign(i, bin)) }
+        case .barter:
+            if let i = value.owned { apply(.select(i)) }
+            if let i = value.wanted { apply(.select(i)) }
+        }
+        guard checkpoint == saved else { return nil }
     }
 
     var cards: [String] {
@@ -408,6 +435,9 @@ struct StudioKitReasoning: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .studioKitSelection(currentRound?.checkpoint) { saved in
+            if storedRound == nil { storedRound = Round(board: board, restoring: saved) }
+        }
     }
 
     private func send(_ action: Round.Action) {

@@ -11,11 +11,15 @@ import Foundation
         var field: Bool?
         var pulses = 0
         var revealed = false
+        var kit: StudioKitSelection?
 
         func fits(_ state: StudioChannelState) -> Bool {
             guard !state.finished, !state.waiting, entry.utf16.count <= 8192, (0...2).contains(pulses),
                   pulses == 0 || state.kind == .shake, !revealed || state.kind == .scratch,
                   (field == nil && entry.isEmpty) || (field != nil && state.site != nil) else { return false }
+            if let kit {
+                guard let board = state.kit, kit.fits(board) else { return false }
+            }
             if order.isEmpty { return true }
             guard state.kind == .order, let choices = state.options else { return false }
             return order.count <= choices.count && Set(order).count == order.count &&
@@ -41,7 +45,14 @@ import Foundation
             let identity: [String?] = [state.game, state.field, state.prompt, state.clue, state.directorA, state.directorB,
                             visit?.landmark, visit?.address, visit?.observation, visit?.alternative,
                             visit.map { String($0.revision) }, state.waiting ? "waiting" : "playing"]
-            content = StudioChannelRecovery.digest(identity.map { $0 ?? "" } + (state.options ?? []))
+            var fields = identity.map { $0 ?? "" } + (state.options ?? [])
+            // Existing non-kit saves retain their exact digest. A reshuffled or replaced
+            // board must never receive the previous selection or an old pending request.
+            if let board = state.kit {
+                fields += ["kit.v1", board.challengeId.uuidString, board.kind, String(board.number), board.prompt]
+                fields += board.cards
+            }
+            content = StudioChannelRecovery.digest(fields)
         }
     }
 

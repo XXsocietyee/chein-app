@@ -967,6 +967,14 @@ struct StudioKitRhythm: View {
     @State private var windowSample = Date()
     @State private var windowMessage: String?
 
+    private var checkpoint: StudioKitSelection? {
+        switch board.kind {
+        case "mixer": return play.levels.isEmpty ? nil : .levels(play.levels)
+        case "blindTaste", "musicCorner": return play.revealed.isEmpty ? nil : .reviewed(play.revealed, play.selection)
+        default: return nil
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let game = StudioKitRhythmGame(board) {
@@ -977,6 +985,14 @@ struct StudioKitRhythm: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .disabled(scenePhase != .active)
+        .studioKitSelection(checkpoint) { saved in
+            guard saved.fits(board) else { return }
+            switch saved {
+            case .levels(let values): play.levels = values
+            case .reviewed(let seen, let choice): play.revealed = seen; play.selection = choice
+            default: break
+            }
+        }
         .onAppear {
             refreshWindow()
         }

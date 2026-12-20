@@ -121,6 +121,95 @@ import XCTest
         XCTAssertNil(restored.pending)
     }
 
+    private func kit(_ kind: String, _ cards: [String], id: UUID = UUID(), number: Int = 0) -> StudioChannelState {
+        let board = StudioKitBoard(kind: kind, cards: cards, prompt: "观察题板", number: number, challengeId: id)
+        return StudioChannelState(roomId: room, revision: 3, scene: 1, game: "kit", prompt: board.prompt,
+            options: [], clue: "", waiting: false, finished: false, feedback: nil, field: "", kit: board)
+    }
+
+    func testSameRevisionReplacementNeverInheritsKitSelectionOrRequest() async throws {
+        let store = try journal(), challenge = UUID()
+        let cards = ["秘文一", "秘文二", "秘文三"]
+        let original = kit("hiddenObject", cards, id: challenge, number: 1)
+        let board = try XCTUnwrap(original.kit)
+        let command = StudioRemoteRoute.Answer(teamId: 2, roomId: room, revision: 3, requestId: UUID(),
+            answer: try XCTUnwrap(StudioKitProjection.answer(board, values: ["1"])))
+        let input = StudioChannelRecovery.Progress(kit: .choice(1))
+        for replacement in [kit("hiddenObject", cards, number: 1),
+                            kit("hiddenObject", cards, id: challenge, number: 0),
+                            kit("hiddenObject", Array(cards.reversed()), id: challenge, number: 1)] {
+            _ = try store.save(input, pending: command, for: original, replacing: nil, now: time)
+            let restored = try journal().recover(original, now: time)
+            XCTAssertEqual(restored.progress, input)
+            XCTAssertEqual(try XCTUnwrap(restored.pending).encoded(), try command.encoded())
+            for data in backend.rows.values {
+                XCTAssertNil(data.range(of: Data(challenge.uuidString.utf8)))
+                XCTAssertNil(data.range(of: Data(cards[0].utf8)))
+            }
+            let new = try journal().recover(replacement, now: time)
+            XCTAssertEqual(new.outcome, .changed)
+            XCTAssertNil(new.pending)
+            XCTAssertNil(new.progress.kit)
+        }
+        XCTAssertNotEqual(StudioChannelRecovery.Binding(kit("qa", cards, id: challenge)),
+                          StudioChannelRecovery.Binding(kit("predict", cards, id: challenge)))
+    }
+
+    func testReasoningRestoresLegalPositionsWithoutSubmittingOrRestoringReview() async throws {
+        let store = try journal()
+        let state = kit("match", ["甲", "乙", "蓝", "红"])
+        let board = try XCTUnwrap(state.kit)
+        var round = try XCTUnwrap(StudioKitReasoningRound(board: board))
+        for i in [1, 2, 0] { round.apply(.select(i)) }
+        _ = try store.save(.init(kit: round.checkpoint), pending: nil, for: state, replacing: nil, now: time)
+        let saved = try journal().recover(state, now: time)
+        XCTAssertNil(saved.pending)
+        var resumed = try XCTUnwrap(StudioKitReasoningRound(board: board, restoring: XCTUnwrap(saved.progress.kit)))
+        XCTAssertNil(resumed.submission)
+        XCTAssertEqual(resumed.pendingLeft, 0)
+        resumed.apply(.select(3))
+        XCTAssertEqual(resumed.submission, ["3", "2"])
+        XCTAssertFalse(StudioKitSelection.reasoning(.init(pairs: [0: 2, 1: 2]), nil).fits(board))
+
+        let compare = try XCTUnwrap(kit("compare", ["甲", "乙", "丙"]).kit)
+        var pairing = try XCTUnwrap(StudioKitReasoningRound(board: compare))
+        pairing.apply(.select(2))
+        pairing.apply(.select(1))
+        pairing.apply(.review)
+        XCTAssertEqual(pairing.submission, ["1", "2"])
+        let editing = try XCTUnwrap(StudioKitReasoningRound(board: compare, restoring: XCTUnwrap(pairing.checkpoint)))
+        XCTAssertTrue(editing.canReview)
+        XCTAssertNil(editing.submission)
+    }
+
+    func testIndexOnlyDraftsSupportMixerAndVisualWithoutPrivateOrTimedInputs() async throws {
+        let store = try journal()
+        let mixer = kit("mixer", ["甲", "乙", "丙"])
+        let partial = StudioChannelRecovery.Progress(kit: .levels([0: 2, 2: 0]))
+        _ = try store.save(partial, pending: nil, for: mixer, replacing: nil, now: time)
+        XCTAssertEqual(try store.recover(mixer, now: time).progress, partial)
+        XCTAssertFalse(StudioChannelRecovery.Progress(kit: .levels([0: 4])).fits(mixer))
+        XCTAssertFalse(StudioChannelRecovery.Progress(kit: .levels([3: 1])).fits(mixer))
+        for kind in ["note", "diyName", "typeIn", "estimate", "quietHold", "timeWindow", "steps", "scan", "photoCheck"] {
+            XCTAssertFalse(StudioChannelRecovery.Progress(kit: .choice(0)).fits(kit(kind, ["甲", "乙"])))
+        }
+        let puzzle = try XCTUnwrap(kit("jigsaw", ["moon"]).kit)
+        var game = try XCTUnwrap(StudioKitVisualGame(board: puzzle))
+        game.tapPiece(at: 0)
+        game.tapPiece(at: 4)
+        let arrangement = try XCTUnwrap(game.checkpoint)
+        XCTAssertTrue(arrangement.fits(puzzle))
+        var restored = try XCTUnwrap(StudioKitVisualGame(board: puzzle))
+        restored.restore(arrangement)
+        XCTAssertEqual(restored.order, game.order)
+        XCTAssertNil(restored.selectedPiece)
+        XCTAssertFalse(StudioKitSelection.tiles(Array(repeating: 2, count: 9)).fits(puzzle))
+        let legacy = Data(#"{"order":["甲"],"entry":"","pulses":0,"revealed":false}"#.utf8)
+        let old = try JSONDecoder().decode(StudioChannelRecovery.Progress.self, from: legacy)
+        XCTAssertNil(old.kit)
+        XCTAssertEqual(old.order, ["甲"])
+    }
+
     func testRejectTamperingLostWritesAndStaleWindowsBeforeDispatch() async throws {
         let store = try journal()
         backend.discardWrites = true

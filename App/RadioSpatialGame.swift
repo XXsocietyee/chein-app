@@ -29,7 +29,7 @@ struct RadioBeaconPuzzle {
         let orders: [[Signal]] = [[.lamp,.bridge,.rain], [.lamp,.rain,.bridge],
                                   [.bridge,.rain,.lamp], [.bridge,.lamp,.rain],
                                   [.rain,.bridge,.lamp], [.rain,.lamp,.bridge]]
-        target = orders[Int(SHA256.hash(data: Data(studioPrompt.utf8)).first ?? 0) % orders.count]
+        target = orders[Int(Data(SHA256.hash(data: Data(studioPrompt.utf8)))[0]) % orders.count]
     }
     private(set) var lit: [Signal] = []
     var solved: Bool { lit.count == target.count }

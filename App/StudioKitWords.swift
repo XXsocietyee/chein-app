@@ -265,6 +265,11 @@ struct StudioKitWords: View {
             }
         }
         .opacity(scenePhase == .active ? 1 : 0)
+        .studioKitSelection(draft.selectedIndex.map(StudioKitSelection.choice)) { saved in
+            guard case .choice(let index) = saved, draft.selectedIndex == nil else { return }
+            draft.showProfile(index, on: board)
+            draft.select(index, on: board)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, board.kind == "note" || board.kind == "diyName" {
                 inputFocused = false

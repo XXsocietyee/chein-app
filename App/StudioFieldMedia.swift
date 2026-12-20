@@ -101,7 +101,7 @@ struct StudioDialRound {
 struct StudioTapeObservation {
     let moment: Int
     init(prompt: String) {
-        moment = Int(SHA256.hash(data: Data(prompt.utf8)).first ?? 0) % 3
+        moment = Int(Data(SHA256.hash(data: Data(prompt.utf8)))[0]) % 3
     }
 
     var question: String {

@@ -367,6 +367,33 @@ struct StudioKitVisualGame {
         order = initialOrder
     }
 
+    var checkpoint: StudioKitSelection? {
+        switch kind {
+        case .imageGuess: return revealed.isEmpty ? nil : .reviewed(revealed, choice)
+        case .hiddenObject: return choice.map(StudioKitSelection.choice)
+        case .jigsaw: return .tiles(order)
+        case .bingo: return marked.isEmpty ? nil : .marked(marked)
+        case .hangman: return letters.isEmpty ? nil : .letters(letters)
+        case .scratchCard: return nil
+        }
+    }
+
+    mutating func restore(_ saved: StudioKitSelection) {
+        switch (kind, saved) {
+        case (.imageGuess, .reviewed(let seen, let index)):
+            for slot in seen { reveal(slot) }
+            if let index { choose(index) }
+        case (.hiddenObject, .choice(let index)): choose(index)
+        case (.jigsaw, .tiles(let pieces)) where pieces.count == 9 && Set(pieces) == Set(0..<9):
+            order = pieces
+        case (.bingo, .marked(let values)):
+            for index in values { toggleBingo(index) }
+        case (.hangman, .letters(let values)):
+            for index in values { appendLetter(index) }
+        default: break
+        }
+    }
+
     var isAssembled: Bool {
         guard case .jigsaw = kind, order.count == 9 else { return false }
         return order.enumerated().allSatisfy { $0.offset == $0.element }
@@ -580,6 +607,10 @@ private struct StudioKitVisualSession: View {
             .accessibilityHint("清除本次操作，恢复这道题的初始状态")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .studioKitSelection(game.checkpoint == initial.checkpoint ? nil : game.checkpoint) { saved in
+            game = initial
+            game.restore(saved)
+        }
     }
 
     private var submitTitle: String {

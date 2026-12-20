@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "该版本仍在核对场次，请稍后重新读取。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions for this version are still being reconciled. Try again shortly."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该版本仍在核对场次，请稍后重新读取。"
+          }
+        }
+      }
+    },
     "从一句想法生成草稿" : {
       "extractionState" : "manual",
       "localizations" : {
