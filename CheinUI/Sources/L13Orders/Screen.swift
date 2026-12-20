@@ -881,7 +881,7 @@ extension ToolbarContent {
     /// Bare chevron on plain backgrounds (owner rule); iOS 26 would add its own glass behind it.
     @ToolbarContentBuilder
     func l13OwnGlass() -> some ToolbarContent {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             self.sharedBackgroundVisibility(.hidden)
         } else {
             self
@@ -893,7 +893,7 @@ extension View {
     /// `nav.clear` pages: the picture runs to the top edge, so iOS 26's top scroll-edge blur must not band it.
     @ViewBuilder
     func l13ClearTopEdge(_ clear: Bool) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             self.scrollEdgeEffectHidden(clear, for: .top)
         } else {
             self

@@ -1267,7 +1267,7 @@ extension ToolbarContent {
     /// Prototype nav icons are separate glass circles; iOS 26 would otherwise wrap the item in one shared capsule.
     @ToolbarContentBuilder
     fileprivate func discordOwnGlass() -> some ToolbarContent {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             self.sharedBackgroundVisibility(.hidden)
         } else {
             self

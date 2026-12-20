@@ -798,7 +798,7 @@ extension View {
     /// from showing through under the status bar and the back button.
     @ViewBuilder
     func l17TopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             safeAreaBar(edge: .top, spacing: 0, content: bar)
                 .scrollEdgeEffectStyle(.soft, for: .top)
         } else {
