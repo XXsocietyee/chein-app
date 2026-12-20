@@ -584,12 +584,13 @@ private struct ParticipantField: View {
             error: error ? hub.text(shownHint) : nil,
             prefix: phone ? "+86" : nil,
             keyboard: phone ? .phone : .name,
-            focus: $focused
-        ) {
-            if let deviceAction, text.isEmpty {
-                CheinFieldAction(hub.text(C("本机号码", "This phone")), action: deviceAction)
+            focus: $focused,
+            trailing: {
+                if let deviceAction, text.isEmpty {
+                    CheinFieldAction(hub.text(C("本机号码", "This phone")), action: deviceAction)
+                }
             }
-        }
+        )
         .disabled(locked)
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinFormMetrics.fieldGap)

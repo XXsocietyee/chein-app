@@ -121,6 +121,8 @@ public enum CheinFieldKeyboard: Sendable {
     case text, name, phone, number, decimal, email, url, address
     /// Codes such as a tax ID: capitals, no autocorrect.
     case capitals
+    /// SMS verification code typed into a single field (number pad + autofill).
+    case oneTimeCode
 
     #if os(iOS)
     var keyboardType: UIKeyboardType {
@@ -128,7 +130,7 @@ public enum CheinFieldKeyboard: Sendable {
         case .text, .name, .address: .default
         case .capitals: .asciiCapable
         case .phone: .phonePad
-        case .number: .numberPad
+        case .number, .oneTimeCode: .numberPad
         case .decimal: .decimalPad
         case .email: .emailAddress
         case .url: .URL
@@ -142,6 +144,7 @@ public enum CheinFieldKeyboard: Sendable {
         case .email: .emailAddress
         case .url: .URL
         case .address: .fullStreetAddress
+        case .oneTimeCode: .oneTimeCode
         default: nil
         }
     }
@@ -697,6 +700,7 @@ private struct CheinOptionalSearch: ViewModifier {
     @Binding var query: String
     let prompt: String
 
+    @ViewBuilder
     func body(content: Content) -> some View {
         if enabled {
             #if os(iOS)

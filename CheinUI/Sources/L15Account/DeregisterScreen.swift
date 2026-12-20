@@ -619,10 +619,7 @@ struct DeregisterScreen: View {
                 }
                 HStack(alignment: .top, spacing: AccountMetrics.tight) {
                     // Kit field (capsule, floating label, ⓧ clear) beside the 获取验证码 pill, as the prototype draws it.
-                    CheinTextField(hub.text(C("短信验证码", "SMS verification code")), text: $code, keyboard: .number, submitLabel: .done)
-                        #if os(iOS)
-                        .textContentType(.oneTimeCode)
-                        #endif
+                    CheinTextField(hub.text(C("短信验证码", "SMS verification code")), text: $code, keyboard: .oneTimeCode, submitLabel: .done)
                         .onChange(of: code) { _, newValue in
                             let digits = newValue.filter(\.isNumber)
                             if digits != newValue || digits.count > 6 {
