@@ -424,6 +424,8 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .onChange(of: phase) { _, next in
                 visibility.scene(active: next == .active)
                 avatar = nil
+                // QA-174: an account restored offline reads its profile again once the app is back in front.
+                if next == .active, session.accountRestoredOffline { Task { await session.refreshOwnAccount() } }
             }
             .onDisappear { visibility.disappear(); avatar = nil }
             .task(id: scope) {

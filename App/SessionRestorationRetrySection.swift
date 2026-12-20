@@ -85,3 +85,10 @@ struct SessionRestorationRetryAlert: ViewModifier {
             }
     }
 }
+
+extension AppSession {
+    /// QA-174: the committed account's id + nickname, so a cold start without a connection stays signed in.
+    var cachedSessionAccount: CachedSessionAccountStore? { storageScope.map { .init(defaults: sessionDefaults, namespace: $0.service) } }
+    /// QA-174: restored from the saved credential + cached account while offline; the profile is read again in the foreground.
+    var accountRestoredOffline: Bool { cachedSessionAccount?.restoredOffline ?? false }
+}
