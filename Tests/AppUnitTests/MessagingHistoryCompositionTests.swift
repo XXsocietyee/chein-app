@@ -52,7 +52,7 @@ import XCTest
     func testDefaultNilGuestAndInnerServiceCannotBypassOuterFence() async throws {
         let wire = Wire(), grants = Grants(); grants.enabled = false
         let composition = try root(wire, grants, Vault()), session = composition.makeSession()
-        XCTAssertFalse(session.messagingReader.isConfigured); XCTAssertTrue(wire.requests.isEmpty)
+        XCTAssertNil(session.messagingReader.identity); XCTAssertTrue(wire.requests.isEmpty)
         await login(session); wire.requests = []
         XCTAssertFalse(session.messagingReader.isConfigured)
         do { _ = try await session.messagingReader.messagingConversations(); XCTFail() } catch {}
