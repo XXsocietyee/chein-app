@@ -36,7 +36,7 @@ enum L08Pic {
 
     /// `.clubs-a-cover::after` — linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,0) 40%, rgba(0,0,0,.85)).
     static var coverScrim: LinearGradient {
-        let ink: Color = CheinColor.primaryText
+        let ink: Color = CheinPaper.onPrimary
         return LinearGradient(
             stops: [
                 Gradient.Stop(color: ink.opacity(0.35), location: 0),
@@ -56,7 +56,7 @@ struct L08Photo: View {
 
     var body: some View {
         if path.isEmpty {
-            CheinColor.surface
+            CheinPaper.card
         } else if path.hasPrefix("https://") || path.hasPrefix("http://"), let url = URL(string: path) {
             // Live data (club covers, member avatars) carries remote URLs.
             Color.clear.overlay {
@@ -64,7 +64,7 @@ struct L08Photo: View {
                     if let image = phase.image {
                         image.resizable().aspectRatio(contentMode: mode)
                     } else {
-                        CheinColor.surface
+                        CheinPaper.card
                     }
                 }
             }
@@ -87,7 +87,7 @@ struct L08Face: View {
                 Image(systemName: "person.fill")
                     .resizable()
                     .scaledToFit()
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinPaper.ink3)
                     .padding(side / 4)
                     .background(CheinColor.secondaryFill)
             } else {

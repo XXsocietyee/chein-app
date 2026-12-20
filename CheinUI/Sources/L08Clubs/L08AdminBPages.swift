@@ -86,7 +86,7 @@ struct L08AdminStatePage: View {
             L08FmStateBox(symbol: symbol, title: heading, detail: detail, primary: L08Strings.back, onPrimary: { session.leaveForm() })
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
         .l08FormChrome(title, guarded: false) { session.leaveForm() }
     }
 }
@@ -111,7 +111,7 @@ struct L08AdminPhotoPick: View {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
             }
-            .foregroundStyle(CheinColor.textPrimary)
+            .foregroundStyle(CheinPaper.ink)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .background(CheinColor.secondaryFill, in: Capsule())
             .contentShape(Capsule())

@@ -203,5 +203,6 @@ extension L09ClubOfficeLive {
         CheinData.register(L09GovernanceData.self, live)
         CheinData.register(L09EventOpsData.self, live)
         CheinData.register(L09PayoutData.self, live)
+        CheinData.register(L09LiveBoardData.self, live)
     }
 }

@@ -38,7 +38,7 @@ struct L08DtPushedPage: View {
     var body: some View {
         page
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
         .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
         .environment(\.cheinSystemBack, sessionBacked)
@@ -61,14 +61,14 @@ struct L08DtPushedPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Image(systemName: "arrow.right.circle")
                 .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.surface, in: Circle())
+                .background(CheinPaper.card, in: Circle())
                 .padding(.horizontal, CheinSpace.side)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
         .navigationTitle(L08ExternalTitle.title(push.page).text(lang))
     }
 
@@ -119,12 +119,12 @@ struct L08DtBusyPill: View {
 
     private var ink: Color {
         if destructive { return CheinColor.destructive }
-        return primary ? CheinColor.primaryText : CheinColor.textPrimary
+        return primary ? CheinPaper.onPrimary : CheinPaper.ink
     }
 
     private var fill: Color {
         if destructive { return CheinColor.destructive.opacity(0.16) }
-        return primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+        return primary ? CheinPaper.primary : CheinColor.secondaryFill
     }
 }
 
@@ -145,14 +145,14 @@ struct L08DtFillTabs: View {
                 } label: {
                     Text(label.text(lang))
                         .font(.chein(.subhead, weight: selected == index ? .bold : .semibold))
-                        .foregroundStyle(selected == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .foregroundStyle(selected == index ? CheinPaper.ink : CheinPaper.ink3)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .overlay(alignment: .bottom) {
                             if selected == index {
                                 Capsule()
-                                    .fill(CheinColor.textPrimary)
+                                    .fill(CheinPaper.ink)
                                     .frame(width: 36, height: 3)
                                     .matchedGeometryEffect(id: "l08dt-tab-bar", in: bar)
                                     .offset(y: 1)
@@ -167,7 +167,7 @@ struct L08DtFillTabs: View {
         .frame(minHeight: CheinHit.minimum)
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(CheinColor.textPrimary.opacity(0.08))
+                .fill(CheinPaper.ink.opacity(0.08))
                 .frame(height: 1)
         }
         .animation(CheinMotion.pop, value: selected)

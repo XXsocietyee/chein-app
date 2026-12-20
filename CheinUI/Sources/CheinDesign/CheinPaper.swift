@@ -115,25 +115,47 @@ public struct CheinPaperGlassStyle: ButtonStyle {
     }
 }
 
-/// `.seg.cyt-segmented`: equal-width segments on a warm track with a sliding thumb (system segmented
-/// behaviour: one selection, `.selection` haptic, selected trait for VoiceOver).
+/// `.seg.cyt-segmented`: equal-width segments on a warm track with a sliding thumb (system segmented behaviour: one
+/// selection, `.selection` haptic, selected trait for VoiceOver). Two looks from the prototype:
+/// - `init(_:selection:)` (首页 / 通知 / 官方活动): 32 pt segments, `segTrack` radius 10, `segThumb` radius 8.
+/// - `init(_:selected:select:)` (clubs / teams): 36 pt track radius 9, `raised` thumb radius 7, selected label semibold,
+///   others medium; Reduce Motion fades instead.
 public struct CheinPaperSegmented: View {
+    private enum Look { case home, clubs }
     private let titles: [String]
-    @Binding private var selection: Int
+    private let selected: Int
+    private let select: (Int) -> Void
+    private let look: Look
     @Namespace private var thumb
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ titles: [String], selection: Binding<Int>) {
         self.titles = titles
-        self._selection = selection
+        self.selected = selection.wrappedValue
+        self.select = { selection.wrappedValue = $0 }
+        self.look = .home
+    }
+
+    public init(_ labels: [String], selected: Int, select: @escaping (Int) -> Void) {
+        self.titles = labels
+        self.selected = selected
+        self.select = select
+        self.look = .clubs
     }
 
     public var body: some View {
+        switch look {
+        case .home: homeBody
+        case .clubs: clubsBody
+        }
+    }
+
+    private var homeBody: some View {
         HStack(spacing: 0) {
             ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                let on = index == selection
+                let on = index == selected
                 Button {
-                    if reduceMotion { selection = index } else { withAnimation(CheinMotion.glass) { selection = index } }
+                    if reduceMotion { select(index) } else { withAnimation(CheinMotion.glass) { select(index) } }
                 } label: {
                     Text(title)
                         .font(.chein(.subhead, weight: .semibold))
@@ -159,7 +181,42 @@ public struct CheinPaperSegmented: View {
         .padding(2)
         .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .frame(minHeight: 44)
-        .cheinHaptic(.selection, trigger: selection)
+        .cheinHaptic(.selection, trigger: selected)
+    }
+
+    private var clubsBody: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, label in
+                Button {
+                    guard index != selected else { return }
+                    select(index)
+                } label: {
+                    Text(label)
+                        .font(.chein(.subhead, weight: index == selected ? .semibold : .medium))
+                        .foregroundStyle(CheinPaper.ink.opacity(index == selected ? 1 : 0.86))
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background {
+                            if index == selected {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(CheinPaper.raised)
+                                    .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+                                    .matchedGeometryEffect(id: "chein.paper.seg", in: thumb)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(index == selected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .frame(minHeight: 36)
+        .background(CheinPaper.track, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.glass, value: selected)
+        .cheinHaptic(.selection, trigger: selected)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -617,4 +674,89 @@ public struct CheinPaperTintedButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
+}
+
+// MARK: - Additive kit (parity 1220 · clubs / teams)
+
+extension CheinPaper {
+    /// `.cyt-segmented` track: rgba(118,118,128,.2).
+    public static let track = Color(red: 118 / 255, green: 118 / 255, blue: 128 / 255).opacity(0.2)
+    /// `.glass-btn` over a cover: raised at 56 %.
+    public static let glass = raised.opacity(0.56)
+    /// `.cz-chan` / quiet pill: white 12 %.
+    public static let pill = Color.white.opacity(0.12)
+    /// Icon well in a grouped row (`.cell.icon .ic`): white 8 %. (`well` is the 首页 photo well.)
+    public static let iconWell = Color.white.opacity(0.08)
+    /// `--r2-alert` coral: pinned notice glyph, destructive text on dark paper.
+    public static let alert = accent
+    /// `--r3-green` on dark paper: live / recruiting dots and switches.
+    public static let green = Color(red: 0x5F / 255, green: 0xB8 / 255, blue: 0x9A / 255)
+}
+
+/// Direction A light set (`r3.LIGHT`: club-director, club-live-board, club office pages): the same roles on cream paper,
+/// read from `CheinPalette.merchant` where the values match.
+public enum CheinPaperLight {
+    public static let ground = CheinPalette.merchant.ground
+    public static let card = CheinPalette.merchant.surface
+    public static let ink = CheinPalette.merchant.textPrimary
+    public static let ink2 = CheinPalette.merchant.textSecondary
+    public static let ink3 = Color(red: 0x74 / 255, green: 0x68 / 255, blue: 0x5B / 255)
+    public static let line = ink.opacity(0.10)
+    /// `--r3-accent` vermilion on cream.
+    public static let seal = CheinPalette.merchant.seal
+    public static let onSeal = CheinPalette.merchant.primaryText
+    public static let green = CheinPalette.merchant.success
+    public static let orange = Color(red: 0xA8 / 255, green: 0x55 / 255, blue: 0x0B / 255)
+    public static let meter = Color(red: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255)
+    public static let glass = CheinPalette.merchant.surface.opacity(0.62)
+}
+
+/// `.glass-btn` on paper: a 44 pt circle with one SF Symbol, used over covers and in page headers.
+public struct CheinPaperCircleStyle: ButtonStyle {
+    private let fill: Color
+    private let ink: Color
+
+    public init(fill: Color = CheinPaper.glass, ink: Color = CheinPaper.ink) {
+        self.fill = fill
+        self.ink = ink
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(ink)
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .background { Circle().fill(.ultraThinMaterial).overlay(Circle().fill(fill)) }
+            .contentShape(Circle())
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// `.group` on paper: one rounded card (radius 22, `card` fill) holding rows separated by inset hairlines.
+public struct CheinPaperGroup<Content: View>: View {
+    private let fill: Color
+    private let content: Content
+
+    public init(fill: Color = CheinPaper.card, @ViewBuilder content: () -> Content) {
+        self.fill = fill
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) { content }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(fill, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+    }
+}
+
+#Preview("Paper segmented") {
+    VStack(spacing: 20) {
+        CheinPaperSegmented(["帖文", "活动", "概览"], selected: 0) { _ in }
+        CheinPaperSegmented(["我的", "附近招募"], selected: 1) { _ in }
+    }
+    .padding(20)
+    .frame(maxHeight: .infinity)
+    .background(CheinPaper.ground)
 }
