@@ -63,7 +63,7 @@ struct PostComposeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        CheinNavigationRoot {
             content
                 .navigationTitle(title.text(lang))
                 .navigationBarTitleDisplayMode(.inline)
@@ -92,6 +92,7 @@ struct PostComposeView: View {
                     }
                 }
         }
+        .cheinOwnsNavigation()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(dirty || busy)

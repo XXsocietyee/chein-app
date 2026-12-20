@@ -1589,14 +1589,14 @@ struct L17TopicDetail: View {
                 .opacity(flip?.id == key ? 0 : 1)
                 .rotationEffect(.degrees(slot == 0 ? 0 : (slot == 1 ? -11 : 11)))
                 .offset(x: slot == 0 ? 0 : (slot == 1 ? -74 : 74), y: slot == 0 ? 0 : 14)
-                .zIndex(slot == 0 ? 3 : (slot == 1 ? 2 : 1))
-                .onTapGesture {
+                .cheinTapButton {
                     if slot == 0 {
                         openFlip(index: chapterIndex, key: key)
                     } else {
                         withAnimation(reduceMotion ? nil : CheinMotion.pop) { fan = chapterIndex }
                     }
                 }
+                .zIndex(slot == 0 ? 3 : (slot == 1 ? 2 : 1))
             }
         }
         .frame(maxWidth: .infinity)

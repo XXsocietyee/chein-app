@@ -41,6 +41,7 @@ fileprivate enum L06PeopleProfileSheet {
 @MainActor
 struct FriendProfileView: View {
     @EnvironmentObject private var session: L06Session
+    @Environment(\.cheinPushedPage) private var systemBack
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: String
@@ -74,7 +75,6 @@ struct FriendProfileView: View {
             CheinColor.ground.ignoresSafeArea()
             if phase == "missing" || phase == "error" {
                 missingView
-                    .navigationTitle(CheinCopy(zh: "个人主页", en: "Profile").text(lang))
             } else if phase == "loading" {
                 loadingView
             } else {
@@ -85,7 +85,13 @@ struct FriendProfileView: View {
                 .coordinateSpace(name: L06PeopleProfileMetrics.space)
                 .onPreferenceChange(L06PeopleScrollY.self) { scrollY = $0 }
             }
-            topBar
+        }
+        .navigationTitle(navTitle)
+        .l06TitleMode(large: false)
+        .toolbar {
+            if session.canGoBack && !systemBack {
+                ToolbarItem(placement: .l06Lead) { CheinBackButton { session.back() } }
+            }
         }
         .l06EdgeBack()
         .overlay {
@@ -131,52 +137,9 @@ struct FriendProfileView: View {
 
     // MARK: chrome
 
-    private var topBar: some View {
-        let title = heroPast && phase != "missing" && phase != "error" && phase != "loading"
-        return ZStack {
-            L06Label(CheinCopy(zh: "主页", en: "Profile"), weight: .semibold, alignment: .center)
-                .opacity(title ? 1 : 0)
-                .offset(y: title ? 0 : CheinRadius.xs - 2)
-                .animation(CheinMotion.glass, value: title)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                if session.canGoBack {
-                    Button { session.back() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(.ultraThinMaterial, in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(L06ChannelViewsPressStyle())
-                    .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-        .padding(.bottom, CheinRadius.xs)
-        .background {
-            ZStack {
-                LinearGradient(colors: [CheinColor.ground.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)
-                    .opacity(title ? 0 : 1)
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .overlay(CheinColor.ground.opacity(0.55))
-                    .mask(LinearGradient(stops: [
-                        .init(color: CheinColor.ground, location: 0),
-                        .init(color: CheinColor.ground, location: 0.62),
-                        .init(color: .clear, location: 1)
-                    ], startPoint: .top, endPoint: .bottom))
-                    .padding(.bottom, -CheinRadius.card)
-                    .opacity(title ? 1 : 0)
-            }
-            .animation(CheinMotion.glass, value: title)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-        }
+    private var navTitle: String {
+        if phase == "missing" || phase == "error" { return CheinCopy(zh: "个人主页", en: "Profile").text(lang) }
+        return heroPast && phase != "loading" ? CheinCopy(zh: "主页", en: "Profile").text(lang) : ""
     }
 
     /// `.channel-pf-hero` + `.channel-pf-fade`: the player's picture, blurred and dimmed, scrolling with the page and
