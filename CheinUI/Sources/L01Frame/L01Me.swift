@@ -33,7 +33,7 @@ struct MeRoot: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                L01RootChrome(title: CheinCopy(zh: "主页", en: "Profile")) {
+                L01MeChrome(title: CheinCopy(zh: "主页", en: "Profile")) {
                     L01IconButton(system: "gearshape", label: CheinCopy(zh: "设置", en: "Settings"), identifier: "me.settings") { session.open("settings") }
                         .background(.ultraThinMaterial, in: Circle())
                     if source == .preview {
@@ -102,7 +102,8 @@ struct MeRoot: View {
                 }
             }
         }
-        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : "")) }
+        // Direction A 朱印: the plain paper-dark ground (`.amb{display:none}` on the a1 pages).
+        .background(CheinPaper.ground.ignoresSafeArea())
         .cheinSheet(isPresented: $backdropSheet, kind: .tall) {
             L01BUserBgSheet(shown: $backdropSheet)
                 .environmentObject(session)
@@ -570,6 +571,31 @@ struct L01MeTabs: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .cheinHaptic(.selection, trigger: index)
+    }
+}
+
+/// `d.large = false` on 主页: a centred 17 pt inline title with the glass circles at the trailing edge
+/// (ref handoff/parity-ref-1220/me.png).
+struct L01MeChrome<Actions: View>: View {
+    let title: CheinCopy
+    @ViewBuilder var actions: () -> Actions
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Spacer(minLength: 0)
+            actions()
+        }
+        .frame(minHeight: 44)
+        .overlay {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
+                .allowsHitTesting(false)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
     }
 }
 
