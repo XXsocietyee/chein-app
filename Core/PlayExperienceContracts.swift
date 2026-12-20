@@ -129,9 +129,7 @@ public struct PlayExperienceDocument: Decodable, Equatable {
         storyVoices = raw["storyVoices"].object ?? [:]
         storyThoughts = raw["routeState"]["thoughts"].array ?? []
         compatibility = PlayContentCompatibility(raw: raw["compatibility"])
-        if let frozen = raw["contentSnapshotVersion"].tolerantInteger, frozen > 0 { contentVersion = "s\(frozen)" }
-        else if let published = raw["publishedConfigVersion"].tolerantInteger, published > 0 { contentVersion = "p\(published)" }
-        else { contentVersion = nil }
+        contentVersion = base.contentVersion
         castPayload = CastRuntimeFacts.payload(from: raw)
         let rootBeats = PlayCorridorBeat.parse(raw["corridorBeats"])
         corridorBeats = rootBeats.isEmpty ? PlayCorridorBeat.parse(raw["chapters"].array?.first?["corridorBeats"] ?? .null) : rootBeats

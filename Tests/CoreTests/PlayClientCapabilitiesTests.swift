@@ -15,6 +15,15 @@ import XCTest
         XCTAssertFalse(keys.contains("game.hangman".replacingOccurrences(of: "hangman", with: "teamCooperation")))
     }
 
+    func testRollbackKeepsOnlyPlayableSectionsIncludingHangman() {
+        let native = Set(PlayClientCapabilities.gameSections(nativeGames: true))
+        let legacy = Set(PlayClientCapabilities.gameSections(nativeGames: false))
+        XCTAssertEqual(native.count, PlayKitScreenKind.allCases.count + 1)
+        XCTAssertEqual(legacy, native.subtracting(["game.barter", "game.mixer"]))
+        XCTAssertTrue(legacy.contains("game.hangman"))
+        XCTAssertTrue(legacy.contains("game.compare"))
+    }
+
     func testOurRenderersDeclarePoolAndAnswerKitsWithoutForeignKeys() {
         let keys = Set(PlayClientCapabilities.keys)
         let expected: Set<String> = [
