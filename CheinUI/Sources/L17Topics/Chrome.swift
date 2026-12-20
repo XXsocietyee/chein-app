@@ -374,8 +374,6 @@ struct L17Screen<Content: View, Trailing: View>: View {
     private let content: Content
 
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var collapsed = false
 
     init(title: CheinCopy, showsBack: Bool = true, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -385,55 +383,46 @@ struct L17Screen<Content: View, Trailing: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            bar
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if !collapsed {
-                        L17Text(title, style: .largeTitle, weight: .bold)
-                            .padding(.horizontal, L17Metric.inset)
-                            .padding(.bottom, L17Metric.block)
-                    }
-                    content
-                }
-                .background(alignment: .top) {
-                    GeometryReader { geo in
-                        Color.clear.preference(
-                            key: L17ScrollKey.self,
-                            value: geo.frame(in: .named("l17scroll")).minY
-                        )
-                    }
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { content }
+        }
+        .navigationTitle(title.text(lang))
+        .l17LargeTitle()
+        .toolbar {
+            if showsBack {
+                ToolbarItem(placement: .l17Lead) { L17BackButton() }
             }
-            .coordinateSpace(name: "l17scroll")
-            .onPreferenceChange(L17ScrollKey.self) { value in
-                let next = value < -L17Metric.block
-                if next != collapsed {
-                    if reduceMotion {
-                        collapsed = next
-                    } else {
-                        withAnimation(CheinMotion.push) { collapsed = next }
-                    }
-                }
-            }
+            ToolbarItem(placement: .l17Trail) { trailing }
         }
     }
+}
 
-    private var bar: some View {
-        HStack(spacing: L17Metric.tight) {
-            if showsBack {
-                L17BackButton()
-            }
-            if collapsed {
-                L17Text(title, style: .body, weight: .semibold, alignment: .center)
-                    .frame(maxWidth: .infinity)
-            } else {
-                Spacer()
-            }
-            trailing
-        }
-        .padding(.horizontal, L17Metric.tight)
-        .frame(minHeight: CheinHit.minimum)
+extension ToolbarItemPlacement {
+    static var l17Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var l17Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func l17LargeTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.large)
+        #else
+        self
+        #endif
     }
 }
 
