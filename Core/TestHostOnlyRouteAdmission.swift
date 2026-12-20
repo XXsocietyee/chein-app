@@ -23,9 +23,28 @@ public enum TestHostOnlyRouteAdmission {
     public static let testHostActive = false
     #endif
 
+    /// Owner decisions #50 and #51. Draft backend routes on chengyin PR 446. Production still treats
+    /// `/api/external-game/` as a family with no controller; a DEBUG `--e2e-test-host` run may call TEST.
+    public static let gamesARImportPaths: Set<String> = [
+        "/api/external-game/kinds",
+        "/api/external-game/submissions",
+        "/api/external-game/submissions/link",
+        "/api/external-game/submissions/{}/resubmit-link",
+        "/api/external-game/catalog/{}/ar-model",
+        "/api/ar-model/formats",
+        "/api/ar-model/imports",
+        "/api/ar-model/imports/mine",
+        "/api/ar-model/imports/{}",
+        "/api/ar-model/imports/{}/variants/{}"
+    ]
+
     /// `path` is a `ChinaReviewedRouteCapability.normalized` key.
     public static func admits(_ path: String) -> Bool {
-        testHostActive && paths.contains(path)
+        guard testHostActive else { return false }
+        if paths.contains(path) { return true }
+        let folded = ChinaReviewedRouteCapability.arModelGrantKey(
+            ChinaReviewedRouteCapability.externalGameGrantKey(path))
+        return gamesARImportPaths.contains(path) || gamesARImportPaths.contains(folded)
     }
 
     /// Owner decision #15 (2026-12-19): community reads (feeds, post detail, comments, capabilities) open on the TEST host

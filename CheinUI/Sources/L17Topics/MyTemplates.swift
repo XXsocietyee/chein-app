@@ -321,9 +321,7 @@ struct L17MyTemplates: View {
         case .mine:
             footButton(L17Copy("发布玩法模板", "Publish game")) { session.go("publish-template") }
         case .imported:
-            if CheinData.showsSample("game-import") {
-                footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
-            }
+            footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
         case .fav:
             EmptyView()
         }

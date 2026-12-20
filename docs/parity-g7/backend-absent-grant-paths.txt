@@ -1,3 +1,4 @@
+/api/ar-model/
 /api/approved-topic-release/
 /api/asset/
 /api/channel-platform/

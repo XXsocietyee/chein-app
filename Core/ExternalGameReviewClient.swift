@@ -12,6 +12,10 @@ public enum ExternalGameReviewPaths {
     public static let catalog = "/api/external-game/catalog"
     public static let signingKey = "/api/external-game/signing-key"
     public static let reports = "/api/external-game/reports"
+    public static let kinds = "/api/external-game/kinds"
+    public static let link = "/api/external-game/submissions/link"
+    public static func resubmitLink(_ id: String) -> String { "/api/external-game/submissions/\(id)/resubmit-link" }
+    public static func catalogARModel(_ gameID: String) -> String { "/api/external-game/catalog/\(gameID)/ar-model" }
     public static let monetization = "NONE"
     public static let removalNote = "A submission still pending is escalated after the server review window (default 3 days, reason REVIEW_TIMEOUT). A game that leaves the approved catalog is removed on the next launch. A report stays open until the server marks it resolved."
 
@@ -179,8 +183,58 @@ public struct ExternalGameReviewClient {
         }
     }
 
-    public func submit(archive: Data, token: String) async -> ExternalGameWriteOutcome {
-        await sendArchive(key: "extgame-submit", path: ExternalGameReviewPaths.submissions, archive: archive, token: token)
+    public func submit(archive: Data, token: String, gameKind: ExternalGameKind = .htmlPackage) async -> ExternalGameWriteOutcome {
+        await sendArchive(key: "extgame-submit", path: ExternalGameReviewPaths.submissions, archive: archive, token: token, gameKind: gameKind)
+    }
+
+    public func kinds(token: String) async -> [String]? {
+        guard let data = await getData(ExternalGameReviewPaths.kinds, query: [], token: token),
+              let object = Self.envelopeData(data) else { return nil }
+        if let rows = object["kinds"] as? [[String: Any]] {
+            return rows.compactMap { $0["gameKind"] as? String ?? $0["id"] as? String }
+        }
+        if let rows = object["items"] as? [[String: Any]] {
+            return rows.compactMap { $0["gameKind"] as? String ?? $0["id"] as? String }
+        }
+        return object["kinds"] as? [String]
+    }
+
+    public func allowedLinkHosts(token: String) async -> [String]? {
+        guard let data = await getData(ExternalGameReviewPaths.kinds, query: [], token: token),
+              let object = Self.envelopeData(data) else { return nil }
+        return object["linkAllowedHosts"] as? [String]
+    }
+
+    /// `POST /api/external-game/submissions/link`. Exactly one of `url` or `arModelId`.
+    public func submitLink(_ draft: ExternalGameLinkDraft, token: String) async -> ExternalGameWriteOutcome {
+        let key = "extgame-link"
+        let requestID = retainedOrNew(key: key, prefix: "extlnk")
+        guard let requestID else { return .unknown(requestID: "") }
+        guard let body = Self.linkBody(draft, requestID: requestID) else {
+            store.remove(key)
+            return .refused(message: "link", requestID: requestID)
+        }
+        return await postJSON(key: key, path: ExternalGameReviewPaths.link, body: body, requestID: requestID, token: token)
+    }
+
+    private static func linkBody(_ draft: ExternalGameLinkDraft, requestID: String) -> Data? {
+        var object: [String: Any] = [
+            "requestId": requestID,
+            "gameKind": draft.gameKind.rawValue,
+            "contentRating": draft.contentRating
+        ]
+        if let model = draft.arModelID, !model.isEmpty {
+            guard draft.gameKind == .arScene else { return nil }
+            object["arModelId"] = model
+        } else {
+            guard ExternalGameLinkPolicy.check(draft.url) == nil, let url = URL(string: draft.url.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                return nil
+            }
+            object["url"] = url.absoluteString
+        }
+        if !draft.name.isEmpty { object["name"] = draft.name }
+        if !draft.summary.isEmpty { object["summary"] = draft.summary }
+        return try? JSONSerialization.data(withJSONObject: object)
     }
 
     public func resubmit(submissionID: String, archive: Data, token: String) async -> ExternalGameWriteOutcome {
@@ -257,7 +311,7 @@ public struct ExternalGameReviewClient {
 
     // MARK: - Sending
 
-    private func sendArchive(key: String, path: String, archive: Data, token: String) async -> ExternalGameWriteOutcome {
+    private func sendArchive(key: String, path: String, archive: Data, token: String, gameKind: ExternalGameKind = .htmlPackage) async -> ExternalGameWriteOutcome {
         let saved = store.read(key + ":body").flatMap { Data(base64Encoded: $0) }
         let payload = saved ?? archive
         guard !Self.workshopBinaryIsNotThisAPI(payload), Self.looksLikeArchive(payload) else {
@@ -267,7 +321,7 @@ public struct ExternalGameReviewClient {
         guard let requestID else { return .unknown(requestID: "") }
         if saved == nil { store.write(key + ":body", payload.base64EncodedString()) }
         let boundary = "cyext-" + requestID.replacingOccurrences(of: ":", with: "-")
-        let body = Self.multipart(requestID: requestID, archive: payload, boundary: boundary)
+        let body = Self.multipart(requestID: requestID, archive: payload, boundary: boundary, gameKind: gameKind)
         guard let request = try? make(method: "POST", path: path, token: token, body: body, contentType: "multipart/form-data; boundary=\(boundary)") else {
             return .unknown(requestID: requestID)
         }
@@ -368,7 +422,11 @@ public struct ExternalGameReviewClient {
         "/api/external-game/sessions/start",
         "/api/external-game/sessions/{}/result",
         "/api/external-game/signing-key",
-        "/api/external-game/reports"
+        "/api/external-game/reports",
+        "/api/external-game/kinds",
+        "/api/external-game/submissions/link",
+        "/api/external-game/submissions/{}/resubmit-link",
+        "/api/external-game/catalog/{}/ar-model"
     ]
 
     private func downloadURL(_ downloadPath: String) -> URL? {
@@ -415,7 +473,7 @@ public struct ExternalGameReviewClient {
         return url
     }
 
-    private static func multipart(requestID: String, archive: Data, boundary: String) -> Data {
+    private static func multipart(requestID: String, archive: Data, boundary: String, gameKind: ExternalGameKind = .htmlPackage) -> Data {
         var body = Data()
         func line(_ text: String) { body.append(Data(text.utf8)) }
         line("--\(boundary)\r\n")
@@ -424,6 +482,9 @@ public struct ExternalGameReviewClient {
         line("--\(boundary)\r\n")
         line("Content-Disposition: form-data; name=\"monetization\"\r\n\r\n")
         line(ExternalGameReviewPaths.monetization + "\r\n")
+        line("--\(boundary)\r\n")
+        line("Content-Disposition: form-data; name=\"gameKind\"\r\n\r\n")
+        line((gameKind == .storyGame ? ExternalGameKind.storyGame : .htmlPackage).rawValue + "\r\n")
         line("--\(boundary)\r\n")
         line("Content-Disposition: form-data; name=\"archive\"; filename=\"game.questify-game.json\"\r\n")
         line("Content-Type: application/json\r\n\r\n")
@@ -492,7 +553,8 @@ public struct ExternalGameReviewClient {
 
     private static func submissionFact(_ object: [String: Any]) -> ExternalGameSubmissionFact? {
         guard let gameID = text(object, "gameId"), let name = text(object, "name"),
-              let version = text(object, "version"), let submissionID = text(object, "submissionId") else { return nil }
+              let submissionID = text(object, "submissionId") else { return nil }
+        let version = text(object, "version") ?? "1.0.0"
         let raw = text(object, "status")
         return ExternalGameSubmissionFact(
             submissionID: submissionID, gameID: gameID, version: version, name: name,
