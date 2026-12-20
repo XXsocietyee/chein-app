@@ -355,10 +355,7 @@ struct L02Square: View {
             ) {
                 retry { mode = "normal" }
             }
-            L02SQBusyPill(title: CheinCopy(zh: "返回上一页", en: "Back to previous page").text(lang), primary: false, wide: true, haptic: .light) {
-                session.pop()
-            }
-            .padding(.horizontal, CheinSpace.side)
+            // P.ui.error has only 重试; going back is the system back (UI-STANDARD §4: no bottom back).
             Spacer(minLength: 0)
         }
     }
