@@ -2,6 +2,36 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+/// poi-detail copy as the R4 rebuild words it.
+enum L03POICopy {
+    static let hours = CheinCopy(zh: "营业中 · 10:00–22:00", en: "Open · 10:00–22:00")
+    static let kindSuffix = CheinCopy(zh: " · 城市据点 · 第 12 号", en: " · City spot · No. 12")
+    static let stamped = CheinCopy(zh: "已盖印", en: "Stamped")
+    static let stampHint = CheinCopy(zh: "完成挑战盖印", en: "Finish the challenge to stamp")
+    static let review = CheinCopy(zh: "评价", en: "Review")
+    static let challengeKick = CheinCopy(zh: "地点挑战 · 到店互动", en: "Place challenge · in store")
+    static let challengeTitle = CheinCopy(zh: "河边的那杯咖啡", en: "The coffee by the river")
+    static let challengeLine = CheinCopy(zh: "拍照 · 观察题 · 领 5 元券", en: "Photo · observation · ¥5 coupon")
+    static let doneLine = CheinCopy(zh: "已完成 · 勋章已收进收藏", en: "Done · badge collected")
+    static let notDone = CheinCopy(zh: "未完成", en: "Not done")
+    static let pending = CheinCopy(zh: "结果待确认", en: "Result pending")
+    static let challengeDoneToast = CheinCopy(zh: "地点挑战已完成", en: "Place challenge done")
+    static let shop = CheinCopy(zh: "店铺", en: "Shop")
+    static let signature = CheinCopy(zh: "招牌 · 手冲苏州河拼配", en: "Signature · Suzhou Creek pour-over")
+    static let address = CheinCopy(zh: "南苏州路 1295 号", en: "1295 S Suzhou Rd")
+    static let reviewCount = CheinCopy(zh: "4.8 · 12 条", en: "4.8 · 12")
+    static let allReviews = CheinCopy(zh: "全部评价", en: "All reviews")
+    static let deleteMine = CheinCopy(zh: "删除我的评价", en: "Delete my review")
+    static let reviewFail = CheinCopy(zh: "评价没有发出去 · 请重试", en: "Review not sent · try again")
+    static let merchantFail = CheinCopy(zh: "商家信息没读到 · 轻点重试", en: "Shop info didn't load · tap to retry")
+
+    /// `PLACE_G`: the seal carved for each place.
+    static func glyph(_ poi: L03POI) -> String {
+        let carved = ["p1": "咖", "p2": "源", "p3": "门", "p4": "豆", "p5": "书", "p6": "照"]
+        return carved[poi.id] ?? String(poi.name.zh.prefix(1))
+    }
+}
+
 enum POISheet: Identifiable, Equatable {
     case photo, featured, challenge, review, share
     var id: String { String(describing: self) }
@@ -147,265 +177,275 @@ struct POIDetailPage: View {
         }
     }
 
+    /// R4 rebuild (zzzz-r4-1219f.js `poi-detail`): hero, name + seal, four action tiles, challenge card,
+    /// 店铺相册 grid, 店铺 list, 玩家评价, then the 导航 / 开始挑战 dock.
     private var main: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.titleToContent - 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 if shown == "review-fail" {
-                    L03Banner(text: L03Text.reviewFail.text(lang), symbol: "exclamationmark.triangle", tone: .error)
-                        .padding(.top, L03Measure.tight)
+                    L03Banner(text: L03POICopy.reviewFail.text(lang), symbol: "exclamationmark.triangle", tone: .error)
+                        .padding(.vertical, L03Measure.tight)
                 }
-                if shown != "merchant-error" {
-                    hero.padding(.bottom, -L03Measure.tight / 2)
+                if shown == "merchant-error" {
+                    Color.clear.frame(height: CheinSpace.sectionTop)
+                } else {
+                    hero
                 }
-                section(L03Text.album.text(lang)) { gallery }
-                section(L03Text.featured.text(lang)) { featuredRow }
+                header
+                actions
+                    .padding(.top, 22)
                 challengeCard
+                    .padding(.top, 14)
+                if shown == "pending" { pending.padding(.top, CheinRadius.s) }
+                L03R4Section(title: L03Text.album.text(lang))
+                gallery
                 if shown == "merchant-error" {
                     merchantBanner
+                        .padding(.top, CheinSpace.titleToContent)
                 } else {
-                    section(L03Text.story.text(lang)) {
-                        Text(L03Text.brandStory.text(lang))
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .l03Fit()
-                    }
-                    section(L03Text.basics.text(lang)) { basics }
+                    L03R4Header(text: L03POICopy.shop.text(lang))
+                    shopList
                 }
-                section(L03Text.placeDetails.text(lang)) {
-                    Text(L03Text.placeBody.text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l03Fit()
-                    creditButton(L03Text.photoCredit.text(lang))
+                L03R4Section(title: L03Text.reviews.text(lang), more: L03POICopy.reviewCount.text(lang)) {
+                    chrome.say(L03POICopy.allReviews, lang)
                 }
-                section(L03Text.reviews.text(lang)) { reviewList }
-                if shown == "pending" { pending }
+                reviewList
             }
-            .padding(.bottom, CheinSpace.rowHeight * 2)
+            .padding(.bottom, CheinSpace.sectionTop)
         }
     }
 
+    /// `.r4-hero`: 280 high cover, fading into the ground over its last 90 pt; tap opens the photo.
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Button {
+            photo = 0
+            sheet = .photo
+        } label: {
             CheinPicture(L03Data.covers[0])
                 .frame(maxWidth: .infinity)
-                .frame(height: L03Measure.hero - L03Measure.tight / 4)
+                .frame(height: 280)
                 .clipped()
-            HStack(alignment: .bottom, spacing: CheinSpace.cardGap) {
-                // Prototype: memoji-1 avatar, 64 pt, white fill, 3 pt black ring.
-                L03Face(path: L03Data.memoji[0], size: L03Measure.tile, ring: CheinColor.ground, ringWidth: L03Measure.ring, fill: CheinColor.primaryFill)
-                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                    Text(poi.name.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l03Fit()
-                    Text(L03Text.open.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.success)
-                        .l03Fit()
-                    Text(L03Text.baseNo.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .l03Fit()
+                .overlay(alignment: .bottom) {
+                    LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 90)
+                        .allowsHitTesting(false)
                 }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, -CheinSpace.sectionTop)
-            tagRow([CheinCopy(zh: "咖啡", en: "Coffee"), L03Text.pet, L03Text.quiet])
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, L03Measure.tight * 1.25)
         }
+        .buttonStyle(L03L03MapPressStyle())
+        .accessibilityLabel(L03Text.fullPhoto.text(lang))
     }
 
-    private var gallery: some View {
-        VStack(alignment: .leading, spacing: L03Measure.tight) {
-            Button { sheet = .photo } label: {
-                L03Photo(path: plates[photo])
-                    .id(photo)
-                    .transition(.opacity)
-            }
-            .buttonStyle(L03L03MapPressStyle())
-            .accessibilityLabel(L03Text.fullPhoto.text(lang))
-            Text("\(photo + 1) / \(plates.count)")
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: L03Measure.tight) {
-                    ForEach(plates.indices, id: \.self) { index in
-                        Button {
-                            withAnimation(CheinMotion.glass) { photo = index }
-                            photoTaps += 1
-                        } label: {
-                            // Prototype: 72 pt thumbs, radius 8, the unselected ones at 50 %.
-                            CheinPicture(plates[index])
-                                .frame(width: L03Measure.thumb, height: L03Measure.thumb)
-                                .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                                .opacity(photo == index ? 1 : 0.5)
-                                .animation(CheinMotion.glass, value: photo)
-                        }
-                        .buttonStyle(L03L03MapPressStyle())
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .accessibilityLabel(photoLabel(index))
-                    }
-                }
-            }
-        }
-    }
-
-    private var featuredRow: some View {
-        Button { sheet = .featured } label: {
-            HStack(spacing: CheinSpace.cardGap) {
-                CheinPicture(L03Data.covers[2])
-                    .frame(width: L03Measure.tile, height: L03Measure.tile)
-                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                Text(L03Text.blend.text(lang))
-                    .font(.chein(.body, weight: .semibold))
+    /// `.r4-poihd`: name (28 bold), open-hours dot, kind line; the place seal on the right (on once stamped).
+    private var header: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(poi.name.text(lang))
+                    .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
-                Spacer(minLength: L03Measure.tight)
-                Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityAddTraits(.isHeader)
+                L03R4Dot(word: L03POICopy.hours.text(lang), tone: CheinColor.success)
+                Text(poi.kind.text(lang) + L03POICopy.kindSuffix.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            L03R4Seal(glyph: L03POICopy.glyph(poi), size: 56, state: placeDone ? .on : .todo)
+                .overlay {
+                    Color.clear
+                        .accessibilityElement()
+                        .accessibilityLabel((placeDone ? L03POICopy.stamped : L03POICopy.stampHint).text(lang))
+                }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, shown == "merchant-error" ? 0 : -26)
+    }
+
+    /// `.r4-acts`: four 60 pt tiles, accent glyph over a 13 pt label.
+    private var actions: some View {
+        HStack(spacing: L03Measure.tight) {
+            actionTile(saved ? L03Text.saved.text(lang) : L03Text.save.text(lang), symbol: saved ? "heart.fill" : "heart") { toggleSave() }
+                .disabled(saving)
+            actionTile(L03Text.navigate.text(lang), symbol: "mappin.and.ellipse") {
+                maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
+            }
+            actionTile(L03Text.drop.text(lang), symbol: "camera.fill") {
+                camTaps += 1
+                chrome.go(CheinLink.to("city-stamp"), state: "cam")
+            }
+            actionTile(L03POICopy.review.text(lang), symbol: "star.fill") { sheet = .review }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func actionTile(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.accent)
+                Text(title)
+                    .font(.chein(.footnote, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 60)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L03L03MapPressStyle())
     }
 
+    /// `.r4-chal`: kicker, 20 bold title, the task line and the status dot; opens the challenge sheet.
     private var challengeCard: some View {
-        VStack(alignment: .leading, spacing: L03Measure.tight) {
-            Text(CheinCopy(zh: "漫游 · 到店互动", en: "Roam · In-store interaction").text(lang))
-                .font(.chein(.caption, weight: .medium))
-                .foregroundStyle(CheinColor.accent)
-                .l03Fit()
-                .padding(.horizontal, L03Measure.tight + 1)
-                .padding(.vertical, L03Measure.tight / 2)
-                .background(CheinColor.accent.opacity(0.18), in: Capsule())
-            Text(L03Text.coffeeTitle.text(lang))
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l03Fit()
-            Text(L03Text.coffeeSub.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l03Fit()
-            Text(L03Text.coffeeBody.text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l03Fit()
-            Text(L03Text.photoNote.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .l03Fit()
-            Text(placeDone ? L03Text.badgeIn.text(lang) : L03Text.finishBadge.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l03Fit()
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: L03Measure.tight) {
-                    Button { toggleSave() } label: {
-                        pill(saving ? L03Text.processing.text(lang) : (saved ? L03Text.saved.text(lang) : L03Text.save.text(lang)), symbol: nil, on: saved)
+        Button {
+            if placeDone { chrome.say(L03POICopy.challengeDoneToast, lang) }
+            else if shown == "pending" { chrome.say(L03POICopy.pending, lang) }
+            else { sheet = .challenge }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                L03R4Kick(text: L03POICopy.challengeKick.text(lang))
+                Text(L03POICopy.challengeTitle.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                Text(L03POICopy.challengeLine.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+                Group {
+                    if placeDone {
+                        L03R4Dot(word: L03POICopy.doneLine.text(lang), tone: CheinColor.success)
+                    } else if shown == "pending" {
+                        L03R4Dot(word: L03POICopy.pending.text(lang), tone: CheinColor.warning)
+                    } else {
+                        L03R4Dot(word: L03POICopy.notDone.text(lang), tone: CheinColor.accent)
                     }
-                    .buttonStyle(L03L03MapPressStyle())
-                    .disabled(saving)
-                    Button {
-                        maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Navigate to \(poi.name.en)"), tencent: true)
-                    } label: {
-                        pill(L03Text.navigate.text(lang), symbol: nil, on: false)
-                    }
-                    .buttonStyle(L03L03MapPressStyle())
-                    Button { chrome.go(CheinLink.to("city-stamp"), state: "cam") } label: {
-                        pill(L03Text.drop.text(lang), symbol: nil, on: false)
-                    }
-                    .buttonStyle(L03L03MapPressStyle())
                 }
+                .padding(.top, L03Measure.tight)
             }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(22))
+            .contentShape(CheinRadius.continuous(22))
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .buttonStyle(L03L03MapPressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private var basics: some View {
-        VStack(spacing: 0) {
-            infoRow(L03Text.merchant.text(lang), poi.name.text(lang))
-            infoRow(L03Text.category.text(lang), CheinCopy(zh: "咖啡 · 轻食", en: "Coffee · Light bites").text(lang))
-            infoRow(L03Text.fee.text(lang), L03Text.inStore.text(lang))
-            infoRow(L03Text.status.text(lang), L03Text.openNow.text(lang))
-            Button { maps(L03Text.navigate, tencent: false) } label: {
-                infoRow(L03Text.address.text(lang), L03Text.addressValue.text(lang), link: true)
+    /// `.r4-gal`: 2fr | 1fr 1fr grid, two 84 pt rows, 6 pt gaps; the first plate spans both rows, the fourth two columns.
+    private var gallery: some View {
+        HStack(spacing: 6) {
+            plate(0, radius: CheinRadius.m)
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    plate(1, radius: CheinRadius.s)
+                    plate(2, radius: CheinRadius.s)
+                }
+                plate(3, radius: CheinRadius.s)
             }
-            .buttonStyle(L03L03MapPressStyle())
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .frame(height: 84 * 2 + 6)
+        .padding(.horizontal, CheinSpace.side)
     }
 
-    private func infoRow(_ title: String, _ value: String, link: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap) {
-            Text(title)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l03Fit()
-            Spacer(minLength: CheinSpace.side)
-            Text(value)
-                .font(.chein(.body))
-                .foregroundStyle(link ? CheinColor.accent : CheinColor.textSecondary)
-                .multilineTextAlignment(.trailing)
-                .l03Fit()
+    private func plate(_ index: Int, radius: CGFloat) -> some View {
+        Button {
+            photo = index
+            photoTaps += 1
+            sheet = .photo
+        } label: {
+            CheinPicture(plates[index])
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(CheinRadius.continuous(radius))
+                .contentShape(CheinRadius.continuous(radius))
         }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-        .contentShape(Rectangle())
+        .buttonStyle(L03L03MapPressStyle())
+        .accessibilityLabel(photoLabel(index))
+    }
+
+    /// `R4.list(…, { h: '店铺' })`: 招牌 (opens the dish), 品类, 收费, 地址 (opens maps).
+    private var shopList: some View {
+        L03R4Group {
+            Button { sheet = .featured } label: {
+                L03R4Row(lead: .image(L03Data.covers[2]), title: L03POICopy.signature.text(lang), subtitle: L03Text.limited.text(lang))
+            }
+            .buttonStyle(L03R4RowStyle())
+            L03R4Row(title: L03Text.category.text(lang), value: CheinCopy(zh: "咖啡 · 轻食", en: "Coffee · Light bites").text(lang), chevron: false, divider: true)
+                .accessibilityElement(children: .combine)
+            L03R4Row(title: L03Text.fee.text(lang), value: L03Text.inStore.text(lang), chevron: false, divider: true)
+                .accessibilityElement(children: .combine)
+            Button { maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true) } label: {
+                L03R4Row(title: L03Text.address.text(lang), value: L03POICopy.address.text(lang), divider: true)
+            }
+            .buttonStyle(L03R4RowStyle())
+        }
     }
 
     private var reviewList: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Text(L03Text.scoreLine.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l03Fit()
-            ForEach(reviews) { review in
-                VStack(alignment: .leading, spacing: L03Measure.tight) {
-                    Text(reviewHead(review))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l03Fit()
-                    Text(starsText(review.stars))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.warning)
-                        .l03Fit()
-                    Text(review.body.text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l03Fit()
-                    if review.mine {
-                        Button(L03Text.deleteMine.text(lang)) { confirmDelete(review) }
-                            .font(.chein(.footnote, weight: .semibold))
+        L03R4Group {
+            ForEach(Array(reviews.enumerated()), id: \.element.id) { index, review in
+                HStack(alignment: .top, spacing: 14) {
+                    L03Face(path: L03Data.memoji[review.mine ? 1 : 0], size: 36, fill: CheinColor.primaryFill)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(review.name.text(lang))
+                            .font(.chein(.body, weight: .medium))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.destructive, in: Capsule())
-                            .buttonStyle(L03L03MapPressStyle())
+                            .l03Fit()
+                        // `.r4-stars`: gold filled stars, the rest in the hairline colour.
+                        HStack(spacing: 1) {
+                            ForEach(0..<5, id: \.self) { star in
+                                Text(verbatim: "★")
+                                    .font(.chein(.caption))
+                                    .foregroundStyle(star < review.stars ? CheinColor.warning : CheinColor.separator)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                        Text(review.body.text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .l03Fit()
+                            .padding(.top, 1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(review.name.text(lang) + "，" + starsText(review.stars) + "，" + review.body.text(lang))
+                    if review.mine {
+                        Button { confirmDelete(review) } label: {
+                            Image(systemName: "trash")
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(L03PressStyle())
+                        .accessibilityLabel(L03POICopy.deleteMine.text(lang))
                     }
                 }
-                .padding(CheinSpace.side)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .l03SwipeDelete(L03Text.delete.text(lang)) { swipeDelete(review) }
-            }
-            if placeDone {
-                CheinButton(L03Text.writeReview.text(lang), kind: .secondary) { sheet = .review }
+                .overlay(alignment: .top) {
+                    if index > 0 {
+                        CheinColor.separator.frame(height: 0.5).padding(.leading, 68)
+                    }
+                }
+                .contextMenu {
+                    if review.mine {
+                        Button(role: .destructive) { confirmDelete(review) } label: {
+                            Label(L03Text.delete.text(lang), systemImage: "trash")
+                        }
+                    }
+                }
             }
         }
     }
 
+    /// Pending: 查询状态 / 重新核验 side by side, 44 pt secondary pills.
     private var pending: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Text(L03Text.pendingLine.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l03Fit()
+        HStack(spacing: 10) {
             CheinButton(L03Text.checkStatus.text(lang), kind: .secondary, enabled: !checking) {
                 checking = true
                 Task {
@@ -426,65 +466,45 @@ struct POIDetailPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// `.banner.err` (tappable): 商家信息没读到 · 轻点重试.
     private var merchantBanner: some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Text(L03Text.merchantFail.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.destructive)
-                .l03Fit()
-            Spacer(minLength: L03Measure.tight)
-            Button { mode = "normal" } label: {
-                Text(L03Text.retry.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l03Fit()
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.destructive, in: Capsule())
-            }
-            .buttonStyle(L03L03MapPressStyle())
+        Button { mode = "normal" } label: {
+            L03Banner(text: L03POICopy.merchantFail.text(lang), symbol: "exclamationmark.triangle", tone: .error)
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
+        .buttonStyle(L03PressStyle())
+        .accessibilityHint(L03Text.retry.text(lang))
     }
 
+    /// `.r4-cta`: 导航 (flex 1) and the primary (flex 1.4); stacked at accessibility sizes.
     private var cta: some View {
-        Group {
+        L03R4Dock {
             if typeSize.isAccessibilitySize {
                 VStack(spacing: L03Measure.tight) {
                     ctaActions(unit: nil)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             } else {
-                GeometryReader { geo in
-                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                        ctaActions(unit: (geo.size.width - CheinSpace.cardGap) / 2.4)
-                    }
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    ctaActions(unit: 1)
                 }
-                .frame(height: primaryReason == nil ? CheinSpace.cta : CheinSpace.cta + CheinSpace.rowHeight)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, L03Measure.tight)
-        .background(CheinColor.ground)
     }
 
+    /// `unit` nil stacks full width; otherwise the two share the row 1 : 1.4.
     @ViewBuilder private func ctaActions(unit: CGFloat?) -> some View {
         CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
-            maps(L03Text.navigate, tencent: false)
+            maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
         }
-        .frame(width: unit, alignment: .top)
-        CheinButton(primaryTitle, enabled: !placeDone && shown != "pending", disabledReason: primaryReason) {
+        .containerRelativeFrame(.horizontal) { width, _ in
+            unit == nil ? width - 2 * CheinSpace.side : (width - 2 * CheinSpace.side - CheinRadius.s) / 2.4
+        }
+        CheinButton(primaryTitle, enabled: !placeDone && shown != "pending") {
             sheet = .challenge
         }
-        .frame(width: unit.map { $0 * 1.4 }, alignment: .top)
-    }
-
-    private var primaryReason: String? {
-        if placeDone { return L03Text.badgeIn.text(lang) }
-        if shown == "pending" { return L03Text.pendingLine.text(lang) }
-        return nil
+        .containerRelativeFrame(.horizontal) { width, _ in
+            unit == nil ? width - 2 * CheinSpace.side : (width - 2 * CheinSpace.side - CheinRadius.s) / 2.4 * 1.4
+        }
     }
 
     private var primaryTitle: String {
@@ -499,7 +519,7 @@ struct POIDetailPage: View {
             L03ShareSheet { sheet = nil }
         case .photo:
             VStack(spacing: CheinSpace.cardGap) {
-                L03Photo(path: L03Data.covers[0], radius: CheinRadius.m)
+                L03Photo(path: plates[min(photo, plates.count - 1)], radius: CheinRadius.m)
                     .l03Settle()
                     .accessibilityLabel(L03Text.fullPhoto.text(lang))
                 CheinButton(L03Text.close.text(lang), kind: .secondary) { sheet = nil }

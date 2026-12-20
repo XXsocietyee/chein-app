@@ -18,6 +18,9 @@ struct StampAlbumPage: View {
     private static let pageSize = 50
 
     private var collageStates: Bool { state == "normal" || state == "next-page" || state == "page-failed" }
+    /// The collage (and its FAB) draws only live stamps. The approved p3.js `normal` is the 还没有邮票 fill and
+    /// `next-page` / `page-failed` are their caption alone, so the review host shows exactly that.
+    private var showsCollage: Bool { collageStates && !(liveStamps ?? []).isEmpty }
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "收集册", en: "Collection")) {
@@ -32,9 +35,9 @@ struct StampAlbumPage: View {
                 .animation(reduce ? nil : CheinMotion.glass, value: state)
             }
             .overlay(alignment: .bottomTrailing) {
-                if collageStates { fab }
+                if showsCollage { fab }
             }
-            .ignoresSafeArea(.container, edges: collageStates ? .bottom : [])
+            .ignoresSafeArea(.container, edges: showsCollage ? .bottom : [])
         }
         .accessibilityHidden(openStamp != nil)
         .overlay { veil }
@@ -121,39 +124,54 @@ struct StampAlbumPage: View {
         switch state {
         case "signed-out":
             ScrollView {
-                L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看自己的册子", en: "Log in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Log in"), boxed: true) {
+                L05AlbFill(title: CheinCopy(zh: "登录后查看自己的册子", en: "Log in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Log in")) {
                     l05.open(CheinLink.to("login"))
                 }
             }
         case "no-permission":
             ScrollView {
-                L05Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能查看", en: "Your current role can't view this"), boxed: true)
+                L05AlbFill(title: CheinCopy(zh: "当前身份不能查看", en: "Your current role can't view this"))
             }
         case "error":
             ScrollView {
-                L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "集邮册无法打开", en: "Can't open the stamp album"), actionTitle: CheinCopy(zh: "重新载入", en: "Reload"), boxed: true, busy: true) {
+                L05AlbArt(title: CheinCopy(zh: "集邮册无法打开", en: "Can't open the stamp album"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重新载入", en: "Reload"), busy: true) {
                     retryFirst()
                 }
             }
         case "loading":
-            ScrollView { L05AlbSkeletonCards() }
+            ScrollView { L05AlbStampSkeleton() }
                 .scrollDisabled(true)
-        case "empty":
-            ScrollView {
-                L05Status(symbol: "camera", title: CheinCopy(zh: "还没有邮票", en: "No stamps yet"), actionTitle: CheinCopy(zh: "打开集邮相机", en: "Open stamp camera"), boxed: true) {
-                    l05.open(CheinLink.to("p3-stamp-camera"))
-                }
-            }
-        default:
+        case _ where showsCollage:
             ScrollView {
                 L05AlbCollage(
-                    stamps: liveStamps ?? (L05JourneyLive.data != nil ? [] : state == "normal" ? L05Stamps.all : Array(L05Stamps.all.prefix(6))),
+                    stamps: liveStamps ?? [],
                     state: state,
                     hidden: openStamp?.id,
                     retry: retryPage,
                     fly: present,
-                    more: liveStamps != nil && liveHasMore ? { loadMore() } : nil
+                    more: liveHasMore ? { loadMore() } : nil
                 )
+            }
+        case "next-page":
+            ScrollView {
+                L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinSpace.titleToContent)
+            }
+        case "page-failed":
+            ScrollView {
+                L05HitButton(action: retryPage) {
+                    L05Text(copy: CheinCopy(zh: "这一页没读到 · 点此重试", en: "Couldn't read this page · Tap to retry"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                }
+                .padding(.top, CheinSpace.titleToContent - (CheinSpace.hit - CheinSpace.side) / 2)
+            }
+        default:
+            // `empty`, and `normal` with no stamps: plainFill('还没有邮票', '打开集邮相机').
+            ScrollView {
+                L05AlbFill(title: CheinCopy(zh: "还没有邮票", en: "No stamps yet"), actionTitle: CheinCopy(zh: "打开集邮相机", en: "Open stamp camera")) {
+                    l05.open(CheinLink.to("p3-stamp-camera"))
+                }
             }
         }
     }
@@ -231,6 +249,30 @@ struct StampAlbumPage: View {
     }
 }
 
+/// `.al-sk` × 2: a 171 pt bone (12 pt corners), then a 60 % and a 35 % line (margin 8 16 18).
+private struct L05AlbStampSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    L05AlbBone(radius: CheinRadius.s)
+                        .frame(height: CheinSpace.rowHeight * 3 - CheinRadius.s - 3)
+                    L05AlbBone(radius: CheinRadius.xs * 0.75)
+                        .frame(height: CheinRadius.s)
+                        .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in (width - CheinSpace.side * 2) * 0.6 }
+                    L05AlbBone(radius: CheinRadius.xs * 0.625)
+                        .frame(height: CheinRadius.s - 2)
+                        .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in (width - CheinSpace.side * 2) * 0.35 }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs)
+                .padding(.bottom, CheinSpace.side + 2)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// The scattered collage: three columns, `x = 14 + col·112 + (i·17 % 20)`, `y = 10 + row·150 + (i·29 % 24)`,
 /// `rotate((i·37 % 21) − 10)`, 100 × 124 stamps; each rises in (rjin 0.6 s spring) with a 60 ms stagger.
 private struct L05AlbCollage: View {
@@ -244,7 +286,6 @@ private struct L05AlbCollage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var landed = false
-    @ScaledMetric(relativeTo: .largeTitle) private var countSize: CGFloat = 44
 
     /// Prototype phone width the collage coordinates were laid out for.
     private let canvas: CGFloat = 402
@@ -253,7 +294,7 @@ private struct L05AlbCollage: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                 Text("\(stamps.count)")
-                    .font(.system(size: countSize, weight: .light))
+                    .font(.chein(.largeTitle, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
                 L05Text(copy: CheinCopy(zh: "枚", en: "pcs"), style: .footnote, color: CheinColor.textSecondary)
@@ -405,19 +446,11 @@ struct StampCameraPage: View {
         }
     }
 
-    /// §sg night gradient, dimmed 60 % outside the viewfinder (box-shadow 0 0 0 999px rgba(0,0,0,.6)).
+    /// `.§sg { background: #000 }` — the camera keeps its own palette (class C, KEEP_PALETTE): a black stage, not
+    /// the warm paper ground.
     private var background: some View {
-        ZStack {
-            CheinColor.ground
-            RadialGradient(
-                colors: [CheinColor.accent.opacity(0.16), CheinColor.surface.opacity(0.4), CheinColor.ground],
-                center: .top,
-                startRadius: 0,
-                endRadius: CheinSpace.rowHeight * 11
-            )
-            CheinColor.primaryText.opacity(0.6)
-        }
-        .ignoresSafeArea()
+        CheinCityStamp.ground
+            .ignoresSafeArea()
     }
 
     @ViewBuilder
@@ -451,10 +484,10 @@ struct StampCameraPage: View {
     private var finder: some View {
         ZStack {
             if state == "cam-denied" || state == "cam-fail" || state == "cam-noset" {
-                CheinColor.ground
+                CheinCityStamp.ground
                 cameraFault
             } else if let blocked {
-                CheinColor.ground
+                CheinCityStamp.ground
                 VStack(spacing: CheinRadius.s) {
                     L05Text(copy: blocked, style: .body, weight: .bold, align: .center)
                     if L05JourneyLive.data?.l05IsSignedIn == false {
@@ -487,7 +520,7 @@ struct StampCameraPage: View {
                     .padding(.horizontal, CheinRadius.xs)
                 }
             }
-            CheinColor.primaryFill
+            CheinCityStamp.paper
                 .opacity(flash)
                 .allowsHitTesting(false)
             if let saveCopy {
@@ -522,8 +555,9 @@ struct StampCameraPage: View {
                 settingsButton
             case "cam-noset":
                 L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .body, weight: .bold, align: .center)
-                L05AlbPillButton(title: CheinCopy(zh: "返回上一页", en: "Back to previous page"), kind: .secondary, compact: true) {
-                    l05.back()
+                L05AlbPillButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary, compact: true) {
+                    checkLive()
+                    state = "normal"
                 }
             default:
                 L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .body, weight: .bold, align: .center)
@@ -569,14 +603,14 @@ struct StampCameraPage: View {
         l05.notice(confirmCopy)
     }
 
-    /// §shutter: 76 pt ring (5 pt white border, 25 % white fill, white core inset 5 pt), presses to 0.88.
+    /// §shutter: 76 pt ring (5 pt pure white border, 25 % white fill, white core inset 5 pt), presses to 0.88.
     private var shutter: some View {
         let side = CheinSpace.rowHeight + CheinRadius.s + 2
         return L05AlbTap(scale: 0.88, haptic: .medium) { shoot() } label: {
             ZStack {
-                Circle().fill(CheinColor.primaryFill.opacity(0.25))
-                Circle().strokeBorder(CheinColor.primaryFill, lineWidth: CheinRadius.xs * 0.625)
-                Circle().fill(CheinColor.primaryFill).padding(CheinRadius.xs + 2)
+                Circle().fill(CheinCityStamp.paper.opacity(0.25))
+                Circle().strokeBorder(CheinCityStamp.paper, lineWidth: CheinRadius.xs * 0.625)
+                Circle().fill(CheinCityStamp.paper).padding(CheinRadius.xs + 2)
             }
             .frame(width: side, height: side)
         }

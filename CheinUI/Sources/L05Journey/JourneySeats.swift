@@ -9,7 +9,6 @@ struct JourneySeatsPage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var mode = 0
-    @State private var lobbyHeight: CGFloat?
     @State private var covers: [L05Cover] = []
     @State private var ask: L05Ask?
     @State private var toast: CheinCopy?
@@ -45,20 +44,21 @@ struct JourneySeatsPage: View {
     }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "开局大厅", en: "Round lobby"), showsLargeTitle: false) {
+        L05Screen(
+            title: CheinCopy(zh: "开局大厅", en: "Round lobby"),
+            trailing: showsLobby ? L05BarAction(symbol: "plus", label: CheinCopy(zh: "邀请同行", en: "Invite a companion"), action: presentInvite) : nil
+        ) {
             if showsLobby {
-                VStack(spacing: 0) {
-                    ScrollView {
-                        live
-                            .padding(.top, 10)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { lobbyHeight = $0 }
+                ScrollView {
+                    live
+                        .padding(.top, 4)
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    L05InvCTA {
+                        CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
+                            l05.open(CheinLink.to("play-session"))
+                        }
                     }
-                    .frame(maxHeight: lobbyHeight)
-                    CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
-                        l05.open(CheinLink.to("play-session"))
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, 18)
                 }
             } else {
                 ScrollView { blockedBody }
@@ -161,10 +161,9 @@ struct JourneySeatsPage: View {
                 L05Text(copy: CheinCopy(zh: "一起玩的人", en: "Who you play with"), style: .body, weight: .bold)
                 L05Text(copy: CheinCopy(zh: "2/4", en: "2/4"), style: .body, weight: .medium, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinRadius.xs)
-                L05LinkButton(title: CheinCopy(zh: "邀请", en: "Invite")) { presentInvite() }
             }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.xs)
+            .frame(minHeight: CheinSpace.hit)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.xs / 2)
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 seat(
@@ -503,9 +502,8 @@ struct L05InsetField: View {
                     .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
                     .allowsHitTesting(false)
             }
+            .background { L05FocusPad { focused = true } }
             .background(ground, in: CheinRadius.continuous(CheinRadius.card))
-            .contentShape(CheinRadius.continuous(CheinRadius.card))
-            .onTapGesture { focused = true }
             .animation(CheinMotion.glass, value: focused)
             .animation(CheinMotion.glass, value: error)
             .onChange(of: text) { _, value in

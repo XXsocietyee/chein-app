@@ -5,7 +5,9 @@ import CheinAssets
 // Shared pieces of the 收集册 pages (p3-badge-wall / p3-stamp-album / p3-object-cards / p3-badge-3d / p3-stamp-camera).
 // Prototype: proto/pages/roam-journey/p3.js + the §ahbar / §mono / §perf / §medal3d / skeleton CSS in _base.js / proto.css.
 
-/// RJ.albumHead: 勋章 / 邮票 / 藏品 chips. A chip swaps the page the way the prototype does (pop, then push 60 ms later).
+/// RJ.albumHead: 勋章 / 邮票 / 藏品 as the system segmented control (owner decision 12: "收集册三段改系统分段控件",
+/// 228 pt wide in the reference) with the page's tools trailing. A segment swaps the page the way the prototype does
+/// (pop, then push 60 ms later).
 struct AlbumChips<Tools: View>: View {
     let active: String
     @ViewBuilder var tools: () -> Tools
@@ -13,15 +15,20 @@ struct AlbumChips<Tools: View>: View {
     @Environment(\.cheinLang) private var lang
     @State private var picks = 0
 
+    /// `.§ahseg` in the reference: three 76 pt segments.
+    private var segmentWidth: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.titleToContent + CheinSpace.side + 2 }
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: CheinRadius.xs) {
-                chips
+                // Offered space first, so the tools keep their size and the segments shrink below 228 pt only
+                // on narrow phones.
+                segments.layoutPriority(1)
                 Spacer(minLength: CheinRadius.xs)
                 HStack(spacing: CheinRadius.xs) { tools() }
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                HStack(spacing: CheinRadius.xs) { chips }
+                segments
                 HStack(spacing: CheinRadius.xs) { tools() }
             }
         }
@@ -30,21 +37,25 @@ struct AlbumChips<Tools: View>: View {
         .cheinHaptic(.selection, trigger: picks)
     }
 
-    private var chips: some View {
-        HStack(spacing: CheinRadius.xs) {
-            chip("medal", CheinCopy(zh: "勋章", en: "Badges"), "p3-badge-wall")
-            chip("stamp", CheinCopy(zh: "邮票", en: "Stamps"), "p3-stamp-album")
-            chip("object", CheinCopy(zh: "藏品", en: "Collection"), "p3-object-cards")
-        }
+    private var segments: some View {
+        CheinSegmentedChoice(
+            CheinCopy(zh: "收集册", en: "Collection").text(lang),
+            selection: Binding(get: { active }, set: { pick($0) }),
+            options: [
+                ("medal", CheinCopy(zh: "勋章", en: "Badges").text(lang)),
+                ("stamp", CheinCopy(zh: "邮票", en: "Stamps").text(lang)),
+                ("object", CheinCopy(zh: "藏品", en: "Collection").text(lang))
+            ]
+        )
+        .frame(maxWidth: segmentWidth)
     }
 
-    private func chip(_ key: String, _ title: CheinCopy, _ page: String) -> some View {
-        CheinChip(title.text(lang), isOn: active == key) {
-            guard active != key else { return }
-            picks += 1
-            go(page)
-        }
-        .accessibilityAddTraits(active == key ? .isSelected : [])
+    private func pick(_ key: String) {
+        guard active != key else { return }
+        let pages = ["medal": "p3-badge-wall", "stamp": "p3-stamp-album", "object": "p3-object-cards"]
+        guard let page = pages[key] else { return }
+        picks += 1
+        go(page)
     }
 
     private func go(_ page: String) {

@@ -98,7 +98,7 @@ struct JourneyPromoPage: View {
     private func liveBody(_ value: L05JourneyPromoLive) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if !value.buckets.isEmpty || value.heldOrders != nil {
-                L05Group {
+                PromoGroup {
                     ForEach(value.buckets) { bucket in
                         if bucket.kind == "paid" {
                             // Prototype: 已到账 row pushes withdraw-history (navigation only, no payout action).
@@ -127,8 +127,8 @@ struct JourneyPromoPage: View {
                 }
             }
             if !value.deals.isEmpty {
-                L05InvGroupTitle(title: CheinCopy(zh: "成交", en: "Deal"))
-                L05Group {
+                PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Deal"))
+                PromoGroup {
                     ForEach(value.deals) { deal in
                         L05Cell(
                             title: deal.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
@@ -141,8 +141,8 @@ struct JourneyPromoPage: View {
                 L05Status(symbol: "tray", title: CheinCopy(zh: "暂无可核实记录", en: "No verifiable records"), boxed: true)
             }
             if !value.links.isEmpty {
-                L05InvGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
-                L05Group {
+                PromoGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
+                PromoGroup {
                     ForEach(value.links) { link in
                         if link.active {
                             // Prototype: an active invite link opens the share sheet.
@@ -192,7 +192,7 @@ struct JourneyPromoPage: View {
 
     private var live: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L05Group {
+            PromoGroup {
                 L05Cell(
                     title: CheinCopy(zh: "已到账", en: "Received"),
                     subtitle: CheinCopy(zh: "3 笔", en: "3 payouts"),
@@ -208,13 +208,13 @@ struct JourneyPromoPage: View {
                 )
                 L05Cell(title: CheinCopy(zh: "待核算", en: "Awaiting calculation"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
             }
-            L05InvGroupTitle(title: CheinCopy(zh: "成交", en: "Deal"))
-            L05Group {
+            PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Deal"))
+            PromoGroup {
                 L05Cell(title: CheinCopy(zh: "外滩夜行 · 圣诞颂歌", en: "Bund Night Walk · Christmas Carol"), subtitle: CheinCopy(zh: "来源 5 · 已付 3 · 退款 1", en: "Sources 5 · Paid 3 · Refunded 1"))
                 L05Cell(title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), subtitle: CheinCopy(zh: "来源 2 · 已付 1", en: "Sources 2 · Paid 1"))
             }
-            L05InvGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
-            L05Group {
+            PromoGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
+            PromoGroup {
                 L05Cell(
                     title: CheinCopy(zh: "外滩夜行 · 圣诞颂歌", en: "Bund Night Walk · Christmas Carol"),
                     subtitle: CheinCopy(zh: "12月20日 过期", en: "Expires Dec 20"),
@@ -229,5 +229,31 @@ struct JourneyPromoPage: View {
             }
             .padding(.bottom, CheinSpace.titleToContent)
         }
+    }
+}
+
+/// The promo list card: rows 8 pt apart inside a 6 pt inset (reference rows sit 70 pt apart).
+private struct PromoGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: CheinRadius.xs) { content() }
+            .padding(.vertical, CheinRadius.xs / 2 + 2)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// The promo group heading (成交 / 我的邀请链接): 15 pt semibold secondary, 30 pt above, aligned just inside the card.
+private struct PromoGroupTitle: View {
+    let title: CheinCopy
+
+    var body: some View {
+        L05Text(copy: title, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+            .padding(.top, CheinSpace.sectionTop)
+            .padding(.bottom, CheinRadius.s + 2)
+            .accessibilityAddTraits(.isHeader)
     }
 }

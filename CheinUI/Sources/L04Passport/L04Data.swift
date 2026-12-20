@@ -249,3 +249,43 @@ enum L04City {
         return prefix
     }
 }
+
+/// One seal of the passport's seal book: the glyph carved for a place, and its 据点 when it has one.
+struct L04BookPlace: Identifiable {
+    var id: String { glyph }
+    var glyph: String
+    var name: CheinCopy
+    var poi: String?
+}
+
+extension L04Data {
+    /// owner-1219f R4 `BOOK`: places stamped in Shanghai (catalog harness only; live hides the book, no server feed yet).
+    static let book: [L04BookPlace] = [
+        L04BookPlace(glyph: "源", name: L04Copy.c("外滩源", "Rockbund"), poi: "p2"),
+        L04BookPlace(glyph: "邮", name: L04Copy.c("邮政大楼", "Post Office Building")),
+        L04BookPlace(glyph: "湾", name: L04Copy.c("苏河湾", "Suhe Bay")),
+        L04BookPlace(glyph: "渡", name: L04Copy.c("外白渡桥", "Garden Bridge")),
+        L04BookPlace(glyph: "仓", name: L04Copy.c("四行仓库", "Sihang Warehouse")),
+        L04BookPlace(glyph: "园", name: L04Copy.c("豫园", "Yu Garden")),
+        L04BookPlace(glyph: "庙", name: L04Copy.c("城隍庙", "City God Temple")),
+        L04BookPlace(glyph: "书", name: L04Copy.c("苏州河书店", "Suzhou Creek Bookshop"), poi: "p5"),
+        L04BookPlace(glyph: "门", name: L04Copy.c("老门柱", "Old gate post"), poi: "p3"),
+        L04BookPlace(glyph: "楼", name: L04Copy.c("和平饭店", "Peace Hotel")),
+        L04BookPlace(glyph: "乍", name: L04Copy.c("乍浦路桥", "Zhapu Road Bridge")),
+        L04BookPlace(glyph: "香", name: L04Copy.c("香港路", "Hong Kong Road"))
+    ]
+    static let bookEarned = 7
+    static let bookNextDistance = "1.2 km"
+    /// R4 `PLACE_G`: the seal glyph of each replay place.
+    static func placeGlyph(_ id: String, name: String) -> String {
+        switch id {
+        case "p1": "咖"
+        case "p2": "源"
+        case "p3": "门"
+        case "p4": "豆"
+        case "p5": "书"
+        case "p6": "照"
+        default: String(name.prefix(1))
+        }
+    }
+}

@@ -121,11 +121,19 @@ struct L05Back: View {
     }
 }
 
+/// A trailing system-bar button (`nav.right` in the prototype: 分享, 邀请同行 +).
+struct L05BarAction {
+    let symbol: String
+    let label: CheinCopy
+    let action: () -> Void
+}
+
 struct L05Screen<Content: View>: View {
     var title: CheinCopy
     var showsLargeTitle: Bool = true
     var overImage: Bool = false
     var hidesNav: Bool = false
+    var trailing: L05BarAction? = nil
     @ViewBuilder var content: () -> Content
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -142,6 +150,18 @@ struct L05Screen<Content: View>: View {
                 if !hidesNav && l05.canGoBack {
                     ToolbarItem(placement: .l05Lead) {
                         L05Back(overImage: overImage) { l05.back() }
+                    }
+                }
+                if !hidesNav, let trailing {
+                    ToolbarItem(placement: .primaryAction) {
+                        L05HitButton(haptic: .light, action: trailing.action) {
+                            Image(systemName: trailing.symbol)
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(Text(trailing.label.text(lang)))
                     }
                 }
             }
@@ -644,28 +664,119 @@ enum L05SheetControls {
     case none, close, closeAndDone
 }
 
+private struct L05SheetNavKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The sheet content sits inside the `NavigationStack` of `L05DragSheet` / `L05SheetNav`: titles and Close / Done
+    /// go into the system bar instead of the content.
+    var l05SheetInNav: Bool {
+        get { self[L05SheetNavKey.self] }
+        set { self[L05SheetNavKey.self] = newValue }
+    }
+}
+
+/// The system sheet bar: Close (×) at `.cancellationAction`, optional Done (✓) at `.confirmationAction`.
+struct L05SheetToolbar: ToolbarContent {
+    var showsDone = false
+    var onDone: (() -> Void)? = nil
+    var dismiss: () -> Void
+    var lang: CheinLang
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button(role: .cancel, action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+            .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+        }
+        if showsDone || onDone != nil {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: onDone ?? dismiss) {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
+            }
+        }
+    }
+}
+
+/// Wraps sheet content in the system navigation bar (its own stack, since a sheet is a new presentation): inline title, Close at `.cancellationAction` (and Done).
+/// Content that draws an `L05SheetHeader` inside it moves that header into this bar.
+struct L05SheetNav<Content: View>: View {
+    var title: CheinCopy?
+    var showsDone = false
+    var onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        // A system sheet is a new presentation: it owns its stack (CheinNavigationRoot after cheinOwnsNavigation).
+        CheinNavigationRoot {
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .navigationTitle(title?.text(lang) ?? "")
+                .l05TitleMode(large: false)
+                .toolbar { L05SheetToolbar(showsDone: showsDone, dismiss: onDismiss, lang: lang) }
+        }
+        .cheinOwnsNavigation()
+        .environment(\.l05SheetInNav, true)
+        .environment(\.l05DismissSheet, onDismiss)
+    }
+}
+
+/// Sheet title row. Inside `L05SheetNav` / `L05DragSheet` it becomes the system bar title with Close (and Done) in
+/// the bar. Outside a navigation stack (legacy album sheets) it draws the bold title and the Done check only; the
+/// system sheet keeps its grabber and swipe-down dismiss. Wrap such sheets in `L05SheetNav` to get the bar Close.
 struct L05SheetHeader: View {
     let title: CheinCopy
     var showsDone = false
     var onDone: (() -> Void)? = nil
     @Environment(\.l05DismissSheet) private var dismiss
+    @Environment(\.l05SheetInNav) private var inNav
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            L05Text(copy: title, style: .title3, weight: .bold)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            if showsDone || onDone != nil {
-                CheinRoundButton(systemName: "checkmark", label: CheinCopy(zh: "完成", en: "Done").text(lang), action: onDone ?? dismiss)
+        if inNav {
+            Color.clear
+                .frame(height: 0)
+                .accessibilityHidden(true)
+                .navigationTitle(title.text(lang))
+                .toolbar {
+                    if showsDone || onDone != nil {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(action: onDone ?? dismiss) {
+                                Image(systemName: "checkmark")
+                                    .font(.chein(.body, weight: .semibold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                            }
+                            .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
+                        }
+                    }
+                }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                L05Text(copy: title, style: .title3, weight: .bold)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                if showsDone || onDone != nil {
+                    CheinRoundButton(systemName: "checkmark", label: CheinCopy(zh: "完成", en: "Done").text(lang), action: onDone ?? dismiss)
+                }
             }
-            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: dismiss)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s)
     }
 }
 
+/// A lane sheet. With a title: system navigation bar (inline title, Close at `.cancellationAction`, Done at
+/// `.confirmationAction` for `.closeAndDone`). Without one (photo viewer): the bare content.
 struct L05DragSheet<Content: View>: View {
     var full: Bool
     var title: CheinCopy?
@@ -675,22 +786,37 @@ struct L05DragSheet<Content: View>: View {
 
     var body: some View {
         CheinSheetHost(kind: full ? .tall : .medium, onClose: onDismiss) {
-            VStack(spacing: 0) {
-                if let title {
-                    if controls == .none {
-                        L05Text(copy: title, style: .body, weight: .semibold, align: .center)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
-                            .padding(.top, CheinSpace.side)
-                    } else {
-                        L05SheetHeader(title: title, showsDone: controls == .closeAndDone)
-                            .padding(.top, CheinSpace.side)
-                    }
+            if let title {
+                L05SheetNav(title: title, showsDone: controls == .closeAndDone, onDismiss: onDismiss) {
+                    content()
                 }
+            } else {
                 content()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .environment(\.l05SheetInNav, false)
+                    .environment(\.l05DismissSheet, onDismiss)
             }
-            .environment(\.l05DismissSheet, onDismiss)
         }
+    }
+}
+
+/// Tapping a text field's padded card focuses the field. A pointer convenience only: VoiceOver focuses the
+/// `TextField` itself, so the pad stays out of the accessibility tree. Put it in the field card's `.background`.
+struct L05FocusPad: View {
+    var focus: () -> Void
+
+    var body: some View {
+        Button(action: focus) {
+            Color.clear.contentShape(Rectangle())
+        }
+        .buttonStyle(L05PlainPress())
+        .accessibilityHidden(true)
+    }
+}
+
+struct L05PlainPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
 

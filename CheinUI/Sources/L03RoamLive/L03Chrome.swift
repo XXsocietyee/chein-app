@@ -92,6 +92,16 @@ extension View {
         #endif
     }
 
+    /// Large title on state pages, inline (empty) where the page draws its own headline.
+    @ViewBuilder
+    func l03TitleMode(large: Bool) -> some View {
+        #if os(iOS)
+        self.navigationBarTitleDisplayMode(large ? .large : .inline)
+        #else
+        self
+        #endif
+    }
+
     @ViewBuilder
     func l03HideBar() -> some View {
         #if os(iOS)
@@ -259,7 +269,7 @@ struct L03SheetModifier<Item: Identifiable, Sheet: View>: ViewModifier where Ite
 
     func body(content: Content) -> some View {
         content.sheet(item: $item) { held in
-            sheet(held)
+            L03SheetNav { sheet(held) }
                 .cheinPresentation(tall(held) ? .tall : .medium)
                 .overlay { L03Popups(level: level + 1) }
                 .environment(\.l03SheetLevel, level + 1)
@@ -851,6 +861,9 @@ struct L03UndoBar: View {
     }
 }
 
+/// A sheet's title line. Close is the system one: `.cancellationAction` (leading) in the sheet's navigation bar,
+/// or Done at `.confirmationAction` for pickers whose primary action closes (UI-STANDARD §4.2).
+/// Every L03 sheet container wraps its content in a `NavigationStack` (`L03SheetNav`) so these items show.
 struct L03SheetHeader: View {
     let title: String
     // Only pickers whose primary action is data-close share the close handler.
@@ -859,19 +872,57 @@ struct L03SheetHeader: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            CheinRoundButton(
-                systemName: showsDone ? "checkmark" : "xmark",
-                label: (showsDone ? L03Text.done : CheinCopy(zh: "关闭", en: "Close")).text(lang),
-                action: close
-            )
+        Text(title)
+            .font(.chein(.title3, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .toolbar {
+                if showsDone {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(action: close) {
+                            Text(L03Text.done.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                    }
+                } else {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(action: close) {
+                            Text(CheinCopy(zh: "关闭", en: "Close").text(lang))
+                                .font(.chein(.body))
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                    }
+                }
+            }
+    }
+}
+
+/// The navigation container of every L03 sheet: a transparent inline bar that carries the system Close / Done.
+struct L03SheetNav<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        // A system sheet starts a new presentation, so it owns its stack (no raw NavigationStack: QA-015).
+        CheinNavigationRoot {
+            content()
+                .l03InlineNav()
+                .l03ClearBar()
         }
+        .cheinOwnsNavigation()
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func l03ClearBar() -> some View {
+        #if os(iOS)
+        self.toolbarBackground(.hidden, for: .navigationBar)
+        #else
+        self
+        #endif
     }
 }
 

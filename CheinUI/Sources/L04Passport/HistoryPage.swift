@@ -195,13 +195,14 @@ struct HistoryPage: View {
         .padding(.vertical, 28)
     }
 
-    /// `R4.stats([总距离 km, 次漫游, 用时], { cols: 3, cls: 'big' })`: 40 pt values.
+    /// `R4.stats([总距离 km, 次漫游, 用时], { cols: 3, cls: 'big' })`: 40 pt values. A reading the server did not
+    /// send is left out rather than shown as a placeholder.
     private var totals: some View {
         let trips: String
-        let time: String
+        let time: String?
         if let summary, settled?.isEmpty ?? true {
             trips = "\(summary.trips)"
-            time = "—"
+            time = nil
         } else if let settled {
             trips = "\(max(settled.count, summary?.trips ?? 0))"
             time = L04HistoryLive.totalTime(settled)
@@ -209,18 +210,22 @@ struct HistoryPage: View {
             trips = "4"
             time = "5:11"
         }
-        return CheinPaperStats([
-            CheinPaperStat(L04Copy.totalDistance.text(lang), value: totalKilometers, unit: "km"),
-            CheinPaperStat(L04Copy.roamCount.text(lang), value: trips),
-            CheinPaperStat(L04Copy.timeTaken.text(lang), value: time)
-        ], size: 40)
+        var items: [CheinPaperStat] = []
+        if let km = totalKilometers {
+            items.append(CheinPaperStat(L04Copy.totalDistance.text(lang), value: km, unit: "km"))
+        }
+        items.append(CheinPaperStat(L04Copy.roamCount.text(lang), value: trips))
+        if let time {
+            items.append(CheinPaperStat(L04Copy.timeTaken.text(lang), value: time))
+        }
+        return CheinPaperStats(items, size: 40, columns: 3)
     }
 
     /// Server distance first (all walks); confirmed device walks only when the server did not send it.
-    private var totalKilometers: String {
+    private var totalKilometers: String? {
         if let km = summary?.kilometers { return String(format: "%.1f", km) }
         if let settled { return L04HistoryLive.totalKilometers(settled) }
-        return summary == nil ? "13.6" : "—"
+        return summary == nil ? "13.6" : nil
     }
 
     /// Live walks the server has confirmed; a syncing walk has no stats to add.
@@ -403,15 +408,15 @@ enum L04HistoryLive {
         return result
     }
 
-    static func totalKilometers(_ live: [L04LiveRun]) -> String {
+    static func totalKilometers(_ live: [L04LiveRun]) -> String? {
         let known: [Double] = live.compactMap { $0.kilometers }
-        if known.isEmpty { return "—" }
+        if known.isEmpty { return nil }
         return String(format: "%.1f", known.reduce(0, +))
     }
 
-    static func totalTime(_ live: [L04LiveRun]) -> String {
+    static func totalTime(_ live: [L04LiveRun]) -> String? {
         let known: [Int] = live.compactMap { $0.seconds }
-        if known.isEmpty { return "—" }
+        if known.isEmpty { return nil }
         let total = known.reduce(0, +)
         let minutes = total / 60
         return String(format: "%d:%02d", minutes / 60, minutes % 60)

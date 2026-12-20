@@ -597,20 +597,24 @@ private struct ObjectSheetStack: View {
 
     var body: some View {
         CheinSheetHost(kind: .tall, onClose: { sheet = nil }) {
-            ScrollView {
-                if let id = objectID, let object = L05Objects.find(id) {
-                    ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
-                        .environment(\.l05DismissSheet, { sheet = nil })
+            L05SheetNav(title: nil, onDismiss: { sheet = nil }) {
+                ScrollView {
+                    if let id = objectID, let object = L05Objects.find(id) {
+                        ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
+                            .environment(\.l05DismissSheet, { sheet = nil })
+                    }
                 }
             }
             .overlay {
                 if let id = renameID, let object = L05Objects.find(id) {
                     CheinSheetHost(kind: .tall, onClose: { sheet = .card(id) }) {
-                        RenameSheet(object: object, fault: fault) { outcome in
-                            sheet = nil
-                            onToast(outcome)
+                        L05SheetNav(title: nil, onDismiss: { sheet = .card(id) }) {
+                            RenameSheet(object: object, fault: fault) { outcome in
+                                sheet = nil
+                                onToast(outcome)
+                            }
+                            .environment(\.l05DismissSheet, { sheet = .card(id) })
                         }
-                        .environment(\.l05DismissSheet, { sheet = .card(id) })
                     }
                 }
             }

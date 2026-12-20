@@ -350,3 +350,138 @@ struct L05RptCTA<Content: View>: View {
         }
     }
 }
+
+// MARK: - Direction A 朱印 parts (proto `gameplay/zzzz-r4-1219f.js`: R4.moment / sealRow / stats / stampIn)
+
+/// `R4.moment(title, kicker)`: accent kicker (13 semibold) over the 32 pt serif moment title.
+struct L05RptMoment: View {
+    let title: CheinCopy
+    let kicker: CheinCopy
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(kicker.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.accent)
+            Text(title.text(lang))
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 6)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// `R4.stampIn`: a sealed `.on` seal drops in (scale 1.6 → 1, −6° → 0) on the stamp spring, 60 ms apart after 180 ms.
+/// Reduce Motion: no motion.
+struct L05RptDrop: ViewModifier {
+    let index: Int
+    let landed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    func body(content: Content) -> some View {
+        let on = landed || reduce
+        content
+            .scaleEffect(on ? 1 : 1.6)
+            .rotationEffect(.degrees(on ? 0 : -6))
+            .opacity(on ? 1 : 0)
+            .animation(reduce ? nil : .spring(response: 0.42, dampingFraction: 0.55).delay(0.18 + Double(index) * 0.06), value: landed)
+    }
+}
+
+/// `.r4-card.r4-stamp` + `R4.sealRow`: the card (22 pt corners, 18 pt padding) with one seal per stop and its name.
+struct L05RptSealCard: View {
+    let stops: [(glyph: String, name: CheinCopy)]
+    let done: Int
+    var size: CGFloat = 40
+    let landed: Bool
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
+                VStack(spacing: 6) {
+                    CheinPlaySeal(stop.glyph, size: size, state: index < done ? .on : (index == done ? .next : .todo))
+                        .modifier(L05RptDrop(index: index, landed: index < done ? landed : true))
+                    Text(stop.name.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity)
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(lang == .en ? "Stops \(done)/\(stops.count)" : "节点 \(done)/\(stops.count)"))
+    }
+}
+
+/// One `R4.stats` item.
+struct L05RptStatItem {
+    let value: String
+    var unit: CheinCopy? = nil
+    let label: CheinCopy
+    var action: (() -> Void)? = nil
+}
+
+/// `R4.stats(items, { cols: 3, cls: 'big' })`: three NRC numbers in a row (stacked at accessibility sizes).
+struct L05RptBigStats: View {
+    let items: [L05RptStatItem]
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinSpace.cardGap))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                if let action = item.action {
+                    L05HitButton(action: action) { stat(item) }
+                } else {
+                    stat(item)
+                }
+            }
+        }
+    }
+
+    private func stat(_ item: L05RptStatItem) -> some View {
+        CheinPlayStat(item.value, unit: item.unit?.text(lang), label: item.label.text(lang), big: true)
+            .contentShape(Rectangle())
+    }
+}
+
+/// `.r4-row` in an inset `.r4-list`: a button row when it has an action, a plain row otherwise.
+struct L05RptPaperRow: View {
+    var lead: CheinPlayLead = .none
+    let title: CheinCopy
+    var subtitle: CheinCopy? = nil
+    var value: CheinCopy? = nil
+    var divider = false
+    var action: (() -> Void)? = nil
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        let label = CheinPaperRowLabel(
+            lead: lead,
+            title: title.text(lang),
+            subtitle: subtitle?.text(lang),
+            value: value?.text(lang),
+            chevron: action != nil,
+            divider: divider
+        )
+        if let action {
+            L05RptRow(action: action) { label }
+        } else {
+            label.accessibilityElement(children: .combine)
+        }
+    }
+}

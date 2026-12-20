@@ -64,16 +64,17 @@ struct RoamNearbyPage: View {
             ZStack(alignment: .top) {
                 L03Map(
                     lit: L03Data.litLive,
-                    pins: isLive ? [] : ["p1", "p2", "p6"].map(L03Data.poi),
+                    // The empty strip (prototype `normal`) leaves the map empty around the viewer.
+                    pins: isLive || (usesStrip && stripTeams.isEmpty) ? [] : ["p1", "p2", "p6"].map(L03Data.poi),
                     dot: shown == "no-permission" || shown == "signed-out" ? nil : L03Data.nearbyDot,
-                    teams: showTeams ? teams : [],
+                    teams: usesStrip ? stripTeams : (showTeams ? teams : []),
                     onPin: { sheet = .pin($0.id) },
                     onTeam: { sheet = .team($0.id) }
                 )
                 .ignoresSafeArea()
                 VStack(spacing: CheinSpace.cardGap) {
-                    Color.clear.frame(height: L03Measure.hudDrop)
-                    chips
+                    Color.clear.frame(height: L03Measure.hudDrop - CheinSpace.side)
+                    topRow
                     if shown == "no-permission" {
                         L03Banner(text: L03Text.needNearby.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
                             confirm = L03Confirm(title: L03Text.allowTitle, message: nil, confirm: L03Text.allow, destructive: false) {
@@ -88,13 +89,18 @@ struct RoamNearbyPage: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    panel
-                        .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
-                        .animation(dragging ? nil : dockMotion, value: tallDock)
-                        .animation(dragging ? nil : dockMotion, value: panelDrag)
+                    if usesStrip {
+                        // `.xcxn-corners` + `.xcxn-strip`: range / style / my teams over the result strip.
+                        corners
+                        strip
+                    } else {
+                        panel
+                            .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
+                            .animation(dragging ? nil : dockMotion, value: tallDock)
+                            .animation(dragging ? nil : dockMotion, value: panelDrag)
+                    }
                 }
                 navBar
-                sideButtons
             }
         }
         .background(CheinColor.surface.ignoresSafeArea())
@@ -194,58 +200,226 @@ struct RoamNearbyPage: View {
             }
         }
     }
+    /// `.xcxn-back`: the map page has no title bar, only the back control (top-leading).
     private var navBar: some View {
-        ZStack {
-            Text(L03Text.nearbyGames.text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .l03Fit()
-                .padding(.horizontal, CheinSpace.rowHeight + CheinSpace.side)
-            HStack {
-                if !isRoot || chrome.canExit { CheinBackButton { chrome.pop() } }
-                Spacer()
-                L03LiveGlass(symbol: "plus", label: L03Text.startTeam.text(lang)) {
-                    chrome.go(CheinLink.to("team-create"))
-                }
-            }
+        HStack {
+            if !isRoot || chrome.canExit { CheinBackButton { chrome.pop() } }
+            Spacer()
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .frame(minHeight: CheinHit.minimum)
     }
 
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: L03Measure.tight) {
-                chip(L03Text.all.text(lang), index: 0)
-                chip(L03Text.themeTeams.text(lang), index: 1)
-                chip(L03Text.placeGame.text(lang), index: 2)
+    /// `.xcxn-top`: 全部 / 主题队伍 / 地点玩法 ▾ / 商家 ▾ chips, then the map | list switch.
+    private var topRow: some View {
+        HStack(spacing: L03Measure.tight) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    chip(L03Text.all.text(lang), index: 0)
+                    chip(L03Text.themeTeams.text(lang), index: 1)
+                    menuChip(L03Text.placeGame.text(lang), index: 2, options: L03NearbyCopy.placeKinds)
+                    menuChip(L03NearbyCopy.shops.text(lang), index: 3, options: [L03NearbyCopy.allShops])
+                }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .scrollClipDisabled()
+            modeSwitch
         }
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private func chip(_ title: String, index: Int) -> some View {
-        CheinChip(title, isOn: filter == index) { filter = index }
+        Button { filter = index } label: {
+            chipFace(title, on: filter == index, caret: false)
+        }
+        .buttonStyle(L03L03MapPressStyle())
+        .accessibilityAddTraits(filter == index ? .isSelected : [])
     }
 
-    private var sideButtons: some View {
-        VStack {
-            HStack {
-                Spacer()
-                VStack(spacing: CheinSpace.cardGap) {
-                    L03LiveGlass(symbol: "location.north.line", label: L03Text.radius.text(lang)) { sheet = .range }
-                    L03LiveGlass(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
-                    L03LiveGlass(symbol: "person.2", label: L03Text.myTeams.text(lang), badge: isLive ? nil : "2") {
-                        chrome.go(CheinLink.to("my-teams"))
-                    }
-                }
+    /// The two dropdown chips are system menus (prototype `.xcxn-mdd` listbox).
+    private func menuChip(_ title: String, index: Int, options: [CheinCopy]) -> some View {
+        Menu {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                Button(option.text(lang)) { filter = index }
+            }
+        } label: {
+            chipFace(title, on: filter == index, caret: true)
+        }
+        .menuStyle(.button)
+        .buttonStyle(L03L03MapPressStyle())
+        .accessibilityAddTraits(filter == index ? .isSelected : [])
+    }
+
+    /// `.xcxn-chip`: 35 tall, 11 pt sides, dark glass; selected is the white pill.
+    private func chipFace(_ title: String, on: Bool, caret: Bool) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(.chein(.footnote, weight: on ? .semibold : .regular))
+                .lineLimit(1)
+            if caret {
+                Image(systemName: "chevron.down")
+                    .font(.chein(.caption, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+        .padding(.horizontal, 11)
+        .frame(minHeight: 35)
+        .background(on ? CheinColor.primaryFill : CheinColor.ground.opacity(0.88), in: Capsule())
+        .frame(minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
+    }
+
+    /// `.xcxn-mode`: map | list, the active one a white thumb.
+    private var modeSwitch: some View {
+        HStack(spacing: 0) {
+            modeButton(symbol: "map", label: L03NearbyCopy.mapMode, on: !expanded) {
+                snapTaps += 1
+                releaseV = 0
+                mode = "normal"
+            }
+            modeButton(symbol: "list.bullet", label: L03NearbyCopy.listMode, on: expanded) {
+                snapTaps += 1
+                releaseV = 0
+                mode = "list"
+            }
+        }
+        .padding(2)
+        .background(CheinColor.ground.opacity(0.92), in: Capsule())
+        .frame(minHeight: CheinHit.minimum)
+    }
+
+    private func modeButton(symbol: String, label: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary.opacity(0.6))
+                .frame(width: 34, height: 31)
+                .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(L03L03MapPressStyle())
+        .accessibilityLabel(label.text(lang))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// The strip shows on the map states; list, leader and status states keep the draggable panel.
+    private var usesStrip: Bool {
+        ["normal", "teams", "wide", "empty", "filter", "filter-shop"].contains(shown)
+    }
+
+    /// Teams on the strip. Sample data follows the prototype: `normal` is the empty strip, `teams` lists teams.
+    private var stripTeams: [L03Team] {
+        guard filter == 0 || filter == 1 else { return [] }
+        if isLive { return teams }
+        return shown == "teams" ? teams : []
+    }
+
+    private var corners: some View {
+        HStack(spacing: L03Measure.tight) {
+            corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + L03Data.ranges[min(range, L03Data.ranges.count - 1)].text(lang)) { sheet = .range }
+            // `.xcxn-head`: the result count beside the range control.
+            Text(stripHeader)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, CheinRadius.s)
+                .frame(minHeight: 29)
+                .background(CheinColor.ground.opacity(0.88), in: Capsule())
+            Spacer(minLength: 0)
+            corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
+            Spacer(minLength: 0)
+            corner(symbol: "person.2.fill", label: L03Text.myTeams.text(lang)) {
+                chrome.go(CheinLink.to("my-teams"))
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func corner(symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(CheinColor.ground, in: Circle())
+        }
+        .buttonStyle(L03L03MapPressStyle())
+        .accessibilityLabel(label)
+    }
+
+    private var stripHeader: String {
+        if shown == "loading" { return L03NearbyCopy.nearby.text(lang) }
+        let count = stripTeams.count
+        if count == 0 { return L03NearbyCopy.zeroNodes.text(lang) }
+        return lang == .en ? "Nearby · \(count) teams" : "附近 · \(count) 支队伍"
+    }
+
+    /// `.xcxn-strip`: team cards (350 × 139 photo cards) or the empty card.
+    @ViewBuilder private var strip: some View {
+        if stripTeams.isEmpty {
+            VStack(spacing: 6) {
+                // Kit/asset request: empty_state_figure.svg is not in CheinAssets; a symbol stands in.
+                Image(systemName: "figure.walk.circle")
+                    .font(.chein(.largeTitle))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: 132, height: 96)
+                    .accessibilityHidden(true)
+                Text(L03Text.noNodes.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .l03Fit()
             }
             .padding(.horizontal, CheinSpace.side)
-            Spacer()
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, 18)
+            .frame(maxWidth: .infinity)
+            .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CheinRadius.s) {
+                    ForEach(stripTeams) { team in
+                        Button { sheet = .team(team.id) } label: { teamCard(team) }
+                            .buttonStyle(L03L03MapPressStyle())
+                            .accessibilityLabel(team.name.text(lang) + "，" + L03Text.themeTeam.text(lang))
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.horizontal, CheinSpace.side)
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .padding(.bottom, CheinSpace.side)
         }
-        .padding(.top, CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + L03Measure.tight)
+    }
+
+    private func teamCard(_ team: L03Team) -> some View {
+        L03Picture(team.cover)
+            .frame(width: 320, height: 139)
+            .overlay {
+                LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: CheinColor.ground.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L03Text.themeTeam.text(lang))
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(L03MapInk.teamBadge)
+                    Text(team.name.text(lang))
+                        .font(.chein(.subhead, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(1)
+                    Text(team.sub.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, CheinRadius.s)
+            }
+            .clipShape(CheinRadius.continuous(14))
+            .contentShape(CheinRadius.continuous(14))
     }
 
     private var panel: some View {
@@ -386,17 +560,17 @@ struct RoamNearbyPage: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: L03Measure.tight * 1.25) {
-            if isLive && filter == 2 {
+            if isLive && (filter == 2 || filter == 3) {
                 // Live: the 地点玩法 layer has no reader on this page yet; one honest empty box.
                 L03StateBox(symbol: "mappin", title: L03Text.noNodes.text(lang), detail: L03Text.noNodesSub.text(lang))
             }
-            if filter != 2 {
+            if filter == 0 || filter == 1 {
                 ForEach(teams) { team in
                     Button { sheet = .team(team.id) } label: { teamRow(team) }
                         .buttonStyle(L03L03MapPressStyle())
                 }
             }
-            if filter != 1 && !isLive {
+            if (filter == 0 || filter == 2) && !isLive {
                 Button {
                     zoomTarget = "poi-detail"
                 } label: {
@@ -743,6 +917,21 @@ struct RoamNearbyPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.ground.ignoresSafeArea())
     }
+}
+
+/// roam-nearby copy (`roam.js` roam-nearby, mini-program discover page).
+enum L03NearbyCopy {
+    static let shops = CheinCopy(zh: "商家", en: "Shops")
+    static let allShops = CheinCopy(zh: "全部商家", en: "All shops")
+    static let placeKinds = [
+        CheinCopy(zh: "全部地点", en: "All places"),
+        CheinCopy(zh: "里弄建筑", en: "Lane houses"),
+        CheinCopy(zh: "街巷漫步", en: "Street walks")
+    ]
+    static let mapMode = CheinCopy(zh: "地图", en: "Map")
+    static let listMode = CheinCopy(zh: "列表", en: "List")
+    static let nearby = CheinCopy(zh: "附近", en: "Nearby")
+    static let zeroNodes = CheinCopy(zh: "附近 · 0 个节点", en: "Nearby · 0 places")
 }
 
 /// Prototype `.row.card`: each nearby result is its own elevated card (padding 16, radius 16).

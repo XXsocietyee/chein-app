@@ -38,26 +38,6 @@ struct L03Viewport {
     static let full = L03Viewport()
 }
 
-/// The prototype's map colours (`.§street`, `.§blk`, `.§river`, fog pattern, glow, route walk).
-enum L03MapInk {
-    static func rgb(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> Color {
-        Color(red: r / 255, green: g / 255, blue: b / 255, opacity: a)
-    }
-    static let street = rgb(43, 47, 54)
-    static let block = rgb(22, 24, 28)
-    static let river = rgb(18, 42, 64)
-    static let riverDash = rgb(28, 61, 92)
-    static let fog = rgb(42, 45, 51)
-    static let fogDotA = rgb(58, 62, 70)
-    static let fogDotB = rgb(51, 54, 61)
-    static let glow = rgb(255, 196, 77, 0.13)
-    static let label = rgb(255, 255, 255, 0.22)
-    static let labelLit = rgb(255, 226, 150, 0.85)
-    static let routeBase = rgb(255, 255, 255, 0.35)
-    static let walk = rgb(255, 214, 10)
-    static let pinDone = rgb(255, 214, 10)
-}
-
 /// The prototype's 400×800 city drawing: a 4×6 grid of jittered quads (`RJ.geo`).
 enum L03Geo {
     static let width: Double = 400
@@ -307,7 +287,7 @@ struct L03Map: View {
                 .fill(CheinColor.primaryFill.opacity(0.12))
                 .frame(width: 34 * s, height: 34 * s)
             Circle()
-                .fill(isDone ? L03MapInk.pinDone : L03Paint.color(poi.tone))
+                .fill(isDone ? L03MapInk.pinDone : L03MapInk.pin(poi))
                 .frame(width: 22 * s, height: 22 * s)
                 .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 2.5 * s))
             if isDone {
@@ -323,8 +303,9 @@ struct L03Map: View {
         }
         .overlay(alignment: .top) {
             if pinLabels {
+                // `.§pinl`: 600 12 in map units, so it grows with the map scale (≈ 13–14 pt on the city map).
                 Text(poi.name.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
+                    .font(.chein(.footnote, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .l03Fit()
@@ -453,12 +434,12 @@ struct L03MapDot: View {
         let s: CGFloat = min(max(scale, 0.7), 1.6)
         return ZStack {
             Circle()
-                .fill(CheinColor.accent.opacity(0.25))
+                .fill(L03MapInk.me.opacity(0.25))
                 .frame(width: 40 * s, height: 40 * s)
                 .scaleEffect(reduceMotion ? 1 : (pulse ? 1.6 : 0.4))
                 .opacity(reduceMotion ? 1 : (pulse ? 0 : 1))
             Circle()
-                .fill(CheinColor.accent)
+                .fill(L03MapInk.me)
                 .frame(width: 16 * s, height: 16 * s)
                 .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 3 * s))
         }
@@ -796,7 +777,7 @@ private struct L03StackLevel<Item: Identifiable, Content: View, Above: View>: Vi
                     get: { stack.items.indices.contains(index) ? stack.items[index] : nil },
                     set: { if $0 == nil, stack.items.count == index + 1 { stack.onPop() } }
                 )) { item in
-                    stack.content(item)
+                    L03SheetNav { stack.content(item) }
                         .cheinPresentation(stack.tall(item) ? .tall : .medium)
                         .overlay { L03StackLevel(stack: stack, index: index + 1) }
                 }
@@ -959,7 +940,7 @@ struct L03MistRing: View {
                 .padding(4 + 2)
             Circle()
                 .trim(from: 0, to: min(1, pct / 100))
-                .stroke(L03MapInk.rgb(127, 212, 198), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(L03MapInk.mistRing, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .padding(4 + 2)
             VStack(spacing: 1) {
@@ -975,7 +956,7 @@ struct L03MistRing: View {
             }
         }
         .frame(width: 76, height: 76)
-        .background(L03MapInk.rgb(16, 16, 20, 0.62), in: Circle())
+        .background(L03MapInk.mistBack, in: Circle())
         .background(.ultraThinMaterial, in: Circle())
         .shadow(color: CheinColor.primaryText.opacity(0.35), radius: 12, y: 8)
         .scaleEffect(tick ? 1.08 : 1)
