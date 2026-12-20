@@ -760,8 +760,7 @@ struct ClubDetailPage: View {
                 sheet = .poster
             }
         ))
-        return CheinSealList(rows, inset: CheinSpace.side)
-            .padding(.top, 10)
+        return CheinSealList(rows, inset: CheinSpace.side, rules: false)
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinSealTone.ground)
             .listRowSeparator(.hidden)
@@ -779,7 +778,7 @@ struct ClubDetailPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 18 - CheinRadius.xs / 2)
+        .padding(.top, 25)
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinSealTone.ground)
         .listRowSeparator(.hidden)
@@ -975,6 +974,7 @@ struct ClubDetailPage: View {
         .accessibilityHint(Text(CheinCopy(zh: "发布俱乐部动态", en: "Post a club update").text(lang)))
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinSealTone.ground)
+        .listRowSeparator(.hidden)
     }
 
     private func noticeRow(_ notice: L08Post) -> some View {
@@ -1001,9 +1001,11 @@ struct ClubDetailPage: View {
             .background(CheinSealTone.card, in: CheinRadius.continuous(CheinRadius.s))
         }
         .buttonStyle(L08PressStyle())
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 21)
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinSealTone.ground)
-        .padding(.horizontal, CheinSpace.side)
+        .listRowSeparator(.hidden)
     }
 
     private func postCard(_ post: L08Post, index: Int) -> some View {

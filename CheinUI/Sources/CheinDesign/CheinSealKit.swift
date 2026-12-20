@@ -203,6 +203,11 @@ public enum CheinSealLead {
     case disc(String)
     case picture(AnyView)
     case none
+
+    var isPicture: Bool {
+        if case .picture = self { return true }
+        return false
+    }
 }
 
 /// One `.a1-row`: leading tile or picture, title (+ subtitle), trailing value and chevron.
@@ -231,10 +236,12 @@ public struct CheinSealRowModel: Identifiable {
 public struct CheinSealList: View {
     let rows: [CheinSealRowModel]
     let inset: CGFloat
+    let rules: Bool
 
-    public init(_ rows: [CheinSealRowModel], inset: CGFloat = CheinSealMetric.side) {
+    public init(_ rows: [CheinSealRowModel], inset: CGFloat = CheinSealMetric.side, rules: Bool = true) {
         self.rows = rows
         self.inset = inset
+        self.rules = rules
     }
 
     public var body: some View {
@@ -243,7 +250,7 @@ public struct CheinSealList: View {
                 Button(action: row.action) { label(row) }
                     .buttonStyle(CheinSealRowStyle())
                     .overlay(alignment: .top) {
-                        if index > 0 {
+                        if rules && index > 0 {
                             CheinSealTone.line.frame(height: 0.5).padding(.leading, row.dense ? 60 : 86)
                         }
                     }
@@ -281,7 +288,7 @@ public struct CheinSealList: View {
             case .none:
                 EmptyView()
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: row.title)
                     .font(.chein(.body, weight: row.dense ? .regular : .semibold))
                     .foregroundStyle(CheinSealTone.ink)
@@ -307,7 +314,7 @@ public struct CheinSealList: View {
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, row.lead.isPicture ? 8 : 14)
         .frame(maxWidth: .infinity, minHeight: row.dense ? CheinSealMetric.denseRow : CheinSealMetric.row, alignment: .leading)
         .contentShape(Rectangle())
     }
