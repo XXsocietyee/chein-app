@@ -176,7 +176,7 @@ struct JourneyPromoPage: View {
                 l05.open(CheinLink.to("login"))
             }
         case "error":
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "收益暂未加载", en: "Earnings not loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) {
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "收益暂未加载", en: "Earnings not loaded yet"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) {
                 retry()
             }
         case "missing-param":

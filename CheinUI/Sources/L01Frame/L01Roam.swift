@@ -111,50 +111,7 @@ struct RoamPage: View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
                 header
-                if signedOut {
-                    L01RoamStateBox(
-                        symbol: "person.fill",
-                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                        detail: CheinCopy(zh: "登录后开始漫游，点亮你走过的城市", en: "Sign in to start roaming and light up the cities you’ve walked"),
-                        actionTitle: CheinCopy(zh: "登录", en: "Sign in")
-                    ) {
-                        taps += 1
-                        session.open("login")
-                    }
-                } else if shown == "loading" {
-                    // State gap (create area): the first open waits for nearby routes and the passport.
-                    L01ClubsSkeleton(kind: .cards)
-                        .padding(.top, CheinSpace.side)
-                } else if shown == "error" {
-                    L01RoamStateBox(
-                        symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: roamErrorDetail,
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
-                    ) {
-                        taps += 1
-                        if live != nil {
-                            reloads += 1
-                        } else {
-                            session.setState("roam", "normal")
-                        }
-                    }
-                } else if shown == "no-permission" {
-                    L01RoamStateBox(
-                        symbol: "location.slash",
-                        title: CheinCopy(zh: "需要定位才能开始漫游", en: "Location is required to start roaming"),
-                        detail: CheinCopy(zh: "请开启定位后重试", en: "Turn on location and try again"),
-                        actionTitle: CheinCopy(zh: "去设置", en: "Go to settings")
-                    ) {
-                        taps += 1
-                        session.askConfirm(L01Ask(
-                            title: CheinCopy(zh: "允许城瘾使用你的位置？", en: "Allow Chein to use your location?"),
-                            message: CheinCopy(zh: "用于显示附近路线和点亮城市地图", en: "Used to show nearby routes and light up the city map"),
-                            confirm: CheinCopy(zh: "允许", en: "Allow"),
-                            action: { session.setState("roam", "normal") }
-                        ))
-                    }
-                } else if shown == "denied" {
+                if shown == "denied" {
                     L01RoamStateBox(
                         symbol: "lock.fill",
                         title: CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now")
@@ -176,7 +133,19 @@ struct RoamPage: View {
                     .padding(.horizontal, 44 - CheinPaper.side)
                     .padding(.top, 6)
                     .padding(.bottom, 10)
-                    if session.roamTab == 0 {
+                    if signedOut {
+                        // Prototype roam@signed-out: the chrome stays, the pane is the 登录后查看你的护照 gate.
+                        L01RoamStateBox(
+                            symbol: "person.fill",
+                            title: CheinCopy(zh: "登录后查看你的护照", en: "Sign in to see your passport"),
+                            detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
+                            actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+                        ) {
+                            taps += 1
+                            session.open("login")
+                        }
+                        .transition(.opacity)
+                    } else if session.roamTab == 0 {
                         startPane
                             .transition(.opacity)
                     } else if shown == "passport-error" {
@@ -270,28 +239,23 @@ struct RoamPage: View {
 
     // MARK: 开始漫游
 
+    /// Prototype roam states keep the mode cards; loading / error / no-permission / empty live in the 附近活动 band.
     @ViewBuilder
     private var startPane: some View {
-        if shown == "empty" {
-            L01RoamStateBox(
-                symbol: "point.topleft.down.to.point.bottomright.curvepath",
-                title: CheinCopy(zh: "还没有漫游路线", en: "No Roam routes yet"),
-                detail: CheinCopy(zh: "从附近活动或主题里选一条，开始你的第一次漫游", en: "Pick one from nearby events or themes to start your first roam"),
-                actionTitle: CheinCopy(zh: "去看看主题", en: "See themes")
-            ) {
-                taps += 1
-                session.open("topic-list")
-            }
-        } else {
-            modeCards
-        }
+        modeCards
         Color.clear.frame(height: L01RoamMetric.mapWindow).accessibilityHidden(true)
         sectionHead
         if !peekFolded {
             Group {
-                if peekTab == 1 {
+                if shown == "loading" {
+                    peekSkeleton
+                } else if shown == "error" {
+                    peekError
+                } else if shown == "no-permission" {
+                    peekNote(CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now"))
+                } else if peekTab == 1 {
                     peekEmpty(CheinCopy(zh: "本城推荐暂未开放", en: "City picks aren't available yet"))
-                } else if activityCards.isEmpty {
+                } else if shown == "empty" || activityCards.isEmpty {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else {
                     activities
@@ -300,6 +264,52 @@ struct RoamPage: View {
             .transition(.opacity)
         }
         Color.clear.frame(height: CheinSpace.rowHeight).accessibilityHidden(true)
+    }
+
+    /// Loading: the first open waits for nearby events; one card-shaped placeholder per visible slot.
+    private var peekSkeleton: some View {
+        HStack(spacing: CheinRadius.s) {
+            CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface)
+                .frame(maxWidth: .infinity, minHeight: L01RoamMetric.cardHeight)
+            CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface)
+                .frame(width: CheinSpace.side * 3, height: L01RoamMetric.cardHeight)
+        }
+        .padding(.leading, CheinSpace.side)
+        .accessibilityElement()
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+    }
+
+    /// `P.ui.error` in the band: 出错了 and a full-width 重试 (the live read's message is read out to VoiceOver).
+    private var peekError: some View {
+        VStack(spacing: CheinSpace.side) {
+            L01Text(CheinCopy(zh: "出错了", en: "Something went wrong"))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityHint(Text(roamErrorDetail.text(lang)))
+            CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) {
+                taps += 1
+                if live != nil {
+                    reloads += 1
+                } else {
+                    session.setState("roam", "normal")
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+
+    private func peekNote(_ title: CheinCopy) -> some View {
+        L01Text(title)
+            .font(.chein(.body, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: L01RoamMetric.cardHeight)
+            .background(
+                LinearGradient(colors: [CheinColor.surface, CheinColor.settingsGround], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(CheinRadius.m)
+            )
+            .padding(.horizontal, CheinSpace.side)
     }
 
     /// `.xcx-empty`: opens the map to look around.

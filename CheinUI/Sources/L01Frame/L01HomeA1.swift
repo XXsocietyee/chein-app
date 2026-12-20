@@ -33,24 +33,25 @@ struct HomePage: View {
         L01Scroll {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if phase == "error" {
-                    L01HomeNotice(
-                        text: CheinCopy(zh: "首页内容加载失败", en: "Couldn't load home content"),
-                        symbol: "exclamationmark.triangle.fill",
-                        tone: CheinColor.destructive,
+                    // Prototype home@error (`A1.error`): the bar stays, the feed is replaced by one retry box.
+                    L01ClubsStateBox(
+                        symbol: "wifi.slash",
+                        title: CheinCopy(zh: "首页没有加载出来", en: "Home didn't load"),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { retry() }
-                    .padding(.bottom, L01A1.gap)
+                } else {
+                    passCard
+                        .padding(.bottom, L01A1.gap)
+                    exploreButton
+                        .padding(.bottom, L01A1.gap + 4)
+                    ticketRow
+                    recoSection
+                    nearbySection
+                    if isSample { seasonSection }
+                    launchSection
+                    discoverSection
                 }
-                passCard
-                    .padding(.bottom, L01A1.gap)
-                exploreButton
-                    .padding(.bottom, L01A1.gap + 4)
-                ticketRow
-                recoSection
-                nearbySection
-                if isSample { seasonSection }
-                launchSection
-                discoverSection
             }
             .padding(.horizontal, L01A1.side)
             .padding(.top, L01A1.barGap)

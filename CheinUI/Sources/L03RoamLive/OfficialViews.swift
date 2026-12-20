@@ -24,7 +24,7 @@ struct OfficialRoutesPage: View {
             if shown == "loading" {
                 L03Skeleton(rows: 3)
             } else if shown == "error" {
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
+                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang)) {
                     mode = "loading"
                     Task {
                         if L03Wire.data != nil {
@@ -228,26 +228,58 @@ struct OfficialRoutePage: View {
     private var shown: String { mode ?? state }
     private var isDetail: Bool { shown == "normal" || shown == "no-nodes" }
     private var nodes: [L03Node] { shown == "no-nodes" ? [] : route.nodes }
+    /// Prototype official-route@loading / @error keep the route's name and 城市 · 公里 · 小时 line above the
+    /// skeleton or retry box. Live pages show them only once the route itself is known (never the fixture's).
+    private var keepsHead: Bool {
+        (shown == "loading" || shown == "error") && (L03Wire.data == nil || isLive)
+    }
     private var pageTitle: String {
         switch shown {
-        case "loading", "error", "notfound": L03Text.routeDetail.text(lang)
+        case "loading", "error": keepsHead ? route.name.text(lang) : L03Text.routeDetail.text(lang)
+        case "notfound": L03Text.routeDetail.text(lang)
         default: route.name.text(lang)
+        }
+    }
+    private var headLine: String {
+        let km = route.km.rounded() == route.km ? String(format: "%.0f", route.km) : String(format: "%.1f", route.km)
+        let hours = route.mins / 60, minutes = route.mins % 60
+        if lang == .en {
+            let dur = [hours > 0 ? "\(hours) h" : nil, minutes > 0 ? "\(minutes) min" : nil].compactMap { $0 }.joined(separator: " ")
+            return "\(route.city.text(lang)) · \(km) km · \(dur)"
+        }
+        let dur = [hours > 0 ? "\(hours) 小时" : nil, minutes > 0 ? "\(minutes) 分" : nil].compactMap { $0 }.joined(separator: " ")
+        return "\(route.city.text(lang)) · \(km) 公里 · \(dur)"
+    }
+    @ViewBuilder private var head: some View {
+        if keepsHead {
+            Text(headLine)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
         }
     }
 
     var body: some View {
         Group {
             if shown == "loading" {
-                L03Skeleton()
+                VStack(spacing: 0) {
+                    head
+                    L03Skeleton()
+                }
             } else if shown == "error" {
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
-                    mode = "loading"
-                    Task {
-                        if L03Wire.data != nil {
-                            await loadLive()
-                        } else {
-                            try? await Task.sleep(for: .milliseconds(700))
-                            mode = "normal"
+                VStack(spacing: 0) {
+                    head
+                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang)) {
+                        mode = "loading"
+                        Task {
+                            if L03Wire.data != nil {
+                                await loadLive()
+                            } else {
+                                try? await Task.sleep(for: .milliseconds(700))
+                                mode = "normal"
+                            }
                         }
                     }
                 }
@@ -267,7 +299,7 @@ struct OfficialRoutePage: View {
         .l03Back(isRoot: isRoot)
         .toolbar {
             // R4: the share button sits top-right (nav `right: share`).
-            if shown == "normal" || shown == "no-nodes" {
+            if shown == "normal" || shown == "no-nodes" || keepsHead {
                 ToolbarItem(placement: .l03Trail) {
                     Button { present(.share) } label: {
                         Image(systemName: "square.and.arrow.up")

@@ -654,7 +654,11 @@ struct CrewDiaryPage: View {
             VStack(spacing: 12) {
                 Image(systemName: "person.crop.circle").font(.chein(.title1)).foregroundStyle(CheinColor.textSecondary).accessibilityHidden(true)
                 Text(t("登录后查看城市日记", "Sign in to see the city diary")).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-                CheinCapsuleButton(t("登录", "Sign in"), kind: .secondary, haptic: .light) { l05.open("login") }
+                Text(t("登录城瘾，同步你的票夹、俱乐部和城市印记", "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"))
+                    .font(.chein(.subhead)).foregroundStyle(CheinColor.textSecondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+                CheinCapsuleButton(t("登录", "Sign in"), haptic: .light) { l05.open("login") }
                     .padding(.horizontal, CheinSpace.side)
             }
             .frame(maxWidth: .infinity)

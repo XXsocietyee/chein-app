@@ -50,7 +50,7 @@ struct L04PassportSetsPage: View {
             case "loading": L04SeasonSkeleton()
             case "error":
                 L04StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "印章册没有读到", en: "Couldn't load the stamp books"),
-                            actionTitle: CheinCopy(zh: "重试", en: "Try again")) { session.open("passport-sets") }
+                            detail: L04Copy.networkAgain, actionTitle: CheinCopy(zh: "重试", en: "Try again")) { session.open("passport-sets") }
             case "empty":
                 VStack(spacing: 10) {
                     L04SeasonBadge(glyph: "?", kind: .hidden, size: 132)

@@ -104,7 +104,7 @@ struct RecordPage: View {
             status(L04Copy.openingShared)
             detailSkeleton
         case "error":
-            L04StateBox(symbol: "exclamationmark.triangle", title: L04Copy.cannotOpenRoam, actionTitle: L04Copy.retry) {
+            L04StateBox(symbol: "exclamationmark.triangle", title: L04Copy.cannotOpenRoam, detail: L04Copy.networkAgain, actionTitle: L04Copy.retry) {
                 recover()
             }
         case "share-open-error":

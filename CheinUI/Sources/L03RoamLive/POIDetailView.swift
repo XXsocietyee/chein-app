@@ -84,7 +84,7 @@ struct POIDetailPage: View {
             case "loading":
                 L03Skeleton(rows: 4)
             case "error":
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.cantOpen.text(lang), actionTitle: L03Text.retry.text(lang)) {
+                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.cantOpen.text(lang), detail: L03Text.cantOpenDetail.text(lang), actionTitle: L03Text.retry.text(lang)) {
                     mode = "loading"
                     Task {
                         try? await Task.sleep(for: .milliseconds(700))
@@ -103,7 +103,7 @@ struct POIDetailPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(L03Ambient())
-        .navigationTitle(shown == "catalog" ? poi.name.text(lang) : L03Text.spot.text(lang))
+        .navigationTitle(shown == "catalog" ? poi.name.text(lang) : shown == "error" ? L03Text.nodeDetail.text(lang) : L03Text.spot.text(lang))
         .l03LargeNav()
         .l03Back(isRoot: isRoot, enabled: sheet == nil)
         .toolbar {
