@@ -55,7 +55,8 @@ import SwiftUI
                     }
                     .accessibilityIdentifier("account.mp.promo")
                 }
-                if bindings.videoBounty != nil {
+                // OD #8 (QA-217): video bounty is hidden in v1, so 我 shows no entry for it.
+                if bindings.videoBounty != nil, !MPParityRoute.videoBounty(campaignKey: nil, topicID: nil).hiddenInV1 {
                     NavigationLink { MPParityDestination(route: .videoBounty(campaignKey: nil, topicID: nil)) } label: {
                         CYListRow("mp.account.videoBounty", trailing: .none) { CYRowIcon(systemImage: "film") }
                     }

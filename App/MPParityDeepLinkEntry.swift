@@ -9,6 +9,12 @@ extension MPParityRoute {
     init?(link: MiniProgramPageLink) {
         self.init(miniProgramPath: link.page, query: link.query)
     }
+
+    /// Owner decision 2026-12-19 #8 (QA-217): video bounty is hidden in v1, so a link to it opens 无法打开此页面.
+    var hiddenInV1: Bool {
+        if case .videoBounty = self { return true }
+        return false
+    }
 }
 
 extension HomeLanding {
@@ -55,7 +61,7 @@ extension HomeLanding {
 
     var body: some View {
         Group {
-            if let route = MPParityRoute(link: link) {
+            if let route = MPParityRoute(link: link), !route.hiddenInV1 {
                 MPParityDestination(route: route)
                     .environmentObject(session)
                     .modifier(MPParityPassEnvironment(session: session))
