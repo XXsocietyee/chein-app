@@ -139,7 +139,7 @@ private final class RetrySavedSessionWire: HTTPTransport {
             XCTAssertEqual(h.vault.clears, kind == 2 ? 1 : 0)
             XCTAssertEqual(h.defaults.bool(forKey: h.deployment.storageScope.restoreBlockedKey), kind == 2)
         }
-        let unconfigured = AppSession()
+        let unconfigured = AppCompositionRoot(deployment: .unconfigured, makeTransport: { RetrySavedSessionWire() }).makeSession()
         await unconfigured.bootstrap()
         XCTAssertNil(unconfigured.prepareSessionRestorationRetry())
     }

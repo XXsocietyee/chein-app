@@ -82,4 +82,21 @@ final class AcceptanceR2TestHostRouteTests: XCTestCase {
         write.httpMethod = "POST"
         XCTAssertFalse(TestHostOnlyRouteAdmission.admitsCommunityRead(write, baseURL: base))
     }
+
+    /// QA-078: the production wire guard under every reviewed composition refused this exact request with `notConfigured`.
+    func testTheProductionWireGuardPassesTheFeedReadOnlyOnTheTestHost() throws {
+        defer { TestHostOnlyRouteAdmission.testHostActive = false }
+        var request = URLRequest(url: try XCTUnwrap(URL(string: "https://www.chengyinhub.com/prod-api/api/v1/community/feeds/LATEST?limit=20")))
+        request.httpMethod = "GET"
+        TestHostOnlyRouteAdmission.testHostActive = false
+        XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+        var write = request
+        write.httpMethod = "POST"
+        write.httpBody = Data("{}".utf8)
+        if !ChinaReviewedRouteCapability.admitsChinaProductionCall(try XCTUnwrap(write.url)) {
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(write))
+        }
+    }
 }
