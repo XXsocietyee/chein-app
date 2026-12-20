@@ -37,7 +37,7 @@ struct HomePage: View {
                 default: content
                 }
             }
-            .padding(.top, 10)
+            .padding(.top, 7)
         }
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
@@ -110,7 +110,6 @@ struct HomePage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, 4)
         .background {
             Rectangle()
                 .fill(.ultraThinMaterial)
@@ -190,7 +189,7 @@ struct HomePage: View {
     private var feed: some View {
         VStack(alignment: .leading, spacing: 0) {
             recommended
-                .padding(.top, 36)
+                .padding(.top, 31)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("l01scroll")).minY } action: { session.noteFeed($0) }
             if preview {
                 nearby.padding(.top, CheinSealMetric.section)
@@ -229,7 +228,7 @@ struct HomePage: View {
 
     @ViewBuilder private var recommended: some View {
         let items = recoItems
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 5) {
             CheinSealSectionHeader(t("推荐主题", "Featured themes"), more: t("全部", "All")) { go("topic-list") }
                 .accessibilityIdentifier("home.feed")
             if items.isEmpty, case .loading? = live {

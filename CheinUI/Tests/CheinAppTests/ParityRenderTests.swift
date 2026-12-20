@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import SwiftUI
+import CoreText
 import UIKit
 import XCTest
 @testable import CheinApp
@@ -14,6 +15,16 @@ import CheinRoute
 
     func testRenderClubDetail() throws {
         try render(page: "club-detail", name: "club-detail")
+    }
+
+    nonisolated override class func setUp() {
+        super.setUp()
+        // The app registers its bundled faces through UIAppFonts; the package test host reads them from the checkout.
+        let fonts = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../Resources/Fonts").standardized
+        for file in ["NotoSerifSC-Bold.otf", "NotoSerifSC-Regular.otf"] {
+            CTFontManagerRegisterFontsForURL(fonts.appendingPathComponent(file) as CFURL, .process, nil)
+        }
     }
 
     private func render(page: String, name: String) throws {

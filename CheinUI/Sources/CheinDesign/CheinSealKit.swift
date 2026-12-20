@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Direction A 朱印 (proto/integrated-1218 `core/a1-skin-1219f.js`): the warm paper-black player canvas and its kit.
 /// handoff/NATIVE-HTML-PARITY-1220.md: the HTML is the visual spec; these draw it, the system supplies behaviour.
@@ -46,14 +49,21 @@ public enum CheinSealMetric {
 }
 
 extension Font {
-    /// The seal glyph face (`--a1-serif`: Noto Serif SC / Songti SC, 900), scaled with Dynamic Type.
+    /// The seal glyph face (`--a1-serif`: Noto Serif SC, bundled by the app in `UIAppFonts`), scaled with Dynamic Type.
     public static func cheinSeal(size: CGFloat) -> Font {
-        .custom("Songti SC", size: size, relativeTo: .body).weight(.black)
+        .custom("NotoSerifSC-Bold", size: size, relativeTo: .body)
     }
 
     /// The big progress number (`.a1-pass-n b`, 800 64 pt display, tabular), scaled with Dynamic Type.
     public static func cheinSealNumber(size: CGFloat) -> Font {
-        .custom("SF Pro Display", size: size, relativeTo: .largeTitle).weight(.heavy).monospacedDigit()
+        #if canImport(UIKit)
+        let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .largeTitle)
+            .addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.heavy]])
+        let base = UIFont(descriptor: descriptor, size: size)
+        return Font(UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: base)).monospacedDigit()
+        #else
+        return .custom("SF Pro Display", size: size, relativeTo: .largeTitle).weight(.heavy).monospacedDigit()
+        #endif
     }
 }
 
@@ -300,6 +310,50 @@ public struct CheinSealList: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: row.dense ? CheinSealMetric.denseRow : CheinSealMetric.row, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// r3 segmented tabs: a 36 pt card bar holding one raised segment per label.
+public struct CheinSealSegmented: View {
+    let labels: [String]
+    let selected: Int
+    let select: (Int) -> Void
+    @Namespace private var thumb
+
+    public init(_ labels: [String], selected: Int, select: @escaping (Int) -> Void) {
+        self.labels = labels
+        self.selected = selected
+        self.select = select
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
+                Button { select(index) } label: {
+                    Text(verbatim: label)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinSealTone.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background {
+                            if selected == index {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(CheinSealTone.raised)
+                                    .matchedGeometryEffect(id: "seal-segment", in: thumb)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(CheinSealPressStyle(fade: false))
+                .accessibilityAddTraits(selected == index ? [.isSelected, .isButton] : .isButton)
+            }
+        }
+        .padding(2)
+        .background(CheinSealTone.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(minHeight: CheinHit.minimum)
+        .animation(CheinMotion.pop, value: selected)
+        .accessibilityElement(children: .contain)
     }
 }
 
