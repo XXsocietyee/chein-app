@@ -463,7 +463,7 @@ extension L06ChatView {
     func dcEmbed(_ bubble: L06Bubble) -> some View {
         let accent: Color
         switch bubble.kind {
-        case .location: accent = L06People.groupColors[1]
+        case .location: accent = L06Lists.groupColors[1]
         case .route: accent = CheinColor.success
         default: accent = CheinColor.warning
         }
@@ -476,7 +476,7 @@ extension L06ChatView {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(L06ChatInk.muted)
                         .frame(width: 36, height: 36)
-                        .background(L06People.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(L06Lists.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     L06Label(bubble.text, style: .subhead, weight: .semibold)
