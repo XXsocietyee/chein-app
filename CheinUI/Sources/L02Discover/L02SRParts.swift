@@ -250,6 +250,8 @@ struct L02SRRise: @preconcurrency ViewModifier {
     let on: Bool
     @State private var settled = false
 
+    init(on: Bool) { self.on = on }
+
     func body(content: Content) -> some View {
         content
             .opacity(!on || settled ? 1 : 0)
