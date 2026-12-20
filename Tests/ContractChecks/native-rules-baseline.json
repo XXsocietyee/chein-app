@@ -19,15 +19,15 @@
   "violations": {
     "back_button_hidden": 9,
     "custom_back_button": 15,
-    "fixed_font_size": 81,
+    "fixed_font_size": 80,
     "fixed_text_height": 41,
-    "geometry_reader": 396,
+    "geometry_reader": 391,
     "glass_in_content": 0,
-    "hand_close_button": 78,
-    "hardcoded_color": 101,
+    "hand_close_button": 75,
+    "hardcoded_color": 99,
     "hidden_nav_bar": 16,
     "screen_bounds": 3,
-    "tap_gesture_not_button": 82,
+    "tap_gesture_not_button": 80,
     "ui_sound": 13
   }
 }
