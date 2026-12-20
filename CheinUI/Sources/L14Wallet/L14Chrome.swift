@@ -869,7 +869,6 @@ struct L14DialogLayer: View {
         switch dialog {
         case .withdrawInvoice: session.t(L14Copy.withdrawTitle)
         case .deleteTitle: session.t(L14Copy.deleteTitleAsk)
-        case .callSupport: session.t(L14Copy.callAsk)
         }
     }
 
@@ -878,7 +877,6 @@ struct L14DialogLayer: View {
         case .withdrawInvoice: return session.t(L14Copy.withdrawMessage)
         case .deleteTitle:
             return session.t(L14Copy.deleteTitleKeepsRequests)
-        case .callSupport: return session.t(L14Copy.callDetail)
         }
     }
 
@@ -886,7 +884,6 @@ struct L14DialogLayer: View {
         switch dialog {
         case .withdrawInvoice: session.t(L14Copy.withdrawRequest)
         case .deleteTitle: session.t(L14Copy.delete)
-        case .callSupport: session.t(L14Copy.call)
         }
     }
 
@@ -898,17 +895,13 @@ struct L14DialogLayer: View {
     }
 
     private func isDanger(_ dialog: L14Dialog) -> Bool {
-        switch dialog {
-        case .callSupport: false
-        default: true
-        }
+        true
     }
 
     private func confirm(_ dialog: L14Dialog) {
         switch dialog {
         case .withdrawInvoice(let id): session.withdrawInvoice(id)
         case .deleteTitle(let id): session.deleteTitle(id)
-        case .callSupport: session.placeCall()
         }
     }
 }

@@ -516,17 +516,6 @@ struct L13SheetHost: View {
             service(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
                 session.go("channel-chat", params: ["name": L13Copy.cheinSupport.zh])
             }
-            service(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
-                session.sheet = nil
-                session.ask(L13Dialog(
-                    title: L13Copy.callTitle,
-                    message: L13Copy.callDetail,
-                    confirm: L13Copy.call,
-                    cancel: L13Copy.cancel,
-                    destructive: false,
-                    onConfirm: { session.toast(L13Copy.calling, haptic: .light) }
-                ))
-            }
             service(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
                 session.go("complaint")
             }

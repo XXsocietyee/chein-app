@@ -89,6 +89,10 @@ final class UGCSafetyContext {
     }
 
     func syncBlockedUsersIfNeeded() async {
+        // No backend serves the blacklist list yet; the device store stays the source until it ships.
+        guard !ChinaReviewedRouteCapability.isBackendMissing(NativeBlacklistApproval.listPath) else {
+            blockedStore.configureScope(accountID: accountIDProvider(), realm: realmProvider()); return
+        }
         await blockedStore.syncFromServerIfNeeded(
             accountID: accountIDProvider(),
             realm: realmProvider(),

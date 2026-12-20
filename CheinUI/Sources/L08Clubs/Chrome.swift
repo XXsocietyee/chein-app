@@ -753,23 +753,36 @@ struct L08Back: View {
 extension View {
     /// MP pages/club/governance promptAndSubmitCase: the member report carries a written reason (required).
     func l08ReportReason(_ person: Binding<L08Person?>, lang: CheinLang, onSubmit: @escaping (L08Person, String) -> Void) -> some View {
-        modifier(L08ReportReason(person: person, lang: lang, onSubmit: onSubmit))
+        l08ReportReason(person, title: { CheinCopy(zh: "举报 \($0.name.zh)", en: "Report \($0.name.en)") }, lang: lang, onSubmit: onSubmit)
+    }
+
+    /// The same required reason for a club, post or event report.
+    func l08ReportReason<Item>(_ item: Binding<Item?>, title: @escaping (Item) -> CheinCopy, lang: CheinLang,
+                               onSubmit: @escaping (Item, String) -> Void) -> some View {
+        modifier(L08ReportReason(item: item, title: title, lang: lang, onSubmit: onSubmit))
     }
 }
 
-private struct L08ReportReason: ViewModifier {
-    @Binding var person: L08Person?
+/// A club-page report waiting for its written reason.
+struct L08ReportAsk {
+    let title: CheinCopy
+    let target: CheinReportTarget?
+}
+
+private struct L08ReportReason<Item>: ViewModifier {
+    @Binding var item: Item?
+    let title: (Item) -> CheinCopy
     let lang: CheinLang
-    let onSubmit: (L08Person, String) -> Void
+    let onSubmit: (Item, String) -> Void
     @State private var reason = ""
 
     func body(content: Content) -> some View {
-        let shown = Binding(get: { person != nil }, set: { if !$0 { person = nil } })
+        let shown = Binding(get: { item != nil }, set: { if !$0 { item = nil } })
         let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         content.alert(
-            CheinCopy(zh: "举报 \(person?.name.zh ?? "")", en: "Report \(person?.name.en ?? "")").text(lang),
+            item.map(title)?.text(lang) ?? "",
             isPresented: shown,
-            presenting: person
+            presenting: item
         ) { target in
             TextField(CheinCopy(zh: "说明事实（必填）", en: "What happened (required)").text(lang), text: $reason, axis: .vertical)
             Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) { reason = "" }

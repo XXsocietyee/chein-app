@@ -473,7 +473,8 @@ final class L01Session: ObservableObject {
         } else {
             dockCollapsed = scrolled
             plusVisible = false
-            if scrolled { menuExpanded = false }
+            // The expanded avatar menu spans the dock; on 主页 any scroll folds it so rows behind it stay reachable.
+            if scrolled || (rootID == "me" && y < 0) { menuExpanded = false }
         }
     }
 

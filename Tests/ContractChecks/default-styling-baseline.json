@@ -1413,10 +1413,6 @@
     "App/WorkshopPurchasedLibraryView.swift": {
       "default_list_form": 1
     },
-    "CheinUI/Sources/L01Frame/L01Home.swift": {
-      "bordered_button": 1,
-      "segmented_picker": 1
-    },
     "CheinUI/Sources/L03RoamLive/L03Replay.swift": {
       "untinted_toggle": 1
     },
@@ -1458,12 +1454,12 @@
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 751,
+  "total": 749,
   "totals": {
-    "bordered_button": 9,
+    "bordered_button": 8,
     "default_list_form": 454,
     "rounded_border_field": 15,
-    "segmented_picker": 15,
+    "segmented_picker": 14,
     "system_blue": 13,
     "unstyled_link": 20,
     "untinted_toggle": 225

@@ -225,7 +225,7 @@ struct PostDetailView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(L06ChannelViewsPressStyle())
-                    if !item.mine {
+                    if !item.mine, livePost == nil {
                         Button { toggleFollow() } label: {
                             Image(systemName: following ? "checkmark" : "plus")
                                 .font(.chein(.caption, weight: .bold))
@@ -303,7 +303,9 @@ struct PostDetailView: View {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "magnifyingglass").font(.chein(.footnote))
                 L06Label(post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : post.topic, style: .footnote, weight: .semibold)
-                L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
+                if L06Live.data == nil {
+                    L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
+                }
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(threadMetadata)
@@ -402,39 +404,41 @@ struct PostDetailView: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 0) {
-                    Button { likeReply(reply.id) } label: {
-                        HStack(spacing: CheinRadius.xs / 2) {
-                            Image(systemName: reply.liked ? "heart.fill" : "heart")
-                                .l06PostHeartPop(reply.tick)
-                            if reply.likes > 0 {
-                                Text(countText(reply.likes)).font(.chein(.footnote)).monospacedDigit()
-                                    .contentTransition(.numericText())
+                if livePost == nil {
+                    HStack(spacing: 0) {
+                        Button { likeReply(reply.id) } label: {
+                            HStack(spacing: CheinRadius.xs / 2) {
+                                Image(systemName: reply.liked ? "heart.fill" : "heart")
+                                    .l06PostHeartPop(reply.tick)
+                                if reply.likes > 0 {
+                                    Text(countText(reply.likes)).font(.chein(.footnote)).monospacedDigit()
+                                        .contentTransition(.numericText())
+                                }
                             }
+                            .foregroundStyle(reply.liked ? CheinColor.destructive : threadSecondary)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(reply.liked ? CheinColor.destructive : threadSecondary)
-                        .padding(.horizontal, CheinRadius.xs)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L06ChannelViewsPressStyle())
-                    .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
-                    Button { target(reply) } label: {
-                        HStack(spacing: CheinRadius.xs / 2) {
-                            Image(systemName: "bubble.right")
-                            if reply.replies > 0 {
-                                Text(countText(reply.replies)).font(.chein(.footnote)).monospacedDigit()
+                        .buttonStyle(L06ChannelViewsPressStyle())
+                        .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+                        Button { target(reply) } label: {
+                            HStack(spacing: CheinRadius.xs / 2) {
+                                Image(systemName: "bubble.right")
+                                if reply.replies > 0 {
+                                    Text(countText(reply.replies)).font(.chein(.footnote)).monospacedDigit()
+                                }
                             }
+                            .foregroundStyle(threadSecondary)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(threadSecondary)
-                        .padding(.horizontal, CheinRadius.xs)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
+                        .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
                     }
-                    .buttonStyle(L06ChannelViewsPressStyle())
-                    .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
+                    .padding(.leading, -CheinRadius.xs)
                 }
-                .padding(.leading, -CheinRadius.xs)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -557,12 +561,12 @@ struct PostDetailView: View {
 
     private func replyMenu(_ reply: ThreadReply) {
         var items = [
-            L06MenuItem("回复", "Reply") { target(reply) },
             L06MenuItem("复制", "Copy") {
                 L06Paste.copy(reply.text.text(lang))
                 session.toast("已复制", "Copied")
             }
         ]
+        if livePost == nil { items.insert(L06MenuItem("回复", "Reply") { target(reply) }, at: 0) }
         if reply.authorID == "me" {
             items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
         } else {
@@ -631,11 +635,13 @@ struct PostDetailView: View {
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
-            Button { repost() } label: {
-                actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinColor.textSecondary)
+            if livePost == nil {
+                Button { repost() } label: {
+                    actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinColor.textSecondary)
+                }
+                .buttonStyle(L06ChannelViewsPressStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
             }
-            .buttonStyle(L06ChannelViewsPressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
             Button { stageShare() } label: {
                 actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinColor.textSecondary)
             }
@@ -1220,7 +1226,7 @@ struct PostDetailView: View {
         }
     }
 
-    /// Reposts, follows, comment likes and replies to a comment on a live post are not wired to a write yet; never fake them locally.
+    /// Reposts, follows, comment likes and replies to a comment on a live post are not wired to a write yet: their entries are hidden.
     private func liveInteractionBlocked() -> Bool {
         guard livePost != nil else { return false }
         session.toast("暂时无法在这里互动", "You can't interact with this post here yet", haptic: .warning)
