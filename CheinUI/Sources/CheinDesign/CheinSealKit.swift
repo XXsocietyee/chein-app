@@ -189,6 +189,8 @@ public struct CheinSealSectionHeader: View {
 /// `.a1-row` leading media.
 public enum CheinSealLead {
     case icon(String, tint: Color)
+    /// r3 `.cell .ic` on dark pages: a 40 pt raised disc with an ink glyph.
+    case disc(String)
     case picture(AnyView)
     case none
 }
@@ -218,9 +220,11 @@ public struct CheinSealRowModel: Identifiable {
 /// `.a1-list`: an inset card of `.a1-row`s with hairlines inset past the leading media.
 public struct CheinSealList: View {
     let rows: [CheinSealRowModel]
+    let inset: CGFloat
 
-    public init(_ rows: [CheinSealRowModel]) {
+    public init(_ rows: [CheinSealRowModel], inset: CGFloat = CheinSealMetric.side) {
         self.rows = rows
+        self.inset = inset
     }
 
     public var body: some View {
@@ -238,7 +242,7 @@ public struct CheinSealList: View {
         }
         .background(CheinSealTone.card, in: RoundedRectangle(cornerRadius: CheinSealMetric.group, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: CheinSealMetric.group, style: .continuous))
-        .padding(.horizontal, CheinSealMetric.side)
+        .padding(.horizontal, inset)
     }
 
     private func label(_ row: CheinSealRowModel) -> some View {
@@ -250,6 +254,13 @@ public struct CheinSealList: View {
                     .foregroundStyle(Color.white)
                     .frame(width: 30, height: 30)
                     .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
+            case .disc(let symbol):
+                Image(systemName: symbol)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinSealTone.ink)
+                    .frame(width: 40, height: 40)
+                    .background(CheinSealTone.raised, in: Circle())
                     .accessibilityHidden(true)
             case .picture(let picture):
                 picture
@@ -269,7 +280,7 @@ public struct CheinSealList: View {
                     subtitle
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinSealTone.ink2)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
