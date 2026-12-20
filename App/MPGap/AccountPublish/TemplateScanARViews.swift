@@ -19,6 +19,8 @@ import QuestifyCore
     let uploader: TemplateScanMediaUploader
     let transport: any HTTPTransport
     let token: () -> String?
+    /// Model formats the backend stores, from the server flags (GLB only until they say otherwise).
+    var serverModelFormats: () async -> Set<String> = { TemplateScanAR.serverModelExtensions }
 
     func upload(_ data: Data, kind: TemplateScanMediaUploader.Kind) async throws -> TemplateScanMediaUploader.Outcome {
         let request = try uploader.uploadRequest(data, kind: kind, token: token())
@@ -48,7 +50,11 @@ extension AppSession {
     func makeTemplateScanMediaSource() -> TemplateScanMediaSource? {
         guard let configuration = regionalConfiguration?.apiConfiguration else { return nil }
         return .init(uploader: .init(baseURL: configuration.baseURL), transport: runtimeHTTPTransport,
-                     token: { [weak self] in self?.currentRetainedImageCredentials?.token })
+                     token: { [weak self] in self?.currentRetainedImageCredentials?.token },
+                     serverModelFormats: { [weak self] in
+                         guard let self else { return TemplateScanAR.serverModelExtensions }
+                         return TemplateScanAR.serverModelExtensions(flags: await self.creatorFeatureFlags())
+                     })
     }
 }
 
@@ -64,7 +70,7 @@ enum TemplateScanMessage: Equatable {
     static func failure(_ error: Error) -> TemplateScanMessage {
         switch error as? TemplateScanMediaUploader.Failure {
         case .rejected(let words)?: return words.map { .server($0) } ?? .key("scanAR.upload.failed")
-        case .oversize?: return .key(TemplateScanAR.FileIssue.oversize.labelKey)
+        case .oversize?: return .key("scanAR.upload.oversize")
         case .wrongType?: return .key(TemplateScanAR.FileIssue.type.labelKey)
         case .notSignedIn?: return .key("scanAR.upload.signIn")
         default: return .key("scanAR.upload.failed")
@@ -652,6 +658,7 @@ struct TemplateScanModelRecord: Codable, Equatable {
     @State private var howTo = false
     @State private var scanning = false
     @State private var confirmRemove = false
+    @State private var serverFormats = TemplateScanAR.serverModelExtensions
 
     private var draftID: UUID { model.coordinator.identity.draftID }
     private var store: TemplateScanModelStore { .init(draftID: draftID) }
@@ -709,6 +716,7 @@ struct TemplateScanModelRecord: Codable, Equatable {
             record = TemplateScanModelRecord.load(draftID)
             if let record, record.state == .reviewing, modelURL.isEmpty { Task { await refresh(record, retry: false) } }
         }
+        .task { if let source { serverFormats = await source.serverModelFormats() } }
     }
 
     // MARK: Rows
@@ -789,7 +797,7 @@ struct TemplateScanModelRecord: Codable, Equatable {
                 }
                 .accessibilityIdentifier("scanAR.model.heavy")
             }
-            if shown.state == .local, let ext = shown.localExt, !TemplateScanAR.serverModelExtensions.contains(ext == "usdz" && shown.converted == true ? "glb" : ext) {
+            if shown.state == .local, let ext = shown.localExt, !serverFormats.contains(ext == "usdz" && shown.converted == true ? "glb" : ext) {
                 Text("scanAR.model.serverPending").cyText(.caption).foregroundStyle(CYDS.Tone.text2).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: CYDS.Space.x2) {
@@ -858,7 +866,7 @@ struct TemplateScanModelRecord: Codable, Equatable {
         message = nil; busy = "scanAR.model.preparing"
         defer { busy = nil }
         let candidate: TemplateScanModelCandidate
-        do { candidate = try await TemplateScanModelPipeline.prepare(url, draftID: draftID) }
+        do { candidate = try await TemplateScanModelPipeline.prepare(url, draftID: draftID, serverFormats: serverFormats) }
         catch {
             message = .key((error as? TemplateScanModelPipeline.Failure)?.labelKey ?? "scanAR.model.unreadable"); CYHaptic.error(); return
         }

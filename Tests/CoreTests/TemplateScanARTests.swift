@@ -117,9 +117,10 @@ final class TemplateScanMediaUploaderTests: XCTestCase {
         XCTAssertThrowsError(try uploader.uploadRequest(Data(count: 10 * 1024 * 1024 + 1), kind: .image(png: true), token: token)) {
             XCTAssertEqual($0 as? TemplateScanMediaUploader.Failure, .oversize)
         }
-        XCTAssertThrowsError(try uploader.uploadRequest(Data(count: 50 * 1024 * 1024 + 1), kind: .model(fileName: "cat.glb"), token: token)) {
-            XCTAssertEqual($0 as? TemplateScanMediaUploader.Failure, .oversize)
+        XCTAssertThrowsError(try uploader.uploadRequest(Data(count: 10 * 1024 * 1024 + 1), kind: .model(fileName: "cat.usdz"), token: token)) {
+            XCTAssertEqual($0 as? TemplateScanMediaUploader.Failure, .oversize, "server max-file-size is 10 MB for models too")
         }
+        XCTAssertNoThrow(try uploader.uploadRequest(Data(count: 10 * 1024 * 1024), kind: .model(fileName: "cat.glb"), token: token))
         XCTAssertThrowsError(try uploader.uploadRequest(Data([1]), kind: .model(fileName: "cat.obj"), token: token)) {
             XCTAssertEqual($0 as? TemplateScanMediaUploader.Failure, .wrongType)
         }

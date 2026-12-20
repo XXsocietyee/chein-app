@@ -1,6 +1,15 @@
 import SwiftUI
 import AuthenticationServices
+import CryptoKit
 import UIKit
+
+/// `request.nonce` for Sign in with Apple: lowercase hex SHA-256 of the backend rawNonce (UTF-8).
+/// The backend compares the identityToken `nonce` claim with exactly this value.
+enum AppleLoginNonceHash {
+    static func sha256Hex(_ rawNonce: String) -> String {
+        SHA256.hash(data: Data(rawNonce.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
 
 /// True system Apple button and authorization controller. Configuration defaults off
 /// in the domain coordinator. No sign-in/account/capability is created by constructing
@@ -49,10 +58,22 @@ struct AuthChannelAppleButton: UIViewRepresentable {
             guard model.canStart, controller == nil, let window = sender.window,
                   let attempt = model.coordinator.beginAppleAuthorization() else { return }
             self.window = window; self.attempt = attempt
+            // Fetch the one-time rawNonce first (anti-replay). nil (older backend 404, refused route, network)
+            // opens the sheet without a nonce; the backend accepts that while its nonce mode is shadow.
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let rawNonce = await self.model.coordinator.prepareAppleNonce(attempt)
+                // Dismissed or cancelled while the nonce was in flight: the attempt is gone, open nothing.
+                guard self.attempt == attempt, self.controller == nil else { return }
+                self.present(rawNonce: rawNonce)
+            }
+        }
+        private func present(rawNonce: String?) {
             let request = ASAuthorizationAppleIDProvider().createRequest()
             // Match the source authorization scopes. identityToken plus, on the first authorization only,
             // the given/family name (P2-5) go to /api/login/apple; nothing is persisted on the device.
             request.requestedScopes = [.email, .fullName]
+            if let rawNonce { request.nonce = AppleLoginNonceHash.sha256Hex(rawNonce) }
             let controller = ASAuthorizationController(authorizationRequests: [request])
             self.controller = controller
             controller.delegate = self
@@ -72,8 +93,11 @@ struct AuthChannelAppleButton: UIViewRepresentable {
                 model.coordinator.failAppleAuthorization(attempt, issue: .appleMissingCredential)
                 return
             }
+            // authorizationCode lets the backend obtain a revocable refresh token (account deletion, 5.1.1(v)).
+            let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
             model.exchangeApple(attempt, identityToken: token,
-                                givenName: credential.fullName?.givenName, familyName: credential.fullName?.familyName)
+                                givenName: credential.fullName?.givenName, familyName: credential.fullName?.familyName,
+                                authorizationCode: code)
         }
         func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
             guard self.controller === controller, let attempt else { return }

@@ -62,6 +62,7 @@
         "CYThemeLookPaletteTests",
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
+        "CheinServerBlocklistContractTests",
         "CityAcquisitionNormalEntryTests",
         "CityMonoRulesTests",
         "CloseW5dPageStateTests",

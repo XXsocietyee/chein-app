@@ -48,32 +48,32 @@ final class K60ClubGapContractTests: XCTestCase {
     }
 
     func testActivityCancelContract() async throws {
-        XCTAssertEqual(try surface("api/club/activity/cancel").method, "POST")
-        let (request, reply) = try await send("api/club/activity/cancel")
+        XCTAssertEqual(try surface("api/club/event-ops/waitlist/cancel").method, "POST")
+        let (request, reply) = try await send("api/club/event-ops/waitlist/cancel")
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/prod-api/api/club/activity/cancel")
+        XCTAssertEqual(request.url?.path, "/prod-api/api/club/event-ops/waitlist/cancel")
         XCTAssertNil(request.url?.query)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
-        XCTAssertEqual(try bodyKeys(request), ["activityId"])
+        XCTAssertEqual(try bodyKeys(request), ["activityId", "ticketId"])
         assertSucceeded(reply)
     }
 
     func testActivityJoinContract() async throws {
-        XCTAssertEqual(try surface("api/club/activity/join").method, "POST")
-        let (request, reply) = try await send("api/club/activity/join")
+        XCTAssertEqual(try surface("api/club/event-ops/waitlist/join").method, "POST")
+        let (request, reply) = try await send("api/club/event-ops/waitlist/join")
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/prod-api/api/club/activity/join")
+        XCTAssertEqual(request.url?.path, "/prod-api/api/club/event-ops/waitlist/join")
         XCTAssertNil(request.url?.query)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
-        XCTAssertEqual(try bodyKeys(request), ["activityId"])
+        XCTAssertEqual(try bodyKeys(request), ["activityId", "ticketId"])
         assertSucceeded(reply)
     }
 
     func testEventsContract() async throws {
-        XCTAssertEqual(try surface("api/club/events").method, "POST")
-        let (request, reply) = try await send("api/club/events")
+        XCTAssertEqual(try surface("api/club/event-ops/series/list").method, "POST")
+        let (request, reply) = try await send("api/club/event-ops/series/list")
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/prod-api/api/club/events")
+        XCTAssertEqual(request.url?.path, "/prod-api/api/club/event-ops/series/list")
         XCTAssertNil(request.url?.query)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(try bodyKeys(request), ["clubId"])
@@ -81,10 +81,10 @@ final class K60ClubGapContractTests: XCTestCase {
     }
 
     func testEventsCheckinContract() async throws {
-        XCTAssertEqual(try surface("api/club/events/Checkin").method, "POST")
-        let (request, reply) = try await send("api/club/events/Checkin")
+        XCTAssertEqual(try surface("api/club/event-ops/attendance/correct").method, "POST")
+        let (request, reply) = try await send("api/club/event-ops/attendance/correct")
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/prod-api/api/club/events/Checkin")
+        XCTAssertEqual(request.url?.path, "/prod-api/api/club/event-ops/attendance/correct")
         XCTAssertNil(request.url?.query)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(try bodyKeys(request), ["clubId", "activityId", "memberId", "arrived", "expectedVersion", "reason", "requestId"])
@@ -92,10 +92,10 @@ final class K60ClubGapContractTests: XCTestCase {
     }
 
     func testEventsSaveContract() async throws {
-        XCTAssertEqual(try surface("api/club/events/save").method, "POST")
-        let (request, reply) = try await send("api/club/events/save")
+        XCTAssertEqual(try surface("api/club/event-ops/series/create").method, "POST")
+        let (request, reply) = try await send("api/club/event-ops/series/create")
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/prod-api/api/club/events/save")
+        XCTAssertEqual(request.url?.path, "/prod-api/api/club/event-ops/series/create")
         XCTAssertNil(request.url?.query)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(try bodyKeys(request), ["clubId", "topicId", "recurrenceType", "startDate", "startTime", "occurrenceCount", "customDates", "capacity", "defaultLeadMemberId", "waitlistEnabled", "offerMinutes", "requestId"])
@@ -113,10 +113,10 @@ final class K60ClubGapContractTests: XCTestCase {
     }
 
     func testNoticesContract() async throws {
-        XCTAssertEqual(try surface("api/club/notices").method, "POST")
-        let (request, reply) = try await send("api/club/notices")
+        XCTAssertEqual(try surface("api/club/event-notification/audience-counts").method, "POST")
+        let (request, reply) = try await send("api/club/event-notification/audience-counts")
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/prod-api/api/club/notices")
+        XCTAssertEqual(request.url?.path, "/prod-api/api/club/event-notification/audience-counts")
         XCTAssertNil(request.url?.query)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(try bodyKeys(request), ["clubId"])
@@ -124,10 +124,10 @@ final class K60ClubGapContractTests: XCTestCase {
     }
 
     func testNoticesSendContract() async throws {
-        XCTAssertEqual(try surface("api/club/notices/send").method, "POST")
-        let (request, reply) = try await send("api/club/notices/send")
+        XCTAssertEqual(try surface("api/club/event-notification/send").method, "POST")
+        let (request, reply) = try await send("api/club/event-notification/send")
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.path, "/prod-api/api/club/notices/send")
+        XCTAssertEqual(request.url?.path, "/prod-api/api/club/event-notification/send")
         XCTAssertNil(request.url?.query)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(try bodyKeys(request), ["clubId", "audienceType", "title", "content", "requestId"])
@@ -248,7 +248,7 @@ final class K60ClubGapContractTests: XCTestCase {
     }
 
     func testActivityDetailContract() async throws {
-        try await assertPostContract("api/club/activity/detail", keys: ["clubId", "activityId"])
+        try await assertPostContract("api/club/event-ops/occurrence/status", keys: ["clubId", "activityId"])
     }
 
     func testChannelsContract() async throws {
@@ -267,12 +267,13 @@ final class K60ClubGapContractTests: XCTestCase {
         try await assertPostContract("api/club/group-code/save", keys: ["activityId"])
     }
 
+    // routes-remap-1219: apply-to-join goes to the served POST /api/club/join (ApiClubController.join, Club body).
     func testJoinRequestsApplyContract() async throws {
-        try await assertPostContract("api/club/join-requests/apply", keys: ["id", "joinMessage"])
+        try await assertPostContract("api/club/join", keys: ["id", "joinMessage"])
     }
 
     func testApplyBodyCarriesClubIDAndJoinMessageValues() async throws {
-        let (request, _) = try await send("api/club/join-requests/apply")
+        let (request, _) = try await send("api/club/join")
         let body = try XCTUnwrap(request.httpBody)
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(object["id"] as? Int, 1)

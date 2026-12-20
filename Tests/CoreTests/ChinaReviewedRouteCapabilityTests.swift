@@ -6,11 +6,11 @@ import FoundationNetworking
 
 final class ChinaReviewedRouteCapabilityTests: XCTestCase {
     func testEveryCallSiteHasOneMark() {
-        XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 996)
+        XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 995)
         XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount, 647)  // G7-routes 2026-12-01: 337 rows have no controller on chengyin master or wave2-1130 (984 -> 647)
-        XCTAssertEqual(ChinaReviewedRouteCapability.newBackendOnlyCount, 0)
+        XCTAssertEqual(ChinaReviewedRouteCapability.newBackendOnlyCount, 3)
         // Channels contract 8.1: the five /api/native/blacklist/* routes are live (375 -> 370).
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs (2026-11-13) + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 345)  // 12 workshop stubs (2026-11-13) + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount
                 + ChinaReviewedRouteCapability.newBackendOnlyCount
                 + ChinaReviewedRouteCapability.missingCount,

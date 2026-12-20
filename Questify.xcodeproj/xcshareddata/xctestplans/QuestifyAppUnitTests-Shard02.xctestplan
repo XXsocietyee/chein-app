@@ -68,6 +68,7 @@
         "ChanceKitPaletteTests",
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
+        "CheinServerBlocklistContractTests",
         "CityAcquisitionNormalEntryTests",
         "CityMonoRulesTests",
         "CityOrientationPlaceFactsTests",

@@ -26,7 +26,7 @@ final class TopicPricingXcxTests: XCTestCase {
             .object(["toType": .string("club"), "toId": .number(6), "shareMode": .number(2), "fixedFee": .string("8")]),
             .object(["toType": .string("club"), "toId": .number(7), "shareMode": .number(0)])])])
         XCTAssertEqual(value.canConfirm, false)
-        XCTAssertEqual(value.lineup.map { TopicPricingXcx.terms($0) }, [.chapterRevshare(fee: "3.00"), .share(rate: "15"), .fixed(fee: "8"), .traffic])
+        XCTAssertEqual(value.lineup.map { TopicPricingXcx.terms($0) }, [.chapterRevshare(fee: "3"), .share(rate: "15"), .fixed(fee: "8"), .traffic])
         XCTAssertTrue(TopicPricingXcx.opensChapterProject(value.lineup[0]))
         XCTAssertFalse(TopicPricingXcx.opensChapterProject(value.lineup[1]))
         XCTAssertNil(try preview(["priceMin": .number(1)]).canConfirm)

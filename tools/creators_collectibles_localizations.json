@@ -1,0 +1,32 @@
+{
+  "scanAR.upload.oversize": [
+    "This file is over the 10 MB upload limit. Export it smaller (fewer faces, smaller textures) and try again.",
+    "文件超过 10 MB 上传上限，请降低面数或贴图尺寸后重新导出"
+  ],
+  "collectible.upload.type": [
+    "A collectible model has to be a .usdz or .glb file.",
+    "收藏品模型请选择 .usdz 或 .glb 文件"
+  ],
+  "collectible.error.disabled": ["Collectibles aren't open yet.", "收藏品功能暂未开放"],
+  "collectible.error.signedOut": ["Sign in to continue.", "请先登录"],
+  "collectible.error.notAdmitted": ["This isn't available in this version yet.", "当前版本暂不支持此功能"],
+  "collectible.error.badRequest": ["Some details are missing or invalid.", "信息不完整或格式不对"],
+  "collectible.error.notFound": ["This collectible isn't available.", "找不到这个收藏品"],
+  "collectible.error.mediaInvalid": ["The model or picture can't be used. Upload it again.", "模型或图片无法使用，请重新上传"],
+  "collectible.error.textRejected": ["Names and stories can't include prices or promotions.", "名称和故事里不能出现价格或促销信息"],
+  "collectible.error.limitReached": ["A shop can have up to 6 collectibles. Retire one to make a new one.", "每家店最多 6 个收藏品，下架一个后再新建"],
+  "collectible.error.stateConflict": ["This can't be done in the collectible's current state.", "收藏品当前状态不支持这个操作"],
+  "collectible.error.versionConflict": ["This collectible changed elsewhere. Reload and try again.", "收藏品已在别处修改，请刷新后重试"],
+  "collectible.error.inFlight": ["Still saving. Reload the list in a moment.", "正在保存，请稍后刷新列表"],
+  "collectible.error.notAvailable": ["This collectible can't be collected right now.", "这个收藏品现在还不能收下"],
+  "collectible.error.notAtShop": ["You don't seem to be at the shop. Ask the staff for the shop code.", "你好像不在店里，可以向店员要店铺码"],
+  "collectible.error.locationUnknown": ["Your location isn't precise enough. Enter the shop code instead.", "定位不够精确，请输入店铺码"],
+  "collectible.error.merchantDenied": ["Your account can't manage this shop's collectibles.", "当前账号无权管理这家店的收藏品"],
+  "collectible.error.network": ["Couldn't connect. Check your network and try again.", "网络连接失败，请检查网络后重试"],
+  "collectible.error.server": ["Something went wrong. Please try again later.", "出了点问题，请稍后再试"],
+  "collectible.availability.AVAILABLE": ["You can collect this now.", "现在可以收下"],
+  "collectible.availability.NOT_STARTED": ["This limited collectible hasn't started yet.", "这个限定收藏品还没开始"],
+  "collectible.availability.ENDED": ["This limited collectible has ended.", "这个限定收藏品已经结束"],
+  "collectible.availability.HIDDEN_NOT_NOW": ["This hidden one only appears at certain times.", "这个隐藏款只在特定时候出现"],
+  "collectible.availability.NOT_FINDABLE": ["This collectible can't be found right now.", "这个收藏品暂时找不到"]
+}

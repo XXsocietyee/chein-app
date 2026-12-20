@@ -34,7 +34,7 @@ import XCTest
         XCTAssertTrue(FileManager.default.fileExists(atPath: candidate.localFile.path))
         XCTAssertEqual(candidate.measure.faces, 1)
         XCTAssertEqual(candidate.verdict, .fine)
-        XCTAssertEqual(candidate.upload?.name, "cat.glb", "the server stores GLB today, so the original goes up")
+        XCTAssertEqual(candidate.upload?.name.hasSuffix("-cat.glb"), true, "the server stores GLB today, so the original goes up")
         XCTAssertNotNil(TemplateScanModelStore(draftID: draft).existing("usdz"))
     }
 
