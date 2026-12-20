@@ -23,7 +23,7 @@ import SwiftUI
     }
     var body: some View {
         RoamStampCameraView(coordinator: coordinator, cameraEnabled: session.stampCameraEnabled,
-            album: RoamStampAlbumContinuation(reader: session.roamExperienceReader, camera: { AnyView(SessionRoamStampCameraView()) }),
+            album: RoamStampAlbumContinuation(reader: session.roamExperienceReader, camera: { [session] in AnyView(SessionRoamStampCameraView().environmentObject(session)) }),
             exchange: exchange, showsCaption: showsCaption)
             .id(coordinator.map { ObjectIdentifier($0) })
             .task(id: session.walletCommerceScope) { coordinator?.cancel(); coordinator = session.makeRoamStampCaptureCoordinator() }
@@ -50,10 +50,11 @@ import SwiftUI
 /// opens the session stamp camera; the exchange coordinator stays nil until the owner enables
 /// `RoamExperienceCapabilities.stampExchange`, so the page shows its dormant line instead of sending.
 @MainActor struct SessionRoamCityStampFlowView: View {
+    @EnvironmentObject private var session: AppSession
     let kind: String?
     let place: String?
     var body: some View {
-        RoamCityStampFlowView(kind: kind, place: place, cameraDestination: { AnyView(SessionRoamStampCameraView(showsCaption: true)) })
+        RoamCityStampFlowView(kind: kind, place: place, cameraDestination: { [session] in AnyView(SessionRoamStampCameraView(showsCaption: true).environmentObject(session)) })
     }
 }
 
