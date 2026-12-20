@@ -152,7 +152,7 @@ import SwiftUI
                 } description: {
                     // MP index.js:2889-2908 `_lockedTip`: the server reason, else 先完成「X」才会解锁, else 前路未知.
                     if let reason = snapshot.lockReason(node) { Text(verbatim: reason) }
-                    else if let name = node.unlockAfterNodeID.flatMap({ id in snapshot.result.nodes.first(where: { $0.id == id }) })?.name, !name.isEmpty {
+                    else if let name = node.unlockAfterNodeID.flatMap({ id in snapshot.result.nodes.first(where: { $0.id == id }) })?.playerName, !name.isEmpty {
                         Text("nativeR2.city.punch.lockedAfter \(name)")
                     } else {
                         Text("nativeR2.city.punch.lockedUnknown")

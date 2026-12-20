@@ -173,4 +173,16 @@ final class PlayContractTests: XCTestCase {
         XCTAssertEqual(plain.playerName, "钟楼")
         XCTAssertEqual(plain.playerLead, "走到钟楼下。")
     }
+    /// Journal, evidence and photos use the same player-facing title, so a seed label never reappears after the station.
+    func testSeedLabelsStayOffJournalEvidenceAndPhotos() throws {
+        let snapshot = try makeSnapshot(node: #"{"nodeId":7,"name":"E2E 站点：qa_pick","description":"E2E 站点：qa_pick","hookText":"石碑上的图案象征什么？","done":true,"feedbackText":"对了","passText":"石碑是城门","picUrl":"https://a.example/7.jpg"}"#)
+        let rows = PlayJournal.rows(in: snapshot)
+        XCTAssertEqual(rows.map(\.title), ["石碑上的图案象征什么？"])
+        XCTAssertEqual(rows.first?.excerpt, "石碑上的图案象征什么？")
+        XCTAssertEqual(rows.first?.story, "石碑上的图案象征什么？")
+        XCTAssertEqual(PlayRunKeepsakes.evidence(in: snapshot).map(\.title), ["石碑上的图案象征什么？"])
+        XCTAssertEqual(PlayRunKeepsakes.passTextEvidence(in: snapshot).map(\.title), ["石碑上的图案象征什么？"])
+        XCTAssertEqual(PlayRunKeepsakes.photos(in: snapshot).map(\.title), ["石碑上的图案象征什么？"])
+        XCTAssertFalse(rows.contains { PlayNode.isSeedLabel($0.title) || PlayNode.isSeedLabel($0.excerpt) || PlayNode.isSeedLabel($0.story) })
+    }
 }

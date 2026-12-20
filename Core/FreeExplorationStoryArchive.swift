@@ -70,8 +70,8 @@ public struct FreeExplorationStoryArchive: Codable, Equatable {
         let visited = snapshot.visibleNodes.filter { snapshot.isVisited($0) && !snapshot.isStoryLocked($0) }
         let visitedChapters = Set(visited.compactMap(\.chapterID))
         let places = visited.map { node in
-            Place(id: node.id, name: Self.clip(node.name), chapterID: node.chapterID, address: Self.clip(node.address),
-                  description: Self.clip(node.description), cardHookLong: Self.clip(node.cardHookLong),
+            Place(id: node.id, name: Self.clip(node.playerName), chapterID: node.chapterID, address: Self.clip(node.address),
+                  description: Self.clip(node.playerDescription), cardHookLong: Self.clip(node.cardHookLong),
                   fragmentText: Self.clip(node.fragmentText), storyText: Self.clip(node.storyText),
                   visitTimeMillis: Self.millis(node.visitTime), visitTimeText: Self.timeText(node.visitTime),
                   visitedByTeam: node.visitedByTeam == true)
@@ -84,7 +84,7 @@ public struct FreeExplorationStoryArchive: Codable, Equatable {
             chapters.append(.init(id: chapter.id, name: Self.clip(chapter.name ?? story?.title), sortID: index, paragraphs: Self.unique(raw)))
         }
         let placeIDs = Set(places.map(\.id))
-        let locked = snapshot.visibleNodes.filter { !placeIDs.contains($0.id) }.map { LockedPlace(id: $0.id, name: Self.clip($0.name)) }
+        let locked = snapshot.visibleNodes.filter { !placeIDs.contains($0.id) }.map { LockedPlace(id: $0.id, name: Self.clip($0.playerName)) }
         self.init(owner: owner, topicID: snapshot.result.topicID, topicName: snapshot.result.topicName,
                   storyUnlocked: snapshot.result.storyUnlocked, storyTotal: snapshot.result.storyTotal,
                   chapters: chapters, places: places, lockedPlaces: locked)

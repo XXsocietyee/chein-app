@@ -149,14 +149,13 @@ import CheinRoute
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            SessionPlayRuntimeView(session: session, destination: .journey(scope), registrationID: registrationID)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { close }
-                }
-        }
-        .preferredColorScheme(.dark)
-        .accessibilityIdentifier("play.live.runtime")
+        // play-session already sits in the L19 `CheinLaneStack`. A second stack here nests navigation.
+        SessionPlayRuntimeView(session: session, destination: .journey(scope), registrationID: registrationID)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { close }
+            }
+            .preferredColorScheme(.dark)
+            .accessibilityIdentifier("play.live.runtime")
     }
 
     @ViewBuilder private var close: some View {

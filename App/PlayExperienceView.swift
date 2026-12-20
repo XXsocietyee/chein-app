@@ -251,7 +251,7 @@ struct PlayThemeMusicKey: Equatable {
         return snapshot.visibleNodes.first(where: { $0.id == id })
     }
     private var guideContext: AIGuideContext {
-        AIGuideContext(surface: .play, place: nil, stop: guideStop?.name, nodeKind: guideStop?.npc == nil ? nil : "shop",
+        AIGuideContext(surface: .play, place: nil, stop: guideStop?.playerName, nodeKind: guideStop?.npc == nil ? nil : "shop",
                        weather: AIGuideWeatherMapping.weather(nil))
     }
     private var presentationLayer: some View {
@@ -311,7 +311,7 @@ struct PlayThemeMusicKey: Equatable {
             if let playerModel { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel).cyPushedChrome(domain: screenDomain) }
         }
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
-        .modifier(PlayGuideJournalFeed(journal: guideJournal, stop: guideStop?.name, greeting: guideStop?.npc?.greeting))
+        .modifier(PlayGuideJournalFeed(journal: guideJournal, stop: guideStop?.playerName, greeting: guideStop?.npc?.greeting))
         .modifier(PlayContactReader(
             currentNodeID: model.snapshot.flatMap { PlayTaskSummaryPresentation(snapshot: $0).currentNodeID },
             active: model.hasCurrentMediaSnapshot && model.snapshot != nil,
@@ -1832,7 +1832,7 @@ struct PlayThemeMusicKey: Equatable {
     /// MP `[topicName, placeNode.name].filter(Boolean).join(' · ')`.
     private var objectCardPlace: String? {
         guard let result = model.snapshot?.result else { return nil }
-        let parts = [result.topicName, result.nodes.first(where: { $0.id == nodeID })?.name]
+        let parts = [result.topicName, result.nodes.first(where: { $0.id == nodeID })?.playerName]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -2260,10 +2260,13 @@ struct PlayThemeMusicKey: Equatable {
         }
         let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
         let arrivalReplacesDevice = !scanArrival && arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
-        if let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: scanArrival && resolvedTask == .arrive ? .scan : resolvedTask,
+        // Answer and preference already have their own submit path; the device block would only print 暂不支持.
+        let deviceTask = scanArrival && resolvedTask == .arrive ? PlayNodeTask.scan : resolvedTask
+        let showsDevice = ![.answer, .preference].contains(deviceTask)
+        if showsDevice, let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: deviceTask,
             photoFilter: node.sensorType == "filter_shot" ? PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") : nil,
             unsupportedPhotoSubtype: node.validationMethod == 2 && node.sensorType?.isEmpty == false && (node.sensorType != "filter_shot" || PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") == nil), interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) }) }
-        else if !arrivalReplacesDevice, resolvedTask != .answer { Text("playx.device.disabled") }
+        else if showsDevice, !arrivalReplacesDevice, resolvedTask != .answer { Text("playx.device.disabled") }
     }
     @ViewBuilder
     private func nodeBriefCard(node: PlayNode) -> some View {

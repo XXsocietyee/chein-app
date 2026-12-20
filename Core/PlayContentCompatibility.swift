@@ -106,10 +106,10 @@ public enum PlayClientCapabilities {
     static let features = ["hangman.pool", "qa.letterPool", "qa.table", "role.views"]
     static let base = ["chapter.blocks", "station.list", "media.image", "media.audio", "media.photo",
                        "location.gps", "route.branch", "theme.runtime"]
-    /// Advanced sections rendered by `PlayKitScreenKind` plus the Questo hangman in `PlayAdvancedView`.
-    /// The list is not `PlayKitScreenKind` alone: hangman is not a second screen kind.
+    /// Advanced sections rendered by `PlayKitScreenKind` plus the Questo hangman and album sheets in `PlayAdvancedView`.
+    /// The list is not `PlayKitScreenKind` alone: hangman and album have their own native sheets.
     static var gameSections: [String] {
-        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman"]).map { "game." + $0.lowercased() }
+        (PlayKitScreenKind.allCases.map(\.rawValue) + ["hangman", "album"]).map { "game." + $0.lowercased() }
     }
     public static var keys: [String] {
         Array(Set(base + storyBlocks.map { "chapter.blocks." + $0 } + answers + kitAnswers + sensors + features + gameSections)).sorted()

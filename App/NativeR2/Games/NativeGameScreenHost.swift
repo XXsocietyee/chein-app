@@ -57,7 +57,9 @@ enum NativeGameKits {
 extension PlayKitScreen {
     var usesNativeGame: Bool {
         // G-002: the UG-03 accusation draws inside the shell too (NativeGameAccusationKit).
-        NativeR2Flags.games && NativeGameKits.covers(kind)
+        // Barter and mixer have no legacy form: the shell is the only playable screen, even if games is turned off.
+        if kind == .barter || kind == .mixer { return NativeGameKits.covers(kind) }
+        return NativeR2Flags.games && NativeGameKits.covers(kind)
     }
 
     var nativeGameContainer: some View {
