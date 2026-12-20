@@ -71,6 +71,11 @@ public struct CheinSeal: View {
         self.off = off
     }
 
+    /// Topic detail still passes the paper-kit labels `angle` and `stamped`.
+    public init(_ glyph: String, size: CGFloat = 26, angle: Double, stamped: Bool = true) {
+        self.init(glyph, size: size, rotation: angle, off: !stamped)
+    }
+
     public var body: some View {
         let corner = size * 0.12
         let tone = off ? CheinSealTone.ink3 : CheinSealTone.onSeal
@@ -126,24 +131,54 @@ public struct CheinPerforatedPaper: Shape {
 public struct CheinStamp<Picture: View>: View {
     let width: CGFloat
     let height: CGFloat
+    let border: CGFloat
+    let hole: CGFloat
+    let pitch: CGFloat
     let picture: Picture
+    let sized: Bool
 
     public init(width: CGFloat, height: CGFloat, @ViewBuilder picture: () -> Picture) {
         self.width = width
         self.height = height
+        self.border = CheinSealMetric.stampPaper
+        self.hole = 3.6
+        self.pitch = 10
         self.picture = picture()
+        self.sized = true
+    }
+
+    /// Topic rows still use the paper-kit stamp: border, hole and pitch, sized by the picture.
+    public init(border: CGFloat = 9, hole: CGFloat = 3.6, pitch: CGFloat = 10, @ViewBuilder picture: () -> Picture) {
+        self.width = 0
+        self.height = 0
+        self.border = border
+        self.hole = hole
+        self.pitch = pitch
+        self.picture = picture()
+        self.sized = false
     }
 
     public var body: some View {
-        CheinPerforatedPaper()
-            .fill(CheinSealTone.paper)
-            .overlay {
-                picture
-                    .frame(width: width - CheinSealMetric.stampPaper * 2, height: height - CheinSealMetric.stampPaper * 2)
-                    .clipped()
-                    .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
-            }
-            .frame(width: width, height: height)
+        if sized {
+            CheinPerforatedPaper()
+                .fill(CheinSealTone.paper)
+                .overlay {
+                    picture
+                        .frame(width: width - CheinSealMetric.stampPaper * 2, height: height - CheinSealMetric.stampPaper * 2)
+                        .clipped()
+                        .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+                }
+                .frame(width: width, height: height)
+        } else {
+            picture
+                .clipped()
+                .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+                .padding(border)
+                .background(CheinPaper.stampPaper)
+                .mask(CheinPerforatedEdge(hole: hole, pitch: pitch).fill(style: FillStyle(eoFill: true)))
+                .shadow(color: .black.opacity(0.28), radius: 9, y: 8)
+                .accessibilityHidden(true)
+        }
     }
 }
 

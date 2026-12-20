@@ -585,6 +585,10 @@ enum WalletPayoutCapability {
 }
 @MainActor struct WalletAssetsView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.withdrawalSupportReader) private var withdrawalSupportReader
+    private enum CounterpartEntry { case unknown, present, absent, failed }
+    @State private var counterpartEntry: CounterpartEntry = .unknown
+    private var showsWithdrawEntry: Bool { counterpartEntry == .present || counterpartEntry == .failed }
     private var format: WalletFormatting { .init(locale: locale) }
     let reader: WalletCommerceReader
     @StateObject private var funds = WalletScreen<WalletFundsStages>()
@@ -640,17 +644,33 @@ enum WalletPayoutCapability {
             }
         }
             .walletLiquidCanvas()
-            .appNavigationTitle("wallet.assets").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { funds.clear(); await load() }
+            .appNavigationTitle("wallet.assets").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { funds.clear(); await load(); await loadCounterpartEntry() }
             .onChange(of: funds.loading) { _, isLoading in
                 if WalletLoadAnnouncement.shouldAnnounce(wasLoading: true, isLoading: isLoading, hasValue: funds.value != nil) {
                     AccessibilityNotification.Announcement(WalletLoadAnnouncement.text(locale: locale)).post()
                 }
             }
-            .onDisappear { funds.cancel() }.refreshable { await load() }
+            .onDisappear { funds.cancel() }.refreshable { await load(); await loadCounterpartEntry() }
             .appSwitcherPrivacyShield()
             .cyDomainScreen(.player)
     }
     private func load() async { await funds.load(reader) { try await $0.stages(token: $1) } }
+    private func loadCounterpartEntry() async {
+        guard WalletPayoutCapability.isOn, let withdrawalSupportReader else {
+            counterpartEntry = .absent
+            return
+        }
+        do {
+            _ = try await withdrawalSupportReader.read()
+            counterpartEntry = .present
+        } catch is CancellationError {
+            return
+        } catch let failure as WithdrawalSupportFailure where failure == .unavailable || failure == .expired {
+            counterpartEntry = .absent
+        } catch {
+            counterpartEntry = .failed
+        }
+    }
 }
 @MainActor private final class WalletPagerScreen: ObservableObject {
     @Published var revision = 0
