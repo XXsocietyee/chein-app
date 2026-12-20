@@ -1,4 +1,5 @@
 import XCTest
+import Observation
 @testable import QuestifyCore
 
 @MainActor final class PlatformConsumerTests: XCTestCase {
@@ -95,23 +96,37 @@ import XCTest
         fake.result = true; await model.openReviewedDestination(value); XCTAssertEqual(model.state, .opened)
         model.invalidate(); XCTAssertNil(model.selected)
     }
-    /// QA-083: the dialog reads `apps` on every redraw; `canOpenURL` runs once per presentation.
+    /// QA-083: the station re-renders constantly and its host calls `select` / `invalidate` from appear and change
+    /// handlers. Rendering reads `apps` without probing, repeating `select` with the same destination changes nothing
+    /// observable, and `canOpenURL` runs only when the review dialog is presented.
     func testInstalledMapAppsAreProbedOncePerPresentation() {
         let fake = SyntheticPlatformMapAdapter()
         fake.installed = [.apple, .amap]
         let model = PlatformExternalMaps(opener: fake, copier: fake, enabled: true)
         let value = PlatformMapDestination(name: "老城钟楼", latitude: 23.13, longitude: 113.26)
         model.select(value)
-        for _ in 0..<1_000 { XCTAssertEqual(model.apps, [.apple, .amap]) }
+        let notified = MapObservationCount()
+        withObservationTracking { _ = model.state; _ = model.selected; _ = model.apps } onChange: { notified.value += 1 }
+        for _ in 0..<1_000 { model.select(value); XCTAssertEqual(model.apps, []) }
+        XCTAssertEqual(notified.value, 0); XCTAssertEqual(fake.installedProbes, 0)
+        model.refreshApps()
+        XCTAssertEqual(notified.value, 1); XCTAssertEqual(model.apps, [.apple, .amap]); XCTAssertEqual(fake.installedProbes, 1)
+        for _ in 0..<1_000 { _ = model.apps }
         XCTAssertEqual(fake.installedProbes, 1)
+        notified.value = 0
+        withObservationTracking { _ = model.state; _ = model.selected; _ = model.apps } onChange: { notified.value += 1 }
+        model.invalidate()
+        XCTAssertEqual(notified.value, 1); XCTAssertNil(model.selected)
+        notified.value = 0
+        withObservationTracking { _ = model.state; _ = model.selected; _ = model.apps } onChange: { notified.value += 1 }
+        model.invalidate(); model.invalidate()
+        XCTAssertEqual(notified.value, 0); XCTAssertEqual(fake.installedProbes, 1)
         fake.installed = [.apple, .amap, .baidu]
-        model.select(value)
-        XCTAssertEqual(model.apps, [.apple, .amap, .baidu]); _ = model.apps
+        model.select(value); model.refreshApps()
+        XCTAssertEqual(model.apps, [.apple, .amap, .baidu]); XCTAssertEqual(fake.installedProbes, 2)
+        let gated = PlatformExternalMaps(opener: fake, copier: fake)
+        gated.refreshApps(); XCTAssertEqual(gated.apps, [])
         XCTAssertEqual(fake.installedProbes, 2)
-        model.invalidate(); _ = model.apps; _ = model.apps
-        XCTAssertEqual(fake.installedProbes, 3)
-        XCTAssertEqual(PlatformExternalMaps(opener: fake, copier: fake).apps, [])
-        XCTAssertEqual(fake.installedProbes, 3)
     }
     /// P1-21 (MP `wx.openLocation` app choice): installed apps are offered and the chosen one opens.
     func testMapAppChoiceOpensChosenAppWithGCJWalkingLink() async throws {
@@ -119,6 +134,7 @@ import XCTest
         fake.installed = [.apple, .amap, .baidu]
         fake.result = true
         let model = PlatformExternalMaps(opener: fake, copier: fake, enabled: true)
+        model.refreshApps()
         XCTAssertEqual(model.apps, [.apple, .amap, .baidu])
         let value = PlatformMapDestination(name: "西湖", latitude: 30.25, longitude: 120.15)
         model.select(value); await model.openReviewedDestination(value, in: .amap)
@@ -144,3 +160,5 @@ import XCTest
         }
     }
 }
+
+private final class MapObservationCount: @unchecked Sendable { var value = 0 }

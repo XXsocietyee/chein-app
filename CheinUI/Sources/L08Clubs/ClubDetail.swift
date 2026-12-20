@@ -237,6 +237,8 @@ struct ClubDetailPage: View {
     @State private var scrollTarget: String?
     @State private var posterSaving = false
     @State private var pushed: L08DtPush?
+    @State private var channelAdmin = false
+    @State private var channelAdminNext: (() -> Void)?
     @State private var pushToken = 0
     @State private var busyKey: String?
     @State private var postsRetrying = false
@@ -338,6 +340,16 @@ struct ClubDetailPage: View {
         .background(CheinColor.ground)
         .navigationDestination(item: $pushed) { push in
             L08DtPushedPage(push: push)
+        }
+        .sheet(isPresented: $channelAdmin, onDismiss: {
+            let next = channelAdminNext
+            channelAdminNext = nil
+            next?()
+        }) {
+            L08ChannelAdminSheet(rows: channelAdminRows) { next in
+                channelAdminNext = next
+                channelAdmin = false
+            }
         }
         .cheinHaptic(.medium, trigger: holdPulse)
         .modifier(L08DetailSheetStack(pile: $sheetPile, depth: 0) { AnyView(sheetBody($0)) })
@@ -742,7 +754,7 @@ struct ClubDetailPage: View {
     private func managerLink(_ title: CheinCopy, symbol: String, badge: String?, page: String) -> some View {
         Button {
             if page == "channel" {
-                go(page, params: ["sel": L08DtLane.channel(for: club.id), "from": "club"])
+                channelAdmin = true
             } else {
                 go(page, params: clubParams)
             }
@@ -2651,6 +2663,38 @@ struct ClubDetailPage: View {
     }
 
     /// Owner pop-up standard: leaving is a critical confirm, so it is an alert, not a sheet over the ⋯ menu.
+    /// 频道管理 (MP pages/club/detail 俱乐部设置 · 成员管理 / 角色与权限 / 成员治理): the same role gates as the settings sheet.
+    private var channelAdminRows: [L08ChannelAdminRow] {
+        let p = role.perms
+        var rows: [L08ChannelAdminRow] = [
+            L08ChannelAdminRow(id: "chat", title: CheinCopy(zh: "进入频道", en: "Open channel"), symbol: "bubble.left.and.bubble.right") {
+                go("channel", params: ["sel": L08DtLane.channel(for: club.id), "from": "club"])
+            }
+        ]
+        if fullManager || p.members || p.roles {
+            rows.append(L08ChannelAdminRow(id: "members", title: CheinCopy(zh: "成员管理", en: "Member management"),
+                                           detail: CheinCopy(zh: "\(club.members) 人", en: "\(club.members) people"), symbol: "person.2") {
+                go("club-members", state: "manage", params: ["id": club.id])
+            })
+        }
+        if role.owner || p.roles {
+            rows.append(L08ChannelAdminRow(id: "roles", title: CheinCopy(zh: "角色与权限", en: "Roles and permissions"), symbol: "person.badge.key") {
+                go("club-roles", params: clubParams)
+            })
+        }
+        if role.owner || p.govern {
+            rows.append(L08ChannelAdminRow(id: "governance", title: CheinCopy(zh: "禁言与移出", en: "Mute and remove"), symbol: "hand.raised") {
+                go("club-governance", params: clubParams)
+            })
+        }
+        if !role.owner {
+            rows.append(L08ChannelAdminRow(id: "leave", title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), symbol: "rectangle.portrait.and.arrow.right", destructive: true) {
+                askLeave()
+            })
+        }
+        return rows
+    }
+
     private func askLeave() {
         let rejoin = club.joinPolicy == 1
             ? CheinCopy(zh: "重新进来时，需要重新申请并等待主理人审核。", en: "When you come back in, you'll need to apply again and wait for the host to review.")
@@ -3848,6 +3892,57 @@ private struct L08DetailSheetStack: ViewModifier {
                 .modifier(L08DetailSheetStack(pile: $pile, depth: depth + 1, content: content))
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
+        }
+    }
+}
+
+struct L08ChannelAdminRow: Identifiable {
+    let id: String
+    let title: CheinCopy
+    var detail: CheinCopy? = nil
+    let symbol: String
+    var destructive = false
+    let action: () -> Void
+}
+
+/// 频道管理 as a system sheet: rows close it, then their page opens on the club's stack.
+struct L08ChannelAdminSheet: View {
+    let rows: [L08ChannelAdminRow]
+    let choose: (@escaping () -> Void) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinNavigationRoot {
+            List(rows) { row in
+                Button(role: row.destructive ? .destructive : nil) { choose(row.action) } label: {
+                    HStack {
+                        Label(row.title.text(lang), systemImage: row.symbol)
+                        Spacer(minLength: CheinRadius.s)
+                        if let detail = row.detail {
+                            Text(detail.text(lang)).foregroundStyle(CheinColor.textSecondary)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("club.channelAdmin.\(row.id)")
+            }
+            .navigationTitle(CheinCopy(zh: "频道管理", en: "Channel management").text(lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { close }
+            }
+        }
+        .cheinOwnsNavigation()
+        .presentationDetents([.medium, .large])
+    }
+
+    @ViewBuilder private var close: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close) { dismiss() }
+        } else {
+            Button(CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
         }
     }
 }
