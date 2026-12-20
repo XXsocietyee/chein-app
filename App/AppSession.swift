@@ -6202,6 +6202,11 @@ final class AppSession: ObservableObject {
                   deployment: configuration.baseURL, accountID: account.id, namespace: storageScope.service) else { return nil }
         return try? RoamExperienceSession(scope: scope, epoch: gate.currentStamp, token: token)
     }
+    /// QA-154: the signed-in owner's open walk as saved in the local journal (read-only; nil when none).
+    func roamLiveJournalRecord() throws -> RoamLiveRecord? {
+        guard let scope = currentRoamExperienceSession?.identity.scope else { return nil }
+        return try RoamLiveJournal(storage: RoamHistoryKeychainStorage()).read(scope: scope)
+    }
     lazy var roamHistoryStore = RoamHistoryStore(storage: RoamHistoryKeychainStorage(), currentScope: { [weak self] in
         self?.currentRoamExperienceSession?.identity.scope
     })
