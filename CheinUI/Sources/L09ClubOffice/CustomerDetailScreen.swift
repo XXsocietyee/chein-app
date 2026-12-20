@@ -74,24 +74,16 @@ struct CustomerDetailScreen: View {
         _saveUnconfirmed = State(initialValue: unconfirmed)
     }
 
-    private var isStatus: Bool {
-        switch mode {
-        case "loading", "no-permission", "refused", "error", "signed-out":
-            return true
-        default:
-            return false
-        }
-    }
-
     var body: some View {
         OfficePage(
             title: CheinCopy(zh: "客户", en: "Customer"),
             navTitle: CheinCopy(zh: "客户", en: "Customer"),
-            showsLargeTitle: !isStatus
+            // The prototype's state boxes sit under the same large 客户 title as the record.
+            showsLargeTitle: true
         ) {
             switch mode {
             case "loading":
-                L09CheckinSkeleton(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"), kind: .profile)
+                OfficeLoading(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"), kind: .profile)
             case "signed-out":
                 L09SignedOutStatus(
                     detail: CheinCopy(zh: "请登录后查看俱乐部信息", en: "Sign in to view this club"),

@@ -253,11 +253,11 @@ struct EventOpsScreen: View {
             case "missing-param":
                 OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
             case "no-permission":
-                OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能运营活动", en: "Your current role can't run events"), detail: CheinCopy(zh: "当前角色没有活动运营或本场核销权限", en: "Your current role has no event operations or redemption permission for this session"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
+                OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能运营活动", en: "Your current role can't run events"), detail: CheinCopy(zh: "这个页面只对成员开放", en: "This page is open to members only"), actionTitle: CheinCopy(zh: "返回", en: "Back"), action: { office.back() })
             case "error":
                 OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "活动运营暂时不可用", en: "Event operations are unavailable right now"), detail: CheinCopy(zh: "活动权限暂时不可用，请稍后重试", en: "Event permissions are temporarily unavailable. Please try again later"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
             case "offline":
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: 0) {
                     OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
                     OfficeStatus(symbol: "wifi.slash", title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"), detail: CheinCopy(zh: "网络没有连上", en: "Couldn’t connect to the network"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
                 }
@@ -267,7 +267,7 @@ struct EventOpsScreen: View {
                     onSignIn: { signingIn = true }
                 )
             case "empty":
-                OfficeStatus(symbol: "calendar", title: CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"), detail: CheinCopy(zh: "先发布或承接一个主题，再来排场次", en: "Publish or take on a theme first, then schedule sessions"), actionTitle: CheinCopy(zh: "发布主题", en: "Publish theme"), action: { clubPush(office, page: "publish-topic", leaving: $leaving) })
+                OfficeStatus(symbol: "calendar", title: CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"), actionTitle: CheinCopy(zh: "发布主题", en: "Publish theme"), action: { clubPush(office, page: "publish-topic", leaving: $leaving) })
             default:
                 editor
                     .transition(L09EventOpsMotion.appear)

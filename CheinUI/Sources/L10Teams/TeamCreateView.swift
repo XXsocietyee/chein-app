@@ -10,6 +10,8 @@ struct TeamCreateView: View {
     @State private var activity: Int
     @State private var inviteOnly: Bool
     @State private var size: Int
+    /// 队名 (zzzzz-forms-1219g `team-create`): the `error` state is the kit's field error, 「老」 under 2 characters.
+    @State private var name: String
     @State private var sheet: CreateSheet?
     @State private var showsPoster = false
     @State private var showsHelp = false
@@ -35,6 +37,7 @@ struct TeamCreateView: View {
         _activity = State(initialValue: state == "started" ? 1 : 0)
         _inviteOnly = State(initialValue: state == "started")
         _size = State(initialValue: 4)
+        _name = State(initialValue: state == "error" ? "老" : (["submitting", "success"].contains(state) ? "老码头夜行队" : ""))
     }
 
     var body: some View {
@@ -138,23 +141,19 @@ struct TeamCreateView: View {
                 size: $size,
                 inviteOnly: $inviteOnly,
                 started: started,
-                busy: phase == "submitting"
+                busy: phase == "submitting",
+                name: $name,
+                nameError: phase == "error" ? L10TeamCreateFields.nameRule.error(for: name)?.text(lang) : nil
             ) {
                 sheet = .activity
             }
-
-            if phase == "error" {
-                L10InlineError(
-                    title: CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create team. Try again later."),
-                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later"),
-                    action: L10Word.retry
-                ) {
-                    phase = "submitting"
-                }
-                .padding(.top, CheinSpace.side)
-            }
+        }
+        .onChange(of: name) { _, _ in
+            if phase == "error" { phase = "normal" }
         }
     }
+
+    private var nameValid: Bool { L10TeamCreateFields.nameRule.error(for: name) == nil }
 
     private var createAction: some View {
         CheinCapsuleButton(
@@ -163,6 +162,8 @@ struct TeamCreateView: View {
         ) {
             phase = "submitting"
         }
+        // Form kit: the primary stays disabled until every required field is valid.
+        .disabled(!nameValid && phase != "submitting")
     }
 
     private var successActions: some View {
@@ -213,23 +214,15 @@ struct TeamCreateView: View {
     }
 
     private var signedOut: some View {
-        L10Status(
-            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-            detail: CheinCopy(zh: "登录后和朋友组队出发", en: "Sign in to team up with friends"),
-            systemImage: "person",
-            primary: L10Word.login,
-            boxed: true,
-            onPrimary: { router.to(CheinLink.to("login")) }
-        )
+        L10TeamCreateSignedOut { router.to(CheinLink.to("login")) }
     }
 
     private var noTicket: some View {
         L10Status(
             title: CheinCopy(zh: "还没有可以组队的场次", en: "No sessions to team up for yet"),
             detail: CheinCopy(zh: "买好一场活动的票，再叫上队友", en: "Buy tickets to an event first, then invite your teammates"),
-            systemImage: "ticket",
+            systemImage: "ticket.fill",
             primary: CheinCopy(zh: "去看看活动", en: "See events"),
-            boxed: true,
             onPrimary: { router.to(CheinLink.to("activity-list")) }
         )
     }
@@ -318,6 +311,21 @@ fileprivate struct TeamCreateCTABar<Content: View>: View {
 
 /// 发起组队 on the form kit (FORMS-REVOLUT, parity 12-20): large title + one-line subtitle, the 场次 picker field,
 /// 队伍人数 as a segmented choice and the 仅邀请可加入 switch field. The page docks 创建队伍 at the bottom.
+/// team.js `ui.signedOut({ detail: '登录后和朋友组队出发' })`: the preview and the live page's signed-out read.
+struct L10TeamCreateSignedOut: View {
+    let onLogin: () -> Void
+
+    var body: some View {
+        L10Status(
+            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+            detail: CheinCopy(zh: "登录后和朋友组队出发", en: "Sign in to team up with friends"),
+            systemImage: "person.fill",
+            primary: L10Word.login,
+            onPrimary: onLogin
+        )
+    }
+}
+
 struct L10TeamCreateFields: View {
     static let createCopy = CheinCopy(zh: "创建队伍", en: "Create team")
     static let helpCopy = CheinCopy(
@@ -332,7 +340,17 @@ struct L10TeamCreateFields: View {
     @Binding var inviteOnly: Bool
     var started = false
     var busy = false
+    /// 队名 field; nil on the live page (/api/team/create takes no name yet).
+    var name: Binding<String>?
+    var nameError: String?
     let onPickSession: () -> Void
+
+    static let nameLimit = 12
+    static let nameRule = CheinFieldRule(
+        minLength: 2,
+        maxLength: nameLimit,
+        message: CheinCopy(zh: "至少 2 个字", en: "At least 2 characters")
+    )
 
     @Environment(\.cheinLang) private var lang
 
@@ -351,6 +369,18 @@ struct L10TeamCreateFields: View {
                 action: onPickSession
             )
             .disabled(busy)
+
+            if let name {
+                CheinTextField(
+                    CheinCopy(zh: "队名", en: "Team name").text(lang),
+                    text: name,
+                    limit: Self.nameLimit,
+                    rule: Self.nameRule,
+                    error: nameError,
+                    submitLabel: .done
+                )
+                .disabled(busy)
+            }
 
             if sizes.count > 1 {
                 CheinFormGroupTitle(sizeTitle)

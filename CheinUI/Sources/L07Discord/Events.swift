@@ -12,12 +12,12 @@ struct DiscordEventsPage: View {
     var body: some View {
         ScrollView {
             if state == "loading" || state == "calendar" {
-                DiscordSkeleton(rows: 3, height: CheinSpace.rowHeight * 2 + CheinSpace.fieldHeight)
+                DiscordSkeleton(kind: .cards)
             } else if state == "empty" || (state == "normal" && session.events.isEmpty) {
+                // Prototype dc-events `ui.empty({ icon: 'calendar', title: '还没有活动', action: 创建活动 })`: no detail line.
                 DiscordEmpty(
                     symbol: "calendar",
                     title: CheinCopy(zh: "还没有活动", en: "No events yet"),
-                    detail: CheinCopy(zh: "创建一个活动，成员可以标记感兴趣并收到开始提醒", en: "Create an event. Members can mark interest and get a reminder when it starts."),
                     actionTitle: CheinCopy(zh: "创建活动", en: "Create event")
                 ) {
                     session.openEventCreate(day: nil)
@@ -776,6 +776,12 @@ struct DiscordEventCard: View {
 
     }
 
+/// Prototype dc-calendar `.state-box` inline style: `margin: 0 20px; padding: 24px`.
+private enum DiscordCalendarEmpty {
+    static let inset: CGFloat = 24
+    static let side: CGFloat = 20
+}
+
 struct DiscordCalendarPage: View {
     let state: String
     let showsBack: Bool
@@ -802,27 +808,23 @@ struct DiscordCalendarPage: View {
                 .padding(.bottom, CheinRadius.s)
                 Group {
                 if listed.isEmpty {
-                    VStack(spacing: CheinRadius.s) {
+                    // Prototype dc-calendar bind(): `.state-box` (no card) with a 17 pt bold 这天没有活动 and one
+                    // auto-width primary capsule 在这天创建活动.
+                    VStack(spacing: DiscordStateBox.actionGap) {
                         DiscordText(
                             copy: CheinCopy(zh: "这天没有活动", en: "No events this day"),
-                            style: .subhead,
+                            style: .body,
                             weight: .bold,
                             alignment: .center
                         )
-                        .frame(maxWidth: .infinity)
-                        CheinButton(CheinCopy(zh: "在这天创建活动", en: "Create an event on this day").text(lang)) {
+                        DiscordStateAction(title: CheinCopy(zh: "在这天创建活动", en: "Create an event on this day")) {
                             session.openEventCreate(day: session.selectedDay)
                         }
                     }
-                    .padding(.vertical, CheinSpace.sectionTop)
-                    .padding(.horizontal, CheinRadius.card)
                     .frame(maxWidth: .infinity)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                    .overlay {
-                        CheinRadius.continuous(CheinRadius.card)
-                            .strokeBorder(CheinColor.textPrimary.opacity(0.08))
-                    }
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, DiscordCalendarEmpty.inset)
+                    .padding(.top, DiscordStateBox.margin)
+                    .padding(.horizontal, DiscordCalendarEmpty.side)
                 } else {
                     ForEach(Array(listed.enumerated()), id: \.element.id) { index, event in
                         DiscordEventCard(event: event, settleDelay: Double(index) * 0.05)

@@ -42,7 +42,7 @@ enum L09ClubOfficeContract {
 
 @Test func directorDeclaresThePrototypeStates() {
     let spec = L09ClubOffice.pages.first { $0.id == "club-director" }
-    #expect(spec?.states == ["not-started", "live", "paused", "ended", "no-permission", "offline"])
+    #expect(spec?.states == ["not-started", "live", "paused", "ended", "no-permission", "offline", "loading", "error", "empty"])
     // No live provider for the console yet: a signed-in account must not get sample data from the host either.
     #expect(L09ClubOffice.livePageIDs.contains("club-director") == false)
     #expect(L09ClubOffice.hostedDestination(for: "club-director") == nil)

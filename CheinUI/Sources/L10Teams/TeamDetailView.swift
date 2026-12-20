@@ -112,28 +112,25 @@ struct TeamDetailView: View {
             L10Status(
                 title: CheinCopy(zh: "队伍链接不完整", en: "Team link is incomplete"),
                 detail: CheinCopy(zh: "请从邀请或我的队伍重新进入", en: "Re-enter from an invite or My teams"),
-                systemImage: "exclamationmark.triangle",
+                systemImage: "exclamationmark.triangle.fill",
                 primary: L10Word.backPrevious,
                 primaryKind: .secondary,
-                boxed: true,
                 onPrimary: { router.back() }
             )
         case "no-permission":
             L10Status(
                 title: CheinCopy(zh: "当前队伍无法查看", en: "This team can't be viewed right now"),
                 detail: CheinCopy(zh: "这个页面只对成员开放", en: "This page is members only"),
-                systemImage: "lock",
+                systemImage: "lock.fill",
                 primary: L10Word.backPrevious,
-                boxed: true,
                 onPrimary: { router.back() }
             )
         case "error":
             L10Status(
                 title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
                 detail: CheinCopy(zh: "检查网络连接后重试", en: "Check your network connection and retry"),
-                systemImage: "exclamationmark.triangle",
+                systemImage: "exclamationmark.triangle.fill",
                 primary: L10Word.reload,
-                boxed: true,
                 busy: reloading,
                 onPrimary: reload
             )
@@ -142,9 +139,8 @@ struct TeamDetailView: View {
             L10Status(
                 title: CheinCopy(zh: "你已被移出这支队伍", en: "You were removed from this team"),
                 detail: CheinCopy(zh: "队长把你移出了队伍。你的票仍然有效，可以加入别的队伍或自己发起组队。", en: "The captain removed you from the team. Your ticket is still valid, so you can join another team or start your own."),
-                systemImage: "person",
+                systemImage: "person.fill",
                 primary: CheinCopy(zh: "回到我的队伍", en: "Back to My teams"),
-                boxed: true,
                 onPrimary: { router.to(CheinLink.to("my-teams")) }
             )
         case "disbanded":
@@ -152,9 +148,8 @@ struct TeamDetailView: View {
             L10Status(
                 title: CheinCopy(zh: "队伍已解散", en: "This team was disbanded"),
                 detail: CheinCopy(zh: "队长解散了这支队伍，队伍群聊已关闭。你的票仍然有效，需要自己去核销。", en: "The captain disbanded this team and closed its chat. Your ticket is still valid; redeem it yourself."),
-                systemImage: "person.2",
+                systemImage: "person.2.fill",
                 primary: CheinCopy(zh: "回到我的队伍", en: "Back to My teams"),
-                boxed: true,
                 onPrimary: { router.to(CheinLink.to("my-teams")) }
             )
         case "member":

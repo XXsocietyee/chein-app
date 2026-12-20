@@ -214,23 +214,11 @@ struct L08StateBox: View {
     var secondaryBack: Bool = false
     var secondaryPage: String?
 
+    /// c7 `.state-box` (L08StateKit): one action — the primary, else the secondary drawn as the one pill.
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinPaper.card, in: Circle())
-            L08Text(copy: title, style: .title2, weight: .bold)
-            if let detail {
-                L08Text(copy: detail, style: .body, color: CheinPaper.ink2)
-            }
-            if let primary {
-                CheinButton(
-                    primary.text(lang),
-                    enabled: primaryEnabled,
-                    disabledReason: primaryReason?.text(lang)
-                ) {
+        if let primary {
+            L08StateTile(symbol: symbol, title: title, detail: detail) {
+                L08StatePill(title: primary, enabled: primaryEnabled) {
                     if let onPrimary {
                         onPrimary()
                     } else if primaryBack {
@@ -240,8 +228,9 @@ struct L08StateBox: View {
                     }
                 }
             }
-            if let secondary {
-                CheinButton(secondary.text(lang), kind: .secondary) {
+        } else if let secondary {
+            L08StateTile(symbol: symbol, title: title, detail: detail) {
+                L08StatePill(title: secondary) {
                     if secondaryBack {
                         session.back(fromForm: false)
                     } else if let secondaryPage {
@@ -249,9 +238,9 @@ struct L08StateBox: View {
                     }
                 }
             }
+        } else {
+            L08StateTile(symbol: symbol, title: title, detail: detail, primary: nil, onPrimary: nil)
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

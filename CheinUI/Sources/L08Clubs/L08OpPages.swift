@@ -201,7 +201,7 @@ struct ClubRolesPage: View {
             )
         case "empty":
             L08OpStateBox(
-                symbol: "person.3",
+                symbol: "person.2",
                 title: CheinCopy(zh: "暂无成员", en: "No members yet"),
                 detail: CheinCopy(zh: "有成员加入后才能分配角色", en: "Roles can be assigned once members join"),
                 primary: CheinCopy(zh: "邀请成员", en: "Invite members")
@@ -818,7 +818,7 @@ struct ClubGroupCodePage: View {
                     .padding(.vertical, CheinRadius.xs - 2)
             } else if phase == "error" {
                 VStack(spacing: CheinRadius.xs) {
-                    Image(systemName: "exclamationmark.triangle")
+                    Image(systemName: "exclamationmark.triangle.fill")
                         .font(.chein(.title1))
                         .foregroundStyle(CheinPaper.ink)
                         .accessibilityHidden(true)
@@ -1650,6 +1650,7 @@ struct ClubTransferPage: View {
             L08OpStateBox(
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "成员名单没能加载", en: "Couldn't load the member list"),
+                detail: L08RsCopy.hiccup,
                 primary: L08Strings.reload
             ) { reload() }
         case "empty":
@@ -1663,6 +1664,7 @@ struct ClubTransferPage: View {
             L08OpStateBox(
                 symbol: "lock",
                 title: CheinCopy(zh: "仅主理人可转让", en: "Only the owner can transfer"),
+                detail: L08RsCopy.membersOnly,
                 primary: CheinCopy(zh: "返回俱乐部", en: "Back to the club")
             ) { session.back() }
         default:

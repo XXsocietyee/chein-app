@@ -204,7 +204,7 @@ struct CheckinScreen: View {
                     onSignIn: { signingIn = true }
                 )
             case "loading":
-                L09CheckinSkeleton(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
+                OfficeLoading(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
             case "no-permission":
                 OfficeStatus(
                     symbol: "lock",
@@ -236,7 +236,7 @@ struct CheckinScreen: View {
             default:
                 if live != nil, record == nil {
                     // Live: never flash the sample record before the first read lands.
-                    L09CheckinSkeleton(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
+                    OfficeLoading(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
                 } else if hasDetail {
                     detail
                 } else {

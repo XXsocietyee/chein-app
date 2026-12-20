@@ -7,10 +7,11 @@ import SwiftUI
 /// 管理 tab (活动导演台 on a game project → sheet 选择场次) and from `club-workbench`.
 /// States (proto aliases): not-started = 已确认 hero + 开始准备 → 准备总览; live = 进行中 hero, 核销, 主题, 接下来,
 /// 现场 tools + 结束活动; paused = live + banner + 恢复本局; ended = 已结束 + 查看结算报告 → 复盘; no-permission; offline
-/// (网络连接失败 + 重新连接). Pop-ups are the kit's: A alerts for the confirms, C sheets, D sheets
+/// (网络连接失败 + 重新连接); loading (`.cdirect-sk`), error (导演台读取失败) and empty (还没有活动), from the `state` input
+/// only. Pop-ups are the kit's: A alerts for the confirms, C sheets, D sheets
 /// for 角色分配 and the three with a textarea, toasts through `office.report`. Sample data only — there is no live provider yet.
 struct DirectorScreen: View {
-    static let states: [String] = ["not-started", "live", "paused", "ended", "no-permission", "offline"]
+    static let states: [String] = ["not-started", "live", "paused", "ended", "no-permission", "offline", "loading", "error", "empty"]
 
     @State private var state: String
     @State private var boardOn = true
@@ -57,7 +58,7 @@ struct DirectorScreen: View {
         switch state {
         case "preparing": CheinCopy(zh: "准备总览", en: "Prep overview")
         case "recap": CheinCopy(zh: "活动复盘", en: "Event recap")
-        case "offline", "no-permission": CheinCopy(zh: "活动导演台", en: "Event director desk")
+        case "offline", "no-permission", "loading", "error", "empty": CheinCopy(zh: "活动导演台", en: "Event director desk")
         default: nil
         }
     }
@@ -77,6 +78,14 @@ struct DirectorScreen: View {
                     noPermission
                 case "offline":
                     offlineStatus
+                case "loading":
+                    // `.cdirect-sk`: four 68pt raised blocks, no caption.
+                    OfficeLoading(label: CheinCopy(zh: "正在加载", en: "Loading"), kind: .panels, showsLabel: false)
+                        .padding(.top, CheinSpace.side)
+                case "error":
+                    errorStatus
+                case "empty":
+                    emptyStatus
                 case "preparing":
                     prepPage
                 case "recap":
@@ -141,18 +150,32 @@ struct DirectorScreen: View {
         )
     }
 
+    /// `error`: the kit error box, 重新加载 back into the console.
+    private var errorStatus: some View {
+        OfficeStatus(
+            symbol: "exclamationmark.triangle",
+            title: CheinCopy(zh: "导演台读取失败", en: "Couldn't load the director desk"),
+            detail: CheinCopy(zh: "活动导演台暂时无法打开", en: "The director desk can't open right now"),
+            actionTitle: CheinCopy(zh: "重新加载", en: "Reload"),
+            action: { withAnimation(CheinMotion.push) { state = "live" } }
+        )
+    }
+
+    /// `empty` (and a console with no activity): 还没有活动 → 俱乐部管理.
+    private var emptyStatus: some View {
+        OfficeStatus(
+            symbol: "tray",
+            title: CheinCopy(zh: "还没有活动", en: "No activity yet"),
+            detail: CheinCopy(zh: "在俱乐部管理里开一场", en: "Open one in club management"),
+            actionTitle: CheinCopy(zh: "俱乐部管理", en: "Club management"),
+            action: { office.open("club-workbench") }
+        )
+    }
+
     /// H3 (已确认) / H4 (进行中) / H6 (已结束): hero, 核销, 主题, 接下来 and — while running — 现场.
     @ViewBuilder private var activityPage: some View {
         if activity.isEmpty {
-            OfficeStatus(
-                symbol: "calendar",
-                title: CheinCopy(zh: "还没有活动", en: "No activity yet"),
-                detail: CheinCopy(zh: "在俱乐部管理里开一场", en: "Open one in club management"),
-                actionTitle: CheinCopy(zh: "俱乐部管理", en: "Club management"),
-                hugAction: true,
-                action: { office.open("club-workbench") }
-            )
-            .padding(.top, CheinSpace.titleToContent)
+            emptyStatus
         } else {
             let ended = state == "ended"
             VStack(alignment: .leading, spacing: 0) {

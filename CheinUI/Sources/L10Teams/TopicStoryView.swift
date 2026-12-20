@@ -94,7 +94,7 @@ struct TopicStoryView: View {
             L10Status(
                 title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                 detail: CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "Theme info is missing. Re-enter from the club page"),
-                systemImage: "exclamationmark.triangle",
+                systemImage: "exclamationmark.triangle.fill",
                 primary: CheinCopy(zh: "返回", en: "Back"),
                 primaryKind: .secondary
             ) { router.back() }
@@ -103,42 +103,22 @@ struct TopicStoryView: View {
             L10Foot(copy: CheinCopy(zh: "正在加载剧情与玩法", en: "Loading story and game"), align: .center)
                 .accessibilityAddTraits(.updatesFrequently)
         case "error":
-            VStack(spacing: CheinSpace.side) {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.chein(.title2, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
-                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Circle())
-                L10Text(copy: CheinCopy(zh: "剧情与玩法无法打开", en: "Story and gameplay can't be opened"), style: .title3, weight: .bold, alignment: .center)
-                L10Text(copy: CheinCopy(zh: "剧情与玩法加载失败，请重试", en: "Couldn't load story and gameplay. Please try again."), style: .subhead, color: CheinPaper.ink2, alignment: .center)
-                Button {
-                    guard !reloading else { return }
-                    reloading = true
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 900_000_000)
-                        reloading = false
-                        phase = "normal"
-                        session.feel(.success)
-                    }
-                } label: {
-                    HStack(spacing: CheinRadius.xs) {
-                        Text(CheinCopy(zh: "重试", en: "Retry").text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinPaper.onPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if reloading {
-                            ProgressView().tint(CheinPaper.onPrimary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinPaper.primary, in: Capsule())
+            L10Status(
+                title: CheinCopy(zh: "剧情与玩法无法打开", en: "Story and gameplay can't be opened"),
+                detail: CheinCopy(zh: "剧情与玩法加载失败，请重试", en: "Couldn't load story and gameplay. Please try again."),
+                systemImage: "exclamationmark.triangle.fill",
+                primary: CheinCopy(zh: "重试", en: "Retry"),
+                busy: reloading
+            ) {
+                guard !reloading else { return }
+                reloading = true
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                    reloading = false
+                    phase = "normal"
+                    session.feel(.success)
                 }
-                .buttonStyle(L10Press())
-                .disabled(reloading)
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity)
         case "empty":
             L10Status(
                 title: CheinCopy(zh: "暂无路线", en: "No routes"),

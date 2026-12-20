@@ -34,7 +34,12 @@ struct TeamCreateLiveView: View {
             trailing: showsForm ? AnyView(helpButton) : nil
         ) {
             VStack(alignment: .leading, spacing: 0) {
-                if !showsForm {
+                if phase == .signedOut {
+                    // Same as the `team-create` signed-out preview: the large title alone above the state box.
+                    L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .largeTitle, weight: .bold)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinSpace.side + CheinRadius.xs)
+                } else if !showsForm {
                     CheinFormHeader(
                         CheinCopy(zh: "发起组队", en: "Start a team").text(lang),
                         subtitle: CheinCopy(zh: "和队友一起出发 · 不影响订单与退款", en: "Set out together · orders and refunds unchanged").text(lang)
@@ -88,30 +93,22 @@ struct TeamCreateLiveView: View {
         case .loading:
             L10Skeleton(detail: true)
         case .signedOut:
-            L10Status(
-                title: CheinCopy(zh: "登录后发起组队", en: "Sign in to start a team"),
-                systemImage: "person.crop.circle",
-                primary: L10Word.login,
-                boxed: true,
-                onPrimary: { router.to(CheinLink.to("login")) }
-            )
+            L10TeamCreateSignedOut { router.to(CheinLink.to("login")) }
         case .empty:
             L10Status(
                 title: CheinCopy(zh: "暂无可以组队的报名", en: "No registrations open for teams"),
                 detail: CheinCopy(zh: "报名支持组队的活动后，可以在这里发起组队", en: "Register for an activity that allows teams, then start one here"),
-                systemImage: "person.3",
+                systemImage: "person.3.fill",
                 primary: L10Word.backPrevious,
                 primaryKind: .secondary,
-                boxed: true,
                 onPrimary: { router.back() }
             )
         case .failed:
             L10Status(
                 title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
                 detail: CheinCopy(zh: "检查网络连接后重试", en: "Check your network connection and retry"),
-                systemImage: "exclamationmark.triangle",
+                systemImage: "exclamationmark.triangle.fill",
                 primary: L10Word.reload,
-                boxed: true,
                 onPrimary: { Task { @MainActor in await load() } }
             )
         case .ineligible:
@@ -126,8 +123,7 @@ struct TeamCreateLiveView: View {
             L10Status(
                 title: CheinCopy(zh: "这个报名暂时不能发起组队", en: "This registration can't start a team right now"),
                 detail: CheinCopy(zh: "活动可能未开启组队，或报名状态已变化", en: "Teams may be off for this activity, or the registration changed"),
-                systemImage: "person.3",
-                boxed: true
+                systemImage: "person.3.fill"
             )
         case .ready(let sizes), .submitting(let sizes):
             L10TeamCreateFields(
@@ -168,10 +164,9 @@ struct TeamCreateLiveView: View {
                 detail: code == nil
                     ? CheinCopy(zh: "邀请码稍后可在队伍详情里查看", en: "The invite code will show in the team details")
                     : CheinCopy(zh: "把邀请码发给队友，就能一起出发", en: "Send the invite code to your teammates"),
-                systemImage: "checkmark.circle",
+                systemImage: "checkmark.circle.fill",
                 primary: CheinCopy(zh: "查看队伍", en: "View team"),
                 secondary: L10Word.back,
-                boxed: true,
                 onPrimary: { router.to(CheinLink.to("team-detail"), params: ["teamId": String(teamID)]) },
                 onSecondary: { router.back() }
             )
@@ -317,7 +312,7 @@ struct TeamDetailLiveView: View {
 
     private var title: CheinCopy {
         if case .loaded(let team) = load, !team.title.isEmpty { return CheinCopy(zh: team.title, en: team.title) }
-        return CheinCopy(zh: "队伍", en: "Team")
+        return CheinCopy(zh: "队伍详情", en: "Team details")
     }
 
     @ViewBuilder
@@ -325,32 +320,30 @@ struct TeamDetailLiveView: View {
         switch load {
         case .loading:
             L10Skeleton(detail: true)
+            L10Foot(copy: CheinCopy(zh: "正在加载队伍详情", en: "Loading team details"), align: .center)
         case .empty:
+            // The read requires membership: no team back is the `team-detail` no-permission state.
             L10Status(
-                title: CheinCopy(zh: "看不到这支队伍", en: "This team isn't available"),
-                detail: CheinCopy(zh: "你可能已不在队伍里，或队伍已解散", en: "You may have left, or the team was disbanded"),
-                systemImage: "person.3",
+                title: CheinCopy(zh: "当前队伍无法查看", en: "This team can't be viewed right now"),
+                detail: CheinCopy(zh: "这个页面只对成员开放", en: "This page is members only"),
+                systemImage: "lock.fill",
                 primary: L10Word.backPrevious,
-                primaryKind: .secondary,
-                boxed: true,
                 onPrimary: { router.back() }
             )
         case .failed(let key):
             if key == "team.signIn" {
                 L10Status(
                     title: CheinCopy(zh: "登录后查看队伍", en: "Sign in to view the team"),
-                    systemImage: "person.crop.circle",
+                    systemImage: "person.fill",
                     primary: L10Word.login,
-                    boxed: true,
                     onPrimary: { router.to(CheinLink.to("login")) }
                 )
             } else {
                 L10Status(
                     title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
                     detail: CheinCopy(zh: "检查网络连接后重试", en: "Check your network connection and retry"),
-                    systemImage: "exclamationmark.triangle",
+                    systemImage: "exclamationmark.triangle.fill",
                     primary: L10Word.reload,
-                    boxed: true,
                     onPrimary: { Task { @MainActor in await reload() } }
                 )
             }

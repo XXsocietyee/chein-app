@@ -264,7 +264,7 @@ struct L09SignedOutStatus: View {
 
     var body: some View {
         OfficeStatus(
-            symbol: "person.crop.circle",
+            symbol: "person",
             title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
             detail: detail,
             actionTitle: CheinCopy(zh: "登录", en: "Sign in"),

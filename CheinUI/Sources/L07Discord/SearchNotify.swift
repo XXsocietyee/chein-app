@@ -67,7 +67,8 @@ struct DiscordSearchPage: View {
                     text: $loadingQuery
                 )
                 .padding(.top, CheinRadius.s)
-                searchSkeleton
+                // Prototype dc-search loading: the search field, then `ui.skeleton('list')`; no segments.
+                DiscordSkeleton(kind: .list)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     DiscordSearchField(
@@ -285,28 +286,6 @@ struct DiscordSearchPage: View {
         }
     }
 
-    private var searchSkeleton: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<6, id: \.self) { _ in
-                HStack(spacing: CheinRadius.s) {
-                    Circle()
-                        .fill(CheinColor.surface)
-                        .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
-                    VStack(alignment: .leading, spacing: CheinRadius.s) {
-                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                            .fill(CheinColor.surface)
-                            .frame(height: CheinSpace.side)
-                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                            .fill(CheinColor.surface)
-                            .frame(width: CheinSpace.rowHeight * 2, height: CheinRadius.s)
-                    }
-                }
-            }
-        }
-        .padding(CheinSpace.side)
-        .accessibilityLabel(CheinCopy(zh: "加载中", en: "Loading").text(lang))
-    }
-
     private func personInk(_ person: DiscordPerson) -> Color {
         switch person.role.zh {
         case "群主": roleSwatch(0)
@@ -397,11 +376,14 @@ struct DiscordNotifyPage: View {
     var body: some View {
         Group {
             if state == "empty" {
-                DiscordEmpty(
-                    symbol: "bell",
-                    title: CheinCopy(zh: "没有新通知", en: "No new notifications"),
-                    detail: CheinCopy(zh: "有人 @ 你或俱乐部有新活动时会出现在这里", en: "Appears here when someone @-mentions you or your club has a new event")
-                )
+                // Prototype dc-notify empty: `ui.empty({ icon: 'bell', title: '没有新通知' })` replaces the whole page
+                // body (no 全部/提及 segments, no detail line), top-aligned under the large title.
+                ScrollView {
+                    DiscordEmpty(
+                        symbol: "bell",
+                        title: CheinCopy(zh: "没有新通知", en: "No new notifications")
+                    )
+                }
             } else {
                 List {
                     Section {
@@ -417,8 +399,7 @@ struct DiscordNotifyPage: View {
                     if rows.isEmpty {
                         DiscordEmpty(
                             symbol: "bell",
-                            title: CheinCopy(zh: "没有新通知", en: "No new notifications"),
-                            detail: CheinCopy(zh: "有人 @ 你或俱乐部有新活动时会出现在这里", en: "Appears here when someone @-mentions you or your club has a new event")
+                            title: CheinCopy(zh: "没有新通知", en: "No new notifications")
                         )
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                         .listRowBackground(Color.clear)

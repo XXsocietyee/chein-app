@@ -135,16 +135,38 @@ struct LiveBoardScreen: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case "loading":
-            skeleton
+            // `ui.skeleton('list')` — no caption on this page.
+            OfficeLoading(label: CheinCopy(zh: "正在加载", en: "Loading"), showsLabel: false)
         case "error":
-            status("exclamationmark.triangle", CheinCopy(zh: "队伍状态没能加载", en: "Couldn't load team status"),
-                   action: CheinCopy(zh: "重新加载", en: "Reload")) { Task { @MainActor in await reload(spinner: true) } }
+            OfficeStatus(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "没能加载队伍", en: "Couldn’t load teams"),
+                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection"),
+                actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                action: {
+                    if live == nil {
+                        // Fixture (CheinHost only): the prototype's retry lands on the board.
+                        board = L09LiveBoardFixture.board
+                        withAnimation(CheinMotion.push) { phase = "normal" }
+                    } else {
+                        Task { @MainActor in await reload(spinner: true) }
+                    }
+                }
+            )
         case "no-permission":
-            status("lock", CheinCopy(zh: "仅导演和主理人可查看", en: "Directors and owners only"))
+            OfficeStatus(
+                symbol: "lock",
+                title: CheinCopy(zh: "仅导演和队长可见", en: "Directors and leaders only"),
+                detail: CheinCopy(zh: "你不是本场的负责人", en: "You’re not running this session")
+            )
         case "missing-param":
-            status("exclamationmark.triangle", CheinCopy(zh: "请从活动导演台进入", en: "Open this from the director desk"))
+            OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "请从活动导演台进入", en: "Open this from the director desk"))
         case "empty":
-            status("person.3", CheinCopy(zh: "还没有队伍签到", en: "No team has checked in yet"))
+            OfficeStatus(
+                symbol: "person.2",
+                title: CheinCopy(zh: "还没有队伍出发", en: "No teams yet"),
+                detail: CheinCopy(zh: "组队后显示在这里", en: "Teams show up here once formed")
+            )
         default:
             if let board { loaded(board) }
         }
@@ -403,54 +425,6 @@ struct LiveBoardScreen: View {
             }
         }
         .accessibilityHidden(true)
-    }
-
-    private var skeleton: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            RoundedRectangle(cornerRadius: 6).fill(CheinPaper.line).frame(width: 180, height: 18)
-            HStack(spacing: 12) {
-                ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 8).fill(CheinPaper.line).frame(height: 60)
-                }
-            }
-            .padding(.top, 10)
-            ForEach(0..<3, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.card).fill(CheinColor.surface).frame(height: 170)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 6)
-        .accessibilityElement()
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
-    }
-
-    private func status(_ symbol: String, _ title: CheinCopy, action: CheinCopy? = nil, run: (() -> Void)? = nil) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: 58, height: 58)
-                .background(CheinColor.surface, in: Circle())
-                .accessibilityHidden(true)
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-            if let action, let run {
-                Button(action: run) {
-                    Text(action.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.surface)
-                        .padding(.horizontal, 22)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.textPrimary, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 60)
-        .padding(.horizontal, CheinSpace.side)
     }
 }
 

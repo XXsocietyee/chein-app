@@ -191,7 +191,7 @@ struct CustomersScreen: View {
                     action: retry
                 )
             case "offline":
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: 0) {
                     OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
                     OfficeStatus(
                         symbol: "wifi.slash",
@@ -271,7 +271,6 @@ struct CustomersScreen: View {
                         symbol: "person.2",
                         title: CheinCopy(zh: "还没有客户", en: "No customers yet")
                     )
-                    .padding(.top, CheinSpace.titleToContent)
                 } else if rows.isEmpty {
                     OfficeStatus(
                         symbol: "magnifyingglass",
@@ -280,7 +279,6 @@ struct CustomersScreen: View {
                         hugAction: true,
                         action: clearFilters
                     )
-                    .padding(.top, CheinSpace.titleToContent)
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         // `#clubs-b-cu-list.clubs-b-card` (margin-top 16).

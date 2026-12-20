@@ -14,64 +14,6 @@ struct L09CheckinPressStyle: ButtonStyle {
     }
 }
 
-enum L09CheckinSkeletonKind {
-    case cards
-    case profile
-}
-
-/// Prototype `ui.skeleton('cards' | 'profile')` + the `clubs-b-hint` status line, with the shimmering `.sk` blocks.
-struct L09CheckinSkeleton: View {
-    let label: CheinCopy
-    var kind: L09CheckinSkeletonKind = .cards
-    @Environment(\.cheinLang) private var lang
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            switch kind {
-            case .cards:
-                ForEach(0..<3, id: \.self) { _ in
-                    block(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.fieldHeight - CheinRadius.xs)
-                }
-            case .profile:
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    L09CheckinShimmer {
-                        Circle().fill(CheinColor.surface)
-                    }
-                    .frame(width: CheinSpace.fieldHeight + CheinSpace.side, height: CheinSpace.fieldHeight + CheinSpace.side)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        GeometryReader { geo in
-                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                block(height: CheinSpace.titleToContent - CheinRadius.xs / 4)
-                                    .frame(width: geo.size.width * 0.6)
-                                block(height: CheinSpace.side - CheinRadius.xs / 4)
-                                    .frame(width: geo.size.width * 0.4)
-                            }
-                        }
-                        .frame(height: CheinSpace.titleToContent + CheinSpace.side + CheinRadius.xs)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                block(height: CheinSpace.cta)
-                block(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.side)
-            }
-            OfficeText(copy: label, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinRadius.xs)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label.text(lang)))
-        .accessibilityAddTraits(.updatesFrequently)
-    }
-
-    private func block(height: CGFloat) -> some View {
-        return L09CheckinShimmer {
-            CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
-        }
-        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-    }
-}
-
 /// The `.sk` shimmer: a soft highlight that sweeps across the block (1.4 s loop in the prototype).
 /// Reduce Motion keeps the block static.
 struct L09CheckinShimmer<Block: View>: View {
