@@ -82,8 +82,12 @@ struct SettingsScreen: View {
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
                 AccountGroup(rise: 5) {
                     AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone", action: { hub.go(CheinLink.to("complaint")) })
-                    AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield", action: { hub.go(CheinLink.to("appeal")) })
-                    AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle", action: { hub.go(CheinLink.to("report-list")) })
+                    if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
+                        AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield", action: { hub.go(CheinLink.to("appeal")) })
+                    }
+                    if L15SettingsSource.data?.settingsHelpAvailable("report-list") ?? true {
+                        AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle", action: { hub.go(CheinLink.to("report-list")) })
+                    }
                     AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text", action: { hub.go(CheinLink.to("invoice-list")) })
                 }
                 AccountGroup(rise: 6) {

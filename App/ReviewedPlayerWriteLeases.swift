@@ -1001,6 +1001,11 @@ enum ReviewedPlayerReadRoute {
             guard method == "POST", let body = request.httpBody, !body.isEmpty else { return false }
             return true
         }
+        if relative == "api/coop/complaint/topics" || relative == "api/coop/complaint/mine" {
+            guard method == "POST" else { return false }
+            guard let body = request.httpBody, !body.isEmpty else { return true }
+            return (try? JSONSerialization.jsonObject(with: body)) is [String: Any]
+        }
         return nil
     }
     /// Handover 21. Non-cash pledge, claim and the exact coupon root. Cash refund is not in this set.
