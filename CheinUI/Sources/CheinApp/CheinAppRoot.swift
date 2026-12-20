@@ -85,7 +85,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
             AnyView(L13OrdersRoot(
                 pageID: id,
                 state: state,
-                params: id == "ticket-detail" ? params.filter { $0.key == "id" } : [:]
+                params: L13RootParams.filter(id, params)
             ))
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
@@ -125,6 +125,15 @@ enum L19RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         guard id == "play-session" else { return [:] }
         return params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
+    }
+}
+
+/// The order / ticket id a pushing lane hands to L13 (主页 我的订单 card → order-detail). Without it the detail falls back
+/// to the sample order and shows 订单暂不可查看 without a request.
+enum L13RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "id" }
     }
 }
 

@@ -95,6 +95,24 @@ import XCTest
         fake.result = true; await model.openReviewedDestination(value); XCTAssertEqual(model.state, .opened)
         model.invalidate(); XCTAssertNil(model.selected)
     }
+    /// QA-083: the dialog reads `apps` on every redraw; `canOpenURL` runs once per presentation.
+    func testInstalledMapAppsAreProbedOncePerPresentation() {
+        let fake = SyntheticPlatformMapAdapter()
+        fake.installed = [.apple, .amap]
+        let model = PlatformExternalMaps(opener: fake, copier: fake, enabled: true)
+        let value = PlatformMapDestination(name: "老城钟楼", latitude: 23.13, longitude: 113.26)
+        model.select(value)
+        for _ in 0..<1_000 { XCTAssertEqual(model.apps, [.apple, .amap]) }
+        XCTAssertEqual(fake.installedProbes, 1)
+        fake.installed = [.apple, .amap, .baidu]
+        model.select(value)
+        XCTAssertEqual(model.apps, [.apple, .amap, .baidu]); _ = model.apps
+        XCTAssertEqual(fake.installedProbes, 2)
+        model.invalidate(); _ = model.apps; _ = model.apps
+        XCTAssertEqual(fake.installedProbes, 3)
+        XCTAssertEqual(PlatformExternalMaps(opener: fake, copier: fake).apps, [])
+        XCTAssertEqual(fake.installedProbes, 3)
+    }
     /// P1-21 (MP `wx.openLocation` app choice): installed apps are offered and the chosen one opens.
     func testMapAppChoiceOpensChosenAppWithGCJWalkingLink() async throws {
         let fake = SyntheticPlatformMapAdapter()

@@ -733,6 +733,7 @@ extension EnvironmentValues {
     @State private var model: PlatformExternalMaps?
     @State private var review = false
     @Environment(\.cyThemeLook) private var look
+    @Environment(\.scenePhase) private var scenePhase
     private var surface: CYDSSurface { CYDSSurface(look: look) }
 
     var body: some View {
@@ -759,6 +760,7 @@ extension EnvironmentValues {
             model?.select(destination)
         }
         .onChange(of: destination) { _, next in review = false; model?.select(next) }
+        .onChange(of: scenePhase) { _, next in if next == .active { model?.select(destination) } }
         .onDisappear { review = false; model?.invalidate(); model = nil }
     }
 }
