@@ -298,7 +298,8 @@ struct L19ThemePicker: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, L19PickerMetric.heroGap)
         }
-        .background(L19LookColor.rgb(24, 24, 26))
+        // r4 skin `.gameplay-themecard` body is --r4-card (the player surface token), not neutral grey.
+        .background(CheinColor.surface)
         .clipShape(CheinRadius.continuous(CheinRadius.l))
         .modifier(L19Rise())
     }

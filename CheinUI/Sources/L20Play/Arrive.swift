@@ -69,10 +69,15 @@ struct PlayArrivePage: View {
                     .id(session.state)
                     .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)))
                 }
+                // .op-card / .op-row: 8 pt row padding, 15 pt, hairline between rows.
                 PlayCard {
-                    KV(key: "站点", value: Arrivals.station)
-                    KV(key: "地址", value: Arrivals.address)
-                    KV(key: "章节", value: Arrivals.chapter)
+                    VStack(spacing: 0) {
+                        ArriveRow(key: "站点", value: Arrivals.station)
+                        Divider().overlay(CheinColor.separator)
+                        ArriveRow(key: "地址", value: Arrivals.address)
+                        Divider().overlay(CheinColor.separator)
+                        ArriveRow(key: "章节", value: Arrivals.chapter)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
@@ -87,6 +92,15 @@ struct PlayArrivePage: View {
         .task(id: session.state) { await countdown() }
     }
 
+    /// Prototype `tn-open` with tn=station: play-nav belongs to L19; a build that cannot open it reports instead.
+    private func navigate() {
+        if CheinRoute.canOpen("play-nav") {
+            session.open("play-nav", state: "navigating", params: ["tn": "station"])
+        } else {
+            session.report("已在地图打开步行导航")
+        }
+    }
+
     private var stepIndex: Int? {
         ["approaching", "in-range", "passed"].firstIndex(of: session.state)
     }
@@ -97,6 +111,7 @@ struct PlayArrivePage: View {
             case "approaching":
                 PButton("我已到达 · 走近后点亮", enabled: false) {}
                     .opacity(0.45)
+                PButton("开始导航", kind: .secondary) { navigate() }
                 PButton("为什么还不能到达", kind: .secondary) { session.sheet = .whyArrive }
             case "in-range":
                 SealHold(title: "按住盖印 · 我已到达", glyph: "码", seal: "老码头", detail: "第 3 站 · 已到达") {
@@ -105,6 +120,7 @@ struct PlayArrivePage: View {
                 PButton("扫现场的码", kind: .secondary) { session.open("play-scan") }
             case "too-far":
                 PButton("换一条近的路线") { session.open("play-hub") }
+                PButton("开始导航", kind: .secondary) { navigate() }
                 PButton("判定规则", kind: .secondary) { session.sheet = .whyArrive }
             case "weak-gps":
                 PButton("扫码到达") { session.open("play-scan") }
@@ -611,7 +627,7 @@ struct PlayProofPage: View {
             VerificationCard {
                 Txt("照片怎么用", weight: .bold)
                     .padding(.top, 4)
-                Txt("照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。", style: .subhead, role: .secondary)
+                Txt("只用于判定本站 · 不公开 · 30 天后删除", style: .subhead, role: .secondary)
                     .lineSpacing(4)
                     .padding(.vertical, 2)
             }
@@ -849,5 +865,21 @@ struct AppealPhotoSheet: View {
                 session.report("已提交申诉 · 结果会通知你", haptic: .success)
             }
         }
+    }
+}
+
+/// `.op-row`: label in ink2, value semibold, 8 pt vertical padding (compact, unlike the 44 pt KV row).
+private struct ArriveRow: View {
+    let key: String
+    let value: String
+
+    @ViewBuilder var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+            Txt(key, style: .subhead, role: .secondary)
+            Spacer(minLength: CheinSpace.side)
+            Txt(value, style: .subhead, weight: .semibold, align: .trailing)
+        }
+        .padding(.vertical, CheinRadius.xs)
+        .accessibilityElement(children: .combine)
     }
 }

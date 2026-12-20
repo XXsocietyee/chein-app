@@ -64,6 +64,13 @@ struct L19GameShell: View {
         return webLive
     }
 
+    /// zz-games.js pins 开始导航 over the theme-world game, and zzz-1219c-play-menu.js draws a glass 更多 pill that opens
+    /// the in-play tools; both only outside the nav states. Monopoly and City Fog keep their own in-game HUD.
+    private var showsPlayHUD: Bool {
+        (model.pageID == "play-session" || model.pageID == "orienteering") && reviewPhase == nil
+            && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
+    }
+
     private var monopolyNav: String? {
         guard model.pageID == "monopoly", let reviewPhase else { return nil }
         return reviewPhase.rawValue
@@ -119,6 +126,9 @@ struct L19GameShell: View {
             if let islandLive {
                 L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
                     .frame(maxWidth: .infinity)
+            }
+            if showsPlayHUD {
+                L19GamePlayHUD(onStartNav: resumeNav)
             }
             if sessionPage != nil {
                 Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
@@ -197,6 +207,59 @@ struct L19GameShell: View {
             )
             .frame(maxHeight: CheinSpace.rowHeight * 5)
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+}
+
+/// The prototype's controls over the embedded theme-world game (zz-games.js pinStart: 开始导航 at top 108 / right 16,
+/// height 44, primary; zzz-1219c-play-menu.js: glass 更多 pill bottom-leading). Buttons, never swipes (owner).
+private struct L19GamePlayHUD: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    let onStartNav: () -> Void
+
+    var body: some View {
+        ZStack {
+            Button {
+                model.pulse(.light)
+                onStartNav()
+            } label: {
+                Text(L19Copy.startNav.text(lang))
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
+            }
+            .buttonStyle(L19Press())
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.top, 108)
+            .padding(.trailing, CheinSpace.side)
+            .ignoresSafeArea(edges: .top)
+
+            Button {
+                model.sheet = .tools
+                model.pulse()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "ellipsis")
+                        .font(.chein(.footnote, weight: .bold))
+                        .accessibilityHidden(true)
+                    Text(L19Copy.tools.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(CheinColor.separator, lineWidth: 0.5))
+                .modifier(L19GlassIn())
+            }
+            .buttonStyle(L19Press())
+            .accessibilityLabel(Text(L19Copy.tools.text(lang)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .padding(.leading, CheinSpace.side)
+            .padding(.bottom, CheinRadius.xs)
         }
     }
 }

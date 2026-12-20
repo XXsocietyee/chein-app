@@ -107,9 +107,11 @@ struct PlayLeadPage: View {
                     FidBTag(zh: "第三章进行中", tone: .success)
                 }
                 Txt("黄线是全队的足迹，绿线是你的。林野离站 240 m。", role: .secondary)
+                PButton("开始导航", kind: .secondary) { navigate() }
             }
             .padding(.horizontal, CheinSpace.side)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
+            // .tl-grid: three equal columns, 10 pt gap.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 tile("play.fill", session.roundStarted ? "已开局" : "开局", on: session.roundStarted) {
                     session.roundStarted = true
                     session.report("已开局")
@@ -249,6 +251,15 @@ struct PlayLeadPage: View {
             .accessibilityHidden(true)
     }
 
+    /// Prototype `tn-open` with tn=team: play-nav belongs to L19; a build that cannot open it reports instead.
+    private func navigate() {
+        if CheinRoute.canOpen("play-nav") {
+            session.open("play-nav", state: "navigating", params: ["tn": "team"])
+        } else {
+            session.report("已在地图打开步行导航")
+        }
+    }
+
     private func tile(_ system: String, _ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         FidCTile(action: action) {
             VStack(spacing: CheinSpace.cardGap / 2) {
@@ -257,8 +268,9 @@ struct PlayLeadPage: View {
                 Txt(title, style: .footnote, weight: .semibold, role: on ? .success : .primary, align: .center)
             }
             .foregroundStyle(on ? CheinColor.success : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.cardGap + CheinRadius.xs)
-            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            .padding(.vertical, CheinRadius.s)
+            .padding(.horizontal, CheinRadius.xs)
             .background(on ? CheinColor.success.opacity(0.16) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .overlay {
                 CheinRadius.continuous(CheinRadius.m)
@@ -590,7 +602,7 @@ struct PlaySensorPage: View {
                 Txt("在这里用按钮或拖动练习，无需授权传感器。成绩仅在本次练习中显示。", en: "Practice with taps and drags. No sensor access is needed. Results last for this practice session.", role: .secondary)
                     .padding(.horizontal, CheinSpace.side)
             } else {
-                Txt("有的站要用手机本身来解：方向、晃动、声音、步数。原生 App 会读真实的传感器，这里用按钮和拖动模拟。", role: .secondary)
+                Txt("用手机解题：方向、晃动、声音、步数", role: .secondary)
                     .padding(.horizontal, CheinSpace.side)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.s), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: CheinRadius.s) {

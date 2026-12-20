@@ -201,6 +201,9 @@ struct L19TurnSheet: View {
     let onEnd: () -> Void
     let onBegin: () -> Void
     let onResume: () -> Void
+    /// Pause and hint live in the Live Activity in the prototype; in-app they are the card's context menu.
+    var onPause: (() -> Void)? = nil
+    var onHint: (() -> Void)? = nil
 
     @State private var follow = true
     @State private var heading = false
@@ -212,10 +215,12 @@ struct L19TurnSheet: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onEnd)
                 .accessibilityLabel(Text(CheinCopy(zh: "结束导航", en: "End navigation").text(lang)))
+            // nav-turn.js .tn: left/right 8, top 100, bottom 8 from the screen edges, not the safe area.
             sheet
                 .padding(.horizontal, 8)
                 .padding(.top, 100)
                 .padding(.bottom, 8)
+                .ignoresSafeArea()
         }
         .onAppear { haptic(phase) }
         .onChange(of: phase) { _, next in haptic(next) }
@@ -248,14 +253,6 @@ struct L19TurnSheet: View {
         ZStack {
             L19Photo(name: L19Media.map)
             L19NavRoute(follow: follow, phase: phase)
-            Text(CheinCopy(zh: follow ? "跟随" : "回到当前位置", en: follow ? "跟随" : "Recenter").text(lang))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(.ultraThinMaterial, in: Capsule())
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                .padding(16)
         }
         .contentShape(Rectangle())
         .onTapGesture { follow.toggle() }
@@ -268,7 +265,7 @@ struct L19TurnSheet: View {
         } else if phase == .go {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Text(preset.glyph)
+                    Image(systemName: L19NavGlyph.symbol(preset.glyph))
                         .font(.system(size: 40, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: 64, height: 64)
@@ -282,9 +279,15 @@ struct L19TurnSheet: View {
                             .foregroundStyle(CheinColor.textPrimary)
                     }
                 }
-                Text(CheinCopy(zh: "然后前往", en: "然后前往").text(lang) + " · " + preset.dest)
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.up")
+                        .font(.chein(.footnote, weight: .bold))
+                        .frame(width: 18, height: 18)
+                        .accessibilityHidden(true)
+                    Text(CheinCopy(zh: "然后前往", en: "Then").text(lang) + " · " + preset.dest)
+                        .font(.chein(.footnote, weight: .semibold))
+                }
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.88))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -292,8 +295,9 @@ struct L19TurnSheet: View {
             }
             .padding(.leading, 8)
             .padding(.trailing, 16)
-            .padding(.vertical, 8)
-            .background(Color(red: 12 / 255, green: 18 / 255, blue: 28 / 255).opacity(0.82), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+            .background(L19NavGlyph.panel(26))
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Text(statusTitle.text(lang))
@@ -328,12 +332,27 @@ struct L19TurnSheet: View {
                 metric(CheinCopy(zh: "\(preset.remainMeters) 米", en: "\(preset.remainMeters) m").text(lang), CheinCopy(zh: "剩余距离", en: "Distance left"))
             }
             if phase == .paused {
-                pill(CheinCopy(zh: "继续导航", en: "Resume navigation"), fill: CheinColor.accent, ink: .white, action: onResume)
+                pill(CheinCopy(zh: "继续导航", en: "Resume navigation"), fill: L19NavGlyph.route, ink: .white, action: onResume)
             }
             pill(CheinCopy(zh: "结束导航", en: "End navigation"), fill: CheinColor.destructive.opacity(0.2), ink: CheinColor.destructive, action: onEnd)
         }
         .padding(14)
-        .background(Color(red: 16 / 255, green: 20 / 255, blue: 28 / 255).opacity(0.82), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(L19NavGlyph.panel(28))
+        .contextMenu {
+            if let onPause {
+                Button(action: onPause) {
+                    Label(
+                        phase == .paused ? CheinCopy(zh: "继续导航", en: "Resume navigation").text(lang) : CheinCopy(zh: "暂停导航", en: "Pause navigation").text(lang),
+                        systemImage: phase == .paused ? "play.fill" : "pause.fill"
+                    )
+                }
+            }
+            if let onHint {
+                Button(action: onHint) {
+                    Label(CheinCopy(zh: "提示", en: "Hint").text(lang), systemImage: "lightbulb")
+                }
+            }
+        }
     }
 
     private var arrived: some View {
@@ -354,18 +373,19 @@ struct L19TurnSheet: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(red: 16 / 255, green: 20 / 255, blue: 28 / 255).opacity(0.82), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(L19NavGlyph.panel(28))
     }
 
     private var sideButtons: some View {
-        VStack(spacing: 8) {
-            glassButton("square.3.layers.3d", label: CheinCopy(zh: "全览路线", en: "Overview")) { follow = false }
-            glassButton("location.north.line", label: CheinCopy(zh: "朝向", en: "Heading")) { heading.toggle() }
-            glassButton(follow ? "location.fill" : "location", label: CheinCopy(zh: "回到当前位置", en: "Recenter"), on: follow) { follow = true }
+        VStack(spacing: 10) {
+            glassButton("cube", label: CheinCopy(zh: "全览路线", en: "Overview")) { follow = false }
+            glassButton("safari", label: CheinCopy(zh: "朝向", en: "Heading")) { heading.toggle() }
+            glassButton("scope", label: CheinCopy(zh: follow ? "跟随中" : "回到当前位置", en: follow ? "Following" : "Recenter"), on: follow) { follow = true }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         .padding(.trailing, 12)
-        .padding(.bottom, phase == .arrive ? 230 : 210)
+        // nav-turn.js .tn-side: right 12, bottom 172, gap 10
+        .padding(.bottom, phase == .arrive ? 230 : 172)
         .accessibilityElement(children: .contain)
     }
 
@@ -396,14 +416,22 @@ struct L19TurnSheet: View {
         .accessibilityLabel(Text(title.text(lang)))
     }
 
+    /// .tn-side .glass-btn; the follow button is filled route blue while following (.tn-on).
     private func glassButton(_ system: String, label: CheinCopy, on: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: system)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(on ? CheinColor.accent : CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Circle())
-                .rotationEffect(.degrees(heading && system == "location.north.line" ? 40 : 0))
+                .background {
+                    if on {
+                        Circle().fill(L19NavGlyph.route)
+                    } else {
+                        Circle().fill(.ultraThinMaterial)
+                            .overlay(Circle().strokeBorder(CheinColor.separator, lineWidth: 0.5))
+                    }
+                }
+                .rotationEffect(.degrees(heading && system == "safari" ? 40 : 0))
         }
         .buttonStyle(L19Press())
         .accessibilityLabel(Text(label.text(lang)))
@@ -444,12 +472,24 @@ private struct L19NavRoute: View {
                 path.move(to: first)
                 for point in points.dropFirst() { path.addLine(to: point) }
             }
-            .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: follow ? 5 : 3.5, lineCap: .round, lineJoin: .round))
-            Circle()
-                .fill(Color.white)
-                .frame(width: 18, height: 18)
-                .overlay(Circle().fill(CheinColor.accent).padding(4))
-                .position(puck(in: points))
+            .stroke(L19NavGlyph.route, style: StrokeStyle(lineWidth: follow ? 14 : 10, lineCap: .round, lineJoin: .round))
+            // nav-turn.js puck: route-blue disc, white rim and heading arrow, a translucent cone ahead.
+            ZStack {
+                L19NavCone()
+                    .fill(L19NavGlyph.route.opacity(0.38))
+                    .frame(width: 58, height: 72)
+                    .offset(y: -36)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 52, height: 52)
+                Circle()
+                    .fill(L19NavGlyph.route)
+                    .frame(width: 40, height: 40)
+                Image(systemName: "location.north.fill")
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(Color.white)
+            }
+            .position(puck(in: points))
         }
         .scaleEffect(follow ? 1.08 : 0.82, anchor: .center)
         .animation(CheinMotion.glass, value: follow)
@@ -461,6 +501,45 @@ private struct L19NavRoute: View {
         var point = points[index]
         if phase == .reroute { point.x += 16 }
         return point
+    }
+}
+
+/// Lane-private nav colours and glyphs (kit request K-G8-1: a nav route token in CheinDesign).
+enum L19NavGlyph {
+    /// nav-turn.js route / puck / follow / resume: #0A84FF.
+    static let route = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
+
+    /// .tn-ban / .tn-card: rgba(12,18,28,.78) glass with a 0.5 pt light border.
+    static func panel(_ radius: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Color(red: 12 / 255, green: 18 / 255, blue: 28 / 255).opacity(0.82))
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+            )
+    }
+
+    /// The maneuver arrow the prototype draws as SVG, as the matching SF Symbol.
+    static func symbol(_ glyph: String) -> String {
+        switch glyph {
+        case "↱": return "arrow.turn.up.right"
+        case "↰": return "arrow.turn.up.left"
+        case "●": return "mappin.circle.fill"
+        case "!": return "exclamationmark.triangle.fill"
+        case "Ⅱ": return "pause.fill"
+        default: return "arrow.up"
+        }
+    }
+}
+
+private struct L19NavCone: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.closeSubpath()
+        }
     }
 }
 
@@ -544,8 +623,7 @@ struct L19PlayNavPage: View {
     var body: some View {
         ZStack(alignment: .top) {
             L19Photo(name: L19Media.map).ignoresSafeArea()
-            L19TurnSheet(phase: phase, preset: preset, onEnd: end, onBegin: begin, onResume: resume)
-            L19NavIsland(live: preset.live(phase: phase), onPause: pause, onHint: hint, onOpen: {})
+            L19TurnSheet(phase: phase, preset: preset, onEnd: end, onBegin: begin, onResume: resume, onPause: pause, onHint: hint)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.surface)
