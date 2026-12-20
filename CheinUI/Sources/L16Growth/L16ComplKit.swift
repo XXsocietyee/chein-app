@@ -295,41 +295,8 @@ struct L16ComplTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { i in
-                Button {
-                    guard index != i else { return }
-                    taps += 1
-                    withAnimation(CheinMotion.pop) { index = i }
-                } label: {
-                    Text(titles[i].text(lang))
-                        .font(.chein(.subhead, weight: index == i ? .bold : .semibold))
-                        .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .overlay(alignment: .bottom) {
-                            if index == i {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2 - CheinRadius.xs / 8)
-                                    .matchedGeometryEffect(id: "bar", in: bar)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L16ComplRowPress())
-                .accessibilityAddTraits(index == i ? .isSelected : [])
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.secondaryFill)
-                .frame(height: CheinRadius.xs / CheinRadius.xs)
-                .allowsHitTesting(false)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .cheinHaptic(.selection, trigger: taps)
+        // 12-20 parity: the `.r5a .seg` segmented control (L16PillTabs), same selection and haptic.
+        L16PillTabs(titles: titles, index: $index)
     }
 }
 

@@ -38,39 +38,8 @@ private struct L16BountyTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { i in
-                Button {
-                    guard index != i else { return }
-                    taps += 1
-                    withAnimation(CheinMotion.pop) { index = i }
-                } label: {
-                    Text(titles[i].text(lang))
-                        .font(.chein(.subhead, weight: index == i ? .bold : .semibold))
-                        .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinRadius.xs / 4)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .overlay(alignment: .bottom) {
-                            if index == i {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: 3)
-                                    .matchedGeometryEffect(id: "bar", in: bar)
-                                    .offset(y: 1)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L16Press())
-                .accessibilityAddTraits(index == i ? AccessibilityTraits.isSelected : AccessibilityTraits())
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(CheinColor.secondaryFill).frame(height: 1)
-        }
-        .cheinHaptic(.selection, trigger: taps)
+        // 12-20 parity: the `.r5a .seg` segmented control (L16PillTabs), same selection and haptic.
+        L16PillTabs(titles: titles, index: $index)
     }
 }
 
@@ -262,7 +231,6 @@ struct VideoBountyPage: View {
                     CheinCopy(zh: "我的投稿", en: "My submissions"),
                     CheinCopy(zh: "播放与应计", en: "Plays and accruals"),
                 ], index: $tab)
-                .padding(.horizontal, CheinSpace.side)
                 .l16GrowRise(1)
                 ZStack(alignment: .top) {
                     if tab == 0 {
@@ -331,7 +299,7 @@ struct VideoBountyPage: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: CheinRadius.s)
                 if !live || liveCampaign != nil {
-                    L16Tag(text: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: .success)
+                    L16DotStatus(word: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: CheinColor.success)
                 }
             }
             if let formDetail {

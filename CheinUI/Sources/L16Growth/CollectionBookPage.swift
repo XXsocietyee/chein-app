@@ -92,16 +92,49 @@ struct CollectionBookPage: View {
                     actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                 ) { bus.push(CheinLink.to("login"), lang: lang) }
             case "normal":
+                // Top: the 我的城市收藏 entry (moved here 12-19), then the four deck counts as stat columns.
+                L16Arrive(index: 0) { cityCollection }
+                L16StatGrid(stats: decks.map { L16Stat(value: "\($0.names.count)", label: $0.title.text(lang)) })
+                    .padding(.bottom, CheinRadius.xs)
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { index, item in
-                    L16Arrive(index: index) {
+                    L16Arrive(index: index + 1) {
                         deckView(item)
                     }
-                    // `.lt { margin-bottom: 20px }` above the first deck: 4 pt on top of the page stack gap.
-                    .padding(.top, index == 0 ? CheinRadius.xs / 2 : 0)
                 }
             default:
                 EmptyView()
             }
+        }
+    }
+
+    /// entries.js `rv-cb`: gold-star tile, title, subtitle, chevron → sc-collection.
+    private var cityCollection: some View {
+        L16ListCard {
+            Button {
+                bus.push(CheinLink.to("sc-collection"), lang: lang)
+            } label: {
+                HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+                    L16TintTile(symbol: "star.fill", tint: CheinColor.raised)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                        Text(CheinCopy(zh: "我的城市收藏", en: "My city collection").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Text(CheinCopy(zh: "到店在 AR 里找到的招牌收藏品", en: "Signature collectibles found in shops in AR").text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: L16Metric.rowHeight)
+                .padding(.horizontal, L16Metric.rowInset)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L16Press())
         }
     }
 
@@ -125,15 +158,15 @@ struct CollectionBookPage: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(item.title.text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: CheinSpace.side)
                 Text("\(item.names.count) / \(item.names.count + item.locked)")
-                    .font(.chein(.footnote))
+                    .font(.chein(.subhead, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .accessibilityLabel(Text(lang == .en
                         ? "\(item.names.count) collected, \(item.locked) locked"
                         : "已收集 \(item.names.count) 个，未解锁 \(item.locked) 个"))
@@ -148,8 +181,7 @@ struct CollectionBookPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        // `.cb-deck { margin-bottom: 22px }` = 6 pt + the page stack gap.
-        .padding(.bottom, CheinRadius.xs - 2)
+        .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(lang == .en
             ? "\(item.title.en), \(item.names.count) collected, \(item.locked) locked"
@@ -166,41 +198,38 @@ struct CollectionBookPage: View {
         } label: {
             ZStack(alignment: .bottomLeading) {
                 if deck.seal {
-                    sealFace(name)
+                    sealFace(name, index: index)
                 } else {
                     photoFace(deck: deck, index: index)
+                    Text(name.text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .shadow(color: CheinColor.ground.opacity(0.7), radius: CheinRadius.xs / 2, y: 1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                        .padding(CheinRadius.xs * 0.75)
                 }
-                Text(name.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(deck.seal ? CheinColor.primaryText.opacity(0.72) : CheinColor.textPrimary)
-                    .shadow(color: deck.seal ? Color.clear : CheinColor.ground.opacity(0.7), radius: CheinRadius.xs / 2, y: 1)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
-                    .padding(CheinRadius.xs * 0.75)
             }
             .frame(maxWidth: .infinity)
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
-            .clipShape(CheinRadius.continuous(CheinRadius.s))
-            .contentShape(CheinRadius.continuous(CheinRadius.s))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .contentShape(CheinRadius.continuous(CheinRadius.card))
         }
         .accessibilityLabel(Text(lang == .en ? "\(deck.one.en) \(name.en)" : "\(deck.one.zh) \(name.zh)"))
     }
 
-    /// `.cb-seal`: paper ground, a red square seal rotated −6° centred on the card at 58 % of its width, 20 pt serif glyph.
-    private func sealFace(_ name: CheinCopy) -> some View {
-        GeometryReader { geo in
-            let w = geo.size.width * 0.58
-            ZStack {
-                CheinColor.collectionPaper
-                Text(String(name.zh.prefix(1)))
-                    .font(.chein(.title3, weight: .bold))
-                    .fontDesign(.serif)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: w, height: w)
-                    .background(CheinColor.collectionInk, in: CheinRadius.continuous(CheinRadius.xs))
-                    .rotationEffect(.degrees(-6))
-                    .accessibilityHidden(true)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    /// Direction A seal card: dark card, a 56 pt seal (slight tilt) centred, the place name under it.
+    private func sealFace(_ name: CheinCopy, index: Int) -> some View {
+        ZStack {
+            CheinColor.surface
+            VStack(spacing: CheinRadius.s) {
+                L16SealTile(glyph: String(name.zh.prefix(1)), size: CheinSpace.fieldHeight - CheinRadius.xs / 4, rotation: [-5, 3, -2, 6][index % 4])
+                Text(name.text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.horizontal, CheinRadius.xs / 2)
             }
         }
     }
@@ -233,8 +262,8 @@ struct CollectionBookPage: View {
             }
             .frame(maxWidth: .infinity)
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
-            .clipShape(CheinRadius.continuous(CheinRadius.s))
-            .contentShape(CheinRadius.continuous(CheinRadius.s))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .contentShape(CheinRadius.continuous(CheinRadius.card))
         }
         .accessibilityLabel(Text(CheinCopy(zh: "未解锁", en: "Locked").text(lang)))
         .accessibilityHint(Text(CheinCopy(zh: "继续探索解锁", en: "Keep exploring to unlock").text(lang)))
