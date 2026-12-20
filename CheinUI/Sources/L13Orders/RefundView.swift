@@ -193,214 +193,59 @@ struct L13RefundView: View {
         }
     }
 
+    /// `refund` (cy-danger-confirm): no form page — the confirm card centred over the dimmed page.
     private var form: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                L13ScrollProbe()
-                L13LargeTitle(copy: L13Copy.refundTitle)
-                summary
-                    .padding(.top, CheinSpace.side)
-                // Live refunds cover the whole order (cancel-refund has no seat count), so no seat stepper.
-                if order.qty > 1 && session.data == nil {
-                    L13SectionTitle(copy: L13Copy.howMany)
-                    L13Group {
-                        HStack {
-                            L13Text(copy: L13Copy.refundCount(qty, order.qty))
-                            Spacer()
-                            HStack(spacing: 0) {
-                                step(false)
-                                step(true)
-                            }
-                            .background {
-                                CheinRadius.continuous(8)
-                                    .fill(CheinColor.secondaryFill)
-                                    .frame(height: 32)
-                                    .overlay {
-                                        Rectangle()
-                                            .fill(CheinColor.textTertiary)
-                                            .frame(width: 0.5, height: 32)
-                                    }
-                            }
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinSpace.rowHeight)
+            // A clear page-height layer keeps the card centred; an AX5 card taller than the page still scrolls.
+            ZStack {
+                Color.clear
+                    .containerRelativeFrame(.vertical)
+                    .accessibilityHidden(true)
+                L13RefundConfirmCard(
+                    title: L13Copy.cancelSignupTitle,
+                    message: confirmMessage,
+                    rows: confirmRows,
+                    tiers: !order.free,
+                    currentTier: session.data == nil ? .full : nil,
+                    confirm: order.free ? L13Copy.cancelSignup : L13Copy.refundTitle,
+                    submitting: live == "submitting",
+                    onCancel: {
+                        session.pulse(.selection)
+                        session.back()
+                    },
+                    onConfirm: {
+                        guard live != "submitting" else { return }
+                        session.pulse(.medium)
+                        live = "submitting"
                     }
-                    L13Footnote(copy: L13Copy.partialNote)
-                }
-                L13SectionTitle(copy: L13Copy.reasonHeading)
-                L13Group {
-                    ForEach(L13Fixtures.reasons.indices, id: \.self) { index in
-                        Button {
-                            reason = index
-                            missing = nil
-                            session.pulse(.selection)
-                        } label: {
-                            // `.ticketing-b-radio`: 22 pt ring / filled check, 15 pt label, 48 pt row, hairline from 50 pt.
-                            HStack(spacing: CheinRadius.s) {
-                                Image(systemName: reason == index ? "checkmark.circle.fill" : "circle")
-                                    .font(.chein(.title3))
-                                    .foregroundStyle(reason == index ? CheinColor.success : CheinColor.textTertiary)
-                                    .frame(width: 22, height: 22)
-                                    .contentTransition(.symbolEffect(.replace))
-                                L13Text(copy: L13Fixtures.reasons[index], style: .subhead)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.vertical, CheinRadius.s)
-                            .frame(minHeight: CheinHit.minimum + 4)
-                            .contentShape(Rectangle())
-                            .overlay(alignment: .top) {
-                                if index > 0 {
-                                    Rectangle()
-                                        .fill(CheinColor.textTertiary.opacity(0.4))
-                                        .frame(height: 0.5)
-                                        .padding(.leading, CheinSpace.side + 22 + CheinRadius.s)
-                                        .accessibilityHidden(true)
-                                }
-                            }
-                        }
-                        .buttonStyle(L13RowPressStyle())
-                        .accessibilityAddTraits(reason == index ? .isSelected : [])
-                    }
-                }
-                if reason == L13Fixtures.reasons.count - 1 {
-                    ZStack(alignment: .topLeading) {
-                        if note.isEmpty {
-                            Text(L13Copy.notePlaceholder.text(lang))
-                                .font(.chein(.subhead))
-                                .foregroundStyle(CheinColor.textTertiary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(CheinSpace.side)
-                                .allowsHitTesting(false)
-                        }
-                        TextEditor(text: $note)
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .scrollContentBackground(.hidden)
-                            .padding(CheinRadius.s)
-                            .frame(minHeight: CheinSpace.fieldHeight)
-                    }
-                    .frame(minHeight: 90)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s - 2)
-                    .accessibilityLabel(Text(L13Copy.noteLabel.text(lang)))
-                    .onChange(of: note) { _, new in
-                        if new.count > 200 { note = String(new.prefix(200)) }
-                    }
-                    L13Text(copy: L13Copy.noteCount(note.count), style: .caption, color: CheinColor.textTertiary, alignment: .trailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.horizontal, CheinSpace.side)
-                }
-                L13SectionTitle(copy: L13Copy.refundAmount)
-                L13Group {
-                    L13KVRow(label: L13Copy.ticketRefund.text(lang), value: L13Money.exact(calc.gross))
-                    // Live: the service decides the fee; the no-fee line is the sample rule.
-                    if session.data == nil {
-                        L13KVRow(label: L13Copy.fee.text(lang), value: L13Copy.noFee.text(lang), valueColor: CheinColor.success)
-                    }
-                    if order.points > 0 {
-                        L13KVRow(label: L13Copy.pointsBack.text(lang), value: L13Copy.pointsValue(calc.points).text(lang))
-                    }
-                    L13KVRow(label: L13Copy.cashBack.text(lang), value: L13Money.exact(calc.cash), emphasize: true)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                    L13Text(copy: L13Copy.cashNote, style: .footnote, color: CheinColor.textTertiary)
-                    Button { session.sheet = .refundRules } label: {
-                        L13Text(copy: L13Copy.refundRules, style: .footnote, weight: .semibold, color: CheinColor.accent)
-                            .frame(minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(.plain)
-                }
+                )
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.horizontal, CheinSpace.side)
-                L13SectionTitle(copy: L13Copy.afterCancel)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    consequence("calendar", L13Copy.spotReleased)
-                    if order.qty > 1 { consequence("exclamationmark.triangle", L13Copy.companionLoses) }
-                    consequence("exclamationmark.triangle", L13Copy.cannotUndo)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs)
+                .padding(.vertical, CheinSpace.side)
             }
-            .padding(.bottom, CheinSpace.sectionTop)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .top) { L13ScrollProbe() }
         }
+        .scrollBounceBehavior(.basedOnSize)
         .coordinateSpace(name: "l13scroll")
-        .safeAreaInset(edge: .bottom) { submitBar }
+        // `.xm-rf-mask`: the page behind dims to black 56 %.
+        .background(CheinColor.primaryText.opacity(0.56))
     }
 
-    private var submitBar: some View {
-        VStack(spacing: CheinSpace.side) {
-            if live == "submitting" {
-                ProgressView()
-                    .tint(CheinColor.destructive)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.destructive.opacity(0.16), in: Capsule())
-                    .accessibilityLabel(Text(L13Copy.submitRefund.text(lang)))
-            } else {
-                L13Pill(title: L13Copy.submitRefund.text(lang), role: .destructive, dimmed: reason < 0) {
-                    submit()
-                }
-            }
-            if let missing {
-                Text(missing)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
-        .background(CheinColor.ground)
+    private var confirmMessage: String {
+        if order.free { return L13RefundCopy.freeBody.text(lang) }
+        let deadline: String = {
+            if session.data == nil { return L13RefundCopy.sampleDeadline.text(lang) }
+            guard let line = order.facts?.refundDeadline?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return "" }
+            return line
+        }()
+        return L13RefundCopy.body.text(lang) + deadline
     }
 
-    private func step(_ up: Bool) -> some View {
-        Button {
-            let next = qty + (up ? 1 : -1)
-            if next < 1 {
-                session.toast(L13Copy.atLeastOne, haptic: .warning)
-            } else if next > order.qty {
-                session.toast(L13Copy.atMost(order.qty), haptic: .warning)
-            } else {
-                qty = next
-                session.pulse(.selection)
-            }
-        } label: {
-            Image(systemName: up ? "plus" : "minus")
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text((up ? L13Copy.moreTickets : L13Copy.fewer).text(lang)))
-    }
-
-    private func consequence(_ symbol: String, _ copy: CheinCopy) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-            Image(systemName: symbol)
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.warning)
-            L13Text(copy: copy, style: .footnote, color: CheinColor.textSecondary)
-        }
-    }
-
-    private func submit() {
-        guard reason >= 0 else {
-            missing = L13Copy.chooseReason.text(lang)
-            session.toast(L13Copy.chooseReason, haptic: .warning)
-            return
-        }
-        missing = nil
-        let quote = calc
-        session.ask(L13Dialog(
-            title: L13Copy.cancelSignupTitle,
-            message: L13Copy.confirmCancel(cash: L13Money.exact(quote.cash), points: quote.points),
-            confirm: L13Copy.confirmRefund,
-            cancel: L13Copy.notNow,
-            destructive: true,
-            onConfirm: { live = "submitting" }
-        ))
+    private var confirmRows: [(String, CheinCopy)] {
+        var rows: [(String, CheinCopy)] = [("calendar", order.free ? L13RefundCopy.freeSpot : L13Copy.spotReleased)]
+        if order.qty > 1 { rows.append(("exclamationmark.triangle.fill", L13Copy.companionLoses)) }
+        rows.append(("exclamationmark.triangle.fill", L13RefundCopy.voids))
+        return rows
     }
 
     private var success: some View {

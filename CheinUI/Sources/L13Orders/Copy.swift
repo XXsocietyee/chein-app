@@ -247,7 +247,8 @@ enum L13Copy {
 
     static let refundRules = CheinCopy(zh: "退款规则", en: "Refund rules")
     static let ruleEarly = CheinCopy(zh: "开场前 24 小时前申请：全额退款，无手续费。", en: "Request more than 24 hours before start: full refund, no fee.")
-    static let ruleLate = CheinCopy(zh: "开场前 24 小时内：不可自助退款，可申请人工售后。", en: "Within 24 hours before start: no self-service refunds; you can request manual after-sales support.")
+    static let ruleLate = CheinCopy(zh: "开场前 24 小时内申请：退 50%。", en: "Request within 24 hours before start: 50% refund.")
+    static let ruleAfter = CheinCopy(zh: "开场后：不可退款，可申请人工售后。", en: "After start: no refund; you can request manual after-sales support.")
     static let rulePoints = CheinCopy(zh: "积分抵扣部分按比例返还积分账户；现金原路退回，1–3 个工作日到账。", en: "The points-discounted portion is returned proportionally to your points account; cash is refunded to the original payment method within 1–3 business days.")
     static let ruleSeats = CheinCopy(zh: "已领取同行席位的同伴会同时失去游玩资格。", en: "A companion who claimed a seat will also lose play eligibility.")
     static let howMany = CheinCopy(zh: "退几张", en: "How many to refund")
