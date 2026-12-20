@@ -58,6 +58,8 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         // `coupon/coupon` is in openPages, which drops `scope`. The mini-program sends
         // scope=MERCHANT or omits it. The value is not a closed set.
         pages["subpackageMember/coupon/coupon"] = .init(allowed: ["scope"], required: [], ids: [])
+        // QA-233 / P50: the Christmas tree hunt; NativeSessionLinkIntake opens the native journey-xmas page.
+        pages["subpackageJourney/pages/xmas/index"] = .init(allowed: [], required: [], ids: [])
         for page in identifiedPages { pages[page] = identified }
         for page in optionalIDPages { pages[page] = optionalID }
         // Club pages (CLB-*-01 parity r1): the keys each MP page reads in onLoad. `clubId` and `id` are both
