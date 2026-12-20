@@ -12,8 +12,21 @@ public enum PlayExperienceCapability: Hashable {
     /// enable it; fixtures that script exact request order do not.
     case actionContextBinding
 }
+/// The GCJ-02 fix an answer carries for the server's start fence (MP pages/play/index.js:7747, `fix`).
+public struct PlayAnswerFix: Codable, Equatable, Sendable {
+    public let longitude: Double
+    public let latitude: Double
+    public let accuracyMeters: Double?
+    public init?(longitude: Double, latitude: Double, accuracyMeters: Double?) {
+        guard longitude.isFinite, latitude.isFinite, abs(longitude) <= 180, abs(latitude) <= 90 else { return nil }
+        self.longitude = longitude; self.latitude = latitude
+        self.accuracyMeters = accuracyMeters.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+    }
+}
 public enum PlayCompletionEvidence: Codable, Equatable {
-    case answer(String)
+    /// `fix` is the player's current location when one was available; the server refuses an answer before the
+    /// run started without it (开局前请先开启定位).
+    case answer(String, fix: PlayAnswerFix? = nil)
     case scan(String)
     /// Provider must return GCJ-02 for the source CN arrive contract. No conversion guess.
     /// `simulatedBySoftware` is nil for evidence journaled before the device reported it; such a replay keeps its original body.
@@ -118,9 +131,13 @@ public struct PlayExperienceService {
         var fields = try scopeFields(scope)
         fields["nodeId"] = String(nodeID)
         switch evidence {
-        case .answer(let answer):
+        case .answer(let answer, let fix):
             guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw APIError.invalidRequest }
             fields["answer"] = answer
+            if let fix {
+                fields["longitude"] = String(fix.longitude); fields["latitude"] = String(fix.latitude)
+                if let accuracy = fix.accuracyMeters { fields["accuracy"] = String(accuracy) }
+            }
         case .scan(let code):
             guard !code.isEmpty else { throw APIError.invalidRequest }
             // A5 (acceptance-r3 wave 6): every checkin carries the reviewed `nodeId`. The backend scopes each

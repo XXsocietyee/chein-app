@@ -239,9 +239,6 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
             }
         }.cyGroupedSurface()
         .navigationTitle(Text("roamSub.w208.session.title")).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { CYTextPill("action.close") { dismiss() } }
-        }
         // burn6 (std-refs §10.1): 分享足迹卡 switches visibility segments, so it is a pushed page, not a sheet.
         .navigationDestination(isPresented: $showShare) {
             if let record = model.supplement, let localReader, scenePhase == .active {

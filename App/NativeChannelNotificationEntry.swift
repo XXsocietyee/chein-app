@@ -7,11 +7,15 @@ import SwiftUI
     private func n(_ key: String) -> String { NativeChannelNotificationPresentation.localized("notification." + key, locale: locale) }
     let permission: NativeNotificationPermissionState
     let makeFlow: (NativeChannelNotificationScope?) -> NativeChannelNotificationCoordinator?
+    /// `api/im/notify-pref` has no backend controller yet; the entry stays hidden until it is live.
+    static var preferencesLive: Bool { ChinaReviewedRouteCapability.mark(for: "api/im/notify-pref") == .liveInProduction }
     var body: some View {
-        NavigationLink {
-            NativeChannelNotificationGlobalDestination(permission: permission, makeFlow: makeFlow)
-        } label: { Label { Text("notification.global.title", tableName: "NativeChannelNotification") } icon: { Image(systemName: "bell") } }
-        .accessibilityIdentifier("notification.settings.entry")
+        if Self.preferencesLive {
+            NavigationLink {
+                NativeChannelNotificationGlobalDestination(permission: permission, makeFlow: makeFlow)
+            } label: { Label { Text("notification.global.title", tableName: "NativeChannelNotification") } icon: { Image(systemName: "bell") } }
+            .accessibilityIdentifier("notification.settings.entry")
+        }
     }
 }
 
@@ -23,10 +27,12 @@ import SwiftUI
     let permission: NativeNotificationPermissionState
     let makeFlow: (NativeChannelNotificationScope) -> NativeChannelNotificationCoordinator?
     var body: some View {
-        NavigationLink {
-            NativeChannelNotificationDestination(scope: scope, permission: permission, makeFlow: makeFlow)
-        } label: { Label { Text("notification.channel.title", tableName: "NativeChannelNotification") } icon: { Image(systemName: "bell.badge") } }
-        .accessibilityIdentifier("notification.channel.entry")
+        if NativeChannelNotificationEntry.preferencesLive {
+            NavigationLink {
+                NativeChannelNotificationDestination(scope: scope, permission: permission, makeFlow: makeFlow)
+            } label: { Label { Text("notification.channel.title", tableName: "NativeChannelNotification") } icon: { Image(systemName: "bell.badge") } }
+            .accessibilityIdentifier("notification.channel.entry")
+        }
     }
 }
 

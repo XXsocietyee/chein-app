@@ -2054,7 +2054,6 @@ struct L13Cover: Identifiable {
         case couponRules
         case couponInfo
         case map(CheinCopy)
-        case call
         case refund
     }
 
@@ -2067,7 +2066,7 @@ struct L13Cover: Identifiable {
 
     var dialog: Bool {
         switch body {
-        case .call, .refund: true
+        case .refund: true
         default: false
         }
     }
@@ -2209,7 +2208,7 @@ struct L13CoverHost: View {
             rules
         case .couponInfo:
             info
-        case .walletMenu, .ticketMenu, .couponMenu, .map, .call, .refund:
+        case .walletMenu, .ticketMenu, .couponMenu, .map, .refund:
             EmptyView()
         }
     }
@@ -2279,9 +2278,6 @@ struct L13CoverHost: View {
                 closeTop()
                 session.go(CheinLink.to("channel-chat"), params: ["name": L13Copy.cheinSupport.zh])
             }
-            serviceRow(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
-                stack.append(L13Cover(body: .call))
-            }
             serviceRow(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
                 closeTop()
                 session.go(CheinLink.to("complaint"))
@@ -2312,23 +2308,18 @@ struct L13CoverHost: View {
     }
 
     private func dialog(_ cover: L13Cover) -> some View {
-        let refunding = cover.body.isRefund
-        return CheinAlertHost(
-            (refunding ? L13Copy.refundAsk : L13Copy.callTitle).text(lang),
-            message: (refunding ? L13Copy.refundAskDetail : L13Copy.callDetail).text(lang),
+        CheinAlertHost(
+            L13Copy.refundAsk.text(lang),
+            message: L13Copy.refundAskDetail.text(lang),
             actions: [
-                CheinPopupAction(refunding ? L13Copy.requestTicketRefund.text(lang) : L13Copy.call.text(lang)) {
+                CheinPopupAction(L13Copy.requestTicketRefund.text(lang)) {
                     stack.removeAll()
-                    if refunding {
-                        let ticket = session.currentTicket
-                        session.orderID = ticket.orderID
-                        session.go(CheinLink.to("refund"))
-                    } else {
-                        session.toast(L13Copy.calling, haptic: .light)
-                    }
+                    let ticket = session.currentTicket
+                    session.orderID = ticket.orderID
+                    session.go(CheinLink.to("refund"))
                 }
             ],
-            cancel: (refunding ? L13Copy.notNow : L13Copy.cancel).text(lang),
+            cancel: L13Copy.notNow.text(lang),
             onClose: { close(from: cover.id) }
         )
     }
@@ -2344,7 +2335,6 @@ struct L13CoverHost: View {
         case .couponRules: L13Copy.couponHelp
         case .couponInfo: session.currentCoupon.name
         case .map(let address): address
-        case .call: L13Copy.callTitle
         case .refund: L13Copy.refundAsk
         }
     }
@@ -2398,11 +2388,6 @@ struct L13CoverHost: View {
 }
 
 private extension L13Cover.Body {
-    var isRefund: Bool {
-        if case .refund = self { return true }
-        return false
-    }
-
     var isMap: Bool {
         if case .map = self { return true }
         return false

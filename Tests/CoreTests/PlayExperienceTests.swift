@@ -377,6 +377,31 @@ private final class PlayExperienceTestTransport: HTTPTransport {
         XCTAssertThrowsError(try decoded.intent.evidence.validateNewLocationMeasurement(now: now.addingTimeInterval(60)))
         XCTAssertEqual(try request(decoded.intent.evidence).httpBody, try request(pending.intent.evidence).httpBody)
     }
+    /// QA-091: the server's start fence refuses an answer without the player's location (开局前请先开启定位).
+    /// Like the mini-program, an answer sends the GCJ-02 fix it has, and nothing when there is none.
+    func testAnswerCarriesTheCurrentFixAndOmitsItWithoutOne() throws {
+        let fix = try XCTUnwrap(PlayAnswerFix(longitude: 113.259055, latitude: 23.131789, accuracyMeters: 12))
+        let located = String(decoding: try XCTUnwrap(request(.answer("1921", fix: fix)).httpBody), as: UTF8.self)
+        XCTAssertTrue(located.contains("name=\"answer\"\r\n\r\n1921\r\n"))
+        XCTAssertTrue(located.contains("name=\"longitude\"\r\n\r\n113.259055\r\n"))
+        XCTAssertTrue(located.contains("name=\"latitude\"\r\n\r\n23.131789\r\n"))
+        XCTAssertTrue(located.contains("name=\"accuracy\"\r\n\r\n12.0\r\n"))
+        let bare = String(decoding: try XCTUnwrap(request(.answer("1921")).httpBody), as: UTF8.self)
+        XCTAssertFalse(bare.contains("longitude")); XCTAssertFalse(bare.contains("latitude")); XCTAssertFalse(bare.contains("accuracy"))
+        XCTAssertNil(PlayAnswerFix(longitude: .nan, latitude: 23, accuracyMeters: 5))
+        XCTAssertNil(PlayAnswerFix(longitude: 113, latitude: 91, accuracyMeters: 5))
+        XCTAssertNil(try XCTUnwrap(PlayAnswerFix(longitude: 113, latitude: 23, accuracyMeters: -1)).accuracyMeters)
+    }
+    func testAnswerJournalKeepsItsFixAndOldJournalsStillDecode() throws {
+        let fix = try XCTUnwrap(PlayAnswerFix(longitude: 113.25, latitude: 23.13, accuracyMeters: 8))
+        let evidence = PlayCompletionEvidence.answer("1921", fix: fix)
+        let decoded = try JSONDecoder().decode(PlayCompletionEvidence.self, from: JSONEncoder().encode(evidence))
+        XCTAssertEqual(decoded, evidence)
+        XCTAssertEqual(try request(decoded).httpBody, try request(evidence).httpBody)
+        let legacy = try JSONDecoder().decode(PlayCompletionEvidence.self, from: Data(#"{"answer":{"_0":"1921"}}"#.utf8))
+        XCTAssertEqual(legacy, .answer("1921"))
+        XCTAssertEqual(try JSONEncoder().encode(PlayCompletionEvidence.answer("1921")), Data(#"{"answer":{"_0":"1921"}}"#.utf8))
+    }
     /// A1 (acceptance-r3): a checkin bound to the server action context carries the reviewed nodeId
     /// plus routeActionId, expectedRouteVersion and routeSessionId; the backend refuses it otherwise.
     func testContextBoundScanCarriesNodeAndRunIdentity() throws {

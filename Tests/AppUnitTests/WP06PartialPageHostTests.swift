@@ -5,6 +5,25 @@ import UIKit
 
 /// Opens the twelve WP-06 screens. Network stays on the injected doubles.
 @MainActor final class WP06PartialPageHostTests: XCTestCase {
+    /// QA-104: 投诉建议 topics and 我的投诉 are JSON POST reads; the lease admits exactly that shape.
+    func testComplaintReadsAreAdmittedOnlyAsJSONPosts() throws {
+        let base = try XCTUnwrap(URL(string: "https://api.example.test/"))
+        for path in ["api/coop/complaint/topics", "api/coop/complaint/mine"] {
+            let url = base.appendingPathComponent(path)
+            var post = URLRequest(url: url)
+            post.httpMethod = "POST"
+            post.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            post.httpBody = Data("{}".utf8)
+            XCTAssertEqual(ReviewedProductionGateLeases.wp06PartialPageDecision(method: "POST", relative: path, request: post, url: url), true, path)
+            var get = URLRequest(url: url)
+            get.httpMethod = "GET"
+            XCTAssertEqual(ReviewedProductionGateLeases.wp06PartialPageDecision(method: "GET", relative: path, request: get, url: url), false, path)
+            var form = post
+            form.setValue("multipart/form-data; boundary=x", forHTTPHeaderField: "Content-Type")
+            XCTAssertEqual(ReviewedProductionGateLeases.wp06PartialPageDecision(method: "POST", relative: path, request: form, url: url), false, path)
+        }
+    }
+
     func testOpensEveryPartialPageScreen() async throws {
         let profile = WP06ProfileStub()
         let roam = try WP06RoamStub()

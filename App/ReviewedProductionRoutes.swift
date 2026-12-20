@@ -179,7 +179,23 @@ enum ReviewedMerchantMarketingReadRoute {
 }
 
 enum ReviewedProductionFormMutationRoute {
+    /// MP im/list and chat `markRead` (`IMExpandedService.markInboxConversationRead`): urlencoded `conversation_id=<id>` only.
+    static func acceptsInboxRead(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        guard let token, AuthRequestBuilder.isValidToken(token),
+              request.httpMethod == "POST", request.httpBodyStream == nil,
+              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
+              let url = request.url, url.query == nil, url.fragment == nil,
+              url.absoluteString == baseURL.appendingPathComponent("api/im/read").absoluteString,
+              request.value(forHTTPHeaderField: "Content-Type") == "application/x-www-form-urlencoded;",
+              let body = request.httpBody, body.count <= 64,
+              let text = String(data: body, encoding: .utf8), text.hasPrefix("conversation_id=") else { return false }
+        let raw = String(text.dropFirst("conversation_id=".count))
+        guard let id = Int(raw), id > 0 else { return false }
+        return String(id) == raw
+    }
+
     static func accepts(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        if acceptsInboxRead(request, baseURL: baseURL, token: token) { return true }
         guard let token, AuthRequestBuilder.isValidToken(token),
               request.httpMethod == "POST", request.httpBodyStream == nil,
               request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
@@ -238,6 +254,19 @@ enum ReviewedProductionFormMutationRoute {
         return canonical.httpBody == body
     }
 
+    /// QA-112: the chat's MP-style inbox read (`IMExpandedService.merchantInboxMarkReadRequest`), exactly `conversation_id=<id>`.
+    private static func acceptsInboxRead(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        guard let token, AuthRequestBuilder.isValidToken(token),
+              let url = request.url, url.absoluteString == baseURL.appendingPathComponent("api/im/read").absoluteString,
+              request.httpMethod == "POST", request.httpBodyStream == nil,
+              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
+              request.value(forHTTPHeaderField: "Content-Type") == "application/x-www-form-urlencoded;",
+              let body = request.httpBody, let text = String(data: body, encoding: .utf8),
+              text.hasPrefix("conversation_id=") else { return false }
+        let raw = text.dropFirst("conversation_id=".count)
+        guard let id = Int(raw), id > 0 else { return false }
+        return String(id) == raw
+    }
 }
 
 /// Handover 23 non-money paths. Merchant intent and marketing order/pay are not in this set.

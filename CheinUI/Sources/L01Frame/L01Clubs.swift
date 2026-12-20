@@ -232,7 +232,7 @@ struct ClubsPage: View {
             } else {
                 VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
                     ForEach(listedClubs) { club in
-                        L01ClubsCard(club: club)
+                        L01ClubsCard(club: club, joined: tab == 1)
                     }
                 }
             }
@@ -339,6 +339,8 @@ private struct L01ClubsTabPress: ButtonStyle {
 /// press scale .98, tap zooms into club-detail, long-press lifts it with the glass menu.
 private struct L01ClubsCard: View {
     let club: L01Fixtures.Club
+    /// 我加入的: the viewer is already a member, so the join terms chip is not shown.
+    var joined = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -369,7 +371,7 @@ private struct L01ClubsCard: View {
                         }
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
-                        L01Text(club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join"))
+                        L01Text(joined ? CheinCopy(zh: "已加入", en: "Joined") : club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join"))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .padding(.horizontal, CheinRadius.s)

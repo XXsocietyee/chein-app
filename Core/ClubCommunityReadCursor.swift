@@ -77,7 +77,7 @@ public struct ClubCommunityPostPage: Equatable {
         for item in items {
             if let existing = originals[item.post.id] {
                 // Do not choose one conflicting version as an action proof.
-                guard existing == item.post else { throw ClubCommunityFailure.stale }
+                guard existing.withoutClubName == item.post.withoutClubName else { throw ClubCommunityFailure.stale }
             } else {
                 originals[item.post.id] = item.post
                 ordered.append(item.post)
