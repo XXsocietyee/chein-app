@@ -77,7 +77,7 @@ struct JourneySettlePage: View {
     private var column: CGFloat { CheinSpace.titleToContent }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "结算", en: "Checkout")) {
+        L05Screen(title: CheinCopy(zh: "结算", en: "Checkout"), showsLargeTitle: false) {
             if blocked {
                 ScrollView { blockedBody }
             } else {
