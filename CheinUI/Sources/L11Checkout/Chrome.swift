@@ -1,6 +1,7 @@
 import Observation
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct L11Scroll<Content: View>: View {
     var scrollTo: String?
@@ -13,7 +14,8 @@ struct L11Scroll<Content: View>: View {
             if ambient {
                 CheinAmbientGround()
             } else {
-                LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                // r2 pages sit on the flat paper ground (`--r2-paper`), no top gradient.
+                CheinPaper.ground
                     .ignoresSafeArea()
             }
             ScrollViewReader { proxy in
@@ -84,69 +86,6 @@ struct L11GlassIn: ViewModifier {
     }
 }
 
-struct L11SwipeBack: ViewModifier {
-    var enabled: Bool
-    var onFinish: () -> Void
-    @State private var offset: CGFloat = 0
-    @State private var width: CGFloat = 1
-    @State private var dragging = false
-    @State private var origin: CGFloat = 0
-    @State private var settle: Task<Void, Never>?
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: offset)
-            .background {
-                GeometryReader { proxy in
-                    Color.clear
-                        .onAppear { width = max(proxy.size.width, 1) }
-                        .onChange(of: proxy.size.width) { _, next in
-                            width = max(next, 1)
-                        }
-                }
-            }
-            .simultaneousGesture(gesture)
-    }
-
-    private var gesture: some Gesture {
-        DragGesture(minimumDistance: 12, coordinateSpace: .local)
-            .onChanged { value in
-                guard enabled else { return }
-                if dragging == false {
-                    guard value.startLocation.x < 24 else { return }
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    dragging = true
-                    settle?.cancel()
-                    origin = offset
-                }
-                let next = max(0, origin + value.translation.width)
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { offset = next }
-            }
-            .onEnded { value in
-                guard dragging else { return }
-                dragging = false
-                let projected = origin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > width * 0.5 || offset > width * 0.5 {
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L11Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion) { offset = width }
-                    let finish = onFinish
-                    settle = Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(320))
-                        guard !Task.isCancelled else { return }
-                        finish()
-                        offset = 0
-                    }
-                } else {
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L11Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { offset = 0 }
-                }
-            }
-    }
-}
-
 /// Native sheets for `store.sheet`. Switching sheets keeps the previous one underneath; closing the top one returns to it.
 struct L11SheetStage<Content: View>: View {
     @Binding var sheet: L11Sheet?
@@ -210,9 +149,6 @@ extension View {
     func l11Settle() -> some View { modifier(L11Settle()) }
     func l11CoverZoom() -> some View { modifier(L11CoverZoom()) }
     func l11Glass() -> some View { modifier(L11GlassIn()) }
-    func l11SwipeBack(enabled: Bool, onFinish: @escaping () -> Void) -> some View {
-        modifier(L11SwipeBack(enabled: enabled, onFinish: onFinish))
-    }
 }
 
 extension View {
@@ -579,12 +515,13 @@ struct L11Skeleton: View {
     }
 
     private func bar(fraction: CGFloat, height: CGFloat) -> some View {
-        GeometryReader { proxy in
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.surface)
-                .frame(width: proxy.size.width * fraction, height: height, alignment: .leading)
-        }
-        .frame(height: height)
+        CheinRadius.continuous(CheinRadius.s)
+            .fill(CheinPaper.card)
+            .containerRelativeFrame(.horizontal, alignment: .leading) { length, _ in
+                max(0, length - CheinSpace.side * 2) * fraction
+            }
+            .frame(height: height)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -830,13 +767,15 @@ struct L11ShareSheet: View {
     var body: some View {
         L11Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack(alignment: .center) {
+                // Sheet Close is leading (owner 12-19).
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    CheinGlassClose { store.sheet = nil }
                     Text(t("分享", "Share"))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinRadius.s)
-                    CheinRoundButton(systemName: "xmark", label: t("关闭", "Close")) { store.sheet = nil }
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
                 }
                 L11ShareTargets(store: store)
             }
@@ -889,5 +828,412 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+// MARK: - r2 page parts (proto ticketing-a/00-r2-1219f.js) on the CheinPaper kit
+
+/// `R2.hero`: the perforated stamp cover with the 54 pt seal over its lower-right corner, a 13 pt kicker,
+/// the 32 pt serif moment title, one secondary line and an optional meta row (20 pt sides).
+struct L11PaperHero<Kicker: View, Meta: View>: View {
+    let picture: String
+    let seal: String
+    let title: String
+    var sub: String?
+    @ViewBuilder var kicker: () -> Kicker
+    @ViewBuilder var meta: () -> Meta
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperStamp {
+                Color.clear
+                    .aspectRatio(5 / 4, contentMode: .fit)
+                    .overlay { CheinPicture(picture) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                CheinPaperSeal(seal, size: 54, angle: -7)
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 6)
+                    .offset(x: 6, y: 18)
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 22)
+            kicker()
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink2)
+                .padding(.bottom, 6)
+            Text(title)
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .tracking(0.5)
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let sub, !sub.isEmpty {
+                Text(sub)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+            }
+            meta()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.top, 4)
+    }
+}
+
+/// `R2.dot` + "·" + words: the hero kicker line.
+struct L11Kicker: View {
+    let status: String
+    let tone: Color
+    let words: [String]
+
+    var body: some View {
+        HStack(spacing: 6) {
+            CheinPaperDot(status, color: tone)
+            ForEach(Array(words.enumerated()), id: \.offset) { _, word in
+                Text("·")
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+                Text(word)
+                    .lineLimit(1)
+            }
+        }
+        .font(.chein(.footnote, weight: .semibold))
+        .foregroundStyle(CheinPaper.ink2)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// `sealSteps`: progress as seals — reached stops stamped, the rest dashed, one label under each.
+struct L11SealSteps: View {
+    let done: Int
+    let items: [(glyph: String, label: String)]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                VStack(spacing: 8) {
+                    CheinPaperSeal(item.glyph, size: 44, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: index < done)
+                    Text(item.label)
+                        .font(.chein(.caption))
+                        .foregroundStyle(index <= done ? CheinPaper.ink : CheinPaper.ink3)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, CheinPaperMetric.side)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(items.map { $0.label }.joined(separator: ", ")))
+        .accessibilityValue(Text("\(done)/\(items.count)"))
+    }
+}
+
+/// `R2.cta`: the bottom dock — 20 pt sides, 14 pt above, on a fade into the page ground.
+struct L11Dock<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        HStack(spacing: 10) { content() }
+            .padding(.horizontal, CheinPaperMetric.side)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+            .background {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinPaper.ground.opacity(0), location: 0),
+                        .init(color: CheinPaper.ground, location: 0.36)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .bottom)
+            }
+    }
+}
+
+/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at 40 %, spinner while busy.
+struct L11DockButton: View {
+    let title: String
+    var systemImage: String?
+    var enabled = true
+    var busy = false
+    var haptic: CheinHaptic = .medium
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            guard enabled, !busy else { return }
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: 8) {
+                if busy {
+                    ProgressView()
+                        .tint(CheinPaper.onPrimary)
+                } else {
+                    if let systemImage {
+                        Image(systemName: systemImage)
+                            .accessibilityHidden(true)
+                    }
+                    Text(title)
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.8)
+                }
+            }
+        }
+        .buttonStyle(CheinDockButtonStyle(.primary))
+        .opacity(enabled ? 1 : 0.4)
+        .accessibilityLabel(Text(title))
+        .cheinHaptic(haptic, trigger: taps)
+    }
+}
+
+/// `.r2ta-radio`: 24 pt circle — coral with a check when on, an ink3 ring when off.
+struct L11PaperRadio: View {
+    var isOn: Bool
+
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.chein(.caption, weight: .bold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(isOn ? CheinPaper.onSeal : Color.clear)
+            .frame(width: 24, height: 24)
+            .background {
+                if isOn {
+                    Circle().fill(CheinPaper.coral)
+                } else {
+                    Circle().strokeBorder(CheinPaper.ink3, lineWidth: 1.5)
+                }
+            }
+            .animation(CheinMotion.press, value: isOn)
+            .accessibilityHidden(true)
+    }
+}
+
+/// `pickRow`: radio, title, one line and a trailing value in an `.r2-list` (68 pt, hairline from 54 pt).
+struct L11PickRow<Trailing: View>: View {
+    let title: String
+    var sub: String?
+    var isOn: Bool
+    var off = false
+    var separator = false
+    let action: () -> Void
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                L11PaperRadio(isOn: isOn)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let sub, !sub.isEmpty {
+                        Text(sub)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                trailing()
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
+            .opacity(off ? 0.45 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinPaperRowPress())
+        .overlay(alignment: .top) {
+            if separator { CheinPaperHairline(inset: 54) }
+        }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// `R2.kv`: 17 pt label, 17 pt secondary value (tabular), chevron when the row acts; 52 pt.
+struct L11KVRow: View {
+    let title: String
+    let value: String
+    var separator = false
+    var action: (() -> Void)?
+
+    var body: some View {
+        Group {
+            if let action {
+                Button(action: action) { row }
+                    .buttonStyle(CheinPaperRowPress())
+            } else {
+                row.accessibilityElement(children: .combine)
+            }
+        }
+        .overlay(alignment: .top) {
+            if separator { CheinPaperHairline() }
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: 12) {
+            Text(title)
+                .font(.chein(.body))
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+            Spacer(minLength: 12)
+            Text(value)
+                .font(.chein(.body))
+                .foregroundStyle(CheinPaper.ink2)
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+            if action != nil {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+/// `status(...)`: one `.r2-list` row with a tinted icon well, title, one line and a coral trailing word.
+struct L11StatusRow: View {
+    let symbol: String
+    var tint: Color = CheinPaper.ink
+    let title: String
+    var sub: String?
+    var value: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        CheinPaperList {
+            CheinPaperRow(title, subtitle: sub, chevron: action != nil, titleWeight: .semibold, action: action) {
+                CheinPaperLeadIcon(symbol, tint: tint)
+            } trailing: {
+                if let value {
+                    Text(value)
+                        .font(.chein(.subhead, weight: .medium))
+                        .foregroundStyle(CheinPaper.coral)
+                }
+            }
+        }
+    }
+}
+
+/// `R2.note`: the ⓘ line that opens the rules in a small system sheet (Close leading).
+struct L11PaperNote: View {
+    let title: String
+    let text: String
+    @State private var open = false
+
+    var body: some View {
+        Button {
+            open = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "info.circle")
+                    .accessibilityHidden(true)
+                Text(title)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.chein(.footnote, weight: .medium))
+            .foregroundStyle(CheinPaper.ink2)
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L11PressStyle())
+        .padding(.horizontal, CheinPaperMetric.side + 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(isPresented: $open) {
+            L11InfoSheet(title: title, text: text)
+        }
+    }
+}
+
+/// FORMS-REVOLUT "Info sheet": title, the text, Close in `.cancellationAction`.
+struct L11InfoSheet: View {
+    let title: String
+    let text: String
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .lineSpacing(5)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.top, 8)
+            }
+            .background(CheinPaper.ground)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.chein(.body, weight: .semibold))
+                    }
+                    .foregroundStyle(CheinPaper.ink)
+                    .accessibilityLabel(Text(L11TextPair.text(lang, zh: "关闭", en: "Close")))
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+/// Overlapping initials (`c7.avatars`): up to `max` 38 pt circles ringed in the card colour, then "+N".
+struct L11AvatarStack: View {
+    let names: [String]
+    var total: Int
+    var limit: Int = 5
+
+    var body: some View {
+        HStack(spacing: -10) {
+            ForEach(Array(names.prefix(limit).enumerated()), id: \.offset) { index, name in
+                L11Avatar(name: name, index: index)
+                    .scaleEffect(38 / CheinHit.minimum)
+                    .frame(width: 38, height: 38)
+                    .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: 2))
+                    .zIndex(Double(limit - index))
+            }
+            let extra = total - Swift.min(names.count, limit)
+            if extra > 0 {
+                Text("+\(extra)")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(minWidth: 38, minHeight: 38)
+                    .background(CheinPaper.raised, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: 2))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension L11Participant {
+    /// 138 **** 0000: the prototype masks the middle four digits of a mainland mobile number.
+    var maskedPhone: String {
+        let digits = phone.filter(\.isNumber)
+        guard digits.count == 11 else { return phone }
+        return "\(digits.prefix(3)) **** \(digits.suffix(4))"
     }
 }
