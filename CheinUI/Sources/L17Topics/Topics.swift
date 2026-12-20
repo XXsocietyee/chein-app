@@ -568,7 +568,7 @@ struct L17TopicDetail: View {
     private var pane: some View {
         switch tab {
         case 1: story
-        case 2: route.padding(.horizontal, L17Metric.inset)
+        case 2: route
         default: detail
         }
     }
@@ -1530,83 +1530,123 @@ struct L17TopicDetail: View {
         }
     }
 
+    /// 路线 (`r2a-pane` 2): the 188 pt route map card with the 地图 pill, then per chapter its header and a
+    /// `.c7-tl.card` timeline — 32 pt step discs on a 2 pt rail, stop name, address · game · minutes (+ gold 到店礼),
+    /// and the walk to the next stop on the right.
     private var routeSteps: some View {
         let nodes = L17Data.chapters.flatMap(\.nodes)
         // Live progress isn't in the topic contract; never light sample stops on a real topic.
         let done = applied && !liveMode ? 2 : 0
-        let total = nodes.count
         return VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    L17Text(L17Copy("通关进度", "Clear progress"), style: .footnote, weight: .semibold)
-                    Spacer()
-                    Text("\(done)/\(total)")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
-                L17Text(done > 0 ? L17Copy("已点亮 \(done) 站，继续前往\(nodes[done].name.zh)", "\(done) stops lit. Next: \(nodes[done].name.en)") : L17Copy("走完 \(total) 站，打开终点宝箱", "Finish \(total) stops to open the chest at the end"), style: .caption, color: CheinColor.textTertiary)
-                    .padding(.top, 3)
-                    .padding(.bottom, CheinRadius.s + 2)
-                if typeSize.isAccessibilitySize {
-                    ProgressView(value: Double(done), total: Double(max(1, total)))
-                        .tint(CheinColor.warning)
-                        .accessibilityLabel(Text(L17Copy("已点亮 \(done) / \(total) 站", "\(done) of \(total) stops lit").text(lang)))
-                } else {
-                    rail(done: done, total: total)
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s + 2)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .padding(.top, CheinSpace.side)
-            .accessibilityElement(children: .combine)
             Button(action: { session.go(CheinLink.to("roam-map"), params: ["topic": L17LiveCache.wireID(topic.id)]) }) {
                 L17TdRouteMap(lit: done)
-                    .frame(height: CheinSpace.rowHeight * 3 + 4)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 188)
+                    .background(CheinPaper.card)
                     .overlay(alignment: .bottomTrailing) {
-                        HStack(spacing: 4) {
-                            L17Icon(name: "map", style: .caption)
-                            L17Text(L17Copy("查看地图", "View map"), style: .caption)
+                        HStack(spacing: 6) {
+                            Image(systemName: "map")
+                                .accessibilityHidden(true)
+                            Text(L17Copy("地图", "Map").text(lang))
                         }
-                        .padding(.horizontal, CheinRadius.s)
-                        .frame(minHeight: CheinSpace.sectionTop)
+                        .font(.chein(.subhead, weight: .medium))
+                        .foregroundStyle(CheinPaper.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 34)
                         .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().stroke(CheinColor.textPrimary.opacity(0.18), lineWidth: 0.5))
-                        .padding(CheinRadius.s - 2)
+                        .background(CheinPaper.ground.opacity(0.72), in: Capsule())
+                        .padding(12)
                     }
-                    .clipShape(CheinRadius.continuous(CheinRadius.m))
+                    .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
             }
             .buttonStyle(L17PressStyle())
-            .padding(.top, CheinRadius.s)
+            .padding(.horizontal, CheinPaperMetric.side)
+            .padding(.top, 22)
             .accessibilityLabel(Text(L17Copy("打开路线地图", "Open the route map").text(lang)))
-            HStack(spacing: L17Metric.tight) {
-                L17Text(L17Copy("固定路线", "Fixed route"), style: .caption, weight: .semibold, color: CheinColor.primaryText)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.xs))
-                L17Text(liveMode
-                    ? L17Copy("按章节顺序解锁", "Unlocks in chapter order")
-                    : L17Copy("按章节顺序解锁，全程约 3.2 公里，站间显示直线距离", "Unlocks in chapter order. About 3.2 km. Stops show the straight-line distance"), style: .footnote, color: CheinColor.textSecondary)
-            }
-            .padding(.horizontal, CheinRadius.s + 2)
-            .padding(.vertical, CheinRadius.s)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .padding(.top, CheinRadius.s)
             ForEach(L17Data.chapters) { chapter in
-                L17Text(chapter.title, style: .body, weight: .semibold)
-                    .padding(.top, CheinSpace.titleToContent)
-                    .padding(.bottom, CheinRadius.s - 2)
+                Text(chapter.title.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.top, 22)
+                    .padding(.bottom, 10)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(Array(chapter.nodes.enumerated()), id: \.element.id) { offset, node in
-                    if offset > 0 {
-                        connector(L17TdDetailData.walks[node.id])
+                VStack(spacing: 0) {
+                    ForEach(Array(chapter.nodes.enumerated()), id: \.element.id) { offset, node in
+                        let number = (nodes.firstIndex { $0.id == node.id } ?? 0) + 1
+                        stepRow(node, number: number, done: number <= done, last: offset == chapter.nodes.count - 1)
                     }
-                    nodeRow(node, number: (nodes.firstIndex { $0.id == node.id } ?? 0) + 1)
                 }
+                .padding(.vertical, 4)
+                .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+                .padding(.horizontal, CheinPaperMetric.side)
             }
         }
+    }
+
+    /// `.c7-ts > .sm`: 60 pt, 10 / 16 padding, 14 pt gap; the rail runs from this disc's centre to the next one.
+    private func stepRow(_ node: L17Node, number: Int, done: Bool, last: Bool) -> some View {
+        var detail = L17Copy("\(node.address.zh) · \(node.game.zh) · \(node.minutes) 分钟", "\(node.address.en) · \(node.game.en) · \(node.minutes) min").text(lang)
+        let gift = L17TdDetailData.gifts[node.id]
+        if gift != nil { detail += " · " }
+        let walk = L17TdDetailData.walks[node.id].map { copy in
+            lang == .en
+                ? copy.en.replacingOccurrences(of: "About ", with: "").replacingOccurrences(of: " in a straight line", with: "")
+                : copy.zh.replacingOccurrences(of: "直线约 ", with: "")
+        }
+        return Button(action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
+            HStack(spacing: 14) {
+                ZStack {
+                    if done {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous).fill(CheinPaper.seal)
+                        Image(systemName: "checkmark")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinPaper.onSeal)
+                    } else {
+                        Circle().fill(CheinPaper.raised)
+                    }
+                }
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(CheinPaper.card).padding(-4))
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(node.name.text(lang))
+                        .font(.chein(.body, weight: done ? .semibold : .medium))
+                        .foregroundStyle(done ? CheinPaper.ink : CheinPaper.ink2)
+                    (Text(detail).foregroundStyle(CheinPaper.ink3)
+                        + Text(gift.map { L17Copy("到店礼 \($0.zh)", "Shop gift \($0.en)").text(lang) } ?? "").foregroundStyle(CheinPaper.gold))
+                        .font(.chein(.subhead))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let walk {
+                    Text(walk)
+                        .font(.chein(.footnote, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinPaper.ink3)
+                        .fixedSize()
+                }
+            }
+            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .background(alignment: .topLeading) {
+                if !last {
+                    Rectangle()
+                        .fill(done ? CheinPaper.seal : CheinPaper.line)
+                        .frame(width: 2)
+                        .padding(.leading, 31)
+                        .padding(.top, 30)
+                        .padding(.bottom, -30)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinPaperRowPress())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(L17Copy("站点 \(number) \(node.name.zh)", "Stop \(number), \(node.name.en)").text(lang)))
+        .accessibilityValue(Text(done ? L17Copy("已点亮", "Lit").text(lang) : ""))
     }
 
     private func rail(done: Int, total: Int) -> some View {
