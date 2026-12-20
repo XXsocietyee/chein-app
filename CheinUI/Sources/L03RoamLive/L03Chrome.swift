@@ -709,10 +709,6 @@ struct L03HandoffPage: View {
     @ViewBuilder private var laneFallback: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Text(title.text(lang))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
                 Text(L03Text.handoffLead.text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
