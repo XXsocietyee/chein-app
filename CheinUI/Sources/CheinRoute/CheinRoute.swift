@@ -47,7 +47,7 @@ public enum CheinSessionPage {
     public static let nativeWhenLive: Set<String> = [
         "badges", "growth", "leaderboard", "report-list", "report-detail", "complaint", "appeal", "invite", "video-bounty",
         "invoice-list", "invoice-apply", "invoice-detail", "invoice-titles", "invoice-title-edit", "points-history",
-        "withdraw-history", "settings", "about", "marketing", "privacy", "legal", "deregister", "market",
+        "withdraw-history", "settings", "about", "marketing", "privacy", "legal", "legal-privacy", "deregister", "market",
         "market-pass", "market-pass-order", "market-membership", "market-library", "market-gift", "pass-reveal",
         "participation-list", "participation-detail", "journey-promo", "journey-xmas", "p3-badge-wall",
         "p3-stamp-album", "p3-stamp-camera", "p3-object-cards", "info-guide", "earnings", "income-detail",
@@ -148,6 +148,7 @@ public enum CheinSessionPage {
         case "about": "pages/shezhi/about/index"
         case "privacy": "pages/privacy/index"
         case "legal": "pages/agreement/index"
+        case "legal-privacy": "legal-privacy"
         case "deregister": "pages/deregister/index"
         case "publish-activity": "pages/publish/activity/index"
         case "publish-topic": "pages/publish/topicadd/topicadd"
@@ -187,8 +188,15 @@ public struct CheinRoutedPage<Fallback: View>: View {
         self.fallback = fallback()
     }
 
+    /// The old screens take no query, so a page whose params pick a different document gets its own id.
+    private var sessionID: String {
+        if id == "follow-list" && params["tab"] == "1" { return "follow-list-followers" }
+        if id == "legal" && params["type"] == "privacy" { return "legal-privacy" }
+        return id
+    }
+
     public var body: some View {
-        if let sessionPage, let path = CheinSessionPage.pathUnlessNative(for: id == "follow-list" && params["tab"] == "1" ? "follow-list-followers" : id) {
+        if let sessionPage, let path = CheinSessionPage.pathUnlessNative(for: sessionID) {
             sessionPage(path).id(path)
         } else if let routed = CheinRoute.view(id, state: state, params: params) {
             routed

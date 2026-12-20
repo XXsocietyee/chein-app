@@ -601,7 +601,8 @@ struct DeregisterScreen: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(LanePressStyle())
-            .accessibilityAddTraits(agreed ? .isSelected : [])
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityValue(Text(hub.text(agreed ? C("已勾选", "Checked") : C("未勾选", "Not checked"))))
             .padding(.horizontal, CheinSpace.side)
             if phase == "verify-unavailable" {
                 Text(hub.text(C("身份验证暂不可用，请重新核验注销条件。", "Identity check is unavailable, please re-check the deletion conditions.")))

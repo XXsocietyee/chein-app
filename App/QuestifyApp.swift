@@ -511,6 +511,9 @@ extension MPParityRoute {
                 }
         case "notify-settings":
             PlayerNotificationSettings(session: session)
+        case "legal-privacy":
+            SettingsLegalDocumentView(type: .privacyPolicy, market: UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket),
+                                      reader: session.legalReader)
         case "scan-entry":
             PlayerCodeEntry(session: session)
         case "roam-start":
