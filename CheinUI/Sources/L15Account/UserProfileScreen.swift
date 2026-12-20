@@ -198,12 +198,13 @@ struct UserProfileScreen: View {
 
     private var followed: Bool { hub.following[person.id] == true }
 
-    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = CheinProfile.statSize
+    /// `.member-stat b`: 30 pt counts, left-aligned in three equal columns (no rules between them).
+    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = CheinProfile.statSize + 6
 
     private var statLayout: AnyLayout {
         typeSize.isAccessibilitySize
             ? AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: AccountMetrics.hair))
     }
 
     private var stats: some View {
@@ -212,9 +213,7 @@ struct UserProfileScreen: View {
             : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             stat(isSelf ? (liveSelf != nil ? count(liveSelf?.following) : "12") : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": whoName]) }
-            if !typeSize.isAccessibilitySize { hairline }
             stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": whoName, "tab": "1"]) }
-            if !typeSize.isAccessibilitySize { hairline }
             statLayout {
                 Text(isSelf && liveSelf != nil ? count(liveSelf?.likes) : "1,024")
                     .font(CheinProfile.statFont(size: statSize))
@@ -225,11 +224,11 @@ struct UserProfileScreen: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.leading)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinPaper.side)
     }
 
     private var whoName: String {
@@ -262,9 +261,9 @@ struct UserProfileScreen: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.leading)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
         .buttonStyle(AccountPressStyle())
         // MP cy-profile shows counts only; the server has no follow-list route.

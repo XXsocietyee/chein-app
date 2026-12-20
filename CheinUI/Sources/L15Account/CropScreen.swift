@@ -58,6 +58,7 @@ struct CropScreen: View {
     var body: some View {
         GeometryReader { geo in
             AccountScreen(ground: .settings) {
+                VStack(spacing: 0) {
                 // proto .member-crop .title: 600 17 pt, 62 pt from the top, 10 pt above the stage.
                 Text(hub.text(title))
                     .font(.chein(.body, weight: .semibold))
@@ -69,6 +70,10 @@ struct CropScreen: View {
                     .padding(.bottom, CheinRadius.s - 2)
                 stage
                 bar
+                }
+                // proto `.member-crop`: the photo editor sits on black, like the system crop.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(Color.black.ignoresSafeArea())
             }
         }
         .onAppear {
@@ -172,7 +177,7 @@ struct CropScreen: View {
     /// proto .frame box-shadow 0 0 0 2000px rgba(0,0,0,.6): everything outside the centred window is dimmed.
     private func scrim(side: CGFloat) -> some View {
         Rectangle()
-            .fill(CheinColor.settingsGround.opacity(AccountMetrics.cropScrim))
+            .fill(Color.black.opacity(AccountMetrics.cropScrim))
             .mask {
                 ZStack {
                     Rectangle()

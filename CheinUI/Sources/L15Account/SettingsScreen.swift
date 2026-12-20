@@ -42,17 +42,17 @@ struct SettingsScreen: View {
                 AccountGroup(rise: 0) {
                     firstRow
                     identity
-                    AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "location.north", tint: .indigo, action: howto)
-                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart.fill", tint: .pink, action: { hub.go(CheinLink.to("my-likes")) })
+                    AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "safari", tint: .indigo, action: howto)
+                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart.fill", tint: CheinPaper.discPink, action: { hub.go(CheinLink.to("my-likes")) })
                     AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift.fill", tint: .orange, action: { hub.go(CheinLink.to("invite")) })
-                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2.fill", tint: .blue, action: { hub.go(CheinLink.to("address-list")) })
+                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("address-list")) })
                 }
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup(rise: 1) {
-                    AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock.fill", tint: .blue, action: { openPrivacySheet(failed: phase == "privacy-error") })
+                    AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock.fill", tint: CheinPaper.discBlue, action: { openPrivacySheet(failed: phase == "privacy-error") })
                     // v1 ships no AI features (AIGC filing): the sample history stays preview-only.
                     if L15SettingsSource.data == nil {
-                        AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", tint: .purple, action: {
+                        AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", tint: CheinPaper.discPurple, action: {
                             hub.pulse(.light)
                             deck.sheet { AIHistorySheet() }
                         })
@@ -66,20 +66,20 @@ struct SettingsScreen: View {
                 AccountSectionTitle(title: C("通知", "Notifications"))
                 AccountGroup(rise: 2) {
                     AccountToggleRow(title: C("活动提醒", "Event reminders"), subtitle: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"), tint: .red)
-                    AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"), tint: .green)
+                    AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"), tint: CheinPaper.discGreen)
                     AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"), tint: .orange)
-                    AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"), tint: .pink)
+                    AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"), tint: CheinPaper.discPink)
                     AccountToggleRow(title: C("触感反馈", "Haptics"), subtitle: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo)
                 }
                 AccountFoot(text: C("系统通知权限可在 iPhone 设置中修改", "System permission is managed in iPhone Settings"))
                 AccountSectionTitle(title: C("通用", "General"))
                 AccountGroup(rise: 3) {
-                    AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", tint: .blue, action: language)
+                    AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", tint: CheinPaper.discBlue, action: language)
                     AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", tint: .gray, action: clearCache)
                 }
                 AccountGroup(rise: 4) {
                     AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", tint: .cyan, action: { hub.go(CheinLink.to("widgets-gallery")) })
-                    AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: .green, action: { hub.go(CheinLink.to("onb-hero")) })
+                    AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("onb-hero")) })
                 }
                 .padding(.top, CheinSpace.cardGap)
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
@@ -91,7 +91,7 @@ struct SettingsScreen: View {
                     if L15SettingsSource.data?.settingsHelpAvailable("report-list") ?? true {
                         AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle.fill", tint: .red, action: { hub.go(CheinLink.to("report-list")) })
                     }
-                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text.fill", tint: .blue, action: { hub.go(CheinLink.to("invoice-list")) })
+                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("invoice-list")) })
                 }
                 AccountGroup(rise: 6) {
                     AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
@@ -174,7 +174,7 @@ struct SettingsScreen: View {
             }
             // The player app hides merchant onboarding (`L02MerchantAccess.hidden`): live would land on the home feed.
             if L15SettingsSource.data == nil {
-                AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to("merchant-intro")) })
+                AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("merchant-intro")) })
             }
         }
     }
@@ -935,8 +935,9 @@ struct SettingsMeHeader: View {
                         .clipShape(Circle())
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
+                        // `.r5-me .tx b`: 19 pt semibold.
                         Text(verbatim: nickname)
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.title3, weight: .semibold))
                             .foregroundStyle(CheinPaper.ink)
                         Text(hub.text(C("编辑资料与头像", "Edit profile and photo")))
                             .font(.chein(.subhead))

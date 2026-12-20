@@ -22,6 +22,13 @@ enum AccountMetrics {
     static let listPhoto = CheinSpace.cta
     /// proto .member-urow img: 46 pt.
     static let rowPhoto: CGFloat = 46
+    /// `.r5a .member-urow`: 70 pt person rows.
+    static let personRow: CGFloat = 70
+    /// `.r5-ini`: 42 pt seal initial on participant rows.
+    static let initial: CGFloat = 42
+    /// `.r5a .cell .ic`: 40 pt icon tile, 9 pt corners.
+    static let tile: CGFloat = 40
+    static let tileRadius: CGFloat = 9
     /// proto .member-about img: 80 pt tile.
     static let aboutLogo: CGFloat = 80
     static let dim = 0.35
@@ -48,6 +55,11 @@ enum AccountMetrics {
     /// cy-tabs fill bar: 36 × 3 pt thumb over a 1 pt rule at 8 % white.
     static let thumb: CGFloat = 3
     static let ruleAlpha = 0.08
+    /// `.r5a .seg`: 36 pt track, 2 pt inset, 10 pt corners; 32 pt buttons on an 8 pt thumb.
+    static let segInset: CGFloat = 2
+    static let segRadius: CGFloat = 10
+    static let segThumbRadius: CGFloat = 8
+    static let segButton: CGFloat = 32
     /// M.busy default wait.
     static let busy: TimeInterval = 0.9
     /// proto .member-hero img.bg filter: blur(2px) brightness(.62) saturate(1.1).
@@ -904,10 +916,10 @@ struct AccountRow: View {
             HStack(alignment: .center, spacing: 12) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.chein(.subhead, weight: .semibold))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .frame(width: 30, height: 30)
-                        .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                        .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
@@ -939,9 +951,9 @@ struct AccountRow: View {
                         .accessibilityHidden(true)
                 }
             }
-            // `.r5a .cell`: 56 pt rows, 12 / 18 padding.
+            // `.r5a .cell`: 56 pt rows, 12 / 18 padding (64 pt with a 40 pt tile).
+            .padding(.vertical, AccountMetrics.tight)
             .frame(minHeight: 56)
-            .padding(.vertical, 6)
             .padding(.horizontal, 18)
             .contentShape(Rectangle())
         }
@@ -1162,9 +1174,12 @@ struct AccountPrimaryBar: View {
     }
 }
 
-/// cy-tabs `fill`: equal-width labels, a 36 × 3 pt bar that springs under the selection, a 1 pt rule below.
+/// `.r5a .seg`: a full-width segmented pill — 36 pt track (8 % ink, 10 pt corners, 2 pt inset), equal columns, the
+/// selected column on a raised 8 pt thumb that springs between columns. Buttons with the selected trait, so VoiceOver,
+/// pressed state and the selection haptic stay native. Kit request: CheinDesign segmented pill (U10).
 struct AccountTabs: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var hub: AccountHub
     let titles: [CheinCopy]
     @Binding var selection: Int
@@ -1172,28 +1187,27 @@ struct AccountTabs: View {
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.segInset))
             : AnyLayout(HStackLayout(spacing: 0))
         layout {
             ForEach(titles.indices, id: \.self) { index in
                 Button {
                     guard selection != index else { return }
-                    withAnimation(CheinMotion.pop) { selection = index }
+                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { selection = index }
                     hub.pulse(.selection)
                 } label: {
                     Text(hub.text(titles[index]))
-                        .font(.chein(.subhead, weight: selection == index ? .bold : .semibold))
-                        .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(selection == index ? CheinPaper.ink : CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .overlay(alignment: .bottom) {
+                        .frame(maxWidth: .infinity, minHeight: AccountMetrics.segButton)
+                        .background {
                             if selection == index {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: AccountMetrics.tabMark, height: AccountMetrics.thumb)
+                                RoundedRectangle(cornerRadius: AccountMetrics.segThumbRadius, style: .continuous)
+                                    .fill(CheinPaper.segThumb)
+                                    .shadow(color: Color.black.opacity(0.25), radius: AccountMetrics.segInset * 3, y: AccountMetrics.segInset)
                                     .matchedGeometryEffect(id: "thumb", in: mark)
-                                    .offset(y: AccountMetrics.rule)
                             }
                         }
                         .contentShape(Rectangle())
@@ -1202,12 +1216,9 @@ struct AccountTabs: View {
                 .accessibilityAddTraits(selection == index ? [.isSelected, .isButton] : .isButton)
             }
         }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha))
-                .frame(height: AccountMetrics.rule)
-        }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(AccountMetrics.segInset)
+        .background(CheinPaper.ink.opacity(AccountMetrics.ruleAlpha), in: RoundedRectangle(cornerRadius: AccountMetrics.segRadius, style: .continuous))
+        .padding(.horizontal, CheinPaper.side)
     }
 }
 
@@ -1232,10 +1243,10 @@ struct AccountToggleRow: View {
                 HStack(spacing: 12) {
                     if let systemImage {
                         Image(systemName: systemImage)
-                            .font(.chein(.subhead, weight: .semibold))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(Color.white)
-                            .frame(width: 30, height: 30)
-                            .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                            .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         Text(hub.text(title))
@@ -1277,11 +1288,13 @@ struct AccountToggleRow: View {
             )
             .accessibilityRepresentation {
                 Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
+                    .toggleStyle(.chein)
                     .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
             }
         }
+        // `.cell{min-height:62px}` for switch rows: the 44 pt switch target plus 9 pt above and below.
+        .padding(.vertical, (62 - CheinHit.minimum) / 2)
         .frame(minHeight: 56)
-        .padding(.vertical, 6)
         .padding(.horizontal, 18)
     }
 

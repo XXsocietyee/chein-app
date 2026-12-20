@@ -37,9 +37,9 @@ struct MarketingScreen: View {
             AccountNav()
                 .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             ScrollView {
+                // proto marketing `.lt`: 营销消息 at 30 pt, no subtitle.
                 AccountLargeTitle(
-                    title: C("营销消息与优惠券", "Marketing messages and coupons"),
-                    subtitle: C("按商家选择是否接收活动消息与优惠券", "Choose per merchant whether to receive event messages and coupons"),
+                    title: C("营销消息", "Marketing messages"),
                     style: .title1
                 )
                 .padding(.bottom, phase == "failed" ? -CheinRadius.xs : 0)
@@ -111,16 +111,17 @@ struct MarketingScreen: View {
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.xs))
                     Text(hub.text(merchant.name))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, CheinSpace.side + 4)
+                // `.r5a .group-title`: 24 pt from the edge, 8 pt above the group.
+                .padding(.horizontal, CheinPaper.side + 4)
                 .padding(.top, index == 0 ? (phase == "failed" ? 18 : 0) : CheinSpace.sectionTop)
-                .padding(.bottom, AccountMetrics.tight)
+                .padding(.bottom, 8)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 AccountGroup(rise: index) {
@@ -160,7 +161,6 @@ struct MarketingScreen: View {
         let onText = merchantReceipt(name, coupon: coupon, on: true)
         let offText = merchantReceipt(name, coupon: coupon, on: false)
         return AccountToggleRow(title: title, isOn: binding, onText: onText, offText: offText)
-            .padding(.vertical, 3)
     }
 }
 
