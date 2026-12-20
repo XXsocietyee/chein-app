@@ -423,7 +423,7 @@ struct Badge3DPage: View {
                     L05AlbMedalStage(badge: badge, index: min(max(l05.badgeIndex, 0), L05Badges.current.count - 1), state: state)
                     L05Text(copy: badge.name, style: .title3, weight: .bold, align: .center)
                         .padding(.horizontal, CheinSpace.side)
-                    L05Text(copy: badge.rarity, style: .body, color: CheinColor.textSecondary, align: .center)
+                    L05Text(copy: badge.rarity, style: .subhead, color: CheinColor.textSecondary, align: .center)
                         .padding(.top, CheinRadius.xs * 0.625)
                         .padding(.horizontal, CheinSpace.side)
                     L05Text(copy: hint, style: .caption, color: CheinColor.textTertiary, align: .center)
@@ -579,7 +579,8 @@ private struct L05AlbMedalStage: View {
                 ],
                 center: UnitPoint(x: 0.35, y: 0.3),
                 startRadius: 0,
-                endRadius: medalSide * 0.75
+                // CSS `radial-gradient(circle at 35% 30%, …)` runs to the farthest corner: √(0.65² + 0.7²) ≈ 0.96 of the side.
+                endRadius: medalSide * 0.96
             )
             .hueRotation(.degrees(8))
             Circle()
