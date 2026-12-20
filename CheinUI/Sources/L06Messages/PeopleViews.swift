@@ -88,7 +88,8 @@ struct FriendProfileView: View {
             }
         }
         .navigationTitle(navTitle)
-        .l06TitleMode(large: false)
+        // friend-profile.js error/missing: `<div class="lt">个人主页</div>` — a large title above the state box.
+        .l06TitleMode(large: phase == "missing" || phase == "error")
         .toolbar {
             if session.canGoBack && !systemBack {
                 ToolbarItem(placement: .l06Lead) { CheinBackButton { session.back() } }
@@ -550,7 +551,6 @@ struct FriendProfileView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, L06PeopleProfileMetrics.bar)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -862,8 +862,8 @@ struct BlockedUsersView: View {
                     } else if state == "empty" || people.isEmpty {
                         L06PeopleEmpty(
                             icon: "lock",
-                            title: CheinCopy(zh: "黑名单是空的", en: "Blocked list is empty"),
-                            detail: CheinCopy(zh: "在用户主页或聊天右上角的 ⋯ 里可以拉黑", en: "Block people from their profile or the ⋯ menu at the top right of a chat")
+                            // zz-social.js empty: `ui.empty({ icon: 'lock', title: '黑名单是空的' })`, no detail.
+                            title: CheinCopy(zh: "黑名单是空的", en: "Blocked list is empty")
                         )
                         .transition(.opacity)
                     } else {

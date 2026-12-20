@@ -114,7 +114,7 @@ extension L06ChatView {
         welcomeBlock
         if model.messages.isEmpty {
             L06ChatStateBox(
-                icon: "bubble.left.and.bubble.right",
+                icon: "bubble.left",
                 title: CheinCopy(zh: "还没有消息", en: "No messages yet"),
                 detail: CheinCopy(zh: "发第一条消息，和大家打个招呼吧", en: "Send the first message and say hi to everyone"),
                 actionTitle: hasReadonly ? nil : CheinCopy(zh: "👋 打个招呼", en: "👋 Say hi")

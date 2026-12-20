@@ -191,6 +191,7 @@ fileprivate struct L06PeopleContact: Identifiable {
 struct L06NewMessages: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     let state: String
     @State private var query = ""
     @FocusState private var searching: Bool
@@ -257,7 +258,10 @@ struct L06NewMessages: View {
                         L06PeopleEmpty(icon: "bubble.left", title: CheinCopy(zh: "还没有私信", en: "No messages yet"),
                                        detail: CheinCopy(zh: "在玩家主页点「发消息」开始私信", en: "Open a player's profile and tap Message to start a chat"))
                     } else if people.isEmpty {
-                        L06PeopleEmpty(icon: "person", title: CheinCopy(zh: "还没有好友", en: "No friends yet"), detail: CheinCopy(zh: "在俱乐部里认识新朋友吧", en: "Meet new friends in clubs"))
+                        // zz-social.js im-new empty: `ui.empty({ icon: 'person', title: '还没有好友', action: 去俱乐部 → clubs tab })`.
+                        L06PeopleEmpty(icon: "person", title: CheinCopy(zh: "还没有好友", en: "No friends yet"), actionTitle: CheinCopy(zh: "去俱乐部", en: "Go to Clubs")) {
+                            if let rootTab { rootTab("clubs", nil, nil) } else { session.go("clubs") }
+                        }
                     } else if filtered.isEmpty {
                         L06Label(CheinCopy(zh: "没有找到「\(query)」", en: "No match for “\(query)”"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
                             .frame(maxWidth: .infinity)

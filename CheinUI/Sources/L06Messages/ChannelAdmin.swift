@@ -117,44 +117,7 @@ fileprivate struct L06ChannelStateBox: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(spacing: L06ChannelMetric.gap14) {
-            if !compact {
-                Image(systemName: icon)
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: L06ChannelMetric.stateIcon, height: L06ChannelMetric.stateIcon)
-                    .background(CheinColor.secondaryFill, in: Circle())
-                    .accessibilityHidden(true)
-            }
-            L06Label(title, style: compact ? .subhead : .title3, weight: .bold, alignment: .center)
-            if let detail {
-                L06Label(detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            }
-            if let actionTitle, let action {
-                Button(action: action) {
-                    ZStack {
-                        L06Label(actionTitle, weight: .semibold, color: CheinColor.primaryText, alignment: .center)
-                            .opacity(busy ? 0 : 1)
-                        if busy {
-                            ProgressView().tint(CheinColor.primaryText)
-                        }
-                    }
-                    .padding(.horizontal, L06ChannelMetric.gap22)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L06ChannelViewsPressStyle())
-                .disabled(busy)
-                .padding(.top, CheinRadius.xs / 2)
-                .accessibilityLabel(Text(actionTitle.text(lang)))
-            }
-        }
-        .padding(.horizontal, L06ChannelMetric.gap22)
-        .padding(.vertical, compact ? CheinRadius.m + CheinRadius.xs / 2 : CheinSpace.sectionTop + CheinRadius.xs / 4)
-        .frame(maxWidth: .infinity)
-        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, compact ? L06ChannelMetric.gap10 : CheinRadius.l)
+        L06StateBox(icon: icon, title: title, detail: detail, actionTitle: actionTitle, busy: busy, compact: compact, action: action)
     }
 }
 
@@ -625,7 +588,8 @@ struct ChannelCreateView: View {
                         ToolbarItem(placement: .l06Trail) { navCreate }
                     }
             } else {
-                L06Page(title: title) { content }
+                // channel-admin.js signed-out keeps the 创建 bar button; it leads to 登录.
+                L06Page(title: title, trailing: { if phase == "signed-out" { navCreate } }) { content }
             }
         }
         .onAppear {
@@ -981,6 +945,10 @@ struct ChannelCreateView: View {
 
     private func create() {
         guard !working else { return }
+        if phase == "signed-out" {
+            session.go("login")
+            return
+        }
         if showingExample {
             session.bump(.error)
             focusTick += 1

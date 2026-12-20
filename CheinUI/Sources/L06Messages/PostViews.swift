@@ -108,17 +108,17 @@ struct PostDetailView: View {
         case "loading":
             loadingView
         case "error":
-            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryFromError() }, secondaryTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), secondary: { session.back() })
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryFromError() })
         case "gone":
-            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), action: { session.back() })
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"))
         case "missing":
-            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "没有找到这条帖文", en: "Couldn't find this post"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "没有找到这条帖文", en: "Couldn't find this post"))
         case "closed":
-            L06PostStateBox(icon: "lock", title: CheinCopy(zh: "社区暂未开放", en: "Community isn’t open yet"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
+            L06PostStateBox(icon: "lock", title: CheinCopy(zh: "社区暂未开放", en: "Community isn’t open yet"))
         case "empty" where liveGuest:
-            L06PostStateBox(icon: "lock", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), action: { open("login") }, secondaryTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), secondary: { session.back() })
+            L06PostStateBox(icon: "person", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your tickets, clubs and city stamps."), actionTitle: CheinCopy(zh: "登录", en: "Log in"), action: { open("login") })
         default:
-            L06PostStateBox(icon: "tray", title: CheinCopy(zh: "这条帖文暂不可用", en: "This post is unavailable right now"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
+            L06PostStateBox(icon: "tray", title: CheinCopy(zh: "这条帖文暂不可用", en: "This post is unavailable right now"))
         }
     }
 

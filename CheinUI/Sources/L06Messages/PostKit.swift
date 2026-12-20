@@ -195,7 +195,7 @@ extension View {
     }
 }
 
-/// Prototype `.state-box`: icon circle, bold title, grey detail, white primary pill (optional busy spinner), optional grey pill.
+/// Prototype `.state-box`, drawn by the lane's one `L06StateBox` (tile + rings, title, detail, one capsule).
 @MainActor
 struct L06PostStateBox: View {
     let icon: String?
@@ -204,58 +204,9 @@ struct L06PostStateBox: View {
     var actionTitle: CheinCopy?
     var busy = false
     var action: (() -> Void)?
-    var secondaryTitle: CheinCopy?
-    var secondary: (() -> Void)?
-    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            if let icon {
-                Image(systemName: icon)
-                    .font(.chein(.title2, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
-                    .background(CheinColor.surface, in: Circle())
-            }
-            L06Label(title, style: .title3, weight: .bold, alignment: .center)
-            if let detail {
-                L06Label(detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            }
-            if let actionTitle, let action {
-                Button(action: action) {
-                    ZStack {
-                        if busy {
-                            ProgressView().tint(CheinColor.primaryText)
-                        } else {
-                            Text(actionTitle.text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.primaryText)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L06ChannelViewsPressStyle())
-                .disabled(busy)
-                .padding(.top, CheinRadius.xs)
-            }
-            if let secondaryTitle, let secondary {
-                Button(action: secondary) {
-                    Text(secondaryTitle.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.secondaryFill, in: Capsule())
-                }
-                .buttonStyle(L06ChannelViewsPressStyle())
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.sectionTop)
-        .frame(maxWidth: .infinity)
-        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
-        .padding(.top, CheinSpace.sectionTop)
+        L06StateBox(icon: icon, title: title, detail: detail, actionTitle: actionTitle, busy: busy, action: action)
     }
 }
 
