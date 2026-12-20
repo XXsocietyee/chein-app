@@ -89,14 +89,15 @@ struct DiscordRolesPage: View {
                                 Circle()
                                     .fill(roleSwatch(DiscordData.colorIndex(for: row.name)))
                                     .frame(width: 14, height: 14)
-                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                // `.dcx-role b` 15 pt bold in the role colour, `.tiny.faint` 12 pt detail below.
+                                VStack(alignment: .leading, spacing: 2) {
                                     DiscordText(
                                         copy: shownRole(row.name),
-                                        style: .body,
-                                        weight: .semibold,
+                                        style: .subhead,
+                                        weight: .bold,
                                         color: roleSwatch(DiscordData.colorIndex(for: row.name))
                                     )
-                                    DiscordText(copy: roleDetail(row.name), style: .footnote, color: CheinColor.textTertiary)
+                                    DiscordText(copy: roleDetail(row.name), style: .caption, color: CheinColor.textSecondary)
                                 }
                                 Spacer(minLength: CheinRadius.s)
                                 DiscordText(
@@ -108,7 +109,8 @@ struct DiscordRolesPage: View {
                                     .font(.chein(.footnote, weight: .semibold))
                                     .foregroundStyle(CheinColor.textTertiary)
                             }
-                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.horizontal, DiscordMeasure.radioSide)
+                            .padding(.vertical, CheinRadius.s)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             .contentShape(Rectangle())
                         }

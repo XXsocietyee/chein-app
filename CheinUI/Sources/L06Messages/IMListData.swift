@@ -47,11 +47,14 @@ enum L06IMListTone {
     case wait
     case ok
     case no
+    /// `.channel-tag` default: 官方.
+    case official
 
     var ink: Color {
         switch self {
         case .neutral: CheinColor.textSecondary
-        case .wait: CheinColor.warning
+        case .official: CheinColor.accent
+        case .wait: CheinColor.exploreQueue
         case .ok: CheinColor.success
         case .no: CheinColor.destructive
         }
@@ -60,7 +63,8 @@ enum L06IMListTone {
     var fill: Color {
         switch self {
         case .neutral: CheinColor.secondaryFill
-        case .wait: CheinColor.warning.opacity(0.18)
+        case .official: CheinColor.accent.opacity(0.18)
+        case .wait: CheinColor.warning.opacity(0.16)
         case .ok: CheinColor.success.opacity(0.18)
         case .no: CheinColor.destructive.opacity(0.18)
         }
@@ -119,6 +123,8 @@ struct L06IMListItem: Identifiable {
     var invite: L06IMListInvite? = nil
     var delivery: L06IMListDelivery? = nil
     var sheet: L06IMListSentSheet? = nil
+    /// A message request from a stranger (stranger-DM gate): shown under 消息请求 until accepted.
+    var request: Bool = false
 
     var isSent: Bool { kind == .sent || kind == .outvite }
 
@@ -191,7 +197,15 @@ enum L06IMListClock {
 
 enum L06IMListSeed {
     static func items() -> [L06IMListItem] {
-        return conversations() + notices() + invitations() + sent()
+        return conversations() + requests() + notices() + invitations() + sent()
+    }
+
+    /// Stranger-DM gate: one text-only first message each, waiting under 消息请求.
+    private static func requests() -> [L06IMListItem] {
+        return [
+            L06IMListItem(id: "r:lu", kind: .conv, at: L06IMListClock.at(12, 11, 19, 12), title: CheinCopy(zh: "鹿鸣", en: "Lu Ming"), preview: CheinCopy(zh: "你好！看到你在外滩夜行的打卡，想问下第三站怎么走？", en: "Hi! Saw your Bund Night Walk check-in. How do I get to stop 3?"), face: .letter("鹿", CheinColor.swipeMute), unread: 1, person: "鹿鸣", route: L06IMListRoute(page: "im-chat", context: ["peer": "鹿鸣", "request": "1", "name": "鹿鸣", "text": "你好！看到你在外滩夜行的打卡，想问下第三站怎么走？", "time": "今天 19:12"]), request: true),
+            L06IMListItem(id: "r:sam", kind: .conv, at: L06IMListClock.at(12, 9, 14, 40), title: CheinCopy(zh: "Sam", en: "Sam"), preview: CheinCopy(zh: "周末有人一起跑苏州河胶片计划吗？", en: "Anyone up for the Suzhou Creek Film Project this weekend?"), face: .letter("S", CheinColor.swipePin), unread: 1, person: "Sam", route: L06IMListRoute(page: "im-chat", context: ["peer": "Sam", "request": "1", "name": "Sam", "text": "周末有人一起跑苏州河胶片计划吗？", "time": "12月9日 14:40"]), request: true)
+        ]
     }
 
     /// CH.convs kind 'im' (proto/pages/channel/_shared.js) with CONV_AT last-activity times.

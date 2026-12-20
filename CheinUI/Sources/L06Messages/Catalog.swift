@@ -199,7 +199,7 @@ private struct L06RouteStack: View {
     @ViewBuilder
     private func destination(_ route: L06Route) -> some View {
         switch route.pageID {
-        case "im-list": IMListView(state: route.state)
+        case "im-list": IMListView(state: route.state, params: route.params)
         case "im-chat":
             // A live conversation from im-list opens the session's own chat for that conversation id;
             // never the prototype chat seeded with sample messages.

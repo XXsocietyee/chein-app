@@ -17,8 +17,11 @@ public struct L06LiveConversation: Sendable, Identifiable {
     public let lastAt: Date?
     public let unread: Int
     public let muted: Bool
+    /// A first message from someone the player has no relationship with (owner decision #33 / #46: one text-only
+    /// request until accepted). Listed under 消息请求, not in the inbox.
+    public let isRequest: Bool
 
-    public init(id: Int, kind: L06LiveConversationKind, title: String, peerID: Int?, lastAt: Date?, unread: Int, muted: Bool) {
+    public init(id: Int, kind: L06LiveConversationKind, title: String, peerID: Int?, lastAt: Date?, unread: Int, muted: Bool, isRequest: Bool = false) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -26,6 +29,7 @@ public struct L06LiveConversation: Sendable, Identifiable {
         self.lastAt = lastAt
         self.unread = unread
         self.muted = muted
+        self.isRequest = isRequest
     }
 }
 
