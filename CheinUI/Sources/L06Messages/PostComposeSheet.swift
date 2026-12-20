@@ -13,6 +13,7 @@ import AppKit
 @MainActor
 struct PostComposeView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinMe) private var me
     @Environment(\.cheinRootTab) private var rootTab
@@ -456,8 +457,16 @@ struct PostComposeView: View {
     private func closeComposer() {
         submission?.cancel()
         liveData?.cancelPost()
-        dismiss()
-        session.back()
+        // QA-151: close exactly one level. Pushed from a club (or shown as the square's sheet) the composer is the
+        // lane root: `dismiss` pops / closes it, and the old extra `session.back()` then ran `exitRoute()` and
+        // popped the club page under it too. Inside the lane's own stack only the lane pops.
+        if session.stack.count > 1 {
+            session.back()
+        } else if isPresented {
+            dismiss()
+        } else {
+            session.back()
+        }
     }
 
     private func ingest(_ items: [PhotosPickerItem]) async {
