@@ -241,9 +241,66 @@ import FoundationNetworking
         XCTAssertThrowsError(try store.store(Data("abcd".utf8), for: newer.optionalAssets[0], owner: mine, identity: newIdentity, at: Date()))
         let row = try store.store(Data("xyz".utf8), for: newer.requiredAssets[0], owner: mine, identity: newIdentity, at: Date())
         XCTAssertFalse(row.serverVerified, "an unverified asset never becomes verified locally")
+        let replacement = try store.store(Data("def".utf8), for: newer.requiredAssets[0], owner: mine, identity: newIdentity, at: Date())
+        XCTAssertNotEqual(replacement.localSha256, row.localSha256)
+        XCTAssertEqual(store.stored(owner: mine, identity: newIdentity)[row.assetKey]?.localSha256, replacement.localSha256)
         XCTAssertTrue(try store.promoteIfComplete(newer, owner: mine))
         XCTAssertEqual(store.completeIdentity(owner: mine), newIdentity)
         XCTAssertTrue(store.stored(owner: mine, identity: oldIdentity).isEmpty)
+    }
+
+    func testClearDuringRequiredBatchDoesNotRestoreOrRestartDownloads() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = PlayRecoveryRecordingTransport()
+        let twoRequired = revision.replacingOccurrences(of: "OPTIONAL", with: "ROUTE")
+        transport.responses["/api/play/content-manifest"] = .reply(Data((#"{"code":200,"data":"# + twoRequired + "}").utf8), 200)
+        let current = try session()
+        let store = PlayContentPrefetchStore(root: root)
+        let started = AsyncStream<Void>.makeStream()
+        let resume = AsyncStream<Void>.makeStream()
+        let model = PlayOfflinePackModel(scope: .topic(21), service: try service(transport, enabled: [.reads]), session: current,
+                                         isCurrent: { true }, store: store, fetch: { url in
+            if url.pathExtension == "mp3" {
+                started.continuation.yield(())
+                for await _ in resume.stream { break }
+            }
+            return Data("abc".utf8)
+        })
+        await model.load()
+        let manifest = try XCTUnwrap(model.manifest)
+        XCTAssertEqual(manifest.requiredAssets.count, 2)
+        let identity = try XCTUnwrap(manifest.identity)
+        let batch = Task { await model.downloadRequired(); started.continuation.finish() }
+        for await _ in started.stream { break }
+        model.clearDownloads()
+        resume.continuation.finish()
+        await batch.value
+        let owner = store.ownerDirectory(namespace: current.namespace, accountID: current.accountID, scope: .topic(21))
+        XCTAssertTrue(store.stored(owner: owner, identity: identity).isEmpty)
+        XCTAssertNil(store.completeIdentity(owner: owner))
+        XCTAssertEqual(model.requiredStoredCount, 0)
+        XCTAssertEqual(model.offlineScope, .incomplete)
+        await model.downloadRequired()
+        XCTAssertEqual(model.requiredStoredCount, 2)
+        XCTAssertEqual(store.completeIdentity(owner: owner), identity)
+    }
+
+    func testDeclaredOversizeIsRejectedBeforeFetch() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = PlayRecoveryRecordingTransport()
+        let large = revision.replacingOccurrences(of: #""bytes":null"#, with: #""bytes":52428801"#)
+        transport.responses["/api/play/content-manifest"] = .reply(Data((#"{"code":200,"data":"# + large + "}").utf8), 200)
+        let model = PlayOfflinePackModel(scope: .topic(21), service: try service(transport, enabled: [.reads]), session: try session(),
+                                         isCurrent: { true }, store: PlayContentPrefetchStore(root: root), fetch: { _ in
+            XCTFail("Oversize resource should never start a transfer")
+            return Data()
+        })
+        await model.load()
+        await model.downloadRequired()
+        XCTAssertEqual(model.states["chapter:501:audio"], .failed)
+        XCTAssertEqual(model.requiredStoredCount, 0)
     }
 
     func testOfflineScopeIsNotDeclaredForUnverifiedFiles() async throws {
