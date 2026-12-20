@@ -752,11 +752,11 @@ struct PlayNav: View {
             icon("qrcode.viewfinder", "扫码到达") { session.open("play-scan") }
         case .chat:
             icon("bubble.left", "队伍频道") { session.open("channel-chat", params: ["id": "c1"]) }
-        case .rank:
+        case .rank where CheinData.offers("leaderboard"):
             icon("medal", "排行榜") { session.open("leaderboard") }
         case .tools:
             icon("ellipsis", "游玩工具") { session.sheet = .feTools }
-        case nil:
+        case .rank, nil:
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
     }

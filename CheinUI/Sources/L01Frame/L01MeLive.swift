@@ -287,12 +287,14 @@ struct L01MeLive: View {
                     note: CheinCopy(zh: "积分明细", en: "Points history"),
                     spoken: CheinCopy(zh: "积分 \(number(profile?.points))", en: "\(number(profile?.points)) points")
                 ) { session.open("points-history") }
-                L01MeTile(
-                    title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
-                    value: profile?.pointsRank.map { CheinCopy(zh: "第 \($0) 名", en: "#\($0)") } ?? CheinCopy(zh: "未上榜", en: "Not ranked"),
-                    note: CheinCopy(zh: "积分排名", en: "Points rank"),
-                    spoken: profile?.pointsRank.map { CheinCopy(zh: "排行榜第 \($0) 名", en: "Leaderboard rank \($0)") } ?? CheinCopy(zh: "还没有上榜", en: "Not ranked yet")
-                ) { session.open("leaderboard") }
+                if CheinData.offers("leaderboard") {
+                    L01MeTile(
+                        title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
+                        value: profile?.pointsRank.map { CheinCopy(zh: "第 \($0) 名", en: "#\($0)") } ?? CheinCopy(zh: "未上榜", en: "Not ranked"),
+                        note: CheinCopy(zh: "积分排名", en: "Points rank"),
+                        spoken: profile?.pointsRank.map { CheinCopy(zh: "排行榜第 \($0) 名", en: "Leaderboard rank \($0)") } ?? CheinCopy(zh: "还没有上榜", en: "Not ranked yet")
+                    ) { session.open("leaderboard") }
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.s + 2)

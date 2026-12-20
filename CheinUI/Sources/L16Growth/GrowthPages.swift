@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 private enum GrowthSheet: Identifiable {
     case stat(String)
@@ -301,13 +302,15 @@ struct GrowthCenterPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .combine)
-            L16Group {
-                L16LinkRow(
-                    title: (empty || (live != nil && live?.pointsRank == nil))
-                        ? CheinCopy(zh: "总积分榜", en: "Points leaderboard").text(lang)
-                        : CheinCopy(zh: "总积分榜 · 第 \(live?.pointsRank ?? 2) 名", en: "#\(live?.pointsRank ?? 2) on the points leaderboard").text(lang),
-                    value: CheinCopy(zh: "查看榜单", en: "View leaderboard").text(lang)
-                ) { bus.push(CheinLink.to("leaderboard"), lang: lang) }
+            if CheinData.offers("leaderboard") {
+                L16Group {
+                    L16LinkRow(
+                        title: (empty || (live != nil && live?.pointsRank == nil))
+                            ? CheinCopy(zh: "总积分榜", en: "Points leaderboard").text(lang)
+                            : CheinCopy(zh: "总积分榜 · 第 \(live?.pointsRank ?? 2) 名", en: "#\(live?.pointsRank ?? 2) on the points leaderboard").text(lang),
+                        value: CheinCopy(zh: "查看榜单", en: "View leaderboard").text(lang)
+                    ) { bus.push(CheinLink.to("leaderboard"), lang: lang) }
+                }
             }
         }
     }

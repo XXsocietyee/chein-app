@@ -45,6 +45,16 @@ public enum CheinData {
         providers[ObjectIdentifier(type)] as? T
     }
 
+    private static var unservedPages: Set<String> = []
+
+    /// Marks a page whose backend route is not deployed for this session; entries to it stay hidden.
+    public static func markUnserved(_ page: String) {
+        unservedPages.insert(page)
+    }
+
+    /// False when the live session cannot serve `page`: hide the entry rather than open a page that fails.
+    public static func offers(_ page: String) -> Bool { !unservedPages.contains(page) }
+
     /// The live provider, or whether `page` may fall back to its samples (`.sample`) or must show its
     /// unavailable state (`.unavailable`, always the case in Release).
     public static func source<T>(_ type: T.Type, page: String) -> CheinSource<T> {
@@ -58,6 +68,7 @@ public enum CheinData {
     /// Tests only.
     public static func reset() {
         providers.removeAll()
+        unservedPages.removeAll()
         liveFlag = false
     }
 }

@@ -463,5 +463,6 @@ import L16Growth
 @MainActor enum L16GrowthLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register((any L16GrowthData).self, L16GrowthLive(session: session))
+        if !session.growthCenterReader.offersLeaderboard { CheinData.markUnserved("leaderboard") }
     }
 }

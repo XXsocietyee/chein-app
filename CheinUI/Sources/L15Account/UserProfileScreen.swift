@@ -351,7 +351,9 @@ struct UserProfileScreen: View {
         } else if tab == 1, isLive {
             AccountGroup(rise: 0) {
                 AccountRow(title: C("徽章", "Badges"), systemImage: "medal", action: { hub.go("badges") })
-                AccountRow(title: C("排行榜", "Leaderboard"), systemImage: "trophy", action: { hub.go("leaderboard") })
+                if CheinData.offers("leaderboard") {
+                    AccountRow(title: C("排行榜", "Leaderboard"), systemImage: "trophy", action: { hub.go("leaderboard") })
+                }
             }
             .padding(.top, CheinSpace.side)
         } else if tab == 1 {
