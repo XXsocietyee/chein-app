@@ -32,7 +32,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "leaderboard",
             title: "完整排行榜",
-            states: ["normal", "total", "loading", "empty", "error", "no-permission"]
+            states: ["normal", "total", "loading", "empty", "error", "error-net", "error-incomplete", "no-permission"]
         ),
         CheinPageSpec(
             id: "video-bounty",
