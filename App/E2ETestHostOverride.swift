@@ -14,7 +14,13 @@ enum E2ETestHostOverride {
 
     /// True when this DEBUG process was launched against the TEST host. Requests still name the production base URL
     /// and are rewritten in `E2ETestHostTransport`, so host-based switches use this to judge the real target.
-    static var active: Bool { usesTestHost(arguments: ProcessInfo.processInfo.arguments) }
+    // Hosted unit tests construct their own transports and exercise both host policies in one process.
+    static var isolatedUnitTest: Bool {
+        let process = ProcessInfo.processInfo
+        return process.environment["XCTestConfigurationFilePath"] != nil && !process.arguments.contains("--e2e-test-host")
+    }
+
+    static var active: Bool { !isolatedUnitTest && usesTestHost(arguments: ProcessInfo.processInfo.arguments) }
 
     /// QA 2026-12-19 (QA-001): a DEBUG build talks to TEST by default, so tapping the icon, a Maestro relaunch
     /// without arguments or a cold-start deep link can never reach production. Production from DEBUG needs the
