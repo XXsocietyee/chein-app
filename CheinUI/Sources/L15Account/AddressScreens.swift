@@ -789,16 +789,12 @@ struct LaneChrome: ViewModifier {
     @State private var snapArmed = false
 
     func body(content: Content) -> some View {
-        let base = content
+        // QA-152: one view identity whatever the deck holds. Swapping between two branches when a layer was pushed
+        // rebuilt the screen and its overlay, so a just-mounted popup host could be torn down before it presented.
+        content
             .offset(x: swipe)
             .overlay { stage }
-        return Group {
-            if deck.layers.isEmpty {
-                base.simultaneousGesture(backSwipe)
-            } else {
-                base
-            }
-        }
+            .simultaneousGesture(backSwipe, including: deck.layers.isEmpty ? .all : .subviews)
     }
 
     private var stage: some View {

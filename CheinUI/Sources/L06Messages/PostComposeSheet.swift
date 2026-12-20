@@ -13,6 +13,7 @@ import AppKit
 @MainActor
 struct PostComposeView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinMe) private var me
     @Environment(\.cheinRootTab) private var rootTab
@@ -32,6 +33,8 @@ struct PostComposeView: View {
     @State private var showGuideline = false
     @State private var submission: Task<Void, Never>?
     @State private var photoPickerPresented = false
+    /// V17: pictures are uploading (the only stage 取消 may stop; the publish write itself is never interrupted).
+    @State private var uploading = false
     @FocusState private var typing: Bool
 
     private let vis: [CheinCopy] = [
@@ -70,7 +73,7 @@ struct PostComposeView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) { requestCancel() }
-                            .disabled(busy)
+                            .disabled(busy && !uploading)
                             .accessibilityIdentifier("post-compose.cancel")
                     }
                     if phase != "signed-out" && phase != "success" && phase != "review" {
@@ -102,7 +105,16 @@ struct PostComposeView: View {
             isPresented: $confirmDiscard,
             titleVisibility: .visible
         ) {
-            Button(CheinCopy(zh: "放弃", en: "Discard").text(lang), role: .destructive) { closeComposer() }
+            if !editing {
+                Button(CheinCopy(zh: "存草稿", en: "Save draft").text(lang)) {
+                    L06PostComposeDraftStore.save(text: text, images: photos.map(\.upload))
+                    closeComposer()
+                }
+            }
+            Button(CheinCopy(zh: "放弃", en: "Discard").text(lang), role: .destructive) {
+                if !editing { L06PostComposeDraftStore.clear() }
+                closeComposer()
+            }
             Button(CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang), role: .cancel) {}
         }
         .alert(
@@ -421,6 +433,12 @@ struct PostComposeView: View {
             phase = "signed-out"
             return
         }
+        // V17: a saved draft comes back in a fresh composer (never into an edit).
+        if !editing, phase == "normal", text.isEmpty, photos.isEmpty, let draft = L06PostComposeDraftStore.load() {
+            text = draft.text
+            photos = draft.images.map { L06ComposePickedPhoto(upload: $0) }
+            status = CheinCopy(zh: "已恢复上次保存的草稿", en: "Restored your saved draft").text(lang)
+        }
         if route.params["photo"] == "1", photos.isEmpty {
             photoPickerPresented = true
         }
@@ -444,6 +462,16 @@ struct PostComposeView: View {
     }
 
     private func requestCancel() {
+        if uploading {
+            // V17: stop the picture upload; the text and pictures stay in the composer.
+            submission?.cancel()
+            submission = nil
+            liveData?.cancelPost()
+            uploading = false
+            phase = "normal"
+            status = CheinCopy(zh: "已取消上传，内容已保留", en: "Upload cancelled. Your post is still here.").text(lang)
+            return
+        }
         guard !busy else { return }
         switch L06PostComposeRules.cancelDecision(dirty: dirty) {
         case .close:
@@ -456,8 +484,16 @@ struct PostComposeView: View {
     private func closeComposer() {
         submission?.cancel()
         liveData?.cancelPost()
-        dismiss()
-        session.back()
+        // QA-151: close exactly one level. Pushed from a club (or shown as the square's sheet) the composer is the
+        // lane root: `dismiss` pops / closes it, and the old extra `session.back()` then ran `exitRoute()` and
+        // popped the club page under it too. Inside the lane's own stack only the lane pops.
+        if session.stack.count > 1 {
+            session.back()
+        } else if isPresented {
+            dismiss()
+        } else {
+            session.back()
+        }
     }
 
     private func ingest(_ items: [PhotosPickerItem]) async {
@@ -508,10 +544,17 @@ struct PostComposeView: View {
         let images = photos.map(\.upload)
         let audience = liveVisibility
         submission?.cancel()
+        uploading = !images.isEmpty
         submission = Task { @MainActor in
-            let prepared = await data.preparePost(body: body, visibility: audience, editingPostID: editID, images: images)
+            let prepared = await data.preparePost(body: body, visibility: audience, editingPostID: editID, images: images) { started, total in
+                // V17: per-picture progress in the status line while uploadOSS runs.
+                guard phase == "submitting" else { return }
+                status = CheinCopy(zh: "正在上传图片 \(started)/\(total)…", en: "Uploading photo \(started) of \(total)…").text(lang)
+            }
+            uploading = false
             guard !Task.isCancelled, phase == "submitting" else { return }
             submission = nil
+            if case .ready = prepared { status = nil }
             switch prepared {
             case .ready(let next):
                 if let next {
@@ -529,9 +572,10 @@ struct PostComposeView: View {
             case .invalid:
                 phase = "normal"
                 status = CheinCopy(zh: "帖文内容不符合发布要求", en: "This post doesn't meet the posting requirements").text(lang)
-            case .failed:
+            case .failed(let message):
                 phase = "normal"
-                status = CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again.").text(lang)
+                // V17: the real reason when the lane has one (e.g. which picture failed to upload); the draft stays.
+                status = message.isEmpty ? CheinCopy(zh: "发布失败，内容已保留，请重试", en: "Couldn't publish. Your post is still here; try again.").text(lang) : message
             }
         }
     }
@@ -547,6 +591,7 @@ struct PostComposeView: View {
             submission = nil
             switch result {
             case .published, .underReview:
+                if !wasEditing { L06PostComposeDraftStore.clear() }
                 if wasEditing {
                     closeComposer()
                     return
@@ -560,9 +605,10 @@ struct PostComposeView: View {
             case .stale:
                 phase = "normal"
                 status = CheinCopy(zh: "内容有更新，请重新发布", en: "Something changed. Please post again.").text(lang)
-            case .failed:
+            case .failed(let message):
                 phase = "normal"
-                status = CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again.").text(lang)
+                // V17: the real reason when the lane has one (e.g. which picture failed to upload); the draft stays.
+                status = message.isEmpty ? CheinCopy(zh: "发布失败，内容已保留，请重试", en: "Couldn't publish. Your post is still here; try again.").text(lang) : message
             }
         }
     }
@@ -589,5 +635,49 @@ private struct L06ComposePickedPhoto: Identifiable {
         if let ns = NSImage(data: upload.data) { return Image(nsImage: ns) }
         #endif
         return Image(systemName: "photo")
+    }
+}
+
+/// V17: one saved composer draft (text + picked pictures) per device, kept in Application Support until it is
+/// published, discarded, or replaced by the next 存草稿.
+enum L06PostComposeDraftStore {
+    private struct Stored: Codable {
+        var text: String
+        var images: [Picture]
+        struct Picture: Codable { var data: Data; var mimeType: String }
+    }
+
+    struct Draft {
+        let text: String
+        let images: [L06PostComposeImage]
+    }
+
+    private static var url: URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return base.appendingPathComponent("chein-post-compose-draft.json")
+    }
+
+    static func save(text: String, images: [L06PostComposeImage]) {
+        guard let url else { return }
+        let stored = Stored(text: text, images: images.map { Stored.Picture(data: $0.data, mimeType: $0.mimeType) })
+        guard let data = try? JSONEncoder().encode(stored) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        #if os(iOS)
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        #else
+        try? data.write(to: url, options: [.atomic])
+        #endif
+    }
+
+    static func load() -> Draft? {
+        guard let url, let data = try? Data(contentsOf: url), let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return nil }
+        let images = stored.images.prefix(L06PostComposeRules.maxPhotos).map { L06PostComposeImage(data: $0.data, mimeType: $0.mimeType) }
+        guard !stored.text.isEmpty || !images.isEmpty else { return nil }
+        return Draft(text: stored.text, images: Array(images))
+    }
+
+    static func clear() {
+        guard let url else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 }

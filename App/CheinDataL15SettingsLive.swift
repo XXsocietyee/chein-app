@@ -328,8 +328,33 @@ import UIKit
         if coordinator.state.step == .notice {
             await model.entryPrecheckOnContract()
             if !model.entryBlockers.isEmpty { return .blocked(reasons: model.entryBlockers) }
+            // QA-158: 须知 condition 4 — a club owner or admin must transfer or step down first. The server precheck
+            // does not report club identity, so read it here (api/club/home: owned + joined with viewer roles).
+            let clubs = await clubIdentityBlockers()
+            if !clubs.isEmpty { return .blocked(reasons: clubs) }
         }
         return stage(coordinator)
+    }
+
+    /// One reason per club this account owns or administers; empty when none or when the read is unavailable
+    /// (the server still re-checks every condition on submit and at the end of the cooling-off period).
+    private func clubIdentityBlockers() async -> [String] {
+        guard let configuration = session.regionalConfiguration?.apiConfiguration, let token = session.token else { return [] }
+        guard let home = try? await ClubService(configuration: configuration, transport: session.runtimeHTTPTransport).home(token: token) else {
+            return []
+        }
+        var seen = Set<Int>()
+        var reasons: [String] = []
+        for club in home.owned + home.joined where seen.insert(club.id).inserted {
+            let owner = club.isOwner || home.owned.contains(where: { $0.id == club.id })
+            guard owner || club.viewerIsAdmin else { continue }
+            let name = club.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let shown = name.isEmpty ? "俱乐部" : "俱乐部「\(name)」"
+            reasons.append(owner
+                ? "你是\(shown)的主理人，请先转让俱乐部后再申请注销"
+                : "你是\(shown)的管理员，请先卸任管理员后再申请注销")
+        }
+        return reasons
     }
 
     /// 获取验证码 after 我已阅读并理解注销后果: precheck (nothing recorded), then the bound-phone SMS.

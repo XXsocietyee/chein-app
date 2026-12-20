@@ -20,6 +20,8 @@ struct RoamStartPage: View {
     /// Live route choices: 自由漫游 + official routes (nil = sample data: previews, CheinHost, tests).
     @State private var liveChoices: [L03StartChoice]?
     @State private var liveStarted = false
+    /// QA-154: the open walk's saved distance (live); the banner never shows the sample 1.4 km.
+    @State private var liveWalkMeters: Double?
 
     private var isLive: Bool { L03Wire.data != nil }
     private var choices: [L03StartChoice] { liveChoices ?? L03Data.choices }
@@ -84,6 +86,7 @@ struct RoamStartPage: View {
         if picked >= rows.count { picked = 0 }
         switch data.walkStatus() {
         case .unfinished, .finishPending:
+            liveWalkMeters = data.unfinishedWalkMeters()
             mode = "in-progress"
         case .none:
             mode = data.locationAllowed ? "normal" : "no-permission"
@@ -102,7 +105,7 @@ struct RoamStartPage: View {
                         .padding(.top, CheinSpace.side)
                 }
                 if shown == "in-progress" {
-                    L03Banner(text: L03Text.unfinished.text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info)
+                    L03Banner(text: (isLive ? L03StartLive.unfinished(meters: liveWalkMeters) : L03Text.unfinished).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info)
                         .padding(.top, CheinSpace.side)
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L03Text.endSave.text(lang), kind: .secondary) { askEnd() }
@@ -378,6 +381,15 @@ enum StartSheet: Identifiable, Equatable {
 
 /// Live roam-start rows and lines.
 enum L03StartLive {
+    /// The open walk's banner with its saved distance; without a positive distance it claims none.
+    static func unfinished(meters: Double?) -> CheinCopy {
+        guard let meters, meters.isFinite, meters >= 50 else {
+            return CheinCopy(zh: "有一次漫游还没结束", en: "A Roam hasn't ended yet")
+        }
+        let km = String(format: "%.1f", meters / 1000)
+        return CheinCopy(zh: "有一次漫游还没结束（已走 \(km) km）", en: "A Roam hasn't ended yet (\(km) km walked)")
+    }
+
     static let free = L03StartChoice(
         id: "free",
         name: CheinCopy(zh: "自由漫游", en: "Free roam"),

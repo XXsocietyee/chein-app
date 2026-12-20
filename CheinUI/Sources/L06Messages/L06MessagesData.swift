@@ -194,12 +194,22 @@ public protocol L06MessagesData: AnyObject {
 
     /// post-compose: validate and prepare a publish (reads the current guideline). No write yet.
     func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage]) async -> L06PostComposePrepared
+    /// V17: the same, reporting each picture as its upload starts (`started` of `total`, 1-based).
+    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage],
+                     progress: @escaping @MainActor (_ started: Int, _ total: Int) -> Void) async -> L06PostComposePrepared
 
     /// post-compose: publish the prepared draft. `acceptGuideline` is the player's explicit acceptance.
     func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult
 
     /// post-compose: drop a prepared review the player backed out of.
     func cancelPost()
+}
+
+extension L06MessagesData {
+    public func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage],
+                            progress: @escaping @MainActor (_ started: Int, _ total: Int) -> Void) async -> L06PostComposePrepared {
+        await preparePost(body: body, visibility: visibility, editingPostID: editingPostID, images: images)
+    }
 }
 
 @MainActor

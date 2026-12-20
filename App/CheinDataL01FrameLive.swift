@@ -386,7 +386,9 @@ final class L01FrameLive: L01FrameData {
         guard session.account?.id == owner else { return .failed(message: "") }
         guard profile != nil || center != nil || progress != nil || orders != nil else { return .failed(message: "") }
         return .loaded(L01LiveProfile(
-            level: GrowthCenterFormatting.nonnegative(profile?.level ?? center?.level ?? progress?.level),
+            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress, e.g. Lv.48);
+            // the account profile's level (Lv.4) is only a fallback when neither growth read answered.
+            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level ?? profile?.level),
             city: L01FrameLive.nonempty(profile?.city),
             following: GrowthCenterFormatting.nonnegative(profile?.following),
             followers: GrowthCenterFormatting.nonnegative(profile?.followers),

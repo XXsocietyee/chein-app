@@ -121,10 +121,15 @@ public struct L02LiveNotice: Sendable {
     public let title: String
     public let body: String
     public let when: String
+    /// English time line; nil uses `when`.
+    public let whenEN: String?
+    /// English preview line; nil uses `body`.
+    public let bodyEN: String?
     public let page: String
     public let param: String
 
-    public init(id: String, kind: Int, unread: Bool, symbol: String, title: String, body: String, when: String, page: String, param: String) {
+    public init(id: String, kind: Int, unread: Bool, symbol: String, title: String, body: String, when: String, page: String, param: String,
+                whenEN: String? = nil, bodyEN: String? = nil) {
         self.id = id
         self.kind = kind
         self.unread = unread
@@ -132,6 +137,8 @@ public struct L02LiveNotice: Sendable {
         self.title = title
         self.body = body
         self.when = when
+        self.whenEN = whenEN
+        self.bodyEN = bodyEN
         self.page = page
         self.param = param
     }

@@ -139,15 +139,15 @@ enum L16LiveMap {
         case .earned(let points):
             return L16InvitePerson(name: shown, mark: mark(name), avatar: "member/avatar-default.webp", when: when,
                                    status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"),
-                                   reward: same("+\(points)"), muted: false)
+                                   reward: same("+\(points)"), muted: false, key: live.id)
         case .pendingFirstPurchase:
             return L16InvitePerson(name: shown, mark: mark(name), avatar: "member/avatar-default.webp", when: when,
                                    status: CheinCopy(zh: "已注册，待首次购买", en: "Registered, awaiting first purchase"),
-                                   reward: CheinCopy(zh: "待首购", en: "Awaiting first purchase"), muted: true)
+                                   reward: CheinCopy(zh: "待首购", en: "Awaiting first purchase"), muted: true, key: live.id)
         case .notSynced:
             return L16InvitePerson(name: shown, mark: mark(name), avatar: "member/avatar-default.webp", when: when,
                                    status: CheinCopy(zh: "奖励同步中", en: "Reward syncing"),
-                                   reward: CheinCopy(zh: "同步中", en: "Syncing"), muted: true)
+                                   reward: CheinCopy(zh: "同步中", en: "Syncing"), muted: true, key: live.id)
         }
     }
 

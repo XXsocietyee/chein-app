@@ -904,8 +904,8 @@ struct L02Notifications: View {
         case .loaded(let rows):
             session.notices = rows.map { row in
                 L02Notice(id: row.id, kind: row.kind, unread: row.unread, symbol: row.symbol,
-                          title: CheinCopy(zh: row.title, en: row.title), body: CheinCopy(zh: row.body, en: row.body),
-                          when: CheinCopy(zh: row.when, en: row.when), page: row.page, param: row.param)
+                          title: CheinCopy(zh: row.title, en: row.title), body: CheinCopy(zh: row.body, en: row.bodyEN ?? row.body),
+                          when: CheinCopy(zh: row.when, en: row.whenEN ?? row.when), page: row.page, param: row.param)
             }
             withAnimation(CheinMotion.push) { phase = "normal" }
         case .empty:

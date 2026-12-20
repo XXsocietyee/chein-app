@@ -199,6 +199,8 @@ public protocol L03RoamLiveData: AnyObject {
     /// Finished roams in the local history, newest first. `.empty` when none (or signed out).
     func recentRoams() async -> CheinLoad<[L03LivePast]>
     func walkStatus() -> L03LiveWalk
+    /// QA-154: the open walk's distance as saved in the local journal (meters); nil when unknown.
+    func unfinishedWalkMeters() -> Double?
 
     /// The roam area's name (city picker label); nil when the area is the device fix or unknown.
     var areaLabel: String? { get }
@@ -297,4 +299,8 @@ struct L03Picture: View {
             CheinPicture(path)
         }
     }
+}
+
+extension L03RoamLiveData {
+    public func unfinishedWalkMeters() -> Double? { nil }
 }

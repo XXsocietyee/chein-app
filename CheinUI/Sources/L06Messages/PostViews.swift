@@ -150,7 +150,7 @@ struct PostDetailView: View {
         ZStack {
             VStack(spacing: 0) {
                 L06Label(CheinCopy(zh: "帖文", en: "Post"), weight: .bold)
-                if !typeSize.isAccessibilitySize { viewLabel }
+                if !typeSize.isAccessibilitySize, showsViewCount { viewLabel }
             }
             .padding(.horizontal, CheinSpace.side + CheinHit.minimum * 2 + CheinRadius.xs)
             HStack(spacing: CheinRadius.xs) {
@@ -188,7 +188,7 @@ struct PostDetailView: View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if typeSize.isAccessibilitySize { viewLabel }
+                    if typeSize.isAccessibilitySize, showsViewCount { viewLabel }
                     mainPost
                     topicRow
                     sortRow
@@ -959,6 +959,9 @@ struct PostDetailView: View {
         if phase == "no-media" { item.images = 0 }
         return item
     }
+
+    /// QA-114: the Square read has no view count, so a live post hides the line instead of printing "— 次浏览".
+    private var showsViewCount: Bool { livePost == nil }
 
     private var viewCount: String {
         // The Square read has no view count; a live post never shows the prototype's estimate.

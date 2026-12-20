@@ -18,6 +18,8 @@ import L04Passport
     private var goalsOwner: RoamExperienceIdentity?
     private var exportCoordinator: RoamExportCoordinator?
     private var exportOwner: RoamExperienceIdentity?
+    /// QA-155: a file built from the passport history (the list 漫游记录 shows) when the server export counts fewer walks.
+    private var passportExport: L04LiveExportFile?
     private var anniversaryBoundary: RoamAnniversaryMemory?
     private var anniversaryCursor: String?
 
@@ -271,7 +273,19 @@ import L04Passport
         let coordinator = RoamExportCoordinator(tools: tools)
         exportCoordinator = coordinator
         exportOwner = tools.identity
+        passportExport = nil
+        // QA-155: the count must match 漫游记录, so the passport history in the range is the reference. The server
+        // export snapshot reported 0 / 1 rows for ranges where the passport lists 2 / 51 walks.
+        let passport: [L04LiveRun]? = await passportRuns(start: start, endExclusive: endExclusive)
         await coordinator.prepare(startDate: start, endDateExclusive: endExclusive)
+        let serverRows: Int? = coordinator.phase == .prepared ? coordinator.expected : nil
+        if let passport, !passport.isEmpty, (serverRows ?? 0) < passport.count, coordinator.issue != .signInRequired {
+            guard let file = Self.passportFile(passport, start: start, endExclusive: endExclusive) else {
+                return .failed(message: Self.describe(RoamPrivateToolIssue.readFailed(nil)))
+            }
+            passportExport = file
+            return .prepared(read: 0, expected: file.rows)
+        }
         if coordinator.phase != .prepared { return exportFailure(coordinator) }
         if coordinator.expected == 0 {
             // An empty snapshot still completes through one read, as the old page did.
@@ -282,8 +296,53 @@ import L04Passport
         return .prepared(read: coordinator.read, expected: coordinator.expected)
     }
 
+    /// The walks 漫游记录 lists (server passport history + this device's syncing walks) whose Shanghai day is in range.
+    private func passportRuns(start: String, endExclusive: String) async -> [L04LiveRun]? {
+        guard case .loaded(let history) = await l04History() else { return nil }
+        return history.runs.filter { run in
+            let day = RoamShanghaiCalendar.day(atMilliseconds: run.recordedAtMs)
+            let text = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+            return text >= start && text < endExclusive
+        }
+    }
+
+    /// One JSON object per walk (JSONL), oldest first, written to a protected temporary file for the share sheet.
+    private static func passportFile(_ runs: [L04LiveRun], start: String, endExclusive: String) -> L04LiveExportFile? {
+        let lines: [String] = runs.sorted { $0.recordedAtMs < $1.recordedAtMs }.compactMap { run in
+            let day = RoamShanghaiCalendar.day(atMilliseconds: run.recordedAtMs)
+            var row: [String: Any] = [
+                "id": run.id,
+                "date": String(format: "%04d-%02d-%02d", day.year, day.month, day.day),
+                "recordedAtMs": run.recordedAtMs,
+                "stamps": run.stamps
+            ]
+            if let zone = run.zone { row["zone"] = zone }
+            if let km = run.kilometers, km.isFinite { row["distanceKm"] = km }
+            if let seconds = run.seconds { row["durationSeconds"] = seconds }
+            if let shops = run.shops { row["shops"] = shops }
+            if !run.medals.isEmpty { row["medals"] = run.medals }
+            if run.syncing { row["syncing"] = true }
+            guard let data = try? JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]) else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+        guard lines.count == runs.count else { return nil }
+        let name = "chengyin-exploration-\(start.replacingOccurrences(of: "-", with: ""))-\(endExclusive.replacingOccurrences(of: "-", with: "")).jsonl"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        guard let data = (lines.joined(separator: "\n") + "\n").data(using: .utf8) else { return nil }
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+        } catch {
+            return nil
+        }
+        return L04LiveExportFile(fileName: name, rows: lines.count, url: url)
+    }
+
     func l04ReadExport() async -> L04LiveExportStep {
         guard let session, session.account != nil else { return .signedOut }
+        if let file = passportExport {
+            passportExport = nil
+            return .ready(file)
+        }
         guard let coordinator = exportCoordinator, exportOwner == session.roamPrivateToolsReader.identity else {
             return .restart
         }

@@ -140,6 +140,11 @@ final class L06MessagesLive: L06MessagesData {
     }
 
     func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage]) async -> L06PostComposePrepared {
+        await preparePost(body: body, visibility: visibility, editingPostID: editingPostID, images: images, progress: { _, _ in })
+    }
+
+    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage],
+                     progress: @escaping @MainActor (_ started: Int, _ total: Int) -> Void) async -> L06PostComposePrepared {
         guard let session, session.account != nil else { return .signedOut }
         guard let coordinator = session.squareWorkspace() else { return .signedOut }
         guard coordinator.grants.live else { return .unavailable }
@@ -175,9 +180,13 @@ final class L06MessagesLive: L06MessagesData {
         }
         if !images.isEmpty {
             guard coordinator.grants.media, images.count <= 6 else { return .invalid }
+            var current = 0
             do {
                 var uploaded: [SquareWorkspaceMedia] = []
                 for (index, image) in images.enumerated() {
+                    current = index + 1
+                    progress(current, images.count)
+                    try Task.checkCancellation()
                     let media = try await coordinator.upload(
                         bytes: image.data,
                         mimeType: image.mimeType,
@@ -193,10 +202,12 @@ final class L06MessagesLive: L06MessagesData {
                 case .invalid, .missingMediaProof: return .invalid
                 case .disabled: return .unavailable
                 case .sessionChanged: return .signedOut
-                default: return .failed(message: "")
+                default: return .failed(message: Self.uploadFailure(failure, index: current, total: images.count))
                 }
-            } catch {
+            } catch is CancellationError {
                 return .failed(message: "")
+            } catch {
+                return .failed(message: Self.uploadFailure(error, index: current, total: images.count))
             }
         }
         do {
@@ -247,6 +258,22 @@ final class L06MessagesLive: L06MessagesData {
             composeReview = nil
             return .failed(message: "")
         }
+    }
+
+    /// V17: what the upload actually hit, instead of a bare 发布失败 (`uploadOSS` 503 arrives as a dropped mutation).
+    private static func uploadFailure(_ error: Error, index: Int, total: Int) -> String {
+        let which = total > 1 ? "第 \(max(1, index))/\(total) 张图片" : "图片"
+        let reason: String
+        if case .rejected(let code)? = error as? SquareWorkspaceFailure {
+            reason = "服务器拒绝了上传（代码 \(code)）"
+        } else if (error as? SquareWorkspaceFailure) == .pending {
+            reason = "上一次上传还没结束"
+        } else if error is URLError {
+            reason = "网络连接中断"
+        } else {
+            reason = "服务器暂时没有接收（可能正忙）"
+        }
+        return "\(which)上传失败：\(reason)。文字和图片已保留，可以点「发布」重试。"
     }
 
     func cancelPost() {

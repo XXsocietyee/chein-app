@@ -26,6 +26,12 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// QA-153: 拉黑 / 解除拉黑 in the ⋯ menu, over the same UGC safety context (api/im/block, api/im/unblock) as the
+    /// post and chat menus; the blocked list (消息 ⋯ → 黑名单) reads the same store.
+    @Environment(\.ugcSafetyContext) private var profileSafety
+    @State private var confirmProfileBlock = false
+    @State private var profileBlockRevision = 0
+    @State private var profileBlockFailed = false
     private enum Tab: String, CaseIterable { case mine, posts, achievements, about }
     @State private var authorPosts = ProfileAuthorPostsRefreshController()
     @State private var pullRefreshToken = 0
@@ -472,14 +478,64 @@ import SwiftUI
                 Label { Text("ugc.safety.action.report", tableName: "UGCSafety") } icon: { Image(systemName: "exclamationmark.bubble") }
             }
             .accessibilityIdentifier("social.profile.safetyMenu")
+            if let profileSafety, isOtherProfile(profile), profileSafety.canActOnAuthor(memberID: profile.id) {
+                let _ = profileBlockRevision
+                if profileSafety.isBlocked(memberID: profile.id, authorName: profile.nickname) {
+                    Button {
+                        Task { await setProfileBlocked(false, profile: profile) }
+                    } label: {
+                        Label { Text("ugc.safety.action.unblock", tableName: "UGCSafety") } icon: { Image(systemName: "hand.raised.slash") }
+                    }
+                    .accessibilityIdentifier("social.profile.unblock")
+                } else {
+                    Button(role: .destructive) {
+                        confirmProfileBlock = true
+                    } label: {
+                        Label { Text("ugc.safety.action.block", tableName: "UGCSafety") } icon: { Image(systemName: "hand.raised") }
+                    }
+                    .accessibilityIdentifier("social.profile.block")
+                }
+            }
         } label: {
             // MP .pc-more: a --cy-btn-h square, --cy-radius-lg, rgba(255,255,255,.8) on #000, cy-icon more 32rpx.
             Image(systemName: "ellipsis")
                 .profileMPActionPill(.light, square: true)
         }
+        .confirmationDialog(
+            String(localized: LocalizedStringResource("ugc.safety.block.confirmTitle", table: "UGCSafety", locale: locale)),
+            isPresented: $confirmProfileBlock,
+            titleVisibility: .visible
+        ) {
+            Button(String(localized: LocalizedStringResource("ugc.safety.block.confirmButton", table: "UGCSafety", locale: locale)), role: .destructive) {
+                Task { await setProfileBlocked(true, profile: profile) }
+            }
+            Button(String(localized: LocalizedStringResource("ugc.safety.block.cancel", table: "UGCSafety", locale: locale)), role: .cancel) {}
+        } message: {
+            Text(String(localized: LocalizedStringResource("ugc.safety.block.confirmMessage", table: "UGCSafety", locale: locale)))
+        }
+        .alert(String(localized: LocalizedStringResource("ugc.safety.sheet.title", table: "UGCSafety", locale: locale)),
+               isPresented: $profileBlockFailed) {
+            Button(String(localized: LocalizedStringResource("ugc.safety.block.cancel", table: "UGCSafety", locale: locale)), role: .cancel) {}
+        } message: {
+            Text(String(localized: LocalizedStringResource("ugc.safety.error.submitFailed", table: "UGCSafety", locale: locale)))
+        }
         .buttonStyle(.cyPressable)
         .accessibilityLabel(Text("pp8.userinfo.more"))
         .accessibilityIdentifier("social.profile.more")
+    }
+    /// The server write first; the menu flips only after it is confirmed (a failure says so).
+    private func setProfileBlocked(_ blocked: Bool, profile: SocialPublicProfile) async {
+        guard let profileSafety else { return }
+        do {
+            if blocked {
+                try await profileSafety.blockUser(memberID: profile.id, authorName: profile.nickname)
+            } else {
+                try await profileSafety.unblockUser(memberID: profile.id, authorName: profile.nickname)
+            }
+            profileBlockRevision += 1
+        } catch {
+            profileBlockFailed = true
+        }
     }
     private func isOtherProfile(_ profile: SocialPublicProfile) -> Bool {
         reader.identity.accountID != profile.id

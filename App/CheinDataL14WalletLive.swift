@@ -198,7 +198,13 @@ final class L14WalletLive: L14WalletData {
             let page: WalletPage<WalletLedgerRow> = try await reader.read { service, token in
                 try await service.ledger(.assetPoints, token: token)
             }
-            let rows: [L14WalletPoint] = page.rows.map { pointValue($0) }
+            // QA-150: the ledger is unpaged and each row formats two dates (a DateFormatter each), so map it off
+            // the main actor; a long ledger used to freeze the UI while 积分明细 / 邀请与收益 loaded.
+            let source = page.rows
+            let rows: [L14WalletPoint] = await Task.detached(priority: .userInitiated) {
+                var seen = Set<Int>()
+                return source.filter { seen.insert($0.id).inserted }.map { Self.pointValue($0) }
+            }.value
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
             if (error as? APIError) == .unauthorized { return .failed(message: L14WalletFailure.signedOut) }
@@ -206,7 +212,7 @@ final class L14WalletLive: L14WalletData {
         }
     }
 
-    private func pointValue(_ row: WalletLedgerRow) -> L14WalletPoint {
+    nonisolated private static func pointValue(_ row: WalletLedgerRow) -> L14WalletPoint {
         let raw = (row.createTime ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let chars = Array(raw)
         var month = ""

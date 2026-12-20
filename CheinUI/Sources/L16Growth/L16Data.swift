@@ -43,7 +43,9 @@ struct L16AppealItem: Identifiable {
 }
 
 struct L16InvitePerson: Identifiable {
-    var id: String { name.zh + when.zh }
+    /// QA-150: live rows are keyed by the invitee's member id. name + time collides for every invitee without a
+    /// nickname or join time (城瘾玩家 · 时间待同步), and duplicate ForEach ids blanked / hung the list.
+    var id: String { key ?? (name.zh + when.zh) }
     let name: CheinCopy
     let mark: String
     /// 00-base.js `M.invites[].items[].a`, relative to `assets/`.
@@ -52,6 +54,7 @@ struct L16InvitePerson: Identifiable {
     let status: CheinCopy
     let reward: CheinCopy
     let muted: Bool
+    var key: String? = nil
 }
 
 struct L16InviteMonth: Identifiable {

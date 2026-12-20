@@ -117,6 +117,13 @@ import QuestifyCore
         }
     }
 
+    /// QA-154: the open walk's distance from the same local journal the recorder resumes and settles from.
+    func unfinishedWalkMeters() -> Double? {
+        guard let session, session.account != nil else { return nil }
+        guard let record = try? session.roamLiveJournalRecord() else { return nil }
+        return record.distanceMeters.isFinite ? max(0, record.distanceMeters) : nil
+    }
+
     private static func past(_ record: RoamHistoryRecord) -> L03LivePast {
         let title: String = record.meaningfulZone ?? "漫游"
         var when: String = record.date ?? record.dateLine ?? ""

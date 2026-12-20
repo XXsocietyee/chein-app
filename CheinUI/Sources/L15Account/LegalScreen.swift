@@ -23,11 +23,21 @@ struct LegalScreen: View {
     }
 
     private var document: LegalDocument {
-        if case .loaded(let value)? = live { return value }
-        if kind == .deregister {
-            return LegalLibrary.deregister
+        var doc: LegalDocument
+        if case .loaded(let value)? = live {
+            doc = value
+        } else if kind == .deregister {
+            doc = LegalLibrary.deregister
+        } else {
+            doc = LegalLibrary.service
         }
-        return LegalLibrary.service
+        // QA-117: 隐私保护指引 never wears the 用户服务协议 title (the bundled fallback is the service text, and a source
+        // document without a privacy title is still the privacy page).
+        if kind == .privacy, !doc.title.zh.contains("隐私") {
+            doc = LegalDocument(title: C("隐私保护指引", "Privacy Protection Guidelines"), intro: doc.intro, version: doc.version,
+                                updated: doc.updated, sections: doc.sections, liveMeta: doc.liveMeta)
+        }
+        return doc
     }
 
     private var phase: String {
