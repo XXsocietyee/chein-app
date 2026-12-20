@@ -237,7 +237,7 @@ struct AppealSheet: View {
             Txt("说明你当时就在现场。附一张能看出站点的照片会快很多。人工复核一般在 24 小时内完成，结果会通知你。")
             // proto play-arrive appeal (forms-1219g): multi-line kit field 说明, min 6 / max 200, inline error after blur.
             CheinTextField(
-                CheinCopy(zh: "发生了什么", en: "What happened").text(lang),
+                CheinCopy(zh: "说明", en: "Details").text(lang),
                 text: $session.appealText,
                 helper: CheinCopy(zh: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", en: "e.g. I was at gate 3 of the old pier and the location kept jumping across the river").text(lang),
                 limit: 200,
