@@ -591,14 +591,21 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
     @State private var busy = false
     let onResult: (String) -> Void
     var body: some View {
-        Toggle(isOn: Binding(get: { status == .open }, set: { on in Task { await save(on ? .open : .closed) } })) {
-            Label {
-                Text(LocalizedStringKey((status ?? .open).titleKey))
-            } icon: { Image(systemName: "storefront") }
+        Group {
+            if let status {
+                Toggle(isOn: Binding(get: { status == .open }, set: { on in Task { await save(on ? .open : .closed) } })) {
+                    Label {
+                        Text(LocalizedStringKey(status.titleKey))
+                    } icon: { Image(systemName: "storefront") }
+                }
+                .disabled(busy)
+                .accessibilityLabel(Text("merchantCoop.decor.businessStatus.toggle"))
+                .accessibilityValue(Text(LocalizedStringKey(status.titleKey)))
+            } else {
+                // M03: an unread status is not 已打烊 — no switch and no 营业中 / 已打烊 word until the server answers.
+                Label { Text("merchant.operations.businessStatus") } icon: { Image(systemName: "storefront") }
+            }
         }
-        .disabled(status == nil || busy)
-        .accessibilityLabel(Text("merchantCoop.decor.businessStatus.toggle"))
-        .accessibilityValue(Text(LocalizedStringKey((status ?? .closed).titleKey)))
         .accessibilityIdentifier("merchant.operations.entry.businessStatus.toggle")
         .task(id: reader.scope) { await load() }
     }
