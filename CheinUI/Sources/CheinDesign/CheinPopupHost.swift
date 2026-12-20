@@ -1,14 +1,11 @@
 import SwiftUI
-#if os(iOS)
-import UIKit
-#endif
 
 // MARK: - Hosts
 
 /// Kit pop-ups for screens that show a pop-up by mounting a view (`if let item { Host(...) }` in an overlay).
 /// The host presents the system pop-up while it is mounted; closing it from the system side calls `onClose`.
 /// Unmounting it dismisses the pop-up without calling `onClose`, so swapping to another pop-up never clears the new one.
-/// On iOS the A and B hosts present over whatever is on screen (a sheet included) and wait for a closing sheet to go.
+/// The A and B hosts use SwiftUI's alert / confirmationDialog from the anchor, so they present wherever the anchor is mounted (inside a sheet included).
 
 /// A — the system alert, hosted.
 public struct CheinAlertHost: View {
@@ -129,6 +126,7 @@ public struct CheinSheetHost<Content: View>: View {
 
 private final class CheinHostMount {
     var mounted = false
+    var chose = false
 }
 
 private struct CheinHostAnchor: View {
@@ -158,34 +156,26 @@ private struct CheinSystemPopupHost: View {
         [title ?? "", message ?? ""].joined(separator: "\u{1}") + actions.map(\.title).joined(separator: "\u{1}")
     }
 
-    #if os(iOS)
-    @State private var presenter = CheinUIKitPopup()
-
-    var body: some View {
-        CheinHostAnchor()
-            .onAppear(perform: show)
-            .onDisappear { presenter.dismiss() }
-            .onChange(of: key) { _, _ in show() }
-    }
-
-    private func show() {
-        presenter.present(
-            style: kind == .alert ? .alert : .actionSheet,
-            title: title,
-            message: message,
-            actions: actions,
-            cancel: cancelTitle,
-            onClose: onClose
-        )
-    }
-    #else
     @State private var presented = false
+    @State private var mount = CheinHostMount()
 
     var body: some View {
+        // QA-152: SwiftUI's own alert / confirmationDialog, attached to the mounted anchor. The previous UIKit
+        // "topmost controller" presenter silently failed in the app's window setup, so LaneDeck menus/dialogs
+        // (清除缓存, 联系我们, order ⋯, inbox ⋯) never showed while screen-level `.confirmationDialog`s did.
         let binding = Binding(get: { presented }, set: { value in
             presented = value
+            guard !value else { return }
+            // Closing without choosing an action (Cancel, tap outside) reports back; an action reports itself.
+            if mount.mounted, !mount.chose { onClose() }
+            mount.chose = false
         })
-        let wrapped = actions.map { item in CheinPopupAction(item.title, role: item.role, action: item.action) }
+        let wrapped = actions.map { item in
+            CheinPopupAction(item.title, role: item.role) {
+                mount.chose = true
+                item.action()
+            }
+        }
         return Group {
             if kind == .alert {
                 CheinHostAnchor().cheinAlert(title ?? "", message: message, isPresented: binding, actions: wrapped, cancel: cancelTitle, showsCancel: showsCancel)
@@ -193,85 +183,15 @@ private struct CheinSystemPopupHost: View {
                 CheinHostAnchor().cheinActions(title, message: message, isPresented: binding, actions: wrapped, cancel: cancelTitle)
             }
         }
-        .onAppear { presented = true }
+        .onAppear {
+            mount.mounted = true
+            mount.chose = false
+            presented = true
+        }
+        .onDisappear {
+            mount.mounted = false
+            presented = false
+        }
         .onChange(of: key) { _, _ in presented = true }
     }
-    #endif
 }
-
-#if os(iOS)
-/// Presents a `UIAlertController` from the topmost view controller, after any presentation that is still closing.
-@MainActor
-private final class CheinUIKitPopup {
-    private weak var controller: UIAlertController?
-    private var pending: Task<Void, Never>?
-    private var onUnpresented: (() -> Void)?
-
-    func present(
-        style: UIAlertController.Style,
-        title: String?,
-        message: String?,
-        actions: [CheinPopupAction],
-        cancel: String?,
-        onClose: @escaping () -> Void
-    ) {
-        dismiss()
-        let shownTitle = (title ?? "").isEmpty ? nil : title
-        let shownMessage = (message ?? "").isEmpty ? nil : message
-        let alert = UIAlertController(title: shownTitle, message: shownMessage, preferredStyle: style)
-        for item in actions {
-            alert.addAction(UIAlertAction(title: item.title, style: item.role == .destructive ? .destructive : .default) { _ in
-                item.action()
-            })
-        }
-        if let cancel {
-            alert.addAction(UIAlertAction(title: cancel, style: .cancel) { _ in onClose() })
-        }
-        controller = alert
-        onUnpresented = onClose
-        pending = Task { @MainActor [weak self, weak alert] in
-            for _ in 0..<40 {
-                guard let self, let alert, self.controller === alert, !Task.isCancelled else { return }
-                if let top = Self.topController(), top.viewIfLoaded?.window != nil, top.presentedViewController == nil,
-                   !top.isBeingPresented, !top.isBeingDismissed {
-                    if let popover = alert.popoverPresentationController {
-                        popover.sourceView = top.view
-                        popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY, width: 0, height: 0)
-                        popover.permittedArrowDirections = []
-                    }
-                    top.present(alert, animated: true)
-                    return
-                }
-                try? await Task.sleep(for: .milliseconds(80))
-            }
-            // Nothing could present it: clear the caller's state so the next request presents again.
-            guard let self, let alert, self.controller === alert, !Task.isCancelled else { return }
-            self.controller = nil
-            self.onUnpresented?()
-        }
-    }
-
-    func dismiss() {
-        pending?.cancel()
-        pending = nil
-        onUnpresented = nil
-        if let alert = controller, alert.presentingViewController != nil, !alert.isBeingDismissed {
-            alert.dismiss(animated: true)
-        }
-        controller = nil
-    }
-
-    private static func topController() -> UIViewController? {
-        // Only the app's own normal-level windows: overlay windows (the pass-through island above alert level) can
-        // be key or listed first, and an alert presented there is hidden or cannot be tapped.
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        let windows = (scene?.windows ?? []).filter { !$0.isHidden && $0.windowLevel == .normal && $0.rootViewController != nil }
-        var top = (windows.first { $0.isKeyWindow } ?? windows.last)?.rootViewController
-        while let next = top?.presentedViewController, !next.isBeingDismissed {
-            top = next
-        }
-        return top
-    }
-}
-#endif
