@@ -21,7 +21,7 @@ form kit (CheinDesign is frozen except additive kits).
 - Grids: equal column widths (split fields like 月 / 日 / 年 are three equal columns). Icon grids centred.
 - One primary action per screen, bottom-docked full-width; secondary below it with the same width.
 
-## 3. Form patterns (from Revolut onboarding, applied in our style)
+## 3. Form patterns (from the CURRENT Revolut app — owner's own screenshots 12-19; Mobbin's Revolut is the old version, do not use it), applied in our style
 | Pattern | Spec | SwiftUI |
 |---|---|---|
 | Screen header | Large left title (one line or two), optional one-line grey subtitle; title collapses to inline nav title on scroll | `.navigationTitle` large + subtitle Text(.subheadline, .secondary) |
@@ -49,3 +49,16 @@ AR import, merchant invite, settings edit pages.
 - Screenshots per form: empty, focused, filled, error, loading button, keyboard up — player dark (and merchant light
   where relevant), zh + en, AX5.
 - check_native_rules: no increase; no hand-drawn close/back.
+
+## 5. Current-Revolut details to match (owner screenshots, 12-19)
+- Fields are fully rounded pills (capsule ends), filled surface, no borders; ~58 pt tall; label 13 pt secondary on top
+  when filled, value 17 pt.
+- Focus = fill one step lighter; error = deep red-tinted fill + red ⓘ + red message under the field.
+- Back = round glass circle top-left; Help = round glass circle top-right; sheets have a round Close circle top-left
+  (search sheets: search pill + Close circle on the same row).
+- Primary = white capsule full width; secondary = dark muted capsule; disabled = grey capsule with dim label;
+  loading = spinner replaces the label. Bottom buttons sit above the keyboard.
+- Confirm card = centred glass card floating over the dimmed page, rounded ~40 pt, value line with flag/icon, legal
+  text, white Confirm, grey Go back.
+- Background: near-black with a soft radial warm glow near the bottom (ours: use our token background + the same
+  subtle glow only on full-screen flows such as login and onboarding).
