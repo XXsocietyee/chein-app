@@ -155,12 +155,15 @@ public struct L03LiveNearby: Equatable, Sendable {
     public let longitude: Double
     public let radiusMeters: Int
     public let teams: [L03LiveTeam]
+    /// Set when no location fix was available and the read ran around a fallback point (MP `lastLocation.resolve` hint).
+    public let locationHint: String?
 
-    public init(latitude: Double, longitude: Double, radiusMeters: Int, teams: [L03LiveTeam]) {
+    public init(latitude: Double, longitude: Double, radiusMeters: Int, teams: [L03LiveTeam], locationHint: String? = nil) {
         self.latitude = latitude
         self.longitude = longitude
         self.radiusMeters = radiusMeters
         self.teams = teams
+        self.locationHint = locationHint
     }
 }
 
