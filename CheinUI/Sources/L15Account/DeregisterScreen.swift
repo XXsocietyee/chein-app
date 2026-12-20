@@ -253,18 +253,12 @@ struct DeregisterScreen: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case "loading":
-            VStack(spacing: CheinSpace.side) {
-                AccountSpinner(color: CheinColor.textSecondary, size: CheinSpace.titleToContent + 4, line: AccountMetrics.thumb)
-                Text(hub.text(C("正在核验注销条件", "Checking deletion conditions")))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-            }
-            .padding(.vertical, CheinSpace.side * 2)
-            .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-            .padding(.horizontal, CheinSpace.side)
+            // proto settings.js deregister@loading: `.state-box` with the .member-spin ring over the bold line.
+            AccountStatus(
+                systemImage: "hourglass",
+                title: C("正在核验注销条件", "Checking deletion conditions"),
+                busy: true
+            )
         case "error":
             VStack(spacing: CheinSpace.side) {
                 requirementStatus(
@@ -420,50 +414,12 @@ struct DeregisterScreen: View {
         .accountRise(0)
     }
 
+    /// Member state box (AccountStatus): tile on rings, title, one line, the white capsule.
     private func requirementStatus(
         systemImage: String, title: CheinCopy, detail: CheinCopy? = nil,
         actionTitle: CheinCopy?, action: @escaping () -> Void
     ) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: systemImage)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: 56, height: 56)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
-            Text(hub.text(title))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            if let detail {
-                Text(hub.text(detail))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let actionTitle {
-                Button {
-                    hub.pulse(.medium)
-                    action()
-                } label: {
-                    Text(hub.text(actionTitle))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 22)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(LanePressStyle())
-                .padding(.top, 10)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 22)
-        .padding(.vertical, CheinSpace.side * 2)
-        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
+        AccountStatus(systemImage: systemImage, title: title, detail: detail, actionTitle: actionTitle, action: action)
     }
 
     // The ticket wallet owns a NavigationStack, so present it outside the account stack.

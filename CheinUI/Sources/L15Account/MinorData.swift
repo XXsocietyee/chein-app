@@ -112,6 +112,8 @@ public struct L15GuardianInvite: Sendable, Hashable {
 /// The prototype's family (`P.minor`) — DEBUG/preview only, never in a live build.
 enum L15MinorSample {
     static let me = L15BirthDate(year: 2010, month: 6, day: 15)
+    /// The age-gate f-error fixture's impossible date (proto forms-1219g: 2010 / 02 / 31).
+    static let badDay = L15BirthDate(year: 2010, month: 2, day: 31)
     static let child = L15BirthDate(year: 2011, month: 3, day: 8)
     static let childName = C("小柚", "Xiaoyou")
     static let code = "305118"

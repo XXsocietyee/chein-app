@@ -31,7 +31,7 @@ struct AddressListScreen: View {
                 }
                 bodyContent
             }
-            if !["signed-out", "loading", "error", "retrying"].contains(phase) {
+            if !["signed-out", "loading", "error", "retrying"].contains(phase), !showsEmpty {
                 CheinButton(hub.text(C("新增参与人信息", "Add participant info"))) {
                     hub.go(CheinLink.to("address-edit"))
                 }
@@ -81,6 +81,10 @@ struct AddressListScreen: View {
         }
     }
 
+    private var showsEmpty: Bool {
+        !["signed-out", "loading", "error", "retrying"].contains(phase) && (phase == "empty" || hub.addresses.isEmpty)
+    }
+
     @ViewBuilder private var bodyContent: some View {
         if phase == "signed-out" {
             AccountStatus(
@@ -108,12 +112,17 @@ struct AddressListScreen: View {
             ) {
                 if L15ALive.data != nil { reloadTick += 1 } else { phase = "retrying" }
             }
-        } else if phase == "empty" || hub.addresses.isEmpty {
+        } else if showsEmpty {
+            // proto address-list@empty: the box, a 100 pt spacer, then the .cta in the page flow.
             AccountStatus(
                 systemImage: "person",
-                title: C("还没有参与人", "No participants yet"),
-                detail: C("添加后，报名时一键填入", "Once added, fill it in with one tap when signing up")
+                title: C("还没有参与人", "No participants yet")
             )
+            CheinButton(hub.text(C("新增参与人信息", "Add participant info"))) {
+                hub.go(CheinLink.to("address-edit"))
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop * 2)
         } else if phase == "normal" || phase == "refreshing" || phase == "delete-failed" {
             AccountGroup(rise: 0) {
                 ForEach(Array(hub.addresses.enumerated()), id: \.element.id) { index, person in
@@ -293,7 +302,8 @@ struct AddressEditScreen: View {
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             if phase == "loading" {
                 AccountLargeTitle(title: heading)
-                AccountSkeleton(rows: 2)
+                // proto address-edit@loading: two 76 pt blocks.
+                AccountSkeleton(kind: .blocks(2, AccountMetrics.personRow + AccountMetrics.stackGap))
             } else if phase == "reloading" {
                 AccountLargeTitle(title: heading)
                 AccountStatus(

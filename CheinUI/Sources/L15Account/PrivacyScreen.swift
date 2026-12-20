@@ -236,7 +236,7 @@ struct PrivacyScreen: View {
     private var manageBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             if phase == "error" {
-                AccountBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry"), glyph: "wifi.slash") {
+                AccountBanner(tone: .plain, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry"), glyph: "wifi.slash") {
                     if L15SettingsSource.data != nil {
                         Task { @MainActor in await loadLive() }
                     } else {

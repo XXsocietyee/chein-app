@@ -287,6 +287,8 @@ struct MinorBirthFields: View {
     @Binding var birth: L15BirthDate?
     var helper: CheinCopy?
     var error: CheinCopy?
+    /// Only 日 carries the error ring; the helper stays above the error line (proto forms-1219g age-gate f-error).
+    var dayError = false
     var autoOpen = false
     @State private var picking = false
     @State private var draft = L15BirthDate(year: 2008, month: 1, day: 1).date
@@ -294,19 +296,27 @@ struct MinorBirthFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
             CheinSplitFields {
-                cell(C("年", "Year"), birth.map { "\($0.year)" })
-                cell(C("月", "Month"), birth.map { "\($0.month)" })
-                cell(C("日", "Day"), birth.map { "\($0.day)" })
+                cell(C("年", "Year"), birth.map { "\($0.year)" }, marked: !dayError)
+                cell(C("月", "Month"), birth.map { Self.twoDigits($0.month) }, marked: !dayError)
+                cell(C("日", "Day"), birth.map { Self.twoDigits($0.day) }, marked: true)
             }
-            CheinFieldFooter(helper: helper.map(hub.text), error: error.map(hub.text))
+            if dayError, let helper {
+                CheinFieldFooter(helper: hub.text(helper))
+            }
+            CheinFieldFooter(helper: dayError ? nil : helper.map(hub.text), error: error.map(hub.text))
         }
         .accessibilityElement(children: .contain)
         .onAppear { if autoOpen { open() } }
         .sheet(isPresented: $picking) { pickerSheet.environmentObject(hub) }
     }
 
-    private func cell(_ label: CheinCopy, _ value: String?) -> some View {
-        CheinPickerField(hub.text(label), value: value, error: error == nil ? nil : "", compact: true) { open() }
+    /// proto split fields show 06 / 15, 02 / 31.
+    private static func twoDigits(_ value: Int) -> String {
+        value < 10 ? "0\(value)" : "\(value)"
+    }
+
+    private func cell(_ label: CheinCopy, _ value: String?, marked: Bool) -> some View {
+        CheinPickerField(hub.text(label), value: value, error: error == nil || !marked ? nil : "", compact: true) { open() }
             .accessibilityLabel(Text(hub.text(C("出生日期", "Date of birth"))))
             .accessibilityValue(Text(birth.map { $0.text(hub.lang) } ?? ""))
     }

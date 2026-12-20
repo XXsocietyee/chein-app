@@ -467,30 +467,9 @@ struct UserProfileScreen: View {
         }
     }
 
+    /// proto ui.skeleton('profile') under the bar.
     private var profileSkeleton: some View {
-        VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-            HStack(spacing: AccountMetrics.tight) {
-                Circle()
-                    .fill(CheinColor.surface)
-                    .frame(width: CheinSpace.rowHeight + CheinRadius.s, height: CheinSpace.rowHeight + CheinRadius.s)
-                VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                    RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                        .fill(CheinColor.surface)
-                        .frame(width: AccountMetrics.hero / 2, height: CheinSpace.titleToContent)
-                    RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                        .fill(CheinColor.surface)
-                        .frame(width: AccountMetrics.hero / 3, height: CheinSpace.side)
-                }
-            }
-            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.cta)
-            RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.sectionTop * 4 + CheinSpace.side)
-        }
-        .padding(CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        AccountSkeleton(kind: .profile)
     }
 
     private func labeledButton(_ title: CheinCopy, systemImage: String?, primary: Bool, busy: Bool, action: @escaping () -> Void) -> some View {

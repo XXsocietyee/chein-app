@@ -29,14 +29,13 @@ struct ProfileEditScreen: View {
                             detail: C("登录后编辑头像、昵称和路线偏好", "Sign in to edit your avatar, nickname, and route preferences"),
                             actionTitle: C("登录", "Sign in")
                         ) { hub.go("login") }
-                        .modifier(ProfileStatusFrame())
                         .padding(.top, 20)
                     } else if phase == "loading" {
                         VStack(spacing: AccountMetrics.tight) {
-                            Circle().fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha)).frame(width: avatarSize, height: avatarSize)
+                            Circle().fill(AccountSkeleton.block).frame(width: avatarSize, height: avatarSize)
                             ForEach(0..<5, id: \.self) { _ in
-                                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                                    .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha))
+                                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                                    .fill(AccountSkeleton.block)
                                     .frame(height: CheinSpace.cta)
                             }
                             .padding(.horizontal, CheinSpace.side)
@@ -54,7 +53,6 @@ struct ProfileEditScreen: View {
                         ) {
                             if L15ALive.data != nil { reloadTick += 1 } else { phase = "normal" }
                         }
-                        .modifier(ProfileStatusFrame())
                     } else if phase == "offline" {
                         AccountStatus(
                             systemImage: "wifi.slash",
@@ -64,7 +62,6 @@ struct ProfileEditScreen: View {
                         ) {
                             if L15ALive.data != nil { reloadTick += 1 } else { phase = "normal" }
                         }
-                        .modifier(ProfileStatusFrame())
                     } else if showsForm {
                         form
                     }
@@ -1191,16 +1188,3 @@ private struct ProfileLine: View {
     }
 }
 
-private struct ProfileStatusFrame: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(.top, -14)
-            .padding(.bottom, CheinSpace.side)
-            .padding(.horizontal, AccountMetrics.stackGap)
-            .overlay(CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha), lineWidth: 0.5)
-                .allowsHitTesting(false))
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.l)
-    }
-}

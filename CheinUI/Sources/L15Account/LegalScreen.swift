@@ -187,16 +187,14 @@ struct LegalScreen: View {
             })
     }
 
+    /// proto settings.js legal@loading: a 40 pt bar at 60 % width over four 90 pt blocks.
     private var legalSkeleton: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.tight) {
             RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                .fill(CheinColor.surface)
-                .frame(width: AccountMetrics.hero / 2, height: CheinSpace.titleToContent + CheinSpace.side)
-            ForEach(0..<4, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.sectionTop * 3)
-            }
+                .fill(AccountSkeleton.block)
+                .frame(width: AccountMetrics.skeletonCover - CheinRadius.confirmCard, height: CheinRadius.confirmCard)
+            AccountSkeleton(kind: .blocks(4, CheinSpace.sectionTop * 3))
+                .padding(.horizontal, -CheinSpace.side)
         }
         .padding(CheinSpace.side)
     }
