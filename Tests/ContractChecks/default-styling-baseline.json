@@ -1421,24 +1421,21 @@
     },
     "CheinUI/Sources/L15Account/AccountSupport.swift": {
       "untinted_toggle": 1
-    },
-    "CheinUI/Sources/L15Account/SettingsScreen.swift": {
-      "system_blue": 4
     }
   },
-  "files_scanned": 2591,
+  "files_scanned": 2592,
   "paths": [
     "CheinUI/Sources",
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 738,
+  "total": 734,
   "totals": {
     "bordered_button": 5,
     "default_list_form": 450,
     "rounded_border_field": 15,
     "segmented_picker": 10,
-    "system_blue": 17,
+    "system_blue": 13,
     "unstyled_link": 20,
     "untinted_toggle": 221
   }
