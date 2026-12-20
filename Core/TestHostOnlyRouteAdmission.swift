@@ -55,6 +55,9 @@ public enum TestHostOnlyRouteAdmission {
     public static let signedInRawRoutes: [String] = [
         // QA-166 post / comment report (ApiCommunityPostController @PostMapping("/reports"); MP square report sheet).
         "POST /api/v1/community/reports",
+        // QA-170 帖文处置与申诉 appeal (ApiCommunityPostController @PostMapping("/appeals"); MP post-governance submit).
+        // The list read GET /api/v1/community/me/enforcements is already admitted as a TEST-host community read (OD #15).
+        "POST /api/v1/community/appeals",
     ]
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)

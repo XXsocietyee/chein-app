@@ -195,6 +195,62 @@ public enum L15SettingsCodeResult: Sendable, Equatable {
     case failed(message: String)
 }
 
+// MARK: 帖文处置与申诉
+
+public enum L15SettingsGovernanceTone: Sendable, Equatable {
+    case alert
+    case pending
+    case reversed
+    case expired
+}
+
+/// One of my own post / account dispositions (`GET /api/v1/community/me/enforcements`), already worded in both languages.
+public struct L15SettingsGovernanceRecord: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let typeZh: String
+    public let typeEn: String
+    public let labelZh: String
+    public let labelEn: String
+    public let metaZh: String
+    public let metaEn: String
+    public let noteZh: String?
+    public let noteEn: String?
+    /// The server's review note (upheld / reversed), shown as it is.
+    public let reason: String?
+    public let canAppeal: Bool
+    public let tone: L15SettingsGovernanceTone
+
+    public init(id: String, typeZh: String, typeEn: String, labelZh: String, labelEn: String, metaZh: String, metaEn: String,
+                noteZh: String?, noteEn: String?, reason: String?, canAppeal: Bool, tone: L15SettingsGovernanceTone) {
+        self.id = id
+        self.typeZh = typeZh
+        self.typeEn = typeEn
+        self.labelZh = labelZh
+        self.labelEn = labelEn
+        self.metaZh = metaZh
+        self.metaEn = metaEn
+        self.noteZh = noteZh
+        self.noteEn = noteEn
+        self.reason = reason
+        self.canAppeal = canAppeal
+        self.tone = tone
+    }
+}
+
+public enum L15SettingsGovernanceRead: Sendable, Equatable {
+    case signedOut
+    case failed(message: String)
+    case loaded([L15SettingsGovernanceRecord])
+}
+
+public enum L15SettingsAppealResult: Sendable, Equatable {
+    /// The server acknowledged the appeal; the page reads the list again.
+    case submitted
+    /// The result is not known yet; the page reads the list again to check.
+    case unconfirmed(message: String)
+    case failed(message: String)
+}
+
 // MARK: Protocol
 
 @MainActor public protocol L15SettingsData: AnyObject {
@@ -241,6 +297,11 @@ public enum L15SettingsCodeResult: Sendable, Equatable {
     /// Submits with the SMS code (or Sign in with Apple when the stage is `.form(viaApple: true)`).
     func deregisterSubmit(code: String) async -> L15SettingsDeregisterStage
     func deregisterCancel() async -> L15SettingsDeregisterStage
+
+    // 帖文处置与申诉
+    func governanceRecords() async -> L15SettingsGovernanceRead
+    /// Plain-text appeal for one record (`POST /api/v1/community/appeals`).
+    func governanceAppeal(recordID: String, reason: String) async -> L15SettingsAppealResult
 
     // 帮助与反馈
     /// False when the app has no reader for this 帮助与反馈 route ("appeal" / "report-list"); the row is hidden.
