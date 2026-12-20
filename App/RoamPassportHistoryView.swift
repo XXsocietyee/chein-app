@@ -1,3 +1,4 @@
+import CheinDesign
 import MapKit
 import SwiftUI
 
@@ -218,7 +219,9 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
     }
     var body: some View {
         let retry = model.intent()
-        List {
+        // Parity 1220 · R4 roam-record (proto roam-journey/zzzz-r4-1219f.js): a scrolling 朱印 page, not a grouped list.
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 0) {
             if owner != RoamPassportHistoryOwner(reader) { passportText("changed") }
             else if reader.identity == nil { RoamPassportSignedOutState() }
             else if !reader.isConfigured { Text(LocalizedStringKey("roam.notConfigured")) }
@@ -237,7 +240,23 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
                 if model.busy { ProgressView { Text("roam.session.loading") } }
                 else if model.fact == nil && model.error == nil { Button("action.retry") { Task { await model.read(retry) } }.accessibilityIdentifier("roam.serverHistory.detail.retry") }
             }
-        }.cyGroupedSurface()
+          }
+          .padding(.bottom, 40)
+        }
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            // `.r4-cta`: the one primary action docked at the bottom, shown only with the local supplement.
+            if model.fact != nil, model.supplement != nil, localReader != nil {
+                Button { showShare = true } label: {
+                    Label("roam.share.title", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(CheinDockButtonStyle(.primary))
+                .accessibilityIdentifier("roam.serverHistory.detail.share")
+                .padding(.horizontal, CheinPaper.side)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+            }
+        }
         .navigationTitle(Text("roamSub.w208.session.title")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { CYTextPill("action.close") { dismiss() } }
@@ -262,70 +281,70 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
         .privacySensitive().accessibilityIdentifier("roam.serverHistory.detail")
         .cyDomainScreen(.player)
     }
-    /// `subpackageRoam/session` body for a server record (`scene-roam-session` with `serverFact`).
+    /// `subpackageRoam/session` body for a server record, laid out as R4 roam-record: moment title + date line,
+    /// the route map, a 3-column stat grid (距离 / 用时 / 探索度 / 探店 / 到达), 点亮地点 seal rows, 解锁奖励 rows.
     @ViewBuilder private func sessionBody(_ fact: RoamPassportHistoryFact) -> some View {
         let places = model.supplement?.pois ?? []
         let medals = [model.supplement?.medal, model.supplement?.shopMedalName].compactMap { $0 }.filter { !$0.isEmpty }
-        Section {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("roamSub.w208.session.routeEyebrow")
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
             sessionDateLine(fact)
-            HStack(alignment: .firstTextBaseline) {
-                Text("roamSub.w208.session.routeEyebrow").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                routeDate(fact)
-            }
+        }
+        .padding(.horizontal, CheinPaper.side)
+        .padding(.top, 8)
+        Group {
             if let record = model.supplement, let localReader, record.track.count >= 2 {
                 RoamSavedRouteReplayView(reader: localReader, record: record)
             } else {
                 RoamPassportTrackView(track: model.track, places: places.map(\.point))
             }
-            sessionStat("roam.experience.distance", fact.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? appLocalized("roam.session.zeroKm", locale: locale))
-            sessionStat("roam.experience.duration", fact.durationSeconds.map { passportDuration(Int($0), locale: locale) } ?? "—")
-            LabeledContent { Text("roamSub.w208.session.shopsValue \(Int(fact.shops ?? 0))") } label: { Text("roam.experience.shops") }
-            LabeledContent { Text("roam.session.arrivedValue \(model.supplement?.footprintCount ?? 0)") } label: { Text("roam.session.arrived") }
-            sessionStat("roam.experience.explorePct", exploreText)
         }
-        Section {
-            Text("roam.experience.rewards").cyText(.sectionTitle).accessibilityAddTraits(.isHeader)
-            if medals.isEmpty {
-                Text("roam.experience.rewardsEmpty").foregroundStyle(CYColor.textSecondary)
-            }
-            ForEach(Array(medals.enumerated()), id: \.offset) { _, medal in
-                HStack(spacing: 12) {
-                    Image(systemName: "star.fill").foregroundStyle(CYColor.brand).frame(width: 32).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: medal).cyText(.cardTitle)
-                        Text("roamSub.w208.session.medalCategory").cyText(.caption).foregroundStyle(CYColor.textSecondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        Section {
-            Text("roam.experience.recordedPlaces").cyText(.sectionTitle).accessibilityAddTraits(.isHeader)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, CheinPaper.side)
+        .padding(.top, 18)
+        sessionStats(fact).padding(.top, 24)
+        CheinPaperGroupTitle(appLocalized("roam.experience.recordedPlaces", locale: locale))
+        CheinPaperList {
             if places.isEmpty {
-                Text("roam.experience.recordedPlacesEmpty").foregroundStyle(CYColor.textSecondary)
+                CheinPaperRow(title: appLocalized("roam.experience.recordedPlacesEmpty", locale: locale), dense: true, chevron: false)
             }
-            ForEach(Array(places.enumerated()), id: \.offset) { _, place in
-                HStack(spacing: 12) {
-                    Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
-                        .foregroundStyle(CYColor.textSecondary).frame(width: 32).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: place.name).cyText(.cardTitle)
-                        Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(CYColor.textSecondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
+            ForEach(Array(places.enumerated()), id: \.offset) { index, place in
+                CheinPaperRow(
+                    lead: .seal(String(place.name.prefix(1)), angle: [-5, 3, -2, 6][index % 4]),
+                    title: place.name,
+                    sub: appLocalized("roamSub.w208.share.lit", locale: locale),
+                    chevron: false,
+                    divider: index > 0
+                )
             }
         }
-        if model.supplement != nil, localReader != nil {
-            Section {
-                Button { showShare = true } label: {
-                    Label("roam.share.title", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cy(.primary, fullWidth: true))
-                .accessibilityIdentifier("roam.serverHistory.detail.share")
+        CheinPaperGroupTitle(appLocalized("roam.experience.rewards", locale: locale))
+        CheinPaperList {
+            if medals.isEmpty {
+                CheinPaperRow(title: appLocalized("roam.experience.rewardsEmpty", locale: locale), dense: true, chevron: false)
+            }
+            ForEach(Array(medals.enumerated()), id: \.offset) { index, medal in
+                CheinPaperRow(lead: .icon("star.fill", tint: CheinPaper.tintGold), title: medal,
+                              sub: appLocalized("roamSub.w208.session.medalCategory", locale: locale),
+                              chevron: false, divider: index > 0)
             }
         }
+    }
+    /// `R4.stats([...], { cols: 3 })`: 30 pt values in two rows of three.
+    private func sessionStats(_ fact: RoamPassportHistoryFact) -> some View {
+        let km = fact.distanceKM.map { String(format: "%.1f", $0) } ?? "0.0"
+        let time = fact.durationSeconds.map { passportDuration(Int($0), locale: locale) } ?? "—"
+        return CheinPaperStats([
+            CheinPaperStat(appLocalized("roam.experience.distance", locale: locale), value: km, unit: "km"),
+            CheinPaperStat(appLocalized("roam.experience.duration", locale: locale), value: time),
+            CheinPaperStat(appLocalized("roam.experience.explorePct", locale: locale), value: exploreText),
+            CheinPaperStat(appLocalized("roam.experience.shops", locale: locale), value: "\(Int(fact.shops ?? 0))"),
+            CheinPaperStat(appLocalized("roam.session.arrived", locale: locale), value: "\(model.supplement?.footprintCount ?? 0)")
+        ], size: 30, columns: 3)
+    }
     }
     /// Scene explore: a percent above 100, or none at all, paints 0.
     private var exploreText: String {

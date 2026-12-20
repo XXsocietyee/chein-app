@@ -137,6 +137,8 @@ public enum CheinPaperLead {
     case icon(String, tint: Color)
     /// 40 pt seal (30 pt in a dense row).
     case seal(String, angle: Double = 0, stamped: Bool = true)
+    /// R4 `.r4-li`: 36 pt well (10 pt corners, `--raised`) with an ink symbol; the row title is 500 weight.
+    case well(String)
 }
 
 /// `.a1-row`: 72 pt (dense 56 pt) row — leading media, 17 pt title + one 15 pt line, trailing value, chevron.
@@ -204,7 +206,14 @@ public struct CheinPaperRow<Value: View>: View {
         case .none: 16
         case .picture(_, let wide, _): wide ? 106 : 86
         case .icon, .seal: dense ? 60 : 86
+        case .well: 68
         }
+    }
+
+    private var titleWeight: Font.Weight {
+        if dense { return .regular }
+        if case .well = lead { return .medium }
+        return .semibold
     }
 
     private var row: some View {
@@ -212,7 +221,7 @@ public struct CheinPaperRow<Value: View>: View {
             leadView
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.chein(.body, weight: dense ? .regular : .semibold))
+                    .font(.chein(.body, weight: titleWeight))
                     .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
                 if let sub, !sub.isEmpty {
                     Text(sub)
@@ -258,6 +267,13 @@ public struct CheinPaperRow<Value: View>: View {
                 .accessibilityHidden(true)
         case .seal(let glyph, let angle, let stamped):
             CheinSeal(glyph, size: dense ? 30 : 40, angle: angle, stamped: stamped)
+        case .well(let symbol):
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .medium))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(width: 36, height: 36)
+                .background(CheinPaper.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
         }
     }
 }
@@ -308,13 +324,30 @@ public struct CheinPaperStat: Identifiable {
 /// `A1.stats`: equal columns of value + label (NRC activity detail).
 public struct CheinPaperStats: View {
     private let items: [CheinPaperStat]
+    private let size: CGFloat
+    private let columns: Int?
 
-    public init(_ items: [CheinPaperStat]) { self.items = items }
+    /// `size` 28 is `.a1-stats`; R4 `.r4-stats` is 30, `.r4-stats.big` 40. `columns` wraps the cells into rows
+    /// (R4 `--c`, 18 pt row gap, 12 pt column gap); nil keeps one row.
+    public init(_ items: [CheinPaperStat], size: CGFloat = 28, columns: Int? = nil) {
+        self.items = items
+        self.size = size
+        self.columns = columns
+    }
 
     public var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(items) { item in
-                cell(item).frame(maxWidth: .infinity, alignment: .leading)
+        Group {
+            if let columns {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .leading), count: columns),
+                          alignment: .leading, spacing: 18) {
+                    ForEach(items) { item in cell(item) }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(items) { item in
+                        cell(item).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
             }
         }
         .padding(.horizontal, CheinPaper.side)
@@ -324,7 +357,7 @@ public struct CheinPaperStats: View {
         let body = VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(item.value)
-                    .font(.cheinNumber(28, relativeTo: .title))
+                    .font(.cheinNumber(size, relativeTo: .title))
                     .monospacedDigit()
                     .foregroundStyle(CheinPaper.ink)
                 if let unit = item.unit, !unit.isEmpty {
@@ -444,5 +477,36 @@ public struct CheinPaperUnavailable: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 56)
         .padding(.horizontal, 32)
+    }
+}
+
+/// R4 `.r4-gh` / `.a1-gt`: the 13 pt group title above an inset list (30 pt above, 36 pt in, 8 pt below).
+public struct CheinPaperGroupTitle: View {
+    private let title: String
+
+    public init(_ title: String) { self.title = title }
+
+    public var body: some View {
+        Text(title)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinPaper.ink3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 36)
+            .padding(.top, 30)
+            .padding(.bottom, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// R4 `.r4-tools button`: equal 40 pt capsules (`--r4-fill`), 14 pt medium label beside a 16 pt symbol.
+public struct CheinPaperPillStyle: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.chein(.subhead, weight: .medium))
+            .foregroundStyle(CheinPaper.ink)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(CheinPaper.ink.opacity(configuration.isPressed ? 0.14 : 0.08), in: Capsule())
+            .contentShape(Capsule())
     }
 }
