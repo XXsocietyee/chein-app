@@ -249,15 +249,16 @@ struct AboutScreen: View {
 
     private func contact() {
         hub.pulse(.light)
+        // Live has no support chat account yet: a real phone when the server gives one, else 投诉建议.
         if let live {
-            var items: [LaneItem] = [
-                LaneItem(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) }
-            ]
-            if let phone = live.contactPhone {
-                items.append(LaneItem(title: C("拨打 \(phone)", "Call \(phone)")) { callPhone(phone) })
-                items.append(LaneItem(title: C("复制客服电话", "Copy support number")) { copyText(phone) })
+            guard let phone = live.contactPhone else {
+                hub.go(CheinLink.to("complaint"))
+                return
             }
-            deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), items)
+            deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
+                LaneItem(title: C("拨打 \(phone)", "Call \(phone)")) { callPhone(phone) },
+                LaneItem(title: C("复制客服电话", "Copy support number")) { copyText(phone) }
+            ])
             return
         }
         deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
