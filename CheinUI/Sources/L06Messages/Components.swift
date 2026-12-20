@@ -311,6 +311,7 @@ struct L06SheetSurface<Content: View>: View {
 struct L06Avatar: View {
     let id: String
     var systemImage: String?
+    var size: CGFloat = CheinHit.minimum
 
     var body: some View {
         ZStack {
@@ -323,11 +324,11 @@ struct L06Avatar: View {
                     .foregroundStyle(CheinColor.textPrimary)
             } else {
                 Text(L06People.letter(id))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(size > CheinHit.minimum ? .title3 : .body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
         }
-        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        .frame(width: size, height: size)
         .accessibilityLabel(Text(L06People.name(id).zh))
     }
 }

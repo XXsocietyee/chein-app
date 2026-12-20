@@ -203,30 +203,21 @@ struct IMListView: View {
     private var boxes: some View {
         let unread = inboxUnread
         let inbox = CheinCopy(zh: unread > 0 ? "收件箱 \(unread)" : "收件箱", en: unread > 0 ? "Inbox \(unread)" : "Inbox")
-        return Picker(selection: $box.animation(CheinMotion.push)) {
-            Text(inbox.text(lang)).tag(0)
-            Text(CheinCopy(zh: "发件箱", en: "Sent").text(lang)).tag(1)
-        } label: {
-            Text(CheinCopy(zh: "消息分类", en: "Message box").text(lang))
-        }
-        .pickerStyle(.segmented)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s)
-        .cheinHaptic(.selection, trigger: box)
-        .accessibilityIdentifier("im.box")
+        return L06BoxSwitch(titles: [inbox, CheinCopy(zh: "发件箱", en: "Sent")], selection: $box)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, L06BoxSwitch.top)
+            .padding(.bottom, CheinRadius.xs)
+            .accessibilityIdentifier("im.box")
     }
 
     private var list: some View {
         let rows = visible
         return ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     merchantStrip
                     banners
                     boxes
-                    L06Search(prompt: CheinCopy(zh: "搜索消息、通知和联系人", en: "Search messages, notifications and people"), text: $query)
-                        .padding(.bottom, CheinRadius.xs)
-                        .accessibilityLabel(Text(CheinCopy(zh: "搜索消息", en: "Search messages").text(lang)))
                     if !hasAny {
                         empty
                     } else if rows.isEmpty {
@@ -236,10 +227,10 @@ struct IMListView: View {
                             row(item, index: index)
                                 .id(item.id)
                         }
-                        L06Label(CheinCopy(zh: "左滑一行可标已读、免打扰或删除，长按查看更多操作", en: "Swipe a row left to mark read, mute or delete. Long-press for more."), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                        L06Label(CheinCopy(zh: "左滑会话可标已读、免打扰或删除", en: "Swipe a chat left to mark read, mute or delete"), style: .caption, color: CheinColor.textSecondary, alignment: .center)
                             .frame(maxWidth: .infinity)
                             .padding(.horizontal, CheinSpace.side)
-                            .padding(.vertical, CheinSpace.side)
+                            .padding(.vertical, CheinSpace.side + CheinRadius.xs / 2)
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)

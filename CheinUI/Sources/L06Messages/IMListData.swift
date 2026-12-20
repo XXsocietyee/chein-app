@@ -47,11 +47,14 @@ enum L06IMListTone {
     case wait
     case ok
     case no
+    /// `.channel-tag` default: 官方.
+    case official
 
     var ink: Color {
         switch self {
         case .neutral: CheinColor.textSecondary
-        case .wait: CheinColor.warning
+        case .official: CheinColor.accent
+        case .wait: CheinColor.exploreQueue
         case .ok: CheinColor.success
         case .no: CheinColor.destructive
         }
@@ -60,7 +63,8 @@ enum L06IMListTone {
     var fill: Color {
         switch self {
         case .neutral: CheinColor.secondaryFill
-        case .wait: CheinColor.warning.opacity(0.18)
+        case .official: CheinColor.accent.opacity(0.18)
+        case .wait: CheinColor.warning.opacity(0.16)
         case .ok: CheinColor.success.opacity(0.18)
         case .no: CheinColor.destructive.opacity(0.18)
         }
