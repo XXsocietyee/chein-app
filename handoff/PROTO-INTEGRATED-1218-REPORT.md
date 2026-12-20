@@ -38,8 +38,9 @@ index) and the reference page **`#/forms-kit`** (registry: new · pending · 12-
   - `clubs-b/club-director.js`: removed the R3 light-sheet overrides and the paper fade.
   - `club-live-board.js`: uses the dark map.
 - **Measured:** the page background of all 245 pages is `#15110D`, except the 7 merchant pages (paper) and the review
-  canvases (design-direction, whats-new, flow-map), plus channel and post-feed. The kit now also gives channel and
-  post-feed the token background.
+  canvases (design-direction, whats-new, flow-map). Channel, post-feed and orient-world were `#0A0A0B` before; they now
+  use the token. Every cover-photo ambient now fades to the token instead of `#0A0A0B`, and the channel side panel uses
+  the warm card tint. The blue that remains on channel / post-feed comes from the blurred cover photo, which is content.
 - Shots: `handoff/shots/owner-1219g/palette-before.jpg` / `palette-after.jpg`. They show director · workbench ·
   club edit · settlement · live board · event ops · club detail · home · settings, 402×874.
 
