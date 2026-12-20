@@ -88,12 +88,14 @@ final class UGCSafetyContext {
         return blockedStore.isBlocked(memberID: memberID, authorName: authorName)
     }
 
+    /// The backend has no block-list read (`api/native/blacklist/list` is `.missing`), so the device store is the list until it ships.
     func syncBlockedUsersIfNeeded() async {
+        let listed = ChinaReviewedRouteCapability.mark(for: "/" + NativeBlacklistApproval.listPath) == .liveInProduction
         await blockedStore.syncFromServerIfNeeded(
             accountID: accountIDProvider(),
             realm: realmProvider(),
             token: tokenProvider(),
-            service: serviceProvider()
+            service: listed ? serviceProvider() : nil
         )
     }
 
