@@ -1454,12 +1454,12 @@
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 749,
+  "total": 745,
   "totals": {
     "bordered_button": 8,
-    "default_list_form": 454,
+    "default_list_form": 452,
     "rounded_border_field": 15,
-    "segmented_picker": 14,
+    "segmented_picker": 12,
     "system_blue": 13,
     "unstyled_link": 20,
     "untinted_toggle": 225

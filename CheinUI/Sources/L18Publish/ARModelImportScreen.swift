@@ -2,14 +2,15 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+import UniformTypeIdentifiers
 
 // 导入 AR 模型 (ar-import) — owner decisions 12-19 #16 / #51: AR model import is required in v1, as many model
 // formats as feasible (USDZ, GLB / glTF and more, converted server-side), app limits 50 MB / 300k faces.
-// No prototype page exists for it; it is drawn in the approved 导入游戏 language (proto/pages/topic-template/
-// game-import.js): large left title + grey line, rounded dark fields, grouped dark card of icon rows, fine print and
-// one white pill docked at the bottom; confirm = centred card; failure = system alert. Pop-ups reuse the 导入游戏
-// choice sheet (退出 · title · 完成, sideways tags, option rows with icon tile + name + note + check).
-// Flow: 填信息 → 选来源 (链接 / 文件) → 正在读取 → 正在检查 → 可以导入 → 确认导入 → 已放进「我的模型」→ 用它做玩法模板.
+// No prototype page or reference exists for it; it is drawn exactly like the approved 导入游戏 (zzz-r2-1219f-b.js §5)
+// and shares its grouped-row pieces (GameImportScreen.swift): large left title, small grey group labels over dark
+// grouped cards (模型来源: 粘贴链接 / 从「文件」选择), fine print under each card, a 150 × 200 preview tile, label · value
+// rows, the system segmented control for 摆放方式, one white pill docked at the bottom. Pushed with the system back.
+// Flow: 选来源 → 读取 / 检查大小和面数 → 检查结果 → 信息 → 确认导入 → 已放进「我的模型」→ 用它做玩法模板.
 // Fixture-driven like 导入游戏 (no import endpoint yet): nothing here writes to the server; Release shows unavailable.
 
 // MARK: - Fixtures
@@ -62,36 +63,19 @@ enum ARImportFixture {
         CheinCopy(zh: "悬浮", en: "Floating")
     ]
 
-    /// 来源 tabs: 链接 · 文件.
-    static let uploadTabs: [(kind: ARImportUpload.Kind, title: CheinCopy, icon: String)] = [
-        (.link, CheinCopy(zh: "链接", en: "Link"), "link"),
-        (.file, CheinCopy(zh: "文件", en: "File"), "cube")
-    ]
-
-    static func uploadOptions(_ kind: ARImportUpload.Kind) -> [(source: ARImportUpload.Source, option: GameImportOption)] {
+    /// 模型来源 once chosen: the icon of the source row and its grey line (链接 · 文件).
+    static func sourceKind(_ kind: ARImportUpload.Kind) -> (title: CheinCopy, icon: String) {
         switch kind {
-        case .link:
-            return [
-                (.clipboard, GameImportOption(icon: "doc.on.clipboard", name: CheinCopy(zh: "从剪贴板粘贴", en: "Paste from clipboard"), note: CheinCopy(zh: "复制了模型链接就点这里", en: "Tap here if you copied the model link"))),
-                (.typed, GameImportOption(icon: "pencil", name: CheinCopy(zh: "手动输入", en: "Enter manually"), note: CheinCopy(zh: "回到表单里填写链接", en: "Enter the link in the form")))
-            ]
-        case .file:
-            return [
-                (.files, GameImportOption(icon: "folder", name: CheinCopy(zh: "从“文件”App 选择", en: "Choose from Files"), note: CheinCopy(zh: "USDZ、GLB、glTF 等常见格式", en: "USDZ, GLB, glTF and other common formats"))),
-                (.icloud, GameImportOption(icon: "icloud", name: CheinCopy(zh: "iCloud 云盘", en: "iCloud Drive"), note: nil)),
-                (.recent, GameImportOption(icon: "clock", name: CheinCopy(zh: "paper-lantern.usdz", en: "paper-lantern.usdz"), note: CheinCopy(zh: "最近使用 · \(size)", en: "Recent · \(size)")))
-            ]
+        case .link: return (CheinCopy(zh: "链接", en: "Link"), "link")
+        case .file: return (CheinCopy(zh: "文件", en: "File"), "cube")
         }
     }
 
-    static func pick(_ kind: ARImportUpload.Kind, _ source: ARImportUpload.Source) -> ARImportUpload {
-        let value: String
-        switch (kind, source) {
-        case (.link, .typed): value = ""
-        case (.link, _): value = "https://models.example.com/paper-lantern.usdz"
-        default: value = ARImportUpload.sample.value
-        }
-        return ARImportUpload(kind: kind, source: source, value: value)
+    /// 从「文件」选择: USDZ plus the formats the server converts (GLB / glTF / OBJ / FBX).
+    static var fileTypes: [UTType] {
+        var types: [UTType] = [.usdz]
+        types += ["glb", "gltf", "obj", "fbx"].compactMap { UTType(filenameExtension: $0) }
+        return types
     }
 
     static func sample(_ lang: CheinLang) -> ARImportDraft {
@@ -124,57 +108,58 @@ enum ARImportFixture {
 
 enum ARImportCopy {
     static let title = CheinCopy(zh: "导入 AR 模型", en: "Import AR model")
-    static let subtitle = CheinCopy(zh: "把你做好的 3D 模型放进城瘾，玩家在实景里就能看到", en: "Bring a 3D model you made into Chein for players to see in the real world")
-    static let details = CheinCopy(zh: "模型信息", en: "Model details")
-    static let preview = CheinCopy(zh: "预览图", en: "Preview")
-    static let uploadPreview = CheinCopy(zh: "上传预览图", en: "Upload preview")
+    static let source = CheinCopy(zh: "模型来源", en: "Source")
+    static let pasteLink = CheinCopy(zh: "粘贴链接", en: "Paste a link")
+    static let pasteLinkDetail = CheinCopy(zh: "模型文件的地址", en: "Model file address")
+    static let fromFiles = CheinCopy(zh: "从「文件」选择", en: "Choose from Files")
+    static let fromFilesDetail = CheinCopy(
+        zh: "USDZ、GLB、glTF 等 · 最大 \(ARImportFixture.maxMB)MB",
+        en: "USDZ, GLB, glTF and more · up to \(ARImportFixture.maxMB) MB"
+    )
+    static let rights = CheinCopy(zh: "只能导入你有权发布的模型", en: "Only import models you have the rights to")
+    static let changeSource = CheinCopy(zh: "换一个来源", en: "Change source")
+    static let removeSource = CheinCopy(zh: "移除来源", en: "Remove source")
+    static let linkPrompt = CheinCopy(zh: "粘贴或输入模型链接", en: "Paste or type the model link")
+    static let read = CheinCopy(zh: "读取模型", en: "Read the model")
+    static let budget = CheinCopy(
+        zh: "检查大小和面数",
+        en: "Check size and faces"
+    )
+    static let convert = CheinCopy(zh: "转成手机能显示的格式", en: "Convert for phones")
+    static let canImport = CheinCopy(zh: "可以导入", en: "Ready")
+    static let tooBig = CheinCopy(zh: "超出限制", en: "Over the limit")
+    static let failFoot = CheinCopy(
+        zh: "文件超过 \(ARImportFixture.maxMB) MB，或面数超过 \(ARImportFixture.maxFaces / 10_000) 万",
+        en: "Over \(ARImportFixture.maxMB) MB or more than \(ARImportFixture.maxFaces / 1000)k faces"
+    )
+    static let checks = CheinCopy(zh: "检查结果", en: "Checks")
+    static let statSize = CheinCopy(zh: "模型大小", en: "Model size")
+    static let statFaces = CheinCopy(zh: "面数", en: "Faces")
+    static let statHeight = CheinCopy(zh: "真实高度", en: "Real height")
+    static let quickLook = CheinCopy(zh: "在实景里看看", en: "View in your space")
+    static let quickLookDetail = CheinCopy(zh: "和玩家看到的一样", en: "Exactly what players see")
+    static let quickLookOpened = CheinCopy(zh: "打开实景预览", en: "Opening AR preview")
+    static let facesDetail = CheinCopy(zh: "手机上能流畅显示", en: "Runs smoothly on phones")
+    static let facesOK = CheinCopy(zh: "大小和面数没问题", en: "Size and faces are fine")
+    static let camera = CheinCopy(zh: "会用到相机", en: "Uses the camera")
+    static let cameraDetail = CheinCopy(zh: "玩家可以拒绝", en: "Players can say no")
+    static let details = CheinCopy(zh: "模型信息", en: "Model info")
+    static let addPreview = CheinCopy(zh: "添加预览图", en: "Add a preview")
     static let changePreview = CheinCopy(zh: "更换预览图", en: "Change preview")
-    static let previewUploaded = CheinCopy(zh: "预览图已上传", en: "Preview uploaded")
-    static let name = CheinCopy(zh: "模型名称", en: "Model name")
+    static let change = CheinCopy(zh: "更换", en: "Change")
+    static let previewUploaded = CheinCopy(zh: "预览图已更新", en: "Preview updated")
+    static let name = CheinCopy(zh: "名称", en: "Name")
     static let namePrompt = CheinCopy(zh: "给模型起个名字", en: "Name your model")
     static let kind = CheinCopy(zh: "类型", en: "Type")
     static let kindPrompt = CheinCopy(zh: "选择类型", en: "Choose a type")
+    static let choose = CheinCopy(zh: "选择", en: "Choose")
     static let placement = CheinCopy(zh: "摆放方式", en: "Placement")
-    static let upload = CheinCopy(zh: "模型文件", en: "Model file")
-    static let uploadPrompt = CheinCopy(zh: "选择模型来源", en: "Choose where the model is")
-    static let typed = CheinCopy(zh: "手动输入", en: "Enter manually")
-    static let linkPrompt = CheinCopy(zh: "粘贴或输入模型链接", en: "Paste or type the model link")
-    static let read = CheinCopy(zh: "读取模型", en: "Read model")
-    static let reading = CheinCopy(zh: "正在读取模型", en: "Reading the model")
-    static let readDone = CheinCopy(zh: "读取完成", en: "Read")
-    static let budget = CheinCopy(zh: "检查大小和面数", en: "Checking size and faces")
-    static let budgetDetail = CheinCopy(
-        zh: "不超过 \(ARImportFixture.maxMB) MB、\(ARImportFixture.maxFaces / 10_000) 万面",
-        en: "Up to \(ARImportFixture.maxMB) MB and \(ARImportFixture.maxFaces / 1000)k faces"
-    )
-    static let convert = CheinCopy(zh: "转成手机能显示的格式", en: "Converting for phones")
-    static let inProgress = CheinCopy(zh: "进行中", en: "In progress")
-    static let canImport = CheinCopy(zh: "可以导入", en: "Ready to import")
-    static let fileLine = CheinCopy(zh: "USDZ · \(ARImportFixture.size)", en: "USDZ · \(ARImportFixture.size)")
-    static let quickLook = CheinCopy(zh: "在实景里看看", en: "View in your space")
-    static let quickLookDetail = CheinCopy(zh: "和玩家看到的一样", en: "Exactly what players will see")
-    static let quickLookOpened = CheinCopy(zh: "打开实景预览", en: "Opening AR preview")
-    static let faces = CheinCopy(
-        zh: "\(ARImportFixture.faces / 10_000) 万面",
-        en: "\(ARImportFixture.faces / 1000)k faces"
-    )
-    static let facesDetail = CheinCopy(zh: "手机上能流畅显示", en: "Runs smoothly on phones")
-    static let realSize = CheinCopy(zh: "真实大小约 0.6 米", en: "About 0.6 m tall")
-    static let realSizeDetail = CheinCopy(zh: "玩家可以双指缩放", en: "Players can pinch to resize")
-    static let camera = CheinCopy(zh: "会用到相机", en: "Uses the camera")
-    static let cameraDetail = CheinCopy(zh: "用来把模型放进实景，玩家可以拒绝", en: "To place the model in the scene. Players can decline")
-    static let fineMissing = CheinCopy(zh: "填好带 * 的信息就可以导入", en: "Fill in the fields marked * to import")
-    static let fine = CheinCopy(
-        zh: "只能导入你有权发布的模型。导入后只有你能看到，审核通过后就能在玩法模板里选它",
-        en: "Only import models you have the right to publish. Only you can see it until it's approved, then you can pick it in gameplay templates"
-    )
-    static let confirmMessage = CheinCopy(zh: "会放进「我的模型」，审核通过前只有你能看到", en: "It goes into My models. Only you can see it until it's approved")
-    static let confirm = CheinCopy(zh: "确认导入", en: "Import")
+    static let required = CheinCopy(zh: "预览图、名称、类型必填", en: "Preview, name and type are required")
+    static let confirmMessage = CheinCopy(zh: "审核通过前只有你能看到", en: "Only you can see it until it's approved")
+    static let confirm = CheinCopy(zh: "导入", en: "Import")
     static let failTitle = CheinCopy(zh: "这个模型放不进来", en: "This model can't be imported")
-    static let failMessage = CheinCopy(
-        zh: "文件超过 \(ARImportFixture.maxMB) MB，或者面数超过 \(ARImportFixture.maxFaces / 10_000) 万。压缩后再试试",
-        en: "The file is over \(ARImportFixture.maxMB) MB or has more than \(ARImportFixture.maxFaces / 1000)k faces. Compress it and try again"
-    )
+    static let failMessage = CheinCopy(zh: "压缩后再试，或换一个文件", en: "Compress it and try again, or try another file")
+    static let tryAnother = CheinCopy(zh: "换一个", en: "Try another")
     static let doneTitle = CheinCopy(zh: "已放进「我的模型」", en: "Added to My models")
     static let doneDetail = CheinCopy(zh: "审核通常在 1 个工作日内完成，通过后会通知你", en: "Review usually takes 1 working day. We'll let you know")
     static let inReview = CheinCopy(zh: "审核中 · 只有你能看到", en: "In review · Only you can see it")
@@ -192,7 +177,6 @@ enum ARImportCopy {
 
 private enum ARImportSheet: String, Identifiable {
     case kind
-    case upload
     var id: String { rawValue }
 }
 
@@ -209,6 +193,7 @@ struct ARModelImportScreen: View {
     @State private var draft: ARImportDraft
     @State private var touched = false
     @State private var sheet: ARImportSheet?
+    @State private var importing = false
     @State private var toast: CheinCopy?
     @State private var toastSeq = 0
     @State private var passed = 0
@@ -236,11 +221,14 @@ struct ARModelImportScreen: View {
     var body: some View {
         ZStack {
             CheinColor.ground.ignoresSafeArea()
-            if !CheinData.showsSample("ar-import") {
-                // Reading, checking and importing are fixture timers; there is no model import endpoint yet.
-                CheinUnavailable(actionTitle: L18Copy.back) { leave() }
-            } else if phase == "signed-out" {
-                VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                // Pushed from 我的模板 (system back); opened as a root page it gets the same top-leading back.
+                nav
+                if !CheinData.showsSample("ar-import") {
+                    // Reading, checking and importing are fixture timers; there is no model import endpoint yet.
+                    CheinUnavailable(actionTitle: L18Copy.back) { leave() }
+                    Spacer(minLength: 0)
+                } else if phase == "signed-out" {
                     L18TopicEdStateBox(
                         icon: "person",
                         title: ARImportCopy.signedOutTitle,
@@ -251,19 +239,19 @@ struct ARModelImportScreen: View {
                         pushed = L18Route("login")
                     }
                     Spacer(minLength: 0)
+                } else if phase == "done" {
+                    donePage
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: CheinRadius.s)))
+                } else {
+                    form
                 }
-            } else if phase == "done" {
-                donePage
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: CheinRadius.s)))
-            } else {
-                form
             }
             if phase == "confirm" {
                 L18DialogCard(
                     title: ARImportCopy.confirmTitle(draft.name),
                     message: ARImportCopy.confirmMessage,
                     confirm: ARImportCopy.confirm,
-                    cancel: L18Copy.back,
+                    cancel: L18Copy.cancel,
                     danger: false,
                     onConfirm: { go("done") },
                     onCancel: { go("ready") }
@@ -273,8 +261,8 @@ struct ARModelImportScreen: View {
                 CheinAlertHost(
                     ARImportCopy.failTitle.text(lang),
                     message: ARImportCopy.failMessage.text(lang),
-                    actions: [CheinPopupAction(L18Copy.gotIt.text(lang)) { go("filled") }],
-                    showsCancel: false,
+                    actions: [CheinPopupAction(ARImportCopy.tryAnother.text(lang)) { removeSource() }],
+                    cancel: L18Copy.cancel.text(lang),
                     onClose: { go("filled") }
                 )
             }
@@ -282,23 +270,12 @@ struct ARModelImportScreen: View {
         .overlay(alignment: .top) {
             if let toast {
                 L18Toast(copy: toast)
-                    .padding(.top, CheinRadius.xs)
+                    .padding(.top, CheinHit.minimum + CheinRadius.xs)
                     .transition(.opacity.combined(with: .offset(y: -CheinRadius.xs)))
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: toast?.zh)
         .animation(motion, value: phase)
-        .navigationTitle("")
-        .l18TitleMode(large: false)
-        .toolbar {
-            if !hasSystemBack {
-                // Opened as a root page: the system close at the leading edge (NATIVE-RULES R1 / R3).
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { leave() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel(L18Copy.close.text(lang))
-                }
-            }
-        }
         .sheet(item: $sheet) { kind in
             switch kind {
             case .kind:
@@ -307,24 +284,14 @@ struct ARModelImportScreen: View {
                     touched = true
                     sheet = nil
                 }
-            case .upload:
-                ARImportUploadSheet(initial: draft.upload) { pick in
-                    draft.upload = pick
-                    touched = true
-                    sheet = nil
-                    if let pick, !pick.value.isEmpty {
-                        go("reading")
-                    } else {
-                        go("filled")
-                        if pick?.source == .typed {
-                            Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 450_000_000)
-                                focus = .link
-                            }
-                        }
-                    }
-                }
             }
+        }
+        // 从「文件」选择: the system document picker (Files, iCloud Drive, recents).
+        .fileImporter(isPresented: $importing, allowedContentTypes: ARImportFixture.fileTypes) { result in
+            guard case .success(let url) = result else { return }
+            draft.upload = ARImportUpload(kind: .file, source: .files, value: url.lastPathComponent)
+            touched = true
+            go("reading")
         }
         .l18SwipeGuard(sheet == nil && phase != "confirm" && phase != "failed")
         .onAppear {
@@ -370,7 +337,7 @@ struct ARModelImportScreen: View {
         try? await Task.sleep(nanoseconds: wait)
         guard !Task.isCancelled else { return }
         if phase == "reading" {
-            let heavy = draft.upload == .heavy
+            let heavy = draft.upload?.value == ARImportUpload.heavy.value
             if heavy { failures += 1 }
             go(heavy ? "failed" : "checking")
         } else if phase == "checking" {
@@ -393,13 +360,59 @@ struct ARModelImportScreen: View {
         l18Leave(popAction, dismiss)
     }
 
-    private func heading(_ title: CheinCopy, _ subtitle: CheinCopy, center: Bool = false) -> some View {
+    /// 粘贴链接: an inline link field (the keyboard's paste puts the copied address in).
+    private func pasteLink() {
+        taps += 1
+        withAnimation(motion) {
+            draft.upload = ARImportUpload(kind: .link, source: .typed, value: "")
+            touched = true
+            phase = "filled"
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            focus = .link
+        }
+    }
+
+    private func chooseFile() {
+        taps += 1
+        focus = nil
+        importing = true
+    }
+
+    private func removeSource() {
+        focus = nil
+        withAnimation(motion) {
+            draft.upload = nil
+            touched = true
+            phase = "filled"
+        }
+    }
+
+    // MARK: Chrome
+
+    private var nav: some View {
+        HStack {
+            if !hasSystemBack { CheinBackButton { leave() } }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, CheinRadius.xs)
+        .frame(height: CheinHit.minimum)
+    }
+
+    private func heading(_ title: CheinCopy, _ subtitle: CheinCopy? = nil, center: Bool = false) -> some View {
         VStack(alignment: center ? .center : .leading, spacing: 6) {
             L18Label(copy: title, style: .largeTitle, weight: .bold, align: center ? .center : .leading)
                 .accessibilityAddTraits(.isHeader)
-            L18Label(copy: subtitle, style: .subhead, color: CheinColor.textSecondary, align: center ? .center : .leading)
+            if let subtitle {
+                L18Label(copy: subtitle, style: .subhead, color: CheinColor.textSecondary, align: center ? .center : .leading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: center ? .center : .leading)
+    }
+
+    private func prompt(_ copy: CheinCopy) -> Text {
+        Text(copy.text(lang)).foregroundStyle(CheinColor.textTertiary)
     }
 
     // MARK: Form
@@ -407,17 +420,21 @@ struct ARModelImportScreen: View {
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                heading(ARImportCopy.title, ARImportCopy.subtitle)
+                heading(ARImportCopy.title)
+                    .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 6)
+                sourceSection
+                if checked {
+                    checksSection
+                        .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)))
+                }
                 details
-                uploadSection
             }
-            .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.titleToContent)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomBar(fine: checked && !draft.filled ? ARImportCopy.fineMissing : ARImportCopy.fine) {
+            GameImportDock {
                 GameImportPill(title: ARImportCopy.title, primary: true, enabled: canImport, haptic: .medium) {
                     if canImport { go("confirm") }
                 }
@@ -425,330 +442,222 @@ struct ARModelImportScreen: View {
         }
     }
 
-    private var details: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L18Label(copy: ARImportCopy.details, style: .title3, weight: .bold)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, CheinSpace.sectionTop - 4)
-                .padding(.bottom, CheinRadius.xs + 2)
-            previewTile
-            fieldLabel(ARImportCopy.name, counter: "\(draft.name.count)/\(ARImportFixture.nameLimit)")
-            TextField("", text: $draft.name, prompt: prompt(ARImportCopy.namePrompt))
-                .focused($focus, equals: .name)
-                .submitLabel(.done)
-                .modifier(GameImportFieldStyle())
-                .accessibilityLabel(ARImportCopy.name.text(lang))
-                .disabled(busy)
-                .onChange(of: draft.name) { _, _ in touched = true }
-            fieldLabel(ARImportCopy.kind)
-            selectRow(
-                icon: draft.kind.map { ARImportFixture.kinds[$0].icon },
-                value: draft.kind.map { Text(ARImportFixture.kinds[$0].name.text(lang)) },
-                placeholder: ARImportCopy.kindPrompt
-            ) {
-                focus = nil
-                sheet = .kind
-            }
-            .disabled(busy)
-            .accessibilityLabel(ARImportCopy.kind.text(lang))
-            .accessibilityValue(draft.kind.map { ARImportFixture.kinds[$0].name.text(lang) } ?? ARImportCopy.kindPrompt.text(lang))
-            fieldLabel(ARImportCopy.placement, required: false)
-            Picker(ARImportCopy.placement.text(lang), selection: $draft.placement) {
-                ForEach(ARImportFixture.placements.indices, id: \.self) { index in
-                    Text(ARImportFixture.placements[index].text(lang)).tag(index)
-                }
-            }
-            .pickerStyle(.segmented)
-            .disabled(busy)
-            .onChange(of: draft.placement) { _, _ in
-                touched = true
-                taps += 1
-            }
-        }
-    }
+    // MARK: 模型来源
 
-    private var previewTile: some View {
-        Button {
-            draft.preview = ARImportFixture.preview
-            touched = true
-            taps += 1
-            say(ARImportCopy.previewUploaded)
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                CheinColor.surface
-                if let preview = draft.preview {
-                    CheinPicture(preview)
-                    Label(ARImportCopy.preview.text(lang), systemImage: "cube")
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinRadius.s - 2)
-                        .padding(.vertical, 5)
-                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.s))
-                        .padding(CheinRadius.s)
-                } else {
-                    VStack(spacing: 6) {
-                        Image(systemName: "cube").font(.chein(.title2))
-                        Text(ARImportCopy.uploadPreview.text(lang)).font(.chein(.subhead))
+    private var sourceSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GameImportGroupLabel(copy: ARImportCopy.source, first: true)
+            if let up = draft.upload, typingLink {
+                linkEntry(up)
+                    .transition(.opacity)
+            } else if let up = draft.upload {
+                chosenSource(up)
+                    .transition(.opacity)
+                if phase == "failed" {
+                    GameImportFootnote(text: Text(ARImportCopy.failFoot.text(lang)), bad: true)
+                }
+            } else {
+                GameImportGroupCard {
+                    Button { pasteLink() } label: {
+                        GameImportRowLabel(icon: "link", tint: CheinColor.accent, title: Text(ARImportCopy.pasteLink.text(lang)), subtitle: Text(ARImportCopy.pasteLinkDetail.text(lang)), chevron: true)
                     }
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .buttonStyle(GameImportRowStyle())
+                    GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                    Button { chooseFile() } label: {
+                        GameImportRowLabel(icon: "cube", tint: nil, title: Text(ARImportCopy.fromFiles.text(lang)), subtitle: Text(ARImportCopy.fromFilesDetail.text(lang)), chevron: true)
+                    }
+                    .buttonStyle(GameImportRowStyle())
                 }
-            }
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
-            .contentShape(CheinRadius.continuous(CheinRadius.card))
-        }
-        .buttonStyle(L18PressStyle(scale: 0.98))
-        .disabled(busy)
-        .accessibilityLabel((draft.preview == nil ? ARImportCopy.uploadPreview : ARImportCopy.changePreview).text(lang))
-    }
-
-    private func prompt(_ copy: CheinCopy) -> Text {
-        Text(copy.text(lang)).foregroundStyle(CheinColor.textTertiary)
-    }
-
-    /// `.gi-lbl`: grey label with a red * on the left, a counter on the right.
-    private func fieldLabel(_ copy: CheinCopy, counter: String? = nil, required: Bool = true) -> some View {
-        HStack {
-            (Text(copy.text(lang)) + Text(verbatim: required ? "*" : "").foregroundStyle(CheinColor.destructive))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-            Spacer(minLength: CheinRadius.xs)
-            if let counter {
-                Text(verbatim: counter)
-                    .font(.chein(.footnote).monospacedDigit())
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .contentTransition(.numericText())
+                .transition(.opacity)
+                GameImportFootnote(text: Text(ARImportCopy.rights.text(lang)))
             }
         }
-        .padding(.horizontal, 4)
-        .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs)
     }
 
-    /// `.gi-sel`: a rounded dark row that opens a pop-up.
-    private func selectRow(icon: String?, value: Text?, placeholder: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            HStack(spacing: CheinRadius.s - 2) {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityHidden(true)
-                }
-                if let value {
-                    value
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .truncationMode(.middle)
-                } else {
-                    Text(placeholder.text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
-                Spacer(minLength: CheinRadius.xs)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
+    /// The chosen source as one row (tap → 换一个来源), with the reading steps below it while busy.
+    private func chosenSource(_ up: ARImportUpload) -> some View {
+        let kind = ARImportFixture.sourceKind(up.kind)
+        let shown = up.value.replacingOccurrences(of: #"^https?://"#, with: "", options: .regularExpression)
+        let status: GameImportStatus? = phase == "failed"
+            ? GameImportStatus(color: CheinColor.destructive, copy: ARImportCopy.tooBig)
+            : checked ? GameImportStatus(color: CheinColor.success, copy: ARImportCopy.canImport) : nil
+        let reading = phase == "reading"
+        return GameImportGroupCard {
+            Menu {
+                Button { pasteLink() } label: { Label(ARImportCopy.pasteLink.text(lang), systemImage: "link") }
+                Button { chooseFile() } label: { Label(ARImportCopy.fromFiles.text(lang), systemImage: "cube") }
+                Button(role: .destructive) { removeSource() } label: { Label(ARImportCopy.removeSource.text(lang), systemImage: "trash") }
+            } label: {
+                GameImportRowLabel(icon: kind.icon, tint: nil, title: Text(verbatim: shown), subtitle: Text(kind.title.text(lang)), chevron: !busy, status: status)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m + 2))
-            .contentShape(CheinRadius.continuous(CheinRadius.m + 2))
-        }
-        .buttonStyle(L18PressStyle(scale: 0.98))
-    }
-
-    // MARK: Upload
-
-    private var uploadSummary: Text? {
-        guard let up = draft.upload,
-              let tab = ARImportFixture.uploadTabs.first(where: { $0.kind == up.kind }) else { return nil }
-        let summary: String
-        if up.kind == .file {
-            summary = up.value
-        } else if up.source == .typed && up.value.isEmpty {
-            summary = ARImportCopy.typed.text(lang)
-        } else {
-            summary = up.value.replacingOccurrences(of: #"^https?://"#, with: "", options: .regularExpression)
-        }
-        return Text(tab.title.text(lang) + " · ") + Text(summary).foregroundStyle(CheinColor.textSecondary)
-    }
-
-    private var uploadSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            fieldLabel(ARImportCopy.upload)
-            selectRow(
-                icon: draft.upload.flatMap { up in ARImportFixture.uploadTabs.first(where: { $0.kind == up.kind })?.icon },
-                value: uploadSummary,
-                placeholder: ARImportCopy.uploadPrompt
-            ) {
-                focus = nil
-                sheet = .upload
-            }
+            .menuIndicator(.hidden)
+            .tint(CheinColor.textPrimary)
             .disabled(busy)
-            .accessibilityLabel(ARImportCopy.upload.text(lang))
-            if typingLink {
-                linkEntry
-                    .transition(.opacity.combined(with: .offset(y: -CheinRadius.xs)))
-            }
+            .accessibilityHint(ARImportCopy.changeSource.text(lang))
             if busy {
-                progressCard
-                    .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)))
-            } else if checked {
-                resultCard
-                    .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)))
+                GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                GameImportStepRow(step: reading ? .running : .done, title: ARImportCopy.read)
+                GameImportRowDivider(inset: GameImportStepRow.textInset)
+                GameImportStepRow(step: reading ? .waiting : .running, title: ARImportCopy.budget)
+                GameImportRowDivider(inset: GameImportStepRow.textInset)
+                GameImportStepRow(step: .waiting, title: ARImportCopy.convert)
             }
         }
+        .animation(motion, value: phase)
     }
 
-    private var linkEntry: some View {
+    private func linkEntry(_ up: ARImportUpload) -> some View {
         let link = Binding(
             get: { draft.upload?.value ?? "" },
             set: { draft.upload?.value = $0 }
         )
-        let ready = !(draft.upload?.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return VStack(spacing: CheinRadius.s - 2) {
-            TextField("", text: link, prompt: prompt(ARImportCopy.linkPrompt))
-                .focused($focus, equals: .link)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                #endif
-                .submitLabel(.go)
-                .onSubmit { if ready { go("reading") } }
-                .modifier(GameImportFieldStyle())
-                .accessibilityLabel(ARImportCopy.linkPrompt.text(lang))
+        let ready = !up.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
+            GameImportGroupCard {
+                HStack(spacing: CheinRadius.s) {
+                    GameImportIconTile(icon: "link", tint: CheinColor.accent)
+                        .accessibilityHidden(true)
+                    TextField("", text: link, prompt: prompt(ARImportCopy.linkPrompt))
+                        .focused($focus, equals: .link)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .submitLabel(.go)
+                        .onSubmit { if ready { go("reading") } }
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .tint(CheinColor.textPrimary)
+                        .accessibilityLabel(ARImportCopy.linkPrompt.text(lang))
+                    Button(L18Copy.cancel.text(lang)) { removeSource() }
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .buttonStyle(.plain)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.rowHeight + 8)
+            }
             GameImportPill(title: ARImportCopy.read, primary: false, enabled: ready, haptic: .light) {
                 focus = nil
                 go("reading")
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s - 2)
+            GameImportFootnote(text: Text(ARImportCopy.rights.text(lang)))
         }
-        .padding(.top, CheinRadius.s - 2)
     }
 
-    private var progressCard: some View {
-        let reading = phase == "reading"
-        return VStack(spacing: 0) {
-            stepRow(done: !reading, active: reading, title: reading ? ARImportCopy.reading : ARImportCopy.readDone, detail: nil)
-            stepRow(done: false, active: !reading, title: ARImportCopy.budget, detail: ARImportCopy.budgetDetail)
-            stepRow(done: false, active: false, title: ARImportCopy.convert, detail: nil)
-        }
-        .padding(.vertical, 6)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.top, CheinRadius.s - 2)
-    }
+    // MARK: 检查结果
 
-    private func stepRow(done: Bool, active: Bool, title: CheinCopy, detail: CheinCopy?) -> some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
-            Group {
-                if done {
-                    Image(systemName: "checkmark").foregroundStyle(CheinColor.accent)
-                } else if active {
-                    GameImportSpinner()
-                        .accessibilityLabel(ARImportCopy.inProgress.text(lang))
-                } else {
-                    Image(systemName: "clock").foregroundStyle(CheinColor.textPrimary)
+    private var checksSection: some View {
+        let faces = lang == .zh ? "\(ARImportFixture.faces / 10_000)" : "\(ARImportFixture.faces / 1000)"
+        return VStack(alignment: .leading, spacing: 0) {
+            GameImportGroupLabel(copy: ARImportCopy.checks)
+            GameImportStats(items: [
+                GameImportStat(value: "12.4", unit: "MB", label: ARImportCopy.statSize),
+                GameImportStat(value: faces, unit: lang == .zh ? "万" : "k", label: ARImportCopy.statFaces),
+                GameImportStat(value: "0.6", unit: "m", label: ARImportCopy.statHeight)
+            ])
+            GameImportGroupCard {
+                GameImportRowLabel(icon: "checkmark.shield", tint: CheinColor.success, title: Text(ARImportCopy.facesOK.text(lang)), subtitle: Text(ARImportCopy.facesDetail.text(lang)))
+                    .accessibilityElement(children: .combine)
+                GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                GameImportRowLabel(icon: "camera", tint: nil, title: Text(ARImportCopy.camera.text(lang)), subtitle: Text(ARImportCopy.cameraDetail.text(lang)))
+                    .accessibilityElement(children: .combine)
+                GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                Button {
+                    taps += 1
+                    say(ARImportCopy.quickLookOpened)
+                } label: {
+                    GameImportRowLabel(icon: "arkit", tint: nil, title: Text(ARImportCopy.quickLook.text(lang)), subtitle: Text(ARImportCopy.quickLookDetail.text(lang)), chevron: true)
                 }
+                .buttonStyle(GameImportRowStyle())
             }
-            .font(.chein(.body, weight: .semibold))
-            .frame(width: 28, height: 22)
-            .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 2) {
-                L18Label(copy: title, style: .body, weight: .semibold, color: done || active ? CheinColor.textPrimary : CheinColor.textSecondary)
-                if let detail {
-                    L18Label(copy: detail, style: .subhead, color: CheinColor.textSecondary)
-                }
-            }
-            Spacer(minLength: 0)
+            .padding(.top, CheinSpace.side)
         }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.vertical, CheinRadius.s + 2)
-        .frame(minHeight: 56)
-        .accessibilityElement(children: .combine)
-        .animation(motion, value: done)
     }
 
-    private var resultCard: some View {
-        VStack(spacing: 0) {
-            infoRow("checkmark", ARImportCopy.canImport, ARImportCopy.fileLine)
-            Button {
+    // MARK: 模型信息
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GameImportGroupLabel(copy: ARImportCopy.details)
+            GameImportCoverTile(
+                path: draft.preview,
+                icon: "cube",
+                add: ARImportCopy.addPreview,
+                change: ARImportCopy.change,
+                label: draft.preview == nil ? ARImportCopy.addPreview : ARImportCopy.changePreview
+            ) {
+                draft.preview = ARImportFixture.preview
+                touched = true
                 taps += 1
-                say(ARImportCopy.quickLookOpened)
-            } label: {
-                infoRow("arkit", ARImportCopy.quickLook, ARImportCopy.quickLookDetail, chevron: true)
+                say(ARImportCopy.previewUploaded)
+            }
+            .disabled(busy)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
+            GameImportGroupCard {
+                HStack(spacing: CheinRadius.s) {
+                    GameImportRowTitle(copy: ARImportCopy.name)
+                    TextField("", text: $draft.name, prompt: prompt(ARImportCopy.namePrompt))
+                        .focused($focus, equals: .name)
+                        .submitLabel(.done)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .tint(CheinColor.textPrimary)
+                        .accessibilityLabel(ARImportCopy.name.text(lang))
+                        .onChange(of: draft.name) { _, _ in touched = true }
+                    Text(verbatim: "\(draft.name.count)/\(ARImportFixture.nameLimit)")
+                        .font(.chein(.footnote).monospacedDigit())
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .contentTransition(.numericText())
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.rowHeight + 8)
+                .disabled(busy)
+                GameImportRowDivider()
+                Button {
+                    taps += 1
+                    focus = nil
+                    sheet = .kind
+                } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        GameImportRowTitle(copy: ARImportCopy.kind)
+                        Spacer(minLength: CheinRadius.xs)
+                        Text((draft.kind.map { ARImportFixture.kinds[$0].name } ?? ARImportCopy.choose).text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(draft.kind == nil ? CheinColor.textTertiary : CheinColor.textSecondary)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.rowHeight + 8)
                     .contentShape(Rectangle())
+                }
+                .buttonStyle(GameImportRowStyle())
+                .disabled(busy)
+                .accessibilityLabel(ARImportCopy.kind.text(lang))
+                .accessibilityValue((draft.kind.map { ARImportFixture.kinds[$0].name } ?? ARImportCopy.kindPrompt).text(lang))
             }
-            .buttonStyle(GameImportRowStyle())
-            infoRow("triangle", ARImportCopy.faces, ARImportCopy.facesDetail)
-            infoRow("ruler", ARImportCopy.realSize, ARImportCopy.realSizeDetail)
-            infoRow("camera", ARImportCopy.camera, ARImportCopy.cameraDetail)
-        }
-        .padding(.vertical, 6)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
-        .padding(.top, CheinRadius.s - 2)
-    }
-
-    private func infoRow(_ icon: String, _ title: CheinCopy, _ detail: CheinCopy, chevron: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
-            Image(systemName: icon)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: 28, height: 22)
-                .padding(.top, 2)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                L18Label(copy: title, style: .body, weight: .semibold)
-                L18Label(copy: detail, style: .subhead, color: CheinColor.textSecondary)
+            if !draft.filled {
+                GameImportFootnote(text: Text(ARImportCopy.required.text(lang)), bad: true)
             }
-            Spacer(minLength: 0)
-            if chevron {
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .padding(.top, CheinRadius.s)
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.vertical, CheinRadius.s + 2)
-        .frame(minHeight: 56)
-        .accessibilityElement(children: .combine)
-    }
-
-    // MARK: Bottom bar
-
-    private func bottomBar<Buttons: View>(fine: CheinCopy?, @ViewBuilder buttons: () -> Buttons) -> some View {
-        VStack(spacing: CheinRadius.s) {
-            if let fine {
-                L18Label(copy: fine, style: .footnote, color: CheinColor.textSecondary, align: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 6)
-                    .animation(nil, value: fine.zh)
-            }
-            buttons()
-        }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.top, CheinSpace.side + 2)
-        .padding(.bottom, CheinRadius.xs)
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.92), location: 0.15),
-                    .init(color: CheinColor.ground, location: 0.3)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
+            GameImportGroupLabel(copy: ARImportCopy.placement)
+            CheinSegmentedChoice(
+                ARImportCopy.placement.text(lang),
+                selection: $draft.placement,
+                options: ARImportFixture.placements.indices.map { ($0, ARImportFixture.placements[$0].text(lang)) }
             )
-            .ignoresSafeArea()
+            .padding(.horizontal, CheinSpace.side)
+            .disabled(busy)
+            .onChange(of: draft.placement) { _, _ in touched = true }
         }
     }
 
@@ -790,7 +699,7 @@ struct ARModelImportScreen: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomBar(fine: nil) {
+            GameImportDock {
                 VStack(spacing: CheinRadius.s - 2) {
                     GameImportPill(title: ARImportCopy.makeTemplate, primary: true, enabled: true, haptic: .medium) {
                         opened = CheinLink.to("template-editor")
@@ -828,40 +737,6 @@ private struct ARImportKindSheet: View {
                     withAnimation(reduceMotion ? nil : CheinMotion.glass) { pick = index }
                 }
             )
-        }
-    }
-}
-
-private struct ARImportUploadSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var onDone: (ARImportUpload?) -> Void
-    @State private var tab: Int
-    @State private var pick: ARImportUpload?
-
-    init(initial: ARImportUpload?, onDone: @escaping (ARImportUpload?) -> Void) {
-        self.onDone = onDone
-        _tab = State(initialValue: initial.flatMap { up in ARImportFixture.uploadTabs.firstIndex(where: { $0.kind == up.kind }) } ?? 1)
-        _pick = State(initialValue: initial)
-    }
-
-    var body: some View {
-        let kind = ARImportFixture.uploadTabs[tab].kind
-        let options = ARImportFixture.uploadOptions(kind)
-        GameImportFittedSheet {
-            GameImportSheetHeader(title: ARImportCopy.upload, canFinish: pick != nil, onLeave: { dismiss() }) {
-                onDone(pick)
-            }
-            GameImportTags(tabs: ARImportFixture.uploadTabs.map { ($0.title, $0.icon) }, selection: $tab)
-            GameImportOptionList(
-                options: options.map(\.option),
-                isOn: { index in pick?.kind == kind && pick?.source == options[index].source },
-                onPick: { index in
-                    let next = ARImportFixture.pick(kind, options[index].source)
-                    withAnimation(reduceMotion ? nil : CheinMotion.glass) { pick = next }
-                }
-            )
-            .id(tab)
         }
     }
 }

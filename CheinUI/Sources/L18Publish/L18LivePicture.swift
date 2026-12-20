@@ -7,6 +7,8 @@ import SwiftUI
 struct L18LivePicture: View {
     var path: String
     var mode: ContentMode = .fill
+    /// Merchant pages (`.cheinMerchantSide()`) get the light placeholder fill.
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         if path.hasPrefix("https://") || path.hasPrefix("http://"), let url = URL(string: path) {
@@ -15,7 +17,7 @@ struct L18LivePicture: View {
                     if let image = phase.image {
                         image.resizable().aspectRatio(contentMode: mode)
                     } else {
-                        CheinColor.secondaryFill
+                        palette.systemFillStrong
                     }
                 }
             }

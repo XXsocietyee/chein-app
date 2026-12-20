@@ -6,11 +6,13 @@ import CheinRoute
 
 struct L17Earnings: View {
     @Binding var session: L17Session
-    @State private var showContact = false
+    @State private var showWithdraw = false
+    @State private var chartPick = 5
     /// Live read (`L17TopicsData.l17Earnings`); nil until the first load or when no provider is registered.
     @State private var live: CheinLoad<L17LiveEarnings>?
+    /// 近 6 个月 bars from the analysis read; nil until it loads (the chart stays hidden while live data is missing).
+    @State private var liveChart: L17LiveAnalysis?
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The live provider, only for the normal prototype state (other states stay previews).
     private var provider: L17TopicsData? {
@@ -48,7 +50,7 @@ struct L17Earnings: View {
             case "loading":
                 loading
             case "error":
-                L17ErrorState(title: L17Copy("收益加载失败", "Couldn't load earnings")) {
+                L17ErrorState(title: L17Copy("收益没能加载", "Couldn't load earnings")) {
                     if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
                 }
             case "signed-out":
@@ -57,13 +59,17 @@ struct L17Earnings: View {
                 L17ProjStateBox(
                     symbol: "lock.fill",
                     title: L17Copy("当前身份不能查看收益", "This account can't view earnings."),
-                    actionTitle: L17Copy("返回", "Back")
+                    detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
+                    actionTitle: L17Copy("返回", "Back"),
+                    bordered: false
                 ) { session.pageState = "normal" }
             default:
                 content
             }
         }
-        .cheinWithdrawalContact(isPresented: $showContact)
+        .cheinSheet(isPresented: $showWithdraw) {
+            L17EarnWithdrawSheet(withdrawable: withdrawableText, pending: pendingText)
+        }
         .task { await reload() }
     }
 
@@ -71,29 +77,25 @@ struct L17Earnings: View {
         guard let provider, provider.l17SignedIn else { return }
         live = .loading
         live = await provider.l17Earnings()
+        if case .loaded(let value) = await provider.l17Analysis(), value.income.count == 6, value.months.count == 6 {
+            liveChart = value
+        }
     }
 
-    // Hero skeleton (label, amount, four round actions) above the list skeleton, with the `.sk` sweep.
+    // `R2` loading: the label and amount bars on the leading edge, then the list skeleton, with the `.sk` sweep.
     private var loading: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: L17Metric.stack) {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: L17Metric.tight) {
                 CheinColor.secondaryFill
                     .frame(width: L17Metric.cover + CheinSpace.titleToContent, height: L17Metric.stack)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                 CheinColor.secondaryFill
                     .frame(width: L17Metric.hero - CheinSpace.titleToContent, height: CheinSpace.cta)
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
-                HStack(spacing: CheinSpace.sectionTop) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        CheinColor.secondaryFill
-                            .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                            .clipShape(Circle())
-                    }
-                }
-                .padding(.top, L17Metric.block)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, L17Metric.tight)
+            .padding(.bottom, L17Metric.block)
             L17Skeleton()
         }
         .l17EarnShimmer()
@@ -102,16 +104,17 @@ struct L17Earnings: View {
     }
 
     private var content: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             hero
             if empty {
-                L17EmptyState(symbol: "dollarsign.circle", title: L17Copy("还没有收益", "No earnings yet"), actionTitle: L17Copy("去发布路线", "Publish route")) { session.go("publish") }
+                L17EmptyState(symbol: "dollarsign.circle", title: L17Copy("还没有收益", "No earnings yet"), actionTitle: L17Copy("去发布路线", "Publish a route")) { session.go("publish") }
             } else {
+                chart
                 month
                 assets
             }
         }
-        .padding(.bottom, CheinSpace.sectionTop)
+        .padding(.bottom, L17Metric.block)
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
             case "earn-club": session.go("club-settlement", params: ["mine": "1"])
@@ -125,7 +128,7 @@ struct L17Earnings: View {
             switch session.dialogPick {
             case "unlink-payee":
                 session.report(L17Copy("已解除绑定", "Unlinked"))
-            case "pending-ok":
+            case "pending-ok", "withdraw-empty":
                 session.report(L17Copy("知道了", "Got it"))
             default:
                 break
@@ -133,58 +136,94 @@ struct L17Earnings: View {
         }
     }
 
-    // `.topic-template-er-hero`: centred label, 51 pt tabular amount that counts up, four round actions.
+    // `.r2a-big`: 15 pt label, 56 pt tabular amount that counts up, on the leading edge; then `.r2a-acts`, four equal
+    // columns of 56 pt circles (提现 is the cream one).
     private var hero: some View {
-        VStack(spacing: 0) {
-            L17Text(L17Copy("账户收益（元）", "Account earnings (CNY)"), style: .footnote, weight: .medium, color: CheinColor.textTertiary, alignment: .center)
-                .padding(.top, 22)
-            L17EarnCountUp(target: empty ? 0 : balance, animated: state == "normal")
+        VStack(alignment: .leading, spacing: 0) {
+            L17Text(L17Copy("账户收益（元）", "Balance (¥)"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
                 .padding(.top, L17Metric.tight)
-            HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
-                action("arrow.right", L17Copy("提现", "Withdraw"), primary: true) {
-                    showContact = true
-                }
-                action("list.bullet", L17Copy("明细", "Details"), primary: false) { session.go("income-detail") }
-                action("chart.bar", L17Copy("分析", "Analytics"), primary: false) { session.go("earnings-analysis") }
+            L17EarnCountUp(target: empty ? 0 : balance, animated: state == "normal")
+                .padding(.top, CheinRadius.xs * 3 / 4)
+            HStack(alignment: .top, spacing: L17Metric.tight) {
+                action("arrow.right", L17Copy("提现", "Withdraw"), primary: true) { withdraw() }
+                action("list.bullet", L17Copy("明细", "Activity"), primary: false) { session.go("income-detail") }
+                action("chart.xyaxis.line", L17Copy("分析", "Insights"), primary: false) { session.go("earnings-analysis") }
                 action("ellipsis", L17Copy("更多", "More"), primary: false) {
                     session.show(.menu(L17Menu(id: "earn-more", title: nil, items: [
-                        L17MenuItem(id: "earn-club", title: L17Copy("本人俱乐部结算", "Your club settlement")),
-                        L17MenuItem(id: "earn-receiver", title: L17Copy("个人收款", "Personal payments")),
-                        L17MenuItem(id: "earn-history", title: L17Copy("提现记录", "Withdrawal history")),
-                        L17MenuItem(id: "earn-invite", title: L17Copy("邀请记录", "Invite history"))
+                        L17MenuItem(id: "earn-club", title: L17Copy("本人俱乐部结算", "My club payouts")),
+                        L17MenuItem(id: "earn-receiver", title: L17Copy("个人收款", "Payout account")),
+                        L17MenuItem(id: "earn-history", title: L17Copy("提现记录", "Withdrawals")),
+                        L17MenuItem(id: "earn-invite", title: L17Copy("邀请记录", "Invites"))
                     ])))
                 }
             }
-            .padding(.top, L17Metric.block)
+            .padding(.top, CheinRadius.card + CheinRadius.xs * 3 / 4)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, L17Metric.inset)
-        .padding(.bottom, CheinSpace.sectionTop)
+    }
+
+    /// 提现 shows the amounts and the WeChat contact (owner decision #5); nothing to withdraw → the prototype's dialog.
+    private func withdraw() {
+        if empty {
+            session.ask(L17Dialog(
+                title: L17Copy("还没有可提现的收益", "Nothing to withdraw yet"),
+                message: L17Copy("有收益后，在这里查看金额和微信联系方式。", "Once you have earnings, see the amount and the WeChat contact here."),
+                confirmTitle: L17Copy("知道了", "OK"),
+                cancelTitle: nil,
+                confirmID: "withdraw-empty"
+            ))
+        } else {
+            showWithdraw = true
+        }
     }
 
     private func action(_ symbol: String, _ title: CheinCopy, primary: Bool, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             VStack(spacing: L17Metric.tight) {
                 L17Icon(name: symbol, style: .title3, color: primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                    // `.pri svg{rotate(-45deg)}`: the withdraw arrow points up-right.
-                    .rotationEffect(primary ? .degrees(-45) : .zero)
-                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                    .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Circle())
-                L17Text(title, style: .caption, weight: .medium, alignment: .center)
+                    .frame(width: L17EarnMetric.action, height: L17EarnMetric.action)
+                    .background(primary ? CheinColor.primaryFill : CheinColor.surface, in: Circle())
+                L17Text(title, style: .footnote, weight: .medium, alignment: .center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .frame(minWidth: CheinSpace.fieldHeight, minHeight: CheinHit.minimum)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(L17EarnCirclePress())
         .accessibilityLabel(Text(title.text(lang)))
     }
 
+    // MARK: 近 6 个月
+
+    private var chartMonths: [CheinCopy] {
+        if let liveChart { return liveChart.months.map { L17Live.month($0) } }
+        return L17Data.months
+    }
+
+    private var chartValues: [Double]? {
+        if let liveChart { return liveChart.income }
+        return provider == nil ? L17Data.incomeSeries : nil
+    }
+
+    @ViewBuilder
+    private var chart: some View {
+        if let values = chartValues {
+            L17EarnSection(title: L17Copy("近 6 个月", "Last 6 months"), link: L17Copy("分析", "Insights")) {
+                session.go("earnings-analysis")
+            }
+            L17EarnBarCard(months: chartMonths, values: values, selection: $chartPick)
+        }
+    }
+
+    // MARK: 本月收入
+
     private struct MonthRow: Identifiable {
         let id: String
         let symbol: String
         let title: CheinCopy
-        let tag: CheinCopy
-        let date: CheinCopy
+        let sub: CheinCopy
         let value: String
         let club: Bool
     }
@@ -193,157 +232,182 @@ struct L17Earnings: View {
         if let liveValue {
             return liveValue.month.prefix(5).map { item in
                 let row = L17Live.income(item)
-                return MonthRow(id: row.id, symbol: icon(row.event), title: row.title, tag: tag(row.event), date: row.date, value: "+\(row.amount)", club: false)
+                return MonthRow(id: row.id, symbol: L17EarnLedger.icon(row.event), title: row.title, sub: L17EarnLedger.sub(row), value: "+\(row.amount)", club: false)
             }
         }
         var rows = L17Data.income.filter(\.income).prefix(4).map { row in
-            MonthRow(id: row.id, symbol: icon(row.event), title: row.title, tag: tag(row.event), date: row.date, value: "+\(row.amount)", club: false)
+            MonthRow(id: row.id, symbol: L17EarnLedger.icon(row.event), title: row.title, sub: L17EarnLedger.sub(row), value: "+\(row.amount)", club: false)
         }
-        rows.append(MonthRow(id: "club-20481", symbol: "person.2", title: L17Copy("核销 #20481", "Redeem #20481"), tag: L17Copy("俱乐部计酬 · 待结清", "Club pay · Pending settlement"), date: L17Copy("12月3日", "Dec 3"), value: "+18.00", club: true))
+        rows.append(MonthRow(id: "club-20481", symbol: "person.2.fill", title: L17Copy("核销 #20481", "Check-in #20481"), sub: L17Copy("俱乐部计酬 · 待结清", "Club pay · Pending"), value: "+18.00", club: true))
         return rows
     }
 
-    private var monthLink: CheinCopy {
-        if let liveValue { return L17Copy("\(liveValue.monthZH) 全部", "\(liveValue.monthEN), all") }
-        return L17Copy("12月 全部", "Dec, all")
-    }
-
-    private var withdrawableText: String {
-        if let liveValue { return liveValue.withdrawable.map { L17Data.money($0) } ?? "—" }
+    private var withdrawableText: String? {
+        if let liveValue { return liveValue.withdrawable.map { L17Data.money($0) } }
         return L17Data.money(L17Data.withdrawable)
     }
 
-    private var pendingText: String {
-        if let liveValue { return liveValue.pending.map { L17Data.money($0) } ?? "—" }
+    private var pendingText: String? {
+        if let liveValue { return liveValue.pending.map { L17Data.money($0) } }
         return "200.00"
     }
 
+    @ViewBuilder
     private var month: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            HStack {
-                L17Text(L17Copy("本月收入明细", "This month's income details"), style: .title3, weight: .bold)
-                Spacer(minLength: L17Metric.tight)
-                Button(action: { session.go("income-detail") }) {
-                    HStack(spacing: CheinRadius.xs / 4) {
-                        L17Text(monthLink, style: .footnote, color: CheinColor.textTertiary)
-                        L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
-                    }
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(L17PressStyle())
-                .accessibilityLabel(Text(L17Copy("查看全部收益明细", "View all earnings details").text(lang)))
+        let rows = monthRows
+        if !rows.isEmpty {
+            L17EarnSection(title: L17Copy("本月收入", "This month"), link: L17Copy("全部", "All")) {
+                session.go("income-detail")
             }
-            VStack(spacing: 0) {
-                let rows = monthRows
+            L17EarnList {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { L17EarnHairline() }
-                    Button(action: {
+                    L17EarnLedgerRow(
+                        symbol: item.symbol,
+                        title: item.title,
+                        sub: item.sub,
+                        value: item.value,
+                        valueColor: CheinColor.success,
+                        separator: index > 0
+                    ) {
                         if item.club {
                             session.go("club-settlement", params: ["mine": "1"])
                         } else {
                             session.go("income-detail", params: ["id": item.id])
                         }
-                    }) {
-                        row(symbol: item.symbol, title: item.title, tag: item.tag, date: item.date, value: item.value)
                     }
-                    .buttonStyle(L17EarnRowPress())
                 }
             }
-            .padding(.horizontal, L17Metric.inset)
-            .padding(.vertical, CheinRadius.xs / 2)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.bottom, L17Metric.block)
     }
 
-    private func row(symbol: String, title: CheinCopy, tag: CheinCopy, date: CheinCopy, value: String) -> some View {
-        HStack(spacing: L17Metric.stack) {
-            L17Icon(name: symbol, style: .subhead)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                Text(title.text(lang))
-                    .font(.chein(.body, weight: .medium))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: L17Metric.tight) {
-                    L17Text(tag, style: .caption, color: CheinColor.textSecondary)
-                        .padding(.horizontal, L17Metric.tight)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                    L17Text(date, style: .caption, color: CheinColor.textTertiary)
-                }
-            }
-            Spacer(minLength: L17Metric.tight)
-            L17Text(L17Copy(value, value), style: .body, weight: .semibold, color: CheinColor.success)
-                .monospacedDigit()
-        }
-        .padding(.vertical, 10)
-        .frame(minHeight: CheinSpace.rowHeight)
-        .accessibilityElement(children: .combine)
-    }
+    // MARK: 我的资产
 
     private var assets: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17Text(L17Copy("我的资产", "My assets"), style: .title3, weight: .bold)
-            VStack(spacing: 0) {
-                Button(action: { showContact = true }) {
-                    asset(L17Copy("可提现", "Withdrawable"), withdrawableText, "dollarsign.circle")
-                }
-                .buttonStyle(L17EarnRowPress())
-                L17EarnHairline()
-                Button(action: {
+        VStack(alignment: .leading, spacing: 0) {
+            L17EarnSection(title: L17Copy("我的资产", "Balances"))
+            L17EarnList {
+                L17EarnLedgerRow(
+                    symbol: "dollarsign.circle",
+                    tint: CheinColor.textPrimary,
+                    title: L17Copy("可提现", "Available"),
+                    value: withdrawableText ?? L17Copy("暂不可查", "Unavailable").text(lang),
+                    valueColor: withdrawableText == nil ? CheinColor.textTertiary : CheinColor.textPrimary
+                ) { withdraw() }
+                L17EarnLedgerRow(
+                    symbol: "clock",
+                    tint: CheinColor.textPrimary,
+                    title: L17Copy("待结算", "Pending"),
+                    value: pendingText ?? L17Copy("暂不可查", "Unavailable").text(lang),
+                    valueColor: pendingText == nil ? CheinColor.textTertiary : CheinColor.textPrimary,
+                    separator: true
+                ) {
                     session.ask(L17Dialog(
-                        title: L17Copy("待结算", "Awaiting settlement"),
+                        title: L17Copy("待结算", "Pending"),
                         message: L17Copy("活动未结束和客诉期内的收入会先放在这里，结束后自动转为可提现。", "Income from events not yet ended or still in the complaint period is held here, then becomes withdrawable automatically after."),
                         confirmTitle: L17Copy("知道了", "Got it"),
                         cancelTitle: nil,
                         confirmID: "pending-ok"
                     ))
-                }) {
-                    asset(L17Copy("待结算", "Awaiting settlement"), pendingText, "clock")
                 }
-                .buttonStyle(L17EarnRowPress())
             }
-            .padding(.horizontal, L17Metric.inset)
-            .padding(.vertical, CheinRadius.xs / 2)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .padding(.horizontal, L17Metric.inset)
     }
+}
 
-    private func asset(_ title: CheinCopy, _ value: String, _ symbol: String) -> some View {
-        HStack(spacing: L17Metric.stack) {
-            L17Icon(name: symbol, style: .subhead)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
-            L17Text(title, style: .body, weight: .medium)
-            Spacer(minLength: L17Metric.tight)
-            L17Text(L17Copy(value, value), style: .body, weight: .semibold)
-                .monospacedDigit()
-        }
-        .frame(minHeight: CheinSpace.rowHeight)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func icon(_ event: Int) -> String {
+/// The ledger's row vocabulary (zzz-r2-1219f-a.js `EV_IC` / `EV_T`): 1 创作 · 2 品牌 · 3 提现 · 5 邀请.
+enum L17EarnLedger {
+    static func icon(_ event: Int) -> String {
         switch event {
         case 1: return "point.topleft.down.to.point.bottomright.curvepath"
-        case 2: return "flag"
-        case 5: return "gift"
+        case 2: return "flag.fill"
+        case 3: return "arrow.right"
+        case 5: return "gift.fill"
         default: return "dollarsign.circle"
         }
     }
 
-    private func tag(_ event: Int) -> CheinCopy {
+    static func kind(_ event: Int) -> CheinCopy {
         switch event {
-        case 1: return L17Copy("主题售卖", "Theme sales")
-        case 2: return L17Copy("活动分润", "Event revenue share")
-        case 5: return L17Copy("邀请奖励", "Invite rewards")
-        default: return L17Copy("其他", "Other")
+        case 1: return L17Copy("创作收益", "Creator")
+        case 2: return L17Copy("品牌收益", "Brand")
+        case 3: return L17Copy("提现", "Withdrawal")
+        case 5: return L17Copy("邀请奖励", "Invite")
+        default: return L17Copy("其他收益", "Other")
         }
+    }
+
+    /// `${EV_T} · ${date}`.
+    static func sub(_ row: L17Income) -> CheinCopy {
+        let type = Self.kind(row.event)
+        return L17Copy("\(type.zh) · \(row.date.zh)", "\(type.en) · \(row.date.en)")
+    }
+}
+
+/// 提现 (owner decision #5 / #35): the amounts and the WeChat contact; no money moves in the app. System sheet,
+/// Close leading.
+private struct L17EarnWithdrawSheet: View {
+    let withdrawable: String?
+    let pending: String?
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
+    @State private var showContact = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: CheinRadius.xs * 3 / 4) {
+                        L17Text(L17Copy("可提现（元）", "Available (¥)"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+                        Text(verbatim: withdrawable ?? L17Copy("暂不可查", "Unavailable").text(lang))
+                            .font(.chein(.largeTitle, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(withdrawable == nil ? CheinColor.textTertiary : CheinColor.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.top, L17Metric.tight)
+                    L17EarnList {
+                        L17EarnLedgerRow(
+                            symbol: "clock",
+                            tint: CheinColor.textPrimary,
+                            title: L17Copy("待结算", "Pending"),
+                            value: pending ?? L17Copy("暂不可查", "Unavailable").text(lang),
+                            valueColor: pending == nil ? CheinColor.textTertiary : CheinColor.textPrimary,
+                            chevron: false
+                        ) {}
+                        .allowsHitTesting(false)
+                    }
+                    .padding(.top, L17Metric.block)
+                    L17Text(
+                        L17Copy("提现在微信里和对方确认金额后处理，App 内不转账。", "Confirm the amount with them on WeChat. No money moves in the app."),
+                        style: .footnote,
+                        color: CheinColor.textSecondary
+                    )
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.top, L17Metric.stack)
+                    Button(action: { showContact = true }) {
+                        Text(L17Copy("查看微信联系方式", "View WeChat contact").text(lang))
+                    }
+                    .buttonStyle(CheinDockButtonStyle(.primary))
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.top, L17Metric.block)
+                }
+                .padding(.bottom, L17Metric.block)
+            }
+            .navigationTitle(L17Copy("提现", "Withdraw").text(lang))
+            .l17InlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .cancel) { dismiss() } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel(Text(L17Copy("关闭", "Close").text(lang)))
+                }
+            }
+        }
+        .cheinWithdrawalContact(isPresented: $showContact)
     }
 }
 
@@ -489,11 +553,11 @@ struct L17IncomeDetail: View {
     }
 
     private var filters: [CheinCopy] {
-        [L17Copy("全部", "All"), L17Copy("创作收益", "Creator earnings"), L17Copy("品牌收益", "Brand earnings"), L17Copy("主办分润", "Host revenue share")]
+        [L17Copy("全部", "All"), L17Copy("创作", "Creator"), L17Copy("品牌", "Brand"), L17Copy("主办分润", "Host share")]
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("收益明细", "Earnings details")) {
+        L17Screen(title: L17Copy("收益明细", "Earnings activity")) {
             VStack(alignment: .leading, spacing: 0) {
                 if session.pageState == "signed-out" {
                     // State gap (create area): income is the creator's own ledger; guests sign in first.
@@ -502,26 +566,30 @@ struct L17IncomeDetail: View {
                     L17ProjStateBox(
                         symbol: "lock.fill",
                         title: L17Copy("当前身份不能查看收益明细", "This account can't view earnings details"),
-                        actionTitle: L17Copy("返回", "Back")
+                        detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
+                        actionTitle: L17Copy("返回", "Back"),
+                        bordered: false
                     ) { session.pageState = "normal" }
                 } else if session.pageState == "profit-denied" {
                     L17ProjStateBox(
                         symbol: "lock.fill",
                         title: L17Copy("当前身份不能查看分润", "This account can't view the revenue share"),
-                        actionTitle: L17Copy("返回", "Back")
+                        detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
+                        actionTitle: L17Copy("返回", "Back"),
+                        bordered: false
                     ) { session.pageState = "normal" }
                 } else if session.pageState == "profit-error" {
-                    L17ErrorState(title: L17Copy("分润数据加载失败", "Couldn't load revenue-share data")) { session.pageState = "normal" }
+                    L17ErrorState(title: L17Copy("分润没能加载", "Couldn't load host shares")) { session.pageState = "normal" }
                 } else if session.pageState == "profit-login" {
                     L17SignedOut(title: L17Copy("登录后查看主办分润", "Log in to view host revenue share")) { session.go("login") }
                 } else {
-                L17EarnSegment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment)
+                L17EarnSegment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment, filled: true)
                     .padding(.horizontal, L17Metric.inset)
                 if signedOut {
                     L17SignedOut(title: L17Copy("登录后查看收益明细", "Log in to view earnings details")) { session.go("login") }
                 } else if state == "error" {
                     filterBar
-                    L17ErrorState(title: L17Copy("收益明细加载失败", "Couldn't load earnings details")) {
+                    L17ErrorState(title: L17Copy("收益明细没能加载", "Couldn't load earnings activity")) {
                         if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
                     }
                 } else if session.pageState == "loading" {
@@ -532,7 +600,7 @@ struct L17IncomeDetail: View {
                         .padding(.top, L17Metric.inset)
                 } else if segment == 1 {
                     commission
-                        .padding(.top, L17Metric.stack)
+                        .padding(.top, L17Metric.block - CheinRadius.xs * 3 / 4)
                         .transition(.opacity)
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
@@ -555,17 +623,17 @@ struct L17IncomeDetail: View {
     }
 
     private var filterBar: some View {
-        L17EarnSegment(titles: filters, selection: $filter, style: .footnote)
+        // `ui.seg(filters, sel, 'idf')` 14 pt under the 收益 / 分佣 strip.
+        L17EarnSegment(titles: filters, selection: $filter, filled: true)
             .padding(.horizontal, L17Metric.inset)
-            .padding(.top, L17Metric.stack)
-            .padding(.bottom, CheinRadius.xs / 2)
+            .padding(.top, L17Metric.stack + CheinRadius.xs / 4)
     }
 
     private var emptyTitle: CheinCopy {
         switch filter {
-        case 1: return L17Copy("创作收益还没有收益", "No creator earnings yet")
-        case 2: return L17Copy("品牌收益还没有收益", "No brand earnings yet")
-        case 3: return L17Copy("主办分润还没有收益", "No host revenue share yet")
+        case 1: return L17Copy("还没有创作收益", "No creator earnings yet")
+        case 2: return L17Copy("还没有品牌收益", "No brand earnings yet")
+        case 3: return L17Copy("还没有合作结算", "No host shares yet")
         default: return L17Copy("还没有收益记录", "No earnings records yet")
         }
     }
@@ -588,14 +656,16 @@ struct L17IncomeDetail: View {
             L17EmptyState(symbol: "tray", title: emptyTitle)
         } else {
             VStack(spacing: 0) {
-                ForEach(Array(list.enumerated()), id: \.element.id) { index, row in
-                    item(row, divider: index < list.count - 1)
-                        .transition(.l17EarnInsert)
+                L17EarnList {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { index, row in
+                        item(row, separator: index > 0)
+                            .transition(.l17EarnInsert)
+                    }
                 }
                 footer
                     .padding(.top, L17Metric.stack)
             }
-            .padding(.top, CheinRadius.xs / 2)
+            .padding(.top, L17Metric.block - CheinRadius.xs * 3 / 4)
         }
     }
 
@@ -603,25 +673,34 @@ struct L17IncomeDetail: View {
     private var footer: some View {
         if provider != nil {
             if liveHasMore {
-                L17EarnPill(title: L17Copy("加载更多", "Load more"), kind: .secondary, busy: loadingMore, compact: true) {
-                    loadMoreLive()
-                }
-                .frame(maxWidth: .infinity)
+                moreButton { loadMoreLive() }
             } else {
                 L17Text(L17Copy("没有更多了", "No more"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .transition(.opacity)
             }
         } else if filter == 0 && !session.incomeLoadedMore && session.pageState != "empty" {
-            L17EarnPill(title: L17Copy("加载更多", "Load more"), kind: .secondary, busy: loadingMore, compact: true) {
-                loadMore()
-            }
-            .frame(maxWidth: .infinity)
+            moreButton { loadMore() }
         } else if filter == 0 && session.incomeLoadedMore {
             L17Text(L17Copy("没有更多了", "No more"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .transition(.opacity)
         }
+    }
+
+    /// `.r2-btn.plain` 加载更多: accent text; 加载中… while the next page is read.
+    private func moreButton(_ perform: @escaping () -> Void) -> some View {
+        Button(action: { if !loadingMore { perform() } }) {
+            Text((loadingMore ? L17Copy("加载中…", "Loading…") : L17Copy("加载更多", "Load more")).text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(loadingMore ? CheinColor.textTertiary : CheinColor.accent)
+                .padding(.horizontal, L17Metric.inset)
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L17PressStyle())
+        .frame(maxWidth: .infinity)
+        .accessibilityValue(Text(loadingMore ? L17Copy("处理中", "Working").text(lang) : ""))
     }
 
     /// Next ledger page from the live provider; rows slide in like the prototype's second page.
@@ -657,41 +736,24 @@ struct L17IncomeDetail: View {
         }
     }
 
-    private func item(_ row: L17Income, divider: Bool) -> some View {
-        Button(action: {
+    private func item(_ row: L17Income, separator: Bool) -> some View {
+        L17EarnLedgerRow(
+            symbol: L17EarnLedger.icon(row.event),
+            tint: row.income ? CheinColor.success : CheinColor.textSecondary,
+            title: row.title,
+            sub: L17EarnLedger.sub(row),
+            value: "\(row.income ? "+" : "−")\(row.amount)",
+            valueColor: row.income ? CheinColor.success : CheinColor.textPrimary,
+            separator: separator
+        ) {
             session.ask(L17Dialog(
                 title: row.title,
-                message: L17Copy("\(row.date.zh) · \(row.income ? "收入" : "支出") \(row.income ? "+" : "−")¥\(row.amount)", "\(row.date.en) · \(row.income ? "Income" : "Expenses") \(row.income ? "+" : "−")¥\(row.amount)"),
+                message: L17Copy("\(row.date.zh) · \(row.income ? "+" : "−")¥\(row.amount)", "\(row.date.en) · \(row.income ? "+" : "−")¥\(row.amount)"),
                 confirmTitle: L17Copy("好", "OK"),
                 cancelTitle: nil,
                 confirmID: "income-ok"
             ))
-        }) {
-            HStack(spacing: L17Metric.stack) {
-                L17Text(badge(row), style: .subhead, weight: .bold, color: row.event == 1 ? CheinColor.success : CheinColor.accent, alignment: .center)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background((row.event == 1 ? CheinColor.success : CheinColor.accent).opacity(0.18), in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: L17Metric.stack) {
-                        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                            L17Text(row.title, style: .body, weight: .medium)
-                            L17Text(L17Copy("\(row.date.zh) · \(row.income ? "收入" : "支出")", "\(row.date.en) · \(row.income ? "Income" : "Expenses")"), style: .caption, color: CheinColor.textTertiary)
-                        }
-                        Spacer(minLength: L17Metric.tight)
-                        L17Text(L17Copy("\(row.income ? "+" : "−")\(row.amount)", "\(row.income ? "+" : "−")\(row.amount)"), style: .body, weight: .semibold, color: row.income ? CheinColor.success : CheinColor.destructive)
-                            .monospacedDigit()
-                    }
-                    .frame(minHeight: CheinSpace.rowHeight)
-                    if divider { L17EarnHairline() }
-                }
-            }
-            .padding(.horizontal, L17Metric.inset)
-            .accessibilityElement(children: .combine)
         }
-        .buttonStyle(L17EarnRowPress())
     }
 
     private var filtered: [L17Income] {
@@ -707,105 +769,78 @@ struct L17IncomeDetail: View {
         }
     }
 
-    private func badge(_ row: L17Income) -> CheinCopy {
-        if row.event == 1 { return L17Copy("创", "New") }
-        if row.event == 2 { return L17Copy("品", "Brand") }
-        return L17Copy(String(row.title.zh.prefix(1)), String(row.title.en.prefix(1)))
-    }
-
     @ViewBuilder
     private var commission: some View {
-        // Commissions have no live read; the cards below are samples.
+        // Commissions have no live read; the rows below are samples (proto `rev`).
         if state == "empty" || provider != nil {
-            L17EmptyState(symbol: "tray", title: L17Copy("还没有分佣", "No commissions yet"))
+            L17EmptyState(symbol: "tray", title: L17Copy("还没有分佣", "No commission yet"))
         } else {
-            VStack(spacing: L17Metric.stack) {
-                commissionCard(L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), L17Copy("已分配", "Assigned"), L17Copy("12月8日", "Dec 8"), rev: "1", lines: [(L17Copy("推广分佣", "Promotion commission"), "+12.00", false), (L17Copy("退款冲回", "Refund reversal"), "−3.40", true)])
-                commissionCard(L17Copy("城市线索路线", "City clue routes"), L17Copy("待分配", "Unassigned"), L17Copy("12月10日", "Dec 10"), rev: "2", lines: [(L17Copy("推广分佣", "Promotion commission"), "+5.85", false)])
+            L17EarnList {
+                L17EarnLedgerRow(
+                    symbol: "flag.fill",
+                    title: L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Fri"),
+                    status: L17Copy("已分配", "Allocated"),
+                    statusColor: CheinColor.success,
+                    sub: L17Copy("12月8日", "Dec 8"),
+                    value: "+8.60",
+                    valueColor: CheinColor.success
+                ) { session.go("club-settlement", params: ["rev": "1"]) }
+                L17EarnLedgerRow(
+                    symbol: L17EarnLedger.icon(1),
+                    title: L17Copy("城市线索路线", "City Clue Route"),
+                    status: L17Copy("待分配", "Pending"),
+                    statusColor: CheinColor.warning,
+                    sub: L17Copy("12月10日", "Dec 10"),
+                    value: "+5.85",
+                    valueColor: CheinColor.success,
+                    separator: true
+                ) { session.go("club-settlement", params: ["rev": "2"]) }
             }
-            .padding(.horizontal, L17Metric.inset)
         }
     }
 
-    private func commissionCard(_ title: CheinCopy, _ state: CheinCopy, _ date: CheinCopy, rev: String, lines: [(CheinCopy, String, Bool)]) -> some View {
-        Button(action: { session.go("club-settlement", params: ["rev": rev]) }) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
-                    L17Text(title, style: .body, weight: .semibold)
-                    Spacer(minLength: L17Metric.tight)
-                    L17Text(state, style: .caption, weight: .semibold, color: state.zh == "待分配" ? CheinColor.warning : CheinColor.success)
-                }
-                L17Text(date, style: .caption, color: CheinColor.textTertiary)
-                    .padding(.top, CheinRadius.xs / 4)
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    HStack {
-                        L17Text(line.0, style: .footnote, color: CheinColor.textSecondary)
-                        Spacer(minLength: L17Metric.tight)
-                        L17Text(L17Copy(line.1, line.1), style: .footnote, weight: .semibold, color: line.2 ? CheinColor.destructive : CheinColor.textPrimary)
-                            .monospacedDigit()
-                    }
-                    .padding(.top, L17Metric.tight)
-                }
-            }
-            .padding(L17Metric.inset)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .accessibilityElement(children: .combine)
-        }
-        .buttonStyle(L17PressStyle())
-    }
-
+    // 主办分润 (sample): `.r2a-big` 已入账分润, the tinted 联系客服提现, then 各主题结算.
     private var profit: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
+        VStack(alignment: .leading, spacing: 0) {
             Button(action: { session.report(L17Copy("入账口径以平台到账记录为准，已结算不等于已入账", "Credited amounts follow the platform's receipt records; settled does not mean credited")) }) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L17Text(L17Copy("已入账分润", "Credited revenue share"), style: .footnote, color: CheinColor.textTertiary)
-                    L17Text(L17Copy("¥231.60", "¥231.60"), style: .title1, weight: .bold)
-                        .monospacedDigit()
+                VStack(alignment: .leading, spacing: CheinRadius.xs * 3 / 4) {
+                    L17Text(L17Copy("已入账分润", "Host share received"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+                    L17EarnCountUp(target: 231.6, animated: false, prefix: "¥")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(L17Metric.inset)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
             }
             .buttonStyle(L17PressStyle())
-            .l17EarnRise(0)
-            CheinButton(L17Copy("联系平台客服提现", "Contact platform support to withdraw").text(lang)) {
-                showContact = true
-            }
-            L17Text(L17Copy("各主题结算", "Settlement by theme"), style: .title3, weight: .bold)
-                .padding(.top, L17Metric.block)
-            VStack(spacing: 0) {
-                Button(action: { session.go("club-settlement", params: ["topic": "pj1"]) }) {
-                    labeled(L17Copy("城市线索路线", "City clue routes"), L17Copy("已入账 · 已打款", "Credited · Paid out"), "¥117.00")
-                }
-                .buttonStyle(L17EarnRowPress())
-                L17EarnHairline()
-                Button(action: { session.go("club-settlement", params: ["topic": "pj5"]) }) {
-                    labeled(L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), L17Copy("待结算 · 待打款", "Awaiting settlement · Awaiting payout"), "—")
-                }
-                .buttonStyle(L17EarnRowPress())
-            }
             .padding(.horizontal, L17Metric.inset)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.top, L17Metric.stack)
-    }
-
-    private func labeled(_ title: CheinCopy, _ sub: CheinCopy, _ value: String) -> some View {
-        HStack(spacing: L17Metric.stack) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                L17Text(title, style: .body)
-                L17Text(sub, style: .caption, color: CheinColor.textTertiary)
+            .l17EarnRise(0)
+            Button(action: { showContact = true }) {
+                Text(L17Copy("联系客服提现", "Withdraw via support").text(lang))
             }
-            Spacer(minLength: L17Metric.tight)
-            L17Text(L17Copy(value, value), style: .body, color: CheinColor.textSecondary)
-                .monospacedDigit()
-            L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
+            .buttonStyle(CheinPaperTintedButtonStyle())
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, L17Metric.inset)
+            L17EarnSection(title: L17Copy("各主题结算", "By topic"))
+            L17EarnList {
+                L17EarnLedgerRow(
+                    symbol: L17EarnLedger.icon(1),
+                    tint: CheinColor.textPrimary,
+                    title: L17Copy("城市线索路线", "City Clue Route"),
+                    status: L17Copy("已入账", "Paid"),
+                    statusColor: CheinColor.success,
+                    value: "¥117.00"
+                ) { session.go("club-settlement", params: ["topic": "pj1"]) }
+                L17EarnLedgerRow(
+                    symbol: "flag.fill",
+                    tint: CheinColor.textPrimary,
+                    title: L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Fri"),
+                    status: L17Copy("待结算", "Pending"),
+                    statusColor: CheinColor.warning,
+                    separator: true
+                ) { session.go("club-settlement", params: ["topic": "pj5"]) }
+            }
         }
-        .frame(minHeight: CheinSpace.rowHeight)
-        .accessibilityElement(children: .combine)
+        .padding(.top, L17Metric.block)
     }
 }
 
@@ -816,11 +851,9 @@ struct L17Analysis: View {
     @State private var mode = 0
     /// Each mode keeps its own selected bar, as the prototype renders one card per pane.
     @State private var picks = [5, 5]
-    @State private var grown = false
     /// Live analysis (`L17TopicsData.l17Analysis`); nil until the first load or when no provider is registered.
     @State private var live: CheinLoad<L17LiveAnalysis>?
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The live provider, only for the normal prototype state (other states stay previews).
     private var provider: L17TopicsData? {
@@ -867,9 +900,9 @@ struct L17Analysis: View {
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("分析", "Analytics")) {
+        L17Screen(title: L17Copy("分析", "Insights")) {
             VStack(alignment: .leading, spacing: 0) {
-                L17EarnSegment(titles: [L17Copy("收入", "Income"), L17Copy("提现", "Withdraw")], selection: $mode)
+                L17EarnSegment(titles: [L17Copy("收入", "Income"), L17Copy("提现", "Withdrawals")], selection: $mode, filled: true)
                     .padding(.horizontal, L17Metric.inset)
                 switch state {
                 case "loading":
@@ -877,27 +910,34 @@ struct L17Analysis: View {
                         .l17EarnShimmer()
                         .padding(.top, L17Metric.inset)
                 case "error":
-                    L17ErrorState(title: L17Copy("分析数据加载失败", "Couldn't load analytics")) {
+                    L17ErrorState(title: L17Copy("分析没能加载", "Couldn't load insights")) {
                         if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
                     }
                 case "signed-out":
                     L17SignedOut(title: L17Copy("登录后查看", "Log in to view")) { session.go("login") }
                 default:
-                    VStack(alignment: .leading, spacing: L17Metric.block) {
-                        chart
+                    VStack(alignment: .leading, spacing: 0) {
+                        L17EarnBarCard(months: months, values: series, withdraw: mode == 1, selection: $picks[mode])
+                            .id(mode)
                         if mode == 0 {
                             sources
                                 .transition(.opacity)
                         } else {
-                            CheinButton(L17Copy("提现记录", "Withdrawal history").text(lang), kind: .secondary) { session.go("withdraw-history") }
-                                .transition(.opacity)
+                            L17EarnList {
+                                L17EarnLedgerRow(
+                                    symbol: "list.bullet",
+                                    tint: CheinColor.textPrimary,
+                                    title: L17Copy("提现记录", "Withdrawal history")
+                                ) { session.go("withdraw-history") }
+                            }
+                            .padding(.top, L17Metric.inset)
+                            .transition(.opacity)
                         }
                     }
-                    .padding(.horizontal, L17Metric.inset)
-                    .padding(.top, L17Metric.block)
+                    .padding(.top, L17Metric.block - CheinRadius.xs / 4)
                 }
             }
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.bottom, L17Metric.block)
         }
         .task { await reload() }
     }
@@ -910,127 +950,45 @@ struct L17Analysis: View {
         return mode == 0 ? L17Data.incomeSeries : L17Data.withdrawSeries
     }
 
-    private var selected: Int { picks[mode] }
-
-    private var chart: some View {
-        let values = series
-        let peak = Swift.max(values.max() ?? 1, 1)
-        return VStack(alignment: .leading, spacing: 0) {
-            L17Text(L17Copy("\(months[selected].zh)\(mode == 0 ? "收入" : "提现")", "\(months[selected].en) \(mode == 0 ? "income" : "withdrawals")"), style: .footnote, color: CheinColor.textTertiary)
-            Text(verbatim: "¥\(L17Data.money(values[selected]))")
-                // `.topic-template-an-v`: 700 34px → largeTitle.
-                .font(.chein(.largeTitle, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
-                .contentTransition(.numericText(value: values[selected]))
-                .padding(.top, CheinRadius.xs / 2)
-            HStack(alignment: .bottom, spacing: L17Metric.stack) {
-                ForEach(values.indices, id: \.self) { index in
-                    bar(index: index, value: values[index], peak: peak)
-                }
-            }
-            .padding(.top, L17Metric.block)
-        }
-        .padding(L17Metric.inset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .onAppear {
-            // Bars grow in from 3 % with the shared 0.04 s stagger; the animation is set on each bar.
-            if !grown { grown = true }
-        }
-    }
-
-    private func bar(index: Int, value: Double, peak: Double) -> some View {
-        let on = selected == index
-        return Button(action: { pick(index) }) {
-            VStack(spacing: L17Metric.tight) {
-                ZStack(alignment: .bottom) {
-                    Color.clear.frame(width: L17Metric.bar, height: track)
-                    (on ? CheinColor.textPrimary : CheinColor.secondaryFill)
-                        .frame(width: L17Metric.bar, height: grown ? barHeight(value, peak: peak) : barHeight(0, peak: peak))
-                        .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                        .animation(reduceMotion ? nil : CheinMotion.push.delay(L17EarnPace.stagger * Double(index)), value: grown)
-                        .animation(reduceMotion ? nil : CheinMotion.push, value: mode)
-                        .animation(reduceMotion ? nil : CheinMotion.glass, value: on)
-                }
-                L17Text(months[index], style: .caption, weight: on ? .semibold : .regular, color: on ? CheinColor.textPrimary : CheinColor.textTertiary, alignment: .center)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L17PressStyle())
-        .accessibilityLabel(Text(L17Copy("\(months[index].zh) \(yuan(value)) 元", "\(months[index].en) \(yuan(value)) CNY").text(lang)))
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    /// `.topic-template-an-track` is 129 pt tall; the nearest token multiple is half the hero (124 pt).
-    private var track: CGFloat { L17Metric.hero / 2 }
-
-    /// Fill height is the share of the peak, never under 3 % (the prototype's `Math.max(3, …)%`).
-    private func barHeight(_ value: Double, peak: Double) -> CGFloat {
-        let ratio = Swift.max(0.03, CGFloat(value / peak))
-        return track * ratio
-    }
-
-    private func pick(_ index: Int) {
-        if reduceMotion {
-            picks[mode] = index
-        } else {
-            withAnimation(CheinMotion.push) { picks[mode] = index }
-        }
-    }
-
-    private func yuan(_ value: Double) -> String {
-        String(format: "%.10g", value)
-    }
-
+    // `R.sec(收入来源)` then the `.r2-list` of `.r2a-src` rows: 17 pt label and amount over the accent share meter.
+    @ViewBuilder
     private var sources: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // `.topic-template-an-sec`: 700 17px → body bold.
-            L17Text(L17Copy("收入来源", "Income source"), style: .body, weight: .bold)
-                .padding(.bottom, CheinRadius.xs / 2)
-            if state == "empty" || sourceRows.isEmpty {
-                L17Text(L17Copy("这个月还没有收入", "No income this month yet"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, L17Metric.block)
-                    .padding(.bottom, L17Metric.tight)
-            } else {
-                let rows = sourceRows
-                let total = Swift.max(rows.reduce(0) { $0 + $1.1 }, 0.01)
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, source in
+        L17EarnSection(title: L17Copy("收入来源", "Where it came from"))
+        if state == "empty" || sourceRows.isEmpty {
+            L17EmptyState(symbol: "chart.bar", title: L17Copy("这个月还没有收入", "No income this month"))
+        } else {
+            let rows = sourceRows
+            let total = Swift.max(rows.reduce(0) { $0 + $1.1 }, 0.01)
+            L17EarnList {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, source in
                     Button(action: {
                         // projects.js SOURCES: push income-detail with pstate 'brand' for 活动分润.
                         session.go("income-detail", params: [:], state: source.2 == "brand" ? "brand" : "normal")
                     }) {
-                        VStack(alignment: .leading, spacing: L17Metric.tight) {
-                            HStack {
+                        VStack(alignment: .leading, spacing: CheinRadius.xs + CheinRadius.xs / 4) {
+                            HStack(alignment: .firstTextBaseline) {
                                 L17Text(source.0, style: .body)
                                 Spacer(minLength: L17Metric.tight)
-                                L17Text(L17Copy("¥\(L17Data.money(source.1))", "¥\(L17Data.money(source.1))"), style: .body, weight: .semibold)
+                                Text(verbatim: "¥\(L17Data.money(source.1))")
+                                    .font(.chein(.body, weight: .semibold))
                                     .monospacedDigit()
+                                    .foregroundStyle(CheinColor.textPrimary)
                             }
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(CheinColor.secondaryFill)
-                                    Capsule().fill(CheinColor.success).frame(width: geo.size.width * CGFloat(source.1 / total))
-                                }
-                            }
-                            .frame(height: CheinRadius.xs * 3 / 4)
+                            L17EarnMeter(share: source.1 / total)
                         }
-                        .padding(.vertical, CheinRadius.s)
-                        .frame(minHeight: CheinSpace.rowHeight)
+                        .padding(.vertical, L17Metric.stack + CheinRadius.xs / 4)
+                        .padding(.horizontal, L17Metric.inset)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .top) {
+                            if index > 0 { CheinPaperHairline(inset: L17Metric.inset) }
+                        }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(L17PressStyle())
+                    .buttonStyle(CheinPaperRowPress())
                     .accessibilityElement(children: .combine)
                     .accessibilityHint(Text(L17Copy("打开收益明细", "Opens earnings details").text(lang)))
                 }
             }
         }
-        .padding(L17Metric.inset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
 }

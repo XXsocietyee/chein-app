@@ -4,6 +4,9 @@ import SwiftUI
 import CheinAssets
 import CheinDesign
 
+/// Merchant side, always light (OWNER-DECISIONS #12): `CheinColor` is the light merchant palette in this file.
+private typealias CheinColor = L18TpmInk
+
 // Prototype: proto/pages/topic-template/topic.js · topic-merchant-apply (maErrors, maCal, maPics, sheets poi/cal/time,
 // actions ma-poi / ma-slot / ma-day / ma-range-ok / ma-add / ma-del / ma-submit).
 
@@ -162,7 +165,7 @@ struct TopicMerchantApplyScreen: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            CheinAmbientGround().ignoresSafeArea()
+            CheinColor.ground.ignoresSafeArea()
             content
         }
         .l18TpmNav(navTitle, large: true, onBack: goBack)
@@ -209,6 +212,7 @@ struct TopicMerchantApplyScreen: View {
             photoItems = []
             Task { @MainActor in await uploadLivePhotos(items) }
         }
+        .l18TpmMerchant()
     }
 
     // MARK: states
@@ -294,23 +298,19 @@ struct TopicMerchantApplyScreen: View {
         let edit = live == "review"
         return ScrollView {
             VStack(spacing: CheinRadius.s - 2) {
-                ZStack {
-                    Circle().fill(CheinColor.success.opacity(0.16))
-                    Image(systemName: "checkmark")
-                        .font(.chein(.title1, weight: .bold))
-                        .foregroundStyle(CheinColor.success)
-                }
-                .frame(width: CheinSpace.rowHeight + CheinRadius.s + 2, height: CheinSpace.rowHeight + CheinRadius.s + 2)
+                // r2 success: the 承 seal stamps in.
+                CheinSeal("承", size: 72, rotation: -6)
+                    .padding(.bottom, CheinRadius.xs)
                 .scaleEffect(checkShown ? 1 : 0.6)
                 .opacity(checkShown ? 1 : 0)
                 .accessibilityHidden(true)
-                L18Label(copy: edit ? CheinCopy(zh: "修改已保存", en: "Changes saved") : CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), style: .title2, weight: .bold, align: .center)
-                L18Label(copy: edit ? CheinCopy(zh: "已重新提交审核", en: "Resubmitted for review") : CheinCopy(zh: "主理人确认后生效，预计 1–3 天", en: "Takes effect after the club manager confirms, usually 1–3 days"), style: .subhead, color: CheinColor.textSecondary, align: .center)
+                L18TpmLabel(copy: edit ? CheinCopy(zh: "修改已保存", en: "Changes saved") : CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), style: .title2, weight: .bold, align: .center)
+                L18TpmLabel(copy: edit ? CheinCopy(zh: "已重新提交审核", en: "Resubmitted for review") : CheinCopy(zh: "主理人确认后生效，预计 1–3 天", en: "Takes effect after the club manager confirms, usually 1–3 days"), style: .subhead, color: CheinColor.textSecondary, align: .center)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L18Label(copy: topicTitleCopy, style: .body, weight: .semibold)
+                    L18TpmLabel(copy: topicTitleCopy, style: .body, weight: .semibold)
                     L18TpmWrap(spacing: CheinRadius.s - 2) {
-                        L18Label(copy: chapterTitleCopy, style: .footnote, color: CheinColor.textTertiary)
-                        L18Label(copy: nodeCopy, style: .footnote, color: CheinColor.textTertiary)
+                        L18TpmLabel(copy: chapterTitleCopy, style: .footnote, color: CheinColor.textTertiary)
+                        L18TpmLabel(copy: nodeCopy, style: .footnote, color: CheinColor.textTertiary)
                     }
                 }
                 .padding(CheinSpace.side)
@@ -323,7 +323,7 @@ struct TopicMerchantApplyScreen: View {
             .padding(.bottom, CheinSpace.side + 4)
             .accessibilityElement(children: .combine)
             VStack(spacing: CheinRadius.s) {
-                CheinButton(CheinCopy(zh: "查看承接进度", en: "View hosting progress").text(lang)) {
+                CheinCapsuleButton(CheinCopy(zh: "查看承接进度", en: "View hosting progress").text(lang)) {
                     if let liveTarget {
                         open("topic-merchant-info", params: ["topicId": String(liveTarget.topicID)])
                     } else {
@@ -331,7 +331,7 @@ struct TopicMerchantApplyScreen: View {
                     }
                 }
                 if edit {
-                    CheinButton(CheinCopy(zh: "返回商家首页", en: "Back to merchant home").text(lang), kind: .secondary) {
+                    CheinCapsuleButton(CheinCopy(zh: "返回商家首页", en: "Back to merchant home").text(lang), kind: .secondary) {
                         open("my-projects")
                     }
                 }
@@ -348,25 +348,28 @@ struct TopicMerchantApplyScreen: View {
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                target
-                    .padding(.top, CheinRadius.xs / 2)
-                    .padding(.bottom, CheinRadius.s)
-                groupTitle(CheinCopy(zh: "你的门店", en: "Your store"), top: CheinRadius.xs / 2)
-                shopCard
-                    .padding(.bottom, CheinRadius.s)
+                // r2 form: target + store as one group, then 承接内容 (地点 / 说明 / 照片) as one group.
+                L18TpmGroup {
+                    target
+                    L18TpmRule(inset: CheinSpace.side + 40 + CheinRadius.s)
+                    shopCard
+                }
+                .padding(.top, CheinRadius.xs / 2)
+                groupTitle(CheinCopy(zh: "承接内容", en: "What you host"), top: CheinSpace.side + 2)
                 card {
                     pickRow(
-                        CheinCopy(zh: "承接地点", en: "Taker location"),
+                        CheinCopy(zh: "承接地点", en: "Hosting place"),
                         value: place.flatMap { $0 < placeRows.count ? placeRows[$0].0 : nil },
-                        placeholder: CheinCopy(zh: "点击选择承接地点", en: "Tap to choose a hosting location"),
+                        placeholder: CheinCopy(zh: "选择", en: "Choose"),
                         error: shown("address"),
                         required: true,
                         icon: "chevron.right",
-                        top: false
+                        top: false,
+                        inline: true
                     ) { sheet = .poi }
+                    ruleRow
+                    photoRow
                 }
-                card { ruleRow }
-                card { photoRow }
                 groupTitle(CheinCopy(zh: "可配合的时间", en: "Times you're available"), top: CheinSpace.side + 2)
                 card {
                     pickRow(
@@ -414,11 +417,11 @@ struct TopicMerchantApplyScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            L18TpmBar {
+            HStack {
                 if busy {
                     L18TpmBusyPill(label: submitTitle)
                 } else {
-                    CheinButton(submitTitle.text(lang), haptic: firstProblem == nil ? .success : .warning) {
+                    CheinCapsuleButton(submitTitle.text(lang), haptic: firstProblem == nil ? .success : .warning) {
                         if let reason = firstProblem {
                             withAnimation(CheinMotion.glass) { touched = true }
                             report(reason)
@@ -429,25 +432,33 @@ struct TopicMerchantApplyScreen: View {
                     .accessibilityHint(Text(firstProblem?.text(lang) ?? ""))
                 }
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinRadius.xs)
+            .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
         }
     }
 
+    /// r2 target row: the chapter's picture, the stop, then topic · chapter.
     private var target: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            L18Label(copy: CheinCopy(zh: "承接标的", en: "Taker subject"), style: .caption, color: CheinColor.warning)
-                .tracking(1)
-            L18Label(copy: nodeCopy, style: .title3, weight: .bold)
-            L18Label(copy: CheinCopy(zh: "\(topicTitleCopy.zh) · \(chapterTitleCopy.zh)", en: "\(topicTitleCopy.en) · \(chapterTitleCopy.en)"), style: .footnote, color: CheinColor.textSecondary)
+        HStack(spacing: CheinRadius.s) {
+            if liveTarget == nil {
+                CheinPicture("topic-template/covers/topic-old-movie.jpg")
+                    .frame(width: 40, height: 40)
+                    .clipShape(CheinRadius.continuous(CheinRadius.xs + 2))
+                    .accessibilityHidden(true)
+            } else {
+                L18TpmRowIcon(system: "flag.fill")
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                L18TpmLabel(copy: nodeCopy, style: .body, weight: .semibold)
+                L18TpmLabel(copy: CheinCopy(zh: "\(topicTitleCopy.zh) · \(chapterTitleCopy.zh)", en: "\(topicTitleCopy.en) · \(chapterTitleCopy.en)"), style: .subhead, color: CheinColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, CheinRadius.s + 2)
         .padding(.horizontal, CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [CheinColor.warning.opacity(0.16), CheinColor.warning.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: CheinRadius.continuous(CheinRadius.m)
-        )
-        .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.warning.opacity(0.3), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinSpace.rowHeight + 6)
         .accessibilityElement(children: .combine)
     }
 
@@ -457,11 +468,9 @@ struct TopicMerchantApplyScreen: View {
             if let shop = liveTarget.shop {
                 liveShopCard(shop, hours: liveTarget.shopHours, cover: liveTarget.shopCoverURL)
             } else {
-                L18Label(copy: CheinCopy(zh: "还没有门店资料，可在商家中心补充", en: "No store profile yet. Add one in the merchant center."), style: .footnote, color: CheinColor.textTertiary)
-                    .padding(CheinRadius.s)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                L18TpmLabel(copy: CheinCopy(zh: "还没有门店资料，可在商家中心补充", en: "No store profile yet. Add one in the merchant center."), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             }
         } else {
             prototypeShopCard
@@ -469,54 +478,61 @@ struct TopicMerchantApplyScreen: View {
     }
 
     private func liveShopCard(_ shop: L18MerchantPlace, hours: String, cover: String) -> some View {
-        HStack(spacing: CheinRadius.s) {
-            L18LivePicture(path: cover.isEmpty ? "topic-template/covers/topic-fe-tea.jpg" : cover)
-                .frame(width: CheinSpace.rowHeight + 2, height: CheinSpace.rowHeight + 2)
-                .clipShape(CheinRadius.continuous(CheinRadius.s))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                if !hours.isEmpty {
-                    L18Label(copy: CheinCopy(zh: "营业时间 \(hours)", en: "Business hours \(hours)"), style: .caption, color: CheinColor.textTertiary)
-                }
-                L18Label(copy: CheinCopy(zh: shop.name, en: shop.name), style: .subhead)
-                L18Label(copy: CheinCopy(zh: shop.address, en: shop.address), style: .caption, color: CheinColor.accent)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(CheinRadius.s)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .combine)
+        shopRow(
+            picture: cover.isEmpty ? "topic-template/covers/topic-fe-tea.jpg" : cover,
+            name: CheinCopy(zh: shop.name, en: shop.name),
+            line: CheinCopy(
+                zh: [shop.address, hours].filter { !$0.isEmpty }.joined(separator: " · "),
+                en: [shop.address, hours].filter { !$0.isEmpty }.joined(separator: " · ")
+            ),
+            chevron: false
+        )
     }
 
     private var prototypeShopCard: some View {
         Button {
             open("poi-detail", params: ["name": "大世界茶室"])
         } label: {
-            HStack(spacing: CheinRadius.s) {
-                CheinPicture("topic-template/covers/topic-fe-tea.jpg")
-                    .frame(width: CheinSpace.rowHeight + 2, height: CheinSpace.rowHeight + 2)
-                    .clipShape(CheinRadius.continuous(CheinRadius.s))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    L18Label(copy: CheinCopy(zh: "营业时间 10:00–22:00", en: "Business hours 10:00–22:00"), style: .caption, color: CheinColor.textTertiary)
-                    L18Label(copy: CheinCopy(zh: "大世界茶室", en: "Great World tea room"), style: .subhead)
-                    L18Label(copy: CheinCopy(zh: "西藏南路 1 号 2 楼", en: "1 Xizang South Road, 2nd floor"), style: .caption, color: CheinColor.accent)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(CheinRadius.s)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .contentShape(CheinRadius.continuous(CheinRadius.m))
+            shopRow(
+                picture: "topic-template/covers/topic-fe-tea.jpg",
+                name: CheinCopy(zh: "大世界茶室", en: "Great World tea room"),
+                line: CheinCopy(zh: "西藏南路 1 号 2 楼 · 10:00–22:00", en: "1 Xizang South Rd, 2F · 10:00–22:00"),
+                chevron: true
+            )
         }
         .buttonStyle(L18PressStyle(scale: 0.98))
+    }
+
+    /// r2 store row: picture, store name, address · hours.
+    private func shopRow(picture: String, name: CheinCopy, line: CheinCopy, chevron: Bool) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            L18LivePicture(path: picture)
+                .frame(width: 40, height: 40)
+                .clipShape(CheinRadius.continuous(CheinRadius.xs + 2))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                L18TpmLabel(copy: name, style: .body, weight: .semibold)
+                L18TpmLabel(copy: line, style: .subhead, color: CheinColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinSpace.rowHeight + 6)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private var ruleRow: some View {
-        rowShell(CheinCopy(zh: "承接说明", en: "Taker notes"), required: true, optional: nil, error: shown("rule"), top: false) {
+        rowShell(CheinCopy(zh: "承接说明", en: "Hosting notes"), required: true, optional: nil, error: shown("rule"), top: true) {
             TextField(
-                CheinCopy(zh: "填写可用空间、接待安全条件、拍摄许可、现场可配置物料", en: "Enter available space, hosting safety conditions, filming permits, and on-site materials").text(lang),
+                CheinCopy(zh: "空间、安全条件、拍摄许可、物料", en: "Space, safety, filming permits, materials").text(lang),
                 text: $rule,
                 axis: .vertical
             )
@@ -536,14 +552,14 @@ struct TopicMerchantApplyScreen: View {
     }
 
     private var photoRow: some View {
-        rowShell(CheinCopy(zh: "承接图片", en: "Taker images"), required: true, optional: nil, error: shown("pic"), top: false) {
+        rowShell(CheinCopy(zh: "现场照片", en: "On-site photos"), required: true, optional: nil, error: shown("pic"), top: true) {
             if photos.isEmpty {
                 Button(action: addPhoto) {
                     VStack(spacing: CheinRadius.xs / 2) {
                         Image(systemName: "plus")
                             .font(.chein(.body, weight: .semibold))
-                        L18Label(copy: CheinCopy(zh: "上传现场照片", en: "Upload on-site photos"), style: .footnote, align: .center)
-                        L18Label(copy: CheinCopy(zh: "5:3 横图，1–9 张", en: "5:3 landscape, 1–9 photos"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                        L18TpmLabel(copy: CheinCopy(zh: "上传现场照片", en: "Upload on-site photos"), style: .footnote, align: .center)
+                        L18TpmLabel(copy: CheinCopy(zh: "5:3 横图，1–9 张", en: "5:3 landscape, 1–9 photos"), style: .caption, color: CheinColor.textTertiary, align: .center)
                     }
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(maxWidth: .infinity)
@@ -572,7 +588,7 @@ struct TopicMerchantApplyScreen: View {
                                 .overlay {
                                     VStack(spacing: CheinRadius.xs / 4) {
                                         Image(systemName: "plus").font(.chein(.title3))
-                                        L18Label(copy: CheinCopy(zh: "添加照片", en: "Add photo"), style: .caption, color: CheinColor.textSecondary, align: .center)
+                                        L18TpmLabel(copy: CheinCopy(zh: "添加照片", en: "Add photo"), style: .caption, color: CheinColor.textSecondary, align: .center)
                                     }
                                     .foregroundStyle(CheinColor.textSecondary)
                                 }
@@ -622,7 +638,7 @@ struct TopicMerchantApplyScreen: View {
     // MARK: rows
 
     private func groupTitle(_ copy: CheinCopy, top: CGFloat) -> some View {
-        L18Label(copy: copy, style: .footnote, color: CheinColor.textTertiary)
+        L18TpmLabel(copy: copy, style: .footnote, color: CheinColor.textTertiary)
             .padding(.horizontal, CheinSpace.side * 2)
             .padding(.top, top)
             .padding(.bottom, CheinRadius.xs - 2)
@@ -636,7 +652,7 @@ struct TopicMerchantApplyScreen: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.xs / 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
     }
@@ -645,17 +661,17 @@ struct TopicMerchantApplyScreen: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs - 2) {
                 if required {
-                    L18Req(copy: title, style: .footnote)
+                    L18TpmReq(copy: title, style: .body, weight: .medium, color: CheinColor.textPrimary)
                 } else {
-                    L18Label(copy: title, style: .footnote, color: CheinColor.textSecondary)
+                    L18TpmLabel(copy: title, style: .body, weight: .medium)
                 }
                 if let optional {
-                    L18Label(copy: optional, style: .caption, color: CheinColor.textTertiary)
+                    L18TpmLabel(copy: optional, style: .caption, color: CheinColor.textTertiary)
                 }
             }
             inner()
             if let error {
-                L18Label(copy: error, style: .caption, color: CheinColor.destructive)
+                L18TpmLabel(copy: error, style: .caption, color: CheinColor.destructive)
                     .transition(.opacity.combined(with: .offset(y: -CheinRadius.xs / 2)))
             }
         }
@@ -675,30 +691,69 @@ struct TopicMerchantApplyScreen: View {
         optional: CheinCopy? = nil,
         icon: String,
         top: Bool,
+        inline: Bool = false,
         go: @escaping () -> Void
     ) -> some View {
         Button {
             go()
         } label: {
-            rowShell(title, required: required, optional: optional, error: error, top: top) {
-                HStack {
-                    L18Label(
-                        copy: value ?? placeholder,
-                        style: .subhead,
-                        color: error != nil ? CheinColor.destructive : (value == nil ? CheinColor.textTertiary : CheinColor.textPrimary)
-                    )
-                    Spacer(minLength: CheinSpace.side)
-                    Image(systemName: icon)
-                        .font(.chein(icon == "calendar" ? .subhead : .caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .accessibilityHidden(true)
+            if inline {
+                inlinePick(title, value: value, placeholder: placeholder, error: error, required: required, top: top)
+            } else {
+                rowShell(title, required: required, optional: optional, error: error, top: top) {
+                    HStack {
+                        L18TpmLabel(
+                            copy: value ?? placeholder,
+                            style: .subhead,
+                            color: error != nil ? CheinColor.destructive : (value == nil ? CheinColor.textTertiary : CheinColor.textPrimary)
+                        )
+                        Spacer(minLength: CheinSpace.side)
+                        Image(systemName: icon)
+                            .font(.chein(icon == "calendar" ? .subhead : .caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CheinSpace.titleToContent)
                 }
-                .frame(minHeight: CheinSpace.titleToContent)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(L18PressStyle(scale: 0.98))
         .disabled(busy)
+    }
+
+    /// r2 `.r2a-fr` picker row: title left, value (or 选择) and a chevron right.
+    private func inlinePick(_ title: CheinCopy, value: CheinCopy?, placeholder: CheinCopy, error: CheinCopy?, required: Bool, top: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+            HStack(spacing: CheinRadius.xs) {
+                if required {
+                    L18TpmReq(copy: title, style: .body, weight: .medium, color: CheinColor.textPrimary)
+                } else {
+                    L18TpmLabel(copy: title, style: .body, weight: .medium)
+                }
+                Spacer(minLength: CheinSpace.side)
+                L18TpmLabel(
+                    copy: value ?? placeholder,
+                    style: .body,
+                    color: error != nil ? CheinColor.destructive : (value == nil ? CheinColor.textSecondary : CheinColor.textPrimary),
+                    align: .trailing
+                )
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            if let error {
+                L18TpmLabel(copy: error, style: .caption, color: CheinColor.destructive)
+                    .transition(.opacity)
+            }
+        }
+        .padding(.vertical, CheinRadius.s)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight - 2, alignment: .leading)
+        .overlay(alignment: .top) {
+            if top { L18TpmRule(inset: 0) }
+        }
+        .contentShape(Rectangle())
     }
 
     // MARK: sheets
@@ -736,7 +791,7 @@ struct TopicMerchantApplyScreen: View {
 
     private func sheetFrame<C: View>(_ title: CheinCopy, @ViewBuilder _ inner: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L18SheetHeader(title: title, onClose: { sheet = nil })
+            L18TpmSheetHeader(title: title, onClose: { sheet = nil })
                 .padding(.bottom, CheinRadius.s + 2)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 inner()
@@ -745,6 +800,7 @@ struct TopicMerchantApplyScreen: View {
             .padding(.bottom, CheinSpace.titleToContent)
         }
         .l18Sheet(full: false)
+        .l18TpmSheetGround()
     }
 
     private func option(icon: String, title: CheinCopy, sub: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
@@ -757,8 +813,8 @@ struct TopicMerchantApplyScreen: View {
                     .background(CheinColor.secondaryFill, in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    L18Label(copy: title, style: .body, weight: .semibold)
-                    L18Label(copy: sub, style: .caption, color: CheinColor.textTertiary)
+                    L18TpmLabel(copy: title, style: .body, weight: .semibold)
+                    L18TpmLabel(copy: sub, style: .caption, color: CheinColor.textTertiary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if on {
@@ -798,12 +854,12 @@ struct TopicMerchantApplyScreen: View {
                 if calMonth != calFirst {
                     monthStep("chevron.left", -1)
                 }
-                L18Label(copy: CheinCopy(zh: calMonth.title.zh, en: calMonth.title.en), style: .body, weight: .semibold)
+                L18TpmLabel(copy: CheinCopy(zh: calMonth.title.zh, en: calMonth.title.en), style: .body, weight: .semibold)
                 if liveTarget != nil, calFirst.distance(to: calMonth) < L18TpmMonth.liveSpan {
                     monthStep("chevron.right", 1)
                 }
                 Spacer(minLength: CheinSpace.side)
-                L18Label(copy: calSummary, style: .footnote, color: CheinColor.textTertiary, align: .trailing)
+                L18TpmLabel(copy: calSummary, style: .footnote, color: CheinColor.textTertiary, align: .trailing)
                     .contentTransition(.opacity)
             }
             .padding(.horizontal, CheinRadius.xs / 2)
@@ -824,7 +880,7 @@ struct TopicMerchantApplyScreen: View {
                     dayCell(calMonth.key(day))
                 }
             }
-            L18GateButton(
+            L18TpmGateButton(
                 title: CheinCopy(zh: "确定", en: "OK"),
                 ready: calA != nil && calB != nil,
                 missing: calA == nil ? CheinCopy(zh: "先选开始日期", en: "Pick a start date first") : CheinCopy(zh: "请选择结束日期", en: "Choose an end date"),

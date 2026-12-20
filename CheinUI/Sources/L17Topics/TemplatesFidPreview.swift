@@ -1,18 +1,18 @@
 import SwiftUI
 import CheinDesign
 
-/// topic-preview · theme-entry layout (proto zz-opt.js §4 over template.js):
-/// full-bleed Ken Burns cover with a chapter tint that cross-fades, "上海 · 主题模板 · N 章" + the current chapter,
-/// the stacked chapter deck (tap / swipe to send the front card down, long-press to lift + flip it), pager dots,
-/// pill + big title + subtitle + two CTAs, then the info block with staggered rises.
+/// topic-preview (proto zzz-r2-1219f-a.js · Direction A 朱印): a fanned deck of chapter stamps with the seal, the
+/// centred serif title, 包含 and 章节 lists, and the 详情 + 用这个模板 dock. A chapter row lifts and flips its card.
 struct L17TopicPreview: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var systemSize
     @ObservedObject private var reading = L17Reading.shared
-    @State private var index = 0
     @State private var flip: Int?
+    @State private var turn = 0
+    @State private var deckTaps = 0
+    @State private var useTaps = 0
     @State private var theme = L17TplHandoff.theme()
     /// Live read (`L17TopicsData.l17Theme`) of the handed-off theme.
     @State private var livePhase = "loading"
@@ -42,50 +42,33 @@ struct L17TopicPreview: View {
         Group {
             switch phase {
             case "loading":
-                VStack(spacing: 0) {
-                    L17TplBareNav()
+                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
                     L17TplSkeleton()
-                        .padding(.top, L17Metric.inset)
-                    Spacer(minLength: 0)
                 }
-            case "error", "missing-param":
-                VStack(spacing: 0) {
-                    L17TplBareNav()
-                    ScrollView {
-                        if phase == "error" {
-                            L17ProjStateBox(
-                                symbol: "exclamationmark.triangle.fill",
-                                title: L17Copy("主题模板加载失败", "Theme templates failed to load"),
-                                tone: CheinColor.textPrimary,
-                                actionTitle: L17Copy("重试", "Retry"),
-                                busy: true
-                            ) {
-                                if liveMode { Task { await loadLive() } }
-                                else { withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" } }
-                            }
-                        } else {
-                            L17ProjStateBox(
-                                symbol: "exclamationmark.triangle.fill",
-                                title: L17Copy("链接已失效", "Link has expired"),
-                                detail: L17Copy("这条链接里没有模板编号，可能是转发时被截断了", "This link has no template ID. It may have been cut off when forwarded"),
-                                tone: CheinColor.textPrimary,
-                                actionTitle: L17Copy("返回", "Back")
-                            ) { session.back() }
-                        }
+            case "error":
+                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
+                    L17TplStateBlock(
+                        symbol: "exclamationmark.triangle",
+                        title: L17Copy("主题模板没能加载", "Couldn’t load this template"),
+                        detail: L17Copy("网络异常，请稍后重试。", "Network error. Try again in a moment."),
+                        actionTitle: L17Copy("重试", "Try again")
+                    ) {
+                        if liveMode { Task { await loadLive() } }
+                        else { withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" } }
                     }
+                }
+            case "missing-param":
+                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
+                    L17TplStateBlock(
+                        symbol: "link",
+                        title: L17Copy("链接已失效", "This link no longer works"),
+                        actionTitle: L17Copy("去模板货架", "Browse templates")
+                    ) { session.go("template-shelf") }
                 }
             default:
                 ZStack {
-                    GeometryReader { geo in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 0) {
-                                hero(in: geo)
-                                info.padding(.bottom, geo.safeAreaInsets.bottom)
-                            }
-                        }
-                        .ignoresSafeArea(.container, edges: .vertical)
-                    }
-                    .accessibilityHidden(flip != nil)
+                    page
+                        .accessibilityHidden(flip != nil)
                     if let flip {
                         L17TplFlipCard(
                             chapters: deck,
@@ -100,164 +83,121 @@ struct L17TopicPreview: View {
                         .transition(.identity)
                     }
                 }
+                .l17TplHidesNavBar(flip != nil)
             }
         }
-        .background(CheinAmbientGround().ignoresSafeArea())
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, typeSize)
         .onAppear { L17LiveCache.chaptersKey = liveMode ? theme.id : nil }
         .task { await loadLive() }
     }
 
-    // MARK: hero
-
-    private var currentKey: CheinCopy {
-        guard !deck.isEmpty else { return L17Copy("", "") }
-        return L17TplStory.split(deck[index % deck.count].title).key
-    }
-
-    private func hero(in geo: GeometryProxy) -> some View {
-        let viewport = geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
-        let minimum = L17Metric.poster + L17Metric.cover * 2 + CheinSpace.sectionTop
-        return VStack(spacing: 0) {
-            L17TplBareNav()
-                .padding(.top, geo.safeAreaInsets.top)
-            VStack(spacing: L17Metric.tight / 2) {
-                L17Text(liveMode
-                    ? L17Copy("主题模板 · \(deck.count) 章", "Theme templates · \(deck.count) chapters")
-                    : L17Copy("上海 · 主题模板 · \(deck.count) 章", "Shanghai · Theme templates · \(deck.count) chapters"), style: .caption, weight: .semibold, color: CheinColor.textPrimary.opacity(0.8), alignment: .center)
-                    .tracking(lang == .en ? 0.4 : 1.5)
-                L17Text(currentKey, style: .title3, weight: .semibold, alignment: .center)
-                    .id(index)
-                    .transition(.opacity.combined(with: .offset(y: L17Metric.tight / 2)))
+    /// proto zzz-r2-1219f-a.js topic-preview: the fanned deck of chapter stamps with the seal, the centred kicker and
+    /// serif title, 包含, 章节, and the 详情 glass capsule + 用这个模板 dock.
+    private var page: some View {
+        L17TplPage(title: theme.title, hasTrailing: false, titleAfter: 420, trailing: { EmptyView() }) { _ in
+            deckView
+                .padding(.top, 4)
+            VStack(spacing: 6) {
+                Text(L17Copy("主题模板 · 可直接套用", "Topic template · ready to use").text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .tracking(0.2)
+                    .foregroundStyle(CheinPaper.ink2)
+                Text(theme.title.text(lang))
+                    .font(.cheinSerif(30, relativeTo: .largeTitle))
+                    .foregroundStyle(CheinPaper.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
             }
             .frame(maxWidth: .infinity)
-            .animation(reduceMotion ? nil : CheinMotion.push, value: index)
-            .accessibilityElement(children: .combine)
-            L17TplWelcomeDeck(chapters: deck, current: $index) { lifted in
-                flip = lifted
-            }
-            .padding(.top, CheinSpace.sectionTop * 2)
-            .padding(.bottom, typeSize > .large ? 0 : -CheinHit.minimum / 2)
-            Spacer(minLength: 0)
-            textBlock
-                .padding(.horizontal, CheinSpace.titleToContent)
-                .padding(.bottom, CheinSpace.titleToContent * 4)
-        }
-        .frame(maxWidth: .infinity, minHeight: max(minimum, viewport - L17Metric.stack / 2))
-        .background(backdrop.padding(.bottom, -L17Metric.stack / 2))
-    }
-
-    private var backdrop: some View {
-        GeometryReader { geo in
-            ZStack {
-                L17TdArt(symbol: theme.symbol, picture: theme.cover)
-                    .modifier(L17KenBurns())
-                ZStack {
-                    ForEach(Array(deck.enumerated()), id: \.element.id) { offset, chapter in
-                        L17Mark(symbol: L17TplStory.symbol(chapter), picture: chapter.cover)
-                            .scaleEffect(1.3)
-                            .blur(radius: CheinSpace.sectionTop + L17Metric.stack)
-                            .saturation(1.3)
-                            .opacity(offset == index % max(deck.count, 1) ? 0.55 : 0)
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, CheinRadius.s)
+            L17TplSection(L17Copy("包含", "Inside"))
+            L17TplList {
+                ForEach(Array(checks.enumerated()), id: \.offset) { index, item in
+                    CheinPaperRow(item.text(lang), chevron: false, separator: index > 0 ? 70 : nil) {
+                        CheinPaperLeadIcon(["flag.fill", "clock", "medal", "sparkles"][min(index, 3)])
                     }
                 }
-                .animation(reduceMotion ? nil : CheinMotion.sheet.speed(0.5), value: index)
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.ground.opacity(0.35), location: 0),
-                        .init(color: CheinColor.ground.opacity(0.05), location: 0.22),
-                        .init(color: .clear, location: 0.45),
-                        .init(color: CheinColor.ground.opacity(0.55), location: 0.68),
-                        .init(color: CheinColor.ground.opacity(0.92), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .clipped()
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private var actionLayout: AnyLayout {
-        typeSize > .xLarge
-            ? AnyLayout(VStackLayout(spacing: L17Metric.stack - 2))
-            : AnyLayout(HStackLayout(spacing: L17Metric.stack - 2))
-    }
-
-    private var textBlock: some View {
-        VStack(alignment: .leading, spacing: L17Metric.tight) {
-            L17Text(L17Copy("主题模板 · 可直接套用", "Theme templates · Ready to use"), style: .caption, color: CheinColor.textPrimary.opacity(0.8))
-                .tracking(lang == .en ? 0.4 : 2)
-                .padding(.horizontal, L17Metric.stack)
-                .frame(minHeight: CheinSpace.titleToContent)
-                .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
-                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.4)))
-                .l17TplRise(0.15)
-            L17Text(theme.title, style: .largeTitle, weight: .bold)
-                .dynamicTypeSize(max(typeSize, .xxxLarge))
-                .tracking(-1)
-                .l17TplRise(0.2)
-            L17Text(theme.subtitle, style: .subhead, color: CheinColor.textPrimary.opacity(0.8))
-                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L17Metric.hero + L17Metric.inset, alignment: .leading)
-                .l17TplRise(0.25)
-            actionLayout {
-                CheinButton(L17Copy("查看详情", "View details").text(lang), kind: .secondary) {
+            if !chapters.isEmpty {
+                L17TplSection(L17Copy("章节", "Chapters"))
+                L17TplTimeline(items: chapters.map { L17TplTimeline.Item(title: $0.title, detail: $0.story) }) { index in
+                    flip = index
+                }
+            }
+            Color.clear.frame(height: CheinSpace.titleToContent)
+        } dock: {
+            HStack(spacing: 10) {
+                Button(action: {
                     L17TplHandoff.themeID = theme.id
                     session.go("topic-template-detail", params: ["id": theme.id])
+                }) {
+                    Text(L17Copy("详情", "Details").text(lang))
                 }
-                L17TplBusyButton(title: L17Copy("用这个模板", "Use this template"), preview: true) {
+                .buttonStyle(L17TplGlassCapsuleStyle())
+                Button(action: {
+                    useTaps += 1
                     L17TplHandoff.themeID = theme.id
                     session.go("publish-topic", params: ["fromTemplate": theme.id])
+                }) {
+                    Text(L17Copy("用这个模板", "Use this template").text(lang))
                 }
+                .buttonStyle(CheinDockButtonStyle(.primary))
+                .cheinHaptic(.medium, trigger: useTaps)
             }
-            .padding(.top, L17Metric.stack + 2)
-            .l17TplRise(0.6)
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: info
+    // MARK: deck
 
-    private var info: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L17Text(theme.title, style: .title1, weight: .heavy)
-                .l17TplRise(0.25)
-            VStack(alignment: .leading, spacing: L17Metric.stack - 1) {
-                ForEach(Array(checks.enumerated()), id: \.offset) { offset, item in
-                    HStack(alignment: .center, spacing: L17Metric.stack - 2) {
-                        L17Icon(name: "checkmark", style: .body, color: CheinColor.success)
-                        L17Text(item, style: .subhead)
-                    }
-                    .l17TplRise(0.35 + Double(offset) * 0.08)
-                }
-            }
-            .padding(.top, L17Metric.inset + 1)
-            VStack(alignment: .leading, spacing: L17Metric.stack - 1) {
-                L17Text(intro, style: .subhead, color: CheinColor.textSecondary)
-                    .lineLimit(4)
-                ForEach(Array(chapters.enumerated()), id: \.element.id) { offset, chapter in
-                    Button(action: { flip = offset }) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            L17Text(chapter.title, style: .subhead, weight: .bold)
-                            L17Text(chapter.story, style: .footnote, color: CheinColor.textSecondary)
-                                .lineLimit(2)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L17PressStyle())
-                    .accessibilityHint(Text(L17Copy("展开章节卡", "Opens the chapter card").text(lang)))
-                }
-            }
-            .padding(.top, L17Metric.inset + 3)
+    /// The theme cover and the first two chapter pictures.
+    private var deckFaces: [(symbol: String, picture: String?)] {
+        var faces: [(symbol: String, picture: String?)] = [(symbol: theme.symbol, picture: theme.cover)]
+        for chapter in deck.prefix(2) {
+            faces.append((symbol: L17TplStory.symbol(chapter), picture: chapter.cover))
         }
-        .padding(.horizontal, L17Metric.inset + 5)
-        .padding(.top, L17Metric.block - 2)
-        .padding(.bottom, CheinSpace.sectionTop + L17Metric.stack)
+        return faces
+    }
+
+    /// `.r2a-deck`: three 220 pt stamps (3:4) fanned ±86 pt / ±9° at 88 %; a tap sends the front one to the back
+    /// (`p k → p (k + 2) % 3`) with a spring. The seal sits over the front stamp's lower-right corner.
+    private var deckView: some View {
+        let faces = deckFaces
+        return Button(action: {
+            deckTaps += 1
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { turn += 1 }
+        }) {
+            ZStack(alignment: .top) {
+                ForEach(faces.indices, id: \.self) { index in
+                    let slot = (index + 2 * turn) % 3
+                    CheinPaperStamp {
+                        L17TdArt(symbol: faces[index].symbol, picture: faces[index].picture)
+                            .frame(width: 202, height: 269)
+                    }
+                    .scaleEffect(slot == 0 ? 1 : 0.88)
+                    .rotationEffect(.degrees([0, -9, 9][slot]))
+                    .offset(x: [0, -86, 86][slot])
+                    .opacity(slot == 0 ? 1 : 0.85)
+                    .zIndex(slot == 0 ? 2 : 1)
+                    .padding(.top, 10)
+                }
+                CheinPaperSeal(L17TplSeal.glyph(theme.title), size: 52, angle: -7)
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 6)
+                    .offset(x: 96, y: 258)
+                    .zIndex(3)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 330, alignment: .top)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L17PressStyle())
+        .cheinHaptic(.selection, trigger: deckTaps)
+        .accessibilityLabel(Text(L17Copy("翻看章节卡", "Flip through chapters").text(lang)))
     }
 
     private var checks: [CheinCopy] {
@@ -284,12 +224,5 @@ struct L17TopicPreview: View {
             L17Copy("\(stops.count) 个小玩法", "\(stops.count) small games"),
             L17Copy("首局约 \(L17Minutes.zh(each))", "First round about \(L17Minutes.en(each))")
         ]
-    }
-
-    private var intro: CheinCopy {
-        L17Copy(
-            "\(theme.subtitle.zh)。跟着线索走完 \(chapters.count) 章，每一站都有一个小玩法等你完成；走到最后，就能拼出这座城市藏起来的答案。",
-            "\(theme.subtitle.en). Follow the clues through \(chapters.count) chapters. Each stop has a small game waiting, and the last one spells out the answer the city hid."
-        )
     }
 }

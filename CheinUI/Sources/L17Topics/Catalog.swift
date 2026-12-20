@@ -4,7 +4,7 @@ import CheinDesign
 
 public enum L17Topics {
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "my-projects", title: "我的项目", states: ["normal", "templates", "activities", "loading", "empty", "error", "signed-out", "no-permission", "tpl-denied"]),
+        CheinPageSpec(id: "my-projects", title: "我的项目", states: ["normal", "templates", "activities", "activities-plain", "loading", "empty", "error", "refreshing", "capped", "signed-out", "no-permission", "tpl-loading", "tpl-error", "tpl-denied"]),
         CheinPageSpec(id: "project-detail", title: "项目主页", states: ["normal", "review", "rejected", "draft", "loading", "error", "empty", "no-permission"]),
         CheinPageSpec(id: "info-guide", title: "城瘾玩法", states: ["normal", "loading", "empty", "error", "tpl-error", "docs-error", "tpl-empty", "docs-empty"]),
         CheinPageSpec(id: "info-detail", title: "玩法详情", states: ["normal", "loading", "missing-param", "unavailable", "error"]),

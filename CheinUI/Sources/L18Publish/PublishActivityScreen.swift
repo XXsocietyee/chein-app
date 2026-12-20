@@ -132,13 +132,13 @@ struct PublishActivityScreen: View {
     private var step: Int {
         switch live {
         case "step2": return 1
-        case "step3", "submitting", "failed", "editing", "net-fail": return 2
+        case "step3", "identity", "submitting", "failed", "editing", "net-fail": return 2
         default: return 0
         }
     }
 
     private var busy: Bool { live == "submitting" }
-    private var editing: Bool { ["normal", "step2", "step3", "failed"].contains(live) }
+    private var editing: Bool { ["normal", "step2", "step3", "identity", "failed"].contains(live) }
 
     var body: some View {
         ZStack {
@@ -182,7 +182,8 @@ struct PublishActivityScreen: View {
         .cheinHaptic(.warning, trigger: warnTick)
         .cheinHaptic(.success, trigger: successTick)
         .accessibilityIdentifier(opened ?? "publish-activity")
-        .navigationTitle(Self.title.text(lang))
+        // Prototype r2 nav: the step name on the wizard, no title on the state screens.
+        .navigationTitle(wizardStates.contains(live) ? Self.stepTitles[0].text(lang) : "")
         .l18TitleMode(large: true)
         .l18EditorCancel(dirty: editing && dirty) { back() }
         .l18Push($pushed)
@@ -204,16 +205,22 @@ struct PublishActivityScreen: View {
     // MARK: chrome
 
     private static let title = CheinCopy(zh: "发布活动", en: "Publish event")
+    /// Prototype r2 `STEP_T`: each step's page title (the step pills are gone; the title says where you are).
+    private static let stepTitles = [
+        CheinCopy(zh: "基本信息", en: "Basics"),
+        CheinCopy(zh: "活动内容", en: "Details"),
+        CheinCopy(zh: "票务与合作", en: "Tickets")
+    ]
 
     /// Every state that renders the step wizard (the steps are pushes on this cover's stack).
     private var wizardStates: Set<String> {
-        ["normal", "step2", "step3", "submitting", "failed", "editing", "net-fail"]
+        ["normal", "step2", "step3", "identity", "submitting", "failed", "editing", "net-fail"]
     }
 
     @ViewBuilder
     private var content: some View {
         switch live {
-        case "loading":
+        case "loading", "checking":
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     VStack(spacing: CheinRadius.s) {
@@ -229,7 +236,7 @@ struct PublishActivityScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L18PAStateBox(
-                        icon: "exclamationmark.triangle",
+                        icon: "person",
                         title: CheinCopy(zh: "暂时无法确认身份", en: "Can't confirm identity right now"),
                         detail: CheinCopy(zh: "身份校验失败，请重试", en: "Identity check failed. Try again"),
                         button: L18Copy.retry,
@@ -261,9 +268,9 @@ struct PublishActivityScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     L18PAStateBox(
                         icon: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "活动加载失败", en: "Couldn't load event"),
+                        title: CheinCopy(zh: "活动没加载出来", en: "Couldn’t load this event"),
                         detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
-                        button: L18Copy.retry,
+                        button: CheinCopy(zh: "重新加载", en: "Reload"),
                         busy: false
                     ) { apply("normal") }
                 }
@@ -276,18 +283,16 @@ struct PublishActivityScreen: View {
     private var permission: some View {
         ScrollView {
             VStack(spacing: 0) {
+                // Prototype r2: R.empty(lock, 需要主理人身份) with the one action 申请成为主理人.
                 L18PAStateBox(
                     icon: "lock",
-                    title: CheinCopy(zh: "暂时不能发布活动", en: "Can't publish events right now"),
-                    detail: denyReason.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "发布单场活动需要俱乐部主理人身份。", en: "Publishing a single event requires being a club manager."),
-                    button: L18Copy.back,
-                    busy: false,
-                    action: leave
-                )
-                L18PASmallButton(title: CheinCopy(zh: "申请成为俱乐部主理人", en: "Apply to be a club manager"), tone: .secondary) {
+                    title: CheinCopy(zh: "需要主理人身份", en: "Club directors only"),
+                    detail: denyReason.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
+                    button: CheinCopy(zh: "申请成为主理人", en: "Become a director"),
+                    busy: false
+                ) {
                     pushPage("club-apply")
                 }
-                .padding(.top, -CheinSpace.side)
             }
         }
     }
@@ -316,8 +321,6 @@ struct PublishActivityScreen: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    stepDots
-                        .padding(.bottom, CheinRadius.s)
                     Group {
                         if index == 0 { stepBasic }
                         else if index == 1 { stepContent }
@@ -329,26 +332,55 @@ struct PublishActivityScreen: View {
                 .padding(.bottom, CheinSpace.titleToContent)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) { if busy { busyNote } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { stepDock(index) }
             .onAppear { scrollIfAsked(proxy, animated: false) }
             .onChange(of: scrollAsk) { _, _ in scrollIfAsked(proxy, animated: true) }
         }
         .background(CheinColor.ground.ignoresSafeArea())
-        .navigationTitle(Self.title.text(lang))
-        .l18TitleMode(large: index == 0)
+        .navigationTitle(Self.stepTitles[index].text(lang))
+        .l18TitleMode(large: true)
         .navigationBarBackButtonHidden(busy)
         .cheinSystemSwipeBack(busy ? false : nil)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
+    }
+
+    /// Prototype r2 `.topic-template-pa-bar`: one 52 pt cream capsule docked at the bottom over a fade into the ground;
+    /// muted (40 %) until the step is complete, still tappable so it can point at what is missing. While publishing
+    /// the label gives way to a spinner and the note sits above it.
+    private func stepDock(_ index: Int) -> some View {
+        let ready = stepErrors(index).isEmpty
+        let title = index < 2 ? CheinCopy(zh: "下一步", en: "Next") : CheinCopy(zh: "发布", en: "Publish")
+        return VStack(spacing: CheinRadius.xs) {
+            if busy && index == 2 {
+                L18Label(copy: CheinCopy(zh: "正在发布，请稍候", en: "Publishing, please wait"), style: .caption, color: CheinColor.textSecondary, align: .center)
+                    .frame(maxWidth: .infinity)
+                    .transition(.opacity)
+            }
+            ZStack {
+                CheinButton(busy ? "" : title.text(lang), enabled: !busy, haptic: ready ? .medium : .warning) {
+                    if index < 2 { go(index + 1) } else { submit() }
+                }
+                .opacity(ready || busy ? 1 : 0.4)
                 if busy {
                     ProgressView()
-                } else {
-                    Button { if index < 2 { go(index + 1) } else { submit() } } label: {
-                        L18Label(copy: index < 2 ? CheinCopy(zh: "下一步", en: "Next") : CheinCopy(zh: "发布", en: "Publish"), style: .body, weight: .semibold)
-                    }
+                        .tint(CheinColor.primaryText)
+                        .allowsHitTesting(false)
                 }
             }
+            .accessibilityLabel(Text(title.text(lang)))
+            .accessibilityHint(ready ? Text("") : Text(CheinCopy(zh: "还有必填项没填", en: "Some required fields are empty").text(lang)))
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side - 2)
+        .padding(.bottom, CheinRadius.xs)
+        .background {
+            LinearGradient(
+                stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.36)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+        }
+        .animation(CheinMotion.glass, value: busy)
     }
 
     private func scrollIfAsked(_ proxy: ScrollViewProxy, animated: Bool) {
@@ -368,51 +400,6 @@ struct PublishActivityScreen: View {
         if bump { scrollAsk += 1 }
     }
 
-    private var stepDots: some View {
-        L18Flow(spacing: CheinRadius.s) {
-            stepDot(0, CheinCopy(zh: "基本信息", en: "Basics"))
-            stepDot(1, CheinCopy(zh: "活动内容", en: "Event content"))
-            stepDot(2, CheinCopy(zh: "票务与合作", en: "Ticketing and partnerships"))
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .contain)
-    }
-
-    private func stepDot(_ index: Int, _ title: CheinCopy) -> some View {
-        let cur = index == step
-        let done = index < step
-        return Button {
-            selectTick += 1
-            go(index)
-        } label: {
-            HStack(alignment: .center, spacing: CheinRadius.xs * 0.75) {
-                Capsule()
-                    .fill(cur ? CheinColor.textPrimary : done ? CheinColor.success : CheinColor.textTertiary)
-                    .frame(width: cur ? CheinRadius.m + CheinRadius.xs / 4 : CheinRadius.xs - 1, height: CheinRadius.xs - 1)
-                    .animation(CheinMotion.pop, value: step)
-                L18Label(
-                    copy: title,
-                    style: .footnote,
-                    weight: cur ? .bold : .medium,
-                    color: cur ? CheinColor.textPrimary : done ? CheinColor.textSecondary : CheinColor.textTertiary
-                )
-            }
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L18PressStyle())
-        .disabled(busy)
-        .accessibilityAddTraits(cur ? [.isSelected, .isButton] : .isButton)
-    }
-
-    private var busyNote: some View {
-        L18Label(copy: CheinCopy(zh: "正在发布，请稍候", en: "Publishing, please wait"), style: .caption, color: CheinColor.textSecondary, align: .center)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CheinRadius.s)
-            .background(.ultraThinMaterial)
-            .transition(.opacity)
-    }
-
     // MARK: step 1 · 基本信息
 
     private var stepBasic: some View {
@@ -425,7 +412,7 @@ struct PublishActivityScreen: View {
                     .submitLabel(.done)
                     .accessibilityLabel(Text(CheinCopy(zh: "活动标题", en: "Event title").text(lang)))
             }
-            choice("addr", CheinCopy(zh: "活动地点", en: "Event location"), icon: "mappin.and.ellipse", a11y: CheinCopy(zh: "选择活动地点", en: "Choose an event location")) {
+            choice("addr", CheinCopy(zh: "活动地点", en: "Event location"), icon: "", a11y: CheinCopy(zh: "选择活动地点", en: "Choose an event location")) {
                 if place.isEmpty {
                     placeholder(CheinCopy(zh: "选择活动地点", en: "Choose an event location"))
                 } else {
@@ -981,13 +968,13 @@ struct PublishActivityScreen: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             fieldLabel(title, required: required)
             inner()
-                .padding(.horizontal, CheinRadius.m - 2)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight - CheinRadius.xs, alignment: .leading)
+                .padding(.horizontal, CheinRadius.m)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight - 2, alignment: .leading)
                 .modifier(L18PABox(bad: errors[id] != nil, focused: focused))
-            if let err = errors[id] { L18ErrorLine(copy: err).transition(.opacity) }
+            if let err = errors[id] { L18ErrorLine(copy: err).padding(.horizontal, CheinRadius.m).transition(.opacity) }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s + 2)
+        .padding(.top, CheinSpace.titleToContent)
         .animation(CheinMotion.glass, value: errors[id] != nil)
         .animation(CheinMotion.glass, value: focused)
         .id(id)
@@ -1000,22 +987,24 @@ struct PublishActivityScreen: View {
                 HStack(spacing: CheinRadius.s - 2) {
                     inner()
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: icon)
-                        .font(.chein(icon == "chevron.right" ? .footnote : .subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.5))
-                        .accessibilityHidden(true)
+                    if !icon.isEmpty {
+                        Image(systemName: icon)
+                            .font(.chein(icon == "chevron.right" ? .footnote : .subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
                 }
-                .padding(.horizontal, CheinRadius.m - 2)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight - CheinRadius.xs, alignment: .leading)
+                .padding(.horizontal, CheinRadius.m)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight - 2, alignment: .leading)
                 .modifier(L18PABox(bad: errors[id] != nil, focused: false))
-                .contentShape(CheinRadius.continuous(CheinRadius.s))
+                .contentShape(CheinRadius.continuous(CheinRadius.m))
             }
             .buttonStyle(L18PressStyle(scale: 0.98))
             .accessibilityLabel(Text(a11y.text(lang)))
-            if let err = errors[id] { L18ErrorLine(copy: err).transition(.opacity) }
+            if let err = errors[id] { L18ErrorLine(copy: err).padding(.horizontal, CheinRadius.m).transition(.opacity) }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s + 2)
+        .padding(.top, CheinSpace.titleToContent)
         .animation(CheinMotion.glass, value: errors[id] != nil)
         .id(id)
     }
@@ -1026,10 +1015,11 @@ struct PublishActivityScreen: View {
             if required {
                 L18Req(copy: title, style: .subhead, color: CheinColor.textPrimary)
             } else {
-                L18Label(copy: title, style: .subhead, weight: .semibold)
+                L18Label(copy: title, style: .subhead, weight: .semibold, color: CheinColor.textPrimary)
             }
         }
-        .padding(.horizontal, CheinRadius.xs / 4)
+        .padding(.horizontal, CheinRadius.m)
+        .padding(.bottom, 2)
     }
 
     private func placeholder(_ copy: CheinCopy) -> some View {
@@ -2134,8 +2124,8 @@ struct PublishActivityScreen: View {
 
     private static func seed(_ state: String) -> Seed {
         var seed = Seed()
-        let basic = ["step2", "step3", "submitting", "failed", "success", "review"].contains(state)
-        let deep = ["step3", "submitting", "failed", "success", "review"].contains(state)
+        let basic = ["step2", "step3", "identity", "submitting", "failed", "success", "review"].contains(state)
+        let deep = ["step3", "identity", "submitting", "failed", "success", "review"].contains(state)
         if basic {
             seed.name = "外滩夜行 · 周五场"
             seed.place = "外滩源"
@@ -2150,6 +2140,8 @@ struct PublishActivityScreen: View {
             seed.tickets = [Ticket(name: "早鸟票", price: "68", stock: "20"), Ticket(name: "双人票", price: "120", stock: "10")]
             seed.registered = true
         }
+        // Prototype `identity`: step 3 with the real-name check still to fill.
+        if state == "identity" { seed.registered = false }
         return seed
     }
 }
@@ -2323,9 +2315,9 @@ fileprivate struct L18PABox: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(bad ? CheinColor.destructive.opacity(0.1) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+            .background(bad ? CheinColor.fieldError : focused ? CheinColor.raised : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .overlay {
-                CheinRadius.continuous(CheinRadius.s).strokeBorder(
+                CheinRadius.continuous(CheinRadius.m).strokeBorder(
                     bad ? CheinColor.destructive.opacity(0.8) : CheinColor.textPrimary.opacity(focused ? 0.35 : 0),
                     lineWidth: 1.5
                 )

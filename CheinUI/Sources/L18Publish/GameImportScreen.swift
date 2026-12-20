@@ -2,13 +2,15 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+import UniformTypeIdentifiers
 
-// 导入游戏 (game-import) — proto/pages/topic-template/game-import.js. Owner 12-17: importing an outside game is its
-// own entry (模板 → ＋ → 导入游戏), separate from 发布玩法模板. Revolut layout: large left title + grey line, rounded
-// dark fields, grouped dark card of icon rows, fine print and one white pill pinned at the bottom; confirm = centred
-// card (white + grey pills); failure = bottom card with a red ×. Pop-ups follow the mini-program choice sheet
-// (退出 · title · 完成, sideways category tags with an icon, option rows with icon tile + name + note + check).
-// Flow: 填信息 → 选上传方式 → 正在读取 → 正在检查 → 可以导入 → 确认导入 → 已放进「我的游戏」→ 用它做玩法模板.
+// 导入游戏 (game-import) — proto/pages/topic-template/game-import.js, rebuilt in zzz-r2-1219f-b.js §5. Owner 12-17:
+// importing an outside game is its own entry (模板 → ＋ → 导入游戏), separate from 发布玩法模板. Revolut layout: large
+// left title, small grey group labels over dark grouped cards (游戏来源: 粘贴链接 / 扫描二维码 / 从「文件」选择),
+// fine print under each card, 150 × 200 cover beside 72 × 128 screenshots, label · value rows, one white pill docked
+// at the bottom. Owner #50: both linking an external game and uploading a package — 粘贴链接 opens an inline link
+// field, 从「文件」选择 the system document picker. Category pop-up follows the mini-program choice sheet.
+// Flow: 选来源 → 读取 / 安全检查 → 检查结果 → 信息 → 确认导入 → 已放进「我的游戏」→ 用它做玩法模板.
 // Fixture-driven (no live import provider yet): nothing here writes to the server.
 
 // MARK: - Fixtures
@@ -100,41 +102,16 @@ enum GameImportFixture {
         ])
     ]
 
-    /// 上传方式 tabs: 链接 · 扫码 · 文件.
-    static let uploadTabs: [(kind: GameImportUpload.Kind, title: CheinCopy, icon: String)] = [
+    /// 游戏来源 kinds once chosen: the icon of the source row and its grey line (链接 · 二维码 · 文件).
+    static let sourceKinds: [(kind: GameImportUpload.Kind, title: CheinCopy, icon: String)] = [
         (.link, CheinCopy(zh: "链接", en: "Link"), "link"),
-        (.scan, CheinCopy(zh: "扫码", en: "Scan"), "qrcode"),
-        (.file, CheinCopy(zh: "文件", en: "File"), "doc.badge.plus")
+        (.scan, CheinCopy(zh: "二维码", en: "QR code"), "qrcode"),
+        (.file, CheinCopy(zh: "文件", en: "File"), "doc")
     ]
 
-    static func uploadOptions(_ kind: GameImportUpload.Kind) -> [(source: GameImportUpload.Source, option: GameImportOption)] {
-        switch kind {
-        case .link:
-            return [
-                (.clipboard, GameImportOption(icon: "doc.badge.plus", name: CheinCopy(zh: "从剪贴板粘贴", en: "Paste from clipboard"), note: CheinCopy(zh: "复制了链接就点这里", en: "Tap here if you copied the link"))),
-                (.typed, GameImportOption(icon: "pencil", name: CheinCopy(zh: "手动输入", en: "Enter manually"), note: CheinCopy(zh: "回到表单里填写链接", en: "Enter the link in the form")))
-            ]
-        case .scan:
-            return [
-                (.camera, GameImportOption(icon: "qrcode", name: CheinCopy(zh: "扫描二维码", en: "Scan QR code"), note: CheinCopy(zh: "扫电脑上导出页面显示的二维码", en: "Scan the QR code on your computer's export page")))
-            ]
-        case .file:
-            return [
-                (.files, GameImportOption(icon: "doc.badge.plus", name: CheinCopy(zh: "从“文件”App 选择", en: "Choose from Files"), note: CheinCopy(zh: "支持压缩包", en: "Zip files supported"))),
-                (.icloud, GameImportOption(icon: "tray", name: CheinCopy(zh: "iCloud 云盘", en: "iCloud Drive"), note: nil)),
-                (.recent, GameImportOption(icon: "clock", name: CheinCopy(zh: "night-walk.zip", en: "night-walk.zip"), note: CheinCopy(zh: "最近使用 · 4.2 MB", en: "Recent · 4.2 MB")))
-            ]
-        }
-    }
-
-    static func pick(_ kind: GameImportUpload.Kind, _ source: GameImportUpload.Source) -> GameImportUpload {
-        let value: String
-        switch kind {
-        case .file: value = "night-walk.zip"
-        case .link where source == .typed: value = ""
-        default: value = GameImportUpload.sample.value
-        }
-        return GameImportUpload(kind: kind, source: source, value: value)
+    static func sourceKind(_ kind: GameImportUpload.Kind) -> (title: CheinCopy, icon: String) {
+        let hit = sourceKinds.first(where: { $0.kind == kind }) ?? sourceKinds[0]
+        return (hit.title, hit.icon)
     }
 
     static func sample(_ lang: CheinLang) -> GameImportDraft {
@@ -171,56 +148,62 @@ enum GameImportFixture {
 
 enum GameImportCopy {
     static let title = CheinCopy(zh: "导入游戏", en: "Import game")
-    static let subtitle = CheinCopy(zh: "把你做好的网页小游戏放进城瘾", en: "Bring a web game you made into Chein")
-    static let details = CheinCopy(zh: "游戏信息", en: "Game details")
-    static let cover = CheinCopy(zh: "封面", en: "Cover")
-    static let uploadCover = CheinCopy(zh: "上传封面", en: "Upload cover")
+    static let source = CheinCopy(zh: "游戏来源", en: "Source")
+    static let pasteLink = CheinCopy(zh: "粘贴链接", en: "Paste a link")
+    static let pasteLinkDetail = CheinCopy(zh: "网页小游戏的地址", en: "Web game address")
+    static let scanQR = CheinCopy(zh: "扫描二维码", en: "Scan a QR code")
+    static let scanQRDetail = CheinCopy(zh: "扫电脑上的导出页", en: "From the export page on your computer")
+    static let fromFiles = CheinCopy(zh: "从「文件」选择", en: "Choose from Files")
+    static let fromFilesDetail = CheinCopy(zh: "压缩包 · 最大 50MB", en: "Zip · up to 50 MB")
+    static let rights = CheinCopy(zh: "只能导入你有权发布的游戏", en: "Only import games you have the rights to")
+    static let changeSource = CheinCopy(zh: "换一个来源", en: "Change source")
+    static let removeSource = CheinCopy(zh: "移除来源", en: "Remove source")
+    static let linkPrompt = CheinCopy(zh: "粘贴或输入游戏链接", en: "Paste or type the game link")
+    static let read = CheinCopy(zh: "读取游戏", en: "Read the game")
+    static let safety = CheinCopy(zh: "安全检查", en: "Safety check")
+    static let phone = CheinCopy(zh: "适配手机", en: "Fit to phone")
+    static let inProgress = CheinCopy(zh: "进行中", en: "In progress")
+    static let canImport = CheinCopy(zh: "可以导入", en: "Ready")
+    static let unreadable = CheinCopy(zh: "读不出来", en: "Unreadable")
+    static let failFoot = CheinCopy(zh: "链接打不开，或文件已损坏", en: "The link won't open or the file is damaged")
+    static let checks = CheinCopy(zh: "检查结果", en: "Checks")
+    static let statGame = CheinCopy(zh: "网页游戏", en: "Web game")
+    static let statAge = CheinCopy(zh: "适合年龄", en: "Age")
+    static let statLinks = CheinCopy(zh: "外部跳转", en: "Outside links")
+    static let safetyPassed = CheinCopy(zh: "安全检查通过", en: "Safety check passed")
+    static let safetyPassedDetail = CheinCopy(zh: "没有外部跳转和付费入口", en: "No outside links or payments")
+    static let location = CheinCopy(zh: "会用到定位", en: "Uses location")
+    static let locationDetail = CheinCopy(zh: "玩家可以拒绝", en: "Players can say no")
+    static let trial = CheinCopy(zh: "试玩一下", en: "Try it")
+    static let trialDetail = CheinCopy(zh: "和玩家看到的一样", en: "Exactly what players see")
+    static let trialOpened = CheinCopy(zh: "打开试玩", en: "Opening the trial")
+    static let details = CheinCopy(zh: "游戏信息", en: "Game info")
+    static let addCover = CheinCopy(zh: "添加封面", en: "Add a cover")
     static let changeCover = CheinCopy(zh: "更换封面", en: "Change cover")
-    static let coverUploaded = CheinCopy(zh: "封面已上传", en: "Cover uploaded")
-    static let shot = CheinCopy(zh: "截图", en: "Screenshot")
-    static let shotDeleted = CheinCopy(zh: "已删除截图", en: "Screenshot deleted")
-    static let name = CheinCopy(zh: "游戏名称", en: "Game name")
+    static let change = CheinCopy(zh: "更换", en: "Change")
+    static let coverUploaded = CheinCopy(zh: "封面已更新", en: "Cover updated")
+    static let shot = CheinCopy(zh: "截图", en: "Shot")
+    static let addShot = CheinCopy(zh: "添加截图", en: "Add a screenshot")
+    static let shotDeleted = CheinCopy(zh: "已删除截图", en: "Screenshot removed")
+    static let name = CheinCopy(zh: "名称", en: "Name")
     static let namePrompt = CheinCopy(zh: "给游戏起个名字", en: "Name your game")
     static let category = CheinCopy(zh: "分类", en: "Category")
-    static let categoryPrompt = CheinCopy(zh: "选择分类", en: "Choose a category")
-    static let desc = CheinCopy(zh: "简介", en: "Intro")
-    static let descPrompt = CheinCopy(zh: "介绍一下怎么玩、适合谁、大概玩多久", en: "How to play, who it's for, about how long it takes")
-    static let upload = CheinCopy(zh: "上传方式", en: "Upload method")
-    static let uploadPrompt = CheinCopy(zh: "选择上传方式", en: "Choose upload method")
-    static let typed = CheinCopy(zh: "手动输入", en: "Enter manually")
-    static let linkPrompt = CheinCopy(zh: "粘贴或输入游戏链接", en: "Paste or type the game link")
-    static let read = CheinCopy(zh: "读取游戏", en: "Read game")
-    static let reading = CheinCopy(zh: "正在读取游戏", en: "Reading the game")
-    static let readDone = CheinCopy(zh: "读取完成", en: "Read")
-    static let safety = CheinCopy(zh: "安全检查", en: "Safety check")
-    static let safetyDetail = CheinCopy(zh: "确认没有外部跳转和付费入口", en: "Making sure there are no outside links or payments")
-    static let phone = CheinCopy(zh: "适配手机", en: "Fitting to phone")
-    static let inProgress = CheinCopy(zh: "进行中", en: "In progress")
-    static let canImport = CheinCopy(zh: "可以导入", en: "Ready to import")
-    static let webGame = CheinCopy(zh: "网页游戏 · \(GameImportFixture.size)", en: "Web game · \(GameImportFixture.size)")
-    static let trial = CheinCopy(zh: "试玩一下", en: "Try it out")
-    static let trialDetail = CheinCopy(zh: "和玩家看到的一样", en: "Exactly what players will see")
-    static let trialOpened = CheinCopy(zh: "打开试玩", en: "Opening the trial")
-    static let safetyPassed = CheinCopy(zh: "安全检查通过", en: "Safety check passed")
-    static let safetyPassedDetail = CheinCopy(zh: "没有发现外部跳转和付费入口", en: "No outside links or payments found")
-    static let location = CheinCopy(zh: "会用到定位", en: "Uses location")
-    static let locationDetail = CheinCopy(zh: "用来判断玩家是否走到点位，玩家可以拒绝", en: "To tell when players reach a spot. Players can decline")
-    static let age = CheinCopy(zh: "适合 \(GameImportFixture.age) 玩家", en: "For \(GameImportFixture.age) players")
-    static let ageDetail = CheinCopy(zh: "审核时会再确认一次", en: "Confirmed again during review")
-    static let fineMissing = CheinCopy(zh: "填好带 * 的信息就可以导入", en: "Fill in the fields marked * to import")
-    static let fine = CheinCopy(
-        zh: "只能导入你有权发布的游戏。导入后只有你能看到，审核通过后就能在玩法模板里选它",
-        en: "Only import games you have the right to publish. Only you can see it until it's approved, then you can pick it in gameplay templates"
-    )
-    static let confirmMessage = CheinCopy(zh: "会放进「我的游戏」，审核通过前只有你能看到", en: "It goes into My games. Only you can see it until it's approved")
-    static let confirm = CheinCopy(zh: "确认导入", en: "Import")
-    static let failTitle = CheinCopy(zh: "这个游戏读不出来", en: "We couldn't read this game")
-    static let failMessage = CheinCopy(zh: "链接打不开，或者文件已经损坏。换一个再试试", en: "The link won't open or the file is damaged. Try another one")
+    static let categoryPrompt = CheinCopy(zh: "选择分类", en: "Category")
+    static let choose = CheinCopy(zh: "选择", en: "Choose")
+    static let desc = CheinCopy(zh: "简介", en: "Description")
+    static let descPrompt = CheinCopy(zh: "怎么玩、适合谁、玩多久", en: "How to play, who it's for, how long")
+    static let required = CheinCopy(zh: "封面、名称、分类、简介必填", en: "Cover, name, category and description are required")
+    static let confirmMessage = CheinCopy(zh: "审核通过前只有你能看到", en: "Only you can see it until it's approved")
+    static let confirm = CheinCopy(zh: "导入", en: "Import")
+    static let failTitle = CheinCopy(zh: "这个游戏读不出来", en: "Couldn't read this game")
+    static let failMessage = CheinCopy(zh: "换一个链接或文件再试", en: "Try another link or file")
+    static let tryAnother = CheinCopy(zh: "换一个", en: "Try another")
     static let doneTitle = CheinCopy(zh: "已放进「我的游戏」", en: "Added to My games")
     static let doneDetail = CheinCopy(zh: "审核通常在 1 个工作日内完成，通过后会通知你", en: "Review usually takes 1 working day. We'll let you know")
     static let inReview = CheinCopy(zh: "审核中 · 只有你能看到", en: "In review · Only you can see it")
     static let makeTemplate = CheinCopy(zh: "用它做玩法模板", en: "Make a gameplay template with it")
     static let leave = CheinCopy(zh: "退出", en: "Leave")
+    static let pasted = CheinCopy(zh: "已粘贴链接", en: "Link pasted")
     static let scanned = CheinCopy(zh: "已识别二维码", en: "QR code recognised")
     static let signedOutTitle = CheinCopy(zh: "登录后查看", en: "Log in to view")
     static let signedOutDetail = CheinCopy(zh: "登录后导入你自己做的游戏", en: "Sign in to import a game you made")
@@ -231,7 +214,7 @@ enum GameImportCopy {
     }
 
     static func deleteShot(_ index: Int) -> CheinCopy {
-        CheinCopy(zh: "删除截图 \(index)", en: "Delete screenshot \(index)")
+        CheinCopy(zh: "删除截图 \(index)", en: "Remove screenshot \(index)")
     }
 }
 
@@ -239,7 +222,6 @@ enum GameImportCopy {
 
 private enum GameImportSheet: String, Identifiable {
     case category
-    case upload
     var id: String { rawValue }
 }
 
@@ -256,6 +238,7 @@ struct GameImportScreen: View {
     @State private var draft: GameImportDraft
     @State private var touched = false
     @State private var sheet: GameImportSheet?
+    @State private var importing = false
     @State private var toast: CheinCopy?
     @State private var toastSeq = 0
     @State private var passed = 0
@@ -313,7 +296,7 @@ struct GameImportScreen: View {
                     title: GameImportCopy.confirmTitle(draft.name),
                     message: GameImportCopy.confirmMessage,
                     confirm: GameImportCopy.confirm,
-                    cancel: L18Copy.back,
+                    cancel: L18Copy.cancel,
                     danger: false,
                     onConfirm: { go("done") },
                     onCancel: { go("ready") }
@@ -323,8 +306,8 @@ struct GameImportScreen: View {
                 CheinAlertHost(
                     GameImportCopy.failTitle.text(lang),
                     message: GameImportCopy.failMessage.text(lang),
-                    actions: [CheinPopupAction(L18Copy.gotIt.text(lang)) { go("filled") }],
-                    showsCancel: false,
+                    actions: [CheinPopupAction(GameImportCopy.tryAnother.text(lang)) { removeSource() }],
+                    cancel: L18Copy.cancel.text(lang),
                     onClose: { go("filled") }
                 )
             }
@@ -346,24 +329,14 @@ struct GameImportScreen: View {
                     touched = true
                     sheet = nil
                 }
-            case .upload:
-                GameImportUploadSheet(initial: draft.upload) { pick in
-                    draft.upload = pick
-                    touched = true
-                    sheet = nil
-                    if let pick, !pick.value.isEmpty {
-                        go("reading")
-                    } else {
-                        go("filled")
-                        if pick?.source == .typed {
-                            Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 450_000_000)
-                                focus = .link
-                            }
-                        }
-                    }
-                }
             }
+        }
+        // 从「文件」选择: the system document picker (Files, iCloud Drive, recents).
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.zip, .archive]) { result in
+            guard case .success(let url) = result else { return }
+            draft.upload = GameImportUpload(kind: .file, source: .files, value: url.lastPathComponent)
+            touched = true
+            go("reading")
         }
         .l18SwipeGuard(sheet == nil && !overlayShown)
         .onAppear {
@@ -401,7 +374,7 @@ struct GameImportScreen: View {
 
     // MARK: Flow
 
-    /// 正在读取 → 正在检查 → 可以导入 (or the failure card for a link that cannot be read).
+    /// 正在读取 → 正在检查 → 可以导入 (or the failure alert for a link that cannot be read).
     private func advance() async {
         let wait: UInt64
         switch phase {
@@ -435,6 +408,45 @@ struct GameImportScreen: View {
         l18Leave(popAction, dismiss)
     }
 
+    /// 粘贴链接: an inline link field (the keyboard's paste puts the copied address in).
+    private func pasteLink() {
+        taps += 1
+        withAnimation(motion) {
+            draft.upload = GameImportUpload(kind: .link, source: .typed, value: "")
+            touched = true
+            phase = "filled"
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            focus = .link
+        }
+    }
+
+    /// 扫描二维码: no camera scanner in this package yet; the fixture reads the sample export link.
+    private func scanCode() {
+        taps += 1
+        focus = nil
+        draft.upload = GameImportUpload(kind: .scan, source: .camera, value: GameImportUpload.sample.value)
+        touched = true
+        say(GameImportCopy.scanned)
+        go("reading")
+    }
+
+    private func chooseFile() {
+        taps += 1
+        focus = nil
+        importing = true
+    }
+
+    private func removeSource() {
+        focus = nil
+        withAnimation(motion) {
+            draft.upload = nil
+            touched = true
+            phase = "filled"
+        }
+    }
+
     // MARK: Chrome
 
     private var nav: some View {
@@ -446,11 +458,13 @@ struct GameImportScreen: View {
         .frame(height: CheinHit.minimum)
     }
 
-    private func heading(_ title: CheinCopy, _ subtitle: CheinCopy, center: Bool = false) -> some View {
+    private func heading(_ title: CheinCopy, _ subtitle: CheinCopy? = nil, center: Bool = false) -> some View {
         VStack(alignment: center ? .center : .leading, spacing: 6) {
             L18Label(copy: title, style: .largeTitle, weight: .bold, align: center ? .center : .leading)
                 .accessibilityAddTraits(.isHeader)
-            L18Label(copy: subtitle, style: .subhead, color: CheinColor.textSecondary, align: center ? .center : .leading)
+            if let subtitle {
+                L18Label(copy: subtitle, style: .subhead, color: CheinColor.textSecondary, align: center ? .center : .leading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: center ? .center : .leading)
     }
@@ -460,112 +474,273 @@ struct GameImportScreen: View {
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                heading(GameImportCopy.title, GameImportCopy.subtitle)
+                heading(GameImportCopy.title)
+                    .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 6)
+                sourceSection
+                if checked {
+                    checksSection
+                        .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)))
+                }
                 details
-                uploadSection
             }
-            .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.titleToContent)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomBar(fine: checked && !draft.filled ? GameImportCopy.fineMissing : GameImportCopy.fine) {
-                pill(GameImportCopy.title, primary: true, enabled: canImport, haptic: .medium) {
+            GameImportDock {
+                GameImportPill(title: GameImportCopy.title, primary: true, enabled: canImport, haptic: .medium) {
                     if canImport { go("confirm") }
                 }
             }
         }
     }
 
-    private var details: some View {
+    // MARK: 游戏来源
+
+    private var sourceSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L18Label(copy: GameImportCopy.details, style: .title3, weight: .bold)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, CheinSpace.sectionTop - 4)
-                .padding(.bottom, CheinRadius.xs + 2)
-            coverTile
-            shotStrip
-                .padding(.top, CheinRadius.xs)
-            fieldLabel(GameImportCopy.name, counter: "\(draft.name.count)/\(GameImportFixture.nameLimit)")
-            TextField("", text: $draft.name, prompt: prompt(GameImportCopy.namePrompt))
-                .focused($focus, equals: .name)
-                .submitLabel(.next)
-                .onSubmit { focus = .desc }
-                .modifier(GameImportFieldStyle())
-                .accessibilityLabel(GameImportCopy.name.text(lang))
-                .disabled(busy)
-                .onChange(of: draft.name) { _, _ in touched = true }
-            fieldLabel(GameImportCopy.category)
-            selectRow(icon: nil, value: draft.category.map { Text($0.label.text(lang)) }, placeholder: GameImportCopy.categoryPrompt) {
-                focus = nil
-                sheet = .category
-            }
-            .disabled(busy)
-            .accessibilityLabel(GameImportCopy.category.text(lang))
-            .accessibilityValue(draft.category?.label.text(lang) ?? GameImportCopy.categoryPrompt.text(lang))
-            fieldLabel(GameImportCopy.desc, counter: "\(draft.desc.count)/\(GameImportFixture.descLimit)")
-            ZStack(alignment: .topLeading) {
-                if draft.desc.isEmpty {
-                    Text(GameImportCopy.descPrompt.text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.vertical, CheinRadius.s + 2)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+            GameImportGroupLabel(copy: GameImportCopy.source, first: true)
+            if let up = draft.upload, typingLink {
+                linkEntry(up)
+                    .transition(.opacity)
+            } else if let up = draft.upload {
+                chosenSource(up)
+                    .transition(.opacity)
+                if phase == "failed" {
+                    GameImportFootnote(text: Text(GameImportCopy.failFoot.text(lang)), bad: true)
                 }
-                TextEditor(text: $draft.desc)
-                    .focused($focus, equals: .desc)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, CheinSpace.side - 5)
-                    .padding(.vertical, CheinRadius.xs - 2)
-                    .accessibilityLabel(GameImportCopy.desc.text(lang))
-                    .disabled(busy)
-                    .onChange(of: draft.desc) { _, _ in touched = true }
+            } else {
+                GameImportGroupCard {
+                    sourceOption("link", tint: CheinColor.accent, GameImportCopy.pasteLink, GameImportCopy.pasteLinkDetail) { pasteLink() }
+                    GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                    sourceOption("qrcode", tint: nil, GameImportCopy.scanQR, GameImportCopy.scanQRDetail) { scanCode() }
+                    GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                    sourceOption("doc", tint: nil, GameImportCopy.fromFiles, GameImportCopy.fromFilesDetail) { chooseFile() }
+                }
+                .transition(.opacity)
+                GameImportFootnote(text: Text(GameImportCopy.rights.text(lang)))
             }
-            .frame(minHeight: 112, alignment: .topLeading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m + 2))
         }
     }
 
-    private var coverTile: some View {
-        Button {
-            draft.cover = GameImportFixture.cover
-            touched = true
-            taps += 1
-            say(GameImportCopy.coverUploaded)
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                CheinColor.surface
-                if let cover = draft.cover {
-                    CheinPicture(cover)
-                    Label(GameImportCopy.cover.text(lang), systemImage: "camera")
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinRadius.s - 2)
-                        .padding(.vertical, 5)
-                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.s))
-                        .padding(CheinRadius.s)
-                } else {
-                    VStack(spacing: 6) {
-                        Image(systemName: "camera").font(.chein(.title2))
-                        Text(GameImportCopy.uploadCover.text(lang)).font(.chein(.subhead))
-                    }
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
-            .contentShape(CheinRadius.continuous(CheinRadius.card))
+    private func sourceOption(_ icon: String, tint: Color?, _ title: CheinCopy, _ detail: CheinCopy, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            GameImportRowLabel(icon: icon, tint: tint, title: Text(title.text(lang)), subtitle: Text(detail.text(lang)), chevron: true)
         }
-        .buttonStyle(L18PressStyle(scale: 0.98))
-        .disabled(busy)
-        .accessibilityLabel((draft.cover == nil ? GameImportCopy.uploadCover : GameImportCopy.changeCover).text(lang))
+        .buttonStyle(GameImportRowStyle())
+    }
+
+    /// The chosen source as one row (tap → 换一个来源), with the reading steps below it while busy.
+    private func chosenSource(_ up: GameImportUpload) -> some View {
+        let kind = GameImportFixture.sourceKind(up.kind)
+        let shown = up.value.replacingOccurrences(of: #"^https?://"#, with: "", options: .regularExpression)
+        let status: GameImportStatus? = phase == "failed"
+            ? GameImportStatus(color: CheinColor.destructive, copy: GameImportCopy.unreadable)
+            : checked ? GameImportStatus(color: CheinColor.success, copy: GameImportCopy.canImport) : nil
+        let reading = phase == "reading"
+        return GameImportGroupCard {
+            Menu {
+                Button { pasteLink() } label: { Label(GameImportCopy.pasteLink.text(lang), systemImage: "link") }
+                Button { scanCode() } label: { Label(GameImportCopy.scanQR.text(lang), systemImage: "qrcode") }
+                Button { chooseFile() } label: { Label(GameImportCopy.fromFiles.text(lang), systemImage: "doc") }
+                Button(role: .destructive) { removeSource() } label: { Label(GameImportCopy.removeSource.text(lang), systemImage: "trash") }
+            } label: {
+                GameImportRowLabel(icon: kind.icon, tint: nil, title: Text(verbatim: shown), subtitle: Text(kind.title.text(lang)), chevron: !busy, status: status)
+            }
+            .menuIndicator(.hidden)
+            .tint(CheinColor.textPrimary)
+            .disabled(busy)
+            .accessibilityHint(GameImportCopy.changeSource.text(lang))
+            if busy {
+                GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                GameImportStepRow(step: reading ? .running : .done, title: GameImportCopy.read)
+                GameImportRowDivider(inset: GameImportStepRow.textInset)
+                GameImportStepRow(step: reading ? .waiting : .running, title: GameImportCopy.safety)
+                GameImportRowDivider(inset: GameImportStepRow.textInset)
+                GameImportStepRow(step: .waiting, title: GameImportCopy.phone)
+            }
+        }
+        .animation(motion, value: phase)
+    }
+
+    private func linkEntry(_ up: GameImportUpload) -> some View {
+        let link = Binding(
+            get: { draft.upload?.value ?? "" },
+            set: { draft.upload?.value = $0 }
+        )
+        let ready = !up.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
+            GameImportGroupCard {
+                HStack(spacing: CheinRadius.s) {
+                    GameImportIconTile(icon: "link", tint: CheinColor.accent)
+                        .accessibilityHidden(true)
+                    TextField("", text: link, prompt: prompt(GameImportCopy.linkPrompt))
+                        .focused($focus, equals: .link)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .submitLabel(.go)
+                        .onSubmit { if ready { go("reading") } }
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .tint(CheinColor.textPrimary)
+                        .accessibilityLabel(GameImportCopy.linkPrompt.text(lang))
+                    Button(L18Copy.cancel.text(lang)) { removeSource() }
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .buttonStyle(.plain)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.rowHeight + 8)
+            }
+            GameImportPill(title: GameImportCopy.read, primary: false, enabled: ready, haptic: .light) {
+                focus = nil
+                go("reading")
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s - 2)
+            GameImportFootnote(text: Text(GameImportCopy.rights.text(lang)))
+        }
+    }
+
+    // MARK: 检查结果
+
+    private var checksSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GameImportGroupLabel(copy: GameImportCopy.checks)
+            GameImportStats(items: [
+                GameImportStat(value: "4.2", unit: "MB", label: GameImportCopy.statGame),
+                GameImportStat(value: GameImportFixture.age, unit: nil, label: GameImportCopy.statAge),
+                GameImportStat(value: "0", unit: nil, label: GameImportCopy.statLinks)
+            ])
+            GameImportGroupCard {
+                GameImportRowLabel(icon: "checkmark.shield", tint: CheinColor.success, title: Text(GameImportCopy.safetyPassed.text(lang)), subtitle: Text(GameImportCopy.safetyPassedDetail.text(lang)))
+                    .accessibilityElement(children: .combine)
+                GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                GameImportRowLabel(icon: "mappin", tint: nil, title: Text(GameImportCopy.location.text(lang)), subtitle: Text(GameImportCopy.locationDetail.text(lang)))
+                    .accessibilityElement(children: .combine)
+                GameImportRowDivider(inset: GameImportRowLabel.textInset)
+                Button {
+                    taps += 1
+                    say(GameImportCopy.trialOpened)
+                } label: {
+                    GameImportRowLabel(icon: "play", tint: nil, title: Text(GameImportCopy.trial.text(lang)), subtitle: Text(GameImportCopy.trialDetail.text(lang)), chevron: true)
+                }
+                .buttonStyle(GameImportRowStyle())
+            }
+            .padding(.top, CheinSpace.side)
+        }
+    }
+
+    // MARK: 游戏信息
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GameImportGroupLabel(copy: GameImportCopy.details)
+            HStack(alignment: .center, spacing: CheinRadius.s - 2) {
+                GameImportCoverTile(
+                    path: draft.cover,
+                    icon: "camera.fill",
+                    add: GameImportCopy.addCover,
+                    change: GameImportCopy.change,
+                    label: draft.cover == nil ? GameImportCopy.addCover : GameImportCopy.changeCover
+                ) {
+                    draft.cover = GameImportFixture.cover
+                    touched = true
+                    taps += 1
+                    say(GameImportCopy.coverUploaded)
+                }
+                .disabled(busy)
+                shotStrip
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
+            GameImportGroupCard {
+                HStack(spacing: CheinRadius.s) {
+                    GameImportRowTitle(copy: GameImportCopy.name)
+                    TextField("", text: $draft.name, prompt: prompt(GameImportCopy.namePrompt))
+                        .focused($focus, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .desc }
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .tint(CheinColor.textPrimary)
+                        .accessibilityLabel(GameImportCopy.name.text(lang))
+                        .onChange(of: draft.name) { _, _ in touched = true }
+                    Text(verbatim: "\(draft.name.count)/\(GameImportFixture.nameLimit)")
+                        .font(.chein(.footnote).monospacedDigit())
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .contentTransition(.numericText())
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.rowHeight + 8)
+                .disabled(busy)
+                GameImportRowDivider()
+                Button {
+                    taps += 1
+                    focus = nil
+                    sheet = .category
+                } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        GameImportRowTitle(copy: GameImportCopy.category)
+                        Spacer(minLength: CheinRadius.xs)
+                        Text((draft.category?.label ?? GameImportCopy.choose).text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(draft.category == nil ? CheinColor.textTertiary : CheinColor.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.rowHeight + 8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(GameImportRowStyle())
+                .disabled(busy)
+                .accessibilityLabel(GameImportCopy.category.text(lang))
+                .accessibilityValue((draft.category?.label ?? GameImportCopy.choose).text(lang))
+                GameImportRowDivider()
+                ZStack(alignment: .topLeading) {
+                    if draft.desc.isEmpty {
+                        Text(GameImportCopy.descPrompt.text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.vertical, CheinRadius.s + 2)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    TextEditor(text: $draft.desc)
+                        .focused($focus, equals: .desc)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .tint(CheinColor.textPrimary)
+                        .scrollContentBackground(.hidden)
+                        .padding(.horizontal, CheinSpace.side - 5)
+                        .padding(.vertical, CheinRadius.xs - 2)
+                        .accessibilityLabel(GameImportCopy.desc.text(lang))
+                        .onChange(of: draft.desc) { _, _ in touched = true }
+                }
+                .frame(minHeight: 96, alignment: .topLeading)
+                .disabled(busy)
+            }
+            GameImportFootnote(text: detailsFoot)
+        }
+    }
+
+    /// `0/200 · 封面、名称、分类、简介必填` (the red half only while something is missing).
+    private var detailsFoot: Text {
+        let count = Text(verbatim: "\(draft.desc.count)/\(GameImportFixture.descLimit)")
+        guard !draft.filled else { return count }
+        return count + Text(verbatim: " · ") + Text(GameImportCopy.required.text(lang)).foregroundStyle(CheinColor.destructive)
     }
 
     private var shotStrip: some View {
@@ -579,13 +754,13 @@ struct GameImportScreen: View {
                         say(GameImportCopy.shotDeleted)
                     } label: {
                         CheinPicture(path)
-                            .frame(width: 84, height: 112)
-                            .clipShape(CheinRadius.continuous(CheinRadius.m))
+                            .frame(width: 72, height: 128)
+                            .clipShape(CheinRadius.continuous(CheinRadius.s + 2))
                             .overlay(alignment: .topTrailing) {
                                 Image(systemName: "xmark")
                                     .font(.chein(.caption, weight: .bold))
                                     .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: 22, height: 22)
+                                    .frame(width: 20, height: 20)
                                     .background(CheinColor.primaryText.opacity(0.6), in: Circle())
                                     .padding(6)
                             }
@@ -601,18 +776,18 @@ struct GameImportScreen: View {
                         touched = true
                         taps += 1
                     } label: {
-                        VStack(spacing: 6) {
+                        VStack(spacing: 4) {
                             Image(systemName: "plus").font(.chein(.title3))
-                            Text(GameImportCopy.shot.text(lang)).font(.chein(.caption))
+                            Text(GameImportCopy.shot.text(lang)).font(.chein(.caption, weight: .medium))
                         }
                         .foregroundStyle(CheinColor.textSecondary)
-                        .frame(width: 84, height: 112)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                        .frame(width: 72, height: 128)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s + 2))
                     }
                     .buttonStyle(L18PressStyle())
+                    .accessibilityLabel(GameImportCopy.addShot.text(lang))
                 }
             }
-            .padding(.bottom, 2)
         }
         .disabled(busy)
     }
@@ -621,256 +796,7 @@ struct GameImportScreen: View {
         Text(copy.text(lang)).foregroundStyle(CheinColor.textTertiary)
     }
 
-    /// `.gi-lbl`: grey label with a red * on the left, a counter on the right.
-    private func fieldLabel(_ copy: CheinCopy, counter: String? = nil) -> some View {
-        HStack {
-            (Text(copy.text(lang)) + Text(verbatim: "*").foregroundStyle(CheinColor.destructive))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-            Spacer(minLength: CheinRadius.xs)
-            if let counter {
-                Text(verbatim: counter)
-                    .font(.chein(.footnote).monospacedDigit())
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .contentTransition(.numericText())
-            }
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs)
-    }
-
-    /// `.gi-sel`: a rounded dark row that opens a pop-up.
-    private func selectRow(icon: String?, value: Text?, placeholder: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            HStack(spacing: CheinRadius.s - 2) {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityHidden(true)
-                }
-                if let value {
-                    value
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                } else {
-                    Text(placeholder.text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
-                Spacer(minLength: CheinRadius.xs)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m + 2))
-            .contentShape(CheinRadius.continuous(CheinRadius.m + 2))
-        }
-        .buttonStyle(L18PressStyle(scale: 0.98))
-    }
-
-    // MARK: Upload
-
-    private var uploadSummary: Text? {
-        guard let up = draft.upload,
-              let tab = GameImportFixture.uploadTabs.first(where: { $0.kind == up.kind }) else { return nil }
-        let summary: String
-        if up.kind == .file {
-            summary = up.value
-        } else if up.source == .typed && up.value.isEmpty {
-            summary = GameImportCopy.typed.text(lang)
-        } else {
-            summary = up.value.replacingOccurrences(of: #"^https?://"#, with: "", options: .regularExpression)
-        }
-        return Text(tab.title.text(lang) + " · ") + Text(summary).foregroundStyle(CheinColor.textSecondary)
-    }
-
-    private var uploadSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            fieldLabel(GameImportCopy.upload)
-            selectRow(
-                icon: draft.upload.flatMap { up in GameImportFixture.uploadTabs.first(where: { $0.kind == up.kind })?.icon },
-                value: uploadSummary,
-                placeholder: GameImportCopy.uploadPrompt
-            ) {
-                focus = nil
-                sheet = .upload
-            }
-            .disabled(busy)
-            .accessibilityLabel(GameImportCopy.upload.text(lang))
-            if typingLink, let up = draft.upload {
-                linkEntry(up)
-                    .transition(.opacity.combined(with: .offset(y: -CheinRadius.xs)))
-            }
-            if busy {
-                progressCard
-                    .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)))
-            } else if checked {
-                resultCard
-                    .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)))
-            }
-        }
-    }
-
-    private func linkEntry(_ up: GameImportUpload) -> some View {
-        let link = Binding(
-            get: { draft.upload?.value ?? "" },
-            set: { draft.upload?.value = $0 }
-        )
-        let ready = !up.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return VStack(spacing: CheinRadius.s - 2) {
-            TextField("", text: link, prompt: prompt(GameImportCopy.linkPrompt))
-                .focused($focus, equals: .link)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                #endif
-                .submitLabel(.go)
-                .onSubmit { if ready { go("reading") } }
-                .modifier(GameImportFieldStyle())
-                .accessibilityLabel(GameImportCopy.linkPrompt.text(lang))
-            pill(GameImportCopy.read, primary: false, enabled: ready, haptic: .light) {
-                focus = nil
-                go("reading")
-            }
-        }
-        .padding(.top, CheinRadius.s - 2)
-    }
-
-    private var progressCard: some View {
-        let reading = phase == "reading"
-        return VStack(spacing: 0) {
-            stepRow(done: !reading, active: reading, title: reading ? GameImportCopy.reading : GameImportCopy.readDone, detail: nil)
-            stepRow(done: false, active: !reading, title: GameImportCopy.safety, detail: GameImportCopy.safetyDetail)
-            stepRow(done: false, active: false, title: GameImportCopy.phone, detail: nil)
-        }
-        .padding(.vertical, 6)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.top, CheinRadius.s - 2)
-    }
-
-    private func stepRow(done: Bool, active: Bool, title: CheinCopy, detail: CheinCopy?) -> some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
-            Group {
-                if done {
-                    Image(systemName: "checkmark").foregroundStyle(CheinColor.accent)
-                } else if active {
-                    GameImportSpinner()
-                        .accessibilityLabel(GameImportCopy.inProgress.text(lang))
-                } else {
-                    Image(systemName: "clock").foregroundStyle(CheinColor.textPrimary)
-                }
-            }
-            .font(.chein(.body, weight: .semibold))
-            .frame(width: 28, height: 22)
-            .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 2) {
-                L18Label(copy: title, style: .body, weight: .semibold, color: done || active ? CheinColor.textPrimary : CheinColor.textSecondary)
-                if let detail {
-                    L18Label(copy: detail, style: .subhead, color: CheinColor.textSecondary)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.vertical, CheinRadius.s + 2)
-        .frame(minHeight: 56)
-        .accessibilityElement(children: .combine)
-        .animation(motion, value: done)
-    }
-
-    private var resultCard: some View {
-        VStack(spacing: 0) {
-            infoRow("checkmark", GameImportCopy.canImport, GameImportCopy.webGame)
-            Button {
-                taps += 1
-                say(GameImportCopy.trialOpened)
-            } label: {
-                infoRow("play", GameImportCopy.trial, GameImportCopy.trialDetail, chevron: true)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(GameImportRowStyle())
-            infoRow("lock", GameImportCopy.safetyPassed, GameImportCopy.safetyPassedDetail)
-            infoRow("mappin", GameImportCopy.location, GameImportCopy.locationDetail)
-            infoRow("person", GameImportCopy.age, GameImportCopy.ageDetail)
-        }
-        .padding(.vertical, 6)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
-        .padding(.top, CheinRadius.s - 2)
-    }
-
-    private func infoRow(_ icon: String, _ title: CheinCopy, _ detail: CheinCopy, chevron: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
-            Image(systemName: icon)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: 28, height: 22)
-                .padding(.top, 2)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                L18Label(copy: title, style: .body, weight: .semibold)
-                L18Label(copy: detail, style: .subhead, color: CheinColor.textSecondary)
-            }
-            Spacer(minLength: 0)
-            if chevron {
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .padding(.top, CheinRadius.s)
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.vertical, CheinRadius.s + 2)
-        .frame(minHeight: 56)
-        .accessibilityElement(children: .combine)
-    }
-
-    // MARK: Bottom bar + pills
-
-    private func bottomBar<Buttons: View>(fine: CheinCopy?, @ViewBuilder buttons: () -> Buttons) -> some View {
-        VStack(spacing: CheinRadius.s) {
-            if let fine {
-                L18Label(copy: fine, style: .footnote, color: CheinColor.textSecondary, align: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 6)
-                    .animation(nil, value: fine.zh)
-            }
-            buttons()
-        }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.top, CheinSpace.side + 2)
-        .padding(.bottom, CheinRadius.xs)
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.92), location: 0.15),
-                    .init(color: CheinColor.ground, location: 0.3)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-        }
-    }
-
-    private func pill(_ title: CheinCopy, primary: Bool, enabled: Bool = true, haptic: CheinHaptic, action: @escaping () -> Void) -> some View {
-        GameImportPill(title: title, primary: primary, enabled: enabled, haptic: haptic, action: action)
-    }
-
-    // MARK: Failure + done
+    // MARK: Done
 
     private var donePage: some View {
         let category = draft.category ?? GameImportCategory(group: 0, item: 1)
@@ -909,35 +835,305 @@ struct GameImportScreen: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomBar(fine: nil) {
+            GameImportDock {
                 VStack(spacing: CheinRadius.s - 2) {
-                    pill(GameImportCopy.makeTemplate, primary: true, haptic: .medium) {
+                    GameImportPill(title: GameImportCopy.makeTemplate, primary: true, enabled: true, haptic: .medium) {
                         opened = CheinLink.to("template-editor")
                         pushed = L18Route("template-editor", params: ["game": "import"])
                     }
-                    pill(L18Copy.done, primary: false, haptic: .light) { leave() }
+                    GameImportPill(title: L18Copy.done, primary: false, enabled: true, haptic: .light) { leave() }
                 }
             }
         }
     }
 }
 
-// MARK: - Pieces
+// MARK: - Grouped rows (shared with 导入 AR 模型)
 
-/// `.gi-in`: 56 pt rounded dark field.
-struct GameImportFieldStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textPrimary)
-            .tint(CheinColor.textPrimary)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: 56)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m + 2))
+/// `.tb-h`: small grey group label above a card (16 pt in from the card edge).
+struct GameImportGroupLabel: View {
+    var copy: CheinCopy
+    var first = false
+
+    var body: some View {
+        L18Label(copy: copy, style: .footnote, color: CheinColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, first ? CheinSpace.side + 4 : 28)
+            .padding(.bottom, CheinRadius.xs)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// Row highlight for the tappable 试玩一下 row (`.gi-row.tap:active`).
+/// `.tb-f`: fine print under a card; `bad` turns it red.
+struct GameImportFootnote: View {
+    var text: Text
+    var bad = false
+
+    var body: some View {
+        text
+            .font(.chein(.footnote))
+            .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, CheinRadius.xs)
+    }
+}
+
+/// `.r2-list`: one dark grouped card, 16 pt side margins.
+struct GameImportGroupCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// Hairline between rows of a grouped card, inset to the row text.
+struct GameImportRowDivider: View {
+    var inset: CGFloat = CheinSpace.side
+
+    var body: some View {
+        Rectangle().fill(CheinColor.separator).frame(height: 0.5).padding(.leading, inset)
+    }
+}
+
+/// `.r2-lead.ic`: 40 pt rounded icon tile; a tint colours the glyph and washes the tile.
+struct GameImportIconTile: View {
+    var icon: String
+    var tint: Color?
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.chein(.body, weight: .medium))
+            .foregroundStyle(tint ?? CheinColor.textPrimary)
+            .frame(width: 40, height: 40)
+            .background((tint ?? CheinColor.textPrimary).opacity(tint == nil ? 0.1 : 0.18), in: CheinRadius.continuous(CheinRadius.s - 2))
+    }
+}
+
+/// Coloured dot + word at the trailing edge of a row (`R.dot`).
+struct GameImportStatus {
+    var color: Color
+    var copy: CheinCopy
+}
+
+/// `.r2-row`: icon tile, bold title over a grey line, optional status and chevron.
+struct GameImportRowLabel: View {
+    @Environment(\.cheinLang) private var lang
+    var icon: String?
+    var tint: Color?
+    var title: Text
+    var subtitle: Text?
+    var chevron = false
+    var status: GameImportStatus?
+
+    /// Leading inset of the hairline under an icon row (side + tile + gap).
+    static let textInset: CGFloat = CheinSpace.side + 40 + CheinRadius.s
+
+    var body: some View {
+        HStack(spacing: CheinRadius.s) {
+            if let icon {
+                GameImportIconTile(icon: icon, tint: tint)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let subtitle {
+                    subtitle
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .lineLimit(2)
+                }
+            }
+            Spacer(minLength: CheinRadius.xs)
+            if let status {
+                HStack(spacing: 6) {
+                    Circle().fill(status.color).frame(width: 8, height: 8)
+                    Text(status.copy.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+            }
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 8, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+/// `.tb-tfl`: the left label of a label · value row (17 pt regular, 72 pt column).
+struct GameImportRowTitle: View {
+    var copy: CheinCopy
+
+    var body: some View {
+        L18Label(copy: copy, style: .body)
+            .lineLimit(1)
+            .frame(minWidth: 72, alignment: .leading)
+    }
+}
+
+/// `.tb-step`: check / spinner / clock + bold title, 56 pt tall.
+struct GameImportStepRow: View {
+    @Environment(\.cheinLang) private var lang
+    enum Step { case done, running, waiting }
+    var step: Step
+    var title: CheinCopy
+
+    static let textInset: CGFloat = CheinSpace.side + 28 + CheinRadius.s
+
+    var body: some View {
+        HStack(spacing: CheinRadius.s) {
+            Group {
+                switch step {
+                case .done:
+                    Image(systemName: "checkmark").foregroundStyle(CheinColor.success)
+                case .running:
+                    GameImportSpinner()
+                        .accessibilityLabel(GameImportCopy.inProgress.text(lang))
+                case .waiting:
+                    Image(systemName: "clock").foregroundStyle(CheinColor.textTertiary)
+                }
+            }
+            .font(.chein(.body, weight: .semibold))
+            .frame(width: 28, height: 28)
+            L18Label(copy: title, style: .body, weight: .semibold, color: step == .waiting ? CheinColor.textSecondary : CheinColor.textPrimary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: 56)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One tile of `R.stats`: big value (+ unit) over a grey label.
+struct GameImportStat {
+    var value: String
+    var unit: String?
+    var label: CheinCopy
+}
+
+/// `R.stats(cols: 3)`: equal tiles side by side.
+struct GameImportStats: View {
+    @Environment(\.cheinLang) private var lang
+    var items: [GameImportStat]
+
+    var body: some View {
+        HStack(spacing: CheinRadius.xs) {
+            ForEach(items.indices, id: \.self) { index in
+                let item = items[index]
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(verbatim: item.value)
+                            .font(.chein(.title2, weight: .bold).monospacedDigit())
+                            .foregroundStyle(CheinColor.textPrimary)
+                        if let unit = item.unit {
+                            Text(verbatim: unit)
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    Text(item.label.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinRadius.s + 2)
+                .padding(.vertical, CheinRadius.s + 2)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// `.tb-covb`: 150 × 200 cover tile — camera + 添加封面 when empty, the picture with a 更换 chip when set.
+struct GameImportCoverTile: View {
+    @Environment(\.cheinLang) private var lang
+    var path: String?
+    var icon: String
+    var add: CheinCopy
+    var change: CheinCopy
+    var label: CheinCopy
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .bottomLeading) {
+                CheinColor.surface
+                if let path {
+                    CheinPicture(path)
+                    Label(change.text(lang), systemImage: "camera")
+                        .font(.chein(.caption, weight: .medium))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinRadius.s - 2)
+                        .padding(.vertical, 5)
+                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.s))
+                        .padding(CheinRadius.s + 2)
+                } else {
+                    VStack(spacing: CheinRadius.xs) {
+                        Image(systemName: icon).font(.chein(.title2))
+                        Text(add.text(lang)).font(.chein(.subhead, weight: .medium))
+                    }
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(width: 150, height: 200)
+            .clipShape(CheinRadius.continuous(CheinRadius.card + 2))
+            .contentShape(CheinRadius.continuous(CheinRadius.card + 2))
+        }
+        .buttonStyle(L18PressStyle(scale: 0.98))
+        .accessibilityLabel(label.text(lang))
+    }
+}
+
+/// Bottom dock: one action pinned over the page with a fade behind it (`R.cta`).
+struct GameImportDock<Buttons: View>: View {
+    @ViewBuilder var buttons: () -> Buttons
+
+    var body: some View {
+        buttons()
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side + 2)
+            .padding(.bottom, CheinRadius.xs)
+            .background {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0), location: 0),
+                        .init(color: CheinColor.ground.opacity(0.92), location: 0.3),
+                        .init(color: CheinColor.ground, location: 0.55)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+            }
+    }
+}
+
+// MARK: - Pieces
+
+/// Row highlight for tappable grouped rows (`.r2-row.tap:active`).
 struct GameImportRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -1186,54 +1382,5 @@ private struct GameImportCategorySheet: View {
             )
             .id(tab)
         }
-    }
-}
-
-private struct GameImportUploadSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.cheinLang) private var lang
-    var onDone: (GameImportUpload?) -> Void
-    @State private var tab: Int
-    @State private var pick: GameImportUpload?
-    @State private var note: CheinCopy?
-
-    init(initial: GameImportUpload?, onDone: @escaping (GameImportUpload?) -> Void) {
-        self.onDone = onDone
-        _tab = State(initialValue: initial.flatMap { up in GameImportFixture.uploadTabs.firstIndex(where: { $0.kind == up.kind }) } ?? 0)
-        _pick = State(initialValue: initial)
-    }
-
-    var body: some View {
-        let kind = GameImportFixture.uploadTabs[tab].kind
-        let options = GameImportFixture.uploadOptions(kind)
-        GameImportFittedSheet {
-            GameImportSheetHeader(title: GameImportCopy.upload, canFinish: pick != nil, onLeave: { dismiss() }) {
-                onDone(pick)
-            }
-            GameImportTags(tabs: GameImportFixture.uploadTabs.map { ($0.title, $0.icon) }, selection: $tab)
-            GameImportOptionList(
-                options: options.map(\.option),
-                isOn: { index in pick?.kind == kind && pick?.source == options[index].source },
-                onPick: { index in
-                    let next = GameImportFixture.pick(kind, options[index].source)
-                    withAnimation(reduceMotion ? nil : CheinMotion.glass) { pick = next }
-                    if kind == .scan { note = GameImportCopy.scanned }
-                }
-            )
-            .id(tab)
-        }
-        .overlay(alignment: .bottom) {
-            if let note {
-                L18Toast(copy: note)
-                    .padding(.bottom, CheinSpace.side)
-                    .transition(.opacity)
-                    .task {
-                        try? await Task.sleep(nanoseconds: 1_600_000_000)
-                        withAnimation(CheinMotion.glass) { self.note = nil }
-                    }
-            }
-        }
-        .animation(reduceMotion ? nil : CheinMotion.pop, value: note?.zh)
     }
 }

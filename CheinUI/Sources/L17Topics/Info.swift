@@ -83,18 +83,22 @@ struct L17InfoGuide: View {
     var body: some View {
         L17Screen(title: L17Copy("城瘾玩法", "Chein games"), showsBack: true) {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(spacing: L17Metric.stack) {
-                    mode(L17Copy("城市定向", "City Orienteering"), "flag", index: 0) { session.go("home") }
-                    mode(L17Copy("自由探索", "Free Explore"), "point.topleft.down.to.point.bottomright.curvepath", index: 1) { session.go("home") }
-                    mode(L17Copy("漫游", "Roam"), "location.north.line", index: 2) { session.go("roam") }
+                // zzz-r2-1219f-a.js info-guide: the three modes as one grouped card (tile, title + line, chevron).
+                L17ProjGroup {
+                    mode(L17Copy("城市定向", "City orienteering"), L17Copy("按顺序走完每一站", "Stops in order"), "flag.fill", index: 0) { session.go("home") }
+                    mode(L17Copy("自由探索", "Free exploring"), L17Copy("按自己的顺序盖章", "Collect stamps in any order"), "point.topleft.down.to.point.bottomright.curvepath", index: 1) { session.go("home") }
+                    mode(L17Copy("漫游", "Roaming"), L17Copy("走过的街区会被点亮", "Streets you walk light up"), "location.fill", index: 2) { session.go("roam") }
                 }
-                .padding(.horizontal, L17Metric.inset)
-                L17InfoHeading(title: L17Copy("现成玩法", "Ready-made gameplay"))
+                .padding(.top, L17Metric.tight)
+                .l17ProjRise(0)
+                L17ProjSection(title: L17Copy("现成玩法", "Ready-made games"))
                 templates
-                L17InfoHeading(title: L17Copy("玩法文档", "Gameplay doc"))
-                docs
+                if templatesState != "loading" || docsState != "loading" {
+                    L17ProjSection(title: L17Copy("玩法文档", "Guides"))
+                    docs
+                }
             }
-            .padding(.bottom, L17Metric.section + L17Metric.tight)
+            .padding(.bottom, L17Metric.section)
             .animation(reduceMotion ? nil : CheinMotion.push, value: session.pageState)
             .animation(reduceMotion ? nil : CheinMotion.push, value: gamesPhase)
             .animation(reduceMotion ? nil : CheinMotion.push, value: docsPhase)
@@ -105,106 +109,84 @@ struct L17InfoGuide: View {
         }
     }
 
-    private func mode(_ title: CheinCopy, _ symbol: String, index: Int, action: @escaping () -> Void) -> some View {
-        HStack(spacing: L17Metric.stack) {
-            L17Icon(name: symbol)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.secondaryFill))
-            L17Text(title, style: .body, weight: .bold)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: action) {
-                L17ProjPill(title: L17Copy("去看看", "Take a look"), kind: .primary)
-                    .frame(minWidth: CheinSpace.rowHeight + L17Metric.block + L17Metric.tight)
-            }
-            .buttonStyle(L17PressStyle())
-            .accessibilityLabel(Text(L17Copy("去看看\(title.zh)", "Take a look at \(title.en)").text(lang)))
+    private func mode(_ title: CheinCopy, _ line: CheinCopy, _ symbol: String, index: Int, action: @escaping () -> Void) -> some View {
+        L17ProjRow(title: title, subtitle: line, line: index > 0, action: action) {
+            L17ProjTile(symbol: symbol)
         }
-        .padding(.vertical, L17Metric.stack)
-        .padding(.horizontal, L17Metric.inset)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-        .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.secondaryFill))
-        .l17ProjRise(index)
     }
 
     @ViewBuilder
     private var templates: some View {
         switch templatesState {
         case "loading":
-            L17ProjListBones()
+            L17ProjListBones(rows: 3)
                 .transition(.opacity)
         case "error":
-            L17ProjStateBox.failure(
-                L17Copy("现成玩法加载失败", "Couldn’t load ready-made gameplay"),
-                detail: L17Copy("网络异常，请重试", "Network error. Please try again"),
-                retry: L17Copy("重新加载", "Reload"),
-                primary: false
+            L17ProjNoticeRow(
+                symbol: "exclamationmark.triangle.fill",
+                tint: CheinColor.destructive,
+                title: L17Copy("现成玩法没能加载", "Couldn’t load games"),
+                subtitle: L17Copy("轻点重试", "Tap to retry")
             ) {
                 if provider != nil { Task { await loadGames() } } else { session.pageState = "normal" }
             }
-            .padding(.vertical, -L17Metric.block)
         case "empty":
-            L17ProjStateBox(
+            L17ProjNoticeRow(
                 symbol: "sparkles",
-                title: L17Copy("还没有上架的现成玩法", "No ready-made game modes listed yet"),
-                actionTitle: L17Copy("去发布广场", "Post to the Plaza"),
-                primary: false
+                title: L17Copy("还没有上架的现成玩法", "No ready-made games yet"),
+                subtitle: L17Copy("去发布广场", "Go to Publish")
             ) { session.go("template") }
-            .padding(.vertical, -L17Metric.block)
         default:
-            VStack(spacing: L17Metric.stack) {
+            L17ProjGroup {
                 ForEach(Array(games.enumerated()), id: \.element.id) { index, game in
-                    // projects.js TPLS: push template-detail { id } (开始 adds start: 1).
-                    L17InfoTemplateCard(game: game) {
-                        L17TplHandoff.gameID = game.id
-                        session.go("template-detail")
-                    } start: {
-                        L17TplHandoff.gameID = game.id
-                        session.go("template-detail")
+                    // projects.js TPLS: push template-detail { id }.
+                    L17ProjRow(title: game.title, subtitle: gameLine(game), line: index > 0, action: { open(game) }) {
+                        L17ProjThumb(symbol: game.symbol, picture: game.cover)
                     }
-                    .l17ProjRise(index + 3)
+                    .modifier(L17ProjLift(actions: [
+                        L17ProjAction(id: "open", title: L17Copy("查看玩法", "View game"), symbol: "eye") { open(game) },
+                        L17ProjAction(id: "start", title: L17Copy("开始", "Start"), symbol: "play") { open(game) }
+                    ]))
                 }
-                Button(action: { session.go("template") }) {
-                    HStack(spacing: CheinRadius.xs / 2) {
-                        L17Text(L17Copy("更多玩法", "More games"), style: .footnote, color: CheinColor.textTertiary)
-                        L17Icon(name: "arrow.right", style: .caption, color: CheinColor.textTertiary)
-                    }
-                    .padding(.horizontal, L17Metric.inset)
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+                L17ProjRow(title: L17Copy("更多玩法", "More games"), line: !games.isEmpty, action: { session.go("template") }) {
+                    L17ProjTile(symbol: "arrow.right")
+                } sub: {
+                    EmptyView()
+                } accessory: {
+                    L17ProjChevron()
                 }
-                .buttonStyle(L17PressStyle())
-                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, L17Metric.inset)
+            .l17ProjRise(1)
         }
+    }
+
+    private func gameLine(_ game: L17Game) -> CheinCopy {
+        game.uses > 0 ? L17Copy("\(game.uses) 次游玩", "\(game.uses) plays") : game.short
+    }
+
+    private func open(_ game: L17Game) {
+        L17TplHandoff.gameID = game.id
+        session.go("template-detail")
     }
 
     @ViewBuilder
     private var docs: some View {
         switch docsState {
         case "loading":
-            VStack(spacing: L17Metric.tight) {
-                L17ProjBone(height: CheinSpace.fieldHeight - L17Metric.tight)
-                L17ProjBone(height: CheinSpace.fieldHeight - L17Metric.tight)
-            }
-            .padding(.horizontal, L17Metric.inset)
+            L17ProjListBones(rows: 2)
         case "error":
-            L17ProjStateBox.failure(
-                L17Copy("玩法文档加载失败", "Couldn’t load gameplay doc"),
-                detail: L17Copy("网络异常，请重试", "Network error. Please try again"),
-                retry: L17Copy("重试", "Retry"),
-                primary: false
+            L17ProjNoticeRow(
+                symbol: "exclamationmark.triangle.fill",
+                tint: CheinColor.destructive,
+                title: L17Copy("玩法文档没能加载", "Couldn’t load guides"),
+                subtitle: L17Copy("轻点重试", "Tap to retry")
             ) {
                 if provider != nil { Task { await loadDocs() } } else { session.pageState = "normal" }
             }
-            .padding(.vertical, -L17Metric.block)
         case "empty":
-            L17ProjStateBox(symbol: "doc.text", title: L17Copy("暂无玩法说明", "No game instructions yet"))
-                .padding(.vertical, -L17Metric.block)
+            L17ProjNoticeRow(symbol: "doc.text.fill", title: L17Copy("暂无玩法说明", "No guides yet"))
         default:
-            L17InfoDocGroup(docs: docList, riseFrom: 6) { open($0) }
-                .padding(.horizontal, L17Metric.inset)
+            L17InfoDocGroup(docs: docList, riseFrom: 2) { open($0) }
         }
     }
 
@@ -214,94 +196,20 @@ struct L17InfoGuide: View {
     }
 }
 
-/// `.topic-template-ig-h`: 20 pt bold, 28 above, 12 below.
-struct L17InfoHeading: View {
-    let title: CheinCopy
-
-    var body: some View {
-        L17Text(title, style: .title3, weight: .bold)
-            .padding(.horizontal, L17Metric.inset)
-            .padding(.top, L17Metric.block + L17Metric.tight / 2)
-            .padding(.bottom, L17Metric.stack)
-    }
-}
-
-/// `.topic-template-ig-tpl`: the whole card opens the game; 开始 is its own white pill.
-struct L17InfoTemplateCard: View {
-    let game: L17Game
-    let open: () -> Void
-    let start: () -> Void
-
-    @Environment(\.cheinLang) private var lang
-
-    var body: some View {
-        Button(action: open) {
-            HStack(alignment: .top, spacing: L17Metric.stack) {
-                L17Mark(symbol: game.symbol, picture: game.cover)
-                    .frame(width: L17Metric.cover, height: L17Metric.cover)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L17Text(game.title, style: .body, weight: .semibold)
-                    L17Text(game.short, style: .footnote, color: CheinColor.textSecondary)
-                    Spacer(minLength: L17Metric.tight)
-                    HStack(alignment: .center, spacing: L17Metric.tight) {
-                        L17Text(
-                            game.uses > 0 ? L17Copy("已玩 \(game.uses) 次", "Played \(game.uses) times") : L17Copy("", ""),
-                            style: .caption,
-                            color: CheinColor.textTertiary
-                        )
-                        .monospacedDigit()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        Button(action: start) {
-                            L17ProjPill(title: L17Copy("开始", "Start"), kind: .primary)
-                                .frame(minWidth: CheinSpace.rowHeight + L17Metric.stack)
-                        }
-                        .buttonStyle(L17PressStyle())
-                        .accessibilityLabel(Text(L17Copy("开始\(game.title.zh)", "Start \(game.title.en)").text(lang)))
-                    }
-                }
-                .frame(minHeight: L17Metric.cover, alignment: .top)
-            }
-            .padding(L17Metric.stack)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-            .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.secondaryFill))
-            .contentShape(CheinRadius.continuous(CheinRadius.s))
-        }
-        .buttonStyle(L17ProjCardPress())
-        .modifier(L17ProjLift(actions: [
-            L17ProjAction(id: "open", title: L17Copy("查看玩法", "View game"), symbol: "eye", run: open),
-            L17ProjAction(id: "start", title: L17Copy("开始", "Start"), symbol: "play", run: start)
-        ]))
-    }
-}
-
-/// `ui.group` of documents: title, grey summary, chevron, hairlines between rows.
+/// `R.list` of documents: doc tile, title, grey summary (wraps), chevron, hairlines from the text column.
 struct L17InfoDocGroup: View {
     let docs: [L17Doc]
     var riseFrom: Int = 0
     let open: (L17Doc) -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
+        L17ProjGroup {
             ForEach(Array(docs.enumerated()), id: \.element.id) { index, doc in
-                if index > 0 { Divider().padding(.leading, L17Metric.inset) }
-                Button(action: { open(doc) }) {
-                    HStack(spacing: L17Metric.stack) {
-                        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                            L17Text(doc.title, style: .body, weight: .medium)
-                            L17Text(doc.summary, style: .footnote, color: CheinColor.textTertiary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
-                    }
-                    .padding(.horizontal, L17Metric.inset)
-                    .padding(.vertical, L17Metric.stack)
-                    .frame(minHeight: CheinSpace.rowHeight)
-                    .contentShape(Rectangle())
+                L17ProjRow(title: doc.title, subtitle: doc.summary, line: index > 0, action: { open(doc) }) {
+                    L17ProjTile(symbol: "doc.text.fill")
                 }
-                .buttonStyle(L17PressStyle())
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .l17ProjRise(riseFrom)
     }
 }
@@ -313,8 +221,10 @@ struct L17InfoDetail: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPushedPage) private var pushed
     /// Live read (`L17TopicsData.l17GuideDocs`, the same `informationList` the old detail used): phase of the page.
     @State private var livePhase = "loading"
+    @State private var titleInBar = false
 
     /// The live provider, only for the normal prototype state (other states stay previews).
     private var provider: L17TopicsData? {
@@ -356,29 +266,25 @@ struct L17InfoDetail: View {
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("玩法详情", "Gameplay details"), trailing: {
-            L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
-                session.show(.share(shareText))
-            }
-        }) {
+        ScrollView {
             Group {
                 switch phase {
                 case "loading":
                     loading
                 case "missing-param":
                     L17ProjStateBox(
-                        symbol: "info.circle",
-                        title: L17Copy("链接已失效", "Link has expired"),
-                        actionTitle: L17Copy("返回", "Back"),
+                        symbol: "link",
+                        title: L17Copy("链接已失效", "This link no longer works"),
+                        actionTitle: L17Copy("看全部玩法说明", "All guides"),
                         primary: false,
                         bordered: false
-                    ) { dismiss() }
+                    ) { session.go("info-guide") }
                     .padding(.top, CheinSpace.rowHeight * 2)
                 case "unavailable":
                     L17ProjStateBox(
                         symbol: "doc.text",
-                        title: L17Copy("这篇玩法说明暂时没有内容", "This game guide has no content yet"),
-                        actionTitle: L17Copy("返回玩法列表", "Back to game modes"),
+                        title: L17Copy("这篇说明暂时没有内容", "This guide is empty for now"),
+                        actionTitle: L17Copy("看全部玩法说明", "All guides"),
                         primary: false,
                         bordered: false
                     ) { session.go("info-guide") }
@@ -398,9 +304,42 @@ struct L17InfoDetail: View {
                         .transition(.opacity)
                 }
             }
-            .padding(.bottom, L17Metric.section + L17Metric.tight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, L17Metric.section)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(L17InfoScrollKey.space)).minY } action: { y in
+                let next = -y > CheinSpace.rowHeight
+                if next != titleInBar { titleInBar = next }
+            }
         }
+        .coordinateSpace(.named(L17InfoScrollKey.space))
+        .navigationTitle(phase == "normal" ? doc.title.text(lang) : "")
+        .l17InlineTitle()
+        .toolbar { toolbarItems }
         .task { await load() }
+    }
+
+    /// proto `ifd.nav`: no bar title at rest (the article title is the page's own 28 pt heading), share on the right.
+    @ToolbarContentBuilder
+    private var toolbarItems: some ToolbarContent {
+        if !pushed {
+            ToolbarItem(placement: .l17Lead) { L17BackButton() }
+        }
+        ToolbarItem(placement: .principal) {
+            Text(phase == "normal" ? doc.title.text(lang) : "")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .opacity(titleInBar ? 1 : 0)
+                .animation(reduceMotion ? nil : CheinMotion.glass, value: titleInBar)
+                .accessibilityHidden(!titleInBar)
+        }
+        if phase == "normal" {
+            ToolbarItem(placement: .l17Trail) {
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                    session.show(.share(shareText))
+                }
+            }
+        }
     }
 
     private var loading: some View {
@@ -413,49 +352,42 @@ struct L17InfoDetail: View {
             L17ProjBone(height: CheinSpace.rowHeight * 2 + CheinRadius.m)
         }
         .padding(.horizontal, L17Metric.inset)
+        .padding(.top, L17Metric.tight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
     }
 
+    /// `2026-11-20 10:00` → `2026-11-20` (proto `d.time.slice(0, 10)`).
+    private var date: String {
+        String(doc.time.text(lang).prefix(10))
+    }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L17Text(doc.title, style: .title3, weight: .bold)
-                .padding(.horizontal, L17Metric.inset)
-                .padding(.top, CheinRadius.xs / 2)
-            HStack(alignment: .center) {
-                L17Text(doc.time, style: .footnote, color: CheinColor.textTertiary)
+            VStack(alignment: .leading, spacing: 0) {
+                // `.r2a-h1` 28 bold, `.r2a-date` 15 ink2, 20 pt to the body.
+                L17Text(doc.title, style: .title1, weight: .bold)
+                    .padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader)
+                Text(date)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
                     .monospacedDigit()
-                Spacer(minLength: L17Metric.tight)
-                Button(action: { session.show(.share(shareText)) }) {
-                    L17ProjPill(title: L17Copy("分享", "Share"), kind: .secondary)
-                }
-                .buttonStyle(L17PressStyle())
-            }
-            .padding(.horizontal, L17Metric.inset)
-            .padding(.top, L17Metric.tight)
-            .padding(.bottom, L17Metric.stack)
-            .overlay(alignment: .bottom) {
-                Divider().padding(.horizontal, L17Metric.inset)
-            }
-            VStack(alignment: .leading, spacing: L17Metric.stack) {
+                    .padding(.top, 6)
+                    .padding(.bottom, 20)
+                // `.r2a-doc`: 17 pt ink, 1.65 line height; h5 20 bold (26 above, 8 below); p / ul 14 below; li 8 apart.
                 ForEach(Array(doc.blocks.enumerated()), id: \.offset) { index, block in
                     blockView(block, index: index)
                         .l17ProjRise(index)
                 }
             }
             .padding(.horizontal, L17Metric.inset)
-            .padding(.top, L17Metric.stack)
-            .padding(.bottom, L17Metric.block)
-            L17Text(L17Copy("更多玩法说明", "More game instructions"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
-                .padding(.horizontal, L17Metric.inset + L17Metric.tight / 2)
-                .padding(.top, L17Metric.section)
-                .padding(.bottom, L17Metric.stack)
+            L17ProjSection(title: L17Copy("更多玩法说明", "More guides"), top: L17Metric.section - 14)
             L17InfoDocGroup(docs: L17Data.docs.filter { $0.id != doc.id }, riseFrom: doc.blocks.count) { other in
                 // proto `push: 'info-detail', params: { id }`: a new page on the stack, this one stays put for swipe-back.
                 L17Handoff.docID = other.id
                 session.go("info-detail", params: ["id": other.id])
             }
-            .padding(.horizontal, L17Metric.inset)
         }
     }
 
@@ -468,11 +400,11 @@ struct L17InfoDetail: View {
                   index + 1 < blocks.count,
                   case .link(let link, let page) = blocks[index + 1] {
             Button(action: { session.go(page) }) {
-                // proto `<p>…领取 <a>城市印记</a>。</p>`: one sentence, the link inline, the full stop after it.
-                (Text(copy.text(lang)).foregroundStyle(CheinColor.textSecondary)
+                // proto `<p>…领取 <a>城市印记</a>。</p>`: one sentence, the accent link inline, the full stop after it.
+                (Text(copy.text(lang)).foregroundStyle(CheinColor.textPrimary)
                     + Text(lang == .en ? " " : "")
-                    + Text(link.text(lang)).fontWeight(.semibold).underline().foregroundStyle(CheinColor.textPrimary)
-                    + Text(lang == .en ? "." : "。").foregroundStyle(CheinColor.textSecondary))
+                    + Text(link.text(lang)).foregroundStyle(CheinColor.accent)
+                    + Text(lang == .en ? "." : "。").foregroundStyle(CheinColor.textPrimary))
                     .font(.chein(.body))
                     .lineSpacing(L17Metric.tight)
                     .multilineTextAlignment(.leading)
@@ -481,40 +413,43 @@ struct L17InfoDetail: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(L17PressStyle())
+            .padding(.bottom, 14)
             .accessibilityHint(Text(L17Copy("打开\(link.zh)", "Opens \(link.en)").text(lang)))
         } else {
             switch block {
             case .heading(let copy):
-                L17Text(copy, style: .body, weight: .semibold)
-                    .padding(.top, L17Metric.tight)
+                L17Text(copy, style: .title3, weight: .bold)
+                    .padding(.top, index == 0 ? 0 : 26 - 14)
+                    .padding(.bottom, L17Metric.tight)
                     .accessibilityAddTraits(.isHeader)
             case .paragraph(let copy):
-                L17Text(copy, style: .body, color: CheinColor.textSecondary)
+                L17Text(copy, style: .body)
                     .lineSpacing(L17Metric.tight)
+                    .padding(.bottom, 14)
             case .bullets(let items):
                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                        HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
-                            Circle()
-                                .fill(CheinColor.textSecondary)
-                                .frame(width: CheinRadius.xs / 2 + CheinRadius.xs / 4, height: CheinRadius.xs / 2 + CheinRadius.xs / 4)
-                                .alignmentGuide(.firstTextBaseline) { dimension in dimension[.bottom] + CheinRadius.xs / 2 }
-                            L17Text(item, style: .body, color: CheinColor.textSecondary)
+                        HStack(alignment: .firstTextBaseline, spacing: L17Metric.stack) {
+                            Text(verbatim: "•")
+                                .font(.chein(.body, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .accessibilityHidden(true)
+                            L17Text(item, style: .body)
                                 .lineSpacing(L17Metric.tight)
                         }
-                        .padding(.leading, L17Metric.tight)
                     }
                 }
+                .padding(.bottom, 14)
             case .link(let copy, let page):
                 Button(action: { session.go(page) }) {
                     Text(copy.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .underline()
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.accent)
                         .frame(minHeight: CheinHit.minimum, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L17PressStyle())
+                .padding(.bottom, 14)
             }
         }
     }
@@ -523,4 +458,9 @@ struct L17InfoDetail: View {
         let brand = lang == .en ? "Chein" : "城瘾"
         return "\(brand) · \(doc.title.text(lang))"
     }
+}
+
+/// The article's scroll offset, for the bar title that fades in once the heading has scrolled under the bar.
+private enum L17InfoScrollKey {
+    static let space = "l17-info-scroll"
 }
