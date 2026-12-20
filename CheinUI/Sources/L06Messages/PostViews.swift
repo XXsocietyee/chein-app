@@ -303,7 +303,9 @@ struct PostDetailView: View {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "magnifyingglass").font(.chein(.footnote))
                 L06Label(post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : post.topic, style: .footnote, weight: .semibold)
-                L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
+                if L06Live.data == nil {
+                    L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
+                }
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(threadMetadata)
