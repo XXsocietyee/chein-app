@@ -222,7 +222,8 @@ struct L11Page: View {
 
     var body: some View {
         page
-            .l11SwipeBack(enabled: store.path.isEmpty == false) { store.pop() }
+            // System edge swipe-back (l11Nav hides the system back for the kit chevron, which turns it off).
+            .cheinSystemSwipeBack(store.path.isEmpty ? nil : true)
     }
 
     @ViewBuilder

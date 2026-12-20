@@ -12,7 +12,6 @@ struct MarketGiftScreen: View {
     @State private var live: String
     @State private var code = ""
     @State private var busy = false
-    @State private var glow = false
     @State private var popped = false
     let token: String?
     /// Live: the server's sentence for this result; nil keeps the lane copy.
@@ -44,47 +43,41 @@ struct MarketGiftScreen: View {
 
     var body: some View {
         L12Nav(title: "", showsBack: showsBack) {
-            Group {
-                if live == "missing-param" {
-                    VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
-                        L12LargeTitle(text: pageTitle)
-                            .padding(.horizontal, CheinSpace.side)
-                        L12Status(symbol: "exclamationmark.triangle", title: L12Copy.linkDead.text(lang), actionTitle: L12Copy.back.text(lang)) {
-                            session.back()
-                        }
-                        Spacer(minLength: L12Metric.none)
-                    }
-                    .padding(.top, L12Metric.tight)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: CheinSpace.sectionTop + CheinSpace.side) {
-                            // proto: every non-hero page starts with the big top-left title (.lt)
-                            L12LargeTitle(text: pageTitle)
-                            VStack(spacing: CheinSpace.side) {
-                                mark
-                                Text(headline)
-                                    .font(.chein(.title3, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                if !codeMode && live == "normal" {
-                                    Text(L12Copy.validityStarts.text(lang))
-                                        .font(.chein(.footnote))
-                                        .foregroundStyle(CheinColor.textSecondary)
-                                        .multilineTextAlignment(.center)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
+            ScrollView {
+                VStack(alignment: .leading, spacing: L12Metric.none) {
+                    L12PaperTitle(text: pageTitle)
+                    if live == "missing-param" {
+                        CheinPaperUnavailable(
+                            symbol: "link",
+                            title: L12Copy.linkDead.text(lang),
+                            actionTitle: L12Copy.viewPasses.text(lang)
+                        ) { session.open(CheinLink.to("market")) }
+                    } else if failed {
+                        CheinPaperUnavailable(
+                            symbol: codeMode ? "exclamationmark.triangle" : "clock",
+                            title: headline,
+                            detail: codeMode ? nil : L12Copy.askResend.text(lang),
+                            actionTitle: (codeMode ? L12Copy.reenter : L12Copy.viewPasses).text(lang)
+                        ) {
+                            if codeMode {
+                                code = ""
+                                liveHeadline = nil
+                                live = "code"
+                            } else {
+                                session.open(CheinLink.to("market"))
                             }
-                            .frame(maxWidth: .infinity)
-                            actions
                         }
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, L12Metric.tight)
-                        .padding(.bottom, CheinSpace.sectionTop)
-                        .animation(reduceMotion ? nil : CheinMotion.push, value: live)
+                    } else if codeMode {
+                        codeBody
+                    } else {
+                        giftBody
                     }
                 }
+                .padding(.bottom, CheinSpace.sectionTop)
+                .animation(reduceMotion ? nil : CheinMotion.push, value: live)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { dock }
         }
         .onAppear {
             guard claimed else { return }
@@ -92,7 +85,7 @@ struct MarketGiftScreen: View {
         }
         .onChange(of: live) { _, newValue in
             guard newValue == "claimed" else { return }
-            // taPop: start from .3 / transparent on the next frame so the spring actually plays
+            // stamp-in: start from .3 / transparent on the next frame so the spring actually plays
             popped = false
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 16_000_000)
@@ -101,8 +94,147 @@ struct MarketGiftScreen: View {
                 }
             }
         }
-        .l12EdgeBack(enabled: showsBack) { session.back() }
         .task { await loadLive() }
+    }
+
+    /// `.r2ta-moment` (code): the code glyph or the 兑 seal, then the serif line.
+    private var codeBody: some View {
+        VStack(spacing: 18) {
+            if claimed {
+                CheinPaperSeal("兑", size: 88, angle: -8)
+                    .scaleEffect(popped ? 1 : 0.3)
+                    .opacity(popped ? 1 : 0)
+            } else {
+                Image(systemName: "qrcode")
+                    .font(.chein(.largeTitle))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(width: 88, height: 88)
+                    .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            Text(headline)
+                .font(.cheinSerif(30, relativeTo: .title))
+                .foregroundStyle(CheinPaper.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if claimed {
+                Text(L12Copy.passInAccount.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+            } else {
+                CheinCapsuleField(
+                    L12Copy.redeemCode.text(lang),
+                    text: $code,
+                    keyboard: .capitals,
+                    submitLabel: .go,
+                    onSubmit: { if ready { claimCode() } }
+                )
+                .onChange(of: code) { _, newValue in
+                    if newValue.count > 64 { code = String(newValue.prefix(64)) }
+                }
+                .padding(.top, 6)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, L12Paper.side)
+        .padding(.top, 24)
+    }
+
+    /// `.r2ta-moment` (gift): the stamp with the 礼 / 领 seal, 来自 kicker, serif line, then the gift facts.
+    private var giftBody: some View {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            VStack(spacing: 14) {
+                CheinPaperStamp(border: 7, hole: 3.2, pitch: 9) {
+                    Color.clear
+                        .aspectRatio(4 / 3, contentMode: .fit)
+                        .overlay { L12Cover(path: L12Data.cover("m2")) }
+                        .clipped()
+                }
+                .frame(width: 210)
+                .overlay(alignment: .bottomTrailing) {
+                    CheinPaperSeal(claimed ? "领" : "礼", size: 60, angle: -8)
+                        .scaleEffect(claimed && !popped ? 0.3 : 1)
+                        .opacity(claimed && !popped ? 0 : 1)
+                        .offset(x: 16, y: 14)
+                }
+                .padding(.top, 12)
+                .padding(.bottom, 20)
+                if L12Live.data == nil {
+                    Text(L12Copy.fromAyouShort.text(lang))
+                        .font(.chein(.footnote, weight: .medium))
+                        .foregroundStyle(CheinPaper.ink2)
+                }
+                Text(headline)
+                    .font(.cheinSerif(30, relativeTo: .title))
+                    .foregroundStyle(CheinPaper.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, L12Paper.side)
+            if live == "unknown" {
+                L12PaperList {
+                    CheinPaperA1Row(lead: .icon("clock", tint: CheinPaper.warn), title: L12Copy.stillConfirming.text(lang),
+                                    sub: L12Copy.tapAgain.text(lang), chevron: false)
+                }
+                .padding(.top, 20)
+            }
+            // Live: the claim link carries no product / sender, so the sample facts stay out.
+            if L12Live.data == nil {
+                L12PaperList {
+                    L12KVRow(label: L12Copy.pass.text(lang), value: L12Copy.nightPass.text(lang))
+                    L12KVRow(label: L12Copy.validity.text(lang), value: L12Copy.weekFromPlay.text(lang), divider: true)
+                    L12KVRow(label: L12Copy.from.text(lang), value: L12Copy.ayou.text(lang), divider: true) {
+                        session.open(CheinLink.to("friend-profile"), params: ["id": "u1"])
+                    }
+                }
+                .padding(.top, 20)
+            }
+        }
+    }
+
+    /// `.r2-cta`: one white capsule (兑换 stays dim until a code is typed).
+    @ViewBuilder
+    private var dock: some View {
+        if live != "missing-param" && !failed {
+            L12PaperDock {
+                if claimed {
+                    Button(codeMode ? L12Copy.play.text(lang) : L12Copy.view.text(lang)) {
+                        if codeMode {
+                            session.open(CheinLink.to("market-library"))
+                        } else if L12Live.data != nil {
+                            // A claimed gift is a registration: it shows in 我的参与.
+                            session.open(CheinLink.to("participation-list"))
+                        } else {
+                            session.open(CheinLink.to("market-pass-order"), params: ["no": "gift"])
+                        }
+                    }
+                    .buttonStyle(CheinDockButtonStyle(.primary))
+                } else if codeMode {
+                    Button {
+                        if ready {
+                            claimCode()
+                        } else {
+                            session.report(L12Copy.needCode, lang: lang, haptic: .warning)
+                        }
+                    } label: {
+                        if busy { ProgressView().tint(CheinPaper.onPrimary) } else { Text(L12Copy.redeem.text(lang)) }
+                    }
+                    .buttonStyle(CheinDockButtonStyle(.primary))
+                    .opacity(ready ? 1 : 0.45)
+                    .disabled(busy)
+                    .accessibilityHint(ready ? "" : L12Copy.needCode.text(lang))
+                } else {
+                    Button {
+                        claimGift()
+                    } label: {
+                        if busy { ProgressView().tint(CheinPaper.onPrimary) } else { Text(L12Copy.claim.text(lang)) }
+                    }
+                    .buttonStyle(CheinDockButtonStyle(.primary))
+                    .disabled(busy)
+                }
+            }
+        }
     }
 
     private static let codeClosed = CheinCopy(zh: "兑换暂不可用", en: "Code redemption isn't available right now")
@@ -188,138 +320,6 @@ struct MarketGiftScreen: View {
         return L12Copy.friendSent.text(lang)
     }
 
-    private var mark: some View {
-        ZStack {
-            if !failed && !claimed {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [CheinColor.warning.opacity(0.25), CheinColor.warning.opacity(0)],
-                            center: .center,
-                            startRadius: L12Metric.none,
-                            endRadius: (L12PassMetric.gift + L12PassMetric.gap * 2) * 0.5
-                        )
-                    )
-                    .frame(width: L12PassMetric.gift + L12PassMetric.gap * 2, height: L12PassMetric.gift + L12PassMetric.gap * 2)
-                    .scaleEffect(glow ? 1.18 : 1)
-                    .opacity(glow ? 0.4 : 1)
-                    .onAppear {
-                        guard !reduceMotion else { return }
-                        // taGlow 2.2s ease-in-out infinite: 1.1 s out to scale 1.18 / opacity .4, 1.1 s back
-                        withAnimation(CheinMotion.glass.speed(0.22).repeatForever(autoreverses: true)) {
-                            glow = true
-                        }
-                    }
-            }
-            // .bd: 128 pt badge, 56 pt glyph; resting = gold radial wash, .off = dim fill, .done = green taPop
-            Image(systemName: claimed ? "checkmark" : "gift")
-                .font(.chein(.largeTitle, weight: claimed ? .bold : .regular))
-                .imageScale(.large)
-                .foregroundStyle(markInk)
-                .frame(width: L12PassMetric.gift, height: L12PassMetric.gift)
-                .background {
-                    if claimed || failed {
-                        Circle().fill(markFill)
-                    } else {
-                        Circle().fill(
-                            RadialGradient(
-                                colors: [CheinColor.warning.opacity(0.35), CheinColor.warning.opacity(0)],
-                                center: .center,
-                                startRadius: L12Metric.none,
-                                endRadius: L12PassMetric.gift * 0.5
-                            )
-                        )
-                    }
-                }
-                .scaleEffect(claimed && !popped ? 0.3 : 1)
-                .opacity(claimed && !popped ? 0 : 1)
-        }
-        .frame(height: L12PassMetric.gift + L12PassMetric.gap * 2)
-        .accessibilityHidden(true)
-    }
-
-    private var markInk: Color {
-        if claimed { return CheinColor.primaryText }
-        if failed { return CheinColor.textTertiary }
-        return CheinColor.warning
-    }
-
-    private var markFill: Color {
-        if claimed { return CheinColor.success }
-        if failed { return CheinColor.secondaryFill }
-        return CheinColor.warning.opacity(0.35)
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        VStack(spacing: CheinSpace.side) {
-            if failed {
-                CheinButton(codeMode ? L12Copy.reenter.text(lang) : L12Copy.back.text(lang), kind: .secondary) {
-                    if codeMode {
-                        code = ""
-                        liveHeadline = nil
-                        live = "code"
-                    } else {
-                        session.back()
-                    }
-                }
-            } else if claimed {
-                CheinButton(codeMode ? L12Copy.play.text(lang) : L12Copy.view.text(lang)) {
-                    if codeMode {
-                        session.open(CheinLink.to("market-library"))
-                    } else if L12Live.data != nil {
-                        // A claimed gift is a registration: it shows in 我的参与.
-                        session.open(CheinLink.to("participation-list"))
-                    } else {
-                        session.open(CheinLink.to("market-pass-order"), params: ["no": "gift"])
-                    }
-                }
-            } else if codeMode {
-                TextField(L12Copy.enterCode.text(lang), text: $code)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .tracking(2)
-                    .frame(minHeight: CheinSpace.fieldHeight)
-                    .padding(.horizontal, CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                    .autocorrectionDisabled()
-                    .accessibilityLabel(L12Copy.redeemCode.text(lang))
-                    .onChange(of: code) { _, newValue in
-                        if newValue.count > 64 {
-                            code = String(newValue.prefix(64))
-                        }
-                    }
-                    .onSubmit { if ready { claimCode() } }
-                if busy {
-                    L12BusyButton()
-                } else {
-                    L12GiftRedeemButton(title: L12Copy.redeem.text(lang), ready: ready) {
-                        if ready {
-                            claimCode()
-                        } else {
-                            session.report(L12Copy.needCode, lang: lang, haptic: .warning)
-                        }
-                    }
-                }
-            } else {
-                // Live: the claim link carries no product / sender, so the sample 来自 阿柚 line stays out.
-                if live == "unknown" || L12Live.data == nil {
-                    Text((live == "unknown" ? L12Copy.stillChecking : L12Copy.fromAyou).text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if busy {
-                    L12BusyButton()
-                } else {
-                    CheinButton(L12Copy.claim.text(lang)) { claimGift() }
-                }
-            }
-        }
-    }
-
     #if DEBUG
     private func sampleClaimCode() {
         let value = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -355,33 +355,4 @@ struct MarketGiftScreen: View {
         session.report(CheinCopy(zh: "礼品领取服务尚未接入", en: "Gift claiming is not available yet."), lang: lang, haptic: .error)
     }
     #endif
-}
-
-/// 兑换: stays dim (opacity .45) until a code is typed; a tap while dim toasts 请输入兑换码 instead of doing nothing.
-fileprivate struct L12GiftRedeemButton: View {
-    @Environment(\.cheinLang) private var lang
-    let title: String
-    let ready: Bool
-    let action: () -> Void
-    @State private var taps = 0
-
-    var body: some View {
-        Button {
-            if ready { taps += 1 }
-            action()
-        } label: {
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.primaryFill, in: Capsule())
-                .opacity(ready ? 1 : 0.45)
-        }
-        .buttonStyle(L12PressStyle())
-        .animation(CheinMotion.glass, value: ready)
-        .cheinHaptic(.medium, trigger: taps)
-        .accessibilityHint(ready ? "" : L12Copy.needCode.text(lang))
-    }
 }

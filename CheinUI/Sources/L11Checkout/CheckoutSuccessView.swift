@@ -1,3 +1,4 @@
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 import CheinDesign
 import CheinAssets
@@ -5,45 +6,52 @@ import CheinAssets
 import UIKit
 #endif
 
+/// proto ticketing-a/zzz-r2-1219f.js `checkout-success` (H · the seal stamps onto the ticket): kicker + serif
+/// moment title, the entry ticket with its QR stub, the order rows, next steps and 查看票夹 in the dock.
+/// 完成 is the trailing toolbar item; there is no back to the paid checkout.
 struct CheckoutSuccessView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var burst = false
+    @State private var stamped = false
+    @State private var code: Image?
 
     private var activity: L11Activity { L11Fixtures.activity(store.successAid) }
     private var ticket: L11Ticket {
         activity.tickets.first { $0.id == store.successTid } ?? activity.tickets[0]
     }
     private var free: Bool {
-        if store.successState == "free" { return true }
-        if store.successState == "normal" { return store.successTotal <= 0 }
-        return store.successTotal <= 0
+        store.successState == "free" || store.successTotal <= 0
     }
-    private var ring: CGFloat { CheinSpace.rowHeight + CheinRadius.card + CheinRadius.xs / 2 }
+    private var orderNumber: String { "CY2026121110\(store.successQty)" }
+    private var seal: String {
+        switch activity.id {
+        case "a2": "影"
+        case "a3": "宝"
+        default: "夜"
+        }
+    }
 
     var body: some View {
-        L11Scroll(ambient: true) {
-            ZStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    stub
-                    order
-                    actions
-                }
-                if !reduceMotion { confetti }
+        L11Scroll {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                entryTicket
+                order
+                next
+                if typeSize.isAccessibilitySize { dock }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            done
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, -6)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typeSize.isAccessibilitySize { dock }
         }
-        .onAppear { burst = true }
+        .l11Nav(title: "", showsBack: false, showsTitle: false, back: {}) { done }
+        .onAppear {
+            if code == nil { code = Self.qr(orderNumber) }
+            stamped = true
+        }
     }
 
     private var done: some View {
@@ -55,229 +63,208 @@ struct CheckoutSuccessView: View {
                 store.go(CheinLink.to("home"))
             }
         } label: {
-            // Prototype nav text buttons sit in their own glass capsule, like the icon circles.
             Text(t("完成", "Done"))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize()
-                .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Capsule())
-                .l11Glass()
         }
-        .buttonStyle(L11SheetsPressStyle())
-    }
-
-    private var confetti: some View {
-        SuccessConfetti(burst: burst)
-            .frame(height: CheinSpace.sectionTop * 4 + CheinSpace.rowHeight)
-            .allowsHitTesting(false)
+        .buttonStyle(CheinPaperGlassStyle(.capsule))
     }
 
     private var header: some View {
-        VStack(spacing: CheinRadius.xs) {
-            ZStack {
-                Circle().fill(CheinColor.success)
-                Image(systemName: "checkmark")
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-            }
-            .frame(width: ring, height: ring)
-            .scaleEffect(burst ? 1 : 0.3)
-            .opacity(burst ? 1 : 0)
-            .animation(reduceMotion ? nil : CheinMotion.pop, value: burst)
-            .padding(.bottom, CheinRadius.s / 2)
-            Text(free ? t("报名成功", "You're in") : t("支付成功", "Payment successful"))
-                .font(.chein(.title2, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(activity.name.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink2)
+                .padding(.bottom, 6)
+            Text(free ? t("报名成功", "You’re in") : t("支付成功", "Paid"))
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .tracking(0.5)
+                .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(free
-                 ? t("票已放入票夹，出发前 30 分钟到集合点核验", "Your ticket is in Tickets. Check in at the meeting point 30 min before start")
-                 : t("票已放入票夹，可随时出示入场码", "Your ticket is in Tickets. Show the entry code anytime"))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
-                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(t("票已放入票夹", "Your ticket is in the wallet"))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 18)
-    }
-
-    private var stub: some View {
-        Button {
-            store.go(CheinLink.to("ticket-wallet"))
-        } label: {
-            HStack(spacing: 0) {
-                if !typeSize.isAccessibilitySize {
-                    CheinPicture(activity.img)
-                        .frame(width: 96)
-                        .frame(maxHeight: .infinity)
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(activity.name.text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("\(ticket.name.text(lang)) × \(store.successQty)")
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.primaryText.opacity(0.62))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("\(activity.dateShort.text(lang)) · \(activity.meeting.text(lang))")
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.primaryText.opacity(0.62))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .overlay(alignment: .trailing) {
-                    StubDash()
-                        .stroke(CheinColor.primaryText.opacity(0.18), style: StrokeStyle(lineWidth: 2, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
-                        .frame(width: 2)
-                }
-                Image(systemName: "qrcode")
-                    .font(.chein(.largeTitle))
-                    .accessibilityHidden(true)
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(width: 76)
-                    .frame(maxHeight: .infinity)
-            }
-            .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop)
-            .background(CheinColor.primaryFill)
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
-        }
-        .buttonStyle(L11SheetsPressStyle())
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
-        // taUp .6s with a .15s delay: the stub rises in after the ring pops.
-        .offset(y: burst || reduceMotion ? 0 : 14)
-        .opacity(burst || reduceMotion ? 1 : 0)
-        .animation(reduceMotion ? nil : CheinMotion.push.delay(0.15), value: burst)
-        .accessibilityLabel(t("查看票夹", "View tickets"))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.top, 4)
     }
 
     private var names: String {
         let ids = store.picked.isEmpty ? ["p1"] : store.picked
-        return ids.compactMap { id in store.participants.first { $0.id == id }?.name }.joined(separator: "、")
+        return ids.compactMap { id in store.participants.first { $0.id == id }?.name }.joined(separator: t("、", ", "))
+    }
+
+    /// `c7.ticket`: kicker, title, one line, two fields, a torn edge with side notches, then the QR stub.
+    private var entryTicket: some View {
+        Button {
+            store.go(CheinLink.to("ticket-wallet"))
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(ticket.name.text(lang)) × \(store.successQty)")
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink2)
+                    Text(activity.name.text(lang))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("\(activity.dateShort.text(lang)) · \(activity.meeting.text(lang))")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .top, spacing: 12) {
+                        field(t("参与人", "Guest"), names)
+                        field(t("入场", "Entry"), t("出示入场码", "Show code"))
+                    }
+                    .padding(.top, 14)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                tear
+                VStack(spacing: 10) {
+                    Group {
+                        if let code {
+                            code
+                                .resizable()
+                                .interpolation(.none)
+                                .scaledToFit()
+                        } else {
+                            Image(systemName: "qrcode")
+                                .resizable()
+                                .scaledToFit()
+                                .foregroundStyle(CheinPaper.ground)
+                                .padding(12)
+                        }
+                    }
+                    .frame(width: 132, height: 132)
+                    .padding(14)
+                    .background(CheinPaper.cream, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .accessibilityHidden(true)
+                    Text(t("入场码", "Entry code"))
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 20)
+                .padding(.bottom, 22)
+            }
+            .background(CheinPaper.card)
+            .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+        }
+        .buttonStyle(L11PressStyle(scale: 0.98))
+        .overlay(alignment: .trailing) {
+            CheinPaperSeal(seal, size: 64, angle: -9)
+                .shadow(color: .black.opacity(0.35), radius: 8, y: 6)
+                .scaleEffect(stamped || reduceMotion ? 1 : 1.6)
+                .opacity(stamped || reduceMotion ? 1 : 0)
+                .animation(reduceMotion ? nil : CheinMotion.pop.delay(0.2), value: stamped)
+                .offset(x: 10, y: 48)
+                .allowsHitTesting(false)
+        }
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.top, 24)
+        .accessibilityLabel(t("查看入场码", "View entry code"))
+        .accessibilityHint(t("打开票夹", "Opens the wallet"))
+    }
+
+    private func field(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinPaper.ink2)
+            Text(value)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The perforation between the ticket and its stub: a dashed rule with a half-circle notch on each side.
+    private var tear: some View {
+        Rectangle()
+            .fill(Color.clear)
+            .frame(height: 18)
+            .overlay {
+                Line()
+                    .stroke(CheinPaper.ink3.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    .frame(height: 1)
+                    .padding(.horizontal, 20)
+            }
+            .overlay(alignment: .leading) {
+                Circle().fill(CheinPaper.ground).frame(width: 18, height: 18).offset(x: -9)
+            }
+            .overlay(alignment: .trailing) {
+                Circle().fill(CheinPaper.ground).frame(width: 18, height: 18).offset(x: 9)
+            }
+            .accessibilityHidden(true)
     }
 
     private var order: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            Text(t("订单信息", "Order info"))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 4)
-            L11Card {
-                VStack(spacing: 0) {
-                Button {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("订单", "Order"))
+            CheinPaperList {
+                L11KVRow(title: t("订单号", "Order no."), value: orderNumber, action: {
                     #if canImport(UIKit)
-                    UIPasteboard.general.string = "CY2026121110\(store.successQty)"
+                    UIPasteboard.general.string = orderNumber
                     #endif
                     store.toast(t("订单号已复制", "Order number copied"), haptic: .success)
-                } label: {
-                    row(t("订单号", "Order number"), "CY2026121110\(store.successQty)")
-                }
-                .buttonStyle(L11SheetsPressStyle())
-                Button {
-                    store.go(CheinLink.to("order-list"))
-                } label: {
-                    row(
-                        free ? t("费用", "Fee") : t("实付金额", "Amount paid"),
-                        free ? t("免费", "Free") : L11Money.fixed(store.successTotal)
-                    )
-                }
-                .buttonStyle(L11SheetsPressStyle())
-                Button {
+                })
+                L11KVRow(
+                    title: free ? t("费用", "Price") : t("实付", "Paid"),
+                    value: free ? t("免费", "Free") : L11Money.fixed(store.successTotal),
+                    separator: true,
+                    action: { store.go(CheinLink.to("order-list")) }
+                )
+                L11KVRow(title: t("参与人", "Guest"), value: names, separator: true, action: {
                     store.go(CheinLink.to("participant-pick"))
-                } label: {
-                    row(t("参与人", "Attendee"), names, chevron: true)
-                }
-                .buttonStyle(L11SheetsPressStyle())
-                Button {
+                })
+                L11KVRow(title: t("集合点", "Meet at"), value: activity.meeting.text(lang), separator: true, action: {
                     store.go(CheinLink.to("roam-map"))
-                } label: {
-                    row(t("集合点", "Meeting point"), activity.meeting.text(lang), chevron: true)
-                }
-                .buttonStyle(L11SheetsPressStyle())
-                }
-                // Prototype spacing pass: `.group{padding:6px 0}` around the 62 pt cells.
-                .padding(.vertical, 6)
+                })
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
     }
 
-    private func row(_ title: String, _ value: String, chevron: Bool = false) -> some View {
-        let stacked = typeSize.isAccessibilitySize
-        let layout = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
-            : AnyLayout(HStackLayout(spacing: CheinSpace.side))
-        return layout {
-            Text(title)
-                .font(.chein(.body, weight: .medium))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .layoutPriority(1)
-            if !stacked { Spacer(minLength: CheinRadius.s) }
-            Text(value)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
-                .multilineTextAlignment(stacked ? .leading : .trailing)
-                .fixedSize(horizontal: false, vertical: true)
-            if chevron && !stacked {
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
+    private var next: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("接下来", "Next"))
+            CheinPaperList {
+                CheinPaperRow(t("和队友一起出发", "Go with teammates"), titleWeight: .semibold, action: {
+                    store.go(CheinLink.to("team-create"))
+                }) { CheinPaperLeadIcon("person.2.fill") }
+                CheinPaperRow(t("添加到日历", "Add to Calendar"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("已添加到日历", "Added to Calendar"))
+                }) { CheinPaperLeadIcon("calendar") }
+                CheinPaperRow(t("分享给朋友", "Share with friends"), separator: 70, titleWeight: .semibold, action: {
+                    store.openShare()
+                }) { CheinPaperLeadIcon("square.and.arrow.up") }
             }
         }
-        .padding(.horizontal, 18)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-        .contentShape(Rectangle())
     }
 
-    private var actions: some View {
-        VStack(spacing: CheinRadius.s) {
-            iconButton(t("查看票夹", "View tickets"), systemImage: "ticket.fill") {
+    private var dock: some View {
+        L11Dock {
+            L11DockButton(title: t("查看票夹", "View wallet"), systemImage: "ticket.fill") {
                 store.go(CheinLink.to("ticket-wallet"))
             }
-            iconButton(t("和队友一起出发", "Set out with your teammates"), systemImage: "person.2.fill", kind: .secondary) {
-                store.go(CheinLink.to("team-create"))
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: CheinRadius.s) {
-                    calendar
-                    orderButton
-                }
-                VStack(spacing: CheinRadius.s) {
-                    calendar
-                    orderButton
-                }
-            }
-            iconButton(t("分享给朋友", "Share with a friend"), systemImage: "square.and.arrow.up", kind: .secondary) {
-                store.openShare()
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 22)
-    }
-
-    private var calendar: some View {
-        iconButton(t("添加到日历", "Add to Calendar"), systemImage: "calendar", kind: .secondary) {
-            store.toast(t("已添加到日历", "Added to Calendar"))
         }
     }
 
-    private func iconButton(_ title: String, systemImage: String, kind: CheinButton.Kind = .primary, action: @escaping () -> Void) -> some View {
-        SuccessIconButton(title: title, systemImage: systemImage, kind: kind, action: action)
-    }
-
-    private var orderButton: some View {
-        CheinButton(t("查看订单列表", "View orders"), kind: .secondary) {
-            store.go(CheinLink.to("order-list"))
-        }
+    /// A QR image with a four-module quiet zone (same CoreImage path as L10 team codes).
+    private static func qr(_ message: String) -> Image? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(message.utf8)
+        guard let output = filter.outputImage else { return nil }
+        let padded = output.composited(over: CIImage(color: .white))
+            .cropped(to: output.extent.insetBy(dx: -2, dy: -2))
+            .transformed(by: CGAffineTransform(scaleX: 12, y: 12))
+        guard let image = CIContext().createCGImage(padded, from: padded.extent) else { return nil }
+        return Image(decorative: image, scale: 1)
     }
 
     private func t(_ zh: String, _ en: String) -> String {
@@ -285,80 +272,21 @@ struct CheckoutSuccessView: View {
     }
 }
 
-private struct SuccessConfetti: View {
-    var burst: Bool
-
-    private let tones: [Color] = [
-        CheinColor.warning, CheinColor.success, CheinColor.accent,
-        CheinColor.sealInk, CheinColor.textPrimary, CheinColor.warning
-    ]
-
-    var body: some View {
-        GeometryReader { geo in
-            ForEach(0..<28, id: \.self) { index in
-                CheinRadius.continuous(CheinRadius.xs / 2)
-                    .fill(tones[index % tones.count])
-                    .frame(width: CheinRadius.xs, height: CheinRadius.s)
-                    .rotationEffect(.degrees(burst ? 540 : 0))
-                    .opacity(burst ? 0 : 1)
-                    .position(position(for: index, width: geo.size.width))
-                    .animation(fallAnimation(for: index), value: burst)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func fallAnimation(for index: Int) -> Animation {
-        // taFall: 1.6 s fall, each piece starts (i % 7) × 60 ms late.
-        .easeOut(duration: 1.6).delay(Double(index % 7) * 0.06)
-    }
-
-    private func position(for index: Int, width: CGFloat) -> CGPoint {
-        let left = CGFloat(8 + (index * 31) % 84) / 100
-        let drift = (CGFloat((index * 47) % 120) / 120 - 0.5) * CheinSpace.rowHeight * 2
-        let startY = CheinSpace.rowHeight * 2
-        return CGPoint(
-            x: width * left + (burst ? drift : 0),
-            y: burst ? startY + CheinSpace.sectionTop * 11 : startY
-        )
-    }
-}
-
-private struct SuccessIconButton: View {
-    var title: String
-    var systemImage: String
-    var kind: CheinButton.Kind
-    var action: () -> Void
-    @State private var taps = 0
-
-    var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            HStack(spacing: CheinRadius.s) {
-                Image(systemName: systemImage)
-                    .font(.chein(.body, weight: .semibold))
-                Text(title)
-                    .font(.chein(.body, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .padding(.horizontal, CheinSpace.side)
-            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-        }
-        .buttonStyle(L11SheetsPressStyle())
-        .cheinHaptic(.medium, trigger: taps)
-    }
-}
-
-struct StubDash: Shape {
+private struct Line: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
         return path
     }
+}
+
+#Preview("Success") {
+    L11CheckoutRoot(pageID: "checkout-success", state: "normal")
+        .l11CheckoutPreview(true)
+}
+
+#Preview("Success free") {
+    L11CheckoutRoot(pageID: "checkout-success", state: "free")
+        .l11CheckoutPreview(true)
 }

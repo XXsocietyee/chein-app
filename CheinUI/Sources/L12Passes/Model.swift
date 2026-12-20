@@ -86,6 +86,28 @@ enum L12Data {
     static let priceMonth = "¥19.90"
     static let priceYear = "¥168.00"
     static let orderNumber = "CY202612022103"
+    /// The order number as the order page prints it (`CY2026120221`).
+    static let shortOrderNumber = "CY2026120221"
+
+    /// `MK_IMG`: the stamp picture of a sample product (live products have no cover: the stamp shows its well).
+    static func cover(_ productID: String) -> String {
+        switch productID {
+        case "m1": return "flavor-tour.jpg"
+        case "m2": return "fe-night.jpg"
+        case "m3": return "treasure-hunter.jpg"
+        default: return ""
+        }
+    }
+
+    /// The short state word of a sample order row (`R.dot` in the 订单 tab).
+    static func orderWord(_ id: String) -> CheinCopy {
+        switch id {
+        case "pending": return L12Copy.awaitingPay
+        case "refunding": return L12Copy.refundReview
+        case "refunded": return L12Copy.refunded
+        default: return L12Copy.bought
+        }
+    }
     static var shareURL: String? { CheinShareLink.link() }
 
     static let products: [L12Product] = [

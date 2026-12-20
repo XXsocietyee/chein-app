@@ -32,7 +32,7 @@ public enum L14Wallet {
         CheinPageSpec(
             id: "invoice-list",
             title: "我的发票",
-            states: ["normal", "loading", "empty", "error", "signed-out", "unavailable", "unknown", "notfound"]
+            states: ["normal", "loading", "empty", "filter-empty", "error", "signed-out", "unavailable", "unknown", "notfound"]
         ),
         CheinPageSpec(
             id: "invoice-apply",
@@ -57,12 +57,12 @@ public enum L14Wallet {
         CheinPageSpec(
             id: "points-history",
             title: "积分明细",
-            states: ["normal", "loading", "empty", "error", "signed-out"]
+            states: ["normal", "income", "loading", "empty", "error", "signed-out", "income-empty", "expense-empty", "more", "end", "refresh-fail"]
         ),
         CheinPageSpec(
             id: "withdraw-history",
             title: "提现记录",
-            states: ["normal", "loading", "empty", "error", "more-error", "signed-out", "no-permission"]
+            states: ["normal", "loading", "empty", "error", "more", "more-error", "signed-out", "no-permission"]
         ),
         CheinPageSpec(
             id: "withdraw-apply",

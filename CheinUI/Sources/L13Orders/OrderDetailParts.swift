@@ -6,8 +6,8 @@ import UIKit
 
 /// Prototype `orders.js` · `#xm-od` (scene-member-order-detail) geometry, shared by 订单详情 and 申请退款.
 enum L13OD {
-    /// `.xm-od-card` / `.xm-od-tl` / `.xm-od-notice`: 20 pt radius on #1C1C1E.
-    static let radius: CGFloat = CheinRadius.card - 2
+    /// `.r2-list` / `.c7-tl.card` (R2 12-19): the card radius on the surface token.
+    static let radius: CGFloat = CheinRadius.card
     /// `.xm-od-hero`: 237 pt including the 100 pt it slides under the nav bar.
     static let heroHeight: CGFloat = 237
     /// `.xm-od-row .k`, `.xm-od-tl .tm`: #C7C7C7.
@@ -57,19 +57,19 @@ private extension Font.TextStyle {
 }
 #endif
 
-/// `.xm-od-sec`: 600 17 px, margin 24 0 12.
+/// `.r2-sec`: 700 22 px, 30 pt above, 12 pt below.
 struct L13ODSectionTitle: View {
     let copy: CheinCopy
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         Text(copy.text(lang))
-            .font(.chein(.body, weight: .semibold))
+            .font(.chein(.title2, weight: .bold))
             .foregroundStyle(CheinColor.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, CheinSpace.titleToContent)
+            .padding(.top, CheinSpace.sectionTop)
             .padding(.bottom, CheinRadius.s)
     }
 }
@@ -100,13 +100,13 @@ struct L13ODCard<Content: View>: View {
     }
 }
 
-/// `.xm-od-row`: 500 12 px, key #C7C7C7 left, value right-aligned, 14 pt vertical padding, .5 px rule between rows.
-/// `.total`: key 600 ink, value 600 17 px. `.link`: value #4C86FF.
+/// `.r2-kv .r2-kvr`: ≥ 52 pt, key 400 17 ink left, value 400 17 ink2 right (tabular), .5 pt rule between rows.
+/// `total`: the value in 600 ink. Rows with an action carry the chevron.
 struct L13ODRow: View {
     let label: String
     let value: String
     var total = false
-    var valueColor: Color = CheinColor.textPrimary
+    var valueColor: Color = CheinColor.textSecondary
     var tail: String?
     var chevron = false
     var first = false
@@ -124,24 +124,25 @@ struct L13ODRow: View {
     private var row: some View {
         HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
             Text(label)
-                .font(.chein(.caption, weight: total ? .semibold : .medium))
-                .foregroundStyle(total ? CheinColor.textPrimary : L13OD.key)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinRadius.s)
             trailing
             if chevron {
                 Image(systemName: "chevron.right")
-                    .font(.chein(.caption, weight: .semibold))
+                    .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, CheinSpace.side - 2)
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.vertical, 10)
+        .frame(minHeight: 52)
         .contentShape(Rectangle())
         .overlay(alignment: .top) {
             if !first {
                 Rectangle()
-                    .fill(L13OD.hairline)
+                    .fill(CheinColor.separator)
                     .frame(height: 0.5)
                     .accessibilityHidden(true)
             }
@@ -150,21 +151,22 @@ struct L13ODRow: View {
     }
 
     private var trailing: some View {
-        let styled = Text(value).foregroundStyle(valueColor)
+        let styled = Text(value).foregroundStyle(total ? CheinColor.textPrimary : valueColor)
         let combined: Text = {
             guard let tail, !tail.isEmpty else { return styled }
             return styled + Text(" " + tail).foregroundStyle(CheinColor.accent)
         }()
         return combined
-            .font(total ? .chein(.body, weight: .semibold) : .chein(.caption, weight: .medium))
+            .font(.chein(.body, weight: total ? .semibold : .regular))
             .monospacedDigit()
             .multilineTextAlignment(.trailing)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-/// `.xm-od-tl`: padded card; each `.st` is a 14 pt dot column + text, 8 pt gap, min-height 43, a 2 pt rule
-/// joining the dots. Done = filled ink dot, current = ink ring, todo = 28 % ring.
+/// `c7.timeline` (affectui Workflow Run Timeline) on a card: a 30 pt mark per step — done a filled jade check,
+/// run a warning ring with its dot, warn a warning mark, todo a hairline ring — joined by a 2 pt rule in the done
+/// colour; title 600 17 left, time 13 ink2 right (the sub line under the title).
 struct L13ODTimeline: View {
     let steps: [L13TimelineStep]
     @Environment(\.cheinLang) private var lang
@@ -173,34 +175,32 @@ struct L13ODTimeline: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
                 let last = index == steps.count - 1
-                HStack(alignment: .top, spacing: CheinRadius.xs) {
-                    dot(step.phase)
-                        .frame(width: 14, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(step.title.text(lang))
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(step.phase == .todo ? CheinColor.textSecondary : CheinColor.textPrimary)
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    mark(step.phase)
+                    Text(step.title.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(step.phase == .todo ? CheinColor.textSecondary : CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: CheinRadius.s)
+                    if let time = step.time {
+                        Text(time.text(lang))
+                            .font(.chein(.footnote))
+                            .monospacedDigit()
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .multilineTextAlignment(.trailing)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let time = step.time {
-                            Text(time.text(lang))
-                                .font(.chein(.caption))
-                                .monospacedDigit()
-                                .foregroundStyle(L13OD.key)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
                     }
-                    Spacer(minLength: 0)
                 }
-                .frame(minHeight: 43, alignment: .top)
-                .padding(.bottom, last ? 0 : CheinRadius.xs)
+                .frame(minHeight: 30)
+                .padding(.bottom, last ? 0 : 30)
                 .background(alignment: .topLeading) {
                     if !last {
                         Rectangle()
-                            .fill(CheinColor.textPrimary.opacity(0.14))
+                            .fill(step.phase == .done ? CheinColor.success : CheinColor.textPrimary.opacity(0.14))
                             .frame(width: 2)
-                            .padding(.leading, 4.5)
-                            .padding(.top, 14)
-                            .padding(.bottom, -4)
+                            .padding(.leading, 14)
+                            .padding(.top, 34)
+                            .padding(.bottom, 4)
                             .accessibilityHidden(true)
                     }
                 }
@@ -210,16 +210,25 @@ struct L13ODTimeline: View {
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(L13OD.radius))
-        .padding(.bottom, CheinRadius.s)
     }
 
-    private func dot(_ phase: L13TimelineStep.Phase) -> some View {
+    @ViewBuilder
+    private func mark(_ phase: L13TimelineStep.Phase) -> some View {
         ZStack {
-            Circle().fill(phase == .done ? CheinColor.textPrimary : CheinColor.surface)
-            Circle().strokeBorder(phase == .todo ? CheinColor.textPrimary.opacity(0.28) : CheinColor.textPrimary, lineWidth: 1.5)
+            switch phase {
+            case .done:
+                Circle().fill(CheinColor.success)
+                Image(systemName: "checkmark")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+            case .current:
+                Circle().strokeBorder(CheinColor.warning, lineWidth: 2)
+                Circle().fill(CheinColor.warning).frame(width: 10, height: 10)
+            case .todo:
+                Circle().strokeBorder(CheinColor.textPrimary.opacity(0.28), lineWidth: 1.5)
+            }
         }
-        .frame(width: 11, height: 11)
-        .padding(.top, 2)
+        .frame(width: 30, height: 30)
         .accessibilityHidden(true)
     }
 }

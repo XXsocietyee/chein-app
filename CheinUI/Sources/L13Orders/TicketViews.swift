@@ -4,6 +4,7 @@ import UIKit.UIGestureRecognizerSubclass
 #endif
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 /// Sizes taken from the ticket and coupon present screens. CheinDesign has no token for them.
 enum L13PresentMetrics {
@@ -458,10 +459,6 @@ struct L13TicketWalletView: View {
                                     .padding(.horizontal, 20)
                                     .padding(.top, 14)
                             }
-                            if live == "normal" {
-                                pills
-                                    .padding(.top, 16)
-                            }
                         } else {
                             status
                                 .padding(.top, CheinSpace.sectionTop)
@@ -524,7 +521,6 @@ struct L13TicketWalletView: View {
                     if showStart {
                         startButton.padding(.horizontal, 20)
                     }
-                    if live == "normal" { pills }
                 } else {
                     status
                 }
@@ -1501,28 +1497,6 @@ struct L13TicketDetailView: View {
                     .padding(.top, 14)
                 orderRow
                     .padding(.top, 16)
-                L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet, intrinsicTools: !typeSize.isAccessibilitySize, showsWallet: session.data == nil)
-                    .frame(maxWidth: .infinity)
-                    .overlay {
-                        if let brightnessHint {
-                            Text(brightnessHint.text(lang))
-                                .font(.chein(.footnote, weight: .medium))
-                                .foregroundStyle(CheinPaper.ink)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, CheinSpace.side)
-                                .padding(.vertical, CheinRadius.s)
-                                .background(CheinPaper.raised, in: Capsule())
-                                .padding(.top, CheinSpace.side)
-                                .allowsHitTesting(false)
-                        }
-                    }
-                    .task(id: brightnessHint) {
-                        guard brightnessHint != nil else { return }
-                        try? await Task.sleep(for: .seconds(1.6))
-                        if !Task.isCancelled { brightnessHint = nil }
-                    }
-                    .padding(.top, 20)
                 if session.data == nil {
                     Button {
                         live = "used"
@@ -2042,10 +2016,21 @@ struct L13CoverHost: View {
                     next
                 } else {
                     CheinSheetHost(kind: .medium, onClose: { close(from: cover.id) }) {
-                        VStack(spacing: 0) {
-                            header(cover)
+                        // UI-STANDARD §4.2: system bar, Close in `.cancellationAction` (leading), title inline.
+                        CheinNavigationRoot {
                             ScrollView { body(cover).padding(CheinSpace.side) }
+                                .navigationTitle(title(cover).text(lang))
+                                .navigationBarTitleDisplayMode(.inline)
+                                .toolbar {
+                                    ToolbarItem(placement: .cancellationAction) {
+                                        Button(L13Copy.close.text(lang)) { closeTop() }
+                                            .foregroundStyle(CheinColor.textPrimary)
+                                    }
+                                }
+                                .background(CheinColor.sheet)
                         }
+                        // A system sheet is a new presentation: it owns its bar (CheinLaneStack rule QA-015).
+                        .cheinOwnsNavigation()
                         .overlay { next }
                         .environmentObject(session)
                     }
@@ -2062,20 +2047,6 @@ struct L13CoverHost: View {
     private func close(from id: UUID) {
         guard let index = stack.firstIndex(where: { $0.id == id }) else { return }
         stack.removeSubrange(index...)
-    }
-
-    private func header(_ cover: L13Cover) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            Text(title(cover).text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            CheinRoundButton(systemName: "xmark", label: L13Copy.close.text(lang)) { closeTop() }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 
     private func menuItems(_ cover: L13Cover) -> [L13CoverItem] {

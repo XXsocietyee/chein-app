@@ -46,6 +46,11 @@ enum L14CounterpartCopy {
         CheinCopy(zh: "\(role.zh)会核对可提现收益与实名信息", en: "They'll check your withdrawable earnings and identity")
     }
     static func stepOffline(_ role: CheinCopy) -> CheinCopy { CheinCopy(zh: "\(role.zh)线下处理", en: "Paid offline by the \(role.en.lowercased())") }
+    static let stepCheck = CheinCopy(zh: "核对金额与实名", en: "Confirm amount and name")
+    static func stepPay(_ role: CheinCopy) -> CheinCopy {
+        CheinCopy(zh: "\(role.zh)转账到你的微信", en: "The \(role.en.lowercased()) pays you on WeChat")
+    }
+    static let noMoneyMoves = CheinCopy(zh: "App 内不发生转账", en: "No money moves in the app")
     static let noneTitle = CheinCopy(zh: "暂无提现联系人", en: "No withdrawal contact")
     static let noneDetail = CheinCopy(
         zh: "这里只显示给你结算收益的主理人或商家。暂时没有可联系的人，所以没有提现入口。",

@@ -1,0 +1,294 @@
+import CheinDesign
+import SwiftUI
+
+// Lane-private pieces of the r2 朱印 page skin (proto ticketing-a/00-r2-1219f.js: `.lt`, `.r2-sec`, `.r2-list`,
+// `.r2-row`, `R.kv`, `R.stats`, `R.hero`, `.r2-cta`), drawn at the 16 pt page margin of UI-STANDARD §5.
+// The CheinPaper* kit versions bake a 20 pt margin, so these wrap the kit rows instead (kit request in the PR).
+
+enum L12Paper {
+    /// One side margin on every page (owner 12-20 symmetry rule).
+    static let side = CheinSpace.side
+    /// `.r2-list` corner.
+    static let radius: CGFloat = 22
+    /// `.r2-hero .r2-stamp.big`: the stamp sits 12 pt inside the margin so the seal can overhang it.
+    static let heroInset: CGFloat = CheinSpace.side + 12
+}
+
+/// `.lt`: the large leading page title (34 bold, ink).
+struct L12PaperTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.largeTitle, weight: .bold))
+            .foregroundStyle(CheinPaper.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, L12Paper.side)
+            .padding(.bottom, 16)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// `.r2-sec`: 22 pt bold section title, optional trailing count, 30 pt above and 12 below.
+struct L12PaperSection: View {
+    let title: String
+    var trailing: String?
+    var top: CGFloat = 30
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            if let trailing {
+                Text(trailing)
+                    .font(.chein(.subhead, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinPaper.ink3)
+            }
+        }
+        .padding(.horizontal, L12Paper.side)
+        .padding(.top, top)
+        .padding(.bottom, 12)
+    }
+}
+
+/// `.r2-list`: the card that holds rows (22 pt corners, card fill, 16 pt margin). Rows draw their own hairline.
+struct L12PaperList<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: L12Paper.radius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: L12Paper.radius, style: .continuous))
+            .padding(.horizontal, L12Paper.side)
+    }
+}
+
+/// `R.kv` row: label (ink) on the leading edge, value (ink2) trailing, chevron when it acts.
+struct L12KVRow: View {
+    let label: String
+    let value: String
+    var divider = false
+    var action: (() -> Void)?
+
+    var body: some View {
+        CheinPaperA1Row(title: label, dense: true, chevron: action != nil, divider: divider, action: action) {
+            Text(value)
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// `R.stats`: equal columns of a 28 pt figure over a 13 pt label, leading aligned, on the page margin.
+struct L12PaperStats: View {
+    let items: [CheinPaperStat]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(items) { item in
+                cell(item).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, L12Paper.side)
+    }
+
+    @ViewBuilder
+    private func cell(_ item: CheinPaperStat) -> some View {
+        let content = VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(item.value)
+                    .font(.cheinNumber(28, relativeTo: .title))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinPaper.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let unit = item.unit, !unit.isEmpty {
+                    Text(unit)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink2)
+                }
+            }
+            Text(item.label)
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(item.label) \(item.value)\(item.unit ?? "")"))
+        if let action = item.action {
+            Button(action: action) { content }
+                .buttonStyle(L12TabDimStyle())
+                .accessibilityAddTraits(.isButton)
+        } else {
+            content
+        }
+    }
+}
+
+/// `R.hero`: the perforated stamp cover (3:2) with the vermilion seal overhanging its corner, then the kicker
+/// line, the serif title and one ink2 line. `art` fills the stamp window.
+struct L12PaperHero<Art: View, Kicker: View>: View {
+    let title: String
+    var sub: String?
+    var seal: String?
+    var sealStamped = true
+    @ViewBuilder var art: () -> Art
+    @ViewBuilder var kicker: () -> Kicker
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperStamp(border: 9, hole: 3.6, pitch: 10) {
+                Color.clear
+                    .aspectRatio(3 / 2, contentMode: .fit)
+                    .overlay { art() }
+                    .clipped()
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let seal {
+                    CheinPaperSeal(seal, size: 54, angle: -6, stamped: sealStamped)
+                        .shadow(color: .black.opacity(0.3), radius: 6, y: 4)
+                        .offset(x: 10, y: 14)
+                }
+            }
+            .padding(.horizontal, L12Paper.heroInset - L12Paper.side)
+            .padding(.top, 8)
+            VStack(alignment: .leading, spacing: 8) {
+                kicker()
+                    .font(.chein(.footnote, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink2)
+                Text(title)
+                    .font(.cheinSerif(30, relativeTo: .title))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if let sub, !sub.isEmpty {
+                    Text(sub)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.top, 28)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, L12Paper.side)
+    }
+}
+
+/// `.r2ta-kdot`: "word · word" kicker with an optional leading status dot.
+struct L12Kicker: View {
+    var dot: Color?
+    var parts: [String]
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let dot {
+                Circle().fill(dot).frame(width: 7, height: 7).accessibilityHidden(true)
+            }
+            Text(parts.filter { !$0.isEmpty }.joined(separator: " · "))
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// `.r2-cta`: the bottom dock — primary (and secondary) capsules full width on the margin, over a fade to ground.
+struct L12PaperDock<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 10) { content() }
+            .padding(.horizontal, L12Paper.side)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinPaper.ground.opacity(0), location: 0),
+                        .init(color: CheinPaper.ground, location: 0.35)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .bottom)
+            }
+    }
+}
+
+/// `.r2ta-note`: grey legal / rules line with an info glyph (pinned under a list or above the dock).
+struct L12PaperNote: View {
+    let text: String
+    var action: (() -> Void)?
+
+    var body: some View {
+        let line = HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "info.circle")
+                .font(.chein(.footnote))
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.chein(.subhead))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(CheinPaper.ink2)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .padding(.horizontal, L12Paper.side + 4)
+        .contentShape(Rectangle())
+        if let action {
+            Button(action: action) { line }
+                .buttonStyle(L12TabDimStyle())
+        } else {
+            line
+        }
+    }
+}
+
+/// A loading placeholder in the paper look: a title bar and rows of card blocks.
+struct L12PaperSkeleton: View {
+    @Environment(\.cheinLang) private var lang
+    var hero = false
+    var rows = 4
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if hero {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(CheinPaper.card)
+                    .aspectRatio(3 / 2, contentMode: .fit)
+                    .padding(.horizontal, L12Paper.heroInset - L12Paper.side)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(CheinPaper.card)
+                    .frame(width: 180, height: 30)
+            }
+            ForEach(0..<rows, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: L12Paper.radius, style: .continuous)
+                    .fill(CheinPaper.card)
+                    .frame(height: 72)
+            }
+        }
+        .padding(.horizontal, L12Paper.side)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L12Copy.processing.text(lang))
+    }
+}
+
+/// A cover picture that fills a square / wide row lead (`.r2-lead.img`).
+struct L12LeadPicture: View {
+    let path: String
+
+    var body: some View {
+        Color.clear
+            .overlay { L12Cover(path: path) }
+            .clipped()
+    }
+}

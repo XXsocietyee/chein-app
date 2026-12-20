@@ -9,7 +9,6 @@ struct L13OrderListView: View {
     @State private var live: String
     @State private var hasScrolled = false
     @State private var tab = 0
-    @State private var payingID: String?
     @State private var retrying = false
 
     init(state: String) {
@@ -17,23 +16,41 @@ struct L13OrderListView: View {
         _live = State(initialValue: state)
     }
 
-    private var filters: [(CheinCopy, L13OrderStatus?)] {
-        [
-            (L13Copy.all, nil),
-            (L13Copy.awaitingPayment, .pendingPayment),
-            (L13Copy.notStarted, .notStarted),
-            (L13Copy.inProgress, .inProgress),
-            (L13Copy.completed, .completed),
-            (L13Copy.refunding, .refunding),
-            (L13Copy.refunded, .refunded),
-            (L13Copy.nonRefundable, .nonRefundable),
-            (L13Copy.manual, .manualRefund)
-        ]
+    /// `FILTER` (zzz-r2-1219f.js order-list): 全部 · 进行中 · 已完成 · 售后.
+    private var tabs: [CheinCopy] {
+        [L13Copy.all, L13ParityCopy.activeTab, L13Copy.completed, L13ParityCopy.afterSalesTab]
     }
 
+    private func matches(_ status: L13OrderStatus, _ tab: Int) -> Bool {
+        switch tab {
+        case 1: return ([.pendingPayment, .notStarted, .inProgress, .nonRefundable] as [L13OrderStatus]).contains(status)
+        case 2: return status == .completed
+        case 3: return ([.refunding, .refunded, .manualRefund, .cancelled] as [L13OrderStatus]).contains(status)
+        default: return true
+        }
+    }
+
+    private var isLive: Bool { live == "normal" || live == "partial" }
+
     private var visible: [L13Order] {
-        let key = (live == "normal" || live == "partial") ? filters[tab].1 : nil
-        return session.orders.filter { key == nil || $0.status == key }
+        let key = isLive ? tab : 0
+        return session.orders.filter { matches($0.status, key) }
+    }
+
+    /// Consecutive orders of one month share a `.tb2-mh` header; a number without a date gets no header.
+    private var groups: [L13OrderGroup] {
+        var out: [L13OrderGroup] = []
+        for order in visible {
+            let month = L13OrderMonth.key(order.number)
+            let id = month.map { "\($0.year)-\($0.month)" } ?? "none"
+            if out.isEmpty == false, out[out.count - 1].id == id {
+                out[out.count - 1].orders.append(order)
+            } else {
+                let title = month.map { L13OrderMonth.title(year: $0.year, month: $0.month) }
+                out.append(L13OrderGroup(id: id + "#\(out.count)", key: id, title: title, orders: [order]))
+            }
+        }
+        return out
     }
 
     var body: some View {
@@ -41,8 +58,10 @@ struct L13OrderListView: View {
             VStack(alignment: .leading, spacing: 0) {
                 L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.orders)
-                if live != "no-permission" {
-                    chipRow
+                if showsTabs {
+                    L13SegmentBar(tabs: tabs, selected: isLive ? tab : 0) { index in
+                        select(index)
+                    }
                 }
                 bodyContent
             }
@@ -52,11 +71,30 @@ struct L13OrderListView: View {
         .refreshable { await pullRefresh() }
         .padding(.top, -16)
         .background { CheinAmbientGround() }
-        .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, clear: !hasScrolled, trailing: .orderListMenu))
+        .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, clear: !hasScrolled, trailing: nil))
+        .toolbar {
+            // `nav.right: [{ icon: 'doc', label: 发票, push: 'invoice-list' }]`.
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { session.go("invoice-list") } label: {
+                    Image(systemName: "doc.text")
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L13PressStyle())
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(L13ParityCopy.invoices.text(lang)))
+            }
+        }
         .onPreferenceChange(L13ScrollMinY.self) { y in
             hasScrolled = y < -1
         }
         .task { await reloadLive() }
+    }
+
+    /// The prototype draws the segmented control over the list, its skeleton and its error only.
+    private var showsTabs: Bool {
+        isLive || live == "loading" || live == "error"
     }
 
     /// Live: read the owner's orders and show the page's loading / empty / error / signed-out state from them.
@@ -69,23 +107,9 @@ struct L13OrderListView: View {
     /// Live pull-to-refresh: keeps the shown orders; a failed re-read over them is `partial` (订单刷新失败).
     private func pullRefresh() async {
         guard state == "normal", let data = session.data else { return }
-        let had: Bool = (live == "normal" || live == "partial") && !session.orders.isEmpty
+        let had: Bool = isLive && !session.orders.isEmpty
         let next: String = await session.l13LoadOrders(data)
         live = (next == "error" && had) ? "partial" : next
-    }
-
-    private var chipRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(filters.indices, id: \.self) { index in
-                    L13FilterChip(title: filters[index].0.text(lang), isOn: tab == index) {
-                        select(index)
-                    }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, 2)
-        }
     }
 
     @ViewBuilder
@@ -101,6 +125,7 @@ struct L13OrderListView: View {
             }
         case "loading":
             L13Skeleton(rows: 5, thumbs: true)
+                .padding(.top, CheinRadius.xs)
         case "error":
             L13StatusBlock(title: L13Copy.loadFailed, detail: L13Copy.loadFailedDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                 recover()
@@ -122,34 +147,78 @@ struct L13OrderListView: View {
                     session.pulse(.selection)
                 }
             } else {
-                VStack(spacing: CheinRadius.s) {
-                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, order in
-                        L13SwipeRow(
-                            onRead: { session.toast(L13Copy.markedRead, haptic: .selection) },
-                            onPin: { session.pinOrder(order.id) },
-                            onMute: { session.toast(L13Copy.muted, haptic: .selection) },
-                            onDelete: { session.deleteOrder(order.id) }
-                        ) {
-                            L13OrderCard(order: order, paying: payingID == order.id, offersPay: session.data == nil) { action in
-                                handle(action, order)
+                // `.tb2-grp`: a month header over one `.r2-list` of compact rows.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+                        if let title = group.title {
+                            L13GroupHeader(title: title.text(lang), first: index == 0)
+                        } else {
+                            Color.clear.frame(height: index == 0 ? 20 : 28)
+                                .accessibilityHidden(true)
+                        }
+                        L13ListCard {
+                            ForEach(Array(group.orders.enumerated()), id: \.element.id) { row, order in
+                                orderRow(order, divider: row > 0)
                             }
                         }
-                        .l13Rise(index)
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.98)),
-                            removal: .opacity.combined(with: .move(edge: .leading))
-                        ))
                     }
                 }
                 .animation(CheinMotion.push, value: visible.map(\.id))
-                .padding(.horizontal, CheinSpace.side)
-                // chips, then `<div style="height:8px">` before the first card.
-                .padding(.top, CheinRadius.xs)
-                L13Text(copy: L13Copy.noMoreOrders, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinSpace.side)
             }
         }
+    }
+
+    /// `olRow`: cover, title, time, then price over the status dot; tap opens the order, long-press offers its actions.
+    private func orderRow(_ order: L13Order, divider: Bool) -> some View {
+        let tone = L13DotTone.order(order.status)
+        let price: String = (order.free || order.wechat <= 0) ? L13ParityCopy.free.text(lang) : L13Money.compact(order.wechat)
+        return Button {
+            open(order)
+        } label: {
+            L13RowLabel(
+                title: order.title.text(lang),
+                subtitle: order.when.text(lang),
+                lead: .picture(path: L13Pictures.order(order.id), url: order.coverURL),
+                divider: divider
+            ) {
+                L13ValueColumn(
+                    amount: price,
+                    dot: L13StatusDot(title: order.status.text.text(lang), color: tone.color, live: tone.live)
+                )
+            }
+        }
+        .buttonStyle(L13RowPressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(order.title.text(lang))，\(order.when.text(lang))，\(price)，\(order.status.text.text(lang))"))
+        .accessibilityAddTraits(.isButton)
+        .contextMenu {
+            Button { open(order) } label: {
+                Label(L13ParityCopy.viewDetails.text(lang), systemImage: "doc.text")
+            }
+            if canRequestRefund(order) {
+                Button {
+                    session.orderID = order.id
+                    session.go("refund", params: ["id": order.id])
+                } label: {
+                    Label(L13ParityCopy.requestRefund.text(lang), systemImage: "arrow.uturn.backward")
+                }
+            }
+            Button {
+                session.copyOutcome(order.number, L13Copy.orderCopied)
+            } label: {
+                Label(L13ParityCopy.copyOrderNumber.text(lang), systemImage: "doc.on.doc")
+            }
+        }
+    }
+
+    /// Owner 12-19 #4 / #40: orders are read-only, plus 申请退款 while the order can still be refunded.
+    private func canRequestRefund(_ order: L13Order) -> Bool {
+        order.status == .notStarted && !order.free && order.canRefund != false
+    }
+
+    private func open(_ order: L13Order) {
+        session.orderID = order.id
+        session.go("order-detail", params: ["id": order.id])
     }
 
     private func recover() {
@@ -177,292 +246,18 @@ struct L13OrderListView: View {
             session.toast(L13Copy.filterAfterLoad, haptic: .warning)
             return
         }
-        if live != "normal" && live != "partial" {
-            session.toast(L13Copy.filterAfterLogin, haptic: .warning)
-            return
-        }
+        guard isLive, tab != index else { return }
         tab = index
         session.pulse(.selection)
     }
-
-    private func handle(_ action: L13OrderAction, _ order: L13Order) {
-        switch action {
-        case .open:
-            session.orderID = order.id
-            session.go("order-detail")
-        case .pay:
-            pay(order)
-        case .cancel:
-            session.ask(L13Dialog(
-                title: L13Copy.cancelOrderTitle,
-                message: L13Copy.cancelOrderMessage,
-                confirm: L13Copy.cancelOrder,
-                cancel: L13Copy.notNow,
-                destructive: true,
-                onConfirm: {
-                    if let data = session.data {
-                        Task { _ = await session.l13Finish(await data.cancelOrder(id: order.id), orderID: order.id, success: L13Copy.cancelledToast, data: data) }
-                        return
-                    }
-                    session.updateOrder(order.id) { $0.status = .cancelled }
-                    session.toast(L13Copy.cancelledToast, haptic: .success)
-                }
-            ))
-        case .cancelFree:
-            session.ask(L13Dialog(
-                title: L13Copy.cancelSignupTitle,
-                message: L13Copy.cancelSignupMessage,
-                confirm: L13Copy.cancelSignup,
-                cancel: L13Copy.notNow,
-                destructive: true,
-                onConfirm: {
-                    if let data = session.data {
-                        // A free signup is paid (0 元): the server cancels it through cancel-refund.
-                        Task { _ = await session.l13Finish(await data.refundOrder(id: order.id), orderID: order.id, success: L13Copy.signupCancelled, data: data) }
-                        return
-                    }
-                    session.updateOrder(order.id) { $0.status = .cancelled }
-                    session.toast(L13Copy.signupCancelled, haptic: .success)
-                }
-            ))
-        case .refund:
-            session.orderID = order.id
-            session.go("refund")
-        case .map:
-            if let address = order.address { session.openMap(address) }
-        }
-    }
-
-    private func pay(_ order: L13Order) {
-        guard payingID == nil else { return }
-        if session.data != nil {
-            // The pay control is not built for a live order. Never mark one paid here.
-            return
-        }
-        payingID = order.id
-        session.pulse(.medium)
-        Task {
-            try? await Task.sleep(nanoseconds: 1_100_000_000)
-            payingID = nil
-            session.updateOrder(order.id) { $0.status = .notStarted }
-            session.dialog = L13Dialog(
-                title: L13Copy.paySuccess,
-                message: L13Copy.paySuccessDetail,
-                confirm: L13Copy.goTickets,
-                cancel: L13Copy.stay,
-                destructive: false,
-                onConfirm: { session.go("ticket-wallet") }
-            )
-            session.pulse(.success)
-        }
-    }
 }
 
-enum L13OrderAction {
-    case open, pay, cancel, cancelFree, refund, map
-}
-
-struct L13OrderCard: View {
-    let order: L13Order
-    var paying: Bool
-    /// Previews still simulate a payment. A registered live reader does not offer one.
-    var offersPay: Bool = true
-    var onAction: (L13OrderAction) -> Void
-    @Environment(\.cheinLang) private var lang
-    @State private var pressed = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // `.con`: 88×88 r8 cover, 14 pt gap, `.inf` column (head · name +6 · time +5 · addr +5).
-            HStack(alignment: .top, spacing: CheinSpace.side - 2) {
-                Button { onAction(.open) } label: { cover }
-                    .buttonStyle(L13CardPressStyle(pressed: $pressed))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    Button { onAction(.open) } label: {
-                        VStack(alignment: .leading, spacing: 0) {
-                            head
-                            Text(order.title.text(lang))
-                                .font(.chein(.body, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.top, 6)
-                            HStack(spacing: 4) {
-                                Image(systemName: "clock")
-                                    .font(.chein(.caption))
-                                Text(order.when.text(lang))
-                                    .font(.chein(.caption))
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .padding(.top, 5)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(L13CardPressStyle(pressed: $pressed))
-                    if let address = order.address {
-                        Button { onAction(.map) } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Image(systemName: "mappin.and.ellipse")
-                                    .font(.chein(.caption))
-                                Text(address.text(lang))
-                                    .font(.chein(.caption))
-                                    .multilineTextAlignment(.leading)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            // Keep a 44 pt target without pushing the divider down.
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
-                            .padding(.vertical, -12)
-                        }
-                        .buttonStyle(L13PressButtonStyle())
-                        .padding(.top, 5)
-                        .accessibilityLabel(Text(L13Copy.openMap(address.text(lang)).text(lang)))
-                    }
-                }
-            }
-            // `.bot`: margin-top 12, .5 px rgba(255,255,255,.08) rule, padding-top 10, min-height 40.
-            Rectangle()
-                .fill(CheinColor.textPrimary.opacity(0.08))
-                .frame(height: 0.5)
-                .padding(.top, CheinRadius.s)
-            // .bot: padding-top 10, min-height 40, gap 10.
-            HStack(alignment: .center, spacing: 10) {
-                Button { onAction(.open) } label: {
-                    amount
-                        .frame(minHeight: 36, alignment: .leading)
-                        .padding(.vertical, 4)
-                        .contentShape(Rectangle())
-                        .padding(.vertical, -4)
-                }
-                .buttonStyle(L13CardPressStyle(pressed: $pressed))
-                Spacer(minLength: CheinSpace.side)
-                actions
-            }
-            .padding(.top, 10)
-        }
-        // `.ticketing-b-ob`: 16 pt radius, 14/14/12 padding, near-black fill with an 8 % hairline.
-        .padding(.horizontal, CheinSpace.side - 2)
-        .padding(.top, CheinSpace.side - 2)
-        .padding(.bottom, CheinRadius.s)
-        .background(CheinColor.textPrimary.opacity(0.03), in: CheinRadius.continuous(CheinRadius.m))
-        .overlay {
-            CheinRadius.continuous(CheinRadius.m)
-                .stroke(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5)
-        }
-        .scaleEffect(pressed ? 0.985 : 1)
-        .animation(CheinMotion.pop, value: pressed)
-        .accessibilityElement(children: .contain)
-    }
-
-    private var cover: some View {
-        L13Thumb(path: L13Pictures.order(order.id), width: 88, height: 88, radius: CheinRadius.xs, url: order.coverURL)
-    }
-
-    /// `.head`: mode capsule (800 12/17, 0 6 padding) left, status right, min-height 18.
-    private var head: some View {
-        HStack(alignment: .center, spacing: 6) {
-            Text(order.mode.text(lang))
-                .font(.chein(.caption, weight: .heavy))
-                .foregroundStyle(modeInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 1)
-                .background(modeFill, in: Capsule())
-            Spacer(minLength: 6)
-            Text(order.status.text.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(L13ToneColor.ink(order.status.tone))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(minHeight: 18)
-    }
-
-    /// `.mode` blue on white 8 % (城市定向), `.green` on green 14 % (自由探索), `.plain` ink2 on white 10 % (活动).
-    private var modeInk: Color {
-        switch order.modeTone {
-        case .ok: CheinColor.success
-        case .mute: CheinColor.textSecondary
-        default: CheinColor.accent
-        }
-    }
-
-    private var modeFill: Color {
-        switch order.modeTone {
-        case .ok: CheinColor.success.opacity(0.14)
-        case .mute: CheinColor.textPrimary.opacity(0.10)
-        default: CheinColor.textPrimary.opacity(0.08)
-        }
-    }
-
-    private var amount: some View {
-        let label = (order.status == .pendingPayment ? L13Copy.due : L13Copy.paidLabel).text(lang)
-        let colon = lang == .en ? ": " : "："
-        return (
-            Text(label + colon)
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
-            + Text(L13Money.compact(order.wechat))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-        )
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        switch order.status {
-        case .pendingPayment:
-            HStack(spacing: CheinRadius.xs) {
-                cardButton(L13Copy.cancel, access: L13Copy.cancelOrder, primary: false) { onAction(.cancel) }
-                if offersPay {
-                    cardButton(paying ? L13Copy.paying : L13Copy.pay, access: L13Copy.pay, primary: true, disabled: paying) { onAction(.pay) }
-                }
-            }
-        case .notStarted:
-            HStack(spacing: CheinRadius.xs) {
-                if order.free {
-                    cardButton(L13Copy.cancel, access: L13Copy.cancelSignup, primary: false) { onAction(.cancelFree) }
-                } else {
-                    cardButton(L13Copy.refund, access: L13Copy.refundTitle, primary: false) { onAction(.refund) }
-                }
-                cardButton(L13Copy.details, access: L13Copy.viewDetails, primary: false) { onAction(.open) }
-            }
-        case .inProgress:
-            cardButton(L13Copy.details, access: L13Copy.viewDetails, primary: false) { onAction(.open) }
-        case .manualRefund:
-            cardButton(L13Copy.progress, access: L13Copy.viewProgress, primary: false) { onAction(.open) }
-        case .refunding, .refunded:
-            cardButton(L13Copy.refundDetails, access: L13Copy.viewRefundDetails, primary: false) { onAction(.open) }
-        default:
-            cardButton(L13Copy.details, access: L13Copy.viewDetails, primary: false) { onAction(.open) }
-        }
-    }
-
-    private func cardButton(_ title: CheinCopy, access: CheinCopy, primary: Bool, disabled: Bool = false, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Text(title.text(lang))
-                // .acts button: 600 12px, min-height 36, padding 0 14, rgba(255,255,255,.14) / #F8F8F8.
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, CheinSpace.side - 2)
-                .frame(minHeight: 36)
-                .background(primary ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.14), in: Capsule())
-                .padding(.vertical, 4)
-                .contentShape(Capsule())
-                .padding(.vertical, -4)
-        }
-        .buttonStyle(L13PressButtonStyle())
-        .disabled(disabled)
-        .opacity(disabled ? 0.6 : 1)
-        .accessibilityLabel(Text(access.text(lang)))
-    }
+/// One month of 我的订单.
+struct L13OrderGroup: Identifiable {
+    let id: String
+    let key: String
+    let title: CheinCopy?
+    var orders: [L13Order]
 }
 
 /// `.ticketing-b-ob:active { transform: scale(.985) }`: pressing the card body or its amount presses the whole card.

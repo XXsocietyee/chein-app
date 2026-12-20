@@ -108,7 +108,7 @@ final class L11Store {
     var promoBusy = false
     var usePoints = false
     var consent = true
-    var payMethod = "wx"
+    var payMethod = "apple"
     var triedParticipants = false
     var waitlist: L11Wait = .none
     var nonrefConfirmed = false
@@ -247,7 +247,7 @@ final class L11Store {
         promoBusy = false
         usePoints = false
         consent = true
-        payMethod = "wx"
+        payMethod = "apple"
         triedParticipants = false
         waitlist = .none
         nonrefConfirmed = false

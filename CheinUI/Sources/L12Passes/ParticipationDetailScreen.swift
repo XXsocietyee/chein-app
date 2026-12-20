@@ -15,11 +15,7 @@ struct ParticipationDetailScreen: View {
     @State private var askedCancel = false
     @State private var scanBusy = false
     @State private var saveBusy = false
-    @State private var grown = false
     @State private var dangerTaps = 0
-    @State private var zooming = false
-    @State private var zoomFull = false
-    @State private var cardFrame: CGRect = .zero
     /// Live participation; nil keeps the sample record (previews, CheinHost, tests).
     @State private var feed: L12LiveRecord?
 
@@ -79,57 +75,52 @@ struct ParticipationDetailScreen: View {
             session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
         }
     }
-    private var done: Bool { live == "completed" }
 
     @ViewBuilder
     var body: some View {
         L12ParticipationNav(showsBack: showsBack) {
             Group {
                 if live == "missing-param" {
-                    issue(
-                        title: L12Copy.missingRecord.text(lang),
-                        detail: L12Copy.linkIncomplete.text(lang),
-                        action: L12Copy.backToList.text(lang)
+                    CheinPaperUnavailable(
+                        symbol: "link",
+                        title: L12Copy.linkDead.text(lang),
+                        actionTitle: L12Copy.myParticipation.text(lang)
                     ) { session.back() }
                 } else if live == "signed-out" {
-                    issue(
+                    CheinPaperUnavailable(
+                        symbol: "person",
                         title: L12Copy.recordSignedOutTitle.text(lang),
                         detail: L12Copy.recordSignedOutDetail.text(lang),
-                        symbol: "person",
-                        action: L12Copy.login.text(lang)
+                        actionTitle: L12Copy.login.text(lang)
                     ) { session.signIn() }
                 } else if live == "loading" {
-                    loading
+                    ScrollView { L12PaperSkeleton(hero: true, rows: 3) }
+                        .scrollDisabled(true)
                 } else if live == "error" {
-                    VStack(alignment: .leading, spacing: L12Metric.none) {
-                        pageTitle
-                            .padding(.bottom, CheinSpace.titleToContent)
-                        L12RetryStatus(
-                            symbol: "exclamationmark.triangle",
-                            title: L12Copy.detailFailed.text(lang),
-                            detail: L12Copy.networkLater.text(lang),
-                            retryTitle: L12Copy.retry.text(lang)
-                        ) {
-                            if L12Live.data != nil {
-                                Task { @MainActor in await loadLive() }
-                            } else {
-                                live = "normal"
-                            }
+                    L12RetryStatus(
+                        symbol: "exclamationmark.triangle",
+                        title: L12Copy.detailFailed.text(lang),
+                        detail: L12Copy.networkLater.text(lang),
+                        retryTitle: L12Copy.retry.text(lang)
+                    ) {
+                        if L12Live.data != nil {
+                            Task { @MainActor in await loadLive() }
+                        } else {
+                            live = "normal"
                         }
                     }
                 } else if live == "cancelled" {
-                    issue(
+                    CheinPaperUnavailable(
+                        symbol: "checkmark.circle",
                         title: L12Copy.signupCanceled.text(lang),
                         detail: L12Copy.refundSoon.text(lang),
-                        symbol: "checkmark",
-                        action: L12Copy.viewOrder.text(lang)
+                        actionTitle: L12Copy.viewOrder.text(lang)
                     ) { session.open(CheinLink.to("order-detail"), params: ["id": orderID]) }
                 } else if showsRecord {
                     detail
                 }
             }
         }
-        .onAppear { grow() }
         .task { await loadLive() }
         .task {
             guard live == "cancel-confirm", !askedCancel else { return }
@@ -138,11 +129,6 @@ struct ParticipationDetailScreen: View {
             guard !Task.isCancelled else { return }
             confirmCancel = true
         }
-        .onChange(of: done) { _, _ in grow() }
-        .scaleEffect(zoomFull ? 0.94 : 1)
-        .animation(reduceMotion ? nil : CheinMotion.push, value: zoomFull)
-        .coordinateSpace(name: "l12detail")
-        .onPreferenceChange(L12FrameKey.self) { cardFrame = $0 }
         .overlay {
             if let item = sheet {
                 L12LibraryDragSheet(onDismiss: { sheet = nil }) { dismiss in
@@ -166,7 +152,6 @@ struct ParticipationDetailScreen: View {
                 )
             }
         }
-        .overlay { zoomLayer }
     }
 
     @ViewBuilder
@@ -198,28 +183,6 @@ struct ParticipationDetailScreen: View {
         }
     }
 
-    @ViewBuilder
-    private var zoomLayer: some View {
-        if zooming, cardFrame.width > 1 {
-            GeometryReader { geo in
-                progressLabel
-                    .frame(
-                        width: zoomFull ? geo.size.width : cardFrame.width,
-                        height: zoomFull ? geo.size.height : cardFrame.height,
-                        alignment: .topLeading
-                    )
-                    .background(CheinColor.ground)
-                    .clipShape(CheinRadius.continuous(zoomFull ? L12Metric.none : CheinRadius.m))
-                    .position(
-                        x: zoomFull ? geo.size.width / 2 : cardFrame.midX,
-                        y: zoomFull ? geo.size.height / 2 : cardFrame.midY
-                    )
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-        }
-    }
-
     private var showsRecord: Bool {
         switch live {
         case "normal", "completed", "cancel-confirm", "soon", "modify", "contact", "host", "links", "entry-error":
@@ -229,114 +192,92 @@ struct ParticipationDetailScreen: View {
         }
     }
 
-    private var pageTitle: some View {
-        L12LargeTitle(text: L12Copy.detailTitle.text(lang))
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, L12Metric.tight)
+    /// Previews follow the prototype (`normal` renders the finished record); live shows the score block only once
+    /// the record is completed.
+    private var finished: Bool {
+        if feed != nil { return live == "completed" }
+        return ["normal", "completed", "links", "entry-error", "host"].contains(live)
     }
 
-    private var loading: some View {
-        VStack(alignment: .leading, spacing: L12Metric.none) {
-            pageTitle
-                .padding(.bottom, CheinSpace.titleToContent)
-            Text(L12Copy.detailLoading.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-                .accessibilityAddTraits(.isHeader)
-            Rectangle()
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.cta * 5)
-            VStack(alignment: .leading, spacing: L12PassMetric.gap) {
-                skeletonBar(fraction: 0.7, height: CheinSpace.titleToContent + L12Metric.hair)
-                skeletonBar(fraction: 0.5, height: CheinSpace.side)
-                skeletonBar(fraction: 1, height: L12PassMetric.thumb)
-                skeletonBar(fraction: 1, height: L12PassMetric.thumb)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
-            Spacer(minLength: L12Metric.none)
+    /// The hero seal: the record name's first character (圣诞颂歌 → 圣).
+    private var sealGlyph: String {
+        let name = record.shortName.text(.zh)
+        return name.isEmpty ? "印" : String(name.prefix(1))
+    }
+
+    private var kickerDot: Color {
+        switch live {
+        case "soon": return CheinPaper.warn
+        case "modify": return CheinPaper.coral
+        case "cancel-confirm": return CheinPaper.ink3
+        default: return record.tab == 1 ? CheinPaper.warn : (record.tab == 0 ? CheinPaper.ink3 : CheinPaper.jade)
         }
     }
 
-    private func skeletonBar(fraction: CGFloat, height: CGFloat) -> some View {
-        GeometryReader { geo in
-            RoundedRectangle(cornerRadius: fraction == 1 ? CheinRadius.s : CheinRadius.xs, style: .continuous)
-                .fill(CheinColor.surface)
-                .frame(width: geo.size.width * fraction, height: height, alignment: .leading)
-        }
-        .frame(height: height)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func issue(title: String, detail: String?, symbol: String = "exclamationmark.triangle", action: String, run: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: L12Metric.none) {
-            pageTitle
-                .padding(.bottom, CheinSpace.titleToContent)
-            L12Status(symbol: symbol, title: title, detail: detail, actionTitle: action, action: run)
-            Spacer(minLength: L12Metric.none)
+    private var kickerWord: String {
+        switch live {
+        case "soon": return L12Copy.soonLeft.text(lang)
+        case "modify": return L12PDCopy.needsEdit.text(lang)
+        case "cancel-confirm": return L12PDCopy.notStarted.text(lang)
+        default: return record.status.text(lang)
         }
     }
 
-    /// participation.js `detailBody`: `.xm-pd-top` (badge + 700 28 name), `.xm-pd-card` (91×85 cover, mode / status
-    /// tags, 13 px description), `.xm-pd-link` rows, the exit rule, then the docked `.xm-pd-bar`.
+    /// `pd` (zzz-r2): stamp hero, the result stats, 角色与成绩, 现场与自助, rules, then the docked 开始游戏.
     private var detail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: L12Metric.none) {
-                pageTitle
-                    .padding(.bottom, L12Metric.tight)
-                VStack(alignment: .leading, spacing: L12Metric.none) {
-                    if live == "soon" {
-                        // `.xm-pd-badge`: 24 pt, 8 pt radius, #D58300 on ink, 700 12.
-                        Text(L12PDCopy.startsIn.text(lang))
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, L12Metric.tight)
-                            .padding(.vertical, 4)
-                            .frame(minHeight: L12PDMetric.badge)
-                            .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.xs))
-                            .padding(.bottom, L12Metric.tight)
+                Button {
+                    openSource()
+                } label: {
+                    L12PaperHero(title: record.name.text(lang), sub: record.address.text(lang), seal: sealGlyph) {
+                        L12Cover(path: record.img)
+                    } kicker: {
+                        L12Kicker(dot: kickerDot, parts: [kickerWord, record.type.text(lang)])
                     }
-                    Text(record.shortName.text(lang))
-                        .font(.chein(.title1, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
+                    .multilineTextAlignment(.leading)
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, L12Metric.tight)
-                .padding(.bottom, CheinRadius.s)
-                progressCard
-                    .padding(.bottom, CheinRadius.s)
-                if showsLinks {
-                    VStack(spacing: 10) {
-                        pdLink(L12Copy.myCharacter) { session.open(CheinLink.to("character")) }
-                        pdLink(L12Copy.orientScoreLink) { session.open(CheinLink.to("orient-score")) }
+                .buttonStyle(L12LibraryPressStyle(scale: 0.99))
+                .accessibilityHint(L12Copy.openSource.text(lang))
+                if live == "modify" {
+                    L12PaperList {
+                        CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.coral), title: L12Copy.needsChanges.text(lang),
+                                        sub: L12Copy.hostSentBack.text(lang), chevron: false)
                     }
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 24)
                 }
-                if live == "entry-error" {
-                    L12Status(symbol: "exclamationmark.triangle", title: L12Copy.entryUnavailable.text(lang))
-                        .padding(.top, CheinSpace.side)
+                if finished {
+                    if feed == nil {
+                        L12PaperStats(items: [
+                            CheinPaperStat(L12Copy.timeUsed.text(lang), value: "1:48"),
+                            CheinPaperStat(L12Copy.rank.text(lang), value: "12"),
+                            CheinPaperStat(L12Copy.seals.text(lang), value: "5")
+                        ])
+                        .padding(.top, 24)
+                    }
+                    L12PaperSection(title: L12Copy.roleScore.text(lang))
+                    L12PaperList {
+                        CheinPaperA1Row(lead: .seal("侦", angle: -4), title: L12Copy.nightDetective.text(lang), sub: L12Copy.yourRole.text(lang),
+                                        action: { session.open(CheinLink.to("character")) })
+                        CheinPaperA1Row(lead: .well("flag"), title: L12Copy.orientScoreLink.text(lang), divider: true,
+                                        action: { session.open(CheinLink.to("orient-score")) })
+                        if live == "links" {
+                            CheinPaperA1Row(lead: .well("safari"), title: L12Copy.freeExploreAccess.text(lang), divider: true,
+                                            action: { session.open(CheinLink.to("free-explore")) })
+                        }
+                    }
+                    if live == "entry-error" {
+                        L12PaperList {
+                            CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.coral), title: L12Copy.entryUnavailable.text(lang),
+                                            chevron: false)
+                        }
+                        .padding(.top, 10)
+                    }
                 }
+                onSite
                 if live == "soon" || live == "cancel-confirm" {
-                    // `.xm-pd-rule`: info 18 + 14 px #C7C7C7, 10 pt gap.
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: "info.circle")
-                            .font(.chein(.body))
-                            .accessibilityHidden(true)
-                        Text(L12Copy.leaveRules.text(lang))
-                            .font(.chein(.subhead))
-                            .lineSpacing(3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .foregroundStyle(L12PDMetric.key)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, 6)
+                    L12PaperNote(text: L12Copy.leaveRules.text(lang))
+                        .padding(.top, 10)
                 }
                 if live == "host" {
                     hostStats
@@ -344,268 +285,77 @@ struct ParticipationDetailScreen: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .safeAreaInset(edge: .bottom) { bar }
+        .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { bar }
     }
 
-    private var showsLinks: Bool {
-        ["normal", "completed", "links"].contains(live)
-    }
-
-    /// `.xm-pd-link`: full width, 16 pt padding, 16 pt radius, #1C1C1E, 600 16 px.
-    private func pdLink(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title.text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .contentShape(CheinRadius.continuous(CheinRadius.m))
-        }
-        .buttonStyle(L12LibraryPressStyle())
-    }
-
-    private var progressCard: some View {
-        Button {
-            openActivity()
-        } label: {
-            progressLabel
-        }
-        .buttonStyle(L12LibraryPressStyle())
-        .background {
-            GeometryReader { geo in
-                Color.clear.preference(key: L12FrameKey.self, value: geo.frame(in: .named("l12detail")))
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    /// `.xm-pd-card`: 12 pt padding, 16 pt radius; 91×85 r8 cover, 12 pt gap; tags (22 pt capsules, 600 12:
-    /// mode on accent with a pin, status on #3A3A3C), 6 apart; `.ds` 13 px #C7C7C7, 8 pt down.
-    private var progressLabel: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
-            ZStack {
-                CheinColor.secondaryFill
-                L12Cover(path: record.img)
-            }
-            .frame(width: L12PDMetric.coverWidth, height: L12PDMetric.coverHeight)
-            .clipShape(CheinRadius.continuous(CheinRadius.xs))
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: L12Metric.none) {
-                HStack(spacing: 6) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "mappin.circle.fill")
-                            .font(.chein(.caption))
-                            .accessibilityHidden(true)
-                        Text(record.type.text(lang))
-                            .font(.chein(.caption, weight: .semibold))
-                            .fixedSize(horizontal: false, vertical: true)
+    /// `现场与自助`: code, venue scan, edit, support, cancel (live: the code lives on the ticket; the venue scan,
+    /// edit and support sheets have no live read).
+    private var onSite: some View {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            L12PaperSection(title: L12Copy.onSite.text(lang))
+            L12PaperList {
+                if !finished {
+                    CheinPaperA1Row(lead: .well("qrcode"), title: L12Copy.showCode.text(lang), sub: L12Copy.staffScan.text(lang), action: {
+                        if feed != nil {
+                            session.open(CheinLink.to("ticket-detail"), params: ["id": ticketID])
+                        } else {
+                            sheet = .redeemQR
+                        }
+                    })
+                    if feed == nil {
+                        CheinPaperA1Row(lead: .well("camera"), title: L12Copy.scanVenue.text(lang), sub: L12Copy.gpsOff.text(lang), divider: true,
+                                        action: { sheet = .scanVenue })
+                        CheinPaperA1Row(lead: .well("pencil"), title: L12Copy.editSignup.text(lang), sub: L12Copy.editFields.text(lang), divider: true,
+                                        action: { sheet = .editSignup })
                     }
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, L12Metric.tight)
-                    .frame(minHeight: L12PDMetric.tag)
-                    .background(CheinColor.accent, in: Capsule())
-                    Text(statusLabel.text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, L12Metric.tight)
-                        .frame(minHeight: L12PDMetric.tag)
-                        .background(CheinColor.textPrimary.opacity(0.2), in: Capsule())
                 }
-                if let detailText {
-                    Text(detailText)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(L12PDMetric.key)
-                        .lineSpacing(3)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, L12Metric.tight)
+                CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Copy.hours.text(lang), divider: !finished,
+                                action: { sheet = feed == nil ? .support : .contactNote })
+                if !finished && cancelAllowed {
+                    CheinPaperA1Row(lead: .icon("trash", tint: CheinPaper.danger), title: L12Copy.cancelSignup.text(lang),
+                                    sub: (feed != nil ? L12Copy.liveCancelVia : L12Copy.fullRefund).text(lang),
+                                    destructive: true, chevron: false, divider: true,
+                                    action: {
+                                        dangerTaps += 1
+                                        confirmCancel = true
+                                    })
+                    .cheinHaptic(.light, trigger: dangerTaps)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(CheinRadius.s)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .accessibilityElement(children: .combine)
-    }
-
-    /// `status`: 未开始 for soon / cancel, 需修改 for modify, otherwise the record's own.
-    private var statusLabel: CheinCopy {
-        switch live {
-        case "soon", "cancel-confirm": L12PDCopy.notStarted
-        case "modify": L12PDCopy.needsEdit
-        default: record.status
-        }
-    }
-
-    /// `.ds` shows in normal / completed / links / entry-error / host. Live: the address (no description read).
-    private var detailText: String? {
-        guard ["normal", "completed", "links", "entry-error", "host"].contains(live) else { return nil }
-        if let feed { return feed.address.isEmpty ? nil : feed.address }
-        return L12Copy.alongRiver.text(lang)
-    }
-
-    private func openActivity() {
-        guard !zooming else { return }
-        guard cardFrame.width > 1 else {
-            openSource()
-            return
-        }
-        zooming = true
-        Task { @MainActor in
-            withAnimation(reduceMotion ? nil : CheinMotion.push) { zoomFull = true }
-            if !reduceMotion { try? await Task.sleep(nanoseconds: 420_000_000) }
-            openSource()
-            zooming = false
-            zoomFull = false
-        }
-    }
-
-    private var score: some View {
-        HStack(alignment: .center, spacing: L12PassMetric.tilePad) {
-            Text("🕵️")
-                .font(.chein(.title2))
-                .frame(width: L12PassMetric.avatar, height: L12PassMetric.avatar)
-                .background(CheinColor.ground.opacity(0.35), in: CheinRadius.continuous(CheinRadius.m))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: L12Metric.hair) {
-                Text(L12Copy.roleTitle.text(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(L12Copy.roleMeta.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [CheinColor.accent.opacity(0.35), CheinColor.accent.opacity(0.18)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: CheinRadius.continuous(CheinRadius.m)
-        )
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(L12Copy.roleScore.text(lang))
-    }
-
-    private var actions: some View {
-        LazyVGrid(
-            columns: [GridItem(.flexible(), spacing: L12PassMetric.gap), GridItem(.flexible(), spacing: L12PassMetric.gap)],
-            spacing: L12PassMetric.gap
-        ) {
-            // Live: the real code lives on the ticket; the sample code, venue scan, signup edit, role score and
-            // support sheets have no live read.
-            tile(symbol: "qrcode", title: L12Copy.showCode, subtitle: L12Copy.staffScan, label: L12Copy.showCode) {
-                if feed != nil {
-                    session.open(CheinLink.to("ticket-detail"), params: ["id": ticketID])
-                } else {
-                    sheet = .redeemQR
-                }
-            }
-            if feed == nil {
-                tile(symbol: "camera", title: L12Copy.scanVenue, subtitle: L12Copy.gpsOff, label: L12Copy.scanCheckIn) { sheet = .scanVenue }
-                if done {
-                    tile(symbol: "star", title: L12Copy.roleScore, subtitle: L12Copy.thisRound) { session.open(CheinLink.to("character")) }
-                } else {
-                    tile(symbol: "pencil", title: L12Copy.editSignup, subtitle: L12Copy.editFields) { sheet = .editSignup }
-                }
-                tile(symbol: "bubble.left", title: L12Copy.support, subtitle: L12Copy.hours) { sheet = .support }
-            }
-            if !done && cancelAllowed {
-                tile(symbol: "trash", title: L12Copy.cancelSignup, subtitle: feed != nil ? L12Copy.liveCancelVia : L12Copy.fullRefund, danger: true) {
-                    dangerTaps += 1
-                    confirmCancel = true
-                }
-                .cheinHaptic(.light, trigger: dangerTaps)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func tile(symbol: String, title: CheinCopy, subtitle: CheinCopy, label: CheinCopy? = nil, danger: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: L12Metric.tight - L12Metric.hair / 2) {
-                Image(systemName: symbol)
-                    .font(.chein(.title3))
-                    .foregroundStyle(danger ? CheinColor.destructive : CheinColor.textPrimary)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
-                    .accessibilityHidden(true)
-                Text(title.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(danger ? CheinColor.destructive : CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(subtitle.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, minHeight: L12Metric.tile, alignment: .leading)
-            .padding(L12PassMetric.tilePad)
-            .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.m))
-        }
-        .buttonStyle(L12LibraryPressStyle(scale: 0.97))
-        .modifier(L12SpokenLabel(text: label?.text(lang)))
-    }
-
-    private var soonNote: some View {
-        Text(L12Copy.leaveRules.text(lang))
-            .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
     }
 
     private var hostStats: some View {
-        HStack(spacing: CheinSpace.side) {
-            hostStat(L12Copy.awaitingRedeem, "3")
-            hostStat(L12Copy.redeemedTotal, "12/15")
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        L12PaperStats(items: [
+            CheinPaperStat(L12Copy.awaitingRedeem.text(lang), value: "3"),
+            CheinPaperStat(L12Copy.redeemedTotal.text(lang), value: "12/15")
+        ])
+        .padding(.top, 24)
     }
 
-    private func hostStat(_ title: CheinCopy, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: L12Metric.tight) {
-            Text(title.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(value)
-                .font(.chein(.title2, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-    }
-
-    private var scoreLinks: some View {
-        L12Group {
-            L12Cell(title: L12Copy.myCharacter.text(lang), symbol: "person.crop.rectangle", chevron: true) {
-                session.open(CheinLink.to("character"))
+    /// `.r2-cta`: one white capsule — 核验扫码 for the host, 去修改 for a returned sign-up, 开始游戏 otherwise.
+    private var bar: some View {
+        L12PaperDock {
+            if live == "host" {
+                Button {
+                    session.report(L12Copy.redeemedOne, lang: lang, haptic: .success)
+                } label: {
+                    Label(L12Copy.scanRedeem.text(lang), systemImage: "qrcode")
+                }
+                .buttonStyle(CheinDockButtonStyle(.primary))
+            } else if live == "modify" {
+                Button(L12Copy.goEdit.text(lang)) {
+                    session.open(CheinLink.to("topic-merchant-apply"), params: ["id": record.id, "mode": "1"])
+                }
+                .buttonStyle(CheinDockButtonStyle(.primary))
+            } else {
+                Button {
+                    session.open(CheinLink.to("play-session"), params: ["id": record.id])
+                } label: {
+                    Label(L12Copy.startGame.text(lang), systemImage: "play.fill")
+                }
+                .buttonStyle(CheinDockButtonStyle(.primary))
             }
-            L12Cell(title: L12Copy.orientScoreLink.text(lang), symbol: "flag", chevron: true) {
-                session.open(CheinLink.to("orient-score"))
-            }
-        }
-        .padding(.top, CheinSpace.side)
-    }
-
-    private var startGame: some View {
-        CheinButton(L12Copy.startGame.text(lang)) {
-            session.open(CheinLink.to("play-session"), params: ["id": record.id])
         }
     }
 
@@ -621,73 +371,6 @@ struct ParticipationDetailScreen: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinRadius.sheet)
-    }
-
-    /// `.xm-pd-bar`: black, 8 16 28 padding, 8 pt gap; host adds 核验扫码 above. `.xm-pd-pair`: 开始游戏
-    /// (white, flex 1.35) + 联系客服 (#3A3A3C) / 取消参与 (red outline) / 去修改 (white); 44 pt, 10 pt radius, 600 15.
-    private var bar: some View {
-        VStack(spacing: L12Metric.tight) {
-            if live == "host" {
-                pdButton(L12Copy.scanRedeem, style: .primary) {
-                    session.report(L12Copy.redeemedOne, lang: lang, haptic: .success)
-                }
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: L12Metric.tight) { pairButtons }
-                VStack(spacing: L12Metric.tight) { pairButtons }
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, L12Metric.tight)
-        .padding(.bottom, L12Metric.tight)
-        .background {
-            CheinColor.primaryText.ignoresSafeArea()
-        }
-    }
-
-    @ViewBuilder
-    private var pairButtons: some View {
-        pdButton(L12Copy.startGame, style: .primary) {
-            session.open(CheinLink.to("play-session"), params: ["id": record.id])
-        }
-        .layoutPriority(1.35)
-        switch live {
-        case "cancel-confirm" where cancelAllowed:
-            pdButton(L12Copy.cancelParticipation, style: .danger) { confirmCancel = true }
-                .layoutPriority(1)
-        case "modify":
-            pdButton(L12Copy.goEdit, style: .primary) { session.open(CheinLink.to("address-edit")) }
-                .layoutPriority(1)
-        default:
-            pdButton(L12Copy.support, style: .secondary) { sheet = .contactNote }
-                .layoutPriority(1)
-        }
-    }
-
-    private enum PDStyle { case primary, secondary, danger }
-
-    private func pdButton(_ title: CheinCopy, style: PDStyle, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title.text(lang))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(style == .primary ? CheinColor.primaryText : style == .danger ? CheinColor.destructive : CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinRadius.s)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .background(
-                    style == .primary ? CheinColor.primaryFill : style == .danger ? Color.clear : CheinColor.textPrimary.opacity(0.2),
-                    in: CheinRadius.continuous(L12PDMetric.buttonRadius)
-                )
-                .overlay {
-                    if style == .danger {
-                        CheinRadius.continuous(L12PDMetric.buttonRadius)
-                            .strokeBorder(CheinColor.destructive, lineWidth: 1)
-                    }
-                }
-                .contentShape(CheinRadius.continuous(L12PDMetric.buttonRadius))
-        }
-        .buttonStyle(L12LibraryPressStyle())
     }
 
     private var codeSheet: some View {
@@ -797,15 +480,6 @@ struct ParticipationDetailScreen: View {
         }
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinHit.minimum)
-    }
-
-    private func grow() {
-        guard !reduceMotion else {
-            grown = true
-            return
-        }
-        grown = false
-        withAnimation(CheinMotion.push) { grown = true }
     }
 
     private func simulateScan() {

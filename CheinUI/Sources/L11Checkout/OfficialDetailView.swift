@@ -2,6 +2,13 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+private struct L11InlineStatus {
+    let symbol: String
+    let tint: Color
+    let title: String
+    let sub: String?
+}
+
 private struct L11Mission: Identifiable {
     let id: Int
     let title: CheinCopy
@@ -12,6 +19,8 @@ private struct L11Mission: Identifiable {
     let unsupported: Bool
 }
 
+/// proto ticketing-a/zzz-r2-1219f.js `official-detail` (H): stamp hero + seal, serif title, date / place meta,
+/// stats, stamp strip, numbered tasks, leaderboard, rewards and one primary in the bottom dock.
 struct OfficialDetailView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
@@ -28,10 +37,10 @@ struct OfficialDetailView: View {
 
     private var missions: [L11Mission] {
         [
-            L11Mission(id: 0, title: CheinCopy(zh: "到达外滩源集合点", en: "Reach the Rockbund meeting point"), topic: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), detail: CheinCopy(zh: "到达后自动验证", en: "Auto-verify on arrival"), done: true, arrive: false, unsupported: false),
-            L11Mission(id: 1, title: CheinCopy(zh: "点亮老码头街区", en: "Light up the Old Dock district"), topic: nil, detail: CheinCopy(zh: "在漫游中点亮该街区", en: "Light up this block while roaming"), done: false, arrive: true, unsupported: false),
-            L11Mission(id: 2, title: CheinCopy(zh: "完成外滩夜行档案", en: "Complete the Bund Night Walk file"), topic: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), detail: CheinCopy(zh: "完成全部 5 个节点", en: "Complete all 5 stops"), done: false, arrive: false, unsupported: false),
-            L11Mission(id: 3, title: CheinCopy(zh: "上传一张夜景照片", en: "Upload a night photo"), topic: nil, detail: CheinCopy(zh: "小程序暂不支持该任务", en: "The mini program doesn't support this task yet"), done: false, arrive: false, unsupported: true)
+            L11Mission(id: 0, title: CheinCopy(zh: "到达外滩源集合点", en: "Reach the Rockbund meeting point"), topic: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Files"), detail: CheinCopy(zh: "到达后自动验证", en: "Verified on arrival"), done: true, arrive: false, unsupported: false),
+            L11Mission(id: 1, title: CheinCopy(zh: "点亮老码头街区", en: "Light up the Old Dock block"), topic: nil, detail: CheinCopy(zh: "在漫游中点亮该街区", en: "Light it up while roaming"), done: false, arrive: true, unsupported: false),
+            L11Mission(id: 2, title: CheinCopy(zh: "完成外滩夜行档案", en: "Finish Bund Night Files"), topic: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Files"), detail: CheinCopy(zh: "完成全部 5 个节点", en: "Finish all 5 stops"), done: false, arrive: false, unsupported: false),
+            L11Mission(id: 3, title: CheinCopy(zh: "上传一张夜景照片", en: "Post a night photo"), topic: nil, detail: CheinCopy(zh: "暂不支持", en: "Not supported yet"), done: false, arrive: false, unsupported: true)
         ]
     }
 
@@ -41,14 +50,14 @@ struct OfficialDetailView: View {
                 L11Skeleton()
             } else if shell {
                 L11Status(
-                    systemImage: "exclamationmark.triangle",
+                    systemImage: state == "missing" ? "link" : (state == "unavailable" ? "tray" : "exclamationmark.triangle"),
                     title: shellTitle,
                     detail: shellDetail,
-                    actionTitle: state == "missing" || state == "unavailable" ? t("返回", "Back") : t("重试", "Retry"),
+                    actionTitle: state == "missing" || state == "unavailable" ? t("看看其他活动", "Browse events") : t("重试", "Retry"),
                     busy: reloading,
                     action: {
                         if state == "missing" || state == "unavailable" {
-                            if state == "unavailable" { store.go("activity-list") } else { store.pop() }
+                            store.go(CheinLink.to("activity-list"))
                             return
                         }
                         guard reloading == false else { return }
@@ -64,297 +73,165 @@ struct OfficialDetailView: View {
                 content
             }
         }
-        .modifier(L11TopBleed(active: showsContent))
-        .l11ClearTopEdge(showsContent)
-        .safeAreaInset(edge: .bottom) {
-            if showsContent { bar } else { EmptyView() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsContent { dock }
         }
-        .l11Nav(title: "", showsTitle: false, overImage: showsContent, back: { store.pop() }) {
+        .l11Nav(title: shell ? t("官方活动", "Official event") : "", showsTitle: false, back: { store.pop() }) {
             if showsContent {
                 L11GlassIcon(systemImage: "square.and.arrow.up", label: t("分享", "Share")) {
                     store.openShare()
                 }
-            } else {
-                EmptyView()
             }
         }
     }
 
     private var shellTitle: String {
         switch state {
-        case "missing": t("链接已失效", "Link has expired")
-        case "unavailable": t("活动内容不可用", "Event content unavailable")
-        case "network": t("网络没连上", "Not connected to the network")
-        case "data": t("活动内容没加载成功", "Event content didn't load")
-        default: t("活动详情加载失败", "Couldn’t load event details")
+        case "missing": t("链接已失效", "This link has expired")
+        case "unavailable": t("活动内容不可用", "Event unavailable")
+        case "network": t("网络没连上", "You’re offline")
+        case "data": t("活动内容没加载成功", "Event didn’t load")
+        default: t("活动详情加载失败", "Couldn’t load this event")
         }
     }
 
-    private var shellDetail: String {
+    private var shellDetail: String? {
         switch state {
-        case "network": t("活动详情加载失败，连接恢复后可以重试。", "Couldn't load the event. Retry when the connection is back.")
-        case "data": t("服务暂时不可用，请稍后重试。", "The service is unavailable. Try again later.")
-        case "missing": t("返回", "Back")
-        default: t("活动详情加载失败，连接恢复后可以重试。", "Couldn't load the event. Retry when the connection is back.")
+        case "unavailable": t("活动可能已下线", "It may have been taken down")
+        case "data": t("服务暂时不可用", "The service is unavailable")
+        case "missing": nil
+        default: t("连接恢复后可以重试", "Retry when the connection is back")
         }
     }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             if state == "refreshing" {
-                Text(t("正在更新活动详情…", "Updating event details…"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s)
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(CheinPaper.ink2)
+                    Text(t("正在更新活动详情", "Updating"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                }
+                .padding(.horizontal, CheinPaperMetric.side)
+                .padding(.bottom, 8)
+                .accessibilityElement(children: .combine)
             }
             hero
+            if let inline {
+                L11StatusRow(symbol: inline.symbol, tint: inline.tint, title: inline.title, sub: inline.sub)
+                    .padding(.top, 22)
+            }
+            if state == "recovery" { recovery }
             stats
-            intro
-            if state == "recovery" { recoveryCard }
-            if state == "collective" || state == "collective-plain" { collectiveCard }
-            if state == "organizer" { organizerCard }
-            if state == "policy" { policyCard }
-            if state == "blocked" {
-                Text(t("按平台规则，你暂时不能报名这一场。", "Under the platform rules, you can't sign up for this one right now."))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.destructive)
-                    .padding(.horizontal, CheinSpace.side)
-            }
-            if state == "topic-miss" {
-                Text(t("点任务仍可前往绑定主题", "You can still open the linked theme from the task"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.horizontal, CheinSpace.side)
-            }
             chapters
             tasks
             board
             rewards
+            if state == "collective" || state == "collective-plain" { collective }
+            if state == "organizer" { organizer }
+            if state == "policy" { policy }
         }
     }
 
-    private var recoveryCard: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            Text(t("报名活动", "Sign up for the event")).font(.chein(.subhead, weight: .bold))
-            Text(t("原请求结果待确认；输入已保留，请查询或按原请求重试", "The original request result is unconfirmed. Your input is kept. Look it up or retry the original request."))
-                .font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
-            CheinButton(t("复制请求号", "Copy request number"), kind: .secondary) { store.toast(t("请求号已复制", "Request number copied")) }
-            CheinButton(t("查询原请求", "Look up the original request"), kind: .secondary) { store.toast(t("已查询原请求", "Looked up the original request")) }
-            CheinButton(t("按原输入重试", "Retry with the original input"), kind: .secondary) { store.toast(t("已按原输入重试", "Retried with the original input")) }
-            CheinButton(t("终止尚未执行的请求", "Stop the request that has not run"), kind: .secondary) { store.toast(t("已终止尚未执行的请求", "Stopped the request that had not run")) }
-            Text(t("终止只针对未执行的原请求；已经提交的业务不会撤销。", "Stopping applies only to the original request that has not run. Work already submitted is not undone."))
-                .font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
-        }
-        .padding(CheinSpace.side)
-    }
+    // MARK: hero + stats
 
-    private var collectiveCard: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            Text("37%").font(.chein(.title2, weight: .bold))
-            Text("128 / 400").font(.chein(.subhead))
-            Text(t("全城已点亮", "Whole city lit")).font(.chein(.footnote))
-            Text(state == "collective-plain"
-                 ? t("未配置集体奖励", "No group reward is set")
-                 : t("开启且集体达标、本人保持有效报名并完成全部任务后发放集体奖励", "The group reward is issued when it is enabled, the city goal is met, your sign-up stays valid, and you finish every task"))
-                .font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+    private var statusWord: (word: String, tone: Color) {
+        switch state {
+        case "ended": return (t("已结束", "Ended"), CheinPaper.ink3)
+        case "offline": return (t("已下线", "Offline"), CheinPaper.ink3)
+        case "paused": return (t("已暂停", "Paused"), CheinPaper.warn)
+        case "settling": return (t("待结算", "Settling"), CheinPaper.ink3)
+        case "soon": return (t("即将开放", "Opening soon"), CheinPaper.warn)
+        default:
+            if joined { return (t("已报名", "Signed up"), CheinPaper.coral) }
+            return (t("报名中", "Open"), CheinPaper.jade)
         }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private var organizerCard: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            Text(t("你参与主办这场活动，可以在控制台里发布、暂停或恢复活动（只有本场有效主办能提交）。", "You are hosting this event. From the console you can publish, pause, or resume it. Only the current host can submit."))
-                .font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
-            CheinButton(t("打开主办控制台", "Open the host console"), kind: .secondary) {
-                store.go(CheinLink.to("official-organizer"))
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private var policyCard: some View {
-        Button {
-            policyOn.toggle()
-        } label: {
-            HStack(alignment: .top, spacing: CheinRadius.s) {
-                Image(systemName: policyOn ? "checkmark.circle.fill" : "circle")
-                Text(t("我已阅读并同意《外滩夜行安全须知》", "I have read and agree to the Bund Night Walk safety notice"))
-                    .font(.chein(.footnote))
-                    .multilineTextAlignment(.leading)
-            }
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private var hero: some View {
-        ZStack(alignment: .bottom) {
-            CheinPicture("fe-night.jpg")
-            LinearGradient(
-                colors: [CheinColor.primaryText.opacity(0.2), CheinColor.primaryText.opacity(0.75)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            HStack(alignment: .bottom, spacing: CheinRadius.s) {
-                Text(t("城市探索", "City exploration"))
-                    .font(.chein(.caption, weight: .medium))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, 9)
-                    .frame(minHeight: 26)
-                    .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
-                Spacer(minLength: CheinRadius.s)
+        L11PaperHero(
+            picture: "fe-night.jpg",
+            seal: "夜",
+            title: t("外滩夜行档案", "Bund Night Files"),
+            sub: t("一个月内，沿黄浦江完成四项城市任务", "Four city tasks along the Huangpu in one month")
+        ) {
+            L11Kicker(status: statusWord.word, tone: statusWord.tone, words: [t("城瘾官方", "Chein official"), t("城市探索", "City exploring")])
+        } meta: {
+            HStack(spacing: 16) {
+                Label {
+                    Text("12.01 – 12.31").monospacedDigit()
+                } icon: {
+                    Image(systemName: "calendar").foregroundStyle(CheinPaper.ink2)
+                }
                 Button {
-                    store.toast(t("城瘾官方发起的活动", "Events hosted by Chein Official"))
+                    store.go(CheinLink.to("roam-map"))
                 } label: {
-                    officialMark
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: CheinHit.minimum, alignment: .bottomTrailing)
+                    Label {
+                        Text(t("上海 · 外滩", "Shanghai · the Bund"))
+                    } icon: {
+                        Image(systemName: "mappin.and.ellipse").foregroundStyle(CheinPaper.ink2)
+                    }
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L11PressStyle())
+                .accessibilityHint(t("在地图中打开", "Opens the map"))
             }
-            // Prototype: left/right 16, bottom 12.
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.s)
+            .labelStyle(L11MetaLabelStyle())
+            .font(.chein(.subhead, weight: .medium))
+            .foregroundStyle(CheinPaper.ink)
+            .padding(.top, 4)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 250)
-        .clipped()
     }
 
-    private var officialMark: Text {
-        let mark = lang == .en
-            ? (Text("Hosted by ") + Text("Chein Official").fontWeight(.bold))
-            : (Text("城瘾官方").fontWeight(.bold) + Text(" 发起"))
-        return mark
-            .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textPrimary)
+    private var inline: L11InlineStatus? {
+        switch state {
+        case "paused": return L11InlineStatus(symbol: "pause.circle", tint: CheinPaper.warn, title: t("活动已暂停", "Event paused"), sub: t("恢复前不能报名", "Sign-up reopens when it resumes"))
+        case "settling": return L11InlineStatus(symbol: "clock", tint: CheinPaper.ink3, title: t("活动待结算", "Settling"), sub: t("奖励结算后发放", "Rewards arrive after settlement"))
+        case "offline": return L11InlineStatus(symbol: "tray", tint: CheinPaper.ink3, title: t("活动已下线", "Event offline"), sub: nil)
+        case "invalid": return L11InlineStatus(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("参与资格已失效", "Your entry is no longer valid"), sub: t("可联系主办方", "Contact the host"))
+        case "blocked": return L11InlineStatus(symbol: "lock", tint: CheinPaper.danger, title: t("暂时不能报名这一场", "You can’t sign up for this one"), sub: t("按平台规则", "Per platform rules"))
+        case "ended": return L11InlineStatus(symbol: "flag", tint: CheinPaper.ink3, title: t("本期已于 12月8日 结束", "Ended on Dec 8"), sub: t("下一期开放会通知你", "We’ll tell you when the next one opens"))
+        case "soon": return L11InlineStatus(symbol: "clock", tint: CheinPaper.warn, title: t("报名即将开放", "Sign-up opens soon"), sub: t("开放后通知你", "We’ll let you know"))
+        case "wait-start": return L11InlineStatus(symbol: "clock", tint: CheinPaper.coral, title: t("已报名 · 待开始", "Signed up · starts soon"), sub: t("12月20日 19:00 集合", "Meet Dec 20, 19:00"))
+        case "topic-miss": return L11InlineStatus(symbol: "exclamationmark.triangle", tint: CheinPaper.warn, title: t("绑定的主题未找到", "The bound topic is missing"), sub: t("点任务仍可前往绑定主题", "Tap the task to open the bound topic"))
+        default: return nil
+        }
     }
 
     private var stats: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 0) {
-                stat(t("参与", "Participate"), "1,284") {
-                    store.toast(t("已有 1,284 人参与", "1,284 people have joined"))
-                }
-                hairline
-                if joined {
-                    stat(t("我的进度", "My progress"), "1 / 4", caption: t("有效任务", "Valid tasks"))
-                    hairline
-                }
-                stat(t("活动周期", "Event period"), t("30 天", "30 days"))
-                hairline
-                stat(t("开放时间", "Opening hours"), "12.01 – 12.31")
-                hairline
-                stat(t("活动范围", "Event area"), t("上海", "Shanghai"), caption: ended ? t("活动已结束", "Event ended") : t("还剩 20 天", "20 days left"))
-                hairline
-                stat(t("活动任务", "Event tasks"), "4")
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, CheinRadius.s)
-        }
-        .background(CheinColor.surface)
+        CheinPaperStats([
+            CheinPaperStat(t("参与", "Joined"), value: "1,284") {
+                store.toast(t("已有 1,284 人参与", "1,284 people have joined"))
+            },
+            joined
+                ? CheinPaperStat(t("我的进度", "My progress"), value: "1/4")
+                : CheinPaperStat(t("任务", "Tasks"), value: "4"),
+            ended
+                ? CheinPaperStat(t("活动周期", "Duration"), value: "30", unit: t("天", "d"))
+                : CheinPaperStat(t("剩余", "Left"), value: "20", unit: t("天", "d"))
+        ])
+        .padding(.top, 22)
     }
 
-    private var hairline: some View {
-        Rectangle()
-            .fill(CheinColor.textTertiary.opacity(0.35))
-            .frame(width: 0.5)
-            .frame(maxHeight: .infinity)
-    }
-
-    private func stat(_ title: String, _ value: String, caption: String? = nil, action: (() -> Void)? = nil) -> some View {
-        // Prototype `.ticketing-a-stats>div`: 12 pt label, 15 pt semibold value, 4 pt gap, 14 pt sides, min 92 pt.
-        let column = VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(value)
-                .font(.chein(.subhead, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            if let caption {
-                Text(caption)
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(minWidth: 92, alignment: .topLeading)
-        .contentShape(Rectangle())
-
-        return Group {
-            if let action {
-                Button(action: action) { column }
-                    .buttonStyle(L11PressStyle())
-            } else {
-                column
-            }
-        }
-    }
-
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            Text(t("外滩夜行档案", "Bund Night Walk archive"))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(t("一个月内，沿着黄浦江完成四项城市任务，点亮属于你的外滩。", "Within one month, complete four city tasks along the Huangpu River and light up your own Bund."))
-                .font(.chein(.subhead))
-                .lineSpacing(6)
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            mapRow
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
-    }
-
-    /// Prototype `.ticketing-a-row` with `padding:12px 0`: pin + place in secondary ink flush with the
-    /// section margin, "查看地图 ›" in primary ink on the right.
-    private var mapRow: some View {
-        Button {
-            store.go(CheinLink.to("roam-map"))
-        } label: {
-            HStack(alignment: .center, spacing: CheinRadius.xs) {
-                Image(systemName: "mappin")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                Text(t("上海 · 外滩", "Shanghai · the Bund"))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
-                Text(t("查看地图", "View map"))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-            .padding(.vertical, CheinRadius.s)
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L11PressStyle())
-    }
+    // MARK: sections
 
     private var chapters: some View {
-        L11Section(title: t("活动介绍", "Event description")) {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("活动介绍", "Highlights"))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinSpace.cardGap) {
-                    chapter(0, t("沿江线索", "River clues"), "fe-night.jpg")
+                HStack(alignment: .top, spacing: 14) {
+                    chapter(0, t("沿江线索", "Riverside clues"), "fe-night.jpg")
                     chapter(1, t("老码头", "Old Dock"), "shanghai-slice.jpg")
-                    chapter(2, t("终点热饮", "Hot drink at the finish"), "flavor-tour.jpg")
+                    chapter(2, t("终点热饮", "Hot drink finish"), "flavor-tour.jpg")
                 }
+                .padding(.horizontal, CheinPaperMetric.side)
+                .padding(.vertical, 8)
             }
+            .scrollClipDisabled()
         }
     }
 
@@ -362,111 +239,70 @@ struct OfficialDetailView: View {
         Button {
             store.toast(title)
         } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                CheinPicture(picture)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 100)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    Text(title)
-                        .font(.chein(.subhead, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(chapterLine(index))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                CheinPaperStamp(border: 7, hole: 3.2, pitch: 9) {
+                    Color.clear
+                        .aspectRatio(4 / 3, contentMode: .fit)
+                        .overlay { CheinPicture(picture) }
                 }
-                .padding(.horizontal, CheinRadius.s)
-                .padding(.vertical, 10)
+                .padding(.bottom, 8)
+                Text(title)
+                    .font(.chein(.subhead, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .lineLimit(1)
+                Text(t("第 \(index + 1) 段 · 约 30 分钟", "Part \(index + 1) · about 30 min"))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .lineLimit(1)
             }
-            .frame(width: 200, alignment: .leading)
-            .background(CheinColor.surface)
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            .frame(width: 156, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L11PressStyle())
-        .l11Settle()
+        .accessibilityElement(children: .combine)
     }
 
     private var tasks: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
-                Text(t("我的活动任务", "My event tasks"))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.s)
-                Text(joined ? t("1 / 4 已完成", "1 / 4 Completed") : t("报名后计入", "Counts after sign-up"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("我的任务", "My tasks")) {
+                Text(joined ? "1/4" : t("报名后计入", "Counts after sign-up"))
+                    .foregroundStyle(CheinPaper.ink3)
             }
-            if joined == false {
-                Text(t("报名后的到达才计入活动", "Only arrivals after signing up count toward the event"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            L11Card {
-                ForEach(Array(missions.enumerated()), id: \.element.id) { index, mission in
-                    if index > 0 {
-                        Rectangle()
-                            .fill(CheinColor.textTertiary.opacity(0.35))
-                            .frame(height: 0.5)
-                            .padding(.leading, CheinSpace.side + CheinRadius.l + CheinRadius.s)
+            CheinPaperList {
+                ForEach(missions) { mission in
+                    CheinPaperRow(
+                        mission.title.text(lang),
+                        subtitle: missionSub(mission),
+                        chevron: false,
+                        separator: mission.id == 0 ? nil : 70,
+                        titleWeight: .semibold,
+                        action: { open(mission) }
+                    ) {
+                        missionLead(mission)
+                    } trailing: {
+                        CheinPaperDot(status(mission).text(lang), color: missionTone(mission))
                     }
-                    Button {
-                        open(mission)
-                    } label: {
-                        HStack(alignment: .center, spacing: CheinRadius.s) {
-                            ZStack {
-                                Circle().fill(joined && mission.done ? CheinColor.success : CheinColor.secondaryFill)
-                                if joined && mission.done {
-                                    Image(systemName: "checkmark")
-                                        .font(.chein(.caption, weight: .bold))
-                                        .foregroundStyle(CheinColor.primaryText)
-                                } else {
-                                    Text("\(mission.id + 1)")
-                                        .font(.chein(.footnote, weight: .semibold))
-                                        .foregroundStyle(CheinColor.textPrimary)
-                                }
-                            }
-                            .frame(width: CheinRadius.l, height: CheinRadius.l)
-                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                Text(mission.title.text(lang))
-                                    .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                if mission.topic != nil {
-                                    Text(t("绑定主题：外滩夜行档案", "Linked theme: Bund Night Walk archive"))
-                                        .font(.chein(.footnote))
-                                        .foregroundStyle(CheinColor.textTertiary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                Text(mission.detail.text(lang))
-                                    .font(.chein(.footnote))
-                                    .foregroundStyle(CheinColor.textTertiary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer(minLength: CheinRadius.xs)
-                            Text(status(mission).text(lang))
-                                .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(missionTone(mission))
-                                .multilineTextAlignment(.trailing)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinSpace.rowHeight)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L11PressStyle())
-                    .l11Settle()
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+    }
+
+    private func missionSub(_ mission: L11Mission) -> String {
+        if state == "topic-miss" && mission.id == 2 { return t("点此前往绑定主题", "Tap to open the bound topic") }
+        if let topic = mission.topic { return t("主题 · \(topic.zh)", "Topic · \(topic.en)") }
+        return mission.detail.text(lang)
+    }
+
+    @ViewBuilder
+    private func missionLead(_ mission: L11Mission) -> some View {
+        let done = joined && mission.done
+        Text(done ? "✓" : "\(mission.id + 1)")
+            .font(.chein(.subhead, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(done ? CheinPaper.onSeal : CheinPaper.ink)
+            .frame(minWidth: 40, minHeight: 40)
+            .background(done ? CheinPaper.jade : CheinPaper.raised, in: Circle())
+            .accessibilityHidden(true)
     }
 
     private func open(_ mission: L11Mission) {
@@ -479,7 +315,7 @@ struct OfficialDetailView: View {
             return
         }
         if mission.unsupported {
-            store.toast(t("小程序暂不支持该任务", "The mini program doesn't support this task yet"), haptic: .warning)
+            store.toast(t("暂不支持该任务", "This task isn’t supported yet"), haptic: .warning)
             return
         }
         if mission.arrive {
@@ -500,176 +336,225 @@ struct OfficialDetailView: View {
 
     private func status(_ mission: L11Mission) -> CheinCopy {
         if joined && mission.done { return CheinCopy(zh: "已验证", en: "Verified") }
-        if mission.unsupported { return CheinCopy(zh: "暂不支持", en: "Not supported yet") }
+        if state == "topic-miss" && mission.id == 2 { return CheinCopy(zh: "主题未找到", en: "Topic missing") }
+        if mission.unsupported { return CheinCopy(zh: "暂不支持", en: "Not supported") }
         if mission.arrive { return CheinCopy(zh: "去验证", en: "Verify") }
-        return CheinCopy(zh: "自动同步", en: "Auto sync")
+        return CheinCopy(zh: "自动同步", en: "Auto-sync")
     }
 
     private func missionTone(_ mission: L11Mission) -> Color {
-        if joined && mission.done { return CheinColor.success }
-        if mission.arrive { return CheinColor.accent }
-        return CheinColor.textTertiary
+        if joined && mission.done { return CheinPaper.jade }
+        if state == "topic-miss" && mission.id == 2 { return CheinPaper.warn }
+        if mission.arrive { return CheinPaper.coral }
+        return CheinPaper.ink3
     }
 
     private var board: some View {
-        L11Section(title: t("赛事榜单", "Event leaderboard")) {
-            L11Card {
-                rank(1, CheinCopy(zh: "北岛", en: "Bei Dao"), CheinCopy(zh: "4 项 · 2 天", en: "4 items · 2 days"), tone: CheinColor.warning)
-                boardLine
-                rank(2, CheinCopy(zh: "橘子", en: "Tangerine"), CheinCopy(zh: "4 项 · 3 天", en: "4 items · 3 days"), tone: CheinColor.textTertiary)
-                boardLine
-                rank(3, CheinCopy(zh: "小满", en: "Xiao Man"), CheinCopy(zh: "3 项", en: "3 items"), tone: CheinColor.textTertiary)
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("榜单", "Leaderboard"))
+            CheinPaperList {
+                rank(1, CheinCopy(zh: "北岛", en: "Beidao"), CheinCopy(zh: "4 项 · 2 天", en: "4 tasks · 2 d"))
+                rank(2, CheinCopy(zh: "橘子", en: "Juzi"), CheinCopy(zh: "4 项 · 3 天", en: "4 tasks · 3 d"))
+                rank(3, CheinCopy(zh: "小满", en: "Xiaoman"), CheinCopy(zh: "3 项", en: "3 tasks"))
             }
         }
     }
 
-    private var boardLine: some View {
-        Rectangle()
-            .fill(CheinColor.textTertiary.opacity(0.35))
-            .frame(height: 0.5)
-            .padding(.leading, CheinSpace.side)
-    }
-
-    private func rank(_ place: Int, _ name: CheinCopy, _ value: CheinCopy, tone: Color) -> some View {
-        Button {
-            store.go(CheinLink.to("friend-profile"), params: ["id": "u\(place + 2)"])
-        } label: {
-            HStack(spacing: CheinRadius.s) {
-                Text("\(place)")
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(tone)
-                    .frame(width: CheinSpace.titleToContent, alignment: .leading)
-                L11Avatar(name: name.text(lang), index: place + 2)
-                Text(name.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
-                Text(value.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight)
+    private func rank(_ place: Int, _ name: CheinCopy, _ value: CheinCopy) -> some View {
+        CheinPaperRow(
+            name.text(lang),
+            subtitle: value.text(lang),
+            separator: place == 1 ? nil : 70,
+            titleWeight: .semibold,
+            action: { store.go(CheinLink.to("friend-profile"), params: ["id": "u\(place + 2)"]) }
+        ) {
+            L11Avatar(name: name.text(lang), index: place + 2)
+                .scaleEffect(40 / CheinHit.minimum)
+                .frame(width: 40, height: 40)
+        } trailing: {
+            Text("\(place)")
+                .font(.chein(.subhead, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(place == 1 ? CheinPaper.ground : CheinPaper.ink2)
+                .frame(minWidth: 28, minHeight: 28)
+                .background(place == 1 ? CheinPaper.gold : CheinPaper.raised, in: Circle())
+                .accessibilityLabel(t("第 \(place) 名", "Rank \(place)"))
         }
-        .buttonStyle(L11PressStyle())
     }
 
     private var rewards: some View {
-        L11Section(title: t("活动奖励", "Event rewards")) {
-            reward(0, t("🥇 参与纪念徽章", "🥇 Participation badge"))
-            reward(1, t("✨ 80 成长值", "✨ 80 XP"))
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("奖励", "Rewards"))
+            CheinPaperList {
+                CheinPaperRow(
+                    t("参与纪念徽章", "Participation badge"),
+                    subtitle: t("完成任意 1 项任务", "Finish any task"),
+                    titleWeight: .semibold,
+                    action: {
+                        store.dialog = .reward(0)
+                        store.pulse(.light)
+                    }
+                ) {
+                    CheinPaperLeadIcon("medal.fill", tint: CheinPaper.gold)
+                }
+                CheinPaperRow(
+                    t("80 成长值", "80 growth points"),
+                    subtitle: t("完成全部任务", "Finish every task"),
+                    separator: 70,
+                    titleWeight: .semibold,
+                    action: {
+                        store.dialog = .reward(1)
+                        store.pulse(.light)
+                    }
+                ) {
+                    CheinPaperLeadIcon("sparkles", tint: CheinPaper.coral)
+                }
+            }
         }
     }
 
-    private func reward(_ index: Int, _ title: String) -> some View {
-        Button {
-            store.dialog = .reward(index)
-            store.pulse(.light)
-        } label: {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                Text(title)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
-                Image(systemName: "gift")
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+    private var recovery: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("报名结果待确认", "Sign-up result pending"))
+            CheinPaperList {
+                CheinPaperRow(t("查询原请求", "Check the request"), titleWeight: .semibold, action: {
+                    store.toast(t("已查询原请求", "Checked"))
+                }) { CheinPaperLeadIcon("magnifyingglass") }
+                CheinPaperRow(t("按原输入重试", "Retry with the same input"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("已按原输入重试", "Retried"))
+                }) { CheinPaperLeadIcon("arrow.clockwise") }
+                CheinPaperRow(t("复制请求号", "Copy request ID"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("请求号已复制", "Request ID copied"))
+                }) { CheinPaperLeadIcon("doc.on.doc") }
+                CheinPaperRow(t("终止尚未执行的请求", "Stop the pending request"), separator: 70, titleWeight: .semibold, action: {
+                    store.toast(t("已终止尚未执行的请求", "Stopped"))
+                }) { CheinPaperLeadIcon("stop.circle", tint: CheinPaper.danger) }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-            .overlay {
-                CheinRadius.continuous(CheinRadius.s)
-                    .strokeBorder(CheinColor.textTertiary.opacity(0.35))
+            L11PaperNote(
+                title: t("说明", "Details"),
+                text: t("输入已保留。终止只针对未执行的原请求；已经提交的业务不会撤销。", "Your input is kept. Stopping only affects a request that hasn’t run; anything already submitted is not undone.")
+            )
+        }
+    }
+
+    private var collective: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("全城点亮", "City lit up"))
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text("37")
+                        .font(.cheinNumber(40, relativeTo: .largeTitle))
+                    Text("%")
+                        .font(.chein(.title3, weight: .bold))
+                }
+                .foregroundStyle(CheinPaper.ink)
+                Text("128 / 400")
+                    .font(.chein(.subhead))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinPaper.ink2)
+            }
+            .padding(.horizontal, CheinPaperMetric.side)
+            ProgressView(value: 128, total: 400)
+                .tint(CheinPaper.coral)
+                .padding(.horizontal, CheinPaperMetric.side)
+                .padding(.top, 10)
+            if state == "collective" {
+                L11PaperNote(
+                    title: t("集体奖励规则", "Group reward rules"),
+                    text: t("开启且集体达标、本人保持有效报名并完成全部任务后发放集体奖励。", "Group rewards are paid when the city goal is met, your sign-up is valid and you finish every task.")
+                )
+            } else {
+                Text(t("未配置集体奖励", "No group reward is set"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.top, 10)
             }
         }
-        .buttonStyle(L11PressStyle())
-        .l11Settle()
     }
+
+    private var organizer: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("主办", "Host"))
+            CheinPaperList {
+                CheinPaperRow(
+                    t("主办控制台", "Host console"),
+                    subtitle: t("发布 · 暂停 · 恢复", "Publish · pause · resume"),
+                    titleWeight: .semibold,
+                    action: { store.go(CheinLink.to("official-organizer")) }
+                ) {
+                    CheinPaperLeadIcon("gearshape")
+                }
+            }
+        }
+    }
+
+    private var policy: some View {
+        CheinPaperList {
+            L11PickRow(
+                title: t("我已阅读并同意《外滩夜行安全须知》", "I’ve read the Bund Night safety notes"),
+                isOn: policyOn,
+                action: {
+                    policyOn.toggle()
+                    store.pulse(.selection)
+                }
+            ) {
+                EmptyView()
+            }
+            .accessibilityAddTraits(.isToggle)
+        }
+        .padding(.top, 22)
+    }
+
+    // MARK: dock
 
     @ViewBuilder
-    private var bar: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
-            L11GlassIcon(systemImage: "square.and.arrow.up", label: t("分享", "Share")) {
-                store.openShare()
-            }
+    private var dock: some View {
+        L11Dock {
             if let locked = lockedCTA {
-                VStack(alignment: .center, spacing: CheinRadius.xs) {
-                    CheinButton(locked, enabled: false) {}
-                    if ended {
-                    Text(t("本期活动已于 12月8日 结束，下一期开放后会通知你", "This round ended on Dec 8. We'll let you know when the next one opens."))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                    }
-                }
+                L11DockButton(title: locked, enabled: false) {}
             } else if state == "theme" {
-                CheinButton(t("完成绑定主题后自动同步", "Syncs automatically after the linked theme is done")) {
-                    store.go(CheinLink.to("topic-detail"))
+                L11DockButton(title: t("去绑定主题", "Open the bound topic")) {
+                    store.go(CheinLink.to("topic-detail"), params: ["id": "t1"])
                 }
             } else if state == "explore" {
-                CheinButton(t("去探索 · 完成任务", "Go explore · finish the task")) {
-                    if let rootTab { rootTab("roam", nil, nil) } else { openRoam() }
-                }
+                L11DockButton(title: t("去探索", "Go explore")) { openRoam() }
             } else if joined {
-                CheinButton(state == "wait-start" ? t("已报名 · 待开始", "Signed up · waiting to start") : (state == "unsupported" ? t("任务暂不支持核验", "This task can't be verified yet") : t("去漫游 · 验证到达", "Go Roam · Verify arrival")), enabled: state != "unsupported" && state != "wait-start") {
-                    openRoam()
-                }
+                L11DockButton(title: t("去漫游 · 验证到达", "Roam to verify arrival")) { openRoam() }
             } else {
-                L11Pill(title: t("立即报名", "Sign up now"), busy: joining) {
-                    if state == "policy", policyOn == false {
-                        store.toast(t("请先勾选安全须知", "Check the safety notice first"))
-                        return
-                    }
-                    if state == "blocked" {
-                        store.toast(t("按平台规则，你暂时不能报名这一场。", "Under the platform rules, you can't sign up for this one right now."))
-                        return
-                    }
-                    guard joining == false else { return }
-                    joining = true
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(900))
-                        joining = false
-                        store.officialState = "joined"
-                        store.pulse(.success)
-                    }
-                }
-                .accessibilityIdentifier("activity.signup")
+                L11DockButton(title: t("报名", "Sign up"), busy: joining) { signUp() }
+                    .accessibilityIdentifier("activity.signup")
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinSpace.sectionTop)
-        .background(
-            LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .center)
-        )
+    }
+
+    private func signUp() {
+        if state == "policy", policyOn == false {
+            store.toast(t("请先勾选安全须知", "Check the safety notes first"), haptic: .warning)
+            return
+        }
+        guard joining == false else { return }
+        joining = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            joining = false
+            store.officialState = "joined"
+            store.toast(t("报名成功", "You’re signed up"), haptic: .success)
+        }
     }
 
     private var lockedCTA: String? {
         switch state {
-        case "offline": t("活动已下线", "Event taken down")
-        case "settling": t("活动待结算", "Event awaiting settlement")
-        case "paused": t("活动已暂停", "Event paused")
-        case "invalid": t("参与资格已失效", "Participation is no longer valid")
-        case "soon": t("报名即将开放", "Sign-up opens soon")
-        case "ended": t("活动已结束", "Event ended")
+        case "ended": t("活动已结束", "Ended")
+        case "offline": t("活动已下线", "Offline")
+        case "settling": t("活动待结算", "Settling")
+        case "paused": t("活动已暂停", "Paused")
+        case "invalid": t("参与资格已失效", "Entry invalid")
+        case "soon": t("报名即将开放", "Opens soon")
+        case "blocked": t("暂不可报名", "Can’t sign up")
+        case "wait-start": t("已报名 · 待开始", "Signed up · starts soon")
+        case "unsupported": t("任务暂不支持核验", "Task can’t be verified yet")
         default: nil
-        }
-    }
-
-    private func chapterLine(_ index: Int) -> String {
-        switch index {
-        case 0: t("第 1 段 · 约 30 分钟", "Part 1 · about 30 min")
-        case 1: t("第 2 段 · 约 30 分钟", "Part 2 · about 30 min")
-        case 2: t("第 3 段 · 约 30 分钟", "Part 3 · about 30 min")
-        default: t("第 \(index + 1) 段 · 约 30 分钟", "Part \(index + 1) · about 30 min")
         }
     }
 
@@ -678,14 +563,12 @@ struct OfficialDetailView: View {
     }
 }
 
-private struct L11TopBleed: ViewModifier {
-    var active: Bool
-
-    func body(content: Content) -> some View {
-        if active {
-            content.ignoresSafeArea(edges: .top)
-        } else {
-            content
+/// `.r2-hero-meta>span`: 15 pt icon beside the words, 6 pt apart.
+private struct L11MetaLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+            configuration.title
         }
     }
 }

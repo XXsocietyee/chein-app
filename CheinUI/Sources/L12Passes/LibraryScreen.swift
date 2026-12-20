@@ -33,33 +33,20 @@ struct MarketLibraryScreen: View {
         L12Nav(title: "", showsBack: showsBack) {
             ScrollView {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
-                    L12LargeTitle(text: L12Copy.themeLibrary.text(lang))
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, CheinSpace.side)
-                    if lang == .en {
-                        ViewThatFits(in: .horizontal) {
-                            englishFilters
-                            ScrollView(.horizontal, showsIndicators: false) { englishFilters }
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .overlay(alignment: .bottom) { Divider() }
-                        .cheinHaptic(.selection, trigger: filterTaps)
-                    } else {
-                        L12FillTabs(
-                            titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
-                            selection: $tab
-                        )
-                    }
+                    L12PaperTitle(text: L12Copy.themeLibrary.text(lang))
+                    L12Segment(
+                        titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
+                        selection: $tab
+                    )
                     bodyContent
                         .id(tab)
-                        .transition(.identity)
-                        .padding(.top, L12PassMetric.tilePad)
+                        .transition(.opacity)
+                        .padding(.top, 14)
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
-        .l12EdgeBack(enabled: showsBack) { session.back() }
         .task(id: tab) { await loadLive() }
     }
 
@@ -83,34 +70,6 @@ struct MarketLibraryScreen: View {
         }
     }
 
-    // Keep the long English middle label on one line and scroll when it cannot fit.
-    private var englishFilters: some View {
-        let titles = [L12Copy.all, L12Copy.orienteering, L12Copy.freeExplore]
-        return HStack(spacing: L12Metric.tight) {
-            ForEach(titles.indices, id: \.self) { index in
-                if index > 0 { Spacer(minLength: 0) }
-                Button {
-                    tab = index
-                    filterTaps += 1
-                } label: {
-                    Text(titles[index].text(lang))
-                        .font(.chein(.subhead, weight: tab == index ? .bold : .semibold))
-                        .foregroundStyle(tab == index ? CheinColor.textPrimary : CheinColor.textSecondary)
-                        .fixedSize()
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .overlay(alignment: .bottom) {
-                            if tab == index {
-                                Capsule().fill(CheinColor.textPrimary).frame(width: 36, height: 3)
-                            }
-                        }
-                }
-                .buttonStyle(L12TabDimStyle())
-                .accessibilityAddTraits(tab == index ? .isSelected : [])
-            }
-        }
-    }
-
     @ViewBuilder
     private var bodyContent: some View {
         if live == "loading" {
@@ -129,9 +88,14 @@ struct MarketLibraryScreen: View {
                 }
             }
         } else if live == "empty" || themes.isEmpty {
-            L12Status(symbol: "flag", title: L12Copy.emptyKind.text(lang))
-        } else if live == "normal" {
-            VStack(spacing: L12PassMetric.tilePad) {
+            CheinPaperUnavailable(symbol: "flag", title: L12Copy.emptyKind.text(lang))
+        } else {
+            // `.r2ta-grid`: two equal columns of stamp cards (`R.stamp`, title, meta, availability dot).
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)],
+                alignment: .leading,
+                spacing: 24
+            ) {
                 ForEach(Array(themes.enumerated()), id: \.element.id) { index, theme in
                     Button {
                         session.open(CheinLink.to("topic-detail"), params: ["id": theme.topicID])
@@ -140,10 +104,11 @@ struct MarketLibraryScreen: View {
                     }
                     .buttonStyle(L12LibraryPressStyle())
                     .modifier(L12Rise(index: index, reduceMotion: reduceMotion, distance: L12PassMetric.tilePad))
+                    .accessibilityElement(children: .combine)
                     .accessibilityLabel(viewTheme(theme))
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, L12Paper.side)
         }
     }
 
@@ -152,102 +117,30 @@ struct MarketLibraryScreen: View {
     }
 
     private func card(_ theme: L12Theme) -> some View {
-        ZStack {
-            CheinColor.surface
-            L12Cover(path: theme.img)
-            LinearGradient(
-                colors: [CheinColor.ground.opacity(0.1), CheinColor.ground.opacity(0.85)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .overlay(alignment: .top) {
-            topRow(theme)
-                .padding(.horizontal, L12PassMetric.gap)
-                .padding(.top, L12PassMetric.gap)
-        }
-        .overlay(alignment: .bottomLeading) {
-            bottomBlock(theme)
-                .padding(.horizontal, L12PassMetric.tilePad)
-                .padding(.bottom, L12PassMetric.gap)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: L12PassMetric.libraryCard)
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .contentShape(CheinRadius.continuous(CheinRadius.m))
-    }
-
-    private func topRow(_ theme: L12Theme) -> some View {
-        HStack(alignment: .center, spacing: L12PassMetric.chipGap) {
-            Text(CheinCopy(zh: "城", en: "City").text(lang))
-                .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, L12Metric.hair / 2)
-                .frame(minWidth: L12PassMetric.mark, minHeight: L12PassMetric.mark)
-                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                .accessibilityHidden(true)
-            if theme.free {
-                L12TintChip(
-                    title: L12Copy.freePlay.text(lang),
-                    tint: CheinColor.success,
-                    weight: .medium,
-                    height: L12PassMetric.mark
-                )
+        VStack(alignment: .leading, spacing: 4) {
+            CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
+                Color.clear
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .overlay { L12Cover(path: theme.img) }
+                    .clipped()
             }
-            Spacer(minLength: CheinSpace.side)
-            HStack(spacing: L12Metric.hair) {
-                Image(systemName: "mappin")
-                    .font(.chein(.caption))
-                    .accessibilityHidden(true)
-                Text(theme.city.text(lang))
-                    .font(.chein(.caption))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(CheinColor.textPrimary)
-        }
-    }
-
-    private func bottomBlock(_ theme: L12Theme) -> some View {
-        VStack(alignment: .leading, spacing: L12Metric.none) {
+            .padding(.bottom, 10)
             Text(theme.title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(theme.detail.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .center, spacing: L12Metric.tight) {
-                tagRow(theme)
-                Spacer(minLength: CheinSpace.side)
-                chevron
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            if !theme.detail.text(lang).isEmpty {
+                Text(theme.detail.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .lineLimit(1)
             }
-            .padding(.top, L12PassMetric.chipGap)
+            CheinStatusDot(theme.free ? L12Copy.freePlay.text(lang) : L12Copy.needsPass.text(lang), tone: theme.free ? .ok : .off)
+                .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func tagRow(_ theme: L12Theme) -> some View {
-        HStack(spacing: L12Metric.tight) {
-                ForEach(theme.tags, id: \.zh) { tag in
-                L12TintChip(
-                    title: tag.text(lang),
-                    tint: CheinColor.textPrimary,
-                    fill: CheinColor.textPrimary.opacity(0.12),
-                    weight: .medium,
-                    height: L12PassMetric.mark
-                )
-            }
-        }
-    }
-
-    private var chevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.chein(.subhead, weight: .semibold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .accessibilityHidden(true)
+        .contentShape(Rectangle())
     }
 }
 
@@ -269,14 +162,23 @@ struct L12CardSkeleton: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(spacing: L12PassMetric.gap) {
-            ForEach(0..<3, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight * 3 - L12Metric.tight)
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 24) {
+            ForEach(0..<4, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 8) {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(CheinPaper.card)
+                        .aspectRatio(4 / 3, contentMode: .fit)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(CheinPaper.card)
+                        .frame(width: 110, height: 16)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(CheinPaper.card)
+                        .frame(width: 80, height: 12)
+                }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, L12Paper.side)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(L12Copy.processing.text(lang))
     }
 }
@@ -359,55 +261,6 @@ struct L12RetryStatus: View {
     }
 }
 
-struct L12FillTabs: View {
-    let titles: [String]
-    @Binding var selection: Int
-    @State private var taps = 0
-
-    var body: some View {
-        VStack(spacing: L12Metric.none) {
-            HStack(alignment: .center, spacing: L12Metric.none) {
-                ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                    Button {
-                        selection = index
-                        taps += 1
-                    } label: {
-                        Text(title)
-                            .font(.chein(.subhead, weight: selection == index ? .bold : .semibold))
-                            .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .padding(.horizontal, L12Metric.hair)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L12TabDimStyle())
-                    .accessibilityAddTraits(selection == index ? .isSelected : [])
-                }
-            }
-            Rectangle()
-                .fill(CheinColor.textPrimary.opacity(0.08))
-                .frame(height: L12Metric.hair / 4)
-        }
-        .overlay(alignment: .bottomLeading) {
-            GeometryReader { geo in
-                let count = CGFloat(max(titles.count, 1))
-                let slot = geo.size.width / count
-                let mark = min(CheinSpace.side * 2 + L12Metric.hair, slot)
-                Capsule()
-                    .fill(CheinColor.textPrimary)
-                    .frame(width: mark, height: L12Metric.hair * 0.75)
-                    .offset(x: slot * CGFloat(selection) + (slot - mark) / 2)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .animation(CheinMotion.pop, value: selection)
-            }
-            .allowsHitTesting(false)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .cheinHaptic(.selection, trigger: taps)
-    }
-}
-
 struct L12TintChip: View {
     let title: String
     var tint: Color
@@ -477,27 +330,20 @@ struct L12Rise: ViewModifier {
     }
 }
 
-// Keep the back control inside the page so its modal scrim also covers navigation.
+/// The participation pages: system navigation (back, edge swipe) like every other page of the lane.
 struct L12ParticipationNav<Content: View>: View {
-    @EnvironmentObject private var session: L12Session
     let showsBack: Bool
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        L12Nav(title: "", showsBack: false, hidesBar: true) {
+        L12Nav(title: "", showsBack: showsBack, clear: true) {
             content()
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    if showsBack || CheinRoute.hasExit {
-                        CheinBackButton { session.back() }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, L12PassMetric.inset)
-                    }
-                }
         }
-        .l12EdgeBack(enabled: showsBack) { session.back() }
     }
 }
 
+/// A sheet's title bar, as system chrome: inline title, Close in `.cancellationAction` (leading), the optional
+/// confirm in `.confirmationAction` (trailing). It draws nothing itself; `L12LibraryDragSheet` hosts the bar.
 struct L12SheetTitle: View {
     let title: String
     let dismiss: () -> Void
@@ -505,23 +351,29 @@ struct L12SheetTitle: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: L12Metric.tight) {
-            Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            if let primary {
-                CheinFormConfirm(isComplete: true, missing: "", action: primary.action)
-                    .accessibilityLabel(Text(primary.label))
-                    .disabled(primary.busy)
-                    .opacity(primary.busy ? 0.35 : 1)
+        Color.clear
+            .frame(height: 0)
+            .accessibilityHidden(true)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(action: dismiss) {
+                        Image(systemName: "xmark")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                    }
+                    .accessibilityLabel(L12Copy.closeSheet.text(lang))
+                }
+                if let primary {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(primary.label, action: primary.action)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .disabled(primary.busy)
+                    }
+                }
             }
-            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: dismiss)
-        }
-        .padding(.horizontal, L12PassMetric.gap)
-        .padding(.top, L12PassMetric.gap)
     }
 }
 
@@ -533,84 +385,6 @@ struct L12FrameKey: PreferenceKey {
     }
 }
 
-struct L12WidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
-
-extension View {
-    func l12EdgeBack(enabled: Bool, perform: @escaping () -> Void) -> some View {
-        modifier(L12EdgeBack(enabled: enabled, perform: perform))
-    }
-}
-
-struct L12EdgeBack: ViewModifier {
-    var enabled: Bool
-    let perform: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drag: CGFloat = 0
-    @State private var armed = false
-    @State private var width: CGFloat = 1
-    @State private var origin: CGFloat = 0
-    @State private var settle: Task<Void, Never>?
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if !enabled {
-            content
-        } else {
-            content
-                .offset(x: drag)
-                .background {
-                    GeometryReader { geo in
-                        Color.clear.preference(key: L12WidthKey.self, value: geo.size.width)
-                    }
-                }
-                .onPreferenceChange(L12WidthKey.self) { width = max($0, 1) }
-                .simultaneousGesture(edgeGesture)
-        }
-    }
-
-    private var edgeGesture: some Gesture {
-        DragGesture(minimumDistance: L12Metric.tight, coordinateSpace: .local)
-            .onChanged { value in
-                if !armed {
-                    guard value.startLocation.x < CheinSpace.titleToContent else { return }
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    armed = true
-                    settle?.cancel()
-                    origin = drag
-                }
-                let next = max(0, origin + value.translation.width)
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { drag = next }
-            }
-            .onEnded { value in
-                let wasArmed = armed
-                armed = false
-                guard wasArmed else { return }
-                let projected = max(origin + value.translation.width, origin + value.predictedEndTranslation.width)
-                let velocity = value.velocity.width
-                if projected > width * 0.5 {
-                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackFinish : L12Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity))
-                    withAnimation(motion) { drag = width }
-                    settle = Task { @MainActor in
-                        if !reduceMotion { try? await Task.sleep(nanoseconds: 320_000_000) }
-                        guard !Task.isCancelled else { return }
-                        perform()
-                    }
-                } else {
-                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackCancel : L12Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity))
-                    withAnimation(motion) { drag = 0 }
-                }
-            }
-    }
-}
-
 struct L12LibraryDragSheet<Content: View>: View {
     let onDismiss: () -> Void
     @ViewBuilder var content: (@escaping () -> Void) -> Content
@@ -618,11 +392,15 @@ struct L12LibraryDragSheet<Content: View>: View {
     var body: some View {
         CheinSheetHost(kind: .medium, onClose: onDismiss) {
             L12SheetCloser { dismiss in
-                ScrollView {
-                    VStack(spacing: 0) { content(dismiss) }
-                        .frame(maxWidth: .infinity)
+                NavigationStack {
+                    ScrollView {
+                        VStack(spacing: 0) { content(dismiss) }
+                            .frame(maxWidth: .infinity)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .toolbarBackground(.hidden, for: .navigationBar)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .tint(CheinPaper.ink)
             }
         }
     }

@@ -1,3 +1,4 @@
+import PassKit
 import SwiftUI
 import CheinDesign
 import CheinAssets
@@ -11,7 +12,9 @@ struct L11SheetHost: View {
 
     var body: some View {
         VStack(spacing: CheinRadius.s) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+            // Sheet Close is leading, Done trailing (owner 12-19).
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                CheinGlassClose(action: closeSheet)
                 Text(title(for: sheet))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -21,11 +24,8 @@ struct L11SheetHost: View {
                 if sheet == .participants {
                     CheinFormConfirm(isComplete: true, missing: "", action: finishParticipants)
                         .accessibilityLabel(t("完成", "Done"))
-                } else if sheet == .pay {
-                    CheinFormConfirm(isComplete: true, missing: "", action: store.confirmPayment)
-                        .accessibilityLabel(t("确认支付", "Confirm payment"))
                 }
-                CheinRoundButton(systemName: "xmark", label: t("关闭", "Close"), action: closeSheet)
+                // The pay sheet confirms only through its Apple Pay / WeChat button, never a header check.
             }
             .padding(.top, CheinSpace.side)
             ScrollView {
@@ -403,13 +403,23 @@ struct L11SheetHost: View {
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            L11Card {
-                payMethod("wx", "message", t("微信支付", "WeChat Pay"))
+            VStack(spacing: 0) {
                 payMethod("apple", "applelogo", "Apple Pay")
+                CheinPaperHairline(inset: 70)
+                payMethod("wx", "message", t("微信支付", "WeChat Pay"))
             }
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
             if store.acceptsPayment {
-                CheinButton(t("确认支付 \(L11Money.fixed(store.quote.total))", "Confirm payment \(L11Money.fixed(store.quote.total))")) {
-                    store.confirmPayment()
+                if store.payMethod == "apple" {
+                    // Payment is a system surface: the PassKit Apple Pay button opens the system pay sheet.
+                    PayWithApplePayButton(.plain, action: { store.confirmPayment() })
+                        .payWithApplePayButtonStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .clipShape(Capsule())
+                } else {
+                    L11DockButton(title: t("微信支付 \(L11Money.fixed(store.quote.total))", "Pay with WeChat \(L11Money.fixed(store.quote.total))")) {
+                        store.confirmPayment()
+                    }
                 }
             }
             ViewThatFits(in: .horizontal) {
@@ -446,13 +456,14 @@ struct L11SheetHost: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                 Spacer()
-                CheckoutMark(isOn: store.payMethod == id)
+                L11PaperRadio(isOn: store.payMethod == id)
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(L11SheetsPressStyle())
+        .buttonStyle(CheinPaperRowPress())
+        .accessibilityAddTraits(store.payMethod == id ? .isSelected : [])
     }
 
     private func sim(_ title: String, action: @escaping () -> Void) -> some View {

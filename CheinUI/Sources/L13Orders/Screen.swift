@@ -316,15 +316,21 @@ struct L13SheetCard: View {
     @EnvironmentObject private var session: L13Session
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                L13SheetTitle(kind: layer.kind)
-                CheinRoundButton(systemName: "xmark", label: L13Copy.close.text(session.lang)) { session.sheet = nil }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+        // UI-STANDARD §4.2: a system bar with Close in `.cancellationAction` (leading), the title inline.
+        CheinNavigationRoot {
             L13SheetHost(kind: layer.kind)
+                .navigationTitle(L13SheetTitle.copy(for: layer.kind, session: session).text(session.lang))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L13Copy.close.text(session.lang)) { session.sheet = nil }
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                }
+                .background(CheinColor.sheet)
         }
+        // A system sheet is a new presentation: it owns its bar (CheinLaneStack rule QA-015).
+        .cheinOwnsNavigation()
     }
 }
 
@@ -338,7 +344,9 @@ struct L13SheetTitle: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private var title: CheinCopy {
+    private var title: CheinCopy { Self.copy(for: kind, session: session) }
+
+    static func copy(for kind: L13Sheet, session: L13Session) -> CheinCopy {
         switch kind {
         case .customerService: L13Copy.contact
         case .map: session.mapAddress ?? L13Copy.meeting
@@ -448,6 +456,34 @@ struct L13SheetHost: View {
             ])
         case .refundRules:
             VStack(alignment: .leading, spacing: CheinSpace.side) {
+                // Owner decision #40: the three refund tiers, as the server's refundInfo states them.
+                VStack(spacing: 0) {
+                    ForEach(Array(L13RefundTier.allCases.enumerated()), id: \.element) { index, tier in
+                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                            Text(tier.when.text(lang))
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: CheinSpace.side)
+                            Text(tier.outcome.text(lang))
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(tier == .none ? CheinColor.destructive : CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .overlay(alignment: .top) {
+                            if index > 0 {
+                                Rectangle()
+                                    .fill(CheinColor.separator)
+                                    .frame(height: 0.5)
+                                    .padding(.leading, CheinSpace.side)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 ruleLine(L13Copy.ruleEarly)
                 ruleLine(L13Copy.ruleLate)
                 ruleLine(L13Copy.ruleAfter)
