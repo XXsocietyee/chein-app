@@ -798,7 +798,7 @@ fileprivate struct L16RepTimeline: View {
 }
 
 /// Sheet with the prototype `ios-sh` header (clubs-a/00-shared.js upgrades every sheet `h4`):
-/// a glass ✕ top-left that closes the top layer, the centred title, and a blue ✓ that runs the sheet's primary
+/// a glass ✕ top-left that closes the top layer, the title, and an accent ✓ that runs the sheet's primary
 /// action (hidden when the sheet has none). The whole header row drags the sheet like the grabber.
 fileprivate struct L16RepSheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
@@ -820,6 +820,8 @@ fileprivate struct L16RepSheet<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                // UI-STANDARD §7: sheet Close leading, Done trailing.
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
                 Text(title.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -843,7 +845,6 @@ fileprivate struct L16RepSheet<Content: View>: View {
                     .cheinHaptic(okHaptic, trigger: okTaps)
                     .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
                 }
-                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: close)
             }
             .padding(.top, CheinSpace.side)
             ScrollView {
