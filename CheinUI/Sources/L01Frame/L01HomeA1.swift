@@ -161,7 +161,7 @@ struct HomePage: View {
                 .padding(.top, 6)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 12) {
                     ForEach(Array(pass.seals.enumerated()), id: \.offset) { index, seal in
-                        CheinSeal(seal.glyph, size: 38, angle: seal.stamped ? L01A1.tilt(index) : 0, stamped: seal.stamped)
+                        CheinPaperSeal(seal.glyph, size: 38, angle: seal.stamped ? L01A1.tilt(index) : 0, stamped: seal.stamped)
                             .scaleEffect(seal.stamped ? 1.06 : 1)
                             .shadow(color: seal.stamped ? .black.opacity(0.3) : .clear, radius: 2, y: 2)
                     }
@@ -262,7 +262,7 @@ struct HomePage: View {
     private func stampCard(_ card: L01LiveHomeCard) -> some View {
         Button { openCard(card) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                CheinStamp(border: 6, hole: 2.8, pitch: 8) {
+                CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
                     L01LivePicture(local: card.localCover, url: card.coverURL)
                         .frame(width: L01A1.stampWidth - 12, height: L01A1.stampHeight - 12)
                         .background(CheinPaper.well)
@@ -357,7 +357,7 @@ struct HomePage: View {
                     }
                     .padding(20)
                 }
-                .overlay(alignment: .topTrailing) { CheinSeal("颂", size: 50, angle: 4).padding(16) }
+                .overlay(alignment: .topTrailing) { CheinPaperSeal("颂", size: 50, angle: 4).padding(16) }
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .buttonStyle(L01PressStyle(scale: 0.97))

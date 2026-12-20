@@ -1,6 +1,6 @@
 import CheinAssets
 import CheinDesign
-import Combine
+import CheinRoute
 import SwiftUI
 
 // MARK: - shared metrics
@@ -268,24 +268,6 @@ struct L01HomePhoto: View {
 
     var body: some View {
         CheinPicture(path)
-    }
-}
-
-/// `.home-bg` (home-bg.jpg, saturate 1.1) under its 55% → 25% → 65% black wash.
-private struct L01HomeHeroArt: View {
-    var body: some View {
-        ZStack {
-            CheinPicture("home-bg.jpg")
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.settingsGround.opacity(0.55), location: 0),
-                    .init(color: CheinColor.settingsGround.opacity(0.25), location: 0.45),
-                    .init(color: CheinColor.settingsGround.opacity(0.65), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
     }
 }
 

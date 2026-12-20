@@ -261,7 +261,7 @@ struct L02TopicList: View {
     private func topicRow(_ topic: L02Topic, first: Bool) -> some View {
         Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
             HStack(alignment: .center, spacing: 16) {
-                CheinStamp(border: 6, hole: 2.8, pitch: 8) {
+                CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
                     L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
                         .frame(width: 64, height: 80)
                 }
