@@ -327,3 +327,36 @@ CI at `d28320930`, after a follow-up commit adding the `import CheinDesign` that
 
 Checks: the contract modules that read the touched files fail the same tests before and after (none new), and
 `check_test_shards.py` reports 0 errors.
+
+## Round 8 (dispatch ctx_8f71f61fd2cc): QA-063, QA-067
+
+### QA-063: a server run in 漫游记录 opened 找不到这次漫游 (`0366bad72`)
+- `L04Entry.resolve("roam-record", hosted: true)` returned `.missingRecord`, and `L04Router` drew the not-found state
+  for it unconditionally. Every row tap (`session.open("roam-record", params: ["ts": run.id])`) therefore failed,
+  whatever the id was.
+- The row id comes from `CheinDataL04PassportLive.l04History`. A server-only run (GET `api/roam/passport/history`) has
+  `server:<sessionId>`, and a local walk has its `ts`. When hosted, `L04Router` now opens the session page
+  `roam-record/<row id>`. `NativeSessionDestination` resolves that page from the same id: `server:<sessionId>` opens
+  `RoamPassportRecordView`, which is the MP `subpackageRoam/session?sessionId=` detail and reads
+  `api/roam/passport/record/<sessionId>`, with the local supplement. A numeric ts opens the local
+  `RoamHistoryDetailView`. The not-found state remains only when the id is missing.
+- Test: `L04PassportTests.l04Host` covers `L04Entry.recordPath`.
+
+### QA-067: club 频道管理 opened nothing (`1b57f04d1`)
+- The manager bar's 频道管理 pushed the frame root `channel`, which has no content in that slot.
+- It now presents `L08ChannelAdminSheet`, a system sheet (`List`, medium/large detents, Close as
+  `.cancellationAction`). Its rows follow the MP club 俱乐部设置 governance, with the same gates as the settings sheet:
+  进入频道, 成员管理 (`club-members` in manage mode: per-member roles, temporary ban and remove), 角色与权限
+  (`club-roles`), 禁言与移出 (`club-governance`), and 退出俱乐部 for anyone who is not the owner, using the existing
+  leave confirmation. A row runs its action after the sheet has dismissed.
+
+### §4 checklist
+- System components only (sheet, `List`, `Button(role:)`, `Label`); no hand-drawn close or back buttons; Close is
+  leading `.cancellationAction`, using `Button(role: .close)` on iOS 26.
+- No fixed font sizes, no GeometryReader, no hidden navigation bars on new pages; CheinDesign tokens; zh + en copy.
+- `check_native_rules.py`: the ratchet regressions are identical before and after; only the adoption count
+  `toolbar_placements` rose, by 1. `check_no_nested_navigation_stack.py` passes; `check_test_shards.py` reports
+  0 errors.
+- The 39 contract modules that read the touched files fail the same set of tests before and after (none new).
+
+Mini-program issues found: none.
