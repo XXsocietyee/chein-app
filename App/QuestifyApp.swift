@@ -420,7 +420,14 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .modifier(SessionRestorationRetryAlert(session: session))
             .modifier(NativeSessionLinkIntake(session: session, open: $open))
             .task { await session.bootstrap() }
-            .onAppear { visibility.appear(active: phase == .active) }
+            .onAppear {
+                visibility.appear(active: phase == .active)
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--e2e-open-game-import") {
+                    open = CheinOpenRequest(page: "game-import")
+                }
+                #endif
+            }
             .onChange(of: phase) { _, next in
                 visibility.scene(active: next == .active)
                 avatar = nil
@@ -480,6 +487,8 @@ extension MPParityRoute {
 
     @ViewBuilder private var destination: some View {
         switch path {
+        case "game-import":
+            LiveGameImportHost(session: session)
         case "post-compose":
             if let workspace = session.squareWorkspace() {
                 SquareWorkspaceView(coordinator: workspace).id(workspace.session)

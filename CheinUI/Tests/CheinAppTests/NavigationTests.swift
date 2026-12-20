@@ -121,6 +121,7 @@ import CheinRoute
     #expect(CheinSessionPage.path(for: "ticket-detail") == "subpackageMember/signup/index")
     #expect(CheinSessionPage.path(for: "coupon-detail") == "subpackageMember/coupon-wallet/index")
     #expect(CheinSessionPage.path(for: "publish-topic") == "pages/publish/topicadd/topicadd")
+    #expect(CheinSessionPage.path(for: "game-import") == "game-import")
     #expect(CheinSessionPage.path(for: "post-compose") == "post-compose")
     #expect(CheinSessionPage.path(for: "post-detail") == "pages/square/list/index")
     for id in ["withdraw-apply", "checkout", "checkout-success", "im-chat", "order-detail?id=1", "pages/deregister/index"] {

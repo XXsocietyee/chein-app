@@ -166,6 +166,7 @@ public enum CheinSessionPage {
         case "publish-activity": "pages/publish/activity/index"
         case "publish-topic": "pages/publish/topicadd/topicadd"
         case "publish-template": "pages/publish/template-intro/index"
+        case "game-import": "game-import"
         case "my-projects", "project-edit", "template-editor", "topic-pricing", "publish-map",
              "topic-pricing-partner", "topic-merchant-info", "topic-merchant-apply":
             "subpackageA/pages/myproject/index"

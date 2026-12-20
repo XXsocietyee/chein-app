@@ -37,6 +37,7 @@ import SwiftUI
 
     private func chain1<V: View>(_ v: V) -> some View {
         v
+        .environment(\.externalGameSession, ExternalGameSessionRead.bridge(session))
         .environment(\.merchantCityNodeHubDestination, { AnyView(session.merchantCityNodeHub()) })
         .environment(\.merchantGameNodeDestination, { $1.view(service: $0) })
         .environment(\.merchantCityTemplateHandoffFactory, {

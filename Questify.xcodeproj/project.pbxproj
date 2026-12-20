@@ -865,6 +865,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "46E565CA0A7CEC1BA71BDE4F";
 		};
+		"630A50225F9F33C3A8984426" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/ArModelPreviewSupport.swift";
+			"sourceTree" = "<group>";
+		};
+		"A1AF899DFC3C34E1303E58D2" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "630A50225F9F33C3A8984426";
+		};
 		"75B354084655D6521C819AAF" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -6955,6 +6965,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "11D9A28333263350946370D7";
 		};
+		"04580E70F8F1F6D39388D1DB" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/GameImportSheet.swift";
+			"sourceTree" = "<group>";
+		};
+		"365BC369D4BD197DF9125C7A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "04580E70F8F1F6D39388D1DB";
+		};
 		"FA913B2B3B442D385A0757A2" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -6964,6 +6984,16 @@
 		"39D87F801162CC3EC36CE673" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "FA913B2B3B442D385A0757A2";
+		};
+		"0DE56712E7B1E60A507EF652" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/GameLinkSandboxView.swift";
+			"sourceTree" = "<group>";
+		};
+		"E2F09051CB1C606D964AC180" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0DE56712E7B1E60A507EF652";
 		};
 		"5828D87DFD04708522AC488D" = {
 			"isa" = "PBXFileReference";
@@ -7634,6 +7664,16 @@
 		"095F561874D14317AF28B305" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "CEF16CC361D5BAF87F30303B";
+		};
+		"AA3F7595F42487569463DCF9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/LiveGameImportHost.swift";
+			"sourceTree" = "<group>";
+		};
+		"A24223DB7333B8E26EEF3D5D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "AA3F7595F42487569463DCF9";
 		};
 		"83D7F179E7A407CE4DCFE80F" = {
 			"isa" = "PBXFileReference";
@@ -22417,6 +22457,26 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "A371742C1ABE75886D51E431";
 		};
+		"DDE8400A05301972E563325D" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/ArModelImportClient.swift";
+			"sourceTree" = "<group>";
+		};
+		"C20AA4F3B2D47A441016E7D0" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "DDE8400A05301972E563325D";
+		};
+		"6FB213632915B2B8D5302FF7" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/ArModelImportPolicy.swift";
+			"sourceTree" = "<group>";
+		};
+		"F2DE744843806AF41B21FF9D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "6FB213632915B2B8D5302FF7";
+		};
 		"D90EB84A560A51881F170ADA" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -26337,6 +26397,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "F1845C968331C79A22E20E80";
 		};
+		"951D6F7C8CB5E11DD3DB1981" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/ExternalGameHtmlPackage.swift";
+			"sourceTree" = "<group>";
+		};
+		"A0D3F40E6DFA4D93A69E0ECE" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "951D6F7C8CB5E11DD3DB1981";
+		};
 		"3D851F00350D970437F25E77" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -26356,6 +26426,16 @@
 		"2B48398C6C619FAA3C749BED" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "BD5A951DCE6F07FA1CB03C4D";
+		};
+		"1E158817BD1BCB510B77F3E4" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/ExternalGameLinkImport.swift";
+			"sourceTree" = "<group>";
+		};
+		"29132D2161107004EAE41883" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "1E158817BD1BCB510B77F3E4";
 		};
 		"7240A8D6C8A969755981D29B" = {
 			"isa" = "PBXFileReference";
@@ -45350,6 +45430,7 @@
 				"71E885E4F33027877E7FF6E6",
 				"BFE0EA4FAFA79FD4A97D1D6B",
 				"46E565CA0A7CEC1BA71BDE4F",
+				"630A50225F9F33C3A8984426",
 				"75B354084655D6521C819AAF",
 				"EF553015C2024B8231000DA4",
 				"6F42EBEA1DC063C5D3EBC5BB",
@@ -45959,7 +46040,9 @@
 				"8EA82FB44A900655BC20F4AF",
 				"4EFD074C838C43585B3FBEB0",
 				"11D9A28333263350946370D7",
+				"04580E70F8F1F6D39388D1DB",
 				"FA913B2B3B442D385A0757A2",
+				"0DE56712E7B1E60A507EF652",
 				"5828D87DFD04708522AC488D",
 				"88B9BE965DBDA67ED1A3A01E",
 				"388EE83C51D3F23FCE26DEAC",
@@ -46027,6 +46110,7 @@
 				"490C9C54035456EAE4C8AA3C",
 				"1FF9270635E1594119D237D5",
 				"CEF16CC361D5BAF87F30303B",
+				"AA3F7595F42487569463DCF9",
 				"83D7F179E7A407CE4DCFE80F",
 				"73011ECBC9F51251821F3C35",
 				"B435788993D860E24976C9CE",
@@ -47504,6 +47588,8 @@
 				"1DF588C50EB052A3A50BB344",
 				"42BE0A1060348461D695D700",
 				"A371742C1ABE75886D51E431",
+				"DDE8400A05301972E563325D",
+				"6FB213632915B2B8D5302FF7",
 				"D90EB84A560A51881F170ADA",
 				"86B7A81E6133C695A0AB920A",
 				"911F86EFD0EBF5439E69FE21",
@@ -47896,8 +47982,10 @@
 				"09ED92130C8C46C0CAF5C49D",
 				"02CB4F5CC0EA98E863C5A5BB",
 				"F1845C968331C79A22E20E80",
+				"951D6F7C8CB5E11DD3DB1981",
 				"3D851F00350D970437F25E77",
 				"BD5A951DCE6F07FA1CB03C4D",
+				"1E158817BD1BCB510B77F3E4",
 				"7240A8D6C8A969755981D29B",
 				"6A44A4F6599615036958B71F",
 				"B3A9A61E6753A98ABC594CEE",
@@ -50712,6 +50800,7 @@
 				"5158DE79E70D31E85CE23827",
 				"E39EAE7A5BFB3605AC9090DE",
 				"B01BEC24200E7832B8C2F761",
+				"A1AF899DFC3C34E1303E58D2",
 				"952996A11F025305C4896022",
 				"0B011F6E9B82D3A1F32D1BF6",
 				"040F13BB1A7C719666560B10",
@@ -51321,7 +51410,9 @@
 				"007FACC51E85E7C784B19F70",
 				"36B514FED754B4103946E2CB",
 				"2880DA60BA3880EDA0C1FBBD",
+				"365BC369D4BD197DF9125C7A",
 				"39D87F801162CC3EC36CE673",
+				"E2F09051CB1C606D964AC180",
 				"947FC7552B7B78CEE9F3D4C3",
 				"E6A52DADF400B9AC527A0FEC",
 				"D479CE17289B45AF43FEC96F",
@@ -51389,6 +51480,7 @@
 				"ECDA26536837E6D6B882ED12",
 				"435717C56143CD4386BA8443",
 				"095F561874D14317AF28B305",
+				"A24223DB7333B8E26EEF3D5D",
 				"72AF2D33E5CC608B1BD89B7B",
 				"56B3B22B449E17030548A6D4",
 				"7F1BDE17F75E817CC8DBFD44",
@@ -52866,6 +52958,8 @@
 				"FB3A7E99A219DE2BAE08F27D",
 				"54F18D4A250DDF5F8085D752",
 				"1AC3A97DDCBC55D994F2A3F7",
+				"C20AA4F3B2D47A441016E7D0",
+				"F2DE744843806AF41B21FF9D",
 				"239AE54D1FFC1C42F41AC11B",
 				"4BE6F578F1F02DE368D439F2",
 				"9431C5D1363AB26D14C84A67",
@@ -53258,8 +53352,10 @@
 				"D6F4869BC6A46471F387BAAA",
 				"AAA18D7B17631DED1599E099",
 				"BBF526FB46B5B2AB401135A0",
+				"A0D3F40E6DFA4D93A69E0ECE",
 				"41E87EE1EC67B73107A9B1C5",
 				"2B48398C6C619FAA3C749BED",
+				"29132D2161107004EAE41883",
 				"86572CDC2CA1E5CBA3B932E3",
 				"3CF7FEAA61E026C3F22A03C7",
 				"1B2CF23322B3B84C269442B7",

@@ -69,7 +69,16 @@ import QuestifyCore
         }
     }
 
-    func submit(archive: Data, session: ExternalGameSessionBridge?) async {
+    func submitLink(_ draft: ExternalGameLinkDraft, session: ExternalGameSessionBridge?) async {
+        guard let client = client(session), let token = session?.token else {
+            notice = Self.unavailable
+            return
+        }
+        apply(await client.submitLink(draft, token: token))
+        await reload(session: session)
+    }
+
+    func submit(archive: Data, session: ExternalGameSessionBridge?, gameKind: ExternalGameKind = .htmlPackage) async {
         guard !ExternalGameReviewClient.workshopBinaryIsNotThisAPI(archive) else {
             notice = Self.workshopBinary
             return
@@ -78,8 +87,16 @@ import QuestifyCore
             notice = Self.unavailable
             return
         }
-        apply(await client.submit(archive: archive, token: token))
+        apply(await client.submit(archive: archive, token: token, gameKind: gameKind))
         await reload(session: session)
+    }
+
+    func allowedLinkHosts(session: ExternalGameSessionBridge?) async -> [String] {
+        guard let client = client(session), let token = session?.token,
+              let hosts = await client.allowedLinkHosts(token: token), !hosts.isEmpty else {
+            return ExternalGameLinkPolicy.defaultAllowedHosts
+        }
+        return hosts
     }
 
     func resubmit(submissionID: String, archive: Data, session: ExternalGameSessionBridge?) async {

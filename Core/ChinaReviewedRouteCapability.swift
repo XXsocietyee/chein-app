@@ -100,6 +100,7 @@ public enum ChinaReviewedRouteCapability {
         if beGapMerchantOwnerGrant.contains(key) { return true }
         if merchantOpsWp03OwnerGrant.contains(key), admitsMerchantOpsWp03(key) { return true }
         if externalGameOwnerGrant.contains(key) || externalGameOwnerGrant.contains(externalGameGrantKey(key)) { return true }
+        if arModelOwnerGrant.contains(key) || arModelOwnerGrant.contains(arModelGrantKey(key)) { return true }
         if wp04OwnerGrant.contains(key) { return true }
         if wp07CommerceOwnerGrant.contains(key) {
             // Quote and coupon usability are reads. Create and activate are payment writes
@@ -163,7 +164,7 @@ public enum ChinaReviewedRouteCapability {
             playRuntimeOwnerGrant, videoBountyOwnerGrant, hostTipSurfaceGrant, playerParityBOwnerGrant,
             playerGapOwnerGrant, creatorStudioOwnerGrant, clubAndMerchantCoopOwnerGrant, playGapOwnerGrant,
             playCreatorTailOwnerGrant, workshopModOwnerGrant, beGapMerchantOwnerGrant, merchantOpsWp03OwnerGrant,
-            externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
+            externalGameOwnerGrant, arModelOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
             PublishingTabRoutes.productionOwnerGrant
         ]
@@ -178,7 +179,7 @@ public enum ChinaReviewedRouteCapability {
     public static let backendAbsentGrantPaths: Set<String> = [
         // Families with no controller at all.
         "/api/approved-topic-release/", "/api/asset/", "/api/channel-platform/", "/api/channels/",
-        "/api/city-game/", "/api/city-value/", "/api/external-game/", "/api/friend/",
+        "/api/ar-model/", "/api/city-game/", "/api/city-value/", "/api/external-game/", "/api/friend/",
         "/api/guilds/", "/api/invite/", "/api/join-request/", "/api/location-share/",
         "/api/mod-commerce/", "/api/mod-installation/", "/api/mod-owned-report/", "/api/mod-settlement/",
         "/api/mod-upgrade/", "/api/native/", "/api/npc/", "/api/onboarding/",
@@ -835,7 +836,20 @@ public enum ChinaReviewedRouteCapability {
         "/api/external-game/sessions/start",
         "/api/external-game/sessions/{}/result",
         "/api/external-game/signing-key",
-        "/api/external-game/reports"
+        "/api/external-game/reports",
+        "/api/external-game/kinds",
+        "/api/external-game/submissions/link",
+        "/api/external-game/submissions/{}/resubmit-link",
+        "/api/external-game/catalog/{}/ar-model"
+    ]
+
+    /// Owner decision #51. Draft backend: chengyin PR 446. Import ids fold to `{}`.
+    public static let arModelOwnerGrant: Set<String> = [
+        "/api/ar-model/formats",
+        "/api/ar-model/imports",
+        "/api/ar-model/imports/mine",
+        "/api/ar-model/imports/{}",
+        "/api/ar-model/imports/{}/variants/{}"
     ]
 
     /// Replaces the non-numeric identifier segment for catalog game ids, session ids, and order numbers.
@@ -847,7 +861,23 @@ public enum ChinaReviewedRouteCapability {
             copy[4] = "{}"
             return copy.joined(separator: "/")
         }
+        if parts[3] == "submissions", parts.count >= 6, parts[4] != "mine", parts[4] != "link" {
+            var copy = parts
+            copy[4] = "{}"
+            return copy.joined(separator: "/")
+        }
         return normalizedKey
+    }
+
+    /// `/api/ar-model/imports/{id}` and `/variants/{target}` — ids are not always numeric.
+    public static func arModelGrantKey(_ normalizedKey: String) -> String {
+        let parts = normalizedKey.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count >= 5, parts[1] == "api", parts[2] == "ar-model", parts[3] == "imports" else { return normalizedKey }
+        if parts[4] == "mine" { return normalizedKey }
+        var copy = parts
+        copy[4] = "{}"
+        if copy.count >= 7, copy[5] == "variants" { copy[6] = "{}" }
+        return copy.joined(separator: "/")
     }
 
     public static func admitsChinaProductionCall(_ url: URL) -> Bool {

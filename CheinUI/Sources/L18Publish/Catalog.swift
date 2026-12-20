@@ -117,7 +117,12 @@ public struct L18PublishScreen: View {
         case "topic-merchant-apply":
             TopicMerchantApplyScreen(state: state, params: params)
         case "game-import":
-            GameImportScreen(state: state)
+            if let sessionPage, let path = CheinSessionPage.path(for: "game-import") {
+                // Live import (link, package, AR model) lives in the app; the prototype screen stays for previews.
+                sessionPage(path).id(path)
+            } else {
+                GameImportScreen(state: state)
+            }
         default:
             CheinRoutedPage(id: pageID, state: state) { Color.clear.cheinGround(.content) }
         }

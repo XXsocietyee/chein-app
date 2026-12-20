@@ -18,6 +18,7 @@ import WebKit
     private let injectedSession: ExternalGameSessionBridge?
     @State private var review: ExternalGameReviewModel
     @State private var showingImportSheet = false
+    @State private var showingGameImport = false
     @State private var showingFileImporter = false
     @State private var submitForReview = false
     @State private var showSubmissions = false
@@ -51,6 +52,10 @@ import WebKit
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: CYSpacing.sm)
                 Menu {
+                    Button { showingGameImport = true } label: {
+                        Label(W8Text.t("导入游戏或模型", "Import a game or model"), systemImage: "square.and.arrow.down")
+                    }
+                    .accessibilityIdentifier("gameImport.open")
                     Button { importMode = "url"; showingImportSheet = true } label: {
                         Label { ConfigR4Text.text("config.games.importLink") } icon: { Image(systemName: "link") }
                     }
@@ -121,6 +126,16 @@ import WebKit
         .sensoryFeedback(.success, trigger: store.installedGames.count, condition: CYHapticTransition.increased)
         .onAppear { undoCenter.attach(undoManager) }
         .onDisappear { for id in Array(pendingRemoval.keys) { commitRemoval(id, token: pendingRemoval[id]) } }
+        .sheet(isPresented: $showingGameImport) {
+            GameImportSheet(store: store, review: review) { data, url in
+                do {
+                    _ = try store.prepareImport(archiveData: data, source: .file(url))
+                    importError = nil
+                } catch {
+                    importError = error.localizedDescription
+                }
+            }
+        }
         .cyCardSheet(isPresented: $showingImportSheet) {
             ExternalGameImportInputSheet(store: store, initialMode: importMode, onError: { importError = $0 })
         }

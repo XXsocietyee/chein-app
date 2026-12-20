@@ -114,6 +114,24 @@ final class ExternalGameReviewClientTests: XCTestCase {
 
     private static let routeAbsent = #"{"msg":"请求路径不存在","code":404}"#
 
+    func testSubmitLinkPostsTheAllowListedURL() async throws {
+        let wire = ExternalGameWire()
+        wire.handler = { request in
+            XCTAssertEqual(request.url?.path, "/api/external-game/submissions/link")
+            let body = try XCTUnwrap(request.httpBody)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            XCTAssertEqual(object["gameKind"] as? String, "WEBGL_LINK")
+            XCTAssertEqual(object["url"] as? String, "https://studio.itch.io/night-walk")
+            let reply = #"{"code":200,"data":{"submissionId":12,"gameId":"link-abcd","version":"1.0.0","status":"PENDING","name":"Night Walk"}}"#
+            return (Data(reply.utf8), 200)
+        }
+        let client = try make(wire)
+        let outcome = await client.submitLink(
+            ExternalGameLinkDraft(url: "https://studio.itch.io/night-walk", gameKind: .webglLink, name: "Night Walk"),
+            token: "session-token")
+        guard case .confirmed = outcome else { return XCTFail("expected confirmed, got \(outcome)") }
+    }
+
     func testGrantKeyFoldsTheCatalogGameID() {
         XCTAssertEqual(
             ChinaReviewedRouteCapability.externalGameGrantKey("/api/external-game/catalog/rpg.one/package"),
