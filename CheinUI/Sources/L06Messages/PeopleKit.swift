@@ -27,8 +27,8 @@ final class L06PeopleBook {
 
     private init() {
         blocked = [
-            L06PeopleBlocked(id: "spam", name: CheinCopy(zh: "刷屏的小号", en: "Spam accounts"), detail: CheinCopy(zh: "12月3日 · 来自 #闲聊", en: "Dec 3 · from #chat"), letter: "刷", tint: L06People.groupColors[2]),
-            L06PeopleBlocked(id: "scalper", name: CheinCopy(zh: "路线黄牛", en: "Route scalper"), detail: CheinCopy(zh: "11月20日 · 来自私信", en: "Nov 20 · from a direct message"), letter: "路", tint: L06People.groupColors[1])
+            L06PeopleBlocked(id: "spam", name: CheinCopy(zh: "刷屏的小号", en: "Spam accounts"), detail: CheinCopy(zh: "12月3日 · 来自 #闲聊", en: "Dec 3 · from #chat"), letter: "刷", tint: L06Lists.groupColors[2]),
+            L06PeopleBlocked(id: "scalper", name: CheinCopy(zh: "路线黄牛", en: "Route scalper"), detail: CheinCopy(zh: "11月20日 · 来自私信", en: "Nov 20 · from a direct message"), letter: "路", tint: L06Lists.groupColors[1])
         ]
     }
 

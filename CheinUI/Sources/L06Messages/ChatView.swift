@@ -773,7 +773,7 @@ struct L06ChatView: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(L06ChatInk.muted)
                     .frame(width: 36, height: 36)
-                    .background(L06People.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(L06Lists.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
                 VStack(alignment: .leading, spacing: 2) {
                     L06Label(bubble.text, style: .subhead, weight: .semibold)
                     if let detail = bubble.detail {
