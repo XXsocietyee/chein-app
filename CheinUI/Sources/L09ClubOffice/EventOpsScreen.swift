@@ -6,7 +6,7 @@ import SwiftUI
 /// `club-event-ops` (活动运营). With a registered `L09EventOpsData` (signed in) the hub reads the club's real topics,
 /// series, and — for the session the link names (`activityId`) — its cancellation and roster, as the old
 /// `ClubOpsEventView` did. Creating / editing series, cancelling a session and marking arrivals are not wired live yet:
-/// they say so instead of pretending to succeed.
+/// live mode hides those entries.
 struct EventOpsScreen: View {
     private struct Person: Identifiable {
         let id: Int
@@ -207,7 +207,7 @@ struct EventOpsScreen: View {
     var body: some View {
         OfficePage(
             title: CheinCopy(zh: "活动运营", en: "Event operations"),
-            onCancel: { if showsEditor { discard = true } else { office.back() } }
+            onCancel: { if showsEditor && live == nil { discard = true } else { office.back() } }
         ) {
             switch mode {
             case "loading":
@@ -236,13 +236,13 @@ struct EventOpsScreen: View {
             }
         }
         .environment(\.officeEventOps, true)
-        .interactiveDismissDisabled(showsEditor)
+        .interactiveDismissDisabled(showsEditor && live == nil)
         .task(id: liveRun) { await loadLive() }
         .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let office09 { office09.l09SignInView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsEditor {
+            if showsEditor && live == nil {
                 ctaBar
             }
         }
@@ -420,24 +420,26 @@ struct EventOpsScreen: View {
             }
             OfficeSection(CheinCopy(zh: "日期清单", en: "Date list"))
             seriesCard(editingNow: editingNow)
-            OfficeSection(editingNow ? CheinCopy(zh: "编辑未来场次", en: "Edit future sessions") : CheinCopy(zh: "重复方式", en: "Repeat pattern"))
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if mode == "topics-error" {
-                    OfficeInlineError(
-                        title: CheinCopy(zh: "可开场主题加载失败", en: "Couldn't load themes available to open"),
-                        detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
-                        action: { retry(to: "hub") }
-                    )
-                    .transition(L09EventOpsMotion.appear)
-                }
-                if editingNow {
-                    L09EventOpsEditBanner { exitEditing() }
+            if live == nil {
+                OfficeSection(editingNow ? CheinCopy(zh: "编辑未来场次", en: "Edit future sessions") : CheinCopy(zh: "重复方式", en: "Repeat pattern"))
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    if mode == "topics-error" {
+                        OfficeInlineError(
+                            title: CheinCopy(zh: "可开场主题加载失败", en: "Couldn't load themes available to open"),
+                            detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
+                            actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                            action: { retry(to: "hub") }
+                        )
                         .transition(L09EventOpsMotion.appear)
+                    }
+                    if editingNow {
+                        L09EventOpsEditBanner { exitEditing() }
+                            .transition(L09EventOpsMotion.appear)
+                    }
                 }
+                .padding(.bottom, mode == "topics-error" || editingNow ? CheinSpace.side : 0)
+                formFields(topic: topic, editingNow: editingNow)
             }
-            .padding(.bottom, mode == "topics-error" || editingNow ? CheinSpace.side : 0)
-            formFields(topic: topic, editingNow: editingNow)
         }
     }
 
@@ -458,30 +460,33 @@ struct EventOpsScreen: View {
                         .transition(L09EventOpsMotion.appear)
                 }
             }
-            Divider()
-                .padding(.leading, CheinSpace.side)
-            Button {
-                startNewSchedule()
-            } label: {
-                HStack(spacing: CheinSpace.side) {
-                    OfficeText(copy: CheinCopy(zh: "添加日期", en: "Add date"), style: .body)
-                    Spacer(minLength: CheinSpace.side)
-                    Image(systemName: "plus")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            if live == nil {
+                Divider()
+                    .padding(.leading, CheinSpace.side)
+                Button {
+                    startNewSchedule()
+                } label: {
+                    HStack(spacing: CheinSpace.side) {
+                        OfficeText(copy: CheinCopy(zh: "添加日期", en: "Add date"), style: .body)
+                        Spacer(minLength: CheinSpace.side)
+                        Image(systemName: "plus")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .padding(.leading, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .contentShape(Rectangle())
                 }
-                .padding(.leading, CheinSpace.side)
-                .frame(minHeight: CheinSpace.rowHeight)
-                .contentShape(Rectangle())
+                .buttonStyle(ClubPressStyle())
             }
-            .buttonStyle(ClubPressStyle())
         }
     }
 
     private func seriesBlock(_ item: Series, editingNow: Bool) -> some View {
         let open = expanded == item.id
         let current = editingID == item.id && editingNow
+        let edit: (() -> Void)? = live == nil ? { beginEdit(item) } : nil
         return VStack(alignment: .leading, spacing: 0) {
             if series.first?.id != item.id {
                 Divider()
@@ -490,10 +495,11 @@ struct EventOpsScreen: View {
             OfficeLine(
                 title: item.title.text(lang),
                 subtitle: (item.waitlist ? CheinCopy(zh: "候补开启", en: "Waitlist on") : CheinCopy(zh: "候补关闭", en: "Waitlist off")).text(lang),
-                value: (current ? CheinCopy(zh: "编辑中", en: "Editing") : CheinCopy(zh: "编辑未来场次", en: "Edit future sessions")).text(lang),
+                value: live == nil ? (current ? CheinCopy(zh: "编辑中", en: "Editing") : CheinCopy(zh: "编辑未来场次", en: "Edit future sessions")).text(lang) : nil,
                 valueColor: current ? CheinColor.success : CheinColor.textSecondary,
-                showsChevron: true
-            ) { beginEdit(item) }
+                showsChevron: edit != nil,
+                action: edit
+            )
             if item.topicID == nil {
             Divider()
                 .padding(.leading, CheinSpace.side)
@@ -568,8 +574,10 @@ struct EventOpsScreen: View {
                 OfficeLine(title: CheinCopy(zh: "主持小费", en: "Host tip").text(lang), value: CheinCopy(zh: "暂不可开通", en: "Can't be enabled yet").text(lang), showsChevron: true) {
                     office.report(CheinCopy(zh: "主持小费暂不可开通", en: "Host tips can't be enabled yet"), .warning)
                 }
-                Divider()
-                    .padding(.leading, CheinSpace.side)
+                if live == nil || mode == "cancelled" {
+                    Divider()
+                        .padding(.leading, CheinSpace.side)
+                }
                 if mode == "cancelled" {
                     OfficeLine(
                         title: CheinCopy(zh: "本场已取消", en: "This session canceled").text(lang),
@@ -588,6 +596,8 @@ struct EventOpsScreen: View {
                         withAnimation(CheinMotion.push) { mode = "cancelled" }
                     }
                     .padding(CheinSpace.side)
+                } else if live != nil {
+                    EmptyView()
                 } else if mode == "cancel-failed" {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         OfficeInlineError(
@@ -727,7 +737,7 @@ struct EventOpsScreen: View {
                     phone = person
                 }
             }
-            if tab != "waitlist" {
+            if tab != "waitlist" && live == nil {
                 if markingID == person.id {
                     L09EventOpsBusyPill(prominent: !arrivedTab)
                         .transition(.opacity)
