@@ -422,9 +422,13 @@ struct L11Avatar: View {
     }
 }
 
+/// `R2.empty` (`.r2-cuv`, ContentUnavailableView-style) and its presets `R2.error` / `R2.signedOut` / `R2.noPerm`
+/// (proto 00-r2-1219f.js): a centred column 72 pt below the title, 32 pt sides; a 44 pt ink3 symbol (or the 56 pt
+/// dim seal) with 8 pt extra under it; 22 pt bold title; 15 pt ink2 line, at most 280 wide; one tinted 44 pt pill.
 struct L11Status: View {
-    var outlined = false
-    var systemImage: String
+    var systemImage: String = "info.circle"
+    /// `R2.empty({ seal })`: the off (dashed, dim) seal glyph instead of the symbol.
+    var seal: String?
     var title: String
     var detail: String?
     var actionTitle: String?
@@ -432,96 +436,170 @@ struct L11Status: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            ZStack {
-                Circle().fill(CheinColor.secondaryFill)
-                Image(systemName: systemImage)
-                    .font(.chein(.title3))
-                    .foregroundStyle(outlined ? CheinColor.textPrimary.opacity(0.85) : CheinColor.textSecondary)
+        VStack(spacing: 8) {
+            Group {
+                if let seal {
+                    CheinSeal(seal, size: 56, off: true)
+                } else {
+                    Image(systemName: systemImage)
+                        .font(.cheinFigure(44, weight: .regular, relativeTo: .largeTitle))
+                        .foregroundStyle(CheinPaper.ink3)
+                }
             }
-            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+            .padding(.bottom, 8)
+            .accessibilityHidden(true)
             Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail {
                 Text(detail)
-                    .font(.chein(outlined ? .subhead : .body))
-                    .foregroundStyle(outlined ? CheinColor.textPrimary.opacity(0.85) : CheinColor.textSecondary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
                     .multilineTextAlignment(.center)
+                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 280)
             }
             if let actionTitle, let action {
-                L11Pill(title: actionTitle, busy: busy, fills: !outlined, action: action)
+                Button {
+                    guard busy == false else { return }
+                    action()
+                } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        if busy {
+                            ProgressView()
+                                .controlSize(.small)
+                                .tint(CheinPaper.accent)
+                        }
+                        Text(actionTitle)
+                    }
+                }
+                .buttonStyle(CheinPaperTintedButtonStyle())
+                .padding(.top, 14)
+                .accessibilityLabel(Text(actionTitle))
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(outlined ? CheinSpace.sectionTop : CheinSpace.side)
-        .overlay {
-            if outlined {
-                CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill)
-            }
-        }
-        .padding(.horizontal, outlined ? CheinSpace.side : 0)
-        .padding(.top, outlined ? 4 : CheinSpace.sectionTop)
+        .padding(.top, 72)
+        .padding(.horizontal, 32)
+        .padding(.bottom, 40)
     }
 }
 
+/// `R2.skeleton(kind)`: ink-8 % blocks that pulse (1.4 s, held still under Reduce Motion).
+/// `.list` is one inset card of five rows (44 pt square, a 62 % and a 40 % line); `.detail` is the 260 pt hero,
+/// a 30 pt title line, a 12 pt line and a card of three rows; `.cards` is two 150 pt cards.
 struct L11Skeleton: View {
-    enum Kind { case detail, list }
+    enum Kind { case detail, list, cards }
     var kind: Kind = .detail
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dim = false
+
+    private static let barRadius: CGFloat = 8
+    /// `color-mix(var(--r2-ink) 8%)`, dimmed to 45 % at the bottom of the pulse (the card stays put).
+    private var fill: Color { CheinPaper.ink.opacity(dim ? 0.036 : 0.08) }
 
     var body: some View {
         Group {
-            if kind == .list { list } else { detail }
+            switch kind {
+            case .list: rows(5)
+            case .detail: detail
+            case .cards: cards
+            }
         }
+        .padding(.top, 8)
+        .onAppear {
+            guard reduceMotion == false else { return }
+            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { dim = true }
+        }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { dim = false }
+            }
+        }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(L11TextPair(zh: "正在加载", en: "Loading").text(lang))
+        .accessibilityAddTraits(.updatesFrequently)
     }
 
     private var detail: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Rectangle()
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                bar(fraction: 0.7, height: CheinRadius.l)
-                bar(fraction: 0.5, height: CheinSpace.side)
-                bar(fraction: 1, height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
-                bar(fraction: 1, height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
-            }
-            .padding(CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            CheinRadius.continuous(4)
+                .fill(fill)
+                .frame(height: 260)
+                .padding(.horizontal, 26)
+                .padding(.bottom, 22)
+            bar(0.6, height: 30)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+            bar(0.4, height: 12)
+                .padding(.leading, 20)
+            rows(3)
         }
     }
 
-    private var list: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<5, id: \.self) { _ in
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    CheinRadius.continuous(CheinRadius.s)
-                        .fill(CheinColor.surface)
-                        .frame(width: CheinHit.minimum * 2 + CheinSpace.titleToContent, height: CheinSpace.rowHeight + CheinRadius.xs)
-                    VStack(alignment: .leading, spacing: CheinRadius.s) {
-                        bar(fraction: 0.8, height: CheinSpace.side)
-                        bar(fraction: 0.55, height: CheinRadius.s)
+    private var cards: some View {
+        VStack(spacing: 14) {
+            ForEach(0..<2, id: \.self) { _ in
+                CheinRadius.continuous(22)
+                    .fill(fill)
+                    .frame(height: 150)
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func rows(_ count: Int) -> some View {
+        VStack(spacing: 0) {
+            ForEach(0..<count, id: \.self) { _ in
+                HStack(alignment: .center, spacing: 14) {
+                    CheinRadius.continuous(10)
+                        .fill(fill)
+                        .frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 8) {
+                        bar(0.62, height: 14)
+                        bar(0.4, height: 12)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, 14)
+                .padding(.horizontal, 16)
             }
         }
-        .padding(.vertical, CheinSpace.side)
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinPaperMetric.listRadius))
+        .padding(.horizontal, CheinSpace.side)
     }
 
-    private func bar(fraction: CGFloat, height: CGFloat) -> some View {
-        CheinRadius.continuous(CheinRadius.s)
-            .fill(CheinPaper.card)
-            .containerRelativeFrame(.horizontal, alignment: .leading) { length, _ in
-                max(0, length - CheinSpace.side * 2) * fraction
-            }
-            .frame(height: height)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    private func bar(_ fraction: CGFloat, height: CGFloat) -> some View {
+        L11FractionWidth(fraction: fraction) {
+            CheinRadius.continuous(Self.barRadius)
+                .fill(fill)
+                .frame(height: height)
+        }
+    }
+}
+
+/// Lays its one child out at `fraction` of the offered width, leading-aligned (CSS `width: N%`).
+private struct L11FractionWidth: Layout {
+    var fraction: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = subviews.first?.sizeThatFits(.unspecified).height ?? 0
+        return CGSize(width: proposal.width ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        child.place(
+            at: bounds.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: max(0, bounds.width * fraction), height: bounds.height)
+        )
     }
 }
 

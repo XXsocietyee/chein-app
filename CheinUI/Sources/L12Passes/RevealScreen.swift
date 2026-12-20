@@ -51,7 +51,7 @@ struct PassRevealScreen: View {
     var body: some View {
         L12Nav(title: merchant ? L12Copy.pass.text(lang) : "", showsBack: showsBack, clear: !merchant) {
             if merchant {
-                CheinPaperUnavailable(
+                L12Unavailable(
                     symbol: "lock",
                     title: L12Copy.merchantNone.text(lang),
                     actionTitle: L12Copy.aboutMerchants.text(lang)

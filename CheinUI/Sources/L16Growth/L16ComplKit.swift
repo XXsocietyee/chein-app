@@ -80,8 +80,8 @@ struct L16ComplBusyButton: View {
     }
 }
 
-/// The prototype's `.state-box`: an outlined card with an icon well, title, grey detail and an optional
-/// auto-width white pill. `busy` makes the pill behave like `data-busy` (spinner, then success haptic).
+/// The prototype's `.state-box` under the c7 / R5 skin (L16StateKit): icon tile on rings, title, grey detail and an
+/// optional auto-width white pill. `busy` makes the pill behave like `data-busy` (spinner, then success haptic).
 struct L16ComplStateBox: View {
     @Environment(\.cheinLang) private var lang
     var symbol: String = "tray"
@@ -92,45 +92,12 @@ struct L16ComplStateBox: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            Image(systemName: symbol)
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
-                .background(CheinColor.secondaryFill, in: Circle())
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let detail, !detail.text(lang).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(detail.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        L16StateLayout(symbol: symbol, title: title, detail: detail) {
             if let actionTitle, let action {
-                Group {
-                    if busy {
-                        L16ComplBusyButton(title: actionTitle.text(lang), look: .state, done: action)
-                    } else {
-                        L16ComplPill(title: actionTitle.text(lang), action: action)
-                    }
-                }
-                .padding(.top, CheinRadius.xs)
+                L16StatePill(title: actionTitle.text(lang), busy: busy, action: action)
+                    .l16StateActionGap()
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.titleToContent + CheinRadius.s)
-        .padding(.horizontal, CheinSpace.side)
-        .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .stroke(CheinColor.secondaryFill, lineWidth: CheinRadius.xs / CheinRadius.m)
-        }
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.top, CheinSpace.sectionTop)
-        .accessibilityElement(children: .contain)
     }
 }
 

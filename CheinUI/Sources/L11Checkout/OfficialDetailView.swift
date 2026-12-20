@@ -50,10 +50,10 @@ struct OfficialDetailView: View {
                 L11Skeleton()
             } else if shell {
                 L11Status(
-                    systemImage: state == "missing" ? "link" : (state == "unavailable" ? "tray" : "exclamationmark.triangle"),
+                    systemImage: shellSymbol,
                     title: shellTitle,
                     detail: shellDetail,
-                    actionTitle: state == "missing" || state == "unavailable" ? t("看看其他活动", "Browse events") : t("重试", "Retry"),
+                    actionTitle: state == "missing" || state == "unavailable" ? t("看看其他活动", "Browse events") : t("重试", "Try again"),
                     busy: reloading,
                     action: {
                         if state == "missing" || state == "unavailable" {
@@ -76,7 +76,7 @@ struct OfficialDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsContent { dock }
         }
-        .l11Nav(title: shell ? t("官方活动", "Official event") : "", showsTitle: false, back: { store.pop() }) {
+        .l11Nav(title: shell ? t("官方活动", "Official event") : "", showsTitle: shell, back: { store.pop() }) {
             if showsContent {
                 L11GlassIcon(systemImage: "square.and.arrow.up", label: t("分享", "Share")) {
                     store.openShare()
@@ -100,7 +100,17 @@ struct OfficialDetailView: View {
         case "unavailable": t("活动可能已下线", "It may have been taken down")
         case "data": t("服务暂时不可用", "The service is unavailable")
         case "missing": nil
-        default: t("连接恢复后可以重试", "Retry when the connection is back")
+        default: t("检查网络后重试", "Check your connection and try again")
+        }
+    }
+
+    /// `R2.error` is wifi.slash; `data` swaps in the warning, `missing` / `unavailable` are `R2.empty` presets.
+    private var shellSymbol: String {
+        switch state {
+        case "missing": "link"
+        case "unavailable": "tray"
+        case "data": "exclamationmark.triangle"
+        default: "wifi.slash"
         }
     }
 

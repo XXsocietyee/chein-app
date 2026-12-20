@@ -61,26 +61,26 @@ struct MarketPassOrderScreen: View {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
                     L12PaperTitle(text: (live == "refund-form" ? L12Copy.requestRefund : L12Copy.orderTitle).text(lang))
                     if live == "loading" {
-                        L12PaperSkeleton(rows: 4)
+                        L12PaperSkeleton(kind: .list)
                     } else if live == "missing-param" {
-                        CheinPaperUnavailable(
+                        L12Unavailable(
                             symbol: "doc.text",
                             title: L12Copy.missingOrder.text(lang),
                             actionTitle: L12Copy.viewPasses.text(lang)
                         ) { session.open(CheinLink.to("market")) }
                     } else if live == "signed-out" {
-                        CheinPaperUnavailable(
-                            symbol: "person",
-                            title: L12Copy.orderSignedOutTitle.text(lang),
-                            detail: L12Copy.orderSignedOutDetail.text(lang),
-                            actionTitle: L12Copy.login.text(lang)
+                        L12Unavailable(
+                            symbol: "person.fill",
+                            title: L12Copy.r2SignInTitle.text(lang),
+                            actionTitle: L12Copy.r2SignIn.text(lang)
                         ) { session.signIn() }
                     } else if live == "error" {
-                        CheinPaperUnavailable(
-                            symbol: "exclamationmark.triangle",
-                            title: L12Copy.loadFailed.text(lang),
-                            detail: L12Copy.networkBlip.text(lang),
-                            actionTitle: retrying ? L12Copy.processing.text(lang) : L12Copy.retry.text(lang)
+                        L12Unavailable(
+                            symbol: "wifi.slash",
+                            title: L12Copy.r2LoadFailed.text(lang),
+                            detail: L12Copy.r2CheckNetwork.text(lang),
+                            actionTitle: L12Copy.r2TryAgain.text(lang),
+                            busy: retrying
                         ) { retryLoad() }
                     } else if live == "refund-form" {
                         refundForm

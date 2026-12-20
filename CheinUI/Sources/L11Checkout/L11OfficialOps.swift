@@ -190,17 +190,34 @@ private struct L11OpsSync: View {
     }
 }
 
-private struct L11OpsSkeleton: View {
+/// `R2.error`: wifi.slash, 检查网络后重试, one 重试 pill.
+private struct L11OpsError: View {
     @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    let retry: () -> Void
+
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<3, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.card).fill(CheinPaper.card).frame(height: 180)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 8)
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+        L11Status(
+            systemImage: "wifi.slash",
+            title: title.text(lang),
+            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
+            actionTitle: CheinCopy(zh: "重试", en: "Try again").text(lang),
+            action: retry
+        )
+    }
+}
+
+/// `R2.noPerm(t)`: lock, the page's title, 请联系管理员开通, no action.
+private struct L11OpsNoAccess: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+
+    var body: some View {
+        L11Status(
+            systemImage: "lock.fill",
+            title: title.text(lang),
+            detail: CheinCopy(zh: "请联系管理员开通", en: "Ask an admin for access").text(lang)
+        )
     }
 }
 
@@ -276,17 +293,14 @@ struct OfficialInboxView: View {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 switch current {
                 case "loading":
-                    L11OpsSkeleton()
+                    L11Skeleton(kind: .list)
                 case "error":
-                    CheinPaperUnavailable(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "邀约加载失败", en: "Couldn't load invites").text(lang),
-                                          detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again").text(lang),
-                                          actionTitle: CheinCopy(zh: "重试", en: "Retry").text(lang)) { shown = "normal" }
+                    L11OpsError(title: CheinCopy(zh: "邀约加载失败", en: "Couldn’t load invitations")) { shown = "normal" }
                 case "empty":
-                    CheinPaperUnavailable(symbol: "tray", title: CheinCopy(zh: "暂无待处理的活动职责", en: "No event duties waiting on you").text(lang))
-                        .padding(.top, 80)
+                    L11Status(seal: "约", title: CheinCopy(zh: "暂无待处理的活动职责", en: "No event roles to handle").text(lang))
                 case "signed-out":
-                    CheinPaperUnavailable(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
-                                          actionTitle: CheinCopy(zh: "登录", en: "Log in").text(lang)) { store.go("login") }
+                    L11Status(systemImage: "person.fill", title: CheinCopy(zh: "登录后查看", en: "Sign in to continue").text(lang),
+                              actionTitle: CheinCopy(zh: "登录", en: "Sign in").text(lang)) { store.go("login") }
                 default:
                     if current == "refreshing" { L11OpsSync(copy: CheinCopy(zh: "正在同步最新邀约…", en: "Syncing the latest invites…")) }
                     ForEach(duties) { duty in card(duty) }
@@ -470,14 +484,14 @@ struct OfficialMineView: View {
             VStack(alignment: .leading, spacing: 0) {
                 switch current {
                 case "loading":
-                    L11OpsSkeleton()
+                    L11Skeleton(kind: .list)
                 case "no-permission":
-                    CheinPaperUnavailable(symbol: "lock", title: CheinCopy(zh: "无官方发布权限", en: "No official publishing access").text(lang),
-                                          actionTitle: CheinCopy(zh: "返回", en: "Back").text(lang)) { store.pop() }
-                        .padding(.top, 80)
+                    L11OpsNoAccess(title: CheinCopy(zh: "无官方发布权限", en: "No official publishing access"))
                 case "error":
-                    CheinPaperUnavailable(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "发布记录加载失败", en: "Couldn't load your publishing").text(lang),
-                                          actionTitle: CheinCopy(zh: "重试", en: "Retry").text(lang)) { shown = "normal" }
+                    L11OpsError(title: CheinCopy(zh: "发布记录加载失败", en: "Couldn’t load your posts")) { shown = "normal" }
+                case "empty":
+                    L11Status(seal: "发", title: CheinCopy(zh: "还没有发布记录", en: "Nothing published yet").text(lang),
+                              actionTitle: CheinCopy(zh: "发布活动", en: "Publish an event").text(lang)) { store.go("publish-activity") }
                 default:
                     if current == "refreshing" { L11OpsSync(copy: CheinCopy(zh: "正在更新发布记录…", en: "Updating your publishing…")) }
                     events
@@ -667,24 +681,16 @@ struct OfficialOrganizerView: View {
             VStack(alignment: .leading, spacing: 0) {
                 switch current {
                 case "loading":
-                    VStack(spacing: CheinRadius.s) {
-                        ProgressView().tint(CheinPaper.ink2)
-                        Text(CheinCopy(zh: "正在确认主办身份", en: "Confirming organizer access").text(lang))
-                            .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 120)
+                    L11Skeleton(kind: .list)
                 case "missing":
-                    gate("info.circle", CheinCopy(zh: "链接已失效", en: "This link has expired"), nil, CheinCopy(zh: "返回", en: "Back")) { store.pop() }
+                    gate("link", CheinCopy(zh: "链接已失效", en: "This link has expired"), nil, CheinCopy(zh: "看看我发布的", en: "My published events")) { store.pop() }
                 case "denied":
-                    gate("lock", CheinCopy(zh: "只有本场主办方可以使用控制台", en: "Only this event's organizer can use the console"), nil,
-                         CheinCopy(zh: "返回", en: "Back")) { store.pop() }
+                    L11OpsNoAccess(title: CheinCopy(zh: "只有本场主办方可以使用控制台", en: "Only this event’s host can use the console"))
                 case "error":
-                    gate("wifi.exclamationmark", CheinCopy(zh: "控制台加载失败", en: "Couldn't load the console"),
-                         CheinCopy(zh: "网络没连上，请重试", en: "No connection, please retry"), CheinCopy(zh: "重试", en: "Retry")) { shown = "ready" }
+                    L11OpsError(title: CheinCopy(zh: "控制台加载失败", en: "Console didn’t load")) { shown = "ready" }
                 case "account":
-                    gate("person.crop.circle.badge.exclamationmark", CheinCopy(zh: "控制台加载失败", en: "Couldn't load the console"),
-                         CheinCopy(zh: "账号状态已变化，请重新加载", en: "Your account changed, please reload"), CheinCopy(zh: "重新加载", en: "Reload")) { shown = "ready" }
+                    gate("person.fill", CheinCopy(zh: "账号状态已变化", en: "Your account changed"),
+                         CheinCopy(zh: "重新加载后再操作", en: "Reload to continue"), CheinCopy(zh: "重新加载", en: "Reload")) { shown = "ready" }
                 default:
                     console
                 }
@@ -700,8 +706,7 @@ struct OfficialOrganizerView: View {
     }
 
     private func gate(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy?, _ action: CheinCopy, run: @escaping () -> Void) -> some View {
-        CheinPaperUnavailable(symbol: symbol, title: title.text(lang), detail: detail?.text(lang), actionTitle: action.text(lang), action: run)
-            .padding(.top, 80)
+        L11Status(systemImage: symbol, title: title.text(lang), detail: detail?.text(lang), actionTitle: action.text(lang), action: run)
     }
 
     private var paused: Bool { current == "paused" }

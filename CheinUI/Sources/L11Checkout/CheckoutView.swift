@@ -54,7 +54,7 @@ struct CheckoutView: View {
                 )
             case "gate":
                 pageStatus(
-                    systemImage: "lock",
+                    systemImage: "lock.fill",
                     title: t("仅俱乐部成员可报名", "Members only"),
                     detail: t("入会后可报名", "Join the club to sign up"),
                     actionTitle: t("查看俱乐部", "View club"),
@@ -772,10 +772,10 @@ struct CheckoutView: View {
 
     private var errorState: some View {
         L11Status(
-            systemImage: "exclamationmark.triangle",
+            systemImage: "wifi.slash",
             title: t("活动信息加载失败", "Couldn’t load the event"),
             detail: t("检查网络后重试", "Check your connection and try again"),
-            actionTitle: t("重试", "Retry"),
+            actionTitle: t("重试", "Try again"),
             busy: errorRetry,
             action: {
                 guard errorRetry == false else { return }

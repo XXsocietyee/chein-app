@@ -125,7 +125,7 @@ struct L13PublishedCouponsView: View {
         if session.data != nil {
             // The batches below are prototype samples; the app has no published-coupon read yet, so a live
             // account never sees them (UI-STANDARD §5: no sample data outside previews).
-            L13StatusBlock(title: L13ParityCopy.publishedUnavailable, detail: L13ParityCopy.publishedUnavailableDetail, symbol: "gift")
+            L13StatusBlock(title: L13ParityCopy.publishedUnavailable, detail: L13ParityCopy.publishedUnavailableDetail, symbol: "gift.fill")
         } else {
             sampleContent
         }
@@ -136,31 +136,36 @@ struct L13PublishedCouponsView: View {
         switch phase {
         case "loading":
             skeleton
+        // `zzz-r2-1219f.js` published-coupons: R2.signedOut / noPerm / error / empty (seal 券).
         case "signed-out":
-            L13StatusBlock(title: L13Copy.couponLoadFailed, detail: L13Copy.logInFirst, symbol: "person", actionTitle: L13Copy.wechatSignIn) {
+            L13StatusBlock(title: L13StateCopy.signedOutTitle, symbol: "person.fill", actionTitle: L13StateCopy.signIn) {
                 session.go(CheinLink.to("login"))
             }
         case "denied":
-            L13StatusBlock(title: L13Copy.couponRoleBlocked, symbol: "lock", actionTitle: L13Copy.viewMyCoupons) {
-                session.go(CheinLink.to("coupon-wallet"))
-            }
+            L13StatusBlock(title: L13StateCopy.publishedDenied, detail: L13StateCopy.noPermDetail, symbol: "lock.fill")
         case "denied-merchant":
-            L13StatusBlock(title: L13Copy.couponRoleBlocked, symbol: "lock", actionTitle: L13Copy.back) {
-                session.back()
+            L13StatusBlock(title: L13StateCopy.publishedDeniedMerchant, detail: L13StateCopy.publishedDeniedMerchantDetail, symbol: "lock.fill", actionTitle: L13ParityCopy.switchAccount) {
+                session.go(CheinLink.to("login"))
             }
         case "error":
-            L13StatusBlock(title: L13Copy.couponLoadFailed, detail: L13Copy.couponNetwork, symbol: "exclamationmark.triangle")
+            L13StatusBlock(title: L13StateCopy.couponsError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
+                phase = "normal"
+                session.pulse(.success)
+            }
         case "bad-response":
-            L13StatusBlock(title: L13Copy.couponLoadFailed, detail: L13Copy.couponBadResponse, symbol: "exclamationmark.triangle")
+            L13StatusBlock(title: L13StateCopy.badResponse, detail: L13StateCopy.badResponseDetail, symbol: "exclamationmark.triangle.fill", actionTitle: L13StateCopy.tryAgain) {
+                phase = "normal"
+                session.pulse(.success)
+            }
         case "empty":
-            L13StatusBlock(title: L13Copy.noPublishedCoupons, symbol: "gift")
+            L13StatusBlock(title: L13StateCopy.publishedEmpty, detail: L13StateCopy.publishedEmptyDetail, seal: "券")
         default:
             list
         }
     }
 
     private var skeleton: some View {
-        L13Skeleton(rows: 3, thumbs: true)
+        L13Skeleton(rows: 5)
             .padding(.top, CheinRadius.xs)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(L13ParityCopy.publishedTitle.text(lang)))

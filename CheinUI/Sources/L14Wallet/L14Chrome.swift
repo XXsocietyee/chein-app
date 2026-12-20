@@ -182,74 +182,127 @@ struct L14Pill: View {
     }
 }
 
+/// proto r2 `.r2-cuv` (`R2.empty` / `R2.error` / `R2.signedOut` / `R2.noPerm`): a centred column 72 pt below the
+/// title, 32 pt sides. A 44 pt ink3 glyph (no well) or an off seal, 8 pt more under it, then the 22 pt bold title,
+/// the 15 pt secondary line (280 pt wide at most), and at most one tinted 44 pt pill 14 pt below.
 struct L14StateBox: View {
     let system: String
     let title: String
-    let detail: String?
-    var primaryTitle: String?
-    var secondaryTitle: String?
-    var primaryAction: (() -> Void)?
-    var secondaryAction: (() -> Void)?
-    /// Card from `.state-box`. Points and withdrawal keep the plain stack.
-    var framed = false
-    /// Error retry keeps its label and shows the prototype busy spinner.
+    var detail: String?
+    var actionTitle: String?
+    var action: (() -> Void)?
+    /// `R2.empty({ seal })`: a 56 pt off seal in place of the glyph.
+    var seal: String?
+    /// Error retry keeps its label and shows a spinner while the reload runs.
     var busy = false
-    var detailMaxWidth: CGFloat?
 
     var body: some View {
-        let stack = VStack(spacing: framed ? CheinRadius.s - 2 : CheinSpace.side) {
-            Image(systemName: system)
-                .font(.chein(.title2, weight: .semibold))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(minWidth: framed ? CheinSpace.fieldHeight - 2 : CheinHit.minimum, minHeight: framed ? CheinSpace.fieldHeight - 2 : CheinHit.minimum)
-                .accessibilityHidden(true)
-                .background {
-                    if framed {
-                        Circle().fill(CheinColor.secondaryFill)
-                    }
-                }
+        VStack(spacing: CheinRadius.xs) {
+            glyph
+                .padding(.bottom, CheinRadius.xs)
             Text(title)
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail {
                 Text(detail)
-                    .font(.chein(framed ? .subhead : .body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
+                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: detailMaxWidth)
+                    .frame(maxWidth: L14StateMetric.detailWidth)
             }
-            if let primaryTitle, let primaryAction {
-                if busy {
-                    L14MarkButton(title: primaryTitle, busy: true, action: primaryAction)
-                } else {
-                    CheinButton(primaryTitle, action: primaryAction)
+            if let actionTitle, let action {
+                Button {
+                    if !busy { action() }
+                } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        if busy {
+                            ProgressView()
+                                .tint(CheinColor.accent)
+                        }
+                        Text(actionTitle)
+                    }
                 }
-            }
-            if let secondaryTitle, let secondaryAction {
-                CheinButton(secondaryTitle, kind: .secondary, action: secondaryAction)
+                .buttonStyle(CheinPaperTintedButtonStyle())
+                .disabled(busy)
+                .padding(.top, L14StateMetric.actionTop - CheinRadius.xs)
             }
         }
-        .padding(.horizontal, framed ? CheinSpace.titleToContent - 4 : CheinSpace.side)
-        .padding(.vertical, framed ? CheinSpace.sectionTop + 6 : CheinSpace.side)
+        .padding(.top, L14StateMetric.top)
+        .padding(.horizontal, L14StateMetric.side)
+        .padding(.bottom, L14StateMetric.bottom)
         .frame(maxWidth: .infinity)
+        .l14Arrive()
+    }
 
-        if framed {
-            // `.state-box`: hairline outline, no fill, 40pt above and below, 24pt in from the sides.
-            stack
-                .overlay {
-                    CheinRadius.continuous(CheinRadius.card)
-                        .stroke(CheinColor.secondaryFill, lineWidth: 0.5)
-                }
-                .padding(.horizontal, CheinSpace.titleToContent)
-                .padding(.vertical, CheinSpace.sectionTop + CheinRadius.s - 2)
-                .l14Arrive()
+    @ViewBuilder
+    private var glyph: some View {
+        if let seal {
+            CheinSeal(seal, size: L14StateMetric.seal, off: true)
         } else {
-            stack
+            Image(systemName: system)
+                .font(.chein(.largeTitle))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(CheinColor.textTertiary)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .accessibilityHidden(true)
         }
+    }
+}
+
+/// `.r2-cuv` metrics. No CheinDesign token carries these prototype values.
+enum L14StateMetric {
+    static let top: CGFloat = 72
+    static let side: CGFloat = 32
+    static let bottom: CGFloat = 40
+    static let detailWidth: CGFloat = 280
+    static let actionTop: CGFloat = 14
+    static let seal: CGFloat = 56
+}
+
+/// The R2 state kit's fixed copy (r2a.js `R2.error` / `R2.signedOut` / `R2.noPerm`).
+enum L14StateCopy {
+    static let signedOut = CheinCopy(zh: "登录后查看", en: "Sign in to continue")
+    static let checkConnection = CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")
+    static let tryAgain = CheinCopy(zh: "重试", en: "Try again")
+    static let askAdmin = CheinCopy(zh: "请联系管理员开通", en: "Ask an admin for access")
+}
+
+@MainActor
+extension L14StateBox {
+    /// `R2.signedOut()`: person, 登录后查看, tinted 登录. No second line.
+    static func signedOut(_ session: L14Session) -> L14StateBox {
+        L14StateBox(
+            system: "person.fill",
+            title: session.t(L14StateCopy.signedOut),
+            actionTitle: session.t(L14Copy.signIn),
+            action: { session.go(CheinLink.to("login")) }
+        )
+    }
+
+    /// `R2.error({ title })`: wifi.slash, the page's title, 检查网络后重试, tinted 重试.
+    static func failed(_ session: L14Session, title: CheinCopy) -> L14StateBox {
+        L14StateBox(
+            system: "wifi.slash",
+            title: session.t(title),
+            detail: session.t(L14StateCopy.checkConnection),
+            actionTitle: session.t(L14StateCopy.tryAgain),
+            action: { session.retryPage() },
+            busy: session.busyKey == "retry"
+        )
+    }
+
+    /// `R2.noPerm(t)`: lock, the page's title, 请联系管理员开通, no action.
+    static func noPermission(_ session: L14Session, title: CheinCopy) -> L14StateBox {
+        L14StateBox(system: "lock.fill", title: session.t(title), detail: session.t(L14StateCopy.askAdmin))
+    }
+
+    /// `R2.empty({ icon: 'lock', title: 发票功能暂未开放 })`: no second line, no action.
+    static func invoicesClosed(_ session: L14Session) -> L14StateBox {
+        L14StateBox(system: "lock.fill", title: session.t(L14Copy.invoicesClosed))
     }
 }
 
@@ -332,58 +385,125 @@ struct L14Chips: View {
     }
 }
 
+/// proto r2 `R2.skeleton`: `.list` is one inset list card of five rows (44 pt square, a 62 % line and a 40 % line);
+/// `.detail` is a 260 pt hero, a 30 pt title line, a short line, and a card of three rows. Bars are ink at 8 % and
+/// pulse unless Reduce Motion is on.
 struct L14Skeleton: View {
-    var rows: Int = 5
-    /// `ui.skeleton('list')`: 112×70 thumb, an 80% line, and a 55% line.
-    var list = false
-    /// Block heights from the invoice loading markup.
-    var blocks: [CGFloat] = []
+    enum Kind { case list, detail }
+    var kind: Kind = .list
+    var label: String?
 
     var body: some View {
         Group {
-            if !blocks.isEmpty {
-                VStack(spacing: CheinRadius.s) {
-                    ForEach(blocks.indices, id: \.self) { index in
-                        CheinRadius.continuous(CheinRadius.s)
-                            .fill(CheinColor.surface)
-                            .frame(height: blocks[index])
+            switch kind {
+            case .list:
+                card(rows: 5)
+            case .detail:
+                VStack(alignment: .leading, spacing: 0) {
+                    bar(radius: L14SkeletonMetric.heroRadius)
+                        .frame(height: L14SkeletonMetric.hero)
+                        .padding(.horizontal, L14SkeletonMetric.heroSide)
+                        .padding(.bottom, L14SkeletonMetric.heroBottom)
+                    L14FractionWidth(fraction: 0.6) {
+                        bar().frame(height: L14SkeletonMetric.titleLine)
                     }
-                }
-            } else if list {
-                VStack(spacing: CheinRadius.s) {
-                    ForEach(0..<rows, id: \.self) { _ in
-                        HStack(alignment: .center, spacing: 10) {
-                            CheinRadius.continuous(CheinRadius.s)
-                                .fill(CheinColor.surface)
-                                .frame(width: 112, height: 70)
-                            // 80 % and 55 % lines without a GeometryReader: trailing room scales with the row.
-                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                CheinRadius.continuous(CheinRadius.xs)
-                                    .fill(CheinColor.surface)
-                                    .frame(height: 16)
-                                    .padding(.trailing, CheinSpace.titleToContent + CheinRadius.s)
-                                CheinRadius.continuous(CheinRadius.xs)
-                                    .fill(CheinColor.surface)
-                                    .frame(height: 12)
-                                    .padding(.trailing, CheinSpace.rowHeight + CheinSpace.titleToContent)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .frame(minHeight: CheinSpace.rowHeight)
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.bottom, CheinRadius.s)
+                    L14FractionWidth(fraction: 0.4) {
+                        bar().frame(height: L14SkeletonMetric.line2)
                     }
-                }
-            } else {
-                VStack(spacing: CheinRadius.s) {
-                    ForEach(0..<rows, id: \.self) { _ in
-                        CheinRadius.continuous(CheinRadius.m)
-                            .fill(CheinColor.surface)
-                            .frame(height: CheinSpace.rowHeight)
-                    }
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.bottom, CheinRadius.xs)
+                    card(rows: 3)
                 }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+        .modifier(L14SkeletonPulse())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label ?? ""))
+        .accessibilityHidden(label == nil)
+    }
+
+    private func card(rows: Int) -> some View {
+        L14Group {
+            ForEach(0..<rows, id: \.self) { _ in
+                HStack(alignment: .center, spacing: L14SkeletonMetric.rowGap) {
+                    bar(radius: L14SkeletonMetric.squareRadius)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        L14FractionWidth(fraction: 0.62) {
+                            bar().frame(height: L14SkeletonMetric.line1)
+                        }
+                        L14FractionWidth(fraction: 0.4) {
+                            bar().frame(height: L14SkeletonMetric.line2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, L14SkeletonMetric.rowVertical)
+                .padding(.horizontal, CheinRadius.m)
+            }
+        }
+    }
+
+    private func bar(radius: CGFloat = CheinRadius.xs) -> some View {
+        CheinRadius.continuous(radius)
+            .fill(CheinColor.textPrimary.opacity(0.08))
+    }
+}
+
+/// `R2.skeleton` metrics. No CheinDesign token carries these prototype values.
+enum L14SkeletonMetric {
+    static let hero: CGFloat = 260
+    static let heroSide: CGFloat = 26
+    static let heroBottom: CGFloat = 22
+    static let heroRadius: CGFloat = 4
+    static let titleLine: CGFloat = 30
+    static let line1: CGFloat = 14
+    static let line2: CGFloat = 12
+    static let squareRadius: CGFloat = 10
+    static let rowGap: CGFloat = 14
+    static let rowVertical: CGFloat = 14
+}
+
+/// Lays its one child out at a fraction of the offered width, leading-aligned (the CSS `width: 62%`).
+struct L14FractionWidth: Layout {
+    let fraction: CGFloat
+
+    init(fraction: CGFloat) {
+        self.fraction = fraction
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let height = subviews.first?.sizeThatFits(ProposedViewSize(width: width * fraction, height: nil)).height ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: bounds.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width * fraction, height: bounds.height)
+        )
+    }
+}
+
+/// `@keyframes r2-sk { 50% { opacity: .45 } }`, off under Reduce Motion.
+struct L14SkeletonPulse: ViewModifier {
+    @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(dim && !reduceMotion ? 0.45 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
+                    dim = true
+                }
+            }
     }
 }
 

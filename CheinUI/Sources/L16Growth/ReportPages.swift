@@ -286,7 +286,8 @@ fileprivate struct L16RepPill: View {
     }
 }
 
-/// Prototype `member-res`: a 64 pt tinted badge that pops in, a bold title, a grey line, then full-width pills.
+/// Prototype `res` (trust.js, `.r5-empty.r5-res`): a bare spinner (wait), a plain ink3 warning glyph (bad) or a 64 pt
+/// green badge (ok) that pops in, a 22 pt bold title, a grey line, then full-width pills.
 fileprivate struct L16RepResult<Actions: View>: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -306,17 +307,17 @@ fileprivate struct L16RepResult<Actions: View>: View {
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
-            VStack(spacing: CheinRadius.xs) {
+            VStack(spacing: CheinRadius.s) {
                 badge
                 Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if let detail {
                     Text(detail.text(lang))
-                        .font(.chein(.footnote))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -329,7 +330,7 @@ fileprivate struct L16RepResult<Actions: View>: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, CheinRadius.s)
+        .padding(.top, CheinSpace.sectionTop + CheinRadius.s)
         .cheinHaptic(kind == .ok ? .success : .error, trigger: landed)
         .onAppear {
             withAnimation(reduceMotion ? nil : CheinMotion.pop) { popped = true }
@@ -340,8 +341,7 @@ fileprivate struct L16RepResult<Actions: View>: View {
     private var tint: Color {
         switch kind {
         case .ok: CheinColor.success.opacity(0.18)
-        case .bad: CheinColor.destructive.opacity(0.16)
-        case .wait: CheinColor.textPrimary.opacity(0.08)
+        case .bad, .wait: Color.clear
         }
     }
 
@@ -352,8 +352,8 @@ fileprivate struct L16RepResult<Actions: View>: View {
                 L16RepRing(tint: CheinColor.textSecondary, size: CheinSpace.titleToContent + CheinRadius.xs / 2)
             } else {
                 Image(systemName: kind == .ok ? "checkmark" : "exclamationmark.triangle")
-                    .font(.chein(.title2, weight: .semibold))
-                    .foregroundStyle(kind == .ok ? CheinColor.success : CheinColor.destructive)
+                    .font(.chein(kind == .ok ? .title2 : .title1, weight: .semibold))
+                    .foregroundStyle(kind == .ok ? CheinColor.success : CheinColor.textTertiary)
             }
         }
         .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
@@ -369,7 +369,7 @@ extension L16RepResult where Actions == EmptyView {
     }
 }
 
-/// Prototype `state-box`: hairline card, 56 pt icon well, bold title, grey detail, compact white pill.
+/// Prototype `state-box` under the c7 / R5 skin (L16StateKit): icon tile on rings, bold title, grey detail, white pill.
 fileprivate struct L16RepStateBox: View {
     @Environment(\.cheinLang) private var lang
     let symbol: String
@@ -389,41 +389,11 @@ fileprivate struct L16RepStateBox: View {
     }
 
     var body: some View {
-        L16Arrive(index: 0) {
-            VStack(spacing: CheinRadius.s) {
-                Image(systemName: symbol)
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                    .background(CheinColor.secondaryFill, in: Circle())
-                    .accessibilityHidden(true)
-                Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                if let detail, !detail.text(lang).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(detail.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let actionTitle, let action {
-                    L16RepPill(actionTitle.text(lang), compact: true, busyFor: busy ? 0.9 : nil, action: action)
-                        .padding(.top, CheinRadius.xs)
-                }
+        L16StateLayout(symbol: symbol, title: title, detail: detail) {
+            if let actionTitle, let action {
+                L16StatePill(title: actionTitle.text(lang), busy: busy, action: action)
+                    .l16StateActionGap()
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CheinSpace.sectionTop)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-            .overlay {
-                CheinRadius.continuous(CheinRadius.card)
-                    .stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.titleToContent)
         }
     }
 }
@@ -1341,7 +1311,7 @@ struct ReportListPage: View {
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
                 case "empty":
-                    L16RepStateBox(symbol: "shield", title: CheinCopy(zh: "还没有举报记录", en: "No reports yet"), detail: CheinCopy(zh: "在帖文、用户或活动的「更多」里可以举报", en: "You can report from “More” on a post, user, or event"))
+                    L16RepStateBox(symbol: "exclamationmark.shield", title: CheinCopy(zh: "还没有举报记录", en: "No reports yet"), detail: CheinCopy(zh: "在帖文、用户或活动的「更多」里可以举报", en: "You can report from “More” on a post, user, or event"))
                 case "normal":
                     VStack(alignment: .leading, spacing: CheinRadius.s + CheinRadius.xs / 4) {
                         L16RepTabs(titles: [
@@ -1569,7 +1539,7 @@ struct ReportDetailPage: View {
                 case "loading":
                     L16RepSkeleton(cards: true)
                 case "missing-param":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
                 case "no-permission":
                     L16RepStateBox(symbol: "lock", title: CheinCopy(zh: "暂时不能查看这条举报", en: "Can't view this report right now"), detail: CheinCopy(zh: "仅举报人可查看", en: "Visible only to the reporter"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
                 case "not-open":

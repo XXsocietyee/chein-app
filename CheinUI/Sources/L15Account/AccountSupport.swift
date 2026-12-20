@@ -77,6 +77,15 @@ enum AccountMetrics {
     static let stackGap: CGFloat = 6
     /// proto .member-doc 15 pt at line-height 1.75: ≈ 11 pt of extra leading.
     static let docLeading: CGFloat = 11
+    /// `.state-box .ico` 64 pt tile and `.state-box .btn` 140 pt minimum capsule.
+    static let stateTile: CGFloat = 64
+    static let stateButton: CGFloat = 140
+    /// ui.skeleton: 112 × 70 list thumb, 74 pt profile disc, 120 pt detail block, 260 pt detail cover.
+    static let skeletonThumb: CGFloat = 112
+    static let skeletonThumbHeight: CGFloat = 70
+    static let skeletonDisc: CGFloat = 74
+    static let skeletonBlock: CGFloat = 120
+    static let skeletonCover: CGFloat = 260
 }
 
 /// Scroll position of one account screen, read by the nav bar (scroll edge, inline title) and the large title.
@@ -922,7 +931,8 @@ struct AccountRow: View {
 
 struct AccountBanner: View {
     /// proto .banner (orange), .banner.info (blue), .banner.err (red), and the green saved banner: 14 % tint, 12 pt corners.
-    enum Tone { case info, success, failure, notice }
+    /// `plain`: `#phone .r5a .banner` — card2 fill, ink text, the action as the accent `.link` (offline cache, 保存失败).
+    enum Tone { case info, success, failure, notice, plain }
     @EnvironmentObject private var hub: AccountHub
     var tone: Tone = .info
     let text: CheinCopy
@@ -961,7 +971,7 @@ struct AccountBanner: View {
                 Button(action: action) {
                     Text(hub.text(actionTitle))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(tone == .plain ? CheinColor.accent : CheinColor.textPrimary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(AccountPressStyle())
@@ -969,7 +979,7 @@ struct AccountBanner: View {
         }
         .padding(.horizontal, CheinRadius.s + 2)
         .padding(.vertical, actionTitle == nil ? CheinRadius.s : 0)
-        .background(color.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(tone == .plain ? CheinPaper.raised : color.opacity(0.14), in: CheinRadius.continuous(tone == .plain ? CheinRadius.m : CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .transition(.opacity.combined(with: .scale(scale: 0.98)))
     }
@@ -978,7 +988,7 @@ struct AccountBanner: View {
         switch tone {
         case .failure, .notice: "exclamationmark.triangle"
         case .success: "checkmark"
-        case .info: "info.circle"
+        case .info, .plain: "info.circle"
         }
     }
 
@@ -988,6 +998,7 @@ struct AccountBanner: View {
         case .success: CheinColor.success
         case .failure: CheinColor.destructive
         case .notice: CheinColor.warning
+        case .plain: CheinColor.textPrimary
         }
     }
 }
@@ -1036,54 +1047,215 @@ struct AccountSpinner: View {
     }
 }
 
+/// Member state box (proto core/c7-kit-1219e.js `.state-box` + member ui.empty/error/signedOut/noPermission): a 64 pt
+/// tile (20 pt corners) on two faint rings, a 20 pt bold title, one grey line, one compact white capsule. `busy` swaps the
+/// tile for the `.member-spin` ring (注销条件核验中). The tile top sits 56 pt under the large title (28 margin + 28 pad).
 struct AccountStatus: View {
     @EnvironmentObject private var hub: AccountHub
     let systemImage: String
     let title: CheinCopy
     var detail: CheinCopy?
     var actionTitle: CheinCopy?
+    var busy: Bool = false
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: systemImage)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+        VStack(spacing: 0) {
+            if busy {
+                AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.card + 2)
+                    .padding(.bottom, CheinRadius.s + 2)
+            } else {
+                AccountStateTile(systemImage: systemImage)
+                    .padding(.bottom, CheinRadius.card)
+            }
             Text(hub.text(title))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             if let detail, !hub.text(detail).trimmingCharacters(in: .whitespaces).isEmpty {
                 Text(hub.text(detail))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, AccountMetrics.hair)
             }
             if let actionTitle, let action {
-                CheinButton(hub.text(actionTitle), action: action)
+                AccountStateButton(title: actionTitle, action: action)
+                    .padding(.top, CheinRadius.card + 2)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side + AccountMetrics.stackGap)
+        .padding(.top, CheinSpace.titleToContent + AccountMetrics.hair)
+        .padding(.bottom, CheinSpace.sectionTop)
+        .accessibilityElement(children: .contain)
     }
 }
 
-struct AccountSkeleton: View {
-    var rows: Int = 5
+/// `.state-box .ico`: 64 pt tile, 20 pt corners, top-lit dark fill, 0.5 pt edge, soft drop; rings at +20 and +42 pt
+/// (7 % and 3.5 % white). The rings draw outside the tile's frame, like the CSS pseudo-elements.
+struct AccountStateTile: View {
+    let systemImage: String
 
     var body: some View {
-        VStack(spacing: AccountMetrics.tight) {
-            ForEach(0..<rows, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight)
+        Image(systemName: systemImage)
+            .symbolVariant(.fill)
+            .font(.chein(.title1, weight: .semibold))
+            .foregroundStyle(CheinColor.textTertiary)
+            .frame(width: AccountMetrics.stateTile, height: AccountMetrics.stateTile)
+            .background {
+                CheinRadius.continuous(CheinRadius.card)
+                    .fill(CheinPaper.glassTint)
+                    .overlay(
+                        CheinRadius.continuous(CheinRadius.card)
+                            .fill(LinearGradient(colors: [Color.white.opacity(0.05), Color.clear], startPoint: .top, endPoint: .bottom))
+                    )
+                    .overlay(
+                        CheinRadius.continuous(CheinRadius.card)
+                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
+                    )
+                    .shadow(color: Color.black.opacity(0.4), radius: CheinRadius.s, y: AccountMetrics.hair)
             }
+            .background {
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.07), lineWidth: 1)
+                    .frame(width: AccountMetrics.stateTile + 40, height: AccountMetrics.stateTile + 40)
+            }
+            .background {
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.035), lineWidth: 1)
+                    .frame(width: AccountMetrics.stateTile + 84, height: AccountMetrics.stateTile + 84)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// `.state-box .btn` (primary): white capsule, 44 pt tall, 22 pt side padding, at least 140 pt wide.
+struct AccountStateButton: View {
+    @EnvironmentObject private var hub: AccountHub
+    let title: CheinCopy
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(hub.text(title))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .lineLimit(1)
+                .padding(.horizontal, CheinRadius.card + 2)
+                .frame(minWidth: AccountMetrics.stateButton, minHeight: CheinHit.minimum)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .contentShape(Capsule())
         }
-        .padding(.horizontal, CheinSpace.side)
+        .buttonStyle(AccountPressStyle())
+        .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
+/// proto ui.skeleton + `.sk` (c7 kit): flat blocks a shade above the paper ground. Line widths are the prototype's
+/// percentages of a 402 pt screen, held as trailing insets so the rows need no geometry reader.
+struct AccountSkeleton: View {
+    enum Kind {
+        /// ui.skeleton('list'): five rows, a 112 × 70 thumb beside two lines (80 % / 55 %).
+        case list
+        /// ui.skeleton('profile'): 74 pt disc beside two lines (60 % / 40 %), a 52 pt bar, a 140 pt block.
+        case profile
+        /// ui.skeleton('detail'): a 260 pt full-bleed cover, two lines (70 % / 50 %), two 120 pt blocks.
+        case detail
+        /// `count` rounded blocks of one height, 12 pt apart (form fields, document sections).
+        case blocks(Int, CGFloat)
+    }
+
+    @EnvironmentObject private var hub: AccountHub
+    var kind: Kind = .list
+
+    static let block = CheinColor.textPrimary.opacity(0.04)
+    static let line = CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha)
+
+    var body: some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(hub.text(C("正在加载", "Loading"))))
+    }
+
+    @ViewBuilder private var content: some View {
+        switch kind {
+        case .list:
+            VStack(spacing: AccountMetrics.tight) {
+                ForEach(0..<5, id: \.self) { _ in
+                    HStack(spacing: AccountMetrics.tight) {
+                        bar(Self.block)
+                            .frame(width: AccountMetrics.skeletonThumb, height: AccountMetrics.skeletonThumbHeight)
+                        VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                            bar(Self.line)
+                                .frame(height: CheinRadius.m)
+                                .padding(.trailing, CheinRadius.confirmCard + AccountMetrics.hair)
+                            bar(Self.line)
+                                .frame(height: CheinRadius.s)
+                                .padding(.trailing, CheinSpace.cta * 2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        case .profile:
+            VStack(spacing: AccountMetrics.tight) {
+                HStack(spacing: AccountMetrics.tight) {
+                    Circle()
+                        .fill(Self.block)
+                        .frame(width: AccountMetrics.skeletonDisc, height: AccountMetrics.skeletonDisc)
+                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                        bar(Self.line)
+                            .frame(height: CheinRadius.card + 2)
+                            .padding(.trailing, AccountMetrics.skeletonThumb)
+                        bar(Self.line)
+                            .frame(height: CheinRadius.s + 2)
+                            .padding(.trailing, AccountMetrics.skeletonBlock + CheinSpace.titleToContent)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                bar(Self.block).frame(height: CheinSpace.cta)
+                bar(Self.block).frame(height: AccountMetrics.skeletonBlock + CheinRadius.card)
+            }
+            .padding(.horizontal, CheinSpace.side)
+        case .detail:
+            VStack(spacing: 0) {
+                Rectangle()
+                    .fill(Self.block)
+                    .frame(height: AccountMetrics.skeletonCover)
+                VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                    bar(Self.line)
+                        .frame(height: CheinRadius.l)
+                        .padding(.trailing, AccountMetrics.skeletonThumb)
+                    bar(Self.line)
+                        .frame(height: CheinRadius.m)
+                        .padding(.trailing, AccountMetrics.skeletonBlock + CheinRadius.confirmCard + AccountMetrics.hair)
+                    bar(Self.block).frame(height: AccountMetrics.skeletonBlock)
+                    bar(Self.block).frame(height: AccountMetrics.skeletonBlock)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+            }
+        case .blocks(let count, let height):
+            VStack(spacing: AccountMetrics.tight) {
+                ForEach(0..<max(count, 0), id: \.self) { _ in
+                    bar(Self.block).frame(height: height)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private func bar(_ fill: Color) -> some View {
+        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous).fill(fill)
     }
 }
 

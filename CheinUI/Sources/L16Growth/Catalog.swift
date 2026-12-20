@@ -72,7 +72,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "invite",
             title: "邀请记录",
-            states: ["normal", "loading", "empty", "error", "pending-sync", "signed-out"]
+            states: ["normal", "loading", "empty", "error", "pending-sync", "signed-out", "no-permission"]
         ),
     ]
 }

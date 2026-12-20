@@ -90,14 +90,14 @@ struct GrowthCenterPage: View {
         case "signed-out":
             L16GrowStateBox(
                 symbol: "person",
-                title: CheinCopy(zh: "登录后查看成长记录", en: "Sign in to view your growth record"),
+                title: CheinCopy(zh: "登录后查看成长记录", en: "Sign in to see your growth"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                 action: { bus.push(CheinLink.to("login"), lang: lang) }
             )
         case "no-permission":
             L16GrowStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "当前身份不能查看成长记录", en: "Your current role can't view growth records"),
+                title: CheinCopy(zh: "当前身份不能查看", en: "Not available for this account"),
                 actionTitle: CheinCopy(zh: "刷新", en: "Refresh"),
                 busy: true,
                 action: { phase = "normal" }
@@ -295,10 +295,11 @@ struct GrowthCenterPage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载徽章", en: "Loading badges").text(lang)))
         } else if phase == "error" {
-            L16SealEmpty(
-                glyph: "徽",
-                title: CheinCopy(zh: "成长数据没有加载出来", en: "Growth data didn't load").text(lang),
-                action: CheinCopy(zh: "重试", en: "Retry").text(lang)
+            L16InlineEmpty(
+                symbol: "wifi.slash",
+                title: CheinCopy(zh: "成长数据没有加载出来", en: "Couldn’t load your growth"),
+                actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                busy: true
             ) {
                 phase = "normal"
                 if L16Live.data != nil { liveTick += 1 }
@@ -530,26 +531,42 @@ struct LeaderboardPage: View {
     private var stateContent: some View {
         switch shown {
         case "loading":
+            // growth.js `loading`: `.g5-pod` of three 64 pt circles over a 60 × 12 line (1 : 1.2 : 1 columns), then
+            // `ui.skeleton('list')`.
             VStack(spacing: CheinSpace.side) {
-                L16GrowBone(height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + 2)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                HStack(alignment: .bottom, spacing: CheinRadius.xs) {
+                    ForEach(0..<3, id: \.self) { index in
+                        VStack(spacing: CheinRadius.xs) {
+                            Circle()
+                                .fill(CheinColor.surface)
+                                .frame(width: L16StateMetric.tile, height: L16StateMetric.tile)
+                                .l16GrowShimmer()
+                                .clipShape(Circle())
+                            L16GrowBone(height: CheinRadius.s, corner: CheinRadius.xs / 2)
+                                .frame(width: CheinSpace.rowHeight - 2)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .layoutPriority(index == 1 ? 1 : 0)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side + 4)
+                .padding(.top, CheinSpace.side + CheinRadius.xs - 2)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Loading"))
                 L16GrowListBones()
             }
         case "empty":
-            L16GrowStateBox(
+            L16InlineEmpty(
                 symbol: "trophy",
-                title: CheinCopy(zh: "这张榜还没有人上榜", en: "No one is on this leaderboard yet"),
-                detail: growth
-                    ? CheinCopy(zh: "完成一次城市探索即可累计EXP", en: "Finish one city exploration to start earning EXP")
-                    : CheinCopy(zh: "完成一次城市探索即可累计积分", en: "Finish one city exploration to start earning points"),
+                title: CheinCopy(zh: "还没有人上榜", en: "No one here yet"),
+                detail: CheinCopy(zh: "完成一次探索即可上榜", en: "Finish a run to join"),
                 actionTitle: CheinCopy(zh: "去探索", en: "Explore"),
                 action: { bus.push(CheinLink.to("roam"), lang: lang) }
             )
         case "error", "error-net", "error-incomplete":
             L16GrowStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "排行榜加载失败", en: "Couldn't load the leaderboard"),
+                title: errorTitle(shown),
                 detail: errorDetail(shown),
                 actionTitle: CheinCopy(zh: "重新加载", en: "Reload"),
                 busy: true,
@@ -560,7 +577,7 @@ struct LeaderboardPage: View {
         case "no-permission":
             L16GrowStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now"),
+                title: CheinCopy(zh: "当前内容无法查看", en: "Not available"),
                 actionTitle: CheinCopy(zh: "返回", en: "Back"),
                 action: { bus.pop() }
             )
@@ -571,13 +588,18 @@ struct LeaderboardPage: View {
         }
     }
 
-    /// growth.js: `error` has no detail line, `error-net` the network line, `error-incomplete` the retry line.
-    private func errorDetail(_ key: String) -> CheinCopy? {
+    /// growth.js: `error` 排行榜没有加载出来, `error-net` 网络异常, `error-incomplete` 排行榜没有加载完.
+    private func errorTitle(_ key: String) -> CheinCopy {
         switch key {
-        case "error-net": CheinCopy(zh: "网络异常，请检查连接后重试", en: "Network problem. Check your connection and try again.")
-        case "error-incomplete": CheinCopy(zh: "排行榜加载没有完成，请重试", en: "The leaderboard didn't finish loading. Try again.")
-        default: nil
+        case "error-net": return CheinCopy(zh: "网络异常", en: "No connection")
+        case "error-incomplete": return CheinCopy(zh: "排行榜没有加载完", en: "Board didn’t finish loading")
+        default: return CheinCopy(zh: "排行榜没有加载出来", en: "Couldn’t load the board")
         }
+    }
+
+    /// Only `error-net` has a line (检查网络后重试); the others are blank.
+    private func errorDetail(_ key: String) -> CheinCopy? {
+        key == "error-net" ? CheinCopy(zh: "检查网络后重试", en: "Check your connection") : nil
     }
 
     /// `.g5-lbbar`: full-width 周榜 / 总榜 segmented control, then the 积分 / 成长 chips under it, leading.

@@ -18,6 +18,8 @@ enum L13PresentMetrics {
     static let couponLoadHeight: CGFloat = 400
     static let codeBox: CGFloat = 230
     static let code: CGFloat = 210
+    /// `.tb2-qrph.lg`: the coupon code well while the code loads or failed.
+    static let codeWell: CGFloat = 236
     static let resultLineWidth: CGFloat = 264  // ticketing-b-result p: 30ch at 15 pt.
     static let ring: CGFloat = 84
     static let hole: CGFloat = 18
@@ -198,49 +200,33 @@ struct L13ErrBanner: View {
     }
 }
 
-/// Status block whose action waits out the prototype `busy` spinner, then runs.
+/// `L13Unavailable` whose action can wait a beat (the prototype's `data-busy` retry) before it runs.
 struct L13BusyStatus: View {
     let title: CheinCopy
     var detail: CheinCopy?
-    var symbol: String = "exclamationmark.triangle"
-    var actionTitle: CheinCopy
+    var symbol: String = "wifi.slash"
+    var seal: String?
+    var actionTitle: CheinCopy?
     var waits = true
+    /// Kept for call sites; the R2 kit draws every state action as the one tinted capsule.
     var kind: CheinButton.Kind = .primary
-    var then: () -> Void
-    @Environment(\.cheinLang) private var lang
+    var then: () -> Void = {}
     @State private var busy = false
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-            L13Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-            if let detail {
-                L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            }
-            CheinButton(actionTitle.text(lang), kind: kind, enabled: !busy, haptic: .light) {
-                guard !busy else { return }
-                if waits {
-                    busy = true
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 900_000_000)
-                        busy = false
-                        then()
-                    }
-                } else {
+        L13Unavailable(title: title, detail: detail, symbol: symbol, seal: seal, actionTitle: actionTitle, busy: busy) {
+            guard !busy else { return }
+            if waits {
+                busy = true
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                    busy = false
                     then()
                 }
-            }
-            if busy {
-                ProgressView()
-                    .controlSize(.small)
+            } else {
+                then()
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(CheinSpace.sectionTop)
-        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -462,7 +448,6 @@ struct L13TicketWalletView: View {
                             }
                         } else {
                             status
-                                .padding(.top, CheinSpace.sectionTop)
                         }
                     }
                     .padding(.bottom, CheinHit.minimum)
@@ -551,33 +536,30 @@ struct L13TicketWalletView: View {
     private var status: some View {
         switch live {
         case "loading":
-            VStack(spacing: CheinSpace.side) {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(CheinPaper.card)
-                    .aspectRatio(L13PresentMetrics.deckWidth / L13PresentMetrics.deckHeight, contentMode: .fit)
-                    .l13Shimmer(radius: CheinRadius.l)
-                    .frame(maxWidth: L13PresentMetrics.deckWidth)
-                    .frame(maxWidth: .infinity)
-                L13Text(copy: L13Copy.loadingTickets, style: .footnote, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-            }
-            .padding(.top, CheinSpace.sectionTop)
-            .padding(.horizontal, CheinSpace.side)
+            // `.tb2-wsk`: one 300 × 432 `.r2-sk` card, 16 pt below the title (no caption outside focus-loading).
+            L13Bone(radius: 24)
+                .aspectRatio(L13PresentMetrics.deckWidth / L13PresentMetrics.deckHeight, contentMode: .fit)
+                .frame(maxWidth: L13PresentMetrics.deckWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.top, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L13Copy.loadingTickets.text(lang)))
         case "error":
-            L13BusyStatus(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, actionTitle: L13Copy.retry) {
+            L13BusyStatus(title: L13StateCopy.walletError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                 retryLive()
             }
         case "focus-missing":
-            L13BusyStatus(title: L13Copy.focusMissing, detail: L13Copy.focusMissingDetail, actionTitle: L13Copy.retry) {
+            L13BusyStatus(title: L13Copy.focusMissing, detail: L13Copy.focusMissingDetail, symbol: "ticket", actionTitle: L13StateCopy.tryAgain) {
                 retryLive()
             }
         case "signed-out":
-            L13BusyStatus(title: L13Copy.walletLogin, detail: L13Copy.walletLoginDetail, symbol: "person", actionTitle: L13Copy.logIn, waits: false) {
+            L13BusyStatus(title: L13StateCopy.signedOutTitle, symbol: "person.fill", actionTitle: L13StateCopy.signIn, waits: false) {
                 session.go(CheinLink.to("login"))
             }
         case "empty":
-            L13BusyStatus(title: L13Copy.noTickets, detail: L13Copy.noTicketsDetail, symbol: "ticket", actionTitle: L13Copy.explore, waits: false) {
-                session.go(CheinLink.to("activity-list"))
+            L13BusyStatus(title: L13StateCopy.ticketsEmpty, detail: L13StateCopy.ticketsEmptyDetail, seal: "票", actionTitle: L13StateCopy.explore, waits: false) {
+                session.go(CheinLink.to("home"))
             }
         default:
             EmptyView()

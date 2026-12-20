@@ -88,21 +88,24 @@ struct MarketPassScreen: View {
             ZStack {
                 switch live {
                 case "loading":
-                    ScrollView { L12PaperSkeleton(hero: true, rows: 3) }
+                    ScrollView { L12PaperSkeleton(kind: .detail) }
                         .scrollDisabled(true)
                 case "missing-param":
-                    CheinPaperUnavailable(
+                    L12Unavailable(
                         symbol: "bag",
                         title: L12Copy.missingItem.text(lang),
                         actionTitle: L12Copy.otherPasses.text(lang)
                     ) { session.open(CheinLink.to("market")) }
+                    .frame(maxHeight: .infinity, alignment: .top)
                 case "error":
-                    CheinPaperUnavailable(
-                        symbol: "exclamationmark.triangle",
-                        title: L12Copy.loadFailed.text(lang),
-                        detail: L12Copy.networkBlip.text(lang),
-                        actionTitle: retrying ? L12Copy.processing.text(lang) : L12Copy.retry.text(lang)
+                    L12Unavailable(
+                        symbol: "wifi.slash",
+                        title: L12Copy.r2LoadFailed.text(lang),
+                        detail: L12Copy.r2CheckNetwork.text(lang),
+                        actionTitle: L12Copy.r2TryAgain.text(lang),
+                        busy: retrying
                     ) { retryLoad() }
+                    .frame(maxHeight: .infinity, alignment: .top)
                 case "normal", "gift", "signed-out", "unavailable", "requote", "checkout":
                     ScrollView {
                         VStack(alignment: .leading, spacing: L12Metric.none) {

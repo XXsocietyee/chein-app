@@ -42,14 +42,18 @@ struct FollowListScreen: View {
     var body: some View {
         AccountScreen(ground: .content) {
             // proto nav title renders as the shell's large title (compare/proto/follow-list.jpg).
-            AccountNav(title: phase == "signed-out" ? who : nil)
+            AccountNav()
             if phase == "signed-out" {
-                AccountStatus(
-                    systemImage: "person",
-                    title: C("登录后查看", "Sign in to view"),
-                    detail: C("登录后查看关注和粉丝", "Sign in to view following and followers"),
-                    actionTitle: C("登录", "Sign in")
-                ) { hub.go("login") }
+                // proto follow-list@signed-out: the large title stays above the sign-in box.
+                ScrollView {
+                    AccountLargeTitle(title: who)
+                    AccountStatus(
+                        systemImage: "person",
+                        title: C("登录后查看", "Sign in to view"),
+                        detail: C("登录后查看关注和粉丝", "Sign in to view following and followers"),
+                        actionTitle: C("登录", "Sign in")
+                    ) { hub.go("login") }
+                }
             } else {
                 ScrollView {
                     AccountLargeTitle(title: who)
@@ -201,9 +205,6 @@ struct FollowListScreen: View {
             AccountStatus(
                 systemImage: "person.2",
                 title: fans ? C("还没有粉丝", "No followers yet") : C("还没有关注任何人", "You're not following anyone yet"),
-                detail: fans
-                    ? C("多发帖文、参加活动，让更多人认识你", "Post more and join events so more people get to know you")
-                    : C("去俱乐部和广场找找有趣的人", "Find interesting people in clubs and the Plaza"),
                 actionTitle: C("去发现", "Discover")
             ) { hub.go("clubs") }
         } else if phase == "normal" {

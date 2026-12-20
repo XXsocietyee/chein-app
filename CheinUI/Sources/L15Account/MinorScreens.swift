@@ -15,6 +15,9 @@ struct AgeGateScreen: View {
     @State private var birth: L15BirthDate?
     @State private var busy = false
     @State private var failed = false
+    /// Fixture-only (proto forms-1219g age-gate f-error): 2010 / 02 / 31, only 日 in error. The live picker cannot
+    /// produce an impossible date, so a live page never sets this.
+    @State private var invalidDay = false
     @State private var askedSystem = false
 
     init(state: String, params: [String: String]) {
@@ -28,9 +31,11 @@ struct AgeGateScreen: View {
         }
         _phase = State(initialValue: start)
         let filled = ["f-filled", "f-error", "f-loading", "submitting", "error", "minor"].contains(state)
-        _birth = State(initialValue: samples && filled ? L15MinorSample.me : (samples && state == "adult" ? L15BirthDate(year: 2000, month: 5, day: 1) : nil))
+        let badDay = samples && (state == "error" || state == "f-error")
+        _invalidDay = State(initialValue: badDay)
+        _birth = State(initialValue: badDay ? L15MinorSample.badDay : samples && filled ? L15MinorSample.me : (samples && state == "adult" ? L15BirthDate(year: 2000, month: 5, day: 1) : nil))
         _busy = State(initialValue: state == "submitting" || state == "f-loading")
-        _failed = State(initialValue: state == "error" || state == "f-error")
+        _failed = State(initialValue: !badDay && (state == "error" || state == "f-error"))
     }
 
     private var externalGame: Bool { params["for"] == "external-game" }
@@ -79,15 +84,19 @@ struct AgeGateScreen: View {
         MinorBirthFields(
             birth: $birth,
             helper: helper,
-            error: failed ? C("没保存成功，请重试", "Couldn’t save. Please try again") : nil,
+            error: failed ? C("没保存成功，请重试", "Couldn’t save. Please try again") : invalidDay ? C("2 月没有 31 日，请检查日期", "February has no 31st. Check the date") : nil,
+            dayError: invalidDay,
             autoOpen: state == "f-focused"
         )
         .padding(.horizontal, CheinSpace.side)
-        .onChange(of: birth) { _, _ in failed = false }
+        .onChange(of: birth) { _, _ in
+            failed = false
+            invalidDay = false
+        }
     }
 
     private var helper: CheinCopy {
-        guard let birth else { return C("仅用于计算年龄，不对外展示", "Only used for your age, never shown") }
+        guard let birth, !invalidDay else { return C("仅用于计算年龄，不对外展示", "Only used for your age, never shown") }
         let age = birth.age()
         return age >= 18
             ? C("\(age) 周岁 · 已满 18 周岁", "\(age) years old · 18 or over")
@@ -169,7 +178,7 @@ struct AgeGateScreen: View {
             CheinCapsuleButton(hub.text(C("先逛逛", "Browse for now")), kind: .secondary, haptic: .light) { hub.back() }
         default:
             CheinCapsuleButton(hub.text(C("确认", "Confirm")), isLoading: busy) { confirm() }
-                .disabled(birth == nil)
+                .disabled(birth == nil || invalidDay)
             CheinCapsuleButton(hub.text(C("暂不填写", "Not now")), kind: .secondary, haptic: .light) { phase = "unknown" }
         }
     }
@@ -245,7 +254,8 @@ struct MinorModeScreen: View {
         } else if phase == "signed-out" {
             AccountStatus(systemImage: "person", title: C("登录后查看", "Sign in to view"), actionTitle: C("登录", "Sign in")) { hub.go("login") }
         } else if phase == "loading" {
-            AccountSkeleton(rows: 4)
+            // proto zz-1219c-minor minor-mode@loading: ui.skeleton('list').
+            AccountSkeleton(kind: .list)
         } else if phase == "error" {
             AccountStatus(systemImage: "exclamationmark.triangle", title: C("加载失败", "Couldn’t load"), actionTitle: C("重试", "Retry")) {
                 phase = "loading"
@@ -437,7 +447,8 @@ struct GuardianAuthScreen: View {
             AccountStatus(systemImage: "person", title: C("登录后查看", "Sign in to view"), detail: C("登录后生成或输入邀请码", "Sign in to create or enter a code"), actionTitle: C("登录", "Sign in")) { hub.go("login") }
         } else if phase == "loading" {
             MinorHeader(title: C("监护授权", "Guardian authorisation"))
-            AccountSkeleton(rows: 4)
+            // proto zz-1219c-minor guardian-auth@loading: ui.skeleton('detail').
+            AccountSkeleton(kind: .detail)
         } else if !flowOpen {
             MinorHeader(title: C("监护授权", "Guardian authorisation"))
             AccountStatus(systemImage: "lock", title: C("暂未开放", "Not available yet"), detail: C("城瘾暂不面向未满 18 周岁的用户开放报名", "Sign-up isn’t open to people under 18 yet"))

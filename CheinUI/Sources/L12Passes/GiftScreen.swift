@@ -47,13 +47,13 @@ struct MarketGiftScreen: View {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
                     L12PaperTitle(text: pageTitle)
                     if live == "missing-param" {
-                        CheinPaperUnavailable(
+                        L12Unavailable(
                             symbol: "link",
                             title: L12Copy.linkDead.text(lang),
                             actionTitle: L12Copy.viewPasses.text(lang)
                         ) { session.open(CheinLink.to("market")) }
                     } else if failed {
-                        CheinPaperUnavailable(
+                        L12Unavailable(
                             symbol: codeMode ? "exclamationmark.triangle" : "clock",
                             title: headline,
                             detail: codeMode ? nil : L12Copy.askResend.text(lang),

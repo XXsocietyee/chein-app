@@ -152,7 +152,7 @@ struct BadgesPage: View {
             if phase == "signed-out" {
                 L16BadgeWallStateBox(
                     symbol: "person",
-                    title: CheinCopy(zh: "登录后查看我的勋章", en: "Sign in to view my badges"),
+                    title: CheinCopy(zh: "登录后查看勋章", en: "Sign in to see your badges"),
                     actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                 ) { bus.push(CheinLink.to("login"), lang: lang) }
             } else if tab == 0 {
@@ -188,16 +188,11 @@ struct BadgesPage: View {
     private var medals: some View {
         switch phase {
         case "loading":
-            L16BadgeWallListSkeleton()
-                .padding(.top, CheinRadius.xs)
-            Text(CheinCopy(zh: "正在加载勋章", en: "Loading badges").text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .frame(maxWidth: .infinity)
+            L16BadgeGridBones()
         case "error":
             L16BadgeWallStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"),
+                title: CheinCopy(zh: "勋章没有加载出来", en: "Couldn’t load badges"),
                 detail: L16Network.detail,
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: retrying
@@ -205,19 +200,18 @@ struct BadgesPage: View {
         case "partial":
             L16BadgeWallStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so the result is incomplete"),
+                title: CheinCopy(zh: "部分勋章没有加载出来", en: "Some badges didn’t load"),
                 detail: L16Network.detail,
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: retrying
             ) { reload() }
             if liveGroups?.isEmpty == false { wall }
         case "empty":
-            L16BadgeWallRing(lit: 0, total: 0)
-            L16BadgeWallStateBox(
-                symbol: "star",
-                title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"),
-                detail: CheinCopy(zh: "完成第一次打卡就能点亮「开始在场」", en: "Make your first check-in to light up “Start Being Here”"),
-                actionTitle: CheinCopy(zh: "去探索", en: "Explore")
+            L16SealEmpty(
+                glyph: "场",
+                title: CheinCopy(zh: "还没有勋章", en: "No badges yet").text(lang),
+                detail: CheinCopy(zh: "第一次打卡点亮「开始在场」", en: "Your first check-in earns one").text(lang),
+                action: CheinCopy(zh: "去探索", en: "Explore").text(lang)
             ) { bus.push(CheinLink.to("roam"), lang: lang) }
         case "normal":
             wall
@@ -507,8 +501,8 @@ struct Badge3DPage: View {
     }
 
     private var status: CheinCopy {
-        if phase == "loading" { return CheinCopy(zh: "正在准备 3D 徽章…", en: "Preparing 3D badge…") }
-        if phase == "fallback" { return CheinCopy(zh: "静态预览", en: "Static preview") }
+        if phase == "loading" { return CheinCopy(zh: "正在准备", en: "Preparing…") }
+        if phase == "fallback" { return CheinCopy(zh: "静态预览", en: "Still preview") }
         return CheinCopy(zh: "拖动转动", en: "Drag to turn")
     }
 
@@ -599,7 +593,7 @@ struct Badge3DPage: View {
 
     private func flip() {
         guard phase != "loading" else {
-            bus.say(CheinCopy(zh: "正在准备 3D 徽章…", en: "Preparing 3D badge…"), lang: lang)
+            bus.say(CheinCopy(zh: "正在准备", en: "Preparing…"), lang: lang)
             return
         }
         turn(by: 180)

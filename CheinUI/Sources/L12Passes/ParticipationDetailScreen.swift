@@ -81,37 +81,47 @@ struct ParticipationDetailScreen: View {
         L12ParticipationNav(showsBack: showsBack) {
             Group {
                 if live == "missing-param" {
-                    CheinPaperUnavailable(
+                    L12Unavailable(
                         symbol: "link",
                         title: L12Copy.linkDead.text(lang),
                         actionTitle: L12Copy.myParticipation.text(lang)
                     ) { session.back() }
                 } else if live == "signed-out" {
-                    CheinPaperUnavailable(
-                        symbol: "person",
+                    L12Unavailable(
+                        symbol: "person.fill",
                         title: L12Copy.recordSignedOutTitle.text(lang),
                         detail: L12Copy.recordSignedOutDetail.text(lang),
-                        actionTitle: L12Copy.login.text(lang)
+                        actionTitle: L12Copy.r2SignIn.text(lang)
                     ) { session.signIn() }
                 } else if live == "loading" {
-                    ScrollView { L12PaperSkeleton(hero: true, rows: 3) }
-                        .scrollDisabled(true)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: L12Metric.none) {
+                            L12PaperTitle(text: L12Copy.r2DetailTitle.text(lang))
+                            L12PaperSkeleton(kind: .detail)
+                        }
+                    }
+                    .scrollDisabled(true)
                 } else if live == "error" {
-                    L12RetryStatus(
-                        symbol: "exclamationmark.triangle",
-                        title: L12Copy.detailFailed.text(lang),
-                        detail: L12Copy.networkLater.text(lang),
-                        retryTitle: L12Copy.retry.text(lang)
-                    ) {
-                        if L12Live.data != nil {
-                            Task { @MainActor in await loadLive() }
-                        } else {
-                            live = "normal"
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: L12Metric.none) {
+                            L12PaperTitle(text: L12Copy.r2DetailTitle.text(lang))
+                            L12RetryStatus(
+                                symbol: "wifi.slash",
+                                title: L12Copy.r2DetailFailed.text(lang),
+                                detail: L12Copy.r2CheckNetwork.text(lang),
+                                retryTitle: L12Copy.r2TryAgain.text(lang)
+                            ) {
+                                if L12Live.data != nil {
+                                    Task { @MainActor in await loadLive() }
+                                } else {
+                                    live = "normal"
+                                }
+                            }
                         }
                     }
                 } else if live == "cancelled" {
-                    CheinPaperUnavailable(
-                        symbol: "checkmark.circle",
+                    L12Unavailable(
+                        seal: "退",
                         title: L12Copy.signupCanceled.text(lang),
                         detail: L12Copy.refundSoon.text(lang),
                         actionTitle: L12Copy.viewOrder.text(lang)

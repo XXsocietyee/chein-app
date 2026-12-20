@@ -76,11 +76,14 @@ struct MarketingScreen: View {
                 actionTitle: C("登录", "Sign in")
             ) { hub.go(CheinLink.to("login")) }
         } else if phase == "loading" {
+            // proto settings.js marketing@loading: a muted small line 30 pt above ui.skeleton('list').
             Text(hub.text(C("正在加载…", "Loading…")))
-                .font(.chein(.subhead))
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .frame(maxWidth: .infinity)
-            AccountSkeleton()
+                .padding(.top, AccountMetrics.hair)
+                .padding(.bottom, CheinSpace.sectionTop)
+            AccountSkeleton(kind: .list)
         } else if phase == "error" {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
@@ -97,8 +100,7 @@ struct MarketingScreen: View {
         } else if phase == "empty" {
             AccountStatus(
                 systemImage: "storefront",
-                title: C("还没有商家消息", "No merchant messages yet"),
-                detail: C("去过的商家可以在这里管理消息偏好", "Merchants you've visited can manage message preferences here")
+                title: C("还没有商家消息", "No merchant messages yet")
             )
         } else if phase == "normal" || phase == "failed" {
             if phase == "failed" {

@@ -82,23 +82,24 @@ struct MarketMembershipScreen: View {
             Group {
                 switch live {
                 case "loading":
-                    ScrollView { L12PaperSkeleton(hero: true, rows: 3) }
+                    ScrollView { L12PaperSkeleton(kind: .detail) }
                         .scrollDisabled(true)
                 case "error":
-                    CheinPaperUnavailable(
-                        symbol: "exclamationmark.triangle",
-                        title: L12Copy.loadFailed.text(lang),
-                        detail: L12Copy.networkBlip.text(lang),
-                        actionTitle: retrying ? L12Copy.processing.text(lang) : L12Copy.retry.text(lang)
+                    L12Unavailable(
+                        symbol: "wifi.slash",
+                        title: L12Copy.r2LoadFailed.text(lang),
+                        detail: L12Copy.r2CheckNetwork.text(lang),
+                        actionTitle: L12Copy.r2TryAgain.text(lang),
+                        busy: retrying
                     ) { retryLoad() }
                 case "merchant":
-                    CheinPaperUnavailable(
+                    L12Unavailable(
                         symbol: "lock",
                         title: L12Copy.merchantNone.text(lang),
                         actionTitle: L12Copy.aboutMerchants.text(lang)
                     ) { session.open(CheinLink.to("merchant-intro")) }
                 case "not-open":
-                    CheinPaperUnavailable(symbol: "clock", title: L12Copy.notOpen.text(lang), detail: L12Copy.notifyOpen.text(lang))
+                    L12Unavailable(seal: "证", title: L12Copy.notOpen.text(lang), detail: L12Copy.notifyOpen.text(lang))
                 default:
                     content
                 }

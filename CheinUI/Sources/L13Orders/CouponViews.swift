@@ -61,22 +61,20 @@ struct L13CouponWalletView: View {
     @ViewBuilder
     private var content: some View {
         switch live {
+        // `zzz-r2-1219f.js` coupon-wallet: R2.signedOut / noPerm / skeleton('list') / error / empty (seal 券).
         case "signed-out":
-            L13BusyStatus(title: L13Copy.couponLogin, detail: L13Copy.couponLoginDetail, symbol: "person", actionTitle: L13Copy.logIn, waits: false) {
+            L13BusyStatus(title: L13StateCopy.signedOutTitle, symbol: "person.fill", actionTitle: L13StateCopy.signIn, waits: false) {
                 session.go(CheinLink.to("login"))
             }
         case "no-permission":
-            L13BusyStatus(title: L13Copy.couponNoPerm, detail: L13Copy.switchPlayer, symbol: "lock", actionTitle: L13Copy.retry) {
-                live = "normal"
-                session.pulse(.success)
-            }
+            L13BusyStatus(title: L13StateCopy.couponsNoPerm, detail: L13StateCopy.noPermDetail, symbol: "lock.fill")
         case "loading":
-            L13Skeleton(rows: 5, thumbs: true)
+            L13Skeleton(rows: 5)
                 .padding(.top, CheinRadius.xs)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(L13Copy.coupons.text(lang)))
         case "error":
-            L13BusyStatus(title: L13Copy.couponError, detail: L13Copy.walletErrorDetail, actionTitle: L13Copy.retry) {
+            L13BusyStatus(title: L13StateCopy.couponsError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                 if session.data != nil {
                     Task { await reloadLive() }
                 } else {
@@ -85,9 +83,7 @@ struct L13CouponWalletView: View {
                 }
             }
         case "empty":
-            L13BusyStatus(title: L13Copy.noCoupons, detail: L13Copy.noCouponsDetail, symbol: "gift", actionTitle: L13Copy.seeEvents, waits: false) {
-                session.go(CheinLink.to("activity-list"))
-            }
+            L13BusyStatus(title: L13StateCopy.couponsEmpty, detail: L13StateCopy.couponsEmptyDetail, seal: "券")
         case "normal":
             if visible.isEmpty {
                 L13BusyStatus(title: L13Copy.couponFilterEmpty, symbol: "gift", actionTitle: L13Copy.seeAll, waits: false, kind: .secondary) {
@@ -254,7 +250,7 @@ struct L13CouponDetailView: View {
         Group {
             switch live {
             case "missing-param":
-                L13BusyStatus(title: L13Copy.missingCoupon, detail: L13Copy.missingCouponDetail, actionTitle: L13Copy.back, waits: false) {
+                L13BusyStatus(title: L13Copy.missingCoupon, detail: L13Copy.missingCouponDetail, symbol: "info.circle", actionTitle: L13Copy.back, waits: false) {
                     session.back()
                 }
             case "not-mine":
@@ -274,12 +270,20 @@ struct L13CouponDetailView: View {
                     session.go("login")
                 }
             case "loading":
-                RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
-                    .fill(CheinColor.surface)
-                    .frame(width: L13PresentMetrics.cardWidth, height: L13PresentMetrics.couponLoadHeight)
-                    .l13Shimmer(radius: CheinRadius.l)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, CheinSpace.side)
+                // `coupon-detail` loading: the coupon ticket with a pulsing code well and 生成中…. A live coupon not
+                // read yet has nothing honest to draw, so it keeps the plain card-shaped block.
+                if session.data == nil || session.coupon(ref ?? session.couponID) != nil {
+                    present
+                } else {
+                    L13Bone(radius: 22)
+                        .frame(maxWidth: L13PresentMetrics.cardWidth)
+                        .frame(height: L13PresentMetrics.couponLoadHeight)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, CheinSpace.side)
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(L13StateCopy.loading.text(lang)))
+                }
             case "used":
                 ended(
                     ring: "checkmark",
@@ -383,7 +387,7 @@ struct L13CouponDetailView: View {
                     shopRow(shop)
                         .padding(.top, CheinSpace.side)
                 }
-                if session.data == nil {
+                if session.data == nil && counting {
                     Button {
                         live = "used"
                         session.pulse(.light)
@@ -466,7 +470,12 @@ struct L13CouponDetailView: View {
                 }
             VStack(spacing: 10) {
                 qrBlock
-                if live != "error" {
+                if live == "loading" {
+                    Text(L13Copy.generating.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .multilineTextAlignment(.center)
+                } else if live != "error" {
                     Text(L13ParityCopy.showStaff.text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinPaper.ink2)
@@ -513,10 +522,21 @@ struct L13CouponDetailView: View {
         }
     }
 
+    /// `.tb2-qrph.lg`: a 236 pt well — pulsing while the code is made, ink 6 % with the orange warn glyph, the
+    /// line and a tinted 重试 when it failed; otherwise the white code box.
     @ViewBuilder
     private var qrBlock: some View {
-        if live == "error" && typeSize.isAccessibilitySize {
+        if live == "loading" {
+            L13Bone(radius: 18)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: L13PresentMetrics.codeWell)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L13Copy.generating.text(lang)))
+        } else if live == "error" {
             retryPrompt
+                .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? nil : L13PresentMetrics.codeWell)
+                .frame(maxWidth: L13PresentMetrics.codeWell)
+                .background(CheinPaper.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         } else {
             squareCode
         }
@@ -524,25 +544,17 @@ struct L13CouponDetailView: View {
 
     private var squareCode: some View {
         ZStack {
-            if live == "error" {
-                L13QRCode(seed: "e", dimmed: true, couponMark: true)
-                    .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
-                    .blur(radius: CheinRadius.s / 2)
-                    .accessibilityHidden(true)
-                retryPrompt
+            if session.data != nil {
+                liveCode
             } else {
-                if session.data != nil {
-                    liveCode
-                } else {
-                    Button(action: refresh) {
-                        L13QRCode(seed: coupon.id + "\(seed)", couponMark: true)
-                            .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
-                            .overlay { L13ScanBand() }
-                            .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
-                    }
-                    .buttonStyle(L13PressStyle())
-                    .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
+                Button(action: refresh) {
+                    L13QRCode(seed: coupon.id + "\(seed)", couponMark: true)
+                        .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                        .overlay { L13ScanBand() }
+                        .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
                 }
+                .buttonStyle(L13PressStyle())
+                .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -595,24 +607,23 @@ struct L13CouponDetailView: View {
         return code.phase == .ready ? "\(code.seconds ?? left)" : "—"
     }
 
+    /// `.tb2-qrph.err`: the orange warn glyph, 核销码没加载出来 (15 semibold ink) and the tinted 重试.
     private var retryPrompt: some View {
-        VStack(spacing: CheinRadius.xs) {
-            Text((code.phase == .serviceDisabled && session.data != nil ? L13LiveCopy.couponServiceOff : L13Copy.codeMissing).text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
+        VStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.chein(.title2))
+                .foregroundStyle(CheinColor.warning)
+                .accessibilityHidden(true)
+            Text((code.phase == .serviceDisabled && session.data != nil ? L13LiveCopy.couponServiceOff : L13StateCopy.couponCodeError).text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: retry) {
-                Text((retrying ? CheinCopy(zh: "加载中…", en: "Loading…") : L13Copy.tapRetry).text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryFill)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.primaryText, in: Capsule())
+                Text((retrying ? L13StateCopy.busy : L13StateCopy.tryAgain).text(lang))
             }
-            .buttonStyle(L13PressStyle())
+            .buttonStyle(CheinPaperTintedButtonStyle())
+            .opacity(retrying ? 0.4 : 1)
         }
         .padding(CheinSpace.side)
     }

@@ -22,12 +22,6 @@ struct ParticipationListScreen: View {
         _live = State(initialValue: L12Live.data != nil && state == "normal" ? "loading" : state)
     }
 
-    private var logInTitle: CheinCopy { CheinCopy(zh: "登录后查看", en: "Sign in to view") }
-    private var logInDetail: CheinCopy {
-        CheinCopy(zh: "登录后查看你参与过的活动", en: "Sign in to view events you’ve joined")
-    }
-    private var logIn: CheinCopy { CheinCopy(zh: "登录", en: "Sign in") }
-
     private var records: [L12Record] {
         guard live != "empty" else { return [] }
         let all = feed ?? L12Data.records
@@ -65,11 +59,10 @@ struct ParticipationListScreen: View {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
                     L12PaperTitle(text: L12Copy.myParticipation.text(lang))
                     if live == "signed-out" {
-                        CheinPaperUnavailable(
-                            symbol: "person",
-                            title: logInTitle.text(lang),
-                            detail: logInDetail.text(lang),
-                            actionTitle: logIn.text(lang)
+                        L12Unavailable(
+                            symbol: "person.fill",
+                            title: L12Copy.r2SignInTitle.text(lang),
+                            actionTitle: L12Copy.r2SignIn.text(lang)
                         ) { session.signIn() }
                     } else {
                         L12Segment(
@@ -116,13 +109,13 @@ struct ParticipationListScreen: View {
     @ViewBuilder
     private var list: some View {
         if live == "loading" {
-            L12PaperSkeleton(rows: 4)
+            L12PaperSkeleton(kind: .list)
         } else if live == "error" {
             L12RetryStatus(
-                symbol: "exclamationmark.triangle",
-                title: L12Copy.historyFailed.text(lang),
-                detail: L12Copy.networkLater.text(lang),
-                retryTitle: L12Copy.retry.text(lang)
+                symbol: "wifi.slash",
+                title: L12Copy.r2HistoryFailed.text(lang),
+                detail: L12Copy.r2CheckNetwork.text(lang),
+                retryTitle: L12Copy.r2TryAgain.text(lang)
             ) {
                 if L12Live.data != nil {
                     Task { @MainActor in await loadLive(quiet: true) }
@@ -131,10 +124,10 @@ struct ParticipationListScreen: View {
                 }
             }
         } else if live == "empty" || records.isEmpty {
-            CheinPaperUnavailable(
-                symbol: "flag",
-                title: tab == 0 ? L12Copy.emptyParticipation.text(lang) : L12Copy.emptyFilter.text(lang),
-                actionTitle: tab == 0 ? L12Copy.seeEvents.text(lang) : nil
+            L12Unavailable(
+                seal: "参",
+                title: tab == 0 ? L12Copy.r2EmptyRecords.text(lang) : L12Copy.r2EmptyRecordFilter.text(lang),
+                actionTitle: tab == 0 ? L12Copy.r2BrowseEvents.text(lang) : nil
             ) { session.open(CheinLink.to("activity-list")) }
         } else {
             L12PaperList {

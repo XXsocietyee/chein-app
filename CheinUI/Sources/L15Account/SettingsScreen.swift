@@ -38,7 +38,7 @@ struct SettingsScreen: View {
             ScrollView {
                 AccountLargeTitle(title: C("设置", "Settings"))
                 if phase == "offline" {
-                    AccountBanner(tone: .failure, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), glyph: "wifi.slash")
+                    AccountBanner(tone: .plain, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), glyph: "wifi.slash")
                 }
                 if phase != "signed-out" && phase != "no-permission" {
                     // R5 · Telegram-style account header row: avatar, name, one line → 编辑资料.
@@ -155,7 +155,7 @@ struct SettingsScreen: View {
             AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person.fill", tint: .gray, action: { hub.go(CheinLink.to("login")) })
         } else if phase == "no-permission" {
             ZStack(alignment: .trailing) {
-                AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("轻点刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person.fill", tint: .gray, action: {
+                AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("点击刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person.fill", tint: .gray, action: {
                     guard !refreshingPermission else { return }
                     refreshingPermission = true
                 })

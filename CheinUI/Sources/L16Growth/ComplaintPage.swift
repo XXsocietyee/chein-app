@@ -162,7 +162,7 @@ struct ComplaintPage: View {
                     if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                 }
             case "empty":
-                L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "参加过的活动结束后 30 天内可以投诉", en: "You can file a complaint within 30 days after an event you joined ends"))
+                L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "活动结束 30 天内可投诉", en: "Complaints are open for 30 days after an event"))
                 historyBlock
             case "success":
                 L16ComplResult(kind: .ok, title: CheinCopy(zh: "投诉已提交", en: "Complaint submitted"), detail: CheinCopy(zh: "平台会在 3 个工作日内处理，结果会出现在下方进展里", en: "The platform will handle this within 3 business days, and the result will appear in the progress below"))

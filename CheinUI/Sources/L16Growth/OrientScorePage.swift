@@ -76,17 +76,22 @@ struct OrientScorePage: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 switch phase {
                 case "loading":
-                    L16CharStatus(spinning: true, title: CheinCopy(zh: "计分加载中", en: "Loading scores"))
+                    L16DetailBones()
                 case "missing-param":
-                    L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
+                    L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
                 case "no-permission":
-                    L16CharStatus(symbol: "lock", title: CheinCopy(zh: "请登录本人账号查看对局", en: "Sign in to your own account to view the game"), actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: true) {
+                    L16CharStatus(symbol: "lock", title: CheinCopy(zh: "请登录本人账号", en: "Sign in with your own account"), actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: true) {
                         phase = "normal"
                     }
                 case "empty":
-                    L16CharStatus(symbol: "flag", title: CheinCopy(zh: "没有可查看的本人对局", en: "No games of yours to view"), detail: CheinCopy(zh: "完成一局定向后再来看看", en: "Come back after finishing a round of orienteering"))
+                    L16SealEmpty(
+                        glyph: "局",
+                        title: CheinCopy(zh: "还没有对局", en: "No runs yet").text(lang),
+                        detail: CheinCopy(zh: "完成一局定向后再来", en: "Finish a run first").text(lang),
+                        action: CheinCopy(zh: "去漫游", en: "Explore").text(lang)
+                    ) { bus.push(CheinLink.to("roam"), lang: lang) }
                 case "error":
-                    L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分没有加载出来", en: "Couldn't load scores"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: true) {
+                    L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分没有加载出来", en: "Couldn’t load the score"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: true) {
                         phase = "normal"
                     }
                 case "choosing":
@@ -322,9 +327,9 @@ struct OrientScorePage: View {
                 bus.push(CheinLink.to("leaderboard"), lang: lang)
             }
             if phase == "board-empty" {
-                L16Status(symbol: "trophy", title: CheinCopy(zh: "本场暂无成绩", en: "No results yet"))
+                L16InlineEmpty(symbol: "trophy", title: CheinCopy(zh: "本场暂无成绩", en: "No results yet"))
             } else if phase == "board-error" {
-                L16Status(symbol: "wifi.slash", title: CheinCopy(zh: "榜单没加载出来", en: "Couldn’t load the board"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                L16InlineEmpty(symbol: "wifi.slash", title: CheinCopy(zh: "榜单没加载出来", en: "Couldn’t load the board"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                     withAnimation(reduceMotion ? nil : CheinMotion.push) {
                         showBoard = true
                         phase = "normal"

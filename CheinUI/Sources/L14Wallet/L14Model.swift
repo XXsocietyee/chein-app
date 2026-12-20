@@ -448,7 +448,8 @@ final class L14Session: ObservableObject {
         case "invoice-apply": return t(L14Copy.requestInvoice)
         case "invoice-detail": return t(L14Copy.invoiceDetails)
         case "invoice-titles": return t(L14Copy.invoiceTitles)
-        case "invoice-title-edit": return t(L14Copy.invoiceTitles)
+        // proto nav: 编辑抬头 when editing, 新增抬头 otherwise (every state, incl. loading / error / signed-out).
+        case "invoice-title-edit": return t(editingTitle ? L14Copy.editTitleShort : L14Copy.addTitleShort)
         case "points-history": return t(L14Copy.pointsHistory)
         case "withdraw-history": return t(L14Copy.withdrawHistory)
         case "withdraw-apply": return t(L14Copy.withdraw)

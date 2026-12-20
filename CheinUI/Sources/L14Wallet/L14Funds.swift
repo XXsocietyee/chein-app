@@ -14,40 +14,24 @@ struct L14PointsHistory: View {
             L14LargeTitle(text: session.largeTitle(), compact: true)
             switch state {
             case "signed-out":
-                L14StateBox(
-                    system: "person",
-                    title: session.t(L14FundsCopy.signInPoints),
-                    detail: session.t(L14FundsCopy.syncPoints),
-                    primaryTitle: session.t(L14FundsCopy.signIn),
-                    primaryAction: { session.go(CheinLink.to("login")) },
-                    framed: true
-                )
+                L14StateBox.signedOut(session)
             case "loading":
-                L14FundsListSkeleton(label: session.t(L14Copy.loadingMore))
+                L14Skeleton(label: session.t(L14Copy.loadingMore))
             case "error":
-                L14StateBox(
-                    system: "exclamationmark.triangle",
-                    title: session.t(L14Copy.pointsLoadFailed),
-                    detail: session.t(L14Copy.invoicesLoadDetail),
-                    primaryTitle: session.t(L14Copy.retry),
-                    primaryAction: { session.retryPage() },
-                    framed: true,
-                    busy: session.busyKey == "retry"
-                )
+                L14StateBox.failed(session, title: L14Copy.pointsNotLoaded)
             case "empty":
+                // proto: `R2.empty({ seal: '分' })`, no action.
                 L14StateBox(
-                    system: "yensign.circle",
-                    title: session.t(L14Copy.noPoints),
-                    detail: session.t(L14Copy.noPointsDetail),
-                    primaryTitle: session.t(L14Copy.earnPoints),
-                    primaryAction: { session.go(CheinLink.to("growth")) },
-                    framed: true
+                    system: "seal",
+                    title: session.t(L14Copy.r2NoPoints),
+                    detail: session.t(L14Copy.r2NoPointsDetail),
+                    seal: "分"
                 )
             case "income-empty", "expense-empty":
                 // proto: the figure and the segment stay, the list is replaced by its empty row.
                 VStack(alignment: .leading, spacing: 0) {
                     head(selected: state == "income-empty" ? 1 : 2, locked: true)
-                    L14StateBox(system: "tray", title: session.t(state == "income-empty" ? L14Copy.noEarned : L14Copy.noUsed), detail: nil, framed: true)
+                    L14StateBox(system: "tray", title: session.t(state == "income-empty" ? L14Copy.noEarned : L14Copy.noUsed))
                 }
             case "normal":
                 ledger(state)
@@ -95,7 +79,7 @@ struct L14PointsHistory: View {
             }
             head(selected: session.pointFilter, locked: false)
             if groups.isEmpty {
-                L14StateBox(system: "tray", title: filterEmptyTitle, detail: nil, framed: true)
+                L14StateBox(system: "tray", title: filterEmptyTitle)
             } else {
                 ForEach(Array(groups.enumerated()), id: \.element.id) { offset, group in
                     VStack(alignment: .leading, spacing: 0) {
@@ -155,48 +139,23 @@ struct L14WithdrawHistory: View {
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(
-                    system: "person",
-                    title: session.t(L14FundsCopy.signInWithdrawals),
-                    detail: session.t(L14FundsCopy.syncWithdrawals),
-                    primaryTitle: session.t(L14FundsCopy.signIn),
-                    primaryAction: { session.go(CheinLink.to("login")) },
-                    framed: true
-                )
+                L14StateBox.signedOut(session)
             case "no-permission":
-                L14StateBox(
-                    system: "lock",
-                    title: session.t(L14Copy.noPermission),
-                    detail: session.t(L14Copy.noPermissionDetail),
-                    primaryTitle: session.t(L14Copy.retry),
-                    primaryAction: { session.retryPage() },
-                    framed: true,
-                    busy: session.busyKey == "retry"
-                )
+                L14StateBox.noPermission(session, title: L14Copy.withdrawalsDenied)
             case "loading":
-                L14FundsListSkeleton(label: session.t(L14Copy.loadingMore))
+                L14Skeleton(label: session.t(L14Copy.loadingMore))
             case "error":
-                L14StateBox(
-                    system: "exclamationmark.triangle",
-                    title: session.t(L14Copy.withdrawalsLoadFailed),
-                    detail: session.t(L14Copy.invoicesLoadDetail),
-                    primaryTitle: session.t(L14Copy.retry),
-                    primaryAction: { session.retryPage() },
-                    framed: true,
-                    busy: session.busyKey == "retry"
-                )
+                L14StateBox.failed(session, title: L14Copy.withdrawalsNotLoaded)
             case "empty":
                 if session.counterpart == nil {
                     // OD #41: no withdrawal entry without a counterpart to settle with.
-                    L14StateBox(system: "wallet.pass", title: session.t(L14Copy.noWithdrawals), detail: session.t(L14Copy.noWithdrawalsDetail), framed: true)
+                    L14StateBox(system: "wallet.pass.fill", title: session.t(L14Copy.r2NoWithdrawals))
                 } else {
                     L14StateBox(
-                        system: "wallet.pass",
-                        title: session.t(L14Copy.noWithdrawals),
-                        detail: session.t(L14Copy.noWithdrawalsDetail),
-                        primaryTitle: session.t(L14Copy.goWithdraw),
-                        primaryAction: { session.go(CheinLink.to("withdraw-apply")) },
-                        framed: true
+                        system: "wallet.pass.fill",
+                        title: session.t(L14Copy.r2NoWithdrawals),
+                        actionTitle: session.t(L14Copy.goWithdraw),
+                        action: { session.go(CheinLink.to("withdraw-apply")) }
                     )
                 }
             case "normal", "more-error":
@@ -294,34 +253,18 @@ struct L14WithdrawApply: View {
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(
-                    system: "person",
-                    title: session.t(L14Copy.signInEarnings),
-                    detail: session.t(L14Copy.signInEarningsDetail),
-                    primaryTitle: session.t(L14FundsCopy.signIn),
-                    primaryAction: { session.go(CheinLink.to("login")) },
-                    framed: true
-                )
+                L14StateBox.signedOut(session)
             case "loading":
-                loading
+                L14Skeleton(kind: .detail, label: session.t(L14Copy.loadingMore))
             case "error":
-                L14StateBox(
-                    system: "exclamationmark.triangle",
-                    title: session.t(L14Copy.earningsLoadFailed),
-                    detail: session.t(L14Copy.invoicesLoadDetail),
-                    primaryTitle: session.t(L14Copy.retry),
-                    primaryAction: { session.retryPage() },
-                    framed: true,
-                    busy: session.busyKey == "retry"
-                )
+                L14StateBox.failed(session, title: L14Copy.earningsNotLoaded)
             case "empty":
                 VStack(alignment: .leading, spacing: 0) {
                     L14Big(value: L14Money.full(0), label: session.t(L14Copy.available))
                     L14StateBox(
-                        system: "tray",
-                        title: session.t(L14Copy.noEarnings),
-                        detail: session.t(L14Copy.noEarningsDetail),
-                        framed: true
+                        system: "wallet.pass.fill",
+                        title: session.t(L14Copy.r2NoEarnings),
+                        detail: session.t(L14Copy.r2NoEarningsDetail)
                     )
                 }
             default:
@@ -334,9 +277,8 @@ struct L14WithdrawApply: View {
                         system: "person.crop.circle.badge.questionmark",
                         title: session.t(L14CounterpartCopy.noneTitle),
                         detail: session.t(L14CounterpartCopy.noneDetail),
-                        primaryTitle: session.t(L14Copy.withdrawHistory),
-                        primaryAction: { session.go(CheinLink.to("withdraw-history")) },
-                        framed: true
+                        actionTitle: session.t(L14Copy.withdrawHistory),
+                        action: { session.go(CheinLink.to("withdraw-history")) }
                     )
                 }
             }
@@ -356,25 +298,6 @@ struct L14WithdrawApply: View {
             guard session.route.pageID == "withdraw-apply", session.route.state == "cs", session.sheet == nil else { return }
             session.showContact = true
         }
-    }
-
-    private var loading: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            CheinRadius.continuous(CheinRadius.xs)
-                .fill(CheinColor.surface)
-                .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.fieldHeight)
-            CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight + CheinRadius.xs)
-            CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight * 3)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .modifier(L14FundsShimmer())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(session.t(L14Copy.loadingMore)))
     }
 
     private func balance(_ who: L14Counterpart) -> some View {
@@ -437,62 +360,8 @@ private enum L14FundsMoney {
         return time.isEmpty ? head : head + " " + time
     }
 }
-private struct L14FundsListSkeleton: View {
-    let label: String
-
-    var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<5, id: \.self) { _ in
-                HStack(alignment: .center, spacing: CheinRadius.xs) {
-                    CheinRadius.continuous(CheinRadius.s)
-                        .fill(CheinColor.surface)
-                        .frame(
-                            width: CheinSpace.rowHeight * 2 - CheinRadius.s,
-                            height: CheinSpace.rowHeight + CheinRadius.xs
-                        )
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        CheinRadius.continuous(CheinRadius.xs)
-                            .fill(CheinColor.surface)
-                            .frame(height: CheinSpace.side)
-                            .padding(.trailing, CheinSpace.side)
-                        CheinRadius.continuous(CheinRadius.xs)
-                            .fill(CheinColor.surface)
-                            .frame(height: CheinRadius.s)
-                            .padding(.trailing, CheinSpace.sectionTop + CheinSpace.side)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.horizontal, CheinSpace.side)
-            }
-        }
-        .padding(.top, CheinRadius.s)
-        .modifier(L14FundsShimmer())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label))
-    }
-}
-
-private struct L14FundsShimmer: ViewModifier {
-    @State private var dim = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(dim ? 0.45 : 1)
-            .onAppear {
-                withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
-                    dim = true
-                }
-            }
-    }
-}
-
 private enum L14FundsCopy {
     static let earningsBalance = CheinCopy(zh: "收益余额", en: "Earnings balance")
-    static let signIn = CheinCopy(zh: "登录", en: "Log in")
-    static let signInPoints = CheinCopy(zh: "登录后查看积分明细", en: "Log in to view points details")
-    static let syncPoints = CheinCopy(zh: "登录后同步你的积分收支", en: "Log in to sync your points activity")
-    static let signInWithdrawals = CheinCopy(zh: "登录后查看提现记录", en: "Log in to view withdrawal records")
-    static let syncWithdrawals = CheinCopy(zh: "登录后同步你的收益与提现", en: "Log in to sync your earnings and withdrawals")
     static let stepOpenDetail = CheinCopy(zh: "添加客服微信，说明要提现", en: "Add support on WeChat and request a withdrawal")
     static let stepOfflineDetail = CheinCopy(zh: "处理进度可在「提现记录」查看", en: #"Track progress in "Withdrawal history""#)
     static let noteBy = CheinCopy(zh: "提现由", en: "Withdrawals are handled by")

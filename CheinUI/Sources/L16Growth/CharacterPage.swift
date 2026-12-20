@@ -87,7 +87,10 @@ struct CharacterPage: View {
             }
         }) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                if let status = blockedStatus {
+                if phase == "loading" {
+                    L16DetailBones()
+                        .transition(.opacity)
+                } else if let status = blockedStatus {
                     status
                         .transition(.opacity)
                 } else {
@@ -131,20 +134,18 @@ struct CharacterPage: View {
 
     private var blockedStatus: L16CharStatus? {
         switch phase {
-        case "loading":
-            return L16CharStatus(spinning: true, title: CheinCopy(zh: "正在读取角色卡", en: "Loading character card"))
         case "missing-param":
-            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
+            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
         case "signed-out":
-            return L16CharStatus(symbol: "person", title: CheinCopy(zh: "登录后查看本人角色卡", en: "Sign in to view your character card"), actionTitle: CheinCopy(zh: "微信登录", en: "Sign in with WeChat")) {
+            return L16CharStatus(symbol: "person", title: CheinCopy(zh: "登录后查看角色卡", en: "Sign in to see your card"), actionTitle: CheinCopy(zh: "微信登录", en: "Sign in with WeChat")) {
                 bus.push(CheinLink.to("login"), lang: lang)
             }
         case "session-changed":
-            return L16CharStatus(symbol: "person", title: CheinCopy(zh: "登录状态已变更", en: "Your sign-in changed"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
+            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "登录状态已变更", en: "Signed-in account changed"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 phase = "normal"
             }
         case "no-permission":
-            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "No permission to view character card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "You can only view themes you've joined"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
+            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "You can’t view this card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "Only topics you played"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 phase = "normal"
             }
         case "unavailable":
@@ -152,7 +153,7 @@ struct CharacterPage: View {
         case "upgrade":
             return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "请更新小程序", en: "Please update the mini program"))
         case "error":
-            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "角色卡暂时无法读取", en: "Can't load the role card right now"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
+            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "角色卡没有加载出来", en: "Couldn’t load the card"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 phase = "normal"
             }
         default:
