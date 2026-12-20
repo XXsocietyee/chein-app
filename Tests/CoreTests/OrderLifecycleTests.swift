@@ -131,7 +131,7 @@ final class OrderLifecycleTests: XCTestCase {
     func testDetailActionsSkipReviewSheetPayment() throws {
         let unpaid = try detail(#""registrationStatus":1,"paymentStatus":1,"verificationStatus":0"#)
         XCTAssertTrue(OrderLifecycleCoordinator.isReviewable(.payment, detail: unpaid))
-        XCTAssertEqual(OrderLifecycleCoordinator.detailActions(detail: unpaid), [.cancel])
+        XCTAssertEqual(OrderLifecycleCoordinator.detailActions(detail: unpaid), [])
         let paid = try detail(#""registrationStatus":2,"paymentStatus":2,"verificationStatus":0,"refundInfo":{"refundable":true}"#)
         XCTAssertEqual(OrderLifecycleCoordinator.detailActions(detail: paid), [.refund])
         let closed = try detail(#""registrationStatus":1,"paymentStatus":2,"verificationStatus":0"#)

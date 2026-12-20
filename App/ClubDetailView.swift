@@ -416,11 +416,9 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         }
         // MP wxml:497-529 可对接商家 (owner fold) sits between 自由探索期次 and 可对接的活动.
         if let session = reader as? AppSession {
-            if PlayerLaunch.merchantCenterEnabled {
-                CYGroupedSectionCard {
-                    SessionClubMerchantProfileHost(session: session) {
-                        ClubMerchantDiscoveryView(club: club, clubReader: reader, reader: session.cooperationFlowReader)
-                    }
+            CYGroupedSectionCard {
+                SessionClubMerchantProfileHost(session: session) {
+                    ClubMerchantDiscoveryView(club: club, clubReader: reader, reader: session.cooperationFlowReader)
                 }
             }
         }
@@ -431,10 +429,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         }
         // MP wxml:584-640 收到的合作邀约 / 我发出的邀约 close the MP 管理 tab; native-only entries follow.
         if let session = reader as? AppSession, let governance = management?.governance {
-            if PlayerLaunch.merchantCenterEnabled {
-                CYGroupedSectionCard {
-                    ClubInvitationFeedbackEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access)
-                }
+            CYGroupedSectionCard {
+                ClubInvitationFeedbackEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access)
             }
             CYGroupedSectionCard {
                 ClubLeadProgressEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access, projects: session.creatorContentReader, destinations: session.clubLeadPrimaryDestinations(club: club, governance: governance))

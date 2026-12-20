@@ -1250,8 +1250,8 @@ enum AccountMineTab: String, CaseIterable, Hashable {
             if showsMerchant && PlayerLaunch.merchantCenterEnabled && themeDomain != .player { merchantSection }
         }
         .navigationDestination(isPresented: $showsMerchantApplication) {
-            MerchantOnboardingView(session: session, coordinator: session.merchantOnboardingCoordinator)
-                .cyPushedChrome(domain: .merchant)
+            MerchantMiniProgramIntroView()
+                .cyPushedChrome()
         }
     }
 

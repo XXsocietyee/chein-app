@@ -48,8 +48,17 @@ struct LoginView: View {
     }
     /// L1 P-005: one sheet. The phone page and the legal documents push inside this stack instead of stacking sheets.
     @State private var path: [LoginRoute] = []
+    /// Owner decision #42: keep the under-18 block. Stored confirmation, not an age identifier.
+    @AppStorage(OwnerDecisionV1.adultConfirmationKey) private var adultConfirmed = false
+    @State private var ageDeclined = false
     /// The phone page is on the stack (kept as a name so the integrated-login diagnostics read the same).
     private var showsOtherSignIn: Bool { path.contains(.phone) }
+    private var showsAgeGate: Bool {
+#if DEBUG
+        if designOverride != nil { return false }
+#endif
+        return !adultConfirmed
+    }
 
     var body: some View {
         // The sign-in sheet owns one `AuthChannelModel`: Sign in with Apple on the first screen and the pushed phone
@@ -161,10 +170,14 @@ struct LoginView: View {
         .scrollDismissesKeyboard(.interactively)
         .cyBottomCTA {
             VStack(spacing: CYDS.Space.x3) {
-                if showsPasswordForm {
-                    passwordSignInButton
+                if showsAgeGate {
+                    ageGate
+                } else {
+                    if showsPasswordForm {
+                        passwordSignInButton
+                    }
+                    signInChannelSections(model)
                 }
-                signInChannelSections(model)
             }
         }
         .cyLiquidCanvas()
@@ -174,6 +187,41 @@ struct LoginView: View {
             market: session.operationalMarket,
             onAgreed: resumePendingPhone
         ))
+    }
+
+    private var ageGate: some View {
+        VStack(spacing: CYDS.Space.x3) {
+            Text(verbatim: locale.language.languageCode?.identifier == "en"
+                 ? "This app is for people aged 18 or older."
+                 : "本应用仅面向已满 18 周岁的用户。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if ageDeclined {
+                Text(verbatim: locale.language.languageCode?.identifier == "en"
+                     ? "You need to be 18 or older to sign in."
+                     : "未满 18 周岁不能登录。")
+                    .font(.footnote)
+                    .foregroundStyle(CYColor.dangerText)
+                    .accessibilityIdentifier("auth.age.declined")
+            }
+            Button {
+                adultConfirmed = true
+                ageDeclined = false
+            } label: {
+                Text(verbatim: "已满 18 周岁")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("auth.age.confirm")
+            Button {
+                ageDeclined = true
+            } label: {
+                Text(verbatim: locale.language.languageCode?.identifier == "en" ? "Under 18" : "未满 18 周岁")
+                    .frame(maxWidth: .infinity)
+            }
+            .accessibilityIdentifier("auth.age.decline")
+        }
     }
 
     /// DEBUG password fields (release returns false from `showsPasswordForm`): two capsule fields, error helper under them.

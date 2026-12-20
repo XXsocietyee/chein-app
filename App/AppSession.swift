@@ -1217,6 +1217,7 @@ final class AppSession: ObservableObject {
         return try? ShopNPCHostSession(scope: binding, token: token)
     }
     func shopNPCNodeHost(scope: PlaySessionScope, nodeID: Int, runtime: PlayExperienceCoordinator) -> ShopNPCNodeHost? {
+        guard OwnerDecisionV1.shopNPCChatVisible else { return nil }
         guard let npc = runtime.snapshot?.visibleNodes.first(where: { $0.id == nodeID })?.npc,
               let captured = currentShopNPCSession(scope: scope, nodeID: nodeID, runtime: runtime, npc: npc),
               let configuration = regionalConfiguration?.apiConfiguration else { return nil }
@@ -4579,6 +4580,20 @@ final class AppSession: ObservableObject {
     /// Public contact approval/transport is not supplied by current deployment composition.
     /// Does not grant wallet reads or any financial command.
     lazy var withdrawalSupportReader = makeBundledWithdrawalSupportReader() // 1128 gap #11: App/WithdrawalSupportBundledSource.swift
+    /// Merchant WeChat the server revealed on a public home, looked up from this viewer's orders.
+    /// A failed read throws, so the withdraw page can show retry. A missing WeChat stays nil.
+    func counterpartWithdrawWeChatID() async throws -> String? {
+        guard let token, let account, let profileService else { return nil }
+        let orders = try await profileService.orders(token: token, expectedAccountID: account.id)
+        var seen = Set<Int>()
+        for order in orders {
+            guard let memberID = order.merchantOwnerMemberID, seen.insert(memberID).inserted,
+                  let owner = PublicMerchantOwnerID(memberID) else { continue }
+            let home = try await publicMerchantHomeReader.home(.ownerMemberID(owner))
+            if let wechat = WithdrawalSupportBundledSource.weChatID(home.wechat) { return wechat }
+        }
+        return nil
+    }
     func makeWithdrawalSupportReader(source: WithdrawalSupportReader.Source? = nil,
                                      approval: @escaping () -> WithdrawalSupportApproval? = { nil }) -> WithdrawalSupportReader {
         WithdrawalSupportReader(source: source, approval: approval, session: { [weak self] in self?.walletCommerceScope })

@@ -34,6 +34,8 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     public let refundable: Bool?
     public let refundReason: String?
     public let refundDeadline: String?
+    /// Server `refundInfo.ratio`. Display only.
+    public let refundRatio: Decimal?
     public let refundApplication: OrderLifecycleRefund?
     public let manualRefundCaseStatus: String?
     public let entitlements: [TicketWalletEntitlement]
@@ -62,7 +64,19 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         let endDate: String?
         let endTime: String?
     }
-    private struct RefundInfo: Decodable { let refundable: Bool?; let reason: String?; let deadline: String? }
+    private struct RefundInfo: Decodable {
+        let refundable: Bool?; let reason: String?; let deadline: String?; let ratio: Decimal?
+        private enum CodingKeys: String, CodingKey { case refundable, reason, deadline, ratio }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            refundable = try c.decodeIfPresent(Bool.self, forKey: .refundable)
+            reason = try c.decodeIfPresent(String.self, forKey: .reason)
+            deadline = try c.decodeIfPresent(String.self, forKey: .deadline)
+            if let value = try? c.decodeIfPresent(Decimal.self, forKey: .ratio) { ratio = value }
+            else if let value = try? c.decodeIfPresent(Double.self, forKey: .ratio) { ratio = Decimal(value) }
+            else { ratio = nil }
+        }
+    }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
@@ -93,7 +107,7 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         ownerStartDate = owner?.startDate ?? owner?.startTime
         ownerEndDate = owner?.endDate ?? owner?.endTime
         let policy = try c.decodeIfPresent(RefundInfo.self, forKey: .refundInfo)
-        refundable = policy?.refundable; refundReason = policy?.reason; refundDeadline = policy?.deadline
+        refundable = policy?.refundable; refundReason = policy?.reason; refundDeadline = policy?.deadline; refundRatio = policy?.ratio
         refundApplication = try c.decodeIfPresent(OrderLifecycleRefund.self, forKey: .refundApplication)
         manualRefundCaseStatus = try c.decodeIfPresent(String.self, forKey: .manualRefundCaseStatus)
         entitlements = try c.decodeIfPresent([TicketWalletEntitlement].self, forKey: .entitlements) ?? []

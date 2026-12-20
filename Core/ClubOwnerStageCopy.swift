@@ -97,9 +97,9 @@ public struct ClubOwnerStageInput: Equatable, Sendable {
     public var projects: [ClubOwnerStageProject]
     public var sentInvites: [ClubOwnerStageInvite]
     public var messages: [ClubOwnerStageMessage]
-    /// 1128 gap #30 (C-15): merchant is out of the first release, so the 邀请商家 / 查看邀请进度 / 合作邀约 steps are
-    /// skipped and a published topic goes straight to 开一场. Tests set it to pin either release.
-    public var merchantEnabled: Bool = PlayerLaunch.merchantCenterEnabled
+    /// Owner decision #3: the club director's merchant invitation stays in the app.
+    /// Tests set it to pin either path.
+    public var merchantEnabled: Bool = true
     public init(isOwner: Bool, canGovern: Bool, clubID: Int, topicState: String = "ready",
                 ownerProjectState: String = "ready", inviteFeedbackState: String = "ready",
                 topics: [ClubOwnerStageTopic] = [], manageTopicIDs: Set<Int> = [],

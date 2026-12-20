@@ -223,7 +223,11 @@ import SwiftUI
         return Group {
             switch tool {
             case .anniversary:
-                RoamAnniversaryView(reader: toolsReader, routeDestination: anniversaryRouteDestination)
+                if OwnerDecisionV1.anniversaryVisible {
+                    RoamAnniversaryView(reader: toolsReader, routeDestination: anniversaryRouteDestination)
+                } else {
+                    ContentUnavailableView("那年今日暂未开放", systemImage: "calendar")
+                }
             case .recap:
                 RoamMonthlyRecapView(reader: toolsReader, routeDestination: anniversaryRouteDestination)
             case .export:

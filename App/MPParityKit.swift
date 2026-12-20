@@ -280,7 +280,7 @@ enum MPParityRoute: Hashable, Identifiable {
     var body: some View {
         switch route {
         case .videoBounty(let campaignKey, let topicID):
-            if let make = bindings.videoBounty { VideoBountyHost(binding: make(), campaignKey: campaignKey, topicID: topicID) } else { unavailable }
+            if OwnerDecisionV1.videoBountyVisible, let make = bindings.videoBounty { VideoBountyHost(binding: make(), campaignKey: campaignKey, topicID: topicID) } else { unavailable }
         case .passes(let tab):
             if let make = bindings.passMarket { PassMarketHost(binding: make(), initialTab: tab) } else { unavailable }
         case .pass(let id) where id.isEmpty:

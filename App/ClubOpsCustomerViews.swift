@@ -300,6 +300,8 @@ struct ClubOpsCustomerRowView: View {
     /// CLB-customer-detail-04 (MP wxml:82-118): owns the 标签与备注 section when the viewer can edit, so the editor can
     /// replace the card in place and the heading can read 编辑标签与备注 with 取消 beside it. Receives the read-only rows.
     let editSection: ((AnyView) -> AnyView)?
+    /// Owner decision #30 / #43: roster phone is owner-only.
+    var showsPersonalData: Bool = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var avatarSide: CGFloat = 56
     @ViewBuilder private var avatarView: some View {
@@ -370,7 +372,7 @@ struct ClubOpsCustomerRowView: View {
                 .padding(.top, CYDS.Space.x4)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("clubOps.customer.paidAmount")
-                if let phone = detail.phoneText {
+                if showsPersonalData, let phone = detail.phoneText {
                     HStack(spacing: CYDS.Space.x2) {
                         // MP .cd-phone: label, placeholder colour, 12rpx under the amount.
                         Text(verbatim: phone)

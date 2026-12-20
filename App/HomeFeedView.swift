@@ -300,7 +300,7 @@ import UIKit
     }
     /// pp3: MP 申请入驻 (`goMerchantApply`). Gated exactly as the 成为商家 banner: hidden in Release and without a host route.
     private var merchantSectionAction: (() -> Void)? {
-        guard PlayerLaunch.merchantCenterEnabled, let onActionBanner,
+        guard let onActionBanner,
               let banner = HomeIndexParityPresentation.playerActionBanners.first(where: { $0.id == "merchant_apply" }) else { return nil }
         return { onActionBanner(banner) }
     }

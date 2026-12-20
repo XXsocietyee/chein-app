@@ -1079,11 +1079,9 @@ private struct ProfileOrderRefundPolicyText: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            OrderRefundTiersView(refundable: order.refundable, reason: order.refundReason ?? order.detailFacts.refundReason, ratio: order.refundRatio)
             if let deadline = order.refundDeadlineDisplay?.trimmingCharacters(in: .whitespacesAndNewlines), !deadline.isEmpty {
                 Text(verbatim: deadline).foregroundStyle(.primary)
-            } else {
-                Text(verbatim: c.t("支付成功后将按订单退款截止时间判断是否可原路退款。", "After payment, the order’s refund deadline decides whether it can be refunded to the original method."))
-                    .foregroundStyle(.primary)
             }
             if order.isSourceFreeOrder {
                 Text(verbatim: c.t("本单未收取费用。如需咨询报名安排，请联系客服。", "This order was free. For questions about your booking, contact support."))
@@ -1194,6 +1192,11 @@ extension ProfileOrder {
     /// Nil when no self-service exit applies (verified, closed, refund already applied, or unknown state).
     var selfServiceExitKey: String? {
         guard verificationStatus == 0 else { return nil }
+        // Owner decision #4: orders are read-only. The remaining write is a server-approved refund.
+        if OwnerDecisionV1.ordersReadOnlyExceptRefund {
+            guard registrationStatus == 2, paymentStatus == 2, !isSourceFreeOrder else { return nil }
+            return refundable == true ? "profile.orderExit.refund" : nil
+        }
         if registrationStatus == 1, paymentStatus == 1 { return "profile.orderExit.cancel" }
         if registrationStatus == 2, paymentStatus == 2 {
             if isSourceFreeOrder { return "profile.orderExit.cancelSignup" }
@@ -1212,7 +1215,8 @@ extension ProfileOrder {
 
     /// R7-MEM-16-1: MP index.wxml:84-90 立即支付 on an unpaid card, while the payment switch is on.
     var cardPayNowShown: Bool {
-        verificationStatus == 0 && registrationStatus == 1 && paymentStatus == 1 && ReleaseMoneyWriteSwitch.paymentEnabled
+        guard !OwnerDecisionV1.ordersReadOnlyExceptRefund else { return false }
+        return verificationStatus == 0 && registrationStatus == 1 && paymentStatus == 1 && ReleaseMoneyWriteSwitch.paymentEnabled
     }
 }
 

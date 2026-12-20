@@ -26,12 +26,9 @@ import QuestifyCore
     func testMerchantPagesHiddenInReleaseWhilePlayerEditorAndPublicStoreStayOpen() {
         let hidden = [
             "pages/merchant/index/index",
-            "pages/merchant/apply/index",
             "pages/merchant/ledger/index",
             "pages/merchant/decor/index",
             "pages/merchant/coop-center/index",
-            "pages/topic/merchantapply/index",
-            "pages/topic/merchantinfo/merchantinfo",
             "pages/coop/list/index",
         ]
         for page in hidden {
@@ -52,7 +49,7 @@ import QuestifyCore
 
     func testMerchantDeepLinksFallBackToPlayerHomeInRelease() throws {
         let home = try XCTUnwrap(MiniProgramPageLink(path: PlayerLaunch.playerHomePage, query: [:]))
-        for path in ["/pages/merchant/index/index", "/pages/merchant/apply/index", "/pages/coop/list/index"] {
+        for path in ["/pages/merchant/index/index", "/pages/coop/list/index"] {
             if let intent = NativeNavigationContract.parseInternal(path) {
                 XCTAssertEqual(PlayerLaunch.gate(intent, enabled: false), .miniProgramPage(home), path)
             }
@@ -63,7 +60,7 @@ import QuestifyCore
         let releaseBanners = HomeIndexParityPresentation.fixedActionBanners.filter {
             !PlayerLaunch.isHidden(page: $0.routePath, enabled: false)
         }
-        XCTAssertFalse(releaseBanners.map(\.id).contains("merchant_apply"))
+        XCTAssertTrue(releaseBanners.map(\.id).contains("merchant_apply"))
     }
 
     func testRootSwitchAndEditorMerchantPrecheckReadReleaseGate() throws {

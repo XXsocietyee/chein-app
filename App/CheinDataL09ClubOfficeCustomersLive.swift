@@ -45,11 +45,13 @@ extension L09ClubOfficeLive: L09CustomersData {
                 L09LiveCustomerRecord(id: row.id, topicID: row.topicID, title: row.title, month: row.month, day: row.day,
                                       status: row.status.rawValue)
             }
-            let call: URL? = ClubPhoneCall.url(phoneText: detail.phoneText, callable: detail.phoneCallable)
+            let ownerSeesPersonalData = snapshot.permissions?.roleCodes.contains("CLUB_OWNER") == true
+            let phone = ownerSeesPersonalData ? detail.phoneText : nil
+            let call: URL? = ownerSeesPersonalData ? ClubPhoneCall.url(phoneText: detail.phoneText, callable: detail.phoneCallable) : nil
             return .loaded(L09LiveCustomerDetail(
                 memberID: detail.memberID,
                 displayName: detail.displayName,
-                phoneText: detail.phoneText,
+                phoneText: phone,
                 callURL: call?.absoluteString,
                 lastMonth: detail.lastInteraction?.month,
                 lastDay: detail.lastInteraction?.day,

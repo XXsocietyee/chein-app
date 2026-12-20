@@ -118,7 +118,7 @@ import SwiftUI
             .cyPushedChrome()
         }
         .onChange(of: presentation?.homeLanding, initial: true) { _, _ in openHomeLanding() }
-        .cySheet(isPresented:$showsMerchantApplication) { merchantApplicationSheet.themeDomain(.merchant).cySheet(detents: [.large]) }
+        .cySheet(isPresented:$showsMerchantApplication) { merchantApplicationSheet.themeDomain(.player).cySheet(detents: [.large]) }
     }
     /// R7-PC-A1-2 (r1 PC-A-1-5): MP `/pages/club/apply/index` — the club host application, the same screen the
     /// deep link opens, not the club browser.
@@ -130,10 +130,7 @@ import SwiftUI
     }
     private var merchantApplicationSheet: some View {
         NavigationStack {
-            MerchantOnboardingView(
-                session: session,
-                coordinator: session.merchantOnboardingCoordinator
-            )
+            MerchantMiniProgramIntroView()
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
                     Button("action.close") { showsMerchantApplication = false }
@@ -214,7 +211,7 @@ import SwiftUI
             showsOfficialEvents = true
         case "club_apply":
             if session.account == nil { onSignIn?() } else { showsClubApplication = true }
-        case "merchant_apply" where PlayerLaunch.merchantCenterEnabled: // Lane G: hidden in Release
+        case "merchant_apply":
             if session.account == nil { onSignIn?() } else { showsMerchantApplication = true }
         case "mini_games":
             if session.account == nil { onSignIn?() } else { showsMiniGames = true }

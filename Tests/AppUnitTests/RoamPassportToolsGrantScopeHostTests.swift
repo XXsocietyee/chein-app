@@ -5,6 +5,9 @@ import UIKit
 
 @MainActor final class RoamPassportToolsGrantScopeHostTests: XCTestCase {
     override class func setUp() { super.setUp(); HostedAccessibilityRuntime.enable() }
+    override func setUp() async throws {
+        try XCTSkipUnless(OwnerDecisionV1.anniversaryVisible, "Anniversary is hidden for v1")
+    }
     func testPageOwnerUsesChosenGrantNotJustSameIdentity() throws {
         let r = try PassportScopeHostRig(), old = RoamPassportToolsPageOwner(r.reader)
         XCTAssertTrue(old.matches(r.reader)); try r.replaceGrant()

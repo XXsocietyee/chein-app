@@ -45,6 +45,6 @@ enum L02DiscoverContract {
     #expect(!hosted.showsNotice(page: page.id))
     #expect(preview.showsNotice(page: page.id))
     #expect(hosted.showsNotice(page: "activity-list"))
-    #expect(hosted.publishIndex == 3)
+    #expect(hosted.publishIndex == 4)
     #expect(preview.publishIndex == 4)
 }

@@ -20,15 +20,8 @@ enum RoleTheme: String, CaseIterable, Equatable {
 
     var colorScheme: ColorScheme { domain.colorScheme }
 
-    /// The scheme the role root applies: `colorScheme`, except that a debug launch with `--appearance light|dark`
-    /// renders the whole role in that appearance so light mode can be reviewed (docs/design/appearance-20261210.md).
-    var reviewScheme: ColorScheme {
-        #if DEBUG
-        return CYAppearanceArgument.requested() ?? colorScheme
-        #else
-        return colorScheme
-        #endif
-    }
+    /// Owner decision #12: player is always dark and merchant is always light. A launch argument does not change it.
+    var reviewScheme: ColorScheme { colorScheme }
 }
 
 private struct RoleThemeKey: EnvironmentKey {

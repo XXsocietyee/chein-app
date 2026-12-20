@@ -55,7 +55,7 @@ private final class PublicMerchantFixtureTransport: HTTPTransport {
         let value = try JSONDecoder().decode(PublicMerchantHome.self, from: Data(#"{"id":73,"memberId":41,"gallery":" a ; ; b ","tags":"tag;","capacity":8,"npc":{"name":"Guide"}}"#.utf8))
         XCTAssertEqual(value.galleryItems, ["a", "b"]); XCTAssertEqual(value.tagItems, ["tag"])
         XCTAssertTrue(value.hasCooperation); XCTAssertTrue(value.hasNPCIdentity)
-        XCTAssertFalse(value.canOfferNPCChat(shopNpcChat: false)); XCTAssertTrue(value.canOfferNPCChat(shopNpcChat: true))
+        XCTAssertFalse(value.canOfferNPCChat(shopNpcChat: false)); XCTAssertFalse(value.canOfferNPCChat(shopNpcChat: true))
         XCTAssertEqual(value.reviewTarget, target)
     }
     func testDisabledReaderCannotRead() async {

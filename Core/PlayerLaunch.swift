@@ -27,14 +27,25 @@ public enum PlayerLaunch {
         "pages/cooperation/",
     ]
 
-    /// Single merchant-center pages outside those prefixes: merchant onboarding on a topic and the merchant's
-    /// view of a topic.
+    /// Single merchant-center pages outside those prefixes.
+    /// Owner decision #3: club-director merchant invitation (`pages/topic/merchantapply`, `pages/topic/merchantinfo`)
+    /// stays in the app, so those two pages are not merchant-center pages.
     public static let merchantCenterPages: Set<String> = [
-        "pages/topic/merchantapply/index",
-        "pages/topic/merchantinfo/merchantinfo",
         // Page-map duplicate of the coop settlement detail. The merchant-center gate covers it.
         "pages/topic/settlement/index",
     ]
+
+    /// 成为商家 pages. They stay routable and open the mini-program intro, not the in-app back office.
+    public static let merchantIntroPages: Set<String> = [
+        "pages/merchant/apply",
+        "pages/merchant/apply/index",
+    ]
+
+    public static func isMerchantIntroPage(_ path: String) -> Bool {
+        let bare = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? path
+        let page = bare.hasPrefix("/") ? String(bare.dropFirst()) : bare
+        return merchantIntroPages.contains(page)
+    }
 
     /// Player-facing pages under a merchant prefix that stay visible.
     public static let playerVisibleMerchantPages: Set<String> = [
@@ -46,6 +57,7 @@ public enum PlayerLaunch {
         let bare = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? path
         let page = bare.hasPrefix("/") ? String(bare.dropFirst()) : bare
         if playerVisibleMerchantPages.contains(page) { return false }
+        if merchantIntroPages.contains(page) { return false }
         if merchantCenterPages.contains(page) { return true }
         return merchantCenterPagePrefixes.contains { page.hasPrefix($0) || page + "/" == $0 }
     }

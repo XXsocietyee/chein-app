@@ -2105,7 +2105,12 @@ struct TopicDetailView: View {
         return selfPlayOffered?(value) ?? (selfPlayDestination != nil)
     }
     private func sellsSelfPlay(_ value: TopicDetail) -> Bool {
-        value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) && selfPlayOnSale(value)
+        value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) && selfPlayOnSale(value) && stationsSupportedForSale(value)
+    }
+    /// Owner decisions #18 / #39: hide a new sale when a station uses a method this build cannot finish.
+    /// An owned ticket stays playable; this only gates the buy action.
+    private func stationsSupportedForSale(_ value: TopicDetail) -> Bool {
+        OwnerDecisionV1.topicOfferedForSale(stationMethods: value.chapters.flatMap(\.nodes).map { $0.template?.validationMethod })
     }
     /// Name blur/confirm (`onCheckoutNameSave`). An empty leave is not an error. The name is not
     /// posted until a phone is already bound.

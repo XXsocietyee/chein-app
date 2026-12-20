@@ -12,6 +12,7 @@ import UIKit
     private let export = "roamSub.w208.history.tool.export"
 
     func testHubHistoryForwardsOriginalToolsThroughReadFailureRetryAndBack() async throws {
+        try XCTSkipUnless(OwnerDecisionV1.anniversaryVisible, "Anniversary is hidden for v1")
         let r = try HubHistoryToolsRig(hasRecord: true); r.wire.failAnniversary = true
         let window = mount(r, includeTools: true, includePrivate: true)
         defer { close(window) }
@@ -78,6 +79,7 @@ import UIKit
     }
 
     func testNilPrivateToolsDoesNotInventAnExportDestination() async throws {
+        try XCTSkipUnless(OwnerDecisionV1.anniversaryVisible, "Anniversary is hidden for v1")
         let r = try HubHistoryToolsRig(hasRecord: true)
         let window = mount(r, includeTools: true, includePrivate: false)
         defer { close(window) }
@@ -88,6 +90,7 @@ import UIKit
     }
 
     func testRevokedOriginalToolsReaderCannotDispatchFromHistoryLink() async throws {
+        try XCTSkipUnless(OwnerDecisionV1.anniversaryVisible, "Anniversary is hidden for v1")
         let r = try HubHistoryToolsRig(hasRecord: true)
         let window = mount(r, includeTools: true, includePrivate: true)
         defer { close(window) }

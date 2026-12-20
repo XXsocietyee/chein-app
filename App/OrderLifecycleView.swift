@@ -204,7 +204,7 @@ import SwiftUI
             orderFacts(detail)
             payment(detail)
             // Owner 2026-12-01 (v1 without IAP): no re-pay step and no payment note while payment is closed.
-            if ReleaseMoneyWriteSwitch.paymentEnabled, detail.summary().state == .pendingPayment, detail.id > 0 {
+            if !OwnerDecisionV1.ordersReadOnlyExceptRefund, ReleaseMoneyWriteSwitch.paymentEnabled, detail.summary().state == .pendingPayment, detail.id > 0 {
                 if OrderInAppRepayPolicy.offersInAppRepay(purchaseKind: detail.purchaseKind) {
                     // Gap #9: the same "Pay with" choice as the sheet (OrderRepaySection). fix/1128-cn-pay P1-2: a
                     // server-confirmed paid read reloads this order detail.
@@ -457,8 +457,9 @@ import SwiftUI
         }
     }
     @ViewBuilder private func refund(_ detail: OrderLifecycleDetail) -> some View {
-        if detail.refundApplication != nil || detail.refundReason != nil || detail.refundDeadline != nil {
+        if detail.refundApplication != nil || detail.refundReason != nil || detail.refundDeadline != nil || detail.refundable != nil {
             CYGroupedSectionCard("orderLifecycle.refund.title") {
+                OrderRefundTiersView(refundable: detail.refundable, reason: detail.refundReason, ratio: detail.refundRatio)
                 if let key = liveRefundStatusKey(detail),
                    let payout = TicketExpiryAndOrderStatusRules.payoutSummary(
                     status: detail.refundApplication?.applicationStatus,

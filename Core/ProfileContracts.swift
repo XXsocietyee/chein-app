@@ -126,6 +126,10 @@ public struct ProfileOrder: Decodable, Equatable, Identifiable {
     public let statusText: String?
     public let orderHint: String?
     public let refundable: Bool?
+    /// Server `refundInfo.reason`. Display only; eligibility stays `refundable`.
+    public let refundReason: String?
+    /// Server `refundInfo.ratio`. 1 full, 0.5 half, 0 none. Nil when the server omitted it.
+    public let refundRatio: Decimal?
     public let refundPayoutStatus: Int?
     /// FIN-17-3: CmsRegistration invoice facts (all strings on the wire). Unknown values hide the 发票 block.
     public let invoiceStatus: String?
@@ -217,7 +221,20 @@ public struct ProfileOrder: Decodable, Equatable, Identifiable {
             schedule = value.hasSourceFields ? value : nil
         }
     }
-    private struct RefundInfo: Decodable { let refundable: Bool? }
+    private struct RefundInfo: Decodable {
+        let refundable: Bool?
+        let reason: String?
+        let ratio: Decimal?
+        private enum CodingKeys: String, CodingKey { case refundable, reason, ratio }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            refundable = try c.decodeIfPresent(Bool.self, forKey: .refundable)
+            reason = try c.decodeIfPresent(String.self, forKey: .reason)
+            if let value = try? c.decodeIfPresent(Decimal.self, forKey: .ratio) { ratio = value }
+            else if let value = try? c.decodeIfPresent(Double.self, forKey: .ratio) { ratio = Decimal(value) }
+            else { ratio = nil }
+        }
+    }
     private struct RefundApplication: Decodable {
         let payoutStatus: ProfileOrderStatusInteger?
         let status: ProfileOrderStatusInteger?
@@ -290,7 +307,10 @@ public struct ProfileOrder: Decodable, Equatable, Identifiable {
         organizerName = try c.decodeIfPresent(String.self, forKey: .organizerName)
         statusText = try c.decodeIfPresent(String.self, forKey: .statusText)
         orderHint = try c.decodeIfPresent(String.self, forKey: .orderHint)
-        refundable = try c.decodeIfPresent(RefundInfo.self, forKey: .refundInfo)?.refundable
+        let refundPolicy = try c.decodeIfPresent(RefundInfo.self, forKey: .refundInfo)
+        refundable = refundPolicy?.refundable
+        refundReason = refundPolicy?.reason
+        refundRatio = refundPolicy?.ratio
         let refund = try c.decodeIfPresent(RefundApplication.self, forKey: .refundApplication)
         refundPayoutStatus = refund?.payoutStatus?.value
         refundApplicationStatus = refund?.status?.value

@@ -1,4 +1,9 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 import CheinDesign
 import CheinRoute
 
@@ -10,7 +15,7 @@ enum L02MerchantAccess {
 
     func previewState(_ state: String) -> String? { self == .preview ? state : nil }
     func showsNotice(page: String) -> Bool { self == .preview || page != "merchant-intro" }
-    var publishIndex: Int { self == .preview ? 4 : 3 }
+    var publishIndex: Int { 4 }
 }
 
 extension EnvironmentValues {
@@ -25,8 +30,56 @@ struct L02MerchantIntro: View {
         if let previewState = access.previewState(state) {
             L02MerchantPreview(state: previewState)
         } else {
-            L02HomeFeed(state: "normal")
+            L02MerchantMiniProgramIntro()
         }
+    }
+}
+
+/// Hosted 成为商家: an intro that points at the mini-program. Merchant tools stay there for v1.
+private struct L02MerchantMiniProgramIntro: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.openURL) private var openURL
+    @EnvironmentObject private var session: L02Session
+    @Environment(\.l02Pushed) private var pushed
+    @State private var copied = false
+    private let path = "pages/merchant/apply/index"
+    var body: some View {
+        List {
+            Section {
+                Text(CheinCopy(zh: "商家后台在小程序里完成。", en: "Merchant tools stay in the mini-program.").text(lang))
+                LabeledContent(CheinCopy(zh: "小程序页面", en: "Mini-program page").text(lang)) {
+                    Text(verbatim: path).font(.footnote.monospaced()).textSelection(.enabled)
+                }
+            }
+            Section {
+                Button(CheinCopy(zh: "打开微信", en: "Open WeChat").text(lang)) {
+                    if let url = URL(string: "weixin://") { openURL(url) }
+                }
+                .accessibilityIdentifier("merchant.intro.openWeChat")
+                Button(copied
+                       ? CheinCopy(zh: "已复制", en: "Copied").text(lang)
+                       : CheinCopy(zh: "复制页面路径", en: "Copy page path").text(lang)) {
+                    #if canImport(UIKit)
+                    UIPasteboard.general.string = path
+                    #elseif canImport(AppKit)
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(path, forType: .string)
+                    #endif
+                    copied = true
+                }
+                .accessibilityIdentifier("merchant.intro.copyPath")
+            }
+        }
+        .navigationTitle(CheinCopy(zh: "成为商家", en: "Become a merchant").text(lang))
+        .l02TitleMode(large: false)
+        .toolbar {
+            if !pushed {
+                ToolbarItem(placement: .l02Lead) {
+                    L02Back { session.pop() }
+                }
+            }
+        }
+        .accessibilityIdentifier("merchant.intro")
     }
 }
 

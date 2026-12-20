@@ -7,6 +7,7 @@ import SwiftUI
 struct ClubTopicCustomerRow: View {
     let row: ClubGovernanceValue
     let sessionTime: String?
+    var showsPersonalData: Bool = false
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -15,6 +16,7 @@ struct ClubTopicCustomerRow: View {
         return text
     }
     private var phoneText: String? {
+        guard showsPersonalData else { return nil }
         guard let text = row["phoneText"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
     }

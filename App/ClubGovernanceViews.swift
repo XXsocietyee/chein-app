@@ -1603,7 +1603,8 @@ struct ClubGovernanceReadView: View {
             if let detail = customerPage.detail ?? (try? ClubOpsCustomerDetailPresentation(value: value, memberID: scope.memberID)) {
                 ClubOpsCustomerDetailContent(detail: detail, page: customerPage, topicAction: { record in
                     customerTopicRoute(record.source).map { target in (id: target.topicID, open: { selectCustomerTopic(target) }) }
-                }, editSection: detail.canEdit ? { rows in customerInlineEditor(value, rows: rows) } : nil)
+                }, editSection: detail.canEdit ? { rows in customerInlineEditor(value, rows: rows) } : nil,
+                   showsPersonalData: snapshot.permissions?.roleCodes.contains("CLUB_OWNER") == true)
             } else if !customerPage.hidden, let metrics = customerPage.metrics {
                 Section {
                     ClubOpsCustomerMetricTile(value: metrics.arrived, label: "clubOps.customer.arrived")
@@ -2380,15 +2381,16 @@ struct ClubGovernanceReadView: View {
                     guard let clubID = scope.clubID, let registrationID = scope.registrationID else { return false }
                     return (try? ClubOwnerRefundTarget(clubID: clubID, registrationID: registrationID)) != nil
                 }()
+                let ownerSeesPersonalData = snapshot.permissions?.roleCodes.contains("CLUB_OWNER") == true
                 if page.showsContent, !isErrorPhase {
                     // vf 12-11 (MP checkin-detail wxml:20-76, wxss:11-50): the customer head sits on the canvas; the voucher
                     // (topic, divider, six rows, divider, rail) is one raised card (`--cy-color-bg-raised`, radius-lg,
                     // space-4 padding); the refund foot follows below it.
-                    ClubCheckinDetailRows(value: checkinRowsValue(value, page), showsVoucher: false)
+                    ClubCheckinDetailRows(value: checkinRowsValue(value, page), showsVoucher: false, showsPersonalData: ownerSeesPersonalData)
                         .padding(.horizontal, CYDS.Space.pageX)
                         .padding(.top, CYDS.Space.x3)
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        ClubCheckinDetailRows(value: checkinRowsValue(value, page), showsHead: false)
+                        ClubCheckinDetailRows(value: checkinRowsValue(value, page), showsHead: false, showsPersonalData: ownerSeesPersonalData)
                         if railShown {
                             Divider().overlay(CYDS.Tone.hairline)
                                 .padding(.vertical, CYDS.Space.x3)
@@ -2403,7 +2405,7 @@ struct ClubGovernanceReadView: View {
                     .padding(.horizontal, CYDS.Space.pageX)
                 } else if page.showsContent {
                     CYGroupedSectionCard {
-                        if !isErrorPhase { ClubCheckinDetailRows(value: checkinRowsValue(value, page)) }
+                        if !isErrorPhase { ClubCheckinDetailRows(value: checkinRowsValue(value, page), showsPersonalData: ownerSeesPersonalData) }
                         if railShown {
                             // mp-club r3 (MP checkin-detail wxml:13-16): the server's errorText is the missing title / denied sub-line.
                             ClubCheckinRailView(rail: .init(railStep: value["railStep"], statusCode: value["statusCode"]), stateKind: checkinKind,
@@ -2467,7 +2469,8 @@ struct ClubGovernanceReadView: View {
                 // CLB-topic-detail-10: MP cli-row (avatar initial, masked phone, 拨号 when callable, status chip).
                 let rows = session["rows"].array ?? []
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    ClubTopicCustomerRow(row: row, sessionTime: session["timeText"].string)
+                    ClubTopicCustomerRow(row: row, sessionTime: session["timeText"].string,
+                                         showsPersonalData: snapshot.permissions?.roleCodes.contains("CLUB_OWNER") == true)
                 }
             } }
             // CLB-topic-detail-10 (MP topic-detail wxml:609-625, js:1094-1100): 定向广播 under the participants when the

@@ -10,6 +10,9 @@ import UIKit
     private enum Entry: CaseIterable { case hub, passport }
     private let tool = "roamSub.w208.history.tool.anniversary"
 
+    override func setUp() async throws {
+        try XCTSkipUnless(OwnerDecisionV1.anniversaryVisible, "Anniversary is hidden for v1")
+    }
     func testBothHistoryEntriesForwardOriginalTopicForEmptyAndNonEmptyLocalHistory() async throws {
         for entry in Entry.allCases {
             for hasRecord in [false, true] {

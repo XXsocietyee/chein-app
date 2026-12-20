@@ -726,7 +726,7 @@ import SwiftUI
                 MerchantMissingParamState(title: "merchant.gate.batch.missingParam")
             }
         case "pages/merchant/apply/index":
-            MerchantOnboardingView(session: session, coordinator: session.merchantOnboardingCoordinator)
+            MerchantMiniProgramIntroView()
         default:
             unavailable
         }
@@ -1098,7 +1098,7 @@ import SwiftUI
         case "subpackageTools/exploration-export/index":
             RoamExplorationExportView(tools: session.roamPrivateToolsReader)
         case "subpackageTools/anniversary/index":
-            RoamAnniversaryView(reader: session.roamPassportToolsReader)
+            ContentUnavailableView("那年今日暂未开放", systemImage: "calendar")
         case "subpackageTools/monthly-recap/index":
             RoamMonthlyRecapView(reader: session.roamPassportToolsReader)
         default:
