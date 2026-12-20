@@ -1,0 +1,3656 @@
+[
+ {
+  "id": "whats-new-1218",
+  "title": "12-18 新增 · 待审",
+  "states": [
+   "normal",
+   "owner-1219f",
+   "owner-1219d",
+   "owner-1219b",
+   "owner-1219",
+   "passport",
+   "recaps",
+   "collectible",
+   "clubs",
+   "ar",
+   "popups",
+   "questions"
+  ]
+ },
+ {
+  "id": "home",
+  "title": "首页",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "signed-out",
+   "locate",
+   "privacy",
+   "invite-banner"
+  ]
+ },
+ {
+  "id": "roam",
+  "title": "漫游",
+  "states": [
+   "normal",
+   "passport",
+   "passport-loading",
+   "passport-error",
+   "passport-tile",
+   "loading",
+   "empty",
+   "error",
+   "city",
+   "fold",
+   "locate",
+   "denied",
+   "no-permission",
+   "loc-error",
+   "recover",
+   "signed-out",
+   "continue",
+   "teams-live",
+   "card-map",
+   "card-teams",
+   "entry-activity",
+   "entry-joined",
+   "entry-team",
+   "entry-place",
+   "entry-sources",
+   "tasks",
+   "map",
+   "paused",
+   "hold",
+   "pace",
+   "pace-far",
+   "pace-done",
+   "pace-err",
+   "pace-sources",
+   "nearby",
+   "event",
+   "event-paused",
+   "footprint",
+   "prompt",
+   "visit",
+   "visit-ok",
+   "multi",
+   "shops",
+   "shops-error",
+   "live",
+   "map-slow",
+   "idle",
+   "map-recover",
+   "offline",
+   "pin-count",
+   "search",
+   "cam",
+   "more",
+   "settings",
+   "clear",
+   "rules",
+   "topic",
+   "checkin",
+   "runner",
+   "place-card",
+   "reward",
+   "arrive",
+   "arrive-err",
+   "arrive-incomplete",
+   "share"
+  ]
+ },
+ {
+  "id": "clubs",
+  "title": "俱乐部",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "denied",
+   "refreshing",
+   "merchant",
+   "merchant-empty",
+   "merchant-city"
+  ]
+ },
+ {
+  "id": "post-feed",
+  "title": "帖文",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "refreshing"
+  ]
+ },
+ {
+  "id": "template",
+  "title": "模板",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "merchant",
+   "merchant-locked",
+   "merchant-error",
+   "publish-error"
+  ]
+ },
+ {
+  "id": "me",
+  "title": "主页",
+  "states": [
+   "normal",
+   "empty",
+   "loading",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "channel",
+  "title": "频道",
+  "states": [
+   "normal",
+   "dm",
+   "muted",
+   "offline",
+   "loading",
+   "empty",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "login",
+  "title": "登录",
+  "states": [
+   "normal",
+   "submitting",
+   "error"
+  ]
+ },
+ {
+  "id": "popup-rules",
+  "title": "弹层规范",
+  "states": [
+   "normal",
+   "v-platform",
+   "v-merchant",
+   "v-club",
+   "v-club-member",
+   "v-club-hidden",
+   "v-member",
+   "v-free",
+   "v-free-live",
+   "v-live",
+   "v-captain",
+   "v-soldout",
+   "v-waitlist",
+   "v-applied",
+   "v-ended",
+   "v-cancelled",
+   "v-closed",
+   "v-owner",
+   "v-merchant-viewer"
+  ]
+ },
+ {
+  "id": "passport-sets",
+  "title": "季节印章",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "stamp-set",
+  "title": "冬季·老城",
+  "states": [
+   "normal",
+   "complete",
+   "complete-hidden",
+   "ended",
+   "signed-out",
+   "loading",
+   "sheet-base",
+   "sheet-merchant",
+   "sheet-empty",
+   "sheet-hidden",
+   "sheet-hidden-found"
+  ]
+ },
+ {
+  "id": "stamp-earn",
+  "title": "盖章",
+  "states": [
+   "locating",
+   "normal",
+   "scan",
+   "earned",
+   "merchant",
+   "far",
+   "already",
+   "bad-code",
+   "loc-denied"
+  ]
+ },
+ {
+  "id": "set-reward",
+  "title": "集齐奖励",
+  "states": [
+   "normal",
+   "claim-gold",
+   "locked",
+   "claimed",
+   "picked-up",
+   "sold-out",
+   "expired"
+  ]
+ },
+ {
+  "id": "game-recap",
+  "title": "本局回顾",
+  "states": [
+   "normal",
+   "stations",
+   "stamps",
+   "photos",
+   "numbers",
+   "persona"
+  ]
+ },
+ {
+  "id": "crew-diary",
+  "title": "本周城市日记",
+  "states": [
+   "normal",
+   "friends",
+   "empty",
+   "not-sharing",
+   "loading",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "channel-create",
+  "title": "新建群聊",
+  "states": [
+   "normal",
+   "empty",
+   "submitting",
+   "success",
+   "failed",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "channel-info",
+  "title": "频道信息",
+  "states": [
+   "normal",
+   "owner",
+   "loading",
+   "error",
+   "no-permission",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "im-chat",
+  "title": "聊天",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "missing",
+   "ended",
+   "no-permission",
+   "blocked",
+   "failed",
+   "offline",
+   "keyboard",
+   "voice",
+   "load-more",
+   "system",
+   "signed-out",
+   "review",
+   "review-loading",
+   "review-error",
+   "routes-loading",
+   "routes-error",
+   "invite",
+   "invite-open"
+  ]
+ },
+ {
+  "id": "channel-chat",
+  "title": "频道",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "muted",
+   "readonly",
+   "banned",
+   "not-member",
+   "ended",
+   "failed",
+   "offline",
+   "keyboard",
+   "voice",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "dc-events",
+  "title": "活动",
+  "states": [
+   "normal",
+   "calendar",
+   "empty",
+   "loading"
+  ]
+ },
+ {
+  "id": "dc-event",
+  "title": "活动详情",
+  "states": [
+   "normal",
+   "interested",
+   "past"
+  ]
+ },
+ {
+  "id": "dc-calendar",
+  "title": "日历",
+  "states": [
+   "normal",
+   "empty"
+  ]
+ },
+ {
+  "id": "dc-event-create",
+  "title": "创建活动",
+  "states": [
+   "normal",
+   "saving",
+   "error"
+  ]
+ },
+ {
+  "id": "dc-channel-create",
+  "title": "创建频道",
+  "states": [
+   "normal",
+   "private",
+   "saving",
+   "error"
+  ]
+ },
+ {
+  "id": "dc-category-create",
+  "title": "创建分类",
+  "states": [
+   "normal",
+   "saving"
+  ]
+ },
+ {
+  "id": "dc-channel-settings",
+  "title": "频道设置",
+  "states": [
+   "normal",
+   "saving",
+   "delete-confirm"
+  ]
+ },
+ {
+  "id": "dc-server-create",
+  "title": "创建服务器",
+  "states": [
+   "normal",
+   "step2",
+   "saving",
+   "step3"
+  ]
+ },
+ {
+  "id": "dc-join",
+  "title": "加入服务器",
+  "states": [
+   "normal",
+   "invalid",
+   "joining"
+  ]
+ },
+ {
+  "id": "dc-search",
+  "title": "搜索",
+  "states": [
+   "normal",
+   "no-results",
+   "loading"
+  ]
+ },
+ {
+  "id": "dc-notify",
+  "title": "通知",
+  "states": [
+   "normal",
+   "mentions",
+   "empty"
+  ]
+ },
+ {
+  "id": "dc-roles",
+  "title": "频道和身份组",
+  "states": [
+   "normal"
+  ]
+ },
+ {
+  "id": "dc-server-profile",
+  "title": "服务器个人资料",
+  "states": [
+   "normal",
+   "saving"
+  ]
+ },
+ {
+  "id": "friend-profile",
+  "title": "主页",
+  "states": [
+   "normal",
+   "empty",
+   "loading",
+   "following",
+   "blocked",
+   "missing",
+   "signed-out",
+   "error"
+  ]
+ },
+ {
+  "id": "im-list",
+  "title": "消息",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "refresh-error",
+   "offline",
+   "outbox",
+   "merchant",
+   "invite-error",
+   "alert-on",
+   "alert-off",
+   "alert-unsupported"
+  ]
+ },
+ {
+  "id": "post-detail",
+  "title": "帖文",
+  "states": [
+   "normal",
+   "no-media",
+   "long-value",
+   "loading",
+   "error",
+   "gone",
+   "missing",
+   "closed",
+   "empty",
+   "comments-empty",
+   "comments-error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "post-compose",
+  "title": "新建帖文",
+  "states": [
+   "normal",
+   "draft",
+   "edit",
+   "submitting",
+   "success",
+   "review",
+   "failed",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "dc-role-edit",
+  "title": "身份组",
+  "states": [
+   "normal",
+   "new",
+   "saving",
+   "owner-locked"
+  ]
+ },
+ {
+  "id": "blocked-users",
+  "title": "黑名单",
+  "states": [
+   "normal",
+   "empty"
+  ]
+ },
+ {
+  "id": "social-privacy",
+  "title": "私信与帖文隐私",
+  "states": [
+   "normal"
+  ]
+ },
+ {
+  "id": "im-new",
+  "title": "新消息",
+  "states": [
+   "normal",
+   "empty"
+  ]
+ },
+ {
+  "id": "club-detail",
+  "title": "俱乐部",
+  "states": [
+   "normal",
+   "guest",
+   "guest-review",
+   "pending",
+   "rejected",
+   "member-nopost",
+   "owner",
+   "admin",
+   "loading",
+   "error",
+   "signed-out",
+   "gone",
+   "posts-empty",
+   "posts-error",
+   "events-empty",
+   "offline",
+   "manage-loading",
+   "manage-empty",
+   "manage-error",
+   "manage-offline",
+   "admin-removed",
+   "admin-scan",
+   "admin-code",
+   "admin-checkin",
+   "admin-activities",
+   "admin-events",
+   "admin-roles",
+   "owner-publish",
+   "owner-review",
+   "owner-sale-review",
+   "owner-run",
+   "owner-pending",
+   "owner-accepted",
+   "owner-recruit",
+   "owner-price",
+   "owner-contract",
+   "owner-coop",
+   "owner-execution",
+   "owner-loading",
+   "owner-error",
+   "dissolved"
+  ]
+ },
+ {
+  "id": "club-members",
+  "title": "成员",
+  "states": [
+   "normal",
+   "manage",
+   "loading",
+   "error",
+   "empty",
+   "no-permission",
+   "offline"
+  ]
+ },
+ {
+  "id": "club-apply",
+  "title": "成为主理人",
+  "states": [
+   "normal",
+   "step1",
+   "step2",
+   "step3",
+   "step4",
+   "submitting",
+   "failed",
+   "success",
+   "status-unconfirmed",
+   "loading",
+   "error",
+   "signed-out",
+   "merchant",
+   "merchant-inactive"
+  ]
+ },
+ {
+  "id": "club-create",
+  "title": "创建俱乐部",
+  "states": [
+   "normal",
+   "step1",
+   "step2",
+   "step3",
+   "step4",
+   "name-taken",
+   "submit-failed",
+   "success",
+   "review",
+   "loading",
+   "error",
+   "redirecting",
+   "signed-out",
+   "no-permission",
+   "limit"
+  ]
+ },
+ {
+  "id": "club-edit",
+  "title": "编辑资料",
+  "states": [
+   "normal",
+   "draft",
+   "save-failed",
+   "dissolve",
+   "loading",
+   "error",
+   "offline",
+   "no-permission",
+   "missing-param",
+   "gate-login",
+   "gate-deny"
+  ]
+ },
+ {
+  "id": "club-enroll",
+  "title": "报名名册",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "no-permission",
+   "error",
+   "offline",
+   "refreshing",
+   "stale"
+  ]
+ },
+ {
+  "id": "club-join-requests",
+  "title": "入会申请",
+  "states": [
+   "normal",
+   "empty",
+   "all-done",
+   "loading",
+   "error",
+   "offline",
+   "action-failed",
+   "no-permission",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "club-roles",
+  "title": "角色与权限",
+  "states": [
+   "normal",
+   "event-scope",
+   "empty",
+   "loading",
+   "error",
+   "offline",
+   "no-permission",
+   "expired"
+  ]
+ },
+ {
+  "id": "club-group-code",
+  "title": "团核销码",
+  "states": [
+   "normal",
+   "ready",
+   "loading",
+   "error",
+   "empty",
+   "invalid",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "club-badges",
+  "title": "俱乐部勋章",
+  "states": [
+   "normal",
+   "member",
+   "empty",
+   "loading",
+   "error",
+   "stale",
+   "create-unknown"
+  ]
+ },
+ {
+  "id": "club-notify",
+  "title": "群发通知",
+  "states": [
+   "normal",
+   "previewed",
+   "sending",
+   "delivered",
+   "partial-failed",
+   "loading",
+   "error",
+   "offline",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "club-mine",
+  "title": "俱乐部",
+  "states": [
+   "normal",
+   "mine-empty",
+   "nearby-empty",
+   "loading",
+   "error",
+   "signed-out",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "club-join-requests",
+  "title": "入会申请",
+  "states": [
+   "normal",
+   "empty",
+   "all-done",
+   "loading",
+   "error",
+   "offline",
+   "action-failed",
+   "no-permission",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "club-transfer",
+  "title": "转让主理人",
+  "states": [
+   "normal",
+   "confirm",
+   "done",
+   "loading",
+   "error",
+   "empty",
+   "failed",
+   "pending",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "club-ai-plan",
+  "title": "AI 策划",
+  "states": [
+   "normal",
+   "generating",
+   "result",
+   "error"
+  ]
+ },
+ {
+  "id": "club-director",
+  "title": "活动导演台",
+  "states": [
+   "running",
+   "confirmed",
+   "selfrun",
+   "ended",
+   "preparing",
+   "recap",
+   "series",
+   "loading",
+   "error",
+   "network",
+   "empty",
+   "merchants",
+   "merchant-invite",
+   "merchant-confirm"
+  ]
+ },
+ {
+  "id": "club-live-board",
+  "title": "队伍状态",
+  "states": [
+   "normal",
+   "team",
+   "ended",
+   "loading",
+   "empty",
+   "error",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "club-workbench",
+  "title": "俱乐部管理",
+  "states": [
+   "normal",
+   "error",
+   "signed-out",
+   "no-permission",
+   "pick-club",
+   "offline",
+   "gone",
+   "admin-removed"
+  ]
+ },
+ {
+  "id": "club-checkin",
+  "title": "核销详情",
+  "states": [
+   "normal",
+   "pending",
+   "contacted",
+   "refunded",
+   "reviewed",
+   "refunding",
+   "refund-failed",
+   "refund-unknown",
+   "loading",
+   "no-permission",
+   "expired",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "club-customers",
+  "title": "客户",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "no-match",
+   "error",
+   "offline",
+   "no-permission",
+   "missing-param",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "club-customer-detail",
+  "title": "客户",
+  "states": [
+   "normal",
+   "no-amount",
+   "no-records",
+   "editing",
+   "save-failed",
+   "save-unconfirmed",
+   "loading",
+   "no-permission",
+   "refused",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "club-settlement",
+  "title": "俱乐部结算",
+  "states": [
+   "normal",
+   "admin",
+   "zero-balance",
+   "empty",
+   "clubs",
+   "loading",
+   "error",
+   "offline",
+   "missing-param",
+   "signed-out",
+   "export-failed"
+  ]
+ },
+ {
+  "id": "club-payout",
+  "title": "个人收款",
+  "states": [
+   "normal",
+   "bound",
+   "paused",
+   "binding",
+   "bind-failed",
+   "unbind-failed",
+   "loading",
+   "error",
+   "missing-param",
+   "no-club"
+  ]
+ },
+ {
+  "id": "club-event-ops",
+  "title": "活动运营",
+  "states": [
+   "normal",
+   "hub",
+   "editing",
+   "cancelled",
+   "cancel-failed",
+   "cancel-readback",
+   "roster-error",
+   "series-error",
+   "topics-error",
+   "empty",
+   "loading",
+   "error",
+   "offline",
+   "no-permission",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "club-governance",
+  "title": "成员治理",
+  "states": [
+   "normal",
+   "admin",
+   "report",
+   "appeal",
+   "appeal-none",
+   "empty",
+   "loading",
+   "error",
+   "offline",
+   "no-permission",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "club-topic-detail",
+  "title": "活动详情",
+  "states": [
+   "normal",
+   "reviewing",
+   "rejected",
+   "confirmed",
+   "preparing",
+   "selfrun",
+   "ended",
+   "loading",
+   "error",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "club-topic-story",
+  "title": "剧情与玩法",
+  "states": [
+   "normal",
+   "play",
+   "empty",
+   "loading",
+   "error",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "team-create",
+  "title": "发起组队",
+  "states": [
+   "normal",
+   "started",
+   "submitting",
+   "success",
+   "error",
+   "no-ticket",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "team-detail",
+  "title": "队伍详情",
+  "states": [
+   "normal",
+   "member",
+   "visitor",
+   "full",
+   "running",
+   "running-member",
+   "ended",
+   "refreshing",
+   "applicants-error",
+   "board-error",
+   "loading",
+   "error",
+   "no-permission",
+   "missing-param",
+   "removed",
+   "disbanded",
+   "stale",
+   "board-empty",
+   "invite-send",
+   "invite-send-2",
+   "invite-profile",
+   "invite-sent"
+  ]
+ },
+ {
+  "id": "my-teams",
+  "title": "我的队伍",
+  "states": [
+   "normal",
+   "open",
+   "nearby",
+   "empty",
+   "rows",
+   "loading",
+   "error",
+   "signed-out",
+   "nearby-loading",
+   "nearby-error",
+   "nearby-empty",
+   "nearby-rows",
+   "session-empty",
+   "rows-ok",
+   "rows-wait",
+   "rows-lead",
+   "rows-bad",
+   "recruit",
+   "recruit-loading",
+   "recruit-error",
+   "recruit-empty",
+   "recruit-guest",
+   "invites",
+   "invite-open",
+   "invite-joined",
+   "invite-expired",
+   "invite-full",
+   "invite-ticket",
+   "join-code",
+   "join-code-error"
+  ]
+ },
+ {
+  "id": "design-direction",
+  "title": "设计方向",
+  "states": [
+   "normal",
+   "a",
+   "b",
+   "c",
+   "a-home-light",
+   "a-home-dark",
+   "a-topic-light",
+   "a-topic-dark",
+   "a-hud-light",
+   "a-hud-dark",
+   "a-passport-light",
+   "a-passport-dark",
+   "a-team-light",
+   "a-team-dark",
+   "a-settings-light",
+   "a-settings-dark",
+   "b-home-light",
+   "b-home-dark",
+   "b-topic-light",
+   "b-topic-dark",
+   "b-hud-light",
+   "b-hud-dark",
+   "b-passport-light",
+   "b-passport-dark",
+   "b-team-light",
+   "b-team-dark",
+   "b-settings-light",
+   "b-settings-dark",
+   "c-home-light",
+   "c-home-dark",
+   "c-topic-light",
+   "c-topic-dark",
+   "c-hud-light",
+   "c-hud-dark",
+   "c-passport-light",
+   "c-passport-dark",
+   "c-team-light",
+   "c-team-dark",
+   "c-settings-light",
+   "c-settings-dark"
+  ]
+ },
+ {
+  "id": "city-fog",
+  "title": "城市迷雾",
+  "states": [
+   "normal"
+  ]
+ },
+ {
+  "id": "free-explore",
+  "title": "自由探索权益",
+  "states": [
+   "normal",
+   "loading",
+   "catalog",
+   "unsold",
+   "reserve",
+   "pending",
+   "swap-pending",
+   "review-pending",
+   "empty",
+   "error",
+   "signed-out",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "monopoly",
+  "title": "城市大富翁",
+  "states": [
+   "normal",
+   "nav",
+   "nav-arrive",
+   "nav-reroute",
+   "nav-weak",
+   "nav-paused"
+  ]
+ },
+ {
+  "id": "play-nav",
+  "title": "导航",
+  "states": [
+   "navigating",
+   "arrive",
+   "reroute",
+   "weak",
+   "paused"
+  ]
+ },
+ {
+  "id": "play-arrive",
+  "title": "到达核验",
+  "states": [
+   "approaching",
+   "in-range",
+   "too-far",
+   "weak-gps",
+   "guard",
+   "blocked",
+   "appeal",
+   "appeal-sent",
+   "reverify",
+   "rejected",
+   "pending",
+   "passed",
+   "offline"
+  ]
+ },
+ {
+  "id": "play-scan",
+  "title": "扫码到达",
+  "states": [
+   "normal",
+   "torch",
+   "manual",
+   "success",
+   "invalid",
+   "denied"
+  ]
+ },
+ {
+  "id": "play-proof",
+  "title": "拍照证明",
+  "states": [
+   "consent",
+   "capture",
+   "scoring",
+   "pass",
+   "fail",
+   "pending"
+  ]
+ },
+ {
+  "id": "play-lead",
+  "title": "领队台",
+  "states": [
+   "leader",
+   "not-started",
+   "member",
+   "broadcast",
+   "verify",
+   "settle",
+   "settled"
+  ]
+ },
+ {
+  "id": "play-sensor",
+  "title": "体感小游戏",
+  "states": [
+   "list",
+   "compass",
+   "shake",
+   "quiet",
+   "steps",
+   "facedown",
+   "tilt",
+   "done",
+   "denied"
+  ]
+ },
+ {
+  "id": "orienteering",
+  "title": "城市定向",
+  "states": [
+   "normal",
+   "nav",
+   "nav-arrive",
+   "nav-reroute",
+   "nav-weak",
+   "nav-paused"
+  ]
+ },
+ {
+  "id": "play-merchant",
+  "title": "商家",
+  "states": [
+   "normal",
+   "loading",
+   "arrived",
+   "photo",
+   "done",
+   "receipt-unknown",
+   "supply-exited",
+   "empty",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "play-circle",
+  "title": "自由探索",
+  "states": [
+   "missing-param",
+   "loading",
+   "normal"
+  ]
+ },
+ {
+  "id": "play-session",
+  "title": "城市定向",
+  "states": [
+   "normal",
+   "nav",
+   "nav-arrive",
+   "nav-reroute",
+   "nav-weak",
+   "nav-paused",
+   "broadcast",
+   "team-broadcast",
+   "broadcast-off",
+   "menu",
+   "menu-free",
+   "contact",
+   "team-pos",
+   "board",
+   "board-empty",
+   "holding",
+   "station"
+  ]
+ },
+ {
+  "id": "play-kit",
+  "title": "玩法",
+  "states": [
+   "qa",
+   "type",
+   "branch",
+   "hangman",
+   "sort",
+   "match",
+   "classify",
+   "accusation",
+   "estimate",
+   "random",
+   "bingo",
+   "note",
+   "pref",
+   "coop",
+   "board",
+   "photo",
+   "scan",
+   "reaction",
+   "stopwatch",
+   "countdown",
+   "walk",
+   "compass",
+   "d20",
+   "dice",
+   "coin"
+  ]
+ },
+ {
+  "id": "playkit-holder",
+  "title": "玩法",
+  "states": [
+   "normal"
+  ]
+ },
+ {
+  "id": "poi-challenge",
+  "title": "地点挑战",
+  "states": [
+   "photo",
+   "quiz",
+   "done",
+   "repeat",
+   "too-far",
+   "too-far-block",
+   "loading",
+   "error",
+   "missing-param",
+   "offline",
+   "offline-poi",
+   "node-offline",
+   "no-location",
+   "unconfigured",
+   "pending",
+   "wrong",
+   "photo-missing",
+   "photo-addr",
+   "photo-account",
+   "photo-check",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "theme-picker",
+  "title": "主题",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "offline"
+  ]
+ },
+ {
+  "id": "theme-editor",
+  "title": "外观",
+  "states": [
+   "normal",
+   "submitting",
+   "success",
+   "error"
+  ]
+ },
+ {
+  "id": "xmas-intro",
+  "title": "圣诞寻树",
+  "states": [
+   "normal",
+   "loading",
+   "empty"
+  ]
+ },
+ {
+  "id": "xmas-hunt",
+  "title": "圣诞寻树",
+  "states": [
+   "normal",
+   "detail",
+   "book",
+   "flip",
+   "hunting",
+   "xmas-finale",
+   "map-failed",
+   "not-found"
+  ]
+ },
+ {
+  "id": "play-hub",
+  "title": "开始漫游",
+  "states": [
+   "normal",
+   "active",
+   "no-active",
+   "loading",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "fe-play",
+  "title": "自由探索",
+  "states": [
+   "pack",
+   "dealt",
+   "station",
+   "station-done",
+   "all-done",
+   "empty",
+   "expired",
+   "loading",
+   "offline",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "play-recap",
+  "title": "本局回顾",
+  "states": [
+   "normal",
+   "explore",
+   "orient",
+   "score",
+   "monopoly"
+  ]
+ },
+ {
+  "id": "home-feed",
+  "title": "首页",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "empty",
+   "refreshing",
+   "load-more-error",
+   "locate",
+   "offline",
+   "splash",
+   "promo"
+  ]
+ },
+ {
+  "id": "topic-list",
+  "title": "推荐主题",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "refreshing",
+   "offline"
+  ]
+ },
+ {
+  "id": "activity-list",
+  "title": "官方活动",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "refreshing",
+   "denied"
+  ]
+ },
+ {
+  "id": "merchant-intro",
+  "title": "成为商家",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "signed-out",
+   "applied",
+   "rejected",
+   "approved",
+   "has-clubs"
+  ]
+ },
+ {
+  "id": "search",
+  "title": "搜索",
+  "states": [
+   "normal",
+   "no-history",
+   "no-category",
+   "loading",
+   "error"
+  ]
+ },
+ {
+  "id": "search-results",
+  "title": "搜索结果",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "load-more-error",
+   "club-denied"
+  ]
+ },
+ {
+  "id": "search-map",
+  "title": "地图找活动",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "no-permission",
+   "offline"
+  ]
+ },
+ {
+  "id": "city-picker",
+  "title": "选择城市",
+  "states": [
+   "normal",
+   "locating",
+   "no-permission",
+   "error"
+  ]
+ },
+ {
+  "id": "square",
+  "title": "帖文",
+  "states": [
+   "normal",
+   "no-media",
+   "long-value",
+   "owner",
+   "loading",
+   "comments-empty",
+   "comments-error",
+   "submitting",
+   "error",
+   "gone",
+   "missing-param",
+   "closed",
+   "unavailable"
+  ]
+ },
+ {
+  "id": "my-likes",
+  "title": "我的收藏",
+  "states": [
+   "normal",
+   "loading",
+   "refreshing",
+   "partial",
+   "empty",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "notifications",
+  "title": "通知",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "offline",
+   "invite"
+  ]
+ },
+ {
+  "id": "notify-settings",
+  "title": "通知设置",
+  "states": [
+   "normal",
+   "denied",
+   "quiet",
+   "loading",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "scan-entry",
+  "title": "扫一扫",
+  "states": [
+   "normal",
+   "found",
+   "invalid",
+   "no-camera",
+   "link"
+  ]
+ },
+ {
+  "id": "impact-month",
+  "title": "本月足迹",
+  "states": [
+   "normal",
+   "first-month",
+   "empty",
+   "loading",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "impact-memory",
+  "title": "老城记忆",
+  "states": [
+   "normal",
+   "mine-empty",
+   "loading",
+   "error"
+  ]
+ },
+ {
+  "id": "safety-share",
+  "title": "夜行安全",
+  "states": [
+   "normal",
+   "sharing",
+   "no-contacts"
+  ]
+ },
+ {
+  "id": "privacy-nearby",
+  "title": "附近可见",
+  "states": [
+   "normal",
+   "visible",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "profile-edit",
+  "title": "个人资料",
+  "states": [
+   "normal",
+   "editing",
+   "empty",
+   "loading",
+   "error",
+   "offline",
+   "refreshing",
+   "submitting",
+   "success",
+   "failed",
+   "save-taken",
+   "avatar-rejected",
+   "nick-checking",
+   "nick-error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "crop",
+  "title": "裁剪",
+  "states": [
+   "normal",
+   "queue",
+   "missing-param",
+   "loading",
+   "error",
+   "submitting",
+   "failed"
+  ]
+ },
+ {
+  "id": "user-profile",
+  "title": "个人主页",
+  "states": [
+   "normal",
+   "self",
+   "empty",
+   "loading",
+   "error",
+   "missing-param",
+   "blocked"
+  ]
+ },
+ {
+  "id": "follow-list",
+  "title": "关注与粉丝",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "address-list",
+  "title": "参与人信息",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "refreshing",
+   "delete-failed"
+  ]
+ },
+ {
+  "id": "address-edit",
+  "title": "参与人信息",
+  "states": [
+   "normal",
+   "edit",
+   "invalid",
+   "loading",
+   "error",
+   "offline",
+   "submitting",
+   "success",
+   "failed",
+   "missing-param",
+   "signed-out",
+   "bound-phone"
+  ]
+ },
+ {
+  "id": "character",
+  "title": "我的角色卡",
+  "states": [
+   "normal",
+   "running",
+   "template",
+   "loading",
+   "missing-param",
+   "signed-out",
+   "session-changed",
+   "no-permission",
+   "unavailable",
+   "upgrade",
+   "error"
+  ]
+ },
+ {
+  "id": "orient-score",
+  "title": "本局计分",
+  "states": [
+   "normal",
+   "settled",
+   "public",
+   "disputed",
+   "final",
+   "choosing",
+   "pending",
+   "loading",
+   "empty",
+   "missing-param",
+   "no-permission",
+   "error",
+   "board-empty",
+   "board-error"
+  ]
+ },
+ {
+  "id": "badges",
+  "title": "收集册",
+  "states": [
+   "normal",
+   "empty",
+   "loading",
+   "error",
+   "partial",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "badge-3d",
+  "title": "徽章",
+  "states": [
+   "normal",
+   "loading",
+   "fallback",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "growth",
+  "title": "成长中心",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "leaderboard",
+  "title": "完整排行榜",
+  "states": [
+   "normal",
+   "total",
+   "loading",
+   "empty",
+   "error",
+   "error-net",
+   "error-incomplete",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "video-bounty",
+  "title": "视频悬赏",
+  "states": [
+   "normal",
+   "missing-param",
+   "submitting",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "invalid",
+   "submit-error",
+   "appeal"
+  ]
+ },
+ {
+  "id": "settings",
+  "title": "设置",
+  "states": [
+   "normal",
+   "signed-out",
+   "no-permission",
+   "club",
+   "offline",
+   "logout-failed",
+   "club-load-error",
+   "privacy-error",
+   "gov-loading",
+   "gov-error",
+   "gov-empty",
+   "gov-signed-out"
+  ]
+ },
+ {
+  "id": "about",
+  "title": "关于",
+  "states": [
+   "normal",
+   "update"
+  ]
+ },
+ {
+  "id": "marketing",
+  "title": "营销消息与优惠券",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "failed",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "privacy",
+  "title": "隐私保护",
+  "states": [
+   "normal",
+   "pending",
+   "submitting",
+   "agree-error",
+   "error",
+   "media-empty",
+   "home-city-error",
+   "presence-error",
+   "roam-error",
+   "media-error",
+   "media-denied",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "legal",
+  "title": "用户服务协议",
+  "states": [
+   "normal",
+   "deregister",
+   "loading",
+   "error"
+  ]
+ },
+ {
+  "id": "deregister",
+  "title": "账号注销",
+  "states": [
+   "normal",
+   "wechat",
+   "submitting",
+   "pending",
+   "cooling-ended",
+   "blocked",
+   "loading",
+   "error",
+   "signed-out",
+   "no-permission",
+   "verify-unavailable",
+   "sms-error",
+   "apply-error",
+   "cancel-error",
+   "unknown"
+  ]
+ },
+ {
+  "id": "report",
+  "title": "举报",
+  "states": [
+   "normal",
+   "form",
+   "loading",
+   "load-failed",
+   "submitting",
+   "success",
+   "failed",
+   "unknown"
+  ]
+ },
+ {
+  "id": "report-list",
+  "title": "我的举报",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "report-detail",
+  "title": "举报进度",
+  "states": [
+   "normal",
+   "appealing",
+   "investigating",
+   "loading",
+   "missing-param",
+   "no-permission",
+   "error",
+   "no-timeline",
+   "appeal-fail",
+   "appeal-unknown"
+  ]
+ },
+ {
+  "id": "complaint",
+  "title": "投诉与建议",
+  "states": [
+   "normal",
+   "success",
+   "submitting",
+   "failed",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "appeal",
+  "title": "我的申诉",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "restricted"
+  ]
+ },
+ {
+  "id": "invite",
+  "title": "邀请记录",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "no-permission",
+   "pending-sync",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "age-gate",
+  "title": "确认年龄",
+  "states": [
+   "normal",
+   "adult",
+   "minor",
+   "unknown",
+   "submitting",
+   "error"
+  ]
+ },
+ {
+  "id": "minor-mode",
+  "title": "未成年模式",
+  "states": [
+   "normal",
+   "minor",
+   "minor-none",
+   "unknown",
+   "loading"
+  ]
+ },
+ {
+  "id": "guardian-auth",
+  "title": "监护授权",
+  "states": [
+   "guardian",
+   "guardian-code",
+   "guardian-active",
+   "child-enter",
+   "code-invalid",
+   "child-confirm",
+   "child-active",
+   "revoked",
+   "loading",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "collection-book",
+  "title": "收集册",
+  "states": [
+   "normal",
+   "empty",
+   "loading",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "onb-hero",
+  "title": "欢迎",
+  "states": [
+   "normal"
+  ]
+ },
+ {
+  "id": "onb-location",
+  "title": "开启定位",
+  "states": [
+   "normal",
+   "loc-alert",
+   "loc-allowed",
+   "loc-reduced",
+   "loc-precise",
+   "loc-denied"
+  ]
+ },
+ {
+  "id": "onb-stamp",
+  "title": "第一枚印",
+  "states": [
+   "normal",
+   "stamp-approx",
+   "stamp-manual",
+   "stamp-done"
+  ]
+ },
+ {
+  "id": "onb-account",
+  "title": "延迟登录",
+  "states": [
+   "normal",
+   "acct-save",
+   "acct-post",
+   "acct-buy"
+  ]
+ },
+ {
+  "id": "journey-report",
+  "title": "本局战报",
+  "states": [
+   "normal",
+   "in-progress",
+   "legacy",
+   "loading",
+   "missing-param",
+   "signed-out",
+   "gone",
+   "no-permission",
+   "error",
+   "memory-loading",
+   "memory-empty",
+   "memory-fail"
+  ]
+ },
+ {
+  "id": "journey-landing",
+  "title": "同行邀请",
+  "states": [
+   "normal",
+   "claimed",
+   "gift",
+   "gift-claimed",
+   "loading",
+   "missing-param",
+   "error",
+   "expired",
+   "signed-out",
+   "gift-signed-out",
+   "full",
+   "pending",
+   "claim-fail",
+   "closed"
+  ]
+ },
+ {
+  "id": "journey-seats",
+  "title": "开局大厅",
+  "states": [
+   "normal",
+   "solo",
+   "loading",
+   "missing-param",
+   "no-permission",
+   "error",
+   "signed-out",
+   "invite-unknown",
+   "invite-fail",
+   "revoke-fail",
+   "transfer-pending"
+  ]
+ },
+ {
+  "id": "journey-promo",
+  "title": "邀请与收益",
+  "states": [
+   "normal",
+   "empty",
+   "loading",
+   "signed-out",
+   "error",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "journey-settle",
+  "title": "结算",
+  "states": [
+   "normal",
+   "rank",
+   "rate",
+   "rated",
+   "rate-failed",
+   "rate-blocked",
+   "rate-denied",
+   "share",
+   "poster-fail",
+   "poster-wait",
+   "loading",
+   "missing-param",
+   "signed-out",
+   "not-ended",
+   "error"
+  ]
+ },
+ {
+  "id": "journey-xmas",
+  "title": "圣诞寻树",
+  "states": [
+   "normal",
+   "cover-failed"
+  ]
+ },
+ {
+  "id": "journey-xmas-city",
+  "title": "圣诞寻树",
+  "states": [
+   "normal",
+   "resume",
+   "picked",
+   "chosen",
+   "nomap",
+   "notfound"
+  ]
+ },
+ {
+  "id": "p3-badge-wall",
+  "title": "勋章",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "partial",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "p3-badge-3d",
+  "title": "徽章",
+  "states": [
+   "normal",
+   "loading",
+   "fallback",
+   "reduced",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "p3-stamp-album",
+  "title": "邮票",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "next-page",
+   "page-failed",
+   "signed-out",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "p3-stamp-camera",
+  "title": "集邮相机",
+  "states": [
+   "normal",
+   "shot",
+   "saving",
+   "save-error",
+   "save-blocked",
+   "cam-denied",
+   "cam-fail",
+   "cam-noset",
+   "pending",
+   "confirm-pending",
+   "shutter-fail"
+  ]
+ },
+ {
+  "id": "p3-object-cards",
+  "title": "藏品",
+  "states": [
+   "normal",
+   "gathered",
+   "filtered",
+   "filtered-empty",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "no-permission",
+   "cat-failed",
+   "rename-fail",
+   "rename-net"
+  ]
+ },
+ {
+  "id": "roam-start",
+  "title": "开始漫游",
+  "states": [
+   "normal",
+   "loading",
+   "no-permission",
+   "in-progress",
+   "signed-out",
+   "offline"
+  ]
+ },
+ {
+  "id": "roam-session",
+  "title": "漫游中",
+  "states": [
+   "normal",
+   "paused",
+   "arrived",
+   "recap",
+   "offline",
+   "no-permission",
+   "signed-out",
+   "nav",
+   "nav-arrive",
+   "nav-reroute",
+   "nav-weak",
+   "nav-paused",
+   "recover",
+   "bg-denied",
+   "approx",
+   "nearby",
+   "reward",
+   "challenge",
+   "event",
+   "hidden"
+  ]
+ },
+ {
+  "id": "roam-map",
+  "title": "城市地图",
+  "states": [
+   "normal",
+   "loading",
+   "no-permission",
+   "offline",
+   "empty",
+   "zoomed-out",
+   "team-invite",
+   "team-invite-open"
+  ]
+ },
+ {
+  "id": "roam-passport",
+  "title": "漫游护照",
+  "states": [
+   "normal",
+   "mist",
+   "loading",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "roam-history",
+  "title": "漫游记录",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "partial",
+   "local",
+   "empty",
+   "in-progress",
+   "signed-out",
+   "more"
+  ]
+ },
+ {
+  "id": "roam-record",
+  "title": "本次漫游",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "missing-param",
+   "notfound",
+   "shared-loading",
+   "gone",
+   "no-track",
+   "server-fact",
+   "no-places",
+   "no-rewards",
+   "share-open-error",
+   "share-drawing",
+   "share-no-track",
+   "share-private",
+   "share-nolink",
+   "share-fail",
+   "share-unmade",
+   "share-denied"
+  ]
+ },
+ {
+  "id": "poi-detail",
+  "title": "据点详情",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "unavailable",
+   "missing-param",
+   "catalog",
+   "completed",
+   "pending",
+   "merchant-error",
+   "review-fail"
+  ]
+ },
+ {
+  "id": "official-routes",
+  "title": "官方线路",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "empty"
+  ]
+ },
+ {
+  "id": "official-route",
+  "title": "线路详情",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "notfound",
+   "no-nodes"
+  ]
+ },
+ {
+  "id": "citynode-code",
+  "title": "核销码",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "error-issue",
+   "error-qr",
+   "error-ttl",
+   "missing-param",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "city-stamp",
+  "title": "今日城市签",
+  "states": [
+   "cam",
+   "cam-denied",
+   "cam-fail",
+   "cam-full",
+   "normal",
+   "sending",
+   "print",
+   "print-empty",
+   "album-denied",
+   "mail-fail",
+   "save-miss",
+   "exchange-fail",
+   "print-guard",
+   "print-noimg"
+  ]
+ },
+ {
+  "id": "roam-nearby",
+  "title": "附近",
+  "states": [
+   "normal",
+   "list",
+   "teams",
+   "wide",
+   "loading",
+   "empty",
+   "list-empty",
+   "error",
+   "denied",
+   "team",
+   "team-ticket",
+   "team-joined",
+   "team-pending",
+   "team-rejected",
+   "leader",
+   "leader-empty",
+   "filter",
+   "filter-shop",
+   "poi",
+   "poi-back",
+   "poi-expand",
+   "poi-game",
+   "poi-hint",
+   "poi-src",
+   "fail",
+   "cam",
+   "cam-full"
+  ]
+ },
+ {
+  "id": "tools-monthly-recap",
+  "title": "月度回顾",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "tools-goals",
+  "title": "探索目标",
+  "states": [
+   "normal",
+   "creating",
+   "detail",
+   "loading",
+   "empty",
+   "error",
+   "pending",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "tools-anniversary",
+  "title": "那年今日",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "tools-export",
+  "title": "导出探索记录",
+  "states": [
+   "normal",
+   "prepared",
+   "reading",
+   "ready",
+   "no-records",
+   "error",
+   "stale",
+   "incomplete",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "sc-merchant-home",
+  "title": "商家",
+  "states": [
+   "none",
+   "review",
+   "rejected",
+   "live",
+   "paused"
+  ]
+ },
+ {
+  "id": "sc-make",
+  "title": "招牌收藏品",
+  "states": [
+   "intro",
+   "no-lidar",
+   "ready",
+   "capturing",
+   "low-light",
+   "flip",
+   "processing",
+   "process-error",
+   "import",
+   "heavy",
+   "blocked",
+   "details",
+   "rejected",
+   "preview",
+   "submitted"
+  ]
+ },
+ {
+  "id": "sc-find",
+  "title": "找到收藏品",
+  "states": [
+   "coaching",
+   "low-light",
+   "placed",
+   "object",
+   "consent",
+   "collected",
+   "hidden",
+   "already",
+   "not-here",
+   "ended"
+  ]
+ },
+ {
+  "id": "sc-collection",
+  "title": "我的城市收藏",
+  "states": [
+   "normal",
+   "district",
+   "empty",
+   "loading",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "sc-item",
+  "title": "收藏品",
+  "states": [
+   "normal",
+   "hidden",
+   "limited",
+   "locked",
+   "locked-hidden"
+  ]
+ },
+ {
+  "id": "activity-detail",
+  "title": "活动详情",
+  "states": [
+   "normal",
+   "joined",
+   "sold-out",
+   "ended",
+   "cancelled",
+   "owner",
+   "gate",
+   "loading",
+   "error",
+   "empty",
+   "missing-param",
+   "no-tickets",
+   "cancel-blocked",
+   "review-failed"
+  ]
+ },
+ {
+  "id": "official-detail",
+  "title": "官方活动",
+  "states": [
+   "normal",
+   "joined",
+   "ended",
+   "loading",
+   "error",
+   "refreshing",
+   "missing",
+   "unavailable",
+   "network",
+   "data",
+   "paused",
+   "settling",
+   "offline",
+   "invalid",
+   "soon",
+   "wait-start",
+   "unsupported",
+   "theme",
+   "explore",
+   "blocked",
+   "policy",
+   "recovery",
+   "organizer",
+   "collective",
+   "collective-plain",
+   "topic-miss",
+   "checkin-soon",
+   "checkin-open",
+   "checkin-code",
+   "checked-in",
+   "checkin-closed",
+   "contact-host"
+  ]
+ },
+ {
+  "id": "checkout",
+  "title": "结算",
+  "states": [
+   "normal",
+   "unchecked",
+   "no-participant",
+   "participant-error",
+   "free",
+   "loading",
+   "error",
+   "submit-failed",
+   "paying",
+   "failed",
+   "pending",
+   "nonrefundable",
+   "sold-out",
+   "waitlist",
+   "offered",
+   "closed",
+   "already",
+   "gate",
+   "missing-param",
+   "quote",
+   "quote-refused",
+   "price-changed",
+   "pending-order",
+   "pay-unavailable",
+   "family",
+   "member-discount"
+  ]
+ },
+ {
+  "id": "checkout-success",
+  "title": "支付成功",
+  "states": [
+   "normal",
+   "free"
+  ]
+ },
+ {
+  "id": "participant-pick",
+  "title": "参与人信息",
+  "states": [
+   "normal",
+   "max",
+   "empty",
+   "loading",
+   "error"
+  ]
+ },
+ {
+  "id": "market",
+  "title": "通行证（已退役）",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "empty",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "market-pass",
+  "title": "通行证详情（已退役）",
+  "states": [
+   "normal",
+   "gift",
+   "signed-out",
+   "unavailable",
+   "requote",
+   "checkout",
+   "loading",
+   "error",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "market-pass-order",
+  "title": "通行证订单（已退役）",
+  "states": [
+   "normal",
+   "pending",
+   "refund-form",
+   "refunding",
+   "refunded",
+   "refund-rejected",
+   "loading",
+   "error",
+   "missing-param",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "market-membership",
+  "title": "城瘾30天通行证（已退役）",
+  "states": [
+   "normal",
+   "active",
+   "not-open",
+   "merchant",
+   "loading",
+   "error"
+  ]
+ },
+ {
+  "id": "market-library",
+  "title": "游戏主题库（已退役）",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error"
+  ]
+ },
+ {
+  "id": "market-gift",
+  "title": "领取礼品（已退役）",
+  "states": [
+   "normal",
+   "claimed",
+   "failed",
+   "unknown",
+   "code",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "pass-reveal",
+  "title": "通行证开场（已退役）",
+  "states": [
+   "normal",
+   "active",
+   "merchant"
+  ]
+ },
+ {
+  "id": "official-inbox",
+  "title": "官方活动邀约",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "empty",
+   "signed-out",
+   "refreshing",
+   "submitting",
+   "action-error"
+  ]
+ },
+ {
+  "id": "official-mine",
+  "title": "我发布的",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "no-permission",
+   "empty",
+   "refreshing",
+   "recover-error",
+   "stats"
+  ]
+ },
+ {
+  "id": "official-organizer",
+  "title": "主办控制台",
+  "states": [
+   "ready",
+   "loading",
+   "missing",
+   "denied",
+   "error",
+   "account",
+   "blocked",
+   "unknown",
+   "paused",
+   "form-error",
+   "submitting",
+   "success",
+   "recovery"
+  ]
+ },
+ {
+  "id": "participation-list",
+  "title": "我的参与",
+  "states": [
+   "normal",
+   "detail",
+   "loading",
+   "empty",
+   "filter-empty",
+   "refreshing",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "participation-detail",
+  "title": "参与详情",
+  "states": [
+   "normal",
+   "completed",
+   "soon",
+   "cancel",
+   "modify",
+   "host",
+   "links",
+   "entry-error",
+   "loading",
+   "error",
+   "missing-param",
+   "cancel-confirm",
+   "cancelled"
+  ]
+ },
+ {
+  "id": "invoice-list",
+  "title": "我的发票",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "filter-empty",
+   "error",
+   "signed-out",
+   "unavailable",
+   "unknown",
+   "notfound"
+  ]
+ },
+ {
+  "id": "invoice-apply",
+  "title": "申请开票",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "signed-out",
+   "unavailable",
+   "no-title",
+   "empty",
+   "submitting",
+   "failed",
+   "max",
+   "unknown"
+  ]
+ },
+ {
+  "id": "invoice-detail",
+  "title": "发票详情",
+  "states": [
+   "normal",
+   "issued",
+   "rejected",
+   "paused",
+   "cancelled",
+   "cancel-pending",
+   "loading",
+   "error",
+   "signed-out",
+   "unavailable",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "invoice-titles",
+  "title": "发票抬头",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "unavailable",
+   "unknown"
+  ]
+ },
+ {
+  "id": "invoice-title-edit",
+  "title": "发票抬头",
+  "states": [
+   "normal",
+   "edit",
+   "loading",
+   "error",
+   "signed-out",
+   "unavailable",
+   "submitting",
+   "failed",
+   "unknown"
+  ]
+ },
+ {
+  "id": "order-list",
+  "title": "我的订单",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "partial",
+   "signed-out",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "order-detail",
+  "title": "订单详情",
+  "states": [
+   "normal",
+   "pending",
+   "paying",
+   "free",
+   "in-progress",
+   "done",
+   "expired",
+   "wallet-expired",
+   "refunding",
+   "refunded",
+   "closed",
+   "cancelling",
+   "non-refundable",
+   "manual",
+   "invoice-ing",
+   "invoice-blocked",
+   "consent-failed",
+   "loading",
+   "error",
+   "failed",
+   "denied",
+   "signed-out",
+   "missing-param",
+   "stale"
+  ]
+ },
+ {
+  "id": "refund",
+  "title": "取消确认",
+  "states": [
+   "normal",
+   "free",
+   "unpaid",
+   "submitting"
+  ]
+ },
+ {
+  "id": "ticket-wallet",
+  "title": "票夹",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "flipped",
+   "qr-error",
+   "locked",
+   "focus-loading",
+   "focus-missing"
+  ]
+ },
+ {
+  "id": "ticket-detail",
+  "title": "入场码",
+  "states": [
+   "normal"
+  ]
+ },
+ {
+  "id": "coupon-wallet",
+  "title": "优惠券",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "coupon-detail",
+  "title": "优惠券出示",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "poll-error",
+   "used",
+   "expired",
+   "unavailable",
+   "not-started",
+   "not-mine",
+   "missing-param",
+   "login-pending",
+   "revoked",
+   "disabled"
+  ]
+ },
+ {
+  "id": "points-history",
+  "title": "积分明细",
+  "states": [
+   "normal",
+   "income",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "income-empty",
+   "expense-empty",
+   "more",
+   "end",
+   "refresh-fail"
+  ]
+ },
+ {
+  "id": "withdraw-history",
+  "title": "提现记录",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "more",
+   "more-error",
+   "signed-out",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "withdraw-apply",
+  "title": "提现",
+  "states": [
+   "normal",
+   "cs",
+   "loading",
+   "error",
+   "empty",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "published-coupons",
+  "title": "优惠券",
+  "states": [
+   "normal",
+   "merchant",
+   "loading",
+   "empty",
+   "error",
+   "bad-response",
+   "signed-out",
+   "denied",
+   "denied-merchant",
+   "stopped",
+   "stop-failed",
+   "stop-unknown",
+   "detail"
+  ]
+ },
+ {
+  "id": "station-reveal",
+  "title": "显形",
+  "states": [
+   "normal",
+   "off",
+   "marker",
+   "privacy",
+   "uploading",
+   "converting",
+   "review",
+   "usdz",
+   "heavy",
+   "too-big",
+   "approved",
+   "rejected",
+   "shared"
+  ]
+ },
+ {
+  "id": "ar-reveal",
+  "title": "显形 · AR",
+  "states": [
+   "normal",
+   "plane-find",
+   "plane-found",
+   "plane-placed",
+   "marker-find",
+   "marker-tracked",
+   "fallback"
+  ]
+ },
+ {
+  "id": "game-import",
+  "title": "导入游戏",
+  "states": [
+   "normal",
+   "filled",
+   "reading",
+   "checking",
+   "ready",
+   "confirm",
+   "failed",
+   "done",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "my-templates",
+  "title": "我的模板",
+  "states": [
+   "normal",
+   "favorites",
+   "imported",
+   "empty",
+   "loading",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "my-projects",
+  "title": "我的项目",
+  "states": [
+   "normal",
+   "templates",
+   "activities",
+   "activities-plain",
+   "loading",
+   "empty",
+   "error",
+   "refreshing",
+   "capped",
+   "signed-out",
+   "no-permission",
+   "tpl-loading",
+   "tpl-error",
+   "tpl-denied"
+  ]
+ },
+ {
+  "id": "project-detail",
+  "title": "项目主页",
+  "states": [
+   "normal",
+   "review",
+   "rejected",
+   "draft",
+   "loading",
+   "error",
+   "empty",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "info-guide",
+  "title": "城瘾玩法",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "tpl-error",
+   "docs-error",
+   "tpl-empty",
+   "docs-empty"
+  ]
+ },
+ {
+  "id": "info-detail",
+  "title": "玩法详情",
+  "states": [
+   "normal",
+   "loading",
+   "missing-param",
+   "unavailable",
+   "error"
+  ]
+ },
+ {
+  "id": "earnings",
+  "title": "账户收益",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "income-detail",
+  "title": "收益明细",
+  "states": [
+   "normal",
+   "brand",
+   "empty",
+   "error",
+   "capsule-empty",
+   "loading",
+   "signed-out",
+   "no-permission",
+   "profit-empty",
+   "profit-denied",
+   "profit-error",
+   "profit-login"
+  ]
+ },
+ {
+  "id": "earnings-analysis",
+  "title": "分析",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "publish-template",
+  "title": "创建节点玩法",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "empty",
+   "failed"
+  ]
+ },
+ {
+  "id": "template-editor",
+  "title": "编辑玩法模板",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "load-access",
+   "load-op",
+   "load-invalid",
+   "draft",
+   "submitting",
+   "review",
+   "rejected",
+   "failed",
+   "signed-out"
+  ]
+ },
+ {
+  "id": "publish-activity",
+  "title": "发布活动",
+  "states": [
+   "normal",
+   "step2",
+   "step3",
+   "identity",
+   "no-permission",
+   "submitting",
+   "success",
+   "updated",
+   "failed",
+   "net-fail",
+   "checking",
+   "loading",
+   "load-error",
+   "error",
+   "signed-out",
+   "editing",
+   "tpl-loading",
+   "tpl-error",
+   "tpl-empty",
+   "collab-error",
+   "collab-empty",
+   "collab-more"
+  ]
+ },
+ {
+  "id": "publishkit",
+  "title": "发布",
+  "states": [
+   "normal"
+  ]
+ },
+ {
+  "id": "publish-topic",
+  "title": "发布主题",
+  "states": [
+   "normal",
+   "step2",
+   "step3",
+   "loading",
+   "draft",
+   "submitting",
+   "review",
+   "rejected",
+   "failed",
+   "signed-out",
+   "published-ok",
+   "published-fe",
+   "merchant-ok",
+   "publish-unknown",
+   "save-unknown",
+   "save-kept",
+   "draft-recheck",
+   "draft-fail",
+   "rejected-unsaved",
+   "saved-cloud",
+   "draft-conflict",
+   "resume-unknown",
+   "exit-blocked",
+   "resave",
+   "remap",
+   "onsale",
+   "publish-warn",
+   "copy-notice",
+   "staging"
+  ]
+ },
+ {
+  "id": "project-edit",
+  "title": "编辑主题",
+  "states": [
+   "normal",
+   "step3",
+   "loading",
+   "error",
+   "no-permission",
+   "submitting",
+   "review",
+   "rejected",
+   "published",
+   "off-shelf",
+   "draft",
+   "edit-published",
+   "edit-local",
+   "merchant-ok",
+   "publish-unknown",
+   "save-unknown",
+   "save-kept",
+   "rejected-unsaved",
+   "draft-conflict",
+   "resume-unknown",
+   "exit-blocked",
+   "resave",
+   "remap",
+   "copy-notice",
+   "staging"
+  ]
+ },
+ {
+  "id": "publish-map",
+  "title": "地图",
+  "states": [
+   "normal",
+   "empty",
+   "no-permission"
+  ]
+ },
+ {
+  "id": "template-detail",
+  "title": "玩法",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "missing-param",
+   "signed-out",
+   "mine",
+   "off-shelf",
+   "rejected"
+  ]
+ },
+ {
+  "id": "topic-preview",
+  "title": "主题模板",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "topic-template-detail",
+  "title": "主题模板",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "template-shelf",
+  "title": "模板货架",
+  "states": [
+   "normal",
+   "loading",
+   "empty",
+   "error"
+  ]
+ },
+ {
+  "id": "topic-detail",
+  "title": "主题详情",
+  "states": [
+   "normal",
+   "route",
+   "loading",
+   "error",
+   "missing-param",
+   "signed-out",
+   "sold-out",
+   "ended",
+   "applied",
+   "offline",
+   "prep-done",
+   "prep-night",
+   "prep-loading",
+   "prep-error",
+   "prep-refused",
+   "club-session",
+   "club-ended"
+  ]
+ },
+ {
+  "id": "topic-tickets",
+  "title": "主题",
+  "states": [
+   "normal",
+   "open"
+  ]
+ },
+ {
+  "id": "topic-pricing",
+  "title": "确认终价",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "missing-param",
+   "submitting",
+   "saved"
+  ]
+ },
+ {
+  "id": "topic-pricing-partner",
+  "title": "合作方",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "missing-param"
+  ]
+ },
+ {
+  "id": "topic-merchant-info",
+  "title": "主题",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "missing-param",
+   "signed-out",
+   "no-permission",
+   "done",
+   "closed",
+   "rejected"
+  ]
+ },
+ {
+  "id": "topic-merchant-apply",
+  "title": "商家报名",
+  "states": [
+   "normal",
+   "loading",
+   "error",
+   "signed-out",
+   "not-merchant",
+   "missing-param",
+   "submitting",
+   "success",
+   "review"
+  ]
+ },
+ {
+  "id": "widgets-gallery",
+  "title": "小组件",
+  "states": [
+   "normal",
+   "dawn",
+   "dusk",
+   "night",
+   "clear",
+   "tinted",
+   "annotated"
+  ]
+ },
+ {
+  "id": "club-event",
+  "title": "活动邀请页",
+  "states": [
+   "normal",
+   "going",
+   "paid",
+   "full",
+   "ended",
+   "cancelled",
+   "error"
+  ]
+ },
+ {
+  "id": "club-calendar",
+  "title": "俱乐部日历",
+  "states": [
+   "normal",
+   "subscribed",
+   "empty",
+   "loading"
+  ]
+ },
+ {
+  "id": "meetup-checkin",
+  "title": "到场签到",
+  "states": [
+   "normal",
+   "near",
+   "checked",
+   "early",
+   "no-location",
+   "no-app",
+   "leader"
+  ]
+ },
+ {
+  "id": "pickup-teams",
+  "title": "找队友",
+  "states": [
+   "normal",
+   "unverified",
+   "joined",
+   "leader",
+   "all-full",
+   "ended",
+   "no-ticket"
+  ]
+ },
+ {
+  "id": "flow-map",
+  "title": "流程图",
+  "states": [
+   "normal",
+   "flows"
+  ]
+ },
+ {
+  "id": "orient-world",
+  "title": "城市定向",
+  "states": [
+   "normal"
+  ]
+ }
+]
