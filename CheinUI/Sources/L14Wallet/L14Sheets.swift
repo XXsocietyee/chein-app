@@ -88,10 +88,6 @@ struct L14SheetRouter: View {
             CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
         case .support:
             supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: false) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
-            supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: false) {
-                session.dismissSheets()
-                session.ask(.callSupport)
-            }
             supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: false) { session.go(CheinLink.to("complaint")) }
         case .pickTitle:
             if session.titles.isEmpty {
