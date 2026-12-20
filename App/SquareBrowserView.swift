@@ -57,7 +57,11 @@ import SwiftUI
     @State private var gateScope: UUID?
     private var gateReader: (any SquareCommunityFeatureReading)? { reader as? any SquareCommunityFeatureReading }
     private var gatePending: Bool { gateReader != nil && gateScope != reader.scope }
-    private var communityClosed: Bool { gateReader != nil && gateScope == reader.scope && communityGate?.read != true }
+    /// QA-213: a guest cannot read api/config/features, so an unknown gate is not "closed" for a guest; the feed then
+    /// answers with its own sign-in state (登录后查看帖文) instead of claiming 社区暂未开放 while reads are on.
+    private var communityClosed: Bool {
+        gateReader != nil && gateScope == reader.scope && communityGate?.read != true && (communityGate != nil || reader.isSignedIn)
+    }
     private struct Key: Hashable { let scope: UUID; let configured: Bool; let query: SquareQuery }
     private var key: Key { Key(scope: reader.scope, configured: reader.isConfigured, query: query) }
     var body: some View {
