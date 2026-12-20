@@ -294,3 +294,36 @@ CI at `d28320930`, after a follow-up commit adding the `import CheinDesign` that
     and `MerchantOpsWp03Gate`. This round touches no deployment, switch or composition code; the earlier play run predates
     the `native/launch-1217` merge `52c8620cd`.
   - `TicketWalletPlayEntryTests` (the new station test) passes.
+
+## Round 7 (dispatch ctx_dcca15e8e6d5): QA-083, QA-084, QA-085 on QA build 4d16d35b4
+
+### QA-083 (P0): tapping a live-run station froze the app (`1bffafcf5`)
+- `PlatformExternalMaps.apps` was a computed property that called `opener.installedApps()`, which runs
+  `UIApplication.canOpenURL` for `iosamap://` and `baidumap://`, on every read. The map review `.confirmationDialog` reads
+  it in its title and labels, so every redraw of the station page (`PlayExperienceNodeView`, which redraws on
+  sensor/location updates) probed twice: about 1,000 calls a second, blocking the main thread.
+- The list is now cached in the model (`@ObservationIgnored installed`). It is probed on first read after `select` or
+  `invalidate`, so once per presentation. It is refreshed when the scene becomes active: `PlatformExternalMapButton`
+  already calls `select` then, and `CityOrientationNavigateRow` now does too. No view body calls `canOpenURL`. The fix
+  covers every dialog site: `PlatformConsumerViews`, `CityOrientationRunView`, `RoamLiveAddressSearch` and
+  `RoamMapHomePlaceCard`.
+- Test: `PlatformConsumerTests.testInstalledMapAppsAreProbedOncePerPresentation` reads `apps` 1,000 times and gets
+  1 probe; `select` and `invalidate` each add 1; a gated model makes 0.
+
+### QA-084 (P2): self-play order from 主页 我的订单 showed 订单暂不可查看 · 网络异常 with no request (`b208d3d5e`)
+- `CheinLane.screen` passed L13 only the `id` of `ticket-detail`, and every other L13 page got `[:]`. The 主页 card's
+  `order-detail?id=<registration>` therefore lost its id, and `L13OrderDetailView` fell back to the sample `orderID`
+  "o1". `Int("o1")` is nil, so `order(id:)` failed before any request.
+- `L13RootParams` now passes `id` for `ticket-detail`, `order-detail` and `refund`.
+- Test: `CheinAppTests.homeOrderCardReachesTheOrderDetail`.
+
+### QA-085 (P3): blank covers on 主页 我的订单 cards (test data, no app change)
+- Registration 992240 (topic 992001) has `img_url` / `img_arr` =
+  `https://www.chengyinhub.com/prod-api/profile/covers/topic-templates/shanghai-solo/old-movie.jpg`, which returns 404 on
+  production. The same path returns 200 on the TEST host. Activity registrations 992239 / 992238 / 992236 have no image
+  at all.
+- The app (`ProfileOrder.coverURL`: topic `imgArr[0]`, then `imgUrl`) and the MP (`cmsActivity || cmsTopic`) read the
+  same fields, so the MP would show the same blank tiles. Fixing it needs reseeded TEST image URLs.
+
+Checks: the contract modules that read the touched files fail the same tests before and after (none new), and
+`check_test_shards.py` reports 0 errors.
