@@ -9,22 +9,24 @@ struct L19SheetHost: View {
     var body: some View {
         ZStack {
             ScrollView {
+                // proto play-session sheets on the 朱印 skin: Close circle leading, the title large under it, then rows.
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    HStack(spacing: CheinSpace.side) {
-                        L19Text(text: title, style: .title3, weight: .bold)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityAddTraits(.isHeader)
-                        CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) {
-                            model.sheet = nil
-                            model.report(CheinCopy(zh: "先收起", en: "Put that away"))
-                        }
+                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) {
+                        model.sheet = nil
+                        model.report(CheinCopy(zh: "先收起", en: "Put that away"))
                     }
                     .frame(minHeight: CheinHit.minimum)
+                    Text(title)
+                        .font(.chein(.title1, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
                     content
                 }
-                .padding(CheinSpace.side)
+                .padding(.horizontal, 20)
+                .padding(.vertical, CheinSpace.side)
             }
-            .cheinGround(.content)
+            .background(CheinPaper.card)
             if model.sheet != nil { L19OutcomeBanner() }
         }
     }
@@ -86,16 +88,16 @@ struct L19SheetHost: View {
     private var playShare: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L19Card {
-                L19Text(text: L19Copy.clearedKicker.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary, align: .center)
+                L19Text(text: L19Copy.clearedKicker.text(lang), style: .caption, weight: .semibold, color: CheinPaper.ink2, align: .center)
                 L19Text(text: L19Copy.fortune.text(lang), style: .title3, weight: .bold, align: .center)
-                CheinRadius.continuous(CheinRadius.m).fill(CheinColor.ground).frame(height: CheinSpace.rowHeight * 3)
+                CheinRadius.continuous(CheinRadius.m).fill(CheinPaper.ground).frame(height: CheinSpace.rowHeight * 3)
                 L19Text(text: model.theme.name.text(lang), style: .body, weight: .bold, align: .center)
                 L19Text(
                     text: lang == .en
                         ? "\(model.theme.city.en) · \(model.theme.orderedStops.count) stops · \(model.theme.kilometers) km"
                         : "\(model.theme.city.zh) · \(model.theme.orderedStops.count) 站 · \(model.theme.kilometers) 公里",
                     style: .footnote,
-                    color: CheinColor.textSecondary,
+                    color: CheinPaper.ink2,
                     align: .center
                 )
             }
@@ -175,12 +177,12 @@ struct L19SheetHost: View {
                 L19Stat(value: "\(10 + model.items.count)", label: L19Copy.stamina.text(lang))
                 L19Stat(value: "3", label: L19Copy.luck.text(lang))
             }
-            L19Text(text: lang == .en ? "Each stop you finish gives you something from that stop. · \(model.items.count) / 9 slots" : "每走完一站，会发一件这一站的东西。 · 已用 \(model.items.count) / 9 格", style: .footnote, color: CheinColor.textSecondary)
+            L19Text(text: lang == .en ? "Each stop you finish gives you something from that stop. · \(model.items.count) / 9 slots" : "每走完一站，会发一件这一站的东西。 · 已用 \(model.items.count) / 9 格", style: .footnote, color: CheinPaper.ink2)
             chipTabs
             if model.bagTab == 0 {
                 if model.items.isEmpty {
                     L19Text(text: L19Copy.bagEmpty.text(lang), style: .body, weight: .bold, align: .center)
-                    L19Text(text: L19Copy.bagEmptyDetail.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                    L19Text(text: L19Copy.bagEmptyDetail.text(lang), style: .footnote, color: CheinPaper.ink2, align: .center)
                 } else {
                     ForEach(model.items) { item in
                         Button {
@@ -191,7 +193,7 @@ struct L19SheetHost: View {
                             L19Text(text: item.name.text(lang), style: .body, weight: .semibold)
                                 .padding(CheinSpace.side)
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                                .background(CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
                         }
                         .buttonStyle(L19PressStyle())
                     }
@@ -218,13 +220,13 @@ struct L19SheetHost: View {
     private var stop: some View {
         if let stop = model.currentStop {
             if model.arrived {
-                L19Text(text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(stop.name.text(lang))", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                L19Text(text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(stop.name.text(lang))", style: .caption, weight: .semibold, color: CheinPaper.ink2)
                 L19Text(text: stop.story.text(lang))
                 CheinButton(L19Copy.solveStop.text(lang), haptic: .light) { model.solveStop() }
             } else {
                 L19Text(text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(L19Copy.ahead.text(lang))", style: .title3, weight: .bold)
                 L19Text(text: stop.name.text(lang), style: .title3, weight: .semibold)
-                L19Text(text: stop.address.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                L19Text(text: stop.address.text(lang), style: .footnote, color: CheinPaper.ink2)
                 L19Text(text: stop.story.text(lang))
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     plain(L19Copy.lockWalk.text(lang)) { model.lockWalk() }
@@ -240,24 +242,24 @@ struct L19SheetHost: View {
                 }
             }
         } else {
-            L19Text(text: L19Copy.noStop.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+            L19Text(text: L19Copy.noStop.text(lang), style: .footnote, color: CheinPaper.ink2, align: .center)
         }
     }
 
     private var qr: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Text(text: L19Copy.coupon.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+            L19Text(text: L19Copy.coupon.text(lang), style: .footnote, color: CheinPaper.ink2, align: .center)
             L19Text(text: L19Copy.admit.text(lang), style: .largeTitle, weight: .bold, align: .center)
-            L19Text(text: L19Copy.redeemWithCode.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
-            CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface).frame(height: CheinSpace.rowHeight * 3)
-            L19Text(text: lang == .en ? "Seat \(model.seat) · good for 5 minutes" : "第 \(model.seat) 席 · 5 分钟内有效", style: .footnote, color: CheinColor.textSecondary, align: .center)
+            L19Text(text: L19Copy.redeemWithCode.text(lang), style: .footnote, color: CheinPaper.ink2, align: .center)
+            CheinRadius.continuous(CheinRadius.m).fill(CheinPaper.raised).frame(height: CheinSpace.rowHeight * 3)
+            L19Text(text: lang == .en ? "Seat \(model.seat) · good for 5 minutes" : "第 \(model.seat) 席 · 5 分钟内有效", style: .footnote, color: CheinPaper.ink2, align: .center)
             L19Text(text: L19Copy.catCafe.text(lang), style: .body, weight: .bold, align: .center)
-            L19Text(text: L19Copy.laneAddress.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+            L19Text(text: L19Copy.laneAddress.text(lang), style: .footnote, color: CheinPaper.ink2, align: .center)
             CheinButton(L19Copy.redeemNow.text(lang), enabled: !model.busy, haptic: .light) { model.redeemSeat() }
             Button { model.reseat() } label: {
                 Text(L19Copy.reseat.text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
             .buttonStyle(L19PressStyle())
@@ -280,7 +282,7 @@ struct L19SheetHost: View {
             ForEach(model.chat) { line in
                 L19Text(text: line.text.text(lang), style: .body, align: line.mine ? .trailing : .leading)
                     .padding(CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .background(CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
             }
             CheinField(L19Copy.talk.text(lang), text: $model.chatDraft)
             let ready = !model.chatDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -316,8 +318,8 @@ struct L19SheetHost: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .background(index == model.chapterIndex ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                    .foregroundStyle(index == model.chapterIndex ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .background(index == model.chapterIndex ? CheinColor.primaryFill : CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
+                    .foregroundStyle(index == model.chapterIndex ? CheinColor.primaryText : CheinPaper.ink)
                 }
                 .buttonStyle(L19PressStyle())
             }
@@ -338,12 +340,12 @@ struct L19SheetHost: View {
             if let stop = model.currentStop, !stop.hints.isEmpty {
                 ForEach(Array(stop.hints.enumerated()), id: \.offset) { index, hint in
                     L19Card {
-                        L19Text(text: lang == .en ? "Hint \(index + 1)" : "提示 \(index + 1)", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                        L19Text(text: lang == .en ? "Hint \(index + 1)" : "提示 \(index + 1)", style: .caption, weight: .semibold, color: CheinPaper.ink2)
                         L19Text(text: hint.text(lang))
                     }
                 }
             } else {
-                L19Text(text: L19Copy.noStop.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                L19Text(text: L19Copy.noStop.text(lang), style: .footnote, color: CheinPaper.ink2, align: .center)
             }
         }
     }
@@ -351,13 +353,13 @@ struct L19SheetHost: View {
     private var clues: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L19Card {
-                L19Text(text: L19Copy.myRole.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                L19Text(text: L19Copy.myRole.text(lang), style: .caption, weight: .semibold, color: CheinPaper.ink2)
                 L19Text(text: L19Copy.neighbor.text(lang), style: .body, weight: .bold)
-                L19Text(text: L19Copy.updated.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                L19Text(text: L19Copy.updated.text(lang), style: .footnote, color: CheinPaper.ink2)
             }
             let done = model.theme.orderedStops.filter { model.doneStops.contains($0.id) }
             if done.isEmpty && !model.evidenceKept {
-                L19Text(text: L19Copy.noClues.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                L19Text(text: L19Copy.noClues.text(lang), style: .footnote, color: CheinPaper.ink2)
             } else {
                 if model.evidenceKept {
                     L19Card { L19Text(text: L19Copy.evidenceBody.text(lang)) }
@@ -391,15 +393,15 @@ struct L19SheetHost: View {
                 L19Text(text: "\(model.theme.name.text(lang)) · \(L19Copy.themeSong.text(lang))", style: .body, weight: .bold)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(CheinColor.secondaryFill)
-                        Capsule().fill(CheinColor.textPrimary).frame(width: geo.size.width / 3)
+                        Capsule().fill(CheinPaper.fill)
+                        Capsule().fill(CheinPaper.ink).frame(width: geo.size.width / 3)
                     }
                 }
                 .frame(height: CheinSpace.side)
                 Button { model.toggleMusic() } label: {
                     Text(model.musicOn ? L19Copy.nowPlaying.text(lang) : L19Copy.playVoice.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .frame(minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(L19PressStyle())
@@ -411,7 +413,7 @@ struct L19SheetHost: View {
 
     private var evidence: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface).frame(height: CheinSpace.rowHeight * 3)
+            CheinRadius.continuous(CheinRadius.m).fill(CheinPaper.raised).frame(height: CheinSpace.rowHeight * 3)
             L19Text(text: L19Copy.evidenceBody.text(lang))
             CheinButton(L19Copy.keepClue.text(lang), haptic: .light) { model.keepEvidence() }
         }
@@ -419,7 +421,7 @@ struct L19SheetHost: View {
 
     private var lightbox: some View {
         VStack(spacing: CheinSpace.side) {
-            CheinRadius.continuous(CheinRadius.m).fill(CheinColor.settingsGround).frame(height: CheinSpace.rowHeight * 6)
+            CheinRadius.continuous(CheinRadius.m).fill(CheinPaper.ground).frame(height: CheinSpace.rowHeight * 6)
             CheinButton(L19Copy.close.text(lang), kind: .secondary) {
                 model.sheet = nil
                 model.report(CheinCopy(zh: "先收起", en: "Put that away"))
@@ -430,10 +432,10 @@ struct L19SheetHost: View {
     private var mappop: some View {
         let stop = model.currentStop ?? model.theme.orderedStops.first
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Text(text: lang == .en ? "Directions · stop \(stop?.number ?? 1)" : "导航 · 第 \(stop?.number ?? 1) 站", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L19Text(text: lang == .en ? "Directions · stop \(stop?.number ?? 1)" : "导航 · 第 \(stop?.number ?? 1) 站", style: .caption, weight: .semibold, color: CheinPaper.ink2)
             L19Text(text: L19Copy.arriveMeters.text(lang), style: .title3, weight: .bold)
-            L19Text(text: stop?.name.text(lang) ?? L19Copy.corner.text(lang), style: .footnote, color: CheinColor.textSecondary)
-            CheinRadius.continuous(CheinRadius.card).fill(CheinColor.surface).frame(height: CheinSpace.rowHeight * 4)
+            L19Text(text: stop?.name.text(lang) ?? L19Copy.corner.text(lang), style: .footnote, color: CheinPaper.ink2)
+            CheinRadius.continuous(CheinRadius.card).fill(CheinPaper.raised).frame(height: CheinSpace.rowHeight * 4)
             CheinButton(L19Copy.ok.text(lang)) {
                 model.sheet = nil
                 model.report(CheinCopy(zh: "知道了", en: "Got it"))
@@ -489,11 +491,11 @@ struct L19SheetHost: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L19Text(text: title, style: .body, weight: .semibold)
-                if !detail.isEmpty { L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary) }
+                if !detail.isEmpty { L19Text(text: detail, style: .footnote, color: CheinPaper.ink2) }
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L19PressStyle())
     }
@@ -502,7 +504,7 @@ struct L19SheetHost: View {
         HStack(spacing: CheinSpace.side) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L19Text(text: title, style: .body, weight: .semibold)
-                if !detail.isEmpty { L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary) }
+                if !detail.isEmpty { L19Text(text: detail, style: .footnote, color: CheinPaper.ink2) }
             }
             Toggle("", isOn: Binding(get: { isOn }, set: { _ in action() }))
                 .labelsHidden()
@@ -511,7 +513,7 @@ struct L19SheetHost: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
     }
 
     private func row(_ key: String, _ value: String) -> some View {
@@ -525,7 +527,7 @@ struct L19SheetHost: View {
         Button(action: action) {
             Text(title)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
         .buttonStyle(L19PressStyle())
@@ -534,7 +536,7 @@ struct L19SheetHost: View {
     private func person(_ name: String, _ detail: String, _ line: String) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L19Text(text: name, style: .body, weight: .bold)
-            L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary)
+            L19Text(text: detail, style: .footnote, color: CheinPaper.ink2)
             L19Text(text: line, style: .body)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -544,7 +546,7 @@ struct L19SheetHost: View {
         HStack(spacing: CheinSpace.side) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L19Text(text: name, style: .body, weight: .bold)
-                L19Text(text: meta, style: .footnote, color: CheinColor.textSecondary)
+                L19Text(text: meta, style: .footnote, color: CheinPaper.ink2)
             }
             CheinButton(L19Copy.sayHello.text(lang), kind: .secondary) {
                 model.go("im-chat", params: ["id": chatID])
@@ -678,12 +680,12 @@ struct L19ShareBoard: View {
             VStack(spacing: CheinSpace.side) {
                 Image(systemName: system)
                     .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
                     .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
                 Text(title)
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: CheinSpace.rowHeight + CheinSpace.side)
@@ -710,7 +712,7 @@ struct L19MotionSheet<Content: View, Above: View>: View {
                     HStack(spacing: CheinSpace.side) {
                         Text(title)
                             .font(.chein(.title3, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinPaper.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityAddTraits(.isHeader)

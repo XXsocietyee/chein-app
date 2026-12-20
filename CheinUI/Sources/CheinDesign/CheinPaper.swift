@@ -28,6 +28,10 @@ public enum CheinPaper {
     public static let stampPaper = Color(red: 0xF5 / 255, green: 0xF0 / 255, blue: 0xE6 / 255)
     /// `--r2-gold` rating stars.
     public static let gold = Color(red: 0xD9 / 255, green: 0xB5 / 255, blue: 0x4A / 255)
+    /// `--r4-fill` secondary capsule fill (`.r4-go`, `.btn.secondary`).
+    public static let fill = ink.opacity(0.10)
+    /// `--r4-pbg` / `--r4-pink` the prominent cream capsule on the play skin.
+    public static let cream = Color(red: 0xFF / 255, green: 0xF8 / 255, blue: 0xEE / 255)
     /// `--r2-btn` / `--r2-on-btn` primary capsule.
     public static let primary = ink
     public static let onPrimary = ground

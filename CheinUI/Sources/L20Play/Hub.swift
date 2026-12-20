@@ -2,21 +2,20 @@ import CheinDesign
 import SwiftUI
 import CheinRoute
 
-/// play-hub (`proto/pages/gameplay/zz-platform.js` + `zzz-fix.js` scrim): one platform, three different games.
+/// play-hub (proto/integrated-1218 `gameplay/zzzz-r4-1219f.js` `R4.rebuild('play-hub')`, ref
+/// handoff/parity-ref-1220/play-hub.png): large title, the live row, three game cards (150 pt photo, mode seal, kicker,
+/// serif title, one line, 开始 / 继续 capsule + 上次), then 更多 and 最近 as inset-grouped lists.
 struct PlayHubPage: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private var hosted: Bool { sessionPage != nil }
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @Environment(\.dynamicTypeSize) private var typeSize
-    // Match the prototype’s 30ch line breaks with the native font in each language.
-    @ScaledMetric(relativeTo: .footnote) private var ruleWidth: CGFloat = 225
-    @ScaledMetric(relativeTo: .footnote) private var englishRuleWidth: CGFloat = 204
     @State private var cardTaps = 0
     @State private var shown = false
 
     @ViewBuilder var body: some View {
-        PlayScreen(largeTitle: "开始漫游", trailing: .rank) {
+        PlayScreen(largeTitle: "开始漫游", trailing: .rank, paper: true) {
             switch hosted ? "normal" : session.state {
             case "signed-out":
                 StateBox(system: "person", title: "登录后查看", detail: "登录后开始漫游，三种玩法共用一本漫游护照", action: "登录") {
@@ -34,112 +33,105 @@ struct PlayHubPage: View {
     /// The active run (`S.active`); 未进行 when the state is no-active or the run was finished.
     private var run: L20PlayRun? { hosted || session.state == "no-active" ? nil : session.playRun }
     private var recent: [RecapFix] { Array(session.playHistory.prefix(4)) }
+    private var largeText: Bool { typeSize.isAccessibilitySize }
 
     private var hub: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s + 2) {
+        VStack(alignment: .leading, spacing: 0) {
             if let run {
-                activeRow(run)
+                liveRow(run)
+                    .padding(.top, 4)
+                    .padding(.bottom, 12)
                     .modifier(FidDRise(index: 0, shown: shown))
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            ForEach(Array(HubGames.all.enumerated()), id: \.offset) { index, game in
-                gameCard(game)
-                    .modifier(FidDRise(index: index + 1, shown: shown))
+            VStack(spacing: 16) {
+                ForEach(Array(HubGames.all.enumerated()), id: \.offset) { index, game in
+                    gameCard(game)
+                        .modifier(FidDRise(index: index + 1, shown: shown))
+                }
             }
-            roamRow
-            HStack(spacing: CheinRadius.s - 2) {
-                quick("point.topleft.down.to.point.bottomright.curvepath", "漫游记录") { session.open("roam-history") }
-                quick("ticket", "漫游护照") { session.open("roam-passport") }
-                quick("map", "全部主题") { session.open("theme-picker") }
+            .padding(.top, 8)
+            CheinPaperGroupHeader(L20Copy.s("更多").text(lang))
+            CheinPlayGroup {
+                moreRow("safari", "城市漫游 · 迷雾", sub: "走过的街会被点亮", divider: false) { session.open("roam-start") }
+                moreRow("ticket", "漫游护照", divider: true) { session.open("roam-passport") }
+                moreRow("map", "全部主题", divider: true) { session.open("theme-picker") }
             }
             if hosted {
                 PButton("我的参与", en: "My activities", kind: .secondary) { session.open("participation-list") }
-            } else {
-                HStack {
-                    Txt("最近", style: .title3, weight: .bold)
-                    Spacer(minLength: 0)
-                    Tap(action: { session.open("roam-history") }, haptic: .selection) {
-                        HStack(spacing: CheinRadius.xs / 2) {
-                            Txt("全部", role: .secondary)
-                            Image(systemName: "chevron.right")
-                                .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(CheinColor.textSecondary)
-                        }
-                        .frame(minHeight: CheinSpace.hit)
-                        .contentShape(Rectangle())
-                    }
-                }
-                .padding(.top, CheinRadius.xs)
-                VStack(spacing: 0) {
+                    .padding(.top, 24)
+            } else if !recent.isEmpty {
+                CheinPlaySection(L20Copy.s("最近").text(lang), link: L20Copy.s("全部").text(lang)) { session.open("roam-history") }
+                CheinPlayGroup {
                     ForEach(Array(recent.enumerated()), id: \.offset) { index, item in
                         historyRow(item, index: index)
-                        if index < recent.count - 1 {
-                            CheinColor.secondaryFill.opacity(0.3).frame(height: 0.5)
-                        }
                     }
                 }
             }
+            Color.clear.frame(height: 40).accessibilityHidden(true)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.titleToContent)
+        .padding(.horizontal, 20)
         .animation(CheinMotion.push, value: run)
         .onAppear { shown = true }
     }
 
-    // MARK: active run (.pf-active)
+    // MARK: live row (.r4-live)
 
-    private var largeText: Bool { typeSize.isAccessibilitySize }
-
-    private func actionLayout(spacing: CGFloat) -> AnyLayout {
-        largeText
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
-            : AnyLayout(HStackLayout(spacing: spacing))
-    }
-
-    private func activeRow(_ run: L20PlayRun) -> some View {
-        let layout = actionLayout(spacing: CheinRadius.s)
+    private func liveRow(_ run: L20PlayRun) -> some View {
         let mode = L20PlayModes.name(run.mode)
         let status = run.paused ? "已暂停" : "进行中"
         let statusEN = run.paused ? "Paused" : "In progress"
         let detailZH = run.chapter.isEmpty ? run.title : "\(run.title) · \(run.chapter)"
         let titleEN = L20Copy.s(run.title).en
         let detailEN = run.chapter.isEmpty ? titleEN : "\(titleEN) · \(run.chapterEN)"
-        return Tap(action: { session.playOpenActive() }, haptic: .selection) {
+        let layout = largeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
+        return Button {
+            session.playOpenActive()
+        } label: {
             layout {
-                if !largeText { FidDLiveDot(paused: run.paused) }
-                VStack(alignment: .leading, spacing: largeText ? CheinRadius.xs : CheinRadius.xs / 4) {
-                    if largeText {
-                        HStack(spacing: CheinRadius.s) {
-                            FidDLiveDot(paused: run.paused)
-                            Txt(status, en: statusEN, weight: .semibold)
-                        }
-                        Txt(mode, weight: .semibold)
-                    } else {
-                        Txt("\(status) · \(mode)", en: "\(statusEN) · \(L20Copy.s(mode).en)", weight: .semibold)
-                            .lineLimit(typeSize <= .large ? 1 : nil)
-                    }
-                    Txt(detailZH, en: detailEN, style: .caption, role: .secondary)
-                        .lineLimit(largeText ? nil : 1)
+                if !largeText { liveDot }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L20Copy.both("\(status) · \(mode)", "\(statusEN) · \(L20Copy.s(mode).en)").text(lang))
+                        .font(.chein(.body, weight: .medium))
+                        .foregroundStyle(CheinPaper.ink)
+                    Text(L20Copy.both(detailZH, detailEN).text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
                 }
+                .frame(maxWidth: largeText ? .infinity : nil, alignment: .leading)
                 if !largeText { Spacer(minLength: 0) }
-                Text(L20Copy.s("继续").text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(maxWidth: largeText ? .infinity : nil, minHeight: CheinSpace.hit - CheinRadius.xs)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                    .frame(minHeight: CheinSpace.hit)
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill").font(.chein(.caption, weight: .bold))
+                    Text(L20Copy.s("继续").text(lang))
+                }
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinPaper.ground)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 36)
+                .background(CheinPaper.cream, in: Capsule())
             }
-            .padding(.horizontal, CheinRadius.s + 2)
-            .padding(.vertical, largeText ? CheinRadius.s : CheinRadius.xs / 2)
-            .frame(minHeight: CheinSpace.hit + CheinSpace.titleToContent)
-            .background(CheinColor.surface.opacity(0.7), in: CheinRadius.continuous(CheinRadius.card))
-            .overlay { CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill.opacity(0.5), lineWidth: 0.5) }
+            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
+        .buttonStyle(FidDCardPress())
         .accessibilityLabel(Text(L20Copy.both("继续 \(run.title)", "Continue \(titleEN)").text(lang)))
+        .accessibilityValue(Text(L20Copy.both("\(status) · \(detailZH)", "\(statusEN) · \(detailEN)").text(lang)))
     }
 
-    // MARK: game cards (.pf-game)
+    /// `.r4-livedot`: 10 pt accent dot with a 4 pt ring.
+    private var liveDot: some View {
+        Circle()
+            .fill(CheinPaper.accent)
+            .frame(width: 10, height: 10)
+            .padding(4)
+            .background(Circle().fill(CheinPaper.accent.opacity(0.18)))
+            .accessibilityHidden(true)
+    }
+
+    // MARK: game cards (.r4-game)
 
     private func photo(_ mode: String) -> String {
         switch mode {
@@ -150,115 +142,93 @@ struct PlayHubPage: View {
     }
 
     private func gameCard(_ game: HubGame) -> some View {
-        let footer = actionLayout(spacing: CheinRadius.s - 2)
         let active = run?.matches(game.mode) ?? false
-        let isExplore = game.mode == "explore"
-        let tint = isExplore ? Color(red: 176 / 255, green: 124 / 255, blue: 1) : game.ink.color
-        let copyWidth = lang == .en && !isExplore ? englishRuleWidth : ruleWidth
-        let tall = CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.s
-        let shape = CheinRadius.continuous(CheinRadius.l)
+        let last = hosted ? nil : lastPlayed(game.mode)
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        let footer = largeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         return ZStack(alignment: .topTrailing) {
             Button {
                 cardTaps += 1
                 start(game)
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: CheinRadius.xs - 2) {
-                        Circle().fill(tint).frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                        Txt(game.tag, style: .caption, weight: .bold)
-                    }
-                    .padding(.horizontal, CheinRadius.s - 2)
-                    .padding(.vertical, CheinRadius.xs / 2 + 1)
-                    .background(.ultraThinMaterial, in: largeText ? AnyShape(CheinRadius.continuous(CheinRadius.card)) : AnyShape(Capsule()))
-                    .padding(.trailing, CheinHit.minimum)
-                    Spacer(minLength: 4)
-                    Txt(game.title, style: .title1, weight: .heavy)
-                        .padding(.trailing, largeText ? 0 : CheinHit.minimum)
-                        .padding(.bottom, CheinRadius.xs / 2)
-                    if lang == .zh {
-                        // English hides this line (zz-en.js): the title already reads in English.
-                        Text(verbatim: game.en)
-                            .font(.chein(.footnote, weight: .semibold))
-                            .tracking(1.4)
-                            .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
-                            .padding(.bottom, CheinRadius.xs)
-                    }
-                    Txt(game.rule, style: .footnote)
-                        .lineSpacing(3)
-                        .opacity(0.82)
-                        .frame(maxWidth: largeText ? .infinity : copyWidth, alignment: .leading)
-                        .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinRadius.xs, y: 1)
-                        .padding(.bottom, CheinRadius.s)
-                    footer {
-                        HStack(spacing: CheinRadius.xs - 2) {
-                            if active {
-                                Image(systemName: "play.fill")
-                                    .font(.chein(.caption, weight: .bold))
-                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                    .foregroundStyle(tint)
+                    FidDPhoto(name: photo(game.mode))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 150)
+                        .clipped()
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .center, spacing: 12) {
+                            CheinPlaySeal(game.glyph, size: 34, state: last == nil ? .todo : .on)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L20Copy.s(game.tag).text(lang))
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(CheinPaper.accent)
+                                Text(L20Copy.s(game.title).text(lang))
+                                    .font(.cheinSerif(24, relativeTo: .title2))
+                                    .foregroundStyle(CheinPaper.ink)
                             }
-                            Text(hosted ? (isExplore ? L20Copy.both("查看订单", "View orders") : L20Copy.both("本地试玩", "Play locally")).text(lang) : L20Copy.s(active ? "继续" : "开始").text(lang))
-                                .font(.chein(.subhead, weight: .bold))
-                                .foregroundStyle(CheinColor.primaryText)
                         }
-                        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                        .frame(maxWidth: largeText ? .infinity : nil, minHeight: CheinSpace.hit)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                        .fixedSize(horizontal: !largeText, vertical: true)
-                        if !hosted, let last = lastPlayed(game.mode) {
-                            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                                Txt("上次 · \(last.title)", en: "Last played · \(L20Copy.s(last.title).en)", style: .caption, weight: .semibold)
-                                Txt(last.line, style: .caption)
-                                    .opacity(0.72)
+                        Text(L20Copy.both(game.line, game.lineEN).text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .padding(.top, 10)
+                        footer {
+                            HStack(spacing: 6) {
+                                if active {
+                                    Image(systemName: "play.fill").font(.chein(.caption, weight: .bold))
+                                }
+                                Text(capsuleTitle(active: active, explore: game.mode == "explore"))
                             }
-                            .frame(minWidth: 0, alignment: .leading)
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(active ? CheinPaper.ground : CheinPaper.ink)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 36)
+                            .background(active ? CheinPaper.cream : CheinPaper.fill, in: Capsule())
+                            .fixedSize()
+                            if let last {
+                                Text(L20Copy.both("上次 · \(last.title)", "Last · \(L20Copy.s(last.title).en)").text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinPaper.ink3)
+                                    .lineLimit(largeText ? nil : 1)
+                                    .accessibilityLabel(Text(L20Copy.both("上次 \(last.title)", "Last played \(L20Copy.s(last.title).en)").text(lang)))
+                            }
                         }
+                        .padding(.top, 14)
                     }
+                    .padding(.top, 16)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 18)
                 }
-                .padding(.horizontal, CheinRadius.s + CheinRadius.xs - 2)
-                .padding(.top, CheinRadius.s + CheinRadius.xs - 2)
-                .padding(.bottom, CheinSpace.side)
-                .frame(maxWidth: .infinity, minHeight: tall, alignment: .leading)
-                .background {
-                    ZStack {
-                        FidDPhoto(name: photo(game.mode))
-                        LinearGradient(
-                            stops: [
-                                .init(color: CheinColor.ground.opacity(0.05), location: 0),
-                                .init(color: CheinColor.ground.opacity(0.25), location: 0.45),
-                                .init(color: CheinColor.ground.opacity(0.8), location: 1)
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                        // zzz-fix: a second scrim keeps the body copy readable on bright photos.
-                        LinearGradient(
-                            stops: [
-                                .init(color: CheinColor.ground.opacity(0.08), location: 0.18),
-                                .init(color: CheinColor.ground.opacity(0.66), location: 0.52),
-                                .init(color: CheinColor.ground.opacity(0.86), location: 1)
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    }
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinPaper.card)
                 .clipShape(shape)
-                .overlay { shape.stroke(CheinColor.secondaryFill.opacity(0.3), lineWidth: 0.5) }
                 .contentShape(shape)
             }
             .buttonStyle(FidDCardPress())
             .accessibilityLabel(Text(L20Copy.s(game.title).text(lang)))
-            .accessibilityHint(Text(L20Copy.s(game.rule).text(lang)))
+            .accessibilityValue(Text(L20Copy.s(game.tag).text(lang)))
+            .accessibilityHint(Text(L20Copy.both(game.line, game.lineEN).text(lang)))
             Tap(action: { session.sheet = .hubRules(game.mode) }, haptic: .light) {
                 Image(systemName: "info.circle")
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.body, weight: .medium))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(width: 36, height: 36)
                     .background(.ultraThinMaterial, in: Circle())
+                    .overlay { Circle().strokeBorder(CheinPaper.ink.opacity(0.16), lineWidth: 0.5) }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
             .accessibilityLabel(Text(L20Copy.both("\(game.title)规则", "\(L20Copy.s(game.title).en) rules").text(lang)))
-            .padding(CheinRadius.s - 2)
+            .padding(6)
         }
+    }
+
+    private func capsuleTitle(active: Bool, explore: Bool) -> String {
+        if hosted {
+            return (explore ? L20Copy.both("查看订单", "View orders") : L20Copy.both("本地试玩", "Play locally")).text(lang)
+        }
+        return L20Copy.s(active ? "继续" : "开始").text(lang)
     }
 
     /// `P.play.lastOf`: the newest finished run of this game (计分定向 counts as 城市定向).
@@ -287,74 +257,26 @@ struct PlayHubPage: View {
         }
     }
 
-    // MARK: roam, quick links, history
+    // MARK: 更多 / 最近 (.r4-list)
 
-    private var roamRow: some View {
-        Tap(action: { session.open("roam-start") }, haptic: .selection) {
-            HStack(spacing: CheinRadius.s) {
-                Image(systemName: "safari")
-                    .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                    .background(CheinColor.success, in: CheinRadius.continuous(CheinRadius.s))
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    Txt("城市漫游 · 迷雾", weight: .bold)
-                    Txt("不挑主题，随便走走，走过的街会被点亮", style: .caption, role: .secondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-            .padding(CheinRadius.s + 2)
-            .background(
-                LinearGradient(colors: [CheinColor.success.opacity(0.22), CheinColor.surface.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: CheinRadius.continuous(CheinRadius.card)
-            )
-            .overlay { CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill.opacity(0.3), lineWidth: 0.5) }
+    private func moreRow(_ symbol: String, _ title: String, sub: String? = nil, divider: Bool, action: @escaping () -> Void) -> some View {
+        Tap(action: action, haptic: .selection) {
+            CheinPaperRowLabel(lead: .icon(symbol), title: L20Copy.s(title).text(lang), subtitle: sub.map { L20Copy.s($0).text(lang) }, divider: divider)
         }
-        .accessibilityLabel(Text(L20Copy.s("城市漫游 · 迷雾").text(lang)))
     }
 
     private func historyRow(_ item: RecapFix, index: Int) -> some View {
         Tap(action: { session.open("play-recap", state: "normal", params: ["i": "\(index)"]) }, haptic: .selection) {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                Text(verbatim: String(L20Copy.s(item.modeName).text(lang).prefix(2)))
-                    .font(.chein(.footnote, weight: .heavy))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.hit - 4, height: CheinSpace.hit - 4)
-                    .background(ink(item.mode), in: CheinRadius.continuous(CheinRadius.s))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    Txt(item.title, weight: .semibold)
-                    Txt("\(item.modeName) · \(item.when) · \(item.km) km · \(item.mins) 分钟", en: "\(L20Copy.s(item.modeName).en) · \(L20Copy.s(item.when).en) · \(item.km) km · \(item.mins) min", style: .caption, role: .secondary)
-                    Txt(item.line, style: .caption, role: .secondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-            .padding(.vertical, CheinRadius.s)
-            .frame(minHeight: CheinSpace.rowHeight)
-            .contentShape(Rectangle())
+            CheinPaperRowLabel(
+                lead: .seal(item.glyph, .on),
+                title: L20Copy.s(item.title).text(lang),
+                subtitle: L20Copy.both("\(item.modeName) · \(item.when)", "\(L20Copy.s(item.modeName).en) · \(L20Copy.s(item.when).en)").text(lang),
+                value: "\(item.km) km",
+                tall: true,
+                divider: index > 0
+            )
         }
     }
-
-    private func quick(_ system: String, _ title: String, action: @escaping () -> Void) -> some View {
-        Tap(action: action, haptic: .selection) {
-            VStack(spacing: CheinRadius.xs) {
-                Image(systemName: system).font(.chein(.title3, weight: .semibold))
-                Txt(title, style: .footnote, weight: .semibold, align: .center)
-            }
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.titleToContent - 2)
-            .background(CheinColor.surface.opacity(0.6), in: CheinRadius.continuous(CheinRadius.m))
-            .overlay { CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.secondaryFill.opacity(0.3), lineWidth: 0.5) }
-        }
-    }
-
-    private func ink(_ mode: String) -> Color { FidDMode.tint(mode) }
 }
 
 /// Mode tints. Explore purple, orient orange, monopoly red and roam teal map to accent, warning, destructive, success.
@@ -485,106 +407,192 @@ fileprivate struct FidDPrism: View {
     }
 }
 
-/// play-recap: the shared finish screen. `zz-replay.js` replaces the cover with the route replay + share card.
+/// play-recap (proto/integrated-1218 `gameplay/zzzz-r4-1219f.js` `R4.rebuild('play-recap', '*')`): kicker · when,
+/// serif moment title, km · minutes, the stamp card (stop / shop / checkpoint seals land one by one, or the one 店 seal
+/// for 大富翁), three big NRC numbers, the 本局 row, and the docked 漫游记录 / 再玩一局 pair. Share sits in the nav.
 struct PlayRecapPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L20Session
+    @State private var landed = 0
 
     private var recap: RecapFix { session.playRecap(for: session.state) }
 
-    private var record: FidDReplayRecord {
-        FidDReplayRecord(
-            title: recap.title,
-            when: recap.when,
-            km: Double(recap.km) ?? 0,
-            mins: Int(recap.mins) ?? 0,
-            stamps: recap.seals ?? 5,
-            pct: 12.9,
-            glyph: recap.glyph
-        )
+    @ViewBuilder var body: some View {
+        PlayScreen(navTitle: "本局回顾", trailing: .share, paper: true) {
+            VStack(alignment: .leading, spacing: 0) {
+                moment
+                stampCard
+                    .padding(.top, 22)
+                stats
+                    .padding(.top, 26)
+                if !recap.line.isEmpty {
+                    CheinPaperGroupHeader(L20Copy.s("本局").text(lang))
+                    CheinPlayGroup {
+                        CheinPaperRowLabel(lead: .icon("flag"), title: L20Copy.s(recap.line).text(lang), chevron: false)
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .id("\(session.state)-\(session.params["i"] ?? "")-\(recap.title)")
+        } bottom: {
+            HStack(spacing: 12) {
+                Button(L20Copy.s("漫游记录").text(lang)) { session.open("roam-history") }
+                    .buttonStyle(CheinPaperButtonStyle(prominent: false))
+                Button(L20Copy.s("再玩一局").text(lang)) { session.open("play-hub") }
+                    .buttonStyle(CheinPaperButtonStyle(prominent: true))
+            }
+            .padding(.top, 14)
+        }
+        .cheinHaptic(.success, trigger: landed > 0)
+        .task(id: recap.title) { await land() }
     }
 
-    @ViewBuilder var body: some View {
-        PlayScreen(navTitle: "本局回顾") {
-            VStack(alignment: .leading, spacing: 0) {
-                FidDReplay(record: record)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, -CheinSpace.cardGap)
-                    .id("\(session.state)-\(session.params["i"] ?? "")-\(recap.title)")
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(L20Copy.s(recap.modeName).text(lang))
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(FidDMode.tint(recap.mode))
-                        .padding(.top, CheinSpace.side)
-                    Txt(recap.title, style: .title2, weight: .heavy)
-                        .padding(.vertical, CheinRadius.xs / 4)
-                    Txt("\(recap.when) · \(recap.km) km · \(recap.mins) 分钟", en: "\(L20Copy.s(recap.when).en) · \(recap.km) km · \(recap.mins) min", style: .footnote, role: .secondary)
-                    HStack(spacing: CheinRadius.s - 2) {
-                        ForEach(Array(recap.stats.enumerated()), id: \.offset) { _, item in
-                            VStack(spacing: CheinRadius.xs / 4) {
-                                Text(L20Copy.s(item.0).text(lang))
-                                    .font(.chein(.title1, weight: .heavy))
-                                    .monospacedDigit()
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                                Txt(item.1, style: .caption, role: .secondary, align: .center)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(CheinRadius.s)
-                            .background(CheinColor.surface.opacity(0.7), in: CheinRadius.continuous(CheinRadius.m))
-                            .accessibilityElement(children: .combine)
-                        }
+    /// `R4.moment(title, kicker, sub)`.
+    private var moment: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L20Copy.both("\(recap.modeName) · \(recap.when)", "\(L20Copy.s(recap.modeName).en) · \(L20Copy.s(recap.when).en)").text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.accent)
+            Text(L20Copy.s(recap.title).text(lang))
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .foregroundStyle(CheinPaper.ink)
+                .padding(.top, 4)
+                .accessibilityAddTraits(.isHeader)
+            Text(L20Copy.both("\(recap.km) km · \(recap.mins) 分钟", "\(recap.km) km · \(recap.mins) min").text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+                .padding(.top, 8)
+        }
+        .padding(.top, 6)
+    }
+
+    /// `.r4-card.r4-stamp`: card ground, 22 pt corners, 18 pt padding.
+    @ViewBuilder private var stampCard: some View {
+        Group {
+            if recap.mode == "monopoly" {
+                HStack(spacing: 16) {
+                    CheinPlaySeal("店", size: 72, state: .on)
+                        .modifier(RecapDrop(index: 0, landed: landed, reduce: reduceMotion))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L20Copy.s("新占 · 永康路 39 号").text(lang))
+                            .font(.chein(.body, weight: .medium))
+                            .foregroundStyle(CheinPaper.ink)
+                        Text(L20Copy.s("徐汇梧桐区 · 第 7 格").text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
                     }
-                    .padding(.vertical, CheinSpace.side)
-                    if let stamps = recap.stamps {
-                        Flow {
-                            ForEach(Array(stamps.enumerated()), id: \.offset) { index, name in
-                                FidDStampDisc(name: name, on: index < (recap.seals ?? 4))
-                            }
-                        }
-                        .padding(.top, CheinRadius.xs - 2)
-                        .padding(.bottom, CheinRadius.xs / 2)
-                    }
-                    Txt(recap.line, style: .footnote, role: .secondary)
-                        .lineSpacing(CheinRadius.xs / 2)
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .accessibilityElement(children: .combine)
+            } else {
+                let row = RecapSeals.row(for: recap)
+                HStack(alignment: .top, spacing: 6) {
+                    ForEach(Array(row.stops.enumerated()), id: \.offset) { index, stop in
+                        VStack(spacing: 6) {
+                            CheinPlaySeal(stop.0, size: recap.mode == "score" ? 40 : 38, state: index < row.done ? .on : (index == row.done ? .next : .todo))
+                                .modifier(RecapDrop(index: index, landed: index < row.done ? landed : 1, reduce: reduceMotion))
+                            Text(L20Copy.s(stop.1).text(lang))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinPaper.ink2)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L20Copy.both("\(row.label) \(row.done)/\(row.stops.count)", "\(L20Copy.s(row.label).en) \(row.done)/\(row.stops.count)").text(lang)))
             }
-        } bottom: {
-            HStack(spacing: CheinRadius.s - 2) {
-                PButton("漫游记录", kind: .secondary) { session.open("roam-history") }
-                PButton("再玩一局") { session.open("play-hub") }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    /// `R4.stats(big, { cols: 3, cls: 'big' })`.
+    private var stats: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(Array(RecapSeals.bigNumbers(for: recap).enumerated()), id: \.offset) { _, item in
+                CheinPlayStat(item.value, unit: item.unit.map { L20Copy.s($0).text(lang) }.flatMap { $0.isEmpty ? nil : $0 }, label: L20Copy.s(item.label).text(lang), big: true)
             }
-            .padding(.bottom, -CheinSpace.side)
+        }
+    }
+
+    /// `R4.stampIn`: seals drop 60 ms apart after 180 ms, then one success haptic. Reduce Motion: no motion, same haptic.
+    private func land() async {
+        landed = 0
+        try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 120))
+        landed = 1
+    }
+}
+
+/// `.r4-drop`: scale 1.6 → 0.94 → 1, −8° → −2°, on the stamp spring; index × 60 ms.
+private struct RecapDrop: ViewModifier {
+    let index: Int
+    let landed: Int
+    let reduce: Bool
+
+    func body(content: Content) -> some View {
+        let on = landed > 0 || reduce
+        content
+            .scaleEffect(on ? 1 : 1.6)
+            .rotationEffect(.degrees(on ? 0 : -6))
+            .opacity(on ? 1 : 0)
+            .animation(reduce ? nil : .spring(response: 0.42, dampingFraction: 0.55).delay(0.18 + Double(index) * 0.06), value: landed)
+    }
+}
+
+/// The recap's seal rows and big numbers (proto `FE_NODES` / `OR_STOPS` / `SC_PTS` and the `big` table).
+enum RecapSeals {
+    struct Row {
+        let stops: [(String, String)]
+        let done: Int
+        let label: String
+    }
+
+    struct Number {
+        let value: String
+        let unit: String?
+        let label: String
+    }
+
+    static let explore: [(String, String)] = [("猫", "一只猫咖啡"), ("面", "慎成里面包房"), ("花", "嘉澜庭花店"), ("照", "永嘉路照相馆"), ("茶", "老洋房茶室"), ("书", "步高里书店")]
+    static let orient: [(String, String)] = [("码", "老码头"), ("源", "外滩源"), ("门", "老门柱"), ("咖", "河畔咖啡"), ("豆", "巷口豆浆"), ("铺", "十六铺")]
+    static let score: [(String, String)] = [("一", "检查点 1"), ("二", "检查点 2"), ("三", "检查点 3"), ("四", "检查点 4"), ("五", "检查点 5")]
+
+    static func row(for recap: RecapFix) -> Row {
+        switch recap.mode {
+        case "explore": return Row(stops: explore, done: recap.seals ?? 4, label: "印章")
+        case "score": return Row(stops: score, done: score.count, label: "检查点")
+        default: return Row(stops: orient, done: orient.count, label: "站点")
+        }
+    }
+
+    /// The run's own stats; 公里 reads as `2.2 km · 距离` and 第 N as `N 名 · 全场`, as the prototype sets them.
+    static func bigNumbers(for recap: RecapFix) -> [Number] {
+        recap.stats.map { value, label in
+            if label == "公里" { return Number(value: value, unit: "km", label: "距离") }
+            if value.hasPrefix("第 ") { return Number(value: String(value.dropFirst(2)), unit: "名", label: label) }
+            return Number(value: value, unit: nil, label: label)
         }
     }
 }
 
-/// `.pf-stamps span` — collected stamps are solid and tilted, missing ones dashed.
-fileprivate struct FidDStampDisc: View {
-    @Environment(\.cheinLang) private var lang
-    let name: String
-    let on: Bool
+#Preview("开始漫游 · active run") {
+    PlayHubPage()
+        .environmentObject(L20Session(pageID: "play-hub", state: "normal"))
+        .preferredColorScheme(.dark)
+}
 
-    @ViewBuilder var body: some View {
-        let side = CheinSpace.rowHeight - 4
-        Text(L20Copy.s(name).text(lang))
-            .font(.chein(.caption, weight: .bold))
-            .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textSecondary)
-            .multilineTextAlignment(.center)
-            .minimumScaleFactor(0.6)
-            .padding(CheinRadius.xs / 2)
-            .frame(width: side, height: side)
-            .background(on ? CheinColor.accent.opacity(0.18) : Color.clear, in: Circle())
-            .overlay {
-                if on {
-                    Circle().stroke(CheinColor.accent, lineWidth: 2)
-                } else {
-                    Circle().stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
-                }
-            }
-            .rotationEffect(.degrees(on ? -8 : 0))
-            .accessibilityLabel(Text(L20Copy.both("\(name)\(on ? "，已体验" : "，未体验")", "\(L20Copy.s(name).en)\(on ? ", visited" : ", not visited")").text(lang)))
-    }
+#Preview("本局回顾 · 自由探索") {
+    PlayRecapPage()
+        .environmentObject(L20Session(pageID: "play-recap", state: "explore"))
+        .preferredColorScheme(.dark)
+}
+
+#Preview("本局回顾 · 城市大富翁") {
+    PlayRecapPage()
+        .environmentObject(L20Session(pageID: "play-recap", state: "monopoly"))
+        .preferredColorScheme(.dark)
 }

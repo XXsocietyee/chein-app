@@ -240,3 +240,4 @@ private struct L06RouteStack: View {
 #Preview("聊天") { L06MessagesScreen(pageID: "im-chat", state: "normal").cheinMessagesPreview(true) }
 #Preview("频道") { L06MessagesScreen(pageID: "channel-chat", state: "normal").cheinMessagesPreview(true) }
 #Preview("帖文") { L06MessagesScreen(pageID: "post-detail", state: "normal").cheinMessagesPreview(true) }
+#Preview("新建帖文") { L06MessagesScreen(pageID: "post-compose", state: "normal").cheinMessagesPreview(true) }

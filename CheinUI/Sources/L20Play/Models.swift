@@ -179,13 +179,17 @@ struct HubGame {
     let rule: String
     let ink: Ink
     let page: String
+    /// `.r4-game` seal glyph and its one line (proto `zzzz-r4-1219f.js` GAMES).
+    var glyph: String = ""
+    var line: String = ""
+    var lineEN: String = ""
 }
 
 enum HubGames {
     static let all: [HubGame] = [
-        HubGame(mode: "orient", title: "城市定向", en: "CITY ORIENTEERING", tag: "主题路线 · 按顺序", rule: "跟着主题故事一站一站走：到点打卡、解谜，过章节门开下一章。也可以玩限时的计分定向。", ink: .warning, page: "play-session"),
-        HubGame(mode: "explore", title: "自由探索", en: "FREE EXPLORE", tag: "主题卡包 · 不分先后", rule: "拆开主题卡包，几家互补的店和地点一次发给你。想去哪家先去哪家，体验一家盖一枚章。", ink: .accent, page: "fe-play"),
-        HubGame(mode: "monopoly", title: "城市大富翁", en: "CITY MONOPOLY", tag: "仅 App", rule: "街上的店就是地产格。到店拍照打卡占下它，别人来打卡付你租金；对手的店用 d20 挑战。", ink: .destructive, page: "monopoly")
+        HubGame(mode: "orient", title: "城市定向", en: "CITY ORIENTEERING", tag: "主题路线 · 按顺序", rule: "跟着主题故事一站一站走：到点打卡、解谜，过章节门开下一章。也可以玩限时的计分定向。", ink: .warning, page: "play-session", glyph: "定", line: "跟着故事，一站一站解锁", lineEN: "Follow the story, one stop at a time"),
+        HubGame(mode: "explore", title: "自由探索", en: "FREE EXPLORE", tag: "主题卡包 · 不分先后", rule: "拆开主题卡包，几家互补的店和地点一次发给你。想去哪家先去哪家，体验一家盖一枚章。", ink: .accent, page: "fe-play", glyph: "探", line: "几家好店，想去哪家先去哪家", lineEN: "A few good shops, in any order you like"),
+        HubGame(mode: "monopoly", title: "城市大富翁", en: "CITY MONOPOLY", tag: "仅 App", rule: "街上的店就是地产格。到店拍照打卡占下它，别人来打卡付你租金；对手的店用 d20 挑战。", ink: .destructive, page: "monopoly", glyph: "店", line: "到店打卡，占下整条街", lineEN: "Check in at shops and take the whole street")
     ]
 
     static let rules: [String: [(String, String)]] = [
