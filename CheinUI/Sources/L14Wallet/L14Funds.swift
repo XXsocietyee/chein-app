@@ -154,8 +154,9 @@ struct L14WithdrawHistory: View {
                     system: "wallet.pass",
                     title: session.t(L14Copy.noWithdrawals),
                     detail: session.t(L14Copy.noWithdrawalsDetail),
-                    primaryTitle: session.t(L14Copy.goWithdraw),
-                    primaryAction: { session.go(CheinLink.to("withdraw-apply")) },
+                    // QA-163 (OD #41): no 去提现 entry without a counterpart to settle with (live has no counterpart read).
+                    primaryTitle: session.counterpart == nil ? nil : session.t(L14Copy.goWithdraw),
+                    primaryAction: session.counterpart == nil ? nil : { session.go(CheinLink.to("withdraw-apply")) },
                     framed: true
                 )
             case "normal", "more-error":

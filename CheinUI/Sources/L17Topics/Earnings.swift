@@ -6,7 +6,6 @@ import CheinRoute
 
 struct L17Earnings: View {
     @Binding var session: L17Session
-    @State private var showContact = false
     /// Live read (`L17TopicsData.l17Earnings`); nil until the first load or when no provider is registered.
     @State private var live: CheinLoad<L17LiveEarnings>?
     @Environment(\.cheinLang) private var lang
@@ -63,7 +62,6 @@ struct L17Earnings: View {
                 content
             }
         }
-        .cheinWithdrawalContact(isPresented: $showContact)
         .task { await reload() }
     }
 
@@ -141,8 +139,12 @@ struct L17Earnings: View {
             L17EarnCountUp(target: empty ? 0 : balance, animated: state == "normal")
                 .padding(.top, L17Metric.tight)
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
-                action("arrow.right", L17Copy("提现", "Withdraw"), primary: true) {
-                    showContact = true
+                // QA-163 (OWNER-DECISIONS-1219 #5/#23/#41): 提现 opens the withdrawal page (amounts + the counterpart's
+                // WeChat, no money moves), not the platform support alert. Live has no counterpart read, so no entry.
+                if !L17Live.isLive {
+                    action("arrow.right", L17Copy("提现", "Withdraw"), primary: true) {
+                        session.go("withdraw-apply")
+                    }
                 }
                 action("list.bullet", L17Copy("明细", "Details"), primary: false) { session.go("income-detail") }
                 action("chart.bar", L17Copy("分析", "Analytics"), primary: false) { session.go("earnings-analysis") }
@@ -289,10 +291,15 @@ struct L17Earnings: View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
             L17Text(L17Copy("我的资产", "My assets"), style: .title3, weight: .bold)
             VStack(spacing: 0) {
-                Button(action: { showContact = true }) {
+                if L17Live.isLive {
+                    // QA-163 (OD #41): no withdrawal entry without a counterpart; the amount stays visible.
                     asset(L17Copy("可提现", "Withdrawable"), withdrawableText, "dollarsign.circle")
+                } else {
+                    Button(action: { session.go("withdraw-apply") }) {
+                        asset(L17Copy("可提现", "Withdrawable"), withdrawableText, "dollarsign.circle")
+                    }
+                    .buttonStyle(L17EarnRowPress())
                 }
-                .buttonStyle(L17EarnRowPress())
                 L17EarnHairline()
                 Button(action: {
                     session.ask(L17Dialog(
@@ -410,7 +417,6 @@ struct L17ReceiverSheet: View {
 
 struct L17IncomeDetail: View {
     @Binding var session: L17Session
-    @State private var showContact = false
     @State private var segment = 0
     @State private var filter = 0
     @State private var loadingMore = false
@@ -545,7 +551,6 @@ struct L17IncomeDetail: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .cheinWithdrawalContact(isPresented: $showContact)
         .task(id: filter) { await reload() }
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "income-ok" {
@@ -770,8 +775,11 @@ struct L17IncomeDetail: View {
             }
             .buttonStyle(L17PressStyle())
             .l17EarnRise(0)
-            CheinButton(L17Copy("联系平台客服提现", "Contact platform support to withdraw").text(lang)) {
-                showContact = true
+            // QA-163 (OD #23/#41): the counterpart settles withdrawals, not platform support; live has no counterpart read.
+            if !L17Live.isLive {
+                CheinButton(L17Copy("提现", "Withdraw").text(lang)) {
+                    session.go("withdraw-apply")
+                }
             }
             L17Text(L17Copy("各主题结算", "Settlement by theme"), style: .title3, weight: .bold)
                 .padding(.top, L17Metric.block)
