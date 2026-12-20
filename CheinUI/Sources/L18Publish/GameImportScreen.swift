@@ -583,7 +583,7 @@ struct GameImportScreen: View {
                             .clipShape(CheinRadius.continuous(CheinRadius.m))
                             .overlay(alignment: .topTrailing) {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(.chein(.caption, weight: .bold))
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .frame(width: 22, height: 22)
                                     .background(CheinColor.primaryText.opacity(0.6), in: Circle())
@@ -878,7 +878,7 @@ struct GameImportScreen: View {
         return ScrollView {
             VStack(spacing: 0) {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 34, weight: .bold))
+                    .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.accent)
                     .frame(width: 84, height: 84)
                     .background(CheinColor.surface, in: Circle())
@@ -925,7 +925,7 @@ struct GameImportScreen: View {
 // MARK: - Pieces
 
 /// `.gi-in`: 56 pt rounded dark field.
-private struct GameImportFieldStyle: ViewModifier {
+struct GameImportFieldStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(.chein(.body))
@@ -938,7 +938,7 @@ private struct GameImportFieldStyle: ViewModifier {
 }
 
 /// Row highlight for the tappable 试玩一下 row (`.gi-row.tap:active`).
-private struct GameImportRowStyle: ButtonStyle {
+struct GameImportRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(CheinColor.secondaryFill.opacity(configuration.isPressed ? 0.4 : 0))
@@ -947,7 +947,7 @@ private struct GameImportRowStyle: ButtonStyle {
 }
 
 /// White (primary) or grey (secondary) pill; disabled = grey with tertiary text (`.gi-bar .btn:disabled`).
-private struct GameImportPill: View {
+struct GameImportPill: View {
     @Environment(\.cheinLang) private var lang
     var title: CheinCopy
     var primary: Bool
@@ -976,7 +976,7 @@ private struct GameImportPill: View {
 }
 
 /// `.gi-row .spin`: 20 pt ring with a white head; holds still under Reduce Motion.
-private struct GameImportSpinner: View {
+struct GameImportSpinner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var turning = false
 
@@ -999,7 +999,7 @@ private struct GameImportSpinner: View {
 // MARK: - Choice sheets (mini-program 选择玩法 pattern)
 
 /// 退出 · title · 完成.
-private struct GameImportSheetHeader: View {
+struct GameImportSheetHeader: View {
     @Environment(\.cheinLang) private var lang
     var title: CheinCopy
     var canFinish: Bool
@@ -1031,7 +1031,7 @@ private struct GameImportSheetHeader: View {
 }
 
 /// Category tags that scroll sideways, an icon before each label; the chosen tag is white.
-private struct GameImportTags: View {
+struct GameImportTags: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var tabs: [(title: CheinCopy, icon: String)]
@@ -1071,7 +1071,7 @@ private struct GameImportTags: View {
 }
 
 /// Option rows: icon tile + name + note + check circle.
-private struct GameImportOptionList: View {
+struct GameImportOptionList: View {
     @Environment(\.cheinLang) private var lang
     var options: [GameImportOption]
     var isOn: (Int) -> Bool
@@ -1109,7 +1109,7 @@ private struct GameImportOptionList: View {
                             if on {
                                 Circle().fill(CheinColor.primaryFill)
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.chein(.caption, weight: .bold))
                                     .foregroundStyle(CheinColor.primaryText)
                                     .transition(.scale.combined(with: .opacity))
                             }
@@ -1135,7 +1135,7 @@ private struct GameImportOptionList: View {
 }
 
 /// Native sheet whose detent follows its content's height (also while switching tabs).
-private struct GameImportFittedSheet<Content: View>: View {
+struct GameImportFittedSheet<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var content: () -> Content
     @State private var height: CGFloat = 360

@@ -62,7 +62,10 @@ extension EnvironmentValues {
 
 extension L18Publish {
     /// Editing tasks: presented modally, with Cancel (which asks before dropping edits) instead of a back.
-    static func isEditor(_ id: String) -> Bool { id == "template-editor" || id == "publish-activity" }
+    /// Topic and template editors and the activity editor: full-screen covers with Cancel
+    /// (leading) and Done / the commit (trailing).
+    static func isEditor(_ id: String) -> Bool { editorIDs.contains(id) }
+    static let editorIDs: Set<String> = ["template-editor", "publish-activity", "publish-topic", "project-edit"]
 }
 
 extension View {
