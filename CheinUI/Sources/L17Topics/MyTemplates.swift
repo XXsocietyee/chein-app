@@ -48,7 +48,7 @@ enum L17MyTplStatus: String, Equatable {
         switch self {
         case .live: L17Copy("已上架", "Listed")
         case .review: L17Copy("审核中", "Under review")
-        case .draft: L17Copy("草稿", "Drafts")
+        case .draft: L17Copy("草稿", "Draft")
         case .rejected: L17Copy("未通过", "Didn't pass")
         }
     }
@@ -119,7 +119,7 @@ enum L17MyTplFixtures {
         mineRow("g2", .live, L17Copy("128 次采用", "Used 128 times")),
         mineRow("g4", .review, L17Copy("提交于今天 10:24", "Submitted today 10:24")),
         mineRow("g8", .draft, L17Copy("上次编辑 昨天", "Last edited yesterday")),
-        mineRow("g5", .rejected, L17Copy("封面包含第三方商标，请替换后重新提交", "The cover shows a third-party trademark. Replace it and resubmit"))
+        mineRow("g5", .rejected, L17Copy("封面需更换", "Cover needs replacing"))
     ]
 
     static let fav: [L17MyTplRow] = [favRow("g1"), favRow("g3"), favRow("g7")]
@@ -135,7 +135,7 @@ enum L17MyTplFixtures {
         ),
         L17MyTplRow(
             id: "imp-3", title: L17Copy("霓虹答题夜", "Neon Quiz Night"), cover: "city-camera.jpg", symbol: "gamecontroller",
-            status: .rejected, note: L17Copy("答题 · 游戏里有外部付费入口，去掉后重新导入", "Answer · The game has an outside payment link. Remove it and import again")
+            status: .rejected, note: L17Copy("答题 · 含外部付费入口", "Quiz · Has an outside payment link")
         )
     ]
 }
@@ -147,6 +147,10 @@ private enum L17MyTplMetric {
     static var more: CGFloat { CheinRadius.l + CheinRadius.xs }
     static var rowGap: CGFloat { CheinRadius.s + CheinRadius.xs / 4 }
     static var divider: CGFloat { CheinRadius.xs / 16 }
+    /// `.r2a-mtl` list corner (22 pt).
+    static var listRadius: CGFloat { CheinPaperMetric.listRadius }
+    /// `.mt-st i`: the 8 pt status dot.
+    static var dot: CGFloat { CheinRadius.xs }
 }
 
 private struct L17MyTplTarget: Identifiable, Equatable {
@@ -165,6 +169,7 @@ struct L17MyTemplates: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var list: L17MyTplList
     @State private var mine = L17MyTplStore.mine
     @State private var fav = L17MyTplStore.fav
@@ -213,8 +218,9 @@ struct L17MyTemplates: View {
         L17Screen(title: L17Copy("我的模板", "My templates")) {
             content
                 .padding(.horizontal, L17Metric.inset)
-                .padding(.bottom, L17Metric.section * 4)
+                .padding(.bottom, L17Metric.block)
         }
+        .l17BottomBar { dock }
         .overlay(alignment: .bottom) { undoLayer }
         .task { await loadMine() }
         .cheinActions(
@@ -252,18 +258,18 @@ struct L17MyTemplates: View {
         case "error":
             L17ProjStateBox(
                 symbol: "exclamationmark.triangle",
-                title: L17Copy("我的模板没有加载出来", "My templates didn't load"),
+                title: L17Copy("我的模板没能加载", "Couldn't load your templates"),
                 detail: L17Copy("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                 actionTitle: L17Copy("重新加载", "Reload"),
                 bordered: false
             ) { retry() }
         case "loading":
-            VStack(alignment: .leading, spacing: L17Metric.inset) {
+            VStack(alignment: .leading, spacing: L17Metric.block) {
                 if L17MyTplList.shown.count > 1 { segment }
                 skeleton
             }
         default:
-            VStack(alignment: .leading, spacing: L17Metric.inset) {
+            VStack(alignment: .leading, spacing: L17Metric.block) {
                 if L17MyTplList.shown.count > 1 { segment }
                 listBody(list)
                     .id(list)
@@ -272,6 +278,7 @@ struct L17MyTemplates: View {
         }
     }
 
+    /// `ui.seg` 我发布的 4 · 收藏 3 · 导入的 3: the kit's segmented control (system behaviour, `.selection` haptic).
     private var segment: some View {
         let selection = Binding<L17MyTplList>(
             get: { session.pageState == "loading" ? .mine : list },
@@ -280,15 +287,11 @@ struct L17MyTemplates: View {
                 withAnimation(reduceMotion ? nil : CheinMotion.push) { list = next }
             }
         )
-        return Picker(selection: selection) {
-            ForEach(L17MyTplList.shown, id: \.self) { item in
-                Text("\(item.title.text(lang)) \(rows(item).count)").tag(item)
-            }
-        } label: {
-            Text(L17Copy("我的模板", "My templates").text(lang))
-        }
-        .pickerStyle(.segmented)
-        .cheinHaptic(.selection, trigger: list)
+        return CheinSegmentedChoice(
+            L17Copy("我的模板", "My templates").text(lang),
+            selection: selection,
+            options: L17MyTplList.shown.map { item in (item, "\(item.title.text(lang)) \(rows(item).count)") }
+        )
     }
 
     @ViewBuilder
@@ -310,28 +313,56 @@ struct L17MyTemplates: View {
                 }
             }
             .padding(.vertical, CheinRadius.xs / 2)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            footer(list)
+            .background(CheinColor.surface, in: CheinRadius.continuous(L17MyTplMetric.listRadius))
+            inlineFooter(list)
         }
     }
 
-    @ViewBuilder
-    private func footer(_ list: L17MyTplList) -> some View {
+    /// QA-175: game import shows in sample builds or when `CheinSessionPage.gameImportLive` is on.
+    private static var gameImportShown: Bool {
+        CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive
+    }
+
+    /// The list's add action, or nil (收藏 has none; an empty list carries the action in its empty state).
+    private var dockAction: (title: CheinCopy, page: String)? {
+        guard !["signed-out", "error", "loading", "empty"].contains(phase), !rows(list).isEmpty else { return nil }
         switch list {
         case .mine:
-            footButton(L17Copy("发布玩法模板", "Publish game")) { session.go("publish-template") }
+            return (L17Copy("发布玩法模板", "Publish a game template"), "publish-template")
         case .imported:
-            VStack(spacing: CheinRadius.s - 2) {
-                if CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive {
-                    footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
-                }
-                // Owner 12-19 #16 / #51: AR model import sits beside game import (L18 ar-import).
-                if CheinData.showsSample("ar-import") {
-                    footButton(L17Copy("导入 AR 模型", "Import AR model")) { session.go("ar-import") }
+            // QA-175: 导入游戏 is reachable whenever the live game-import gate is on, not only in sample builds.
+            if Self.gameImportShown { return (L17Copy("导入游戏", "Import a game"), "game-import") }
+            if CheinData.showsSample("ar-import") { return (L17Copy("导入 AR 模型", "Import AR model"), "ar-import") }
+            return nil
+        case .fav:
+            return nil
+        }
+    }
+
+    /// `R.cta(R.btn(add, { icon: 'plus' }))`: the one primary action, docked at the bottom.
+    @ViewBuilder
+    private var dock: some View {
+        if let action = dockAction {
+            Button(action: { session.go(action.page) }) {
+                HStack(spacing: CheinRadius.xs) {
+                    Image(systemName: "plus")
+                        .accessibilityHidden(true)
+                    Text(action.title.text(lang))
                 }
             }
-        case .fav:
-            EmptyView()
+            .buttonStyle(CheinDockButtonStyle(.primary))
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, CheinRadius.xs + CheinRadius.xs / 4)
+            .padding(.bottom, CheinRadius.xs)
+        }
+    }
+
+    /// Owner 12-19 #16 / #51: AR model import sits beside game import (L18 ar-import), as a secondary pill under the
+    /// imported list while 导入游戏 holds the dock.
+    @ViewBuilder
+    private func inlineFooter(_ list: L17MyTplList) -> some View {
+        if list == .imported, Self.gameImportShown, CheinData.showsSample("ar-import") {
+            footButton(L17Copy("导入 AR 模型", "Import AR model")) { session.go("ar-import") }
         }
     }
 
@@ -401,7 +432,7 @@ struct L17MyTemplates: View {
             }
         }
         .padding(.vertical, CheinRadius.xs / 2)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(L17MyTplMetric.listRadius))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
     }
@@ -421,14 +452,20 @@ struct L17MyTemplates: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75) {
-                            if let status = row.status { chip(status) }
+                        // `.mt-st` dot + word, `·`, then the note on one line (kobra Item subtitle).
+                        HStack(spacing: CheinRadius.xs * 0.75) {
+                            if let status = row.status {
+                                dot(status)
+                                Text(verbatim: "·")
+                                    .foregroundStyle(CheinColor.textTertiary)
+                                    .accessibilityHidden(true)
+                            }
                             Text(row.note.text(lang))
-                                .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textSecondary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                .truncationMode(.tail)
                         }
+                        .font(.chein(.footnote))
                     }
                     Spacer(minLength: 0)
                 }
@@ -442,7 +479,7 @@ struct L17MyTemplates: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: L17MyTplMetric.more, height: L17MyTplMetric.more)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .background(CheinPaper.fill, in: Circle())
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Circle())
             }
@@ -455,15 +492,17 @@ struct L17MyTemplates: View {
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
-    private func chip(_ status: L17MyTplStatus) -> some View {
-        Text(status.label.text(lang))
-            .font(.chein(.caption, weight: .semibold))
-            .foregroundStyle(status.tint)
-            .lineLimit(1)
-            .padding(.horizontal, CheinRadius.xs - 1)
-            .padding(.vertical, CheinRadius.xs / 4)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-            .fixedSize()
+    private func dot(_ status: L17MyTplStatus) -> some View {
+        HStack(spacing: CheinRadius.xs * 0.75) {
+            Circle()
+                .fill(status.tint)
+                .frame(width: L17MyTplMetric.dot, height: L17MyTplMetric.dot)
+                .accessibilityHidden(true)
+            Text(status.label.text(lang))
+                .foregroundStyle(CheinColor.textSecondary)
+                .lineLimit(1)
+        }
+        .fixedSize()
     }
 
     // MARK: actions

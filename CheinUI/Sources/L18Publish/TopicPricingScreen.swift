@@ -2,6 +2,9 @@ import CheinRoute
 import SwiftUI
 import CheinDesign
 
+/// Merchant side, always light (OWNER-DECISIONS #12): `CheinColor` is the light merchant palette in this file.
+private typealias CheinColor = L18TpmInk
+
 // Prototype: proto/pages/topic-template/topic.js · topic-pricing (prCalc / prUpdate / pr-* actions) and
 // topic-pricing-partner (PARTNER, profile sheet), styled by native.js (.topic-template-pr-seg).
 
@@ -24,7 +27,7 @@ struct TopicPricingScreen: View {
     @State private var pushed: L18Route?
 
     private static let heading = CheinCopy(zh: "确认终价", en: "Confirm final price")
-    private static let confirmTitle = CheinCopy(zh: "确认终价并提交开售审核", en: "Confirm final price and submit for sales review")
+    private static let confirmTitle = CheinCopy(zh: "确认终价并提交审核", en: "Confirm and submit")
 
     init(state: String) {
         self.state = state
@@ -69,6 +72,7 @@ struct TopicPricingScreen: View {
         .cheinHaptic(.success, trigger: savedTick)
         .accessibilityIdentifier(opened ?? "topic-pricing")
         .l18Push($pushed)
+        .l18TpmMerchant()
     }
 
     // MARK: states
@@ -108,6 +112,7 @@ struct TopicPricingScreen: View {
             }
         default:
             scroll { form }
+                .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         }
     }
 
@@ -121,163 +126,177 @@ struct TopicPricingScreen: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    // MARK: form
+    // MARK: form (r2 topic-pricing: segment → 你的终价 → kv → 带队成本 → 结算待处理 → 合作阵容, one docked CTA)
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            L18TpmSegment(
-                items: [CheinCopy(zh: "有人带", en: "Someone leading"), CheinCopy(zh: "无人带", en: "No one leading")],
+        VStack(alignment: .leading, spacing: 0) {
+            CheinSegmentedChoice(
+                CheinCopy(zh: "带队方式", en: "Guiding").text(lang),
                 selection: $segment,
-                enabled: !locked
+                options: [
+                    (0, CheinCopy(zh: "有人带", en: "Guided").text(lang)),
+                    (1, CheinCopy(zh: "无人带", en: "Self-guided").text(lang))
+                ]
             )
+            .disabled(locked)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.xs / 4)
+            .padding(.top, CheinRadius.xs / 2)
+
+            if live == "saved" {
+                HStack(spacing: CheinRadius.xs - 2) {
+                    Circle().fill(CheinColor.success).frame(width: 7, height: 7).accessibilityHidden(true)
+                    L18TpmLabel(copy: CheinCopy(zh: "终价已确认 · 等待开售审核", en: "Price confirmed · awaiting sale review"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.titleToContent - 2)
+                .accessibilityElement(children: .combine)
+                .transition(.l18TpmInsert)
+            }
+
+            finalBlock
+                .padding(.top, CheinSpace.titleToContent + 4)
+
+            quoteCard
+                .padding(.top, CheinSpace.titleToContent - 2)
 
             if mode == 0 && live != "saved" {
-                costCard
+                costSection
                     .transition(.l18TpmInsert)
             }
-            floorCard
-            priceCard
-            pendingCard
-            lineupCard
-            actions
-                .padding(.top, CheinRadius.xs)
+            pendingSection
+            lineupSection
         }
         .animation(CheinMotion.pop, value: live)
+        .animation(CheinMotion.pop, value: mode)
     }
 
-    private var costCard: some View {
-        card {
-            cardTitle(CheinCopy(zh: "带队成本", en: "Cost of leading a team"))
-            HStack(alignment: .top, spacing: CheinRadius.s) {
-                field(
-                    CheinCopy(zh: "本团带队总成本", en: "Total team leader cost for this group"),
-                    text: $leadCost,
-                    required: false,
-                    error: nil,
-                    decimal: true
-                )
-                field(
-                    CheinCopy(zh: "成团人数", en: "Minimum to run"),
-                    text: $teamSize,
-                    required: true,
-                    error: math.teamError,
-                    decimal: false
-                )
+    private var finalBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L18TpmLabel(copy: CheinCopy(zh: "你的终价", en: "Your final price"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+            Text("¥\(price).00")
+                .font(.cheinNumber(56, relativeTo: .largeTitle))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.textPrimary)
+                .contentTransition(.numericText(value: Double(price)))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityLabel(Text(lang == .en ? "Final price ¥\(price)" : "终价 ¥\(price)"))
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
+                L18TpmLabel(copy: CheinCopy(zh: "最低价", en: "Floor"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+                Text(money(math.floor) + (math.floor.rounded() == math.floor ? ".00" : ""))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .contentTransition(.numericText(value: math.floor))
+                Spacer(minLength: CheinRadius.xs)
+                if let priceError = math.priceError {
+                    L18TpmLabel(copy: priceError, style: .footnote, color: CheinColor.destructive, align: .trailing)
+                        .transition(.opacity)
+                }
             }
-            CheinButton(CheinCopy(zh: "重新计算地板", en: "Recalculate the floor").text(lang), kind: .secondary, enabled: !locked, haptic: .light) {
-                report(CheinCopy(zh: "已按新成本重算最低价", en: "Minimum price recalculated with the new cost"))
+            .padding(.top, CheinRadius.xs + 2)
+            HStack(spacing: CheinRadius.s) {
+                Slider(value: sliderValue, in: sliderRange, step: 1)
+                    .tint(CheinColor.accent)
+                    .disabled(locked)
+                    .accessibilityLabel(CheinCopy(zh: "终价", en: "Final price").text(lang))
+                    .accessibilityValue(Text("¥\(price)"))
+                if !locked {
+                    L18TpmStepper(value: $price, range: 0...999, label: CheinCopy(zh: "终价", en: "Final price"))
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
             }
+            .padding(.top, CheinSpace.side + 2)
+            HStack {
+                Text(lang == .en ? "Floor \(money(math.floor))" : "地板 \(money(math.floor))")
+                Spacer(minLength: CheinSpace.side)
+                Text(lang == .en ? "Max \(money(math.maxPrice))" : "最高 \(money(math.maxPrice))")
+            }
+            .font(.chein(.footnote, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(CheinColor.textSecondary)
+            .padding(.top, CheinRadius.xs - 2)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.glass, value: price)
+        .animation(CheinMotion.glass, value: math.priceError)
+        .animation(CheinMotion.glass, value: locked)
+    }
+
+    private var quoteCard: some View {
+        L18TpmGroup {
+            kvRow(CheinCopy(zh: "平台服务费", en: "Platform fee"), lang == .en ? "\(money(math.fee)) (10%)" : "\(money(math.fee))（10%）")
+            L18TpmRule()
+            kvRow(CheinCopy(zh: "预计到手", en: "You receive"), money(math.take), strong: true)
+            L18TpmRule()
+            kvRow(CheinCopy(zh: "同城参考 ¥45", en: "Local avg ¥45"), math.delta.text(lang))
         }
     }
 
-    private func field(_ label: CheinCopy, text: Binding<String>, required: Bool, error: CheinCopy?, decimal: Bool) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
-            if required {
-                L18Req(copy: label, style: .caption)
-            } else {
-                L18Label(copy: label, style: .caption, color: CheinColor.textSecondary)
+    private var costSection: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L18TpmSection(title: CheinCopy(zh: "带队成本", en: "Guide cost"))
+                .padding(.top, CheinRadius.s)
+            L18TpmGroup {
+                field(CheinCopy(zh: "本团带队总成本", en: "Total guide cost"), text: $leadCost, required: false, error: nil, decimal: true)
+                L18TpmRule()
+                field(CheinCopy(zh: "成团人数", en: "Group size"), text: $teamSize, required: true, error: math.teamError, decimal: false)
             }
+            if let teamError = math.teamError {
+                L18TpmLabel(copy: teamError, style: .footnote, color: CheinColor.destructive)
+                    .padding(.horizontal, CheinSpace.side * 2)
+                    .transition(.opacity)
+            }
+            CheinCapsuleButton(CheinCopy(zh: "重新计算最低价", en: "Recalculate floor").text(lang), kind: .secondary, haptic: .light) {
+                report(CheinCopy(zh: "已按新成本重算最低价", en: "Floor recalculated with the new cost"))
+            }
+            .disabled(locked)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+        }
+        .animation(CheinMotion.glass, value: math.teamError)
+    }
+
+    /// r2 `.r2a-fr`: label left, the number typed in place on the right.
+    private func field(_ label: CheinCopy, text: Binding<String>, required: Bool, error: CheinCopy?, decimal: Bool) -> some View {
+        HStack(spacing: CheinSpace.side) {
+            if required {
+                L18TpmReq(copy: label, style: .body, weight: nil, color: CheinColor.textPrimary)
+            } else {
+                L18TpmLabel(copy: label, style: .body)
+            }
+            Spacer(minLength: CheinRadius.xs)
             TextField("0", text: text)
                 .font(.chein(.body))
                 .monospacedDigit()
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                .overlay {
-                    if error != nil {
-                        CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.destructive, lineWidth: 1.5)
-                    }
-                }
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(error == nil ? CheinColor.textSecondary : CheinColor.destructive)
+                .frame(maxWidth: 140)
                 .disabled(locked)
                 .accessibilityLabel(label.text(lang))
                 #if os(iOS)
                 .keyboardType(decimal ? .decimalPad : .numberPad)
                 #endif
-            if let error {
-                L18Label(copy: error, style: .caption, color: CheinColor.destructive)
-                    .transition(.opacity)
-            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(CheinMotion.glass, value: error)
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: CheinSpace.fieldHeight - 2)
+        .background(error == nil ? Color.clear : CheinColor.fieldError)
     }
 
-    private var floorCard: some View {
-        card {
-            HStack(alignment: .firstTextBaseline) {
-                L18Label(copy: CheinCopy(zh: "最低价", en: "Lowest price"), style: .footnote, color: CheinColor.textTertiary)
-                    .tracking(1)
-                Spacer(minLength: CheinSpace.side)
-                Text(money(math.floor) + (math.floor.rounded() == math.floor ? ".00" : ""))
-                    .font(.chein(.title1, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .contentTransition(.numericText(value: math.floor))
-            }
+    private func kvRow(_ key: CheinCopy, _ value: String, strong: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+            L18TpmLabel(copy: key, style: .body)
+            Spacer(minLength: CheinRadius.xs)
+            Text(value)
+                .font(.chein(.body, weight: strong ? .bold : nil))
+                .monospacedDigit()
+                .foregroundStyle(strong ? CheinColor.textPrimary : CheinColor.textSecondary)
+                .multilineTextAlignment(.trailing)
+                .contentTransition(.numericText())
         }
-        .animation(CheinMotion.glass, value: math.floor)
-    }
-
-    private var priceCard: some View {
-        card {
-            HStack(alignment: .center) {
-                L18Label(copy: CheinCopy(zh: "你的终价", en: "Your final price"), style: .subhead, weight: .semibold)
-                Spacer(minLength: CheinSpace.side)
-                Text("¥\(price).00")
-                    .font(.chein(.title1, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .contentTransition(.numericText(value: Double(price)))
-            }
-            HStack(spacing: CheinRadius.s) {
-                Slider(value: sliderValue, in: sliderRange, step: 1)
-                    .tint(CheinColor.primaryFill)
-                    .disabled(locked)
-                    .accessibilityLabel(CheinCopy(zh: "终价", en: "Final price").text(lang))
-                    .accessibilityValue(Text("¥\(price)"))
-                if !locked {
-                    L18Stepper(value: $price, range: 0...999, label: CheinCopy(zh: "终价", en: "Final price"), compact: true)
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
-                }
-            }
-            HStack {
-                Text(lang == .en ? "Floor \(money(math.floor))" : "地板 \(money(math.floor))")
-                Spacer(minLength: CheinSpace.side)
-                Text(lang == .en ? "Highest \(money(math.maxPrice))" : "最高 \(money(math.maxPrice))")
-            }
-            .font(.chein(.caption))
-            .monospacedDigit()
-            .foregroundStyle(CheinColor.textTertiary)
-            if let priceError = math.priceError {
-                L18Label(copy: priceError, style: .caption, color: CheinColor.destructive)
-                    .transition(.opacity)
-            }
-            VStack(spacing: 0) {
-                feeRow(CheinCopy(zh: "平台服务费", en: "Platform service fee"), lang == .en ? "\(money(math.fee)) (10%)" : "\(money(math.fee))（10%）", net: false)
-                feeRow(CheinCopy(zh: "预计到手", en: "Estimated to receive"), money(math.take), net: true)
-            }
-            .padding(.top, CheinRadius.xs)
-            .overlay(alignment: .top) { divider }
-            HStack(alignment: .top, spacing: CheinRadius.xs) {
-                L18Label(
-                    copy: CheinCopy(zh: "上海同类已开售均价 ¥45（12 个样本）", en: "Avg. sale price of similar Shanghai items ¥45 (12 samples)"),
-                    style: .caption,
-                    color: CheinColor.accent
-                )
-                Spacer(minLength: CheinRadius.xs)
-                L18Label(copy: math.delta, style: .caption, color: CheinColor.accent, align: .trailing)
-                    .fixedSize()
-            }
-            .padding(.vertical, CheinRadius.s - 2)
-            .padding(.horizontal, CheinRadius.s)
-            .background(CheinColor.accent.opacity(0.12), in: CheinRadius.continuous(CheinRadius.s))
-        }
-        .animation(CheinMotion.glass, value: price)
-        .animation(CheinMotion.glass, value: math.priceError)
-        .animation(CheinMotion.glass, value: locked)
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: CheinSpace.fieldHeight - 6)
+        .accessibilityElement(children: .combine)
     }
 
     private var sliderValue: Binding<Double> {
@@ -293,62 +312,50 @@ struct TopicPricingScreen: View {
         return low...high
     }
 
-    private func feeRow(_ title: CheinCopy, _ value: String, net: Bool) -> some View {
-        HStack {
-            L18Label(copy: title, style: .footnote, weight: net ? .semibold : nil, color: net ? CheinColor.textPrimary : CheinColor.textSecondary)
-            Spacer(minLength: CheinSpace.side)
-            Text(value)
-                .font(.chein(.footnote, weight: net ? .semibold : nil))
-                .monospacedDigit()
-                .foregroundStyle(net ? CheinColor.textPrimary : CheinColor.textSecondary)
-                .contentTransition(.numericText())
-        }
-        .padding(.vertical, CheinRadius.xs / 2)
-    }
-
-    private var pendingCard: some View {
-        card {
-            cardTitle(CheinCopy(zh: "结算待处理", en: "Settlement pending"))
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                HStack(alignment: .firstTextBaseline) {
-                    L18Label(copy: CheinCopy(zh: "外滩夜行 · 周五场", en: "Bund Night Walk · Friday session"), style: .footnote)
-                    Spacer(minLength: CheinSpace.side)
+    private var pendingSection: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L18TpmSection(title: CheinCopy(zh: "结算待处理", en: "Settlement pending"))
+                .padding(.top, CheinRadius.s)
+            L18TpmGroup {
+                HStack(spacing: CheinRadius.s) {
+                    Image(systemName: "clock")
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.warning)
+                        .frame(width: 40, height: 40)
+                        .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.xs + 2))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        L18TpmLabel(copy: CheinCopy(zh: "外滩夜行 · 周五场", en: "Bund Night Walk · Friday"), style: .body, weight: .semibold)
+                        L18TpmLabel(copy: CheinCopy(zh: "商家核销数据待确认", en: "Merchant check-ins to confirm"), style: .subhead, color: CheinColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Text("¥136.00")
-                        .font(.chein(.footnote, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textPrimary)
                 }
-                L18Label(copy: CheinCopy(zh: "商家核销数据待确认", en: "Merchant redemption data pending confirmation"), style: .caption, color: CheinColor.warning)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
+                .frame(minHeight: CheinSpace.rowHeight + 6)
+                .accessibilityElement(children: .combine)
             }
-            .padding(.vertical, CheinRadius.xs)
-            .accessibilityElement(children: .combine)
         }
     }
 
-    private var lineupCard: some View {
-        card {
-            cardTitle(CheinCopy(zh: "合作阵容", en: "Collaboration lineup"))
-            VStack(spacing: 0) {
+    private var lineupSection: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L18TpmSection(title: CheinCopy(zh: "合作阵容", en: "Partners"))
+                .padding(.top, CheinRadius.s)
+            L18TpmGroup {
                 ForEach(PriceQuote.lineup) { row in
+                    if row.id > 0 { L18TpmRule(inset: CheinSpace.side + 40 + CheinRadius.s) }
                     Button {
                         opened = CheinLink.to("topic-pricing-partner")
                         partner = PartnerPick(id: row.id)
                     } label: {
-                        HStack(spacing: CheinRadius.s) {
-                            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                                L18Label(copy: row.name, style: .body, weight: .medium)
-                                L18Label(copy: row.terms, style: .caption, color: CheinColor.textTertiary)
-                            }
-                            Spacer(minLength: CheinSpace.side)
-                            Image(systemName: "chevron.right")
-                                .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(CheinColor.textTertiary)
-                                .accessibilityHidden(true)
+                        L18TpmListRow(title: row.name, sub: row.terms) {
+                            L18TpmRowIcon(system: row.club ? "person.2.fill" : "storefront.fill")
                         }
-                        .padding(.vertical, CheinRadius.s)
-                        .frame(minHeight: CheinHit.minimum)
-                        .overlay(alignment: .top) { if row.id > 0 { divider } }
-                        .contentShape(Rectangle())
                     }
                     .buttonStyle(L18PressStyle(scale: 0.98))
                     .accessibilityLabel(Text(lang == .en
@@ -359,39 +366,29 @@ struct TopicPricingScreen: View {
         }
     }
 
+    /// r2 `R.cta`: one docked primary (saved: 查看项目 + 重新调整).
     @ViewBuilder
     private var actions: some View {
         VStack(spacing: CheinRadius.s - 2) {
             if live == "saved" {
-                HStack(spacing: CheinRadius.xs / 2) {
-                    Image(systemName: "checkmark")
-                        .font(.chein(.footnote, weight: .bold))
-                        .accessibilityHidden(true)
-                    L18Label(copy: CheinCopy(zh: "终价已确认，请等待开售审核", en: "Final price confirmed; awaiting sales review"), style: .footnote, color: CheinColor.success, align: .center)
+                HStack(spacing: CheinRadius.s - 2) {
+                    CheinCapsuleButton(CheinCopy(zh: "查看项目", en: "View project").text(lang)) {
+                        opened = CheinLink.to("project-detail")
+                        pushed = L18Route("project-detail")
+                    }
+                    CheinCapsuleButton(CheinCopy(zh: "重新调整", en: "Adjust").text(lang), kind: .secondary, haptic: .selection) {
+                        withAnimation(CheinMotion.pop) { live = "normal" }
+                    }
+                    .frame(maxWidth: 120)
                 }
-                .foregroundStyle(CheinColor.success)
-                .frame(maxWidth: .infinity)
                 .transition(.l18TpmInsert)
-                // Already confirmed: a quiet tick, not a warning (prototype gives no warning buzz here).
-                CheinButton(Self.confirmTitle.text(lang), haptic: .selection) {
-                    report(CheinCopy(zh: "终价已确认", en: "Final price confirmed"))
-                }
-                .opacity(0.4)
-                .accessibilityHint(Text(CheinCopy(zh: "终价已确认", en: "Final price confirmed").text(lang)))
-                CheinButton(CheinCopy(zh: "查看项目", en: "View project").text(lang), kind: .secondary) {
-                    opened = CheinLink.to("project-detail")
-                    pushed = L18Route("project-detail")
-                }
-                CheinButton(CheinCopy(zh: "重新调整终价", en: "Readjust the final price").text(lang), kind: .secondary, haptic: .selection) {
-                    withAnimation(CheinMotion.pop) { live = "normal" }
-                }
             } else if live == "submitting" {
                 L18TpmBusyPill(label: Self.confirmTitle)
             } else {
-                L18GateButton(
+                L18TpmGateButton(
                     title: Self.confirmTitle,
                     ready: math.ok,
-                    missing: math.teamError ?? math.priceError ?? CheinCopy(zh: "不能低于最低价", en: "Can't be lower than the minimum price"),
+                    missing: math.teamError ?? math.priceError ?? CheinCopy(zh: "不能低于最低价", en: "Can't be lower than the floor"),
                     action: { withAnimation(CheinMotion.glass) { live = "submitting" } },
                     onMissing: {
                         touched = true
@@ -401,28 +398,12 @@ struct TopicPricingScreen: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .padding(.bottom, CheinRadius.xs)
+        .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
     }
 
     // MARK: helpers
-
-    private func card<C: View>(@ViewBuilder _ inner: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            inner()
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func cardTitle(_ copy: CheinCopy) -> some View {
-        L18Label(copy: copy, style: .subhead, weight: .semibold)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var divider: some View {
-        Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5)
-    }
 
     private func goBack() {
         opened = "back"
@@ -634,7 +615,7 @@ struct TopicPricingPartnerScreen: View {
             CheinColor.ground.ignoresSafeArea()
             bodyContent
         }
-        .l18TpmNav(navTitle, onBack: back)
+        .l18TpmNav(navTitle, large: true, onBack: back)
         .l18SwipeGuard(sheet == nil && pushed == nil)
         .l18Stage(item: $sheet, kind: { _ in .fitted }) { _ in profileSheet }
         .l18TpmToast($toast)
@@ -647,6 +628,7 @@ struct TopicPricingPartnerScreen: View {
             await loadLivePartner()
         }
         .l18Push($pushed)
+        .l18TpmMerchant()
     }
 
     @ViewBuilder
@@ -680,34 +662,77 @@ struct TopicPricingPartnerScreen: View {
                         if live == "loading" {
                             loadingCard
                         } else {
-                            profileCard
+                            headCard
                                 .transition(.l18TpmInsert)
                         }
                     }
+                    .padding(.top, CheinRadius.xs / 2)
                     .l18TpmTrackOffset(in: Self.space)
 
-                    groupTitle(CheinCopy(zh: "合作条款", en: "Collaboration terms"))
-                    VStack(spacing: 0) {
-                        L18TpmKeyValue(key: CheinCopy(zh: "结算方式", en: "Settlement method"), value: modeName, top: false)
+                    L18TpmSection(title: CheinCopy(zh: "合作条款", en: "Terms"))
+                        .padding(.top, CheinRadius.s)
+                    L18TpmGroup {
+                        L18TpmKeyValue(key: CheinCopy(zh: "结算方式", en: "Settlement"), value: modeName, top: false)
                         if partner.shareMode == 1 {
-                            L18TpmKeyValue(key: CheinCopy(zh: "分成比例", en: "Split ratio"), value: CheinCopy(zh: "\(Int(partner.shareRate))%", en: "\(Int(partner.shareRate))%"))
+                            L18TpmKeyValue(key: CheinCopy(zh: "分成比例", en: "Share"), value: CheinCopy(zh: "\(Int(partner.shareRate))%", en: "\(Int(partner.shareRate))%"))
                         }
                         if partner.shareMode == 2 {
                             let fixed = PriceQuote.yuan(partner.fixedFee)
-                            L18TpmKeyValue(key: CheinCopy(zh: "固定合作费", en: "Fixed collaboration fee"), value: CheinCopy(zh: "\(fixed)/人", en: "\(fixed)/person"))
+                            L18TpmKeyValue(key: CheinCopy(zh: "固定合作费", en: "Fixed fee"), value: CheinCopy(zh: "\(fixed)/人", en: "\(fixed)/person"))
                         }
-                        L18TpmKeyValue(key: CheinCopy(zh: "锁定时间", en: "Lock time"), value: CheinCopy(zh: "开售即锁定", en: "Locked once on sale"))
+                        L18TpmKeyValue(key: CheinCopy(zh: "锁定", en: "Locked"), value: CheinCopy(zh: "开售即锁定", en: "When sales open"))
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, CheinRadius.xs / 2)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                    .padding(.horizontal, CheinSpace.side)
-                    L18Label(copy: partner.foot, style: .caption, color: CheinColor.textTertiary)
-                        .padding(.horizontal, CheinSpace.side * 2)
-                        .padding(.top, CheinRadius.xs)
+                    .padding(.top, CheinRadius.xs)
+                    if !partner.foot.zh.isEmpty {
+                        L18TpmLabel(copy: partner.foot, style: .footnote, color: CheinColor.textTertiary)
+                            .padding(.horizontal, CheinSpace.side * 2)
+                            .padding(.top, CheinRadius.xs)
+                    }
 
-                    groupTitle(CheinCopy(zh: "分账预览 · 按终价 \(PriceQuote.yuan(priceValue))", en: "Split preview · Based on final price \(PriceQuote.yuan(priceValue))"))
-                    splitCard
+                    L18TpmSection(
+                        title: CheinCopy(zh: "每卖出 1 份", en: "Per ticket sold"),
+                        trailing: CheinCopy(zh: "终价 \(PriceQuote.yuan(priceValue))", en: "Price \(PriceQuote.yuan(priceValue))"),
+                        trailingInk: CheinColor.textSecondary
+                    )
+                    .padding(.top, CheinRadius.s)
+                    splitBar
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs / 2)
+                    L18TpmGroup {
+                        ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                            L18TpmKeyValue(
+                                key: part.name,
+                                value: CheinCopy(
+                                    zh: "\(PriceQuote.yuan(part.value)) · \(percent(part.value))%",
+                                    en: "\(PriceQuote.yuan(part.value)) · \(percent(part.value))%"
+                                ),
+                                top: index > 0
+                            )
+                        }
+                    }
+                    .padding(.top, CheinRadius.s)
+
+                    if !partner.rows.isEmpty {
+                        L18TpmSection(title: CheinCopy(zh: "档案", en: "Profile"))
+                            .padding(.top, CheinRadius.s)
+                        L18TpmGroup {
+                            ForEach(Array(partner.rows.enumerated()), id: \.offset) { index, row in
+                                if row.link {
+                                    Button {
+                                        opened = CheinLink.to("poi-detail")
+                                        pushed = L18Route("poi-detail", params: ["name": partner.name.zh])
+                                    } label: {
+                                        L18TpmKeyValue(key: row.key, value: row.value, top: index > 0, link: true)
+                                    }
+                                    .buttonStyle(L18PressStyle(scale: 0.98))
+                                } else {
+                                    L18TpmKeyValue(key: row.key, value: row.value, top: index > 0)
+                                        .accessibilityElement(children: .combine)
+                                }
+                            }
+                        }
+                        .padding(.top, CheinRadius.xs)
+                    }
                 }
                 .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
             }
@@ -737,61 +762,28 @@ struct TopicPricingPartnerScreen: View {
         .accessibilityLabel(CheinCopy(zh: "合作信息加载中", en: "Loading collaboration info").text(lang))
     }
 
-    private var profileCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center) {
-                L18Label(copy: partner.name, style: .title3, weight: .bold)
-                Spacer(minLength: CheinSpace.side)
-                Button {
-                    if partner.club {
-                        opened = CheinLink.to("club-detail")
-                        pushed = L18Route("club-detail", params: ["id": livePartner.map { String($0.id) } ?? "c1"])
-                    } else {
-                        sheet = .profile
-                    }
-                } label: {
-                    HStack(spacing: CheinRadius.xs / 4) {
-                        L18Label(copy: CheinCopy(zh: "查看", en: "View"), style: .footnote, color: CheinColor.textSecondary)
-                        Image(systemName: "chevron.right")
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.textSecondary)
-                    }
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(L18PressStyle(scale: 0.94))
-                .accessibilityLabel(Text(lang == .en
-                    ? "View \(partner.name.en)'s full profile"
-                    : "查看\(partner.name.zh)完整主页"))
-            }
-            .padding(.bottom, CheinRadius.xs / 2)
-            if let blurb = partner.blurb {
-                L18Label(copy: blurb, style: .footnote, color: CheinColor.textSecondary)
-                    .lineSpacing(CheinRadius.xs / 2)
-                    .padding(.bottom, CheinRadius.xs)
-            }
-            if partner.rows.isEmpty && partner.blurb == nil {
-                L18Label(copy: CheinCopy(zh: "暂无档案", en: "No profile yet"), style: .footnote, color: CheinColor.textSecondary)
-            }
-            ForEach(Array(partner.rows.enumerated()), id: \.offset) { _, row in
-                if row.link {
-                    Button {
-                        opened = CheinLink.to("poi-detail")
-                        pushed = L18Route("poi-detail", params: ["name": partner.name.zh])
-                    } label: {
-                        L18TpmKeyValue(key: row.key, value: row.value, link: true)
-                    }
-                    .buttonStyle(L18PressStyle(scale: 0.98))
+    /// r2 head row: icon square, name, one-line description, chevron → club page or profile sheet.
+    private var headCard: some View {
+        L18TpmGroup {
+            Button {
+                if partner.club {
+                    opened = CheinLink.to("club-detail")
+                    pushed = L18Route("club-detail", params: ["id": livePartner.map { String($0.id) } ?? "c1"])
                 } else {
-                    L18TpmKeyValue(key: row.key, value: row.value)
-                        .accessibilityElement(children: .combine)
+                    sheet = .profile
+                }
+            } label: {
+                L18TpmListRow(title: partner.name, sub: partner.blurb ?? partner.rows.first?.value) {
+                    L18TpmRowIcon(system: partner.club ? "person.2.fill" : "storefront.fill")
                 }
             }
+            .buttonStyle(L18PressStyle(scale: 0.98))
+            .accessibilityHint(Text(lang == .en ? "Opens the full profile" : "查看完整主页"))
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func percent(_ value: Double) -> Int {
+        Int((value / max(priceValue, 1) * 100).rounded())
     }
 
     /// Live: `topicId` / `toId` / `toType` (the MP partner page's params) → the partner in the topic's lineup.
@@ -863,76 +855,35 @@ struct TopicPricingPartnerScreen: View {
 
     private var parts: [Part] {
         [
-            Part(name: CheinCopy(zh: "平台服务费", en: "Platform service fee"), value: fee, color: CheinColor.textSecondary),
-            Part(name: partner.name, value: partnerCut, color: CheinColor.warning),
+            Part(name: CheinCopy(zh: "平台服务费", en: "Platform fee"), value: fee, color: CheinColor.textTertiary),
+            Part(name: partner.name, value: partnerCut, color: CheinColor.gold),
             Part(name: CheinCopy(zh: "主办方", en: "Host"), value: hostCut, color: CheinColor.success)
         ].filter { $0.value > 0 }
     }
 
-    private var splitCard: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s - 2) {
-            HStack {
-                L18Label(copy: CheinCopy(zh: "每卖出 1 份", en: "Per 1 sold"), style: .caption, color: CheinColor.textTertiary)
-                Spacer(minLength: CheinSpace.side)
-                L18Label(copy: CheinCopy(zh: "怎么分", en: "How to split"), style: .caption, color: CheinColor.textTertiary)
-            }
-            splitBar
-            VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
-                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                    HStack(spacing: CheinRadius.xs) {
-                        CheinRadius.continuous(CheinRadius.xs / 2 - 1)
-                            .fill(part.color)
-                            .frame(width: CheinRadius.s - 2, height: CheinRadius.s - 2)
-                            .accessibilityHidden(true)
-                        L18Label(copy: part.name, style: .footnote)
-                        Spacer(minLength: CheinSpace.side)
-                        Text(PriceQuote.yuan(part.value))
-                            .font(.chein(.footnote))
-                            .monospacedDigit()
-                            .foregroundStyle(CheinColor.textSecondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            L18TpmSmallButton(title: CheinCopy(zh: "回到定价调整终价", en: "Back to pricing to adjust the final price"), fill: true, haptic: .selection) {
-                back()
-            }
-            .padding(.top, CheinRadius.xs)
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
-    }
-
+    /// r2 `.r2a-split`: a thin bar in three parts with 2 pt gaps.
     private var splitBar: some View {
         let items = parts
         let total = max(priceValue, 1)
         return GeometryReader { geo in
-            HStack(spacing: 0) {
+            let gaps = CGFloat(max(items.count - 1, 0)) * 2
+            HStack(spacing: 2) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, part in
                     let share = barShown ? part.value / total : 1 / Double(max(items.count, 1))
-                    part.color
-                        .frame(width: max(0, geo.size.width * share))
-                        .overlay {
-                            Text("\(Int((part.value / total * 100).rounded()))%")
-                                .font(.chein(.caption, weight: .semibold))
-                                .foregroundStyle(CheinColor.primaryText)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                        }
+                    Capsule()
+                        .fill(part.color)
+                        .frame(width: max(0, (geo.size.width - gaps) * share))
                 }
             }
         }
-        .frame(height: CheinSpace.sectionTop)
-        .clipShape(CheinRadius.continuous(CheinRadius.xs))
-        .padding(.vertical, CheinRadius.xs / 2)
+        .frame(height: CheinRadius.xs + 2)
+        .clipShape(Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(items.map { "\($0.name.text(lang)) \(Int(($0.value / total * 100).rounded()))%" }.joined(separator: ", ")))
     }
 
     private func groupTitle(_ copy: CheinCopy) -> some View {
-        L18Label(copy: copy, style: .footnote, color: CheinColor.textTertiary)
+        L18TpmLabel(copy: copy, style: .footnote, color: CheinColor.textTertiary)
             .padding(.horizontal, CheinSpace.side * 2)
             .padding(.top, CheinSpace.titleToContent)
             .padding(.bottom, CheinRadius.xs - 1)
@@ -941,11 +892,11 @@ struct TopicPricingPartnerScreen: View {
 
     private var profileSheet: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L18SheetHeader(title: partner.name, onClose: { sheet = nil })
+            L18TpmSheetHeader(title: partner.name, onClose: { sheet = nil })
                 .padding(.bottom, CheinRadius.s)
             VStack(alignment: .leading, spacing: 0) {
                 if let blurb = partner.blurb {
-                    L18Label(copy: blurb, style: .footnote, color: CheinColor.textSecondary)
+                    L18TpmLabel(copy: blurb, style: .footnote, color: CheinColor.textSecondary)
                         .lineSpacing(CheinRadius.xs / 2)
                         .padding(.bottom, CheinRadius.xs)
                 }
@@ -953,13 +904,14 @@ struct TopicPricingPartnerScreen: View {
                     L18TpmKeyValue(key: row.key, value: row.value, top: index > 0 || partner.blurb != nil)
                         .accessibilityElement(children: .combine)
                 }
-                CheinButton(L18Copy.close.text(lang), kind: .secondary, haptic: .light) { sheet = nil }
+                CheinCapsuleButton(L18Copy.close.text(lang), kind: .secondary, haptic: .light) { sheet = nil }
                     .padding(.top, CheinRadius.s)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.bottom, CheinSpace.titleToContent)
         }
         .l18Sheet(full: false)
+        .l18TpmSheetGround()
     }
 
     private func back() {

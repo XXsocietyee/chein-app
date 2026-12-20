@@ -12,6 +12,291 @@ enum L18TpmCopy {
     static let login = CheinCopy(zh: "登录", en: "Log in")
 }
 
+// MARK: - Merchant side (light)
+
+/// Merchant side is always light (OWNER-DECISIONS #12; proto zzz-r2-1219f-a.js marks topic-pricing,
+/// topic-pricing-partner, topic-merchant-info and topic-merchant-apply "merchant, light"). The pricing and merchant
+/// files alias `CheinColor` to this, so every role below is the light merchant value of the one palette.
+enum L18TpmInk {
+    private static let m = CheinPalette.merchant
+    static let accent = m.accent
+    static let destructive = m.destructive
+    static let ground = m.ground
+    static let surface = m.surface
+    static let sheet = m.sheet
+    static let raised = m.raised
+    static let strong = m.strong
+    static let fieldError = m.fieldError
+    static let separator = m.separator
+    static let placeholder = m.placeholder
+    static let primaryFill = m.primaryFill
+    static let primaryText = m.primaryText
+    static let secondaryFill = m.systemFillStrong
+    static let systemFill = m.systemFill
+    static let success = m.success
+    static let warning = m.warning
+    static let sealInk = m.seal
+    static let textPrimary = m.textPrimary
+    static let textSecondary = m.textSecondary
+    static let textTertiary = m.textTertiary
+    /// r2 split bar partner part (`--r2-gold` on light): the merchant amber.
+    static let gold = m.warning
+}
+
+private typealias CheinColor = L18TpmInk
+
+extension View {
+    /// The merchant page root: light palette, light system chrome, light ground.
+    func l18TpmMerchant() -> some View {
+        cheinMerchantSide()
+    }
+
+    /// A merchant sheet's own light ground (the lane stage host paints the player ground underneath).
+    /// The fill runs past the content's bottom so a fitted or medium sheet shows no player ground below it.
+    func l18TpmSheetGround() -> some View {
+        frame(maxWidth: .infinity, alignment: .top)
+            .background(alignment: .top) {
+                L18TpmInk.ground
+                    .frame(height: 2400)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+            }
+            .cheinMerchantSide()
+    }
+}
+
+/// `L18Label` with the merchant ink as its default colour.
+struct L18TpmLabel: View {
+    @Environment(\.cheinLang) private var lang
+    var copy: CheinCopy
+    var style: CheinTextStyle = .body
+    var weight: Font.Weight? = nil
+    var color: Color = L18TpmInk.textPrimary
+    var align: TextAlignment = .leading
+
+    var body: some View {
+        Text(copy.text(lang))
+            .font(.chein(style, weight: weight))
+            .foregroundStyle(color)
+            .multilineTextAlignment(align)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// `L18Req` in merchant ink: label plus a red asterisk.
+struct L18TpmReq: View {
+    var copy: CheinCopy
+    var style: CheinTextStyle = .footnote
+    var weight: Font.Weight? = .semibold
+    var color: Color = L18TpmInk.textSecondary
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            L18TpmLabel(copy: copy, style: style, weight: weight, color: color)
+            Text("*")
+                .font(.chein(style, weight: .bold))
+                .foregroundStyle(L18TpmInk.destructive)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// r2 `R.sec`: a bold section title with an optional accent action on the right.
+struct L18TpmSection: View {
+    var title: CheinCopy
+    var trailing: CheinCopy? = nil
+    var trailingInk: Color = L18TpmInk.accent
+    var onTrailing: (() -> Void)? = nil
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            L18TpmLabel(copy: title, style: .title3, weight: .bold)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: CheinSpace.side)
+            if let trailing {
+                if let onTrailing {
+                    Button(action: onTrailing) {
+                        L18TpmLabel(copy: trailing, style: .subhead, weight: .semibold, color: trailingInk)
+                            .frame(minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L18PressStyle())
+                } else {
+                    L18TpmLabel(copy: trailing, style: .subhead, weight: .semibold, color: trailingInk)
+                }
+            }
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+    }
+}
+
+/// r2 `R.kv` / `R.list` container: one white card, rows separated by inset hairlines.
+struct L18TpmGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(L18TpmInk.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// Hairline between rows of an `L18TpmGroup`, inset to the row text.
+struct L18TpmRule: View {
+    var inset: CGFloat = CheinSpace.side
+
+    var body: some View {
+        Rectangle()
+            .fill(L18TpmInk.separator)
+            .frame(height: 0.5)
+            .padding(.leading, inset)
+            .accessibilityHidden(true)
+    }
+}
+
+/// r2 `R.list` row: icon square or picture, title, grey sub, chevron.
+struct L18TpmListRow<Leading: View>: View {
+    var title: CheinCopy
+    var sub: CheinCopy? = nil
+    var chevron: Bool = true
+    @ViewBuilder var leading: () -> Leading
+
+    var body: some View {
+        HStack(spacing: CheinRadius.s) {
+            leading()
+            VStack(alignment: .leading, spacing: 2) {
+                L18TpmLabel(copy: title, style: .body, weight: .semibold)
+                if let sub {
+                    L18TpmLabel(copy: sub, style: .subhead, color: L18TpmInk.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(L18TpmInk.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 6, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// r2 row icon: a 40 pt rounded square on the system fill.
+struct L18TpmRowIcon: View {
+    var system: String
+
+    var body: some View {
+        Image(systemName: system)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(L18TpmInk.textPrimary)
+            .frame(width: 40, height: 40)
+            .background(L18TpmInk.raised, in: CheinRadius.continuous(CheinRadius.xs + 2))
+            .accessibilityHidden(true)
+    }
+}
+
+/// `L18GateButton` on the merchant capsule: dims until ready; a tap while not ready reports what is missing.
+struct L18TpmGateButton: View {
+    @Environment(\.cheinLang) private var lang
+    var title: CheinCopy
+    var ready: Bool
+    var missing: CheinCopy
+    var action: () -> Void
+    var onMissing: (CheinCopy) -> Void
+
+    var body: some View {
+        CheinCapsuleButton(title.text(lang), haptic: ready ? .success : .warning) {
+            if ready { action() } else { onMissing(missing) }
+        }
+        .opacity(ready ? 1 : 0.4)
+        .accessibilityHint(ready ? Text(title.text(lang)) : Text(missing.text(lang)))
+    }
+}
+
+/// `L18Stepper` in merchant ink.
+struct L18TpmStepper: View {
+    @Environment(\.cheinLang) private var lang
+    @Binding var value: Int
+    var range: ClosedRange<Int>
+    var label: CheinCopy
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            step(down: true)
+            Text("\(value)")
+                .font(.chein(.subhead, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(L18TpmInk.textPrimary)
+                .frame(minWidth: 36)
+                .multilineTextAlignment(.center)
+                .contentTransition(.numericText(value: Double(value)))
+            step(down: false)
+        }
+        .background(L18TpmInk.raised, in: CheinRadius.continuous(CheinRadius.xs))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label.text(lang))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+
+    private func step(down: Bool) -> some View {
+        let atEnd = down ? value <= range.lowerBound : value >= range.upperBound
+        return Button {
+            guard !atEnd else { return }
+            value += down ? -1 : 1
+            taps += 1
+        } label: {
+            Text(down ? "−" : "+")
+                .font(.chein(.title3, weight: .medium))
+                .frame(minWidth: 36, minHeight: 32)
+                .contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(L18PressStyle())
+        .foregroundStyle(L18TpmInk.textPrimary)
+        .disabled(atEnd)
+        .opacity(atEnd ? 0.3 : 1)
+        .accessibilityLabel(Text(down
+            ? CheinCopy(zh: "减少\(label.zh)", en: "Reduce \(label.en)").text(lang)
+            : CheinCopy(zh: "增加\(label.zh)", en: "Increase \(label.en)").text(lang)))
+    }
+}
+
+/// `L18SheetHeader` in merchant ink: Close leading (UI-STANDARD §4.2), the title after it.
+struct L18TpmSheetHeader: View {
+    @Environment(\.cheinLang) private var lang
+    var title: CheinCopy
+    var onClose: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Button(action: onClose) {
+                L18TpmLabel(copy: L18Copy.close, style: .body, weight: .medium, color: L18TpmInk.accent)
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L18PressStyle())
+            L18TpmLabel(copy: title, style: .title3, weight: .bold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+    }
+}
+
 // MARK: - Toast
 
 struct L18TpmToastItem: Identifiable, Equatable {
@@ -52,7 +337,7 @@ struct L18TpmToastHost: ViewModifier {
 
     private func toast(_ current: L18TpmToastItem) -> some View {
         HStack(spacing: CheinRadius.s) {
-            L18Label(copy: current.copy, style: .footnote, weight: .semibold, align: current.undo ? .leading : .center)
+            L18TpmLabel(copy: current.copy, style: .footnote, weight: .semibold, align: current.undo ? .leading : .center)
             if current.undo {
                 Button {
                     undoTaps += 1
@@ -343,9 +628,9 @@ struct L18TpmStateBox: View {
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
-            L18Label(copy: title, style: .title3, weight: .bold, align: .center)
+            L18TpmLabel(copy: title, style: .title3, weight: .bold, align: .center)
             if let detail {
-                L18Label(copy: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
+                L18TpmLabel(copy: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
             }
             if let action {
                 Button {
@@ -489,7 +774,7 @@ struct L18TpmBullets: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L18Label(copy: title, style: .footnote, weight: .semibold)
+            L18TpmLabel(copy: title, style: .footnote, weight: .semibold)
                 .padding(.bottom, CheinRadius.xs / 2)
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs + 1) {
@@ -498,7 +783,7 @@ struct L18TpmBullets: View {
                         .frame(width: CheinRadius.xs / 2 + 1, height: CheinRadius.xs / 2 + 1)
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }
                         .accessibilityHidden(true)
-                    L18Label(copy: item, style: .footnote, color: CheinColor.textSecondary)
+                    L18TpmLabel(copy: item, style: .footnote, color: CheinColor.textSecondary)
                 }
                 .padding(.vertical, CheinRadius.xs / 2 + 1)
             }
@@ -511,7 +796,7 @@ struct L18TpmBullets: View {
     }
 }
 
-/// Key–value row with a hairline on top (`.topic-template-pr-kv`).
+/// r2 `R.kv` row: key left in ink, value right in grey, an inset hairline on top. Lives inside an `L18TpmGroup`.
 struct L18TpmKeyValue: View {
     var key: CheinCopy
     var value: CheinCopy
@@ -520,21 +805,22 @@ struct L18TpmKeyValue: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            L18Label(copy: key, style: .footnote, color: CheinColor.textTertiary)
+            L18TpmLabel(copy: key, style: .body)
                 .layoutPriority(1)
             Spacer(minLength: CheinSpace.side)
-            L18Label(copy: value, style: .footnote, align: .trailing)
+            L18TpmLabel(copy: value, style: .body, color: L18TpmInk.textSecondary, align: .trailing)
             if link {
                 Image(systemName: "chevron.right")
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(L18TpmInk.textTertiary)
                     .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, CheinRadius.s - 1)
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinSpace.fieldHeight - 6)
         .overlay(alignment: .top) {
-            if top { Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5) }
+            if top { L18TpmRule() }
         }
         .contentShape(Rectangle())
     }

@@ -1,33 +1,33 @@
 {
   "adoption": {
     "content_unavailable": 608,
-    "dynamic_type_scaled": 538,
+    "dynamic_type_scaled": 570,
     "glass_button_style": 0,
     "glass_effect_total": 1,
-    "sensory_feedback": 273,
+    "sensory_feedback": 276,
     "swift_charts": 5,
     "tipkit": 0,
-    "toolbar_placements": 684,
+    "toolbar_placements": 701,
     "zoom_transition": 2,
-    "zstack": 1298
+    "zstack": 1245
   },
-  "files_scanned": 2578,
+  "files_scanned": 2591,
   "paths": [
     "CheinUI/Sources",
     "App"
   ],
   "violations": {
-    "back_button_hidden": 5,
+    "back_button_hidden": 4,
     "custom_back_button": 14,
-    "fixed_font_size": 77,
-    "fixed_text_height": 40,
-    "geometry_reader": 356,
+    "fixed_font_size": 70,
+    "fixed_text_height": 39,
+    "geometry_reader": 315,
     "glass_in_content": 0,
-    "hand_close_button": 78,
-    "hardcoded_color": 87,
-    "hidden_nav_bar": 9,
+    "hand_close_button": 64,
+    "hardcoded_color": 82,
+    "hidden_nav_bar": 7,
     "screen_bounds": 3,
-    "tap_gesture_not_button": 70,
+    "tap_gesture_not_button": 62,
     "ui_sound": 13
   }
 }

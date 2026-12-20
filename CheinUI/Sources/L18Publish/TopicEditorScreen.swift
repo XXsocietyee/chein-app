@@ -117,11 +117,8 @@ struct TopicEditorScreen: View {
 
     var body: some View {
         ZStack {
-            if mode == .publish {
-                CheinAmbientGround().ignoresSafeArea()
-            } else {
-                CheinColor.ground.ignoresSafeArea()
-            }
+            // r2 publish-topic / project-edit: the plain page ground (no ambient wash).
+            CheinColor.ground.ignoresSafeArea()
             VStack(spacing: 0) {
                 Group {
                     if live == "loading" {
@@ -401,6 +398,13 @@ struct TopicEditorScreen: View {
     @ToolbarContentBuilder
     private var editorToolbar: some ToolbarContent {
         if showsTools {
+            if live != "step3" && live != "failed" {
+                ToolbarItem(placement: .l18Trail) {
+                    L18IconButton(system: "map", label: c("地图", "Map")) {
+                        lockOr { openPage("publish-map", params: ["mode": mode == .edit ? "edit" : "pub"]) }
+                    }
+                }
+            }
             ToolbarItem(placement: .l18Trail) {
                 L18IconButton(system: "eye", label: c("预览", "Preview")) { openSheet(.preview) }
             }
@@ -444,18 +448,13 @@ struct TopicEditorScreen: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    pageHeading
                     statusBanner
                     titleField
                         .id("fabu-name")
-                    detailEntry
                         .l18TopicRise(1)
-                    modeAndTickets
+                    topicGroup
                         .l18TopicRise(2)
-                    if form.playMode == 1 {
-                        castEntry
-                            .l18TopicRise(3)
-                            .transition(.l18TopicInsert)
-                    }
                     chapterHeader
                         .id("fabu-chapters")
                     if form.chapters.isEmpty {
@@ -489,179 +488,226 @@ struct TopicEditorScreen: View {
         }
     }
 
+    /// r2 `ptNav` large title: 发布主题 / 编辑主题 above the form (the cover's bar keeps Cancel / Done).
+    private var pageHeading: some View {
+        L18Label(copy: pageTitle, style: .largeTitle, weight: .bold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.xs)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// r2 `H()`: the small grey group label, inset to the rows' text.
+    private func groupLabel(_ title: CheinCopy, trailing: CheinCopy? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            L18Label(copy: title, style: .footnote, color: CheinColor.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: CheinSpace.side)
+            if let trailing {
+                L18Label(copy: trailing, style: .footnote, color: CheinColor.textTertiary)
+                    .contentTransition(.numericText())
+            }
+        }
+        .padding(.horizontal, CheinSpace.side * 2)
+        .padding(.top, CheinRadius.s)
+    }
+
+    /// r2 `page1` name: 主题名称 label, one large field card, then 必填 · ● 已存本机 / ● 已存云端.
     private var titleField: some View {
-        HStack(alignment: .top, spacing: 4) {
-            Text("*")
-                .font(.chein(.subhead, weight: .bold))
-                .foregroundStyle(CheinColor.destructive)
-                .padding(.top, CheinRadius.s)
-                .accessibilityHidden(true)
-            TextField(c("未命名主题", "Untitled theme").text(lang), text: nameBinding, axis: .vertical)
-                .font(.chein(.title1, weight: .heavy))
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            groupLabel(c("主题名称", "Topic name"))
+            TextField(c("未命名主题", "Untitled topic").text(lang), text: nameBinding, axis: .vertical)
+                .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...4)
                 .focused($titleFocus)
                 .submitLabel(.done)
-                .accessibilityLabel(c("主题名称", "Theme name").text(lang))
-            if let badge = saveBadge {
-                L18Label(copy: badge.0, style: .caption, weight: .semibold, color: badge.1)
-                    .padding(.horizontal, CheinRadius.xs + 1)
-                    .padding(.vertical, 3)
-                    .background(badge.2, in: Capsule())
-                    .padding(.top, CheinRadius.s)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-                    .id(badge.0.zh)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s + 6)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 6, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityLabel(c("主题名称", "Topic name").text(lang))
+            HStack(spacing: CheinRadius.xs / 2) {
+                if form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    L18Label(copy: c("必填", "Required"), style: .footnote, color: CheinColor.destructive)
+                    L18Label(copy: c("·", "·"), style: .footnote, color: CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                Circle()
+                    .fill(saveState.1)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+                L18Label(copy: saveState.0, style: .footnote, color: CheinColor.textSecondary)
+                    .contentTransition(.opacity)
             }
+            .padding(.horizontal, CheinSpace.side * 2)
+            .accessibilityElement(children: .combine)
+            .animation(CheinMotion.pop, value: saveState.0.zh)
         }
-        .animation(CheinMotion.pop, value: saveBadge?.0.zh)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, 2)
     }
 
-    private var saveBadge: (CheinCopy, Color, Color)? {
+    /// r2 `saved`: ● 已存云端 (ok) or ● 已存本机 (idle).
+    private var saveState: (CheinCopy, Color) {
         if live == "draft" {
-            return (c("草稿 · 已存云端", "Draft · saved to cloud"), CheinColor.accent, CheinColor.accent.opacity(0.18))
+            return (c("草稿 · 已存云端", "Draft · saved to cloud"), CheinColor.success)
         }
         if form.saved == "saved" {
-            return (c("已存云端", "Saved to cloud"), CheinColor.success, CheinColor.success.opacity(0.16))
+            return (c("已存云端", "Saved to cloud"), CheinColor.success)
         }
-        if form.saved == "local" {
-            return (c("已存本机", "Saved on this device"), CheinColor.textSecondary, CheinColor.secondaryFill)
-        }
-        return nil
+        return (c("已存本机", "Saved on this device"), CheinColor.textTertiary)
     }
 
-    private var detailEntry: some View {
-        Button { openSheet(.detail) } label: {
-            HStack(alignment: .center, spacing: CheinRadius.xs + 2) {
-                VStack(alignment: .leading, spacing: 4) {
-                    L18Label(copy: c("主题详情", "Theme details"), style: .body, weight: .bold)
-                    L18Label(
-                        copy: detailGaps.isEmpty ? c("已填完", "All filled in") : missCount(detailGaps.count),
-                        style: .footnote,
-                        color: detailGaps.isEmpty ? CheinColor.textTertiary : CheinColor.destructive
-                    )
-                    .contentTransition(.opacity)
-                }
-                Spacer(minLength: CheinSpace.side)
-                Image(systemName: "chevron.right").font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textTertiary)
-            }
-            .padding(.vertical, CheinSpace.side)
-            .padding(.horizontal, CheinSpace.side + 2)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .contentShape(CheinRadius.continuous(CheinRadius.card))
-        }
-        .buttonStyle(L18TopicEdPress())
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(c("打开主题详情", "Open theme details").text(lang))
-    }
-
-    private var modeAndTickets: some View {
-        HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
-            Button {
-                modePick = form.playMode
-                openSheet(.mode)
-            } label: {
-                miniCard(
-                    icon: form.playMode == 2 ? "safari.fill" : "flag.fill",
-                    eyebrow: c("模式", "Mode"),
-                    name: modeName(form.playMode),
-                    action: c("切换", "Switch"),
-                    miss: false
-                )
-            }
-            .buttonStyle(L18TopicEdPress())
-            .accessibilityLabel(c("切换创作模式", "Switch creation mode").text(lang))
-            Button { go("step3") } label: {
-                miniCard(
-                    icon: "ticket.fill",
-                    eyebrow: c("票务", "Tickets"),
-                    name: c("票务设置", "Ticketing settings"),
-                    action: ticketGapTotal > 0 ? missCount(ticketGapTotal) : c("编辑", "Edit"),
-                    miss: ticketGapTotal > 0
-                )
-            }
-            .buttonStyle(L18TopicEdPress())
-            .accessibilityLabel(c("编辑票务设置", "Edit ticketing settings").text(lang))
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .foregroundStyle(CheinColor.textPrimary)
-    }
-
-    private func miniCard(icon: String, eyebrow: CheinCopy, name: CheinCopy, action: CheinCopy, miss: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Image(systemName: icon)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: 37, height: 37)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .padding(.bottom, CheinSpace.side + 2)
-                .contentTransition(.symbolEffect(.replace))
-            L18Label(copy: eyebrow, style: .caption, color: CheinColor.textTertiary)
-            L18Label(copy: name, style: .body, weight: .bold)
-                .padding(.top, 3)
-            HStack(spacing: 2) {
-                L18Label(copy: action, style: .footnote, color: miss ? CheinColor.destructive : CheinColor.textSecondary)
-                if !miss {
-                    Image(systemName: "chevron.right").font(.chein(.caption, weight: .semibold)).foregroundStyle(CheinColor.textSecondary)
-                }
-            }
-            .padding(.top, 6)
-        }
-        .frame(maxWidth: .infinity, minHeight: 141, alignment: .topLeading)
-        .padding(CheinSpace.side + 2)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .contentShape(CheinRadius.continuous(CheinRadius.card))
-    }
-
-    private var castEntry: some View {
-        HStack(alignment: .center, spacing: CheinRadius.xs + 2) {
-            Button { openSheet(.cast) } label: {
-                VStack(alignment: .leading, spacing: 0) {
-                    L18Label(copy: c("角色", "Role"), style: .body, weight: .bold)
-                    if form.cast.isEmpty {
-                        L18Label(copy: c("还没有角色", "No roles yet"), style: .footnote, color: CheinColor.textTertiary)
-                            .padding(.top, 4)
+    /// r2 `page1` topic group: 主题详情 / 模式 / 票务设置 / 角色 / 角色露面 as one inset-grouped card.
+    private var topicGroup: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            groupLabel(c("主题", "Topic"))
+            VStack(alignment: .leading, spacing: 0) {
+                topicRow(
+                    title: c("主题详情", "Details"),
+                    sub: detailGaps.isEmpty ? c("已填完", "Complete") : missCount(detailGaps.count),
+                    subMiss: !detailGaps.isEmpty,
+                    value: nil,
+                    valueMiss: false,
+                    a11y: c("打开主题详情", "Open topic details")
+                ) {
+                    if form.coverV.isEmpty {
+                        topicRowIcon("doc.text.fill")
                     } else {
-                        HStack(spacing: 0) {
-                            HStack(spacing: -CheinRadius.xs) {
-                                ForEach(form.cast.prefix(4)) { role in
-                                    face(role, size: 28, style: .caption)
-                                        .overlay(Circle().strokeBorder(CheinColor.surface, lineWidth: 2))
-                                }
-                            }
-                            L18Label(
-                                copy: c(
-                                    "\(form.cast.count) 位\(form.castOn ? "" : " · 已隐藏")",
-                                    form.castOn ? "\(form.cast.count) \(form.cast.count == 1 ? "person" : "people")" : "\(form.cast.count) \(form.cast.count == 1 ? "person" : "people") · Hidden"
-                                ),
-                                style: .footnote,
-                                color: CheinColor.textSecondary
-                            )
-                            .padding(.leading, CheinSpace.side)
+                        L18LivePicture(path: form.coverV)
+                            .frame(width: 40, height: 40)
+                            .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                    }
+                } action: { openSheet(.detail) }
+                topicSeparator
+                topicRow(
+                    title: c("模式", "Mode"),
+                    value: modeName(form.playMode),
+                    a11y: c("切换创作模式", "Switch creation mode")
+                ) {
+                    topicRowIcon(form.playMode == 2 ? "safari.fill" : "flag.fill")
+                } action: {
+                    modePick = form.playMode
+                    openSheet(.mode)
+                }
+                topicSeparator
+                topicRow(
+                    title: c("票务设置", "Tickets"),
+                    value: ticketGapTotal > 0 ? c("还差 \(ticketGapTotal) 项", "\(ticketGapTotal) left") : c("已填完", "Complete"),
+                    valueMiss: ticketGapTotal > 0,
+                    a11y: c("编辑票务设置", "Edit ticket settings")
+                ) {
+                    topicRowIcon("ticket.fill")
+                } action: { go("step3") }
+                if form.playMode == 1 {
+                    topicSeparator
+                    topicRow(
+                        title: c("角色", "Characters"),
+                        value: c("\(form.cast.count) 位", "\(form.cast.count)"),
+                        a11y: c("打开角色", "Open characters")
+                    ) {
+                        topicRowIcon("person.fill")
+                    } action: { openSheet(.cast) }
+                    .transition(.l18TopicInsert)
+                    topicSeparator
+                    HStack(spacing: CheinRadius.s) {
+                        topicRowIcon("eye.fill")
+                        L18Label(copy: c("角色露面", "Show characters"), style: .body, weight: .medium)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Toggle("", isOn: castOnBinding)
+                            .labelsHidden()
+                            .tint(CheinColor.success)
+                            .accessibilityLabel(c("角色露面", "Show characters").text(lang))
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 6, alignment: .leading)
+                    .cheinHaptic(.selection, trigger: form.castOn)
+                    .transition(.l18TopicInsert)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .foregroundStyle(CheinColor.textPrimary)
+        .animation(CheinMotion.pop, value: form.castOn)
+    }
+
+    /// r2 row icon: a 40 pt rounded square on the system fill.
+    private func topicRowIcon(_ system: String) -> some View {
+        Image(systemName: system)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: 40, height: 40)
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs + 2))
+            .contentTransition(.symbolEffect(.replace))
+            .accessibilityHidden(true)
+    }
+
+    private var topicSeparator: some View {
+        L18TopicEdSeparator(inset: CheinSpace.side + 40 + CheinRadius.s)
+    }
+
+    private func topicRow<Leading: View>(
+        title: CheinCopy,
+        sub: CheinCopy? = nil,
+        subMiss: Bool = false,
+        value: CheinCopy?,
+        valueMiss: Bool = false,
+        a11y: CheinCopy,
+        @ViewBuilder leading: () -> Leading,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            buzz.play(.selection)
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                leading()
+                VStack(alignment: .leading, spacing: 2) {
+                    L18Label(copy: title, style: .body, weight: .medium)
+                    if let sub {
+                        L18Label(copy: sub, style: .subhead, color: subMiss ? CheinColor.destructive : CheinColor.textSecondary)
                             .contentTransition(.opacity)
-                        }
-                        .padding(.top, CheinRadius.xs)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                if let value {
+                    L18Label(copy: value, style: .subhead, weight: valueMiss ? .medium : nil, color: valueMiss ? CheinColor.destructive : CheinColor.textSecondary, align: .trailing)
+                        .contentTransition(.opacity)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
             }
-            .buttonStyle(L18TopicEdPress())
-            .accessibilityLabel(c("打开角色", "Open character").text(lang))
-            Toggle("", isOn: castOnBinding)
-                .labelsHidden()
-                .tint(CheinColor.success)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .accessibilityLabel(c("角色", "Role").text(lang))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s - 2)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 6, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, CheinSpace.side)
-        .padding(.horizontal, CheinSpace.side + 2)
+        .buttonStyle(L18TopicEdRowPress())
+        .accessibilityLabel(a11y.text(lang))
+        .accessibilityValue(Text([sub?.text(lang), value?.text(lang)].compactMap { $0 }.joined(separator: ", ")))
+    }
+
+    /// r2 `status()`: a quiet card with a status dot, a bold line and a grey line under it.
+    private func statusCard(_ dot: Color, _ title: CheinCopy, _ detail: CheinCopy?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: CheinRadius.xs - 2) {
+                Circle().fill(dot).frame(width: 6, height: 6).accessibilityHidden(true)
+                L18Label(copy: title, style: .subhead, weight: .semibold)
+            }
+            if let detail {
+                L18Label(copy: detail, style: .subhead, color: CheinColor.textSecondary)
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
-        .cheinHaptic(.selection, trigger: form.castOn)
-        .animation(CheinMotion.pop, value: form.castOn)
+        .accessibilityElement(children: .combine)
     }
 
     private func face(_ role: Role, size: CGFloat, style: CheinTextStyle) -> some View {
@@ -673,24 +719,15 @@ struct TopicEditorScreen: View {
     }
 
     private var chapterHeader: some View {
-        HStack(alignment: .firstTextBaseline) {
-            L18Label(copy: c("章节", "Chapters"), style: .body, weight: .bold)
-            Spacer(minLength: CheinSpace.side)
-            if !form.chapters.isEmpty {
-                let nodes = form.chapters.reduce(0) { $0 + $1.nodes.count }
-                L18Label(
-                    copy: c(
-                        "\(form.chapters.count) 章 · \(nodes) 个节点",
-                        "\(form.chapters.count) \(form.chapters.count == 1 ? "chapter" : "chapters") · \(nodes) \(nodes == 1 ? "stop" : "stops")"
-                    ),
-                    style: .footnote,
-                    color: CheinColor.textTertiary
-                )
-                .contentTransition(.numericText())
-            }
-        }
-        .padding(.top, CheinSpace.titleToContent - 2)
-        .padding(.horizontal, CheinSpace.side)
+        let nodes = form.chapters.reduce(0) { $0 + $1.nodes.count }
+        return groupLabel(
+            c("章节", "Chapters"),
+            trailing: form.chapters.isEmpty ? nil : c(
+                "\(form.chapters.count) 章 · \(nodes) 站",
+                "\(form.chapters.count) \(form.chapters.count == 1 ? "chapter" : "chapters") · \(nodes) \(nodes == 1 ? "stop" : "stops")"
+            )
+        )
+        .padding(.top, CheinRadius.xs)
     }
 
     private var emptyChapters: some View {
@@ -1134,15 +1171,9 @@ struct TopicEditorScreen: View {
             .padding(.top, 4)
             .l18TopicRise(0)
         } else if mode == .edit && (live == "normal" || live == "step3") {
-            L18TopicEdBanner(
-                icon: "info.circle",
-                copy: c("正在编辑已发布的「\(form.name)」· 保存修改后需重新审核", "Editing published “\(Self.english[form.name] ?? form.name)” · Changes must be reviewed again after saving"),
-                tint: CheinColor.accent
-            ) {
-                EmptyView()
-            }
-            .padding(.top, 4)
-            .l18TopicRise(0)
+            statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live topic"), c("保存后重新审核", "Saving sends it for review"))
+                .padding(.top, 4)
+                .l18TopicRise(0)
         }
     }
 
@@ -1172,23 +1203,8 @@ struct TopicEditorScreen: View {
                 L18TopicEdPill(title: c("预览", "Preview"), trailingIcon: "chevron.right", kind: .primary, grow: true) { openSheet(.preview) }
                     .accessibilityLabel(c("预览主题，填完后可发布", "Preview theme. You can publish once it's filled in").text(lang))
             } else {
-                HStack(spacing: 2) {
-                    barTab("list.bullet", label: c("内容", "Content"), on: true) {
-                        scrollTarget = "fabu-name"
-                        buzz.play(.selection)
-                    }
-                    barTab("map", label: c("地图模式（全屏）", "Map mode (full screen)"), on: false) {
-                        lockOr { openPage("publish-map", params: ["mode": mode == .edit ? "edit" : "pub"]) }
-                    }
-                }
-                Spacer(minLength: CheinRadius.xs)
-                if mode == .edit {
-                    L18TopicEdPill(title: c("保存修改", "Save changes"), kind: .secondary) { askSave() }
-                } else {
-                    L18TopicEdPill(title: c("保存草稿", "Save draft"), kind: .secondary, busy: busy == "draft") { saveDraft() }
-                        .accessibilityLabel(c("保存草稿到云端，不发布", "Save the draft to the cloud without publishing").text(lang))
-                }
-                L18TopicEdPill(title: c("下一步", "Next"), trailingIcon: "chevron.right", kind: .primary) { go("step3") }
+                // r2 `R.cta`: one primary action; 保存草稿 / 保存修改 sit in the ⋯ menu and Done, the map in the bar.
+                L18TopicEdPill(title: c("下一步", "Next"), kind: .primary, grow: true) { go("step3") }
                     .accessibilityLabel(c("下一步：票务设置", "Next: Ticket settings").text(lang))
             }
         }
@@ -3313,6 +3329,7 @@ struct TopicEditorScreen: View {
         case .more:
             let items: [L18MenuItem] = mode == .edit
                 ? [
+                    L18MenuItem(id: "save-edit", title: c("保存修改", "Save changes")),
                     L18MenuItem(id: "preview", title: c("预览玩家视角", "Preview player view")),
                     L18MenuItem(id: "share", title: L18Copy.share),
                     L18MenuItem(id: "detail", title: c("查看项目详情", "View project details")),
@@ -3375,6 +3392,8 @@ struct TopicEditorScreen: View {
             openPage("project-detail", params: ["id": projectID])
         case "draft":
             saveDraft()
+        case "save-edit":
+            askSave()
         case "template":
             openPage("template")
         case "cancel":

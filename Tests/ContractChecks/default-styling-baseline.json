@@ -1413,59 +1413,33 @@
     "App/WorkshopPurchasedLibraryView.swift": {
       "default_list_form": 1
     },
-    "CheinUI/Sources/L03RoamLive/L03Replay.swift": {
-      "untinted_toggle": 1
-    },
-    "CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift": {
-      "bordered_button": 1,
-      "default_list_form": 1
-    },
     "CheinUI/Sources/L06Messages/IMListView.swift": {
       "untinted_toggle": 1
     },
-    "CheinUI/Sources/L06Messages/PostComposeSheet.swift": {
-      "bordered_button": 2
-    },
     "CheinUI/Sources/L08Clubs/Chrome.swift": {
       "bordered_button": 1
-    },
-    "CheinUI/Sources/L08Clubs/ClubDetail.swift": {
-      "default_list_form": 1,
-      "untinted_toggle": 3
-    },
-    "CheinUI/Sources/L09ClubOffice/DirectorScreen.swift": {
-      "segmented_picker": 1
-    },
-    "CheinUI/Sources/L10Teams/TeamLiveViews.swift": {
-      "segmented_picker": 1
     },
     "CheinUI/Sources/L15Account/AccountSupport.swift": {
       "untinted_toggle": 1
     },
     "CheinUI/Sources/L15Account/SettingsScreen.swift": {
       "system_blue": 4
-    },
-    "CheinUI/Sources/L17Topics/MyTemplates.swift": {
-      "segmented_picker": 1
-    },
-    "CheinUI/Sources/L18Publish/ARModelImportScreen.swift": {
-      "segmented_picker": 1
     }
   },
-  "files_scanned": 2577,
+  "files_scanned": 2591,
   "paths": [
     "CheinUI/Sources",
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 751,
+  "total": 738,
   "totals": {
-    "bordered_button": 8,
-    "default_list_form": 452,
+    "bordered_button": 5,
+    "default_list_form": 450,
     "rounded_border_field": 15,
-    "segmented_picker": 14,
+    "segmented_picker": 10,
     "system_blue": 17,
     "unstyled_link": 20,
-    "untinted_toggle": 225
+    "untinted_toggle": 221
   }
 }

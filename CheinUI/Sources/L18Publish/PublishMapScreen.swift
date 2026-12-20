@@ -20,11 +20,10 @@ extension EnvironmentValues {
     }
 }
 
-/// 地图模式 (proto publish-topic.js `publish-map`, styles in dnd.js `tt5-map`).
-/// Full-bleed dark map, numbered pins joined by a dotted orange route, a glass card for the selected
-/// stop, a white ＋ FAB and a hint under the nav. Pins follow the finger from the first point of
-/// contact (lift 1.3×), the route redraws live, and a drop saves with "已移动节点位置"; a tap without
-/// movement selects the pin (1.15×, orange) and the card springs in again.
+/// 地图 (proto r2 `publish-map`, zzz-r2-1219f-b.js): the dark map full bleed, the route as a coral dotted line, each stop
+/// a numbered 朱印 seal with its name under it, and one glass card at the bottom that names the route (N 章 · M 站).
+/// No title, no search, no FAB and no save / next bar. Seals still follow the finger (lift 1.3×, the route redraws
+/// live) and a drop saves with "已移动节点位置"; a tap without movement says which stop it is.
 /// The editor supplies the current chapters. A standalone map starts empty.
 struct PublishMapScreen: View {
     @Environment(\.l18HasSystemBack) private var hasSystemBack
@@ -44,8 +43,6 @@ struct PublishMapScreen: View {
     @State private var liftTick = 0
     @State private var dropTick = 0
     @State private var pickTick = 0
-    @State private var addTick = 0
-    @State private var warnTick = 0
 
     struct MapStop: Identifiable, Equatable {
         var id: String
@@ -90,38 +87,19 @@ struct PublishMapScreen: View {
     /// `empty` renders no pins even though the draft still holds its chapters (proto: `state === 'empty' ? [] : mapNodes(S)`).
     private var shown: [MapStop] { live == "empty" ? [] : nodes }
 
-    private var current: Int { min(draft?.selection ?? 0, max(0, shown.count - 1)) }
-
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                L18MapBackdrop()
-                    .ignoresSafeArea()
                 route(in: geo.size)
                     .allowsHitTesting(false)
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, stop in
                     pin(index: index, stop: stop, size: geo.size)
                 }
-                hint
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinSpace.cta + CheinSpace.titleToContent)
-                    .allowsHitTesting(false)
-                if live == "no-permission" {
-                    locationBanner
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinSpace.cta + CheinSpace.titleToContent + CheinSpace.sectionTop)
-                        .transition(.opacity)
-                }
-                VStack(spacing: CheinSpace.cardGap) {
+                VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    HStack {
-                        Spacer(minLength: 0)
-                        addButton
-                    }
-                    .padding(.trailing, CheinSpace.side)
                     card
                         .padding(.horizontal, CheinRadius.s)
-                        .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs / 4)
+                        .padding(.bottom, CheinSpace.titleToContent + 4)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 nav
@@ -130,15 +108,17 @@ struct PublishMapScreen: View {
             .frame(width: geo.size.width, height: geo.size.height)
             .clipped()
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        // The map runs full bleed under the status bar and the clear nav (the pin layer stays clipped to the safe area).
+        .background { L18MapBackdrop().ignoresSafeArea() }
+        #if os(iOS)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        #endif
         .overlay(alignment: .bottom) { toastView }
         .animation(CheinMotion.pop, value: toastSeq)
         .l18SwipeGuard(dragging == nil)
         .cheinHaptic(.medium, trigger: liftTick)
         .cheinHaptic(.light, trigger: dropTick)
         .cheinHaptic(.selection, trigger: pickTick)
-        .cheinHaptic(.medium, trigger: addTick)
-        .cheinHaptic(.warning, trigger: warnTick)
         .onAppear { loadRoute() }
         .onChange(of: state) { _, next in
             live = next
@@ -154,22 +134,15 @@ struct PublishMapScreen: View {
         .accessibilityIdentifier(opened ?? "publish-map")
     }
 
-    // MARK: nav (clear glass, title, search)
+    // MARK: nav (clear glass back only)
 
+    @ViewBuilder
     private var nav: some View {
-        HStack(spacing: CheinSpace.cardGap) {
-            if !hasSystemBack {
-                L18MapGlassButton(system: "chevron.left", label: L18Copy.back, haptic: .selection) { goBack() }
-            }
-            Spacer(minLength: 0)
-            L18Label(copy: CheinCopy(zh: "地图模式", en: "Map mode"), style: .body, weight: .semibold, align: .center)
-            Spacer(minLength: 0)
-            L18MapGlassButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索地点", en: "Search places"), haptic: .selection) {
-                report(CheinCopy(zh: "搜索地点（原型）", en: "Search places (prototype)"))
-            }
+        // Prototype `nav: { clear: true, title: '' }`: only the back, over the map.
+        if !hasSystemBack {
+            L18MapGlassButton(system: "chevron.left", label: L18Copy.back, haptic: .selection) { goBack() }
+                .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: route + pins
@@ -182,35 +155,42 @@ struct PublishMapScreen: View {
                 path.addLine(to: CGPoint(x: size.width * stop.x, y: size.height * stop.y))
             }
         }
-        .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: [1, 9]))
+        // Prototype `.tb-route path`: coral, 3 pt, dash 2 · 7, round caps, 90 %.
+        .stroke(CheinColor.accent.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 7]))
     }
 
+    /// Prototype `.tb-pin`: a 30 pt seal (tilted -5°, 3°, -2°, 6° in turn) with a 4 pt drop shadow, and the stop's
+    /// name under it (12 pt semibold, text shadow).
     private func pin(index: Int, stop: MapStop, size: CGSize) -> some View {
-        let on = index == current
         let lifted = dragging == stop.id && dragMoved
-        return Text("\(index + 1)")
-            .font(.chein(.footnote, weight: .heavy))
-            .monospacedDigit()
-            .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
-            .frame(width: CheinSpace.hit - CheinRadius.xs, height: CheinSpace.hit - CheinRadius.xs)
-            .background(on ? CheinColor.warning : CheinColor.surface, in: Circle())
-            .overlay(Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 2.5))
-            .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinRadius.xs, y: CheinRadius.xs * 0.75)
-            .scaleEffect(lifted ? 1.3 : (on ? 1.15 : 1))
-            .animation(lifted ? nil : CheinMotion.pop, value: lifted)
-            .animation(CheinMotion.pop, value: on)
+        let tilt: [Double] = [-5, 3, -2, 6]
+        let name = stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name
+        return CheinPaperSeal("\(index + 1)", size: 30, angle: tilt[index % tilt.count])
+            .shadow(color: Color.black.opacity(0.45), radius: 6, y: 4)
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            .contentShape(Circle())
+            .overlay(alignment: .top) {
+                Text(name.text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .shadow(color: Color.black, radius: 1.5, y: 1)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .offset(y: CheinHit.minimum - 3)
+                    .allowsHitTesting(false)
+            }
+            .scaleEffect(lifted ? 1.3 : 1)
+            .animation(lifted ? nil : CheinMotion.pop, value: lifted)
+            .contentShape(Rectangle())
             .gesture(drag(stopID: stop.id, index: index, in: size))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(lang == .en
-                ? "Stop \(index + 1) \(stop.name.en), drag to move"
-                : "第 \(index + 1) 个节点 \(stop.name.zh)，拖动可移动"))
-            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                ? "Stop \(index + 1) \(name.en), drag to move"
+                : "第 \(index + 1) 站 \(name.zh)，拖动可移动"))
+            .accessibilityAddTraits(.isButton)
             .accessibilityAction { select(index) }
             .transition(.scale(scale: 0.6).combined(with: .opacity))
             .position(x: size.width * stop.x, y: size.height * stop.y)
-            .zIndex(lifted ? 2 : (on ? 1 : 0))
+            .zIndex(lifted ? 2 : 0)
     }
 
     /// pointerdown captures the pin; any movement moves it (no threshold), pointerup saves or selects.
@@ -256,147 +236,110 @@ struct PublishMapScreen: View {
             }
     }
 
+    /// Prototype pin tap: a toast that names the stop (第 N 站 · name).
     private func select(_ index: Int) {
-        guard let draft, index != current || live != "normal" else { return }
+        guard shown.indices.contains(index) else { return }
         pickTick += 1
-        withAnimation(CheinMotion.pop) {
-            draft.selection = index
-            live = "normal"
-        }
+        if let draft { draft.selection = index }
+        let name = shown[index].name
+        report(CheinCopy(zh: "第 \(index + 1) 站 · \(name.zh)", en: "Stop \(index + 1) · \(name.en)"))
     }
 
     // MARK: card
 
-    @ViewBuilder
+    /// Prototype `.tb-mcard`: 12 pt from the sides, 28 pt corners, warm card at 86 % over a blur, hairline edge.
     private var card: some View {
-        Group {
+        VStack(spacing: 0) {
             if shown.isEmpty {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    L18Label(copy: CheinCopy(zh: "还没有节点", en: "No nodes yet"), style: .body, weight: .semibold)
-                    L18Label(
-                        copy: CheinCopy(zh: "点右下角 ＋ 在地图上放第一个节点", en: "Tap + at the lower right to place the first stop"),
-                        style: .footnote,
-                        color: CheinColor.textSecondary
-                    )
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .id("empty")
-            } else {
-                let stop = shown[current]
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    Text("\(current + 1)")
-                        .font(.chein(.subhead, weight: .heavy))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinSpace.hit - CheinRadius.xs, height: CheinSpace.hit - CheinRadius.xs)
-                        .background(CheinColor.warning, in: Circle())
+                // Prototype R.empty(pin, 还没有站点, 回到章节添加).
+                VStack(spacing: CheinRadius.xs + 2) {
+                    Image(systemName: "mappin")
+                        .font(.chein(.title2))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
+                        .background(CheinColor.secondaryFill, in: Circle())
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                        L18Label(copy: stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name, style: .body, weight: .semibold)
+                    L18Label(copy: CheinCopy(zh: "还没有站点", en: "No stops yet"), style: .title3, weight: .bold, align: .center)
+                    Button { goBack() } label: {
+                        L18Label(copy: CheinCopy(zh: "回到章节添加", en: "Add stops"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
+                            .padding(.horizontal, CheinSpace.side + 4)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.primaryFill, in: Capsule())
+                    }
+                    .buttonStyle(L18PressStyle())
+                    .padding(.top, 6)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, CheinSpace.titleToContent + 4)
+                .padding(.bottom, CheinSpace.titleToContent)
+                .padding(.horizontal, CheinSpace.titleToContent)
+            } else {
+                HStack(spacing: CheinRadius.s) {
+                    Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s - 2))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        L18Label(copy: CheinCopy(zh: "城市线索路线", en: "City clue route"), style: .body, weight: .semibold)
                         L18Label(
-                            copy: CheinCopy(zh: "\(stop.chapter.zh) · \(stop.place.zh)", en: "\(stop.chapter.en) · \(stop.place.en)"),
-                            style: .footnote,
+                            copy: CheinCopy(zh: "\(chapters.count) 章 · \(shown.count) 站", en: "\(chapters.count) chapters · \(shown.count) stops"),
+                            style: .subhead,
                             color: CheinColor.textSecondary
                         )
-                        L18Label(copy: stop.game, style: .footnote, color: CheinColor.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    L18MapSmallButton(title: CheinCopy(zh: "编辑", en: "Edit")) { goBack() }
                 }
-                .id(stop.id)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.rowHeight + 10)
+                .accessibilityElement(children: .combine)
+                if live == "no-permission" {
+                    Rectangle()
+                        .fill(CheinColor.separator)
+                        .frame(height: 0.5)
+                        .accessibilityHidden(true)
+                    locationRow
+                }
             }
         }
-        .padding(CheinSpace.side - CheinRadius.xs / 4)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
-        .background(CheinColor.surface.opacity(0.62), in: CheinRadius.continuous(CheinRadius.card))
-        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
-        .transition(.scale(scale: 0.94).combined(with: .opacity))
-        .id(shown.isEmpty ? "card-empty" : "card-\(shown[current].id)")
-        .animation(CheinMotion.pop, value: current)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+        .background(CheinColor.surface.opacity(0.86), in: CheinRadius.continuous(CheinRadius.l))
+        .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.separator, lineWidth: 0.5))
+        .animation(CheinMotion.pop, value: live)
     }
 
-    // MARK: FAB
-
-    private var addButton: some View {
-        Button {
-            guard let draft, let chapter = chapters.last, let last = draft.chapters.indices.last else {
-                warnTick += 1
-                report(CheinCopy(zh: "先创建一个章节", en: "Create a chapter first"))
-                return
-            }
-            let id = UUID().uuidString
-            draft.chapters[last].nodes.append(TopicEditorScreen.Stop(id: id, name: "新节点", addr: "",
-                game: "细节观察", desc: "", visit: 0, radius: 300, photos: 0, mapPoint: CGPoint(x: 0.5, y: 0.42)))
-            addTick += 1
-            withAnimation(CheinMotion.pop) {
-                nodes.append(MapStop(
-                    id: id,
-                    name: CheinCopy(zh: "新节点", en: "New stop"),
-                    chapter: chapter,
-                    place: CheinCopy(zh: "还没选地点", en: "No place picked yet"),
-                    game: CheinCopy(zh: "细节观察", en: "Detail spotting"),
-                    x: 0.5,
-                    y: 0.42
-                ))
-                live = "normal"
-                draft.selection = nodes.count - 1
-            }
-            report(CheinCopy(zh: "已添加节点，拖动放到合适的位置", en: "Stop added. Drag it into place"))
-        } label: {
-            Image(systemName: "plus")
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinSpace.cta + CheinRadius.xs / 2, height: CheinSpace.cta + CheinRadius.xs / 2)
-                .background(CheinColor.primaryFill, in: Circle())
-                .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinRadius.s, y: CheinRadius.s * 0.8)
-                .contentShape(Circle())
-        }
-        .buttonStyle(L18PressStyle(scale: 0.9))
-        .accessibilityLabel(CheinCopy(zh: "添加节点", en: "Add stop").text(lang))
-    }
-
-    /// State gap (create area): location is off. The map stays on the city centre and stops can still be placed by hand.
-    private var locationBanner: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
-            Image(systemName: "location.slash")
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.warning)
+    /// Prototype no-permission row: warn dot + 定位未开启, 地图停在市中心, then the accent 开启.
+    private var locationRow: some View {
+        HStack(spacing: CheinRadius.xs + 2) {
+            Circle()
+                .fill(CheinColor.warning)
+                .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
-            L18Label(
-                copy: CheinCopy(zh: "定位未开启，地图停在市中心；仍可手动放节点", en: "Location is off, so the map stays on the city centre. You can still place stops by hand."),
-                style: .footnote,
-                color: CheinColor.textPrimary
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
+            L18Label(copy: CheinCopy(zh: "定位未开启", en: "Location off"), style: .subhead, weight: .semibold)
+            L18Label(copy: CheinCopy(zh: "地图停在市中心", en: "Showing the city centre"), style: .footnote, color: CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 pickTick += 1
                 withAnimation(CheinMotion.pop) { live = "normal" }
-                report(CheinCopy(zh: "已允许使用位置", en: "Location allowed"))
+                report(CheinCopy(zh: "已打开定位设置", en: "Opening location settings"))
             } label: {
-                L18Label(copy: CheinCopy(zh: "开启", en: "Turn on"), style: .footnote, weight: .semibold, color: CheinColor.textPrimary)
+                L18Label(copy: CheinCopy(zh: "开启", en: "Turn on"), style: .subhead, weight: .medium, color: CheinColor.accent)
+                    .padding(.leading, CheinRadius.xs + 2)
                     .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
         .padding(.horizontal, CheinSpace.side)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
-    }
-
-    private var hint: some View {
-        L18Label(
-            copy: CheinCopy(zh: "拖动编号可移动节点位置", en: "Drag a number to move its stop"),
-            style: .caption,
-            color: CheinColor.textPrimary.opacity(0.75),
-            align: .center
-        )
-        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: CheinSpace.fieldHeight - 2)
     }
 
     @ViewBuilder
     private var toastView: some View {
         if let toast {
             L18Toast(copy: toast)
-                .padding(.bottom, CheinSpace.rowHeight * 2 + CheinSpace.sectionTop)
+                .padding(.bottom, CheinSpace.rowHeight * 2)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .id(toastSeq)
                 .allowsHitTesting(false)
@@ -420,26 +363,16 @@ struct PublishMapScreen: View {
     }
 }
 
-/// `.tt5-map .bg`: `assets/gameplay/map-9914601-dark.jpg`, cover-cropped and brightened
-/// (`filter: brightness(1.5) contrast(1.1)`), with the prototype's top and bottom scrims (`.bg::after`)
-/// so the nav and card stay readable.
+/// `.tb-mapimg`: `assets/gameplay/map-9914601-dark.jpg`, cover-cropped, warmed and dimmed (`sepia(.25) saturate(.8)
+/// brightness(.9)`) under a 10 % ground wash (`.tb-map::after`).
 private struct L18MapBackdrop: View {
     var body: some View {
         ZStack {
             CheinColor.ground
             CheinPicture("gameplay/map-9914601-dark.jpg")
-                .brightness(0.1)
-                .contrast(1.1)
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0.55), location: 0),
-                    .init(color: .clear, location: 0.22),
-                    .init(color: .clear, location: 0.70),
-                    .init(color: CheinColor.ground.opacity(0.6), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+                .saturation(0.8)
+                .brightness(-0.05)
+            CheinColor.ground.opacity(0.1)
         }
         .accessibilityHidden(true)
     }
@@ -469,33 +402,6 @@ private struct L18MapGlassButton: View {
         .buttonStyle(L18PressStyle(scale: 0.88))
         .accessibilityLabel(label.text(lang))
         .cheinHaptic(haptic, trigger: taps)
-    }
-}
-
-/// `.btn.secondary.small`: 36 pt glass pill, 44 pt hit area.
-private struct L18MapSmallButton: View {
-    @Environment(\.cheinLang) private var lang
-    var title: CheinCopy
-    var action: () -> Void
-    @State private var taps = 0
-
-    var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            Text(title.text(lang))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinSpace.hit - CheinRadius.xs)
-                .background(CheinColor.secondaryFill, in: Capsule())
-                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
-                .frame(minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(L18PressStyle())
-        .cheinHaptic(.selection, trigger: taps)
     }
 }
 

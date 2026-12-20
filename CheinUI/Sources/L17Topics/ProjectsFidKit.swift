@@ -440,57 +440,6 @@ struct L17ProjBanner: View {
     }
 }
 
-/// Underline tabs (`tt.tabs`): equal widths, hairline under the strip, the ink slides to the selection.
-struct L17ProjTabStrip: View {
-    let titles: [CheinCopy]
-    @Binding var selection: Int
-
-    @Namespace private var ink
-    @State private var taps = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { index in
-                Button(action: { pick(index) }) {
-                    L17Text(
-                        titles[index],
-                        style: .subhead,
-                        weight: .semibold,
-                        color: selection == index ? CheinColor.textPrimary : CheinColor.textTertiary,
-                        alignment: .center
-                    )
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .overlay(alignment: .bottom) {
-                        if selection == index {
-                            Capsule()
-                                .fill(CheinColor.textPrimary)
-                                .frame(height: CheinRadius.xs / 4)
-                                .padding(.horizontal, L17Metric.stack)
-                                .matchedGeometryEffect(id: "l17-proj-ink", in: ink)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(L17PressStyle())
-                .accessibilityAddTraits(selection == index ? .isSelected : [])
-            }
-        }
-        .background(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.secondaryFill)
-                .frame(height: CheinRadius.xs / 8)
-        }
-        .cheinHaptic(.selection, trigger: taps)
-    }
-
-    private func pick(_ index: Int) {
-        guard selection != index else { return }
-        taps += 1
-        withAnimation(reduceMotion ? nil : CheinMotion.push) { selection = index }
-    }
-}
-
 struct L17ProjUndoItem: Equatable {
     let id: String
     let label: CheinCopy
@@ -524,6 +473,8 @@ struct L17ProjUndoBar: View {
 struct L17ProjSwipe: ViewModifier {
     var enabled: Bool
     var title: CheinCopy
+    /// A row inside a grouped card: the tray is square (the card clips the corners).
+    var square: Bool = false
     var onDelete: () -> Void
 
     @State private var offset: CGFloat = 0
@@ -567,7 +518,7 @@ struct L17ProjSwipe: ViewModifier {
 
     private var tray: some View {
         ZStack(alignment: .trailing) {
-            CheinRadius.continuous(CheinRadius.card)
+            CheinRadius.continuous(square ? 0 : CheinRadius.card)
                 .fill(CheinColor.destructive)
             Button(action: commit) {
                 VStack(spacing: L17Metric.tight) {
@@ -631,7 +582,7 @@ struct L17ProjSwipe: ViewModifier {
     }
 }
 
-/// Chips that wrap from the leading edge (`flex-wrap`). `L17Ops` packs rows on the trailing edge instead.
+/// Chips that wrap from the leading edge (`flex-wrap`): the template ops row and the detail chips.
 struct L17ProjFlow: Layout {
     var spacing: CGFloat
 
@@ -670,5 +621,263 @@ struct L17ProjFlow: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+// MARK: - r2 grouped rows (zzz-r2-1219f-a.js `R.list` / `R.sec` / `R.dot`) on the 16 pt margin
+
+/// `.r2-list`: one 22 pt card of rows on the 16 pt page margin. Rows draw their own hairline (`L17ProjRowLine`).
+struct L17ProjGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .background(CheinColor.surface, in: CheinRadius.continuous(L17ProjRowMetric.groupRadius))
+            .clipShape(CheinRadius.continuous(L17ProjRowMetric.groupRadius))
+            .padding(.horizontal, L17Metric.inset)
+    }
+}
+
+enum L17ProjRowMetric {
+    /// `.r2-list` corner.
+    static let groupRadius: CGFloat = 22
+    /// `.r2-lead` (icon tile and picture thumb).
+    static let lead: CGFloat = 44
+    /// `.r2-row` padding / gap / height.
+    static let rowPadding: CGFloat = 16
+    static let gap: CGFloat = 14
+    static let rowHeight: CGFloat = 68
+    /// Hairline inset: row padding + lead + gap, so the line starts under the text.
+    static var lineInset: CGFloat { rowPadding + lead + gap }
+}
+
+/// `.r2-row + .r2-row::before`: the 0.5 pt hairline from the text column to the trailing edge.
+struct L17ProjRowLine: View {
+    var inset: CGFloat = L17ProjRowMetric.lineInset
+
+    var body: some View {
+        Rectangle()
+            .fill(CheinColor.separator)
+            .frame(height: 0.5)
+            .padding(.leading, inset)
+            .accessibilityHidden(true)
+    }
+}
+
+/// `.r2-lead.ic`: rounded square tile, ink at 12 % behind the glyph (or a tint).
+struct L17ProjTile: View {
+    let symbol: String
+    var tint: Color = CheinColor.textPrimary
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.chein(.body, weight: .semibold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(tint)
+            .frame(width: L17ProjRowMetric.lead, height: L17ProjRowMetric.lead)
+            .background(tint.opacity(0.12), in: CheinRadius.continuous(CheinRadius.s - 2))
+            .accessibilityHidden(true)
+    }
+}
+
+/// `.r2-lead.img`: the picture thumb (symbol when the picture is not bundled).
+struct L17ProjThumb: View {
+    let symbol: String
+    var picture: String?
+
+    var body: some View {
+        L17Mark(symbol: symbol, picture: picture)
+            .frame(width: L17ProjRowMetric.lead, height: L17ProjRowMetric.lead)
+            .clipShape(CheinRadius.continuous(CheinRadius.s - 2))
+    }
+}
+
+/// One `.r2-row`: lead, 17 semibold title, an optional 15 pt secondary line (text or a custom view), the trailing
+/// accessory (chevron by default). The whole row is the button; pressed rows take the 6 % ink wash.
+struct L17ProjRow<Lead: View, Sub: View, Accessory: View>: View {
+    let title: CheinCopy
+    var line: Bool = false
+    var action: (() -> Void)?
+    @ViewBuilder var lead: () -> Lead
+    @ViewBuilder var sub: () -> Sub
+    @ViewBuilder var accessory: () -> Accessory
+
+    var body: some View {
+        if let action {
+            Button(action: action) { face }
+                .buttonStyle(L17ProjRowPress())
+        } else {
+            face.accessibilityElement(children: .combine)
+        }
+    }
+
+    private var face: some View {
+        HStack(spacing: L17ProjRowMetric.gap) {
+            lead()
+            VStack(alignment: .leading, spacing: 3) {
+                L17Text(title, style: .body, weight: .semibold)
+                sub()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            accessory()
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, L17ProjRowMetric.rowPadding)
+        .frame(maxWidth: .infinity, minHeight: L17ProjRowMetric.rowHeight, alignment: .leading)
+        .overlay(alignment: .top) {
+            if line { L17ProjRowLine() }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+extension L17ProjRow where Sub == L17Text, Accessory == L17ProjChevron {
+    /// Title + plain secondary line + chevron.
+    init(title: CheinCopy, subtitle: CheinCopy, line: Bool = false, action: (() -> Void)?, @ViewBuilder lead: @escaping () -> Lead) {
+        self.title = title
+        self.line = line
+        self.action = action
+        self.lead = lead
+        self.sub = { L17Text(subtitle, style: .subhead, color: CheinColor.textSecondary) }
+        self.accessory = { L17ProjChevron() }
+    }
+}
+
+/// `.r2-chev`: the ink3 chevron at the end of a tappable row.
+struct L17ProjChevron: View {
+    var body: some View {
+        L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textTertiary)
+    }
+}
+
+/// `.r2-row.tap:active`: 6 % ink wash, no scale.
+struct L17ProjRowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? CheinColor.textPrimary.opacity(0.06) : Color.clear)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// `R.sec`: 22 pt bold section title on the 16 pt margin, an optional accent text action (结算 / 定价 / 全部).
+struct L17ProjSection: View {
+    let title: CheinCopy
+    var trailing: CheinCopy?
+    var top: CGFloat = L17Metric.section
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: L17Metric.stack) {
+            L17Text(title, style: .title2, weight: .bold)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: L17Metric.stack)
+            if let trailing, let action {
+                Button(action: action) {
+                    L17Text(trailing, style: .subhead, weight: .medium, color: CheinColor.accent)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                .padding(.vertical, -L17Metric.stack)
+            }
+        }
+        .padding(.horizontal, L17Metric.inset)
+        .padding(.top, top)
+        .padding(.bottom, L17Metric.stack)
+    }
+}
+
+/// `R.dot`: a 7 pt status dot before its 13 pt medium word (never colour alone); `live` adds the soft pending halo.
+struct L17ProjStatusDot: View {
+    let title: CheinCopy
+    let tone: Color
+    var live: Bool = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(tone)
+                .frame(width: 7, height: 7)
+                .background {
+                    if live { Circle().fill(tone.opacity(0.28)).frame(width: 13, height: 13) }
+                }
+                .accessibilityHidden(true)
+            L17Text(title, style: .footnote, weight: .medium, color: CheinColor.textSecondary)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// `R.list` error / empty row: a tinted tile, the message and (when it can act) 轻点重试 / its action line.
+struct L17ProjNoticeRow: View {
+    let symbol: String
+    var tint: Color = CheinColor.textPrimary
+    let title: CheinCopy
+    var subtitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        L17ProjGroup {
+            L17ProjRow(title: title, action: action) {
+                L17ProjTile(symbol: symbol, tint: tint)
+            } sub: {
+                if let subtitle {
+                    L17Text(subtitle, style: .subhead, color: CheinColor.textSecondary)
+                }
+            } accessory: {
+                if action != nil { L17ProjChevron() }
+            }
+        }
+    }
+}
+
+/// `.r2a-more`: the 36 pt round ··· (ink 8 %) that opens a row's actions as a system menu; 44 pt hit area.
+struct L17ProjRowMenu: View {
+    let title: CheinCopy
+    let actions: [L17ProjAction]
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Menu {
+            Section(title.text(lang)) {
+                L17ProjMenuItems(actions: actions)
+            }
+        } label: {
+            L17Icon(name: "ellipsis", style: .subhead, color: CheinColor.textSecondary)
+                .frame(width: 36, height: 36)
+                .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .accessibilityLabel(Text(L17Copy("更多", "More").text(lang)))
+    }
+}
+
+/// `.r2a-ops .r2-btn.tinted`: 32 pt accent-tinted capsule, 13 pt semibold; 删除 is the red tint. 44 pt hit area.
+struct L17ProjOpFace: View {
+    let title: CheinCopy
+    var destructive: Bool = false
+    var busy: Bool = false
+
+    private var tone: Color { destructive ? CheinColor.destructive : CheinColor.accent }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            L17Text(title, style: .footnote, weight: .semibold, color: tone)
+                .lineLimit(1)
+            if busy {
+                ProgressView()
+                    .controlSize(.mini)
+                    .tint(tone)
+            }
+        }
+        .padding(.horizontal, CheinRadius.s)
+        .frame(minHeight: 32)
+        .background(tone.opacity(destructive ? 0.14 : 0.16), in: Capsule())
+        .opacity(busy ? 0.6 : 1)
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
     }
 }

@@ -53,18 +53,17 @@ struct L17MyProjects: View {
     init(session: Binding<L17Session>) {
         _session = session
         let state = session.wrappedValue.pageState
-        let initial = (state == "templates" || state == "tpl-denied") ? 2 : state == "activities" ? 1 : 0
+        let initial = ["templates", "tpl-denied", "tpl-loading", "tpl-error"].contains(state) ? 2 : (state == "activities" || state == "activities-plain") ? 1 : 0
         _tab = State(initialValue: initial)
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("我的项目", "My projects"), trailing: {
-            L17ProjMenu(title: L17Copy("新建", "New"), actions: newActions, symbol: "plus", label: L17Copy("新建", "New"))
-        }) {
+        L17Screen(title: L17Copy("我的项目", "My projects")) {
             if phase != "signed-out" && phase != "no-permission" {
-                L17ProjTabStrip(titles: [L17Copy("主题", "Themes"), L17Copy("活动", "Events"), L17Copy("模板", "Templates")], selection: $tab)
+                // proto `ui.seg(['主题', '活动', '模板'])`: content-switching tabs are the skinned segmented control.
+                CheinPaperSegmented([L17Copy("主题", "Topics").text(lang), L17Copy("活动", "Events").text(lang), L17Copy("模板", "Templates").text(lang)], selection: $tab)
                     .padding(.horizontal, L17Metric.inset)
-                    .padding(.bottom, L17Metric.tight)
+                    .padding(.top, CheinRadius.xs / 2)
             }
             bodyForState
                 .padding(.bottom, L17Metric.section)
@@ -72,17 +71,36 @@ struct L17MyProjects: View {
         .refreshable { await refresh() }
         .task(id: tab) { await load(tab) }
         .overlay(alignment: .bottom) { undoLayer }
+        .l17BottomBar {
+            if showsDock { dock }
+        }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         .cheinHaptic(.medium, trigger: deleteTick)
         .cheinHaptic(.light, trigger: undoTick)
     }
 
-    private var newActions: [L17ProjAction] {
-        [
-            L17ProjAction(id: "go-publish-topic", title: L17Copy("发布主题", "Publish theme"), symbol: "flag") { session.go("publish-topic") },
-            L17ProjAction(id: "go-publish-activity", title: L17Copy("发布单场活动", "Publish a single event"), symbol: "calendar") { session.go("publish-activity") },
-            L17ProjAction(id: "go-publish-template", title: L17Copy("做一个玩法", "Make a game"), symbol: "sparkles") { session.go("publish-template") }
-        ]
+    /// `R.cta(R.btn('发布', { push: 'publish-topic' }, { icon: 'plus' }))`: only under a tab that has rows.
+    private var showsDock: Bool {
+        guard !["signed-out", "no-permission", "loading", "error"].contains(phase) else { return false }
+        if tab == 2 && ["tpl-denied", "tpl-loading", "tpl-error"].contains(session.pageState) { return false }
+        if session.pageState == "empty" { return false }
+        switch tab {
+        case 1: return !live("activity").isEmpty
+        case 2: return !live("template").isEmpty || !saved.isEmpty
+        default: return !live("topic").isEmpty
+        }
+    }
+
+    /// The tab decides what 发布 starts (主题 → publish-topic, 活动 → publish-activity, 模板 → publish-template).
+    private var dock: some View {
+        Button(action: { session.go(tab == 1 ? "publish-activity" : tab == 2 ? "publish-template" : "publish-topic") }) {
+            Label(L17Copy("发布", "Publish").text(lang), systemImage: "plus")
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(CheinDockButtonStyle(.primary))
+        .padding(.horizontal, L17Metric.inset)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder
@@ -92,8 +110,9 @@ struct L17MyProjects: View {
             L17ProjStateBox(
                 symbol: "lock.fill",
                 title: L17Copy("当前身份不能查看这些项目", "This account can't view these projects"),
+                detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
                 actionTitle: L17Copy("返回", "Back")
-            ) { session.pageState = "normal" }
+            ) { session.back() }
         case "signed-out":
             L17ProjStateBox(
                 symbol: "person",
@@ -102,19 +121,12 @@ struct L17MyProjects: View {
                 actionTitle: L17Copy("登录", "Log in")
             ) { session.go("login") }
         case "loading":
-            VStack(spacing: L17Metric.stack) {
-                ProgressView()
-                    .controlSize(.regular)
-                    .tint(CheinColor.textTertiary)
-                L17Text(L17Copy("项目加载中", "Loading project"), style: .footnote, color: CheinColor.textTertiary)
-                    .padding(.bottom, L17Metric.block)
-                L17ProjListBones()
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, L17Metric.section * 2)
+            L17ProjListBones()
+                .padding(.top, 18)
+                .transition(.opacity)
         case "error":
             L17ProjStateBox.failure(
-                L17Copy("项目加载失败", "Couldn't load project"),
+                L17Copy("项目没能加载", "Couldn’t load projects"),
                 detail: L17Copy("网络异常，请重试", "Network error. Please try again")
             ) {
                 if provider != nil { Task { await load(tab) } } else { session.pageState = "normal" }
@@ -126,52 +138,77 @@ struct L17MyProjects: View {
         }
     }
 
+    /// proto `refreshing` / `capped`: a sync line above the rows, a cap note under them.
+    @ViewBuilder
+    private func rowsFrame<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if session.pageState == "refreshing" {
+                HStack(spacing: 10) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(CheinColor.textSecondary)
+                    L17Text(L17Copy("正在同步", "Syncing"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+                }
+                .padding(.horizontal, L17Metric.inset)
+                .padding(.top, L17Metric.inset)
+                .accessibilityElement(children: .combine)
+            }
+            rows()
+                .padding(.top, 18)
+            if session.pageState == "capped" {
+                L17Text(L17Copy("仅显示最近 200 条", "Showing the latest 200"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 14)
+            }
+        }
+    }
+
     @ViewBuilder
     private func list(for tab: Int) -> some View {
         let empty = session.pageState == "empty"
         switch tab {
         case 1:
             let items = empty ? [] : live("activity")
-            if items.isEmpty { emptyBox(1) } else { cards(items) }
+            if items.isEmpty { emptyBox(1) } else { rowsFrame { cards(items) } }
         case 2:
             if session.pageState == "tpl-denied" {
                 L17ProjStateBox(
                     symbol: "lock.fill",
-                    title: L17Copy("当前身份不能查看这些模板", "This account can't view these templates")
+                    title: L17Copy("当前身份不能查看这些模板", "This account can't view these templates"),
+                    detail: L17Copy("请联系管理员开通", "Ask an admin for access")
                 )
+            } else if session.pageState == "tpl-loading" {
+                L17ProjListBones()
+                    .padding(.top, 18)
+            } else if session.pageState == "tpl-error" {
+                L17ProjStateBox.failure(L17Copy("节点玩法没能加载", "Couldn’t load games")) {
+                    withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "templates" }
+                }
             } else {
             let templates = empty ? [] : live("template")
             let shelf = empty ? [] : saved
             if templates.isEmpty && shelf.isEmpty {
                 emptyBox(2)
             } else {
-                VStack(spacing: L17Metric.stack) {
-                    ForEach(Array(shelf.enumerated()), id: \.element.id) { index, item in
-                        Button(action: {
-                            // projects.js topicTplCard: push topic-template-detail { id: t.id }; an id the
-                            // shelf does not know (tt1, tt-pj…) opens the default theme, like findTopicAny.
-                            L17TplHandoff.themeID = item.id
-                            session.go("topic-template-detail", params: ["id": item.id])
-                        }) {
-                            topicTemplateCard(item)
+                rowsFrame {
+                    L17ProjGroup {
+                        ForEach(Array(shelf.enumerated()), id: \.element.id) { index, item in
+                            topicTemplateRow(item, line: index > 0)
+                                .l17ProjRise(index)
+                                .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97)), removal: .opacity))
                         }
-                        .buttonStyle(L17ProjCardPress())
-                        .l17ProjRise(index)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97)), removal: .opacity))
-                    }
-                    ForEach(Array(templates.enumerated()), id: \.element.id) { index, project in
-                        L17TemplateCard(project: project, session: $session, onSwipeDelete: { swipeDelete(project) })
-                            .l17ProjRise(index + shelf.count)
-                            .transition(removal)
+                        ForEach(Array(templates.enumerated()), id: \.element.id) { index, project in
+                            L17TemplateCard(project: project, session: $session, line: index + shelf.count > 0, onSwipeDelete: { swipeDelete(project) })
+                                .l17ProjRise(index + shelf.count)
+                                .transition(removal)
+                        }
                     }
                 }
-                .padding(.horizontal, L17Metric.inset)
-                .padding(.top, L17Metric.tight)
             }
             }
         default:
             let items = empty ? [] : live("topic")
-            if items.isEmpty { emptyBox(0) } else { cards(items) }
+            if items.isEmpty { emptyBox(0) } else { rowsFrame { cards(items) } }
         }
     }
 
@@ -182,16 +219,15 @@ struct L17MyProjects: View {
         )
     }
 
+    /// `.r2-list.r2a-pjl`: every project of the tab as one grouped card of rows.
     private func cards(_ items: [L17Project]) -> some View {
-        VStack(spacing: L17Metric.stack) {
+        L17ProjGroup {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, project in
-                L17ProjectCard(project: project, session: $session, onSwipeDelete: { swipeDelete(project) })
+                L17ProjectCard(project: project, session: $session, line: index > 0, onSwipeDelete: { swipeDelete(project) })
                     .l17ProjRise(index)
                     .transition(removal)
             }
         }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.top, L17Metric.tight)
     }
 
     private var saved: [L17Project] {
@@ -208,11 +244,11 @@ struct L17MyProjects: View {
     private func emptyBox(_ tab: Int) -> some View {
         switch tab {
         case 1:
-            return L17ProjStateBox(symbol: "calendar", title: L17Copy("还没有活动", "No events yet"), actionTitle: L17Copy("发布单场活动", "Publish a single event")) { session.go("publish-activity") }
+            return L17ProjStateBox(symbol: "calendar", title: L17Copy("还没有活动", "No events yet"), actionTitle: L17Copy("发布单场活动", "Publish an event")) { session.go("publish-activity") }
         case 2:
             return L17ProjStateBox(symbol: "sparkles", title: L17Copy("还没有模板", "No templates yet"), actionTitle: L17Copy("做一个玩法", "Make a game")) { session.go("publish-template") }
         default:
-            return L17ProjStateBox(symbol: "flag", title: L17Copy("还没有主题", "No themes yet"), actionTitle: L17Copy("去发布", "Post")) { session.go("publish-topic") }
+            return L17ProjStateBox(symbol: "flag", title: L17Copy("还没有主题", "No topics yet"), actionTitle: L17Copy("发布主题", "Publish a topic")) { session.go("publish-topic") }
         }
     }
 
@@ -237,21 +273,16 @@ struct L17MyProjects: View {
         }
     }
 
-    private func topicTemplateCard(_ item: L17Project) -> some View {
-        HStack(alignment: .top, spacing: L17Metric.stack) {
-            L17Mark(symbol: item.symbol, picture: item.cover).frame(width: L17Metric.cover, height: L17Metric.cover)
-            VStack(alignment: .leading, spacing: L17Metric.tight) {
-                L17Text(item.title, style: .title3, weight: .bold)
-                L17Text(L17Copy("主题模板", "Theme templates"), style: .caption, color: CheinColor.textSecondary)
-                    .padding(.horizontal, L17Metric.tight)
-                    .padding(.vertical, CheinRadius.xs / 4)
-                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-            }
-            Spacer(minLength: 0)
+    /// projects.js topicTplCard as an `.r2-row`: thumb, title, 主题模板, chevron.
+    private func topicTemplateRow(_ item: L17Project, line: Bool) -> some View {
+        L17ProjRow(title: item.title, subtitle: L17Copy("主题模板", "Topic template"), line: line, action: {
+            // projects.js topicTplCard: push topic-template-detail { id: t.id }; an id the
+            // shelf does not know (tt1, tt-pj…) opens the default theme, like findTopicAny.
+            L17TplHandoff.themeID = item.id
+            session.go("topic-template-detail", params: ["id": item.id])
+        }) {
+            L17ProjThumb(symbol: item.symbol, picture: item.cover)
         }
-        .padding(L17Metric.inset)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .contentShape(CheinRadius.continuous(CheinRadius.card))
     }
 
     // MARK: swipe delete + undo
@@ -552,9 +583,24 @@ enum L17ProjOps {
 
 // MARK: - project card
 
+/// `R.dot` colours of a project status (proto `ST_C`).
+func L17ProjStatusTone(_ status: String) -> Color {
+    switch status {
+    case "进行中", "报名中", "已上架", "通过": return CheinColor.success
+    case "审核中": return CheinColor.warning
+    case "未通过": return CheinColor.destructive
+    case "招募中": return CheinColor.accent
+    default: return CheinColor.textTertiary
+    }
+}
+
+/// zzz-r2-1219f-a.js my-projects `card`: an `.r2-row` in the tab's grouped card — 44 pt thumb, title, status dot ·
+/// address (or date), and the ··· menu when the status has actions (chevron otherwise). Long-press opens the same
+/// actions; swipe left deletes where 删除 is one of them.
 struct L17ProjectCard: View {
     let project: L17Project
     @Binding var session: L17Session
+    var line: Bool = false
     var onSwipeDelete: (() -> Void)? = nil
 
     @Environment(\.cheinLang) private var lang
@@ -563,100 +609,93 @@ struct L17ProjectCard: View {
         project.invite ? [] : L17ProjOps.actions(for: project, session: $session)
     }
 
+    private var liftActions: [L17ProjAction] {
+        guard let address = project.address else { return actions }
+        return actions + [L17ProjAction(id: "map-\(project.id)", title: L17Copy("在地图中打开", "Open in Maps"), symbol: "map") {
+            session.go("roam-map", params: ["q": address.zh])
+        }]
+    }
+
     private var canSwipeDelete: Bool {
         onSwipeDelete != nil && actions.contains { $0.id.hasPrefix("delete-") }
     }
 
     var body: some View {
-        Button(action: open) {
-            face
+        HStack(spacing: 0) {
+            Button(action: open) { face }
+                .buttonStyle(L17ProjRowPress())
+            if !actions.isEmpty {
+                L17ProjRowMenu(title: project.title, actions: actions)
+                    .padding(.trailing, L17ProjRowMetric.rowPadding - 4)
+            }
         }
-        .buttonStyle(L17ProjCardPress())
-        .modifier(L17ProjLift(actions: actions))
-        .modifier(L17ProjSwipe(enabled: canSwipeDelete, title: L17Copy("删除", "Delete"), onDelete: { onSwipeDelete?() }))
+        .background(CheinColor.surface)
+        .overlay(alignment: .top) {
+            if line { L17ProjRowLine() }
+        }
+        .contentShape(Rectangle())
+        .modifier(L17ProjLift(actions: liftActions))
+        .modifier(L17ProjSwipe(enabled: canSwipeDelete, title: L17Copy("删除", "Delete"), square: true, onDelete: { onSwipeDelete?() }))
     }
 
     private var face: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: L17Metric.stack) {
-                L17Mark(symbol: project.symbol, picture: project.cover)
-                    .frame(width: L17Metric.cover, height: L17Metric.cover)
-                VStack(alignment: .leading, spacing: L17Metric.tight) {
-                    head
-                    L17Text(project.title, style: .title3, weight: .bold)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if let address = project.address {
-                        Button(action: { session.go("roam-map") }) {
-                            L17Text(address, style: .caption, color: CheinColor.textTertiary)
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(L17PressStyle())
-                        .padding(.vertical, -L17Metric.tight)
-                        .accessibilityLabel(Text(L17Copy("在地图中打开 \(address.zh)", "Open in Maps \(address.en)").text(lang)))
+        HStack(spacing: L17ProjRowMetric.gap) {
+            L17ProjThumb(symbol: project.symbol, picture: project.cover)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(project.title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    if project.invite {
+                        L17Text(L17Copy("受邀", "Invited"), style: .subhead, color: CheinColor.textSecondary)
+                        separator
                     }
-                    if project.status == "未通过", let reason = project.reason {
-                        L17Text(L17Copy("审核意见：\(reason.zh)", "Review comments: \(reason.en)"), style: .caption, color: CheinColor.destructive)
+                    L17ProjStatusDot(title: L17StatusCopy(project.status), tone: L17ProjStatusTone(project.status), live: pending)
+                        .contentTransition(.opacity)
+                        .animation(CheinMotion.push, value: project.status)
+                    if !subline.isEmpty {
+                        separator
+                        Text(subline)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .lineLimit(1)
                     }
                 }
+                .lineLimit(1)
+                if project.status == "未通过", let reason = project.reason {
+                    L17Text(L17Copy("审核意见：\(reason.zh)", "Review comments: \(reason.en)"), style: .footnote, color: CheinColor.destructive)
+                        .lineLimit(2)
+                }
             }
-            .padding(.bottom, L17Metric.stack)
-            L17Text(footer, style: .footnote, color: CheinColor.textSecondary)
-                .monospacedDigit()
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .overlay(alignment: .top) { Divider() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if actions.isEmpty { L17ProjChevron() }
         }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.top, L17Metric.inset)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .contentShape(CheinRadius.continuous(CheinRadius.card))
+        .padding(.vertical, 12)
+        .padding(.leading, L17ProjRowMetric.rowPadding)
+        .padding(.trailing, actions.isEmpty ? L17ProjRowMetric.rowPadding : L17Metric.tight)
+        .frame(maxWidth: .infinity, minHeight: L17ProjRowMetric.rowHeight, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
-    private var head: some View {
-        HStack(alignment: .center, spacing: L17Metric.tight) {
-            if rankDot {
-                Circle()
-                    .fill(CheinColor.destructive)
-                    .frame(width: L17Metric.tight, height: L17Metric.tight)
-                    .accessibilityLabel(Text(L17Copy("待处理", "Pending").text(lang)))
-            }
-            if project.invite {
-                L17Text(L17Copy("受邀", "Invited"), style: .caption, color: CheinColor.textSecondary)
-                    .padding(.horizontal, L17Metric.tight)
-                    .padding(.vertical, CheinRadius.xs / 4)
-                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-            }
-            L17Text(project.when, style: .caption, color: CheinColor.textTertiary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            L17Text(L17StatusCopy(project.status), style: .caption, weight: .semibold, color: statusColor)
-                .contentTransition(.opacity)
-                .animation(CheinMotion.push, value: project.status)
-            if !actions.isEmpty {
-                L17ProjMenu(title: project.title, actions: actions)
-                    .padding(.vertical, -L17Metric.stack)
-                    .padding(.trailing, -L17Metric.stack)
-            }
-        }
-        .frame(minHeight: CheinSpace.titleToContent)
+    private var separator: some View {
+        Text(verbatim: "·")
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinColor.textTertiary)
+            .accessibilityHidden(true)
     }
 
-    private var footer: CheinCopy {
-        if project.invite { return L17Copy("待接受邀请", "Awaiting invite acceptance") }
-        return L17Copy("\(project.signups) 报名 · \(project.views) 浏览", "\(project.signups) signed up · \(project.views) views")
+    /// proto `card`: `sub = addr || when || meta || bot`; an invite says it is waiting.
+    private var subline: String {
+        if project.invite { return L17Copy("待接受邀请", "Awaiting invite acceptance").text(lang) }
+        if let address = project.address, !address.text(lang).isEmpty { return address.text(lang) }
+        return project.when.text(lang)
     }
 
-    private var rankDot: Bool {
+    /// proto `pend`: the statuses that still need the host carry the soft halo.
+    private var pending: Bool {
         project.status == "未通过" || project.status == "草稿" || project.status == "审核中"
-    }
-
-    private var statusColor: Color {
-        switch project.status {
-        case "报名中", "已上架", "通过": return CheinColor.success
-        case "审核中": return CheinColor.warning
-        case "未通过": return CheinColor.destructive
-        case "招募中": return CheinColor.accent
-        default: return CheinColor.textSecondary
-        }
     }
 
     private func open() {
@@ -680,60 +719,74 @@ struct L17ProjectCard: View {
 
 // MARK: - template card
 
+/// zzz-r2-1219f-a.js my-projects `card` for a node game: the `.r2-row` (thumb, title, status dot · 广场 state) and
+/// its `.r2a-ops` tinted buttons under the text column.
 struct L17TemplateCard: View {
     let project: L17Project
     @Binding var session: L17Session
+    var line: Bool = false
     var onSwipeDelete: (() -> Void)? = nil
 
     @Environment(\.cheinLang) private var lang
 
     private var market: String { session.market[project.id] ?? project.market }
 
+    private var shortStatus: String { project.shortStatus.zh.isEmpty ? project.status : project.shortStatus.zh }
+
     var body: some View {
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                    .padding(.bottom, L17Metric.stack)
-                ops
-            }
-            .padding(.horizontal, L17Metric.inset)
-            .padding(.top, L17Metric.inset)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .contentShape(CheinRadius.continuous(CheinRadius.card))
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: open) { header }
+                .buttonStyle(L17ProjRowPress())
+            ops
+                .padding(.leading, L17ProjRowMetric.lineInset)
+                .padding(.trailing, L17ProjRowMetric.rowPadding)
+                .padding(.bottom, CheinRadius.xs)
         }
-        .buttonStyle(L17ProjCardPress())
+        .background(CheinColor.surface)
+        .overlay(alignment: .top) {
+            if line { L17ProjRowLine() }
+        }
         .modifier(L17ProjLift(actions: liftActions))
-        .modifier(L17ProjSwipe(enabled: onSwipeDelete != nil, title: L17Copy("删除", "Delete"), onDelete: { onSwipeDelete?() }))
+        .modifier(L17ProjSwipe(enabled: onSwipeDelete != nil, title: L17Copy("删除", "Delete"), square: true, onDelete: { onSwipeDelete?() }))
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: L17Metric.stack) {
-            L17Mark(symbol: project.symbol, picture: project.cover).frame(width: L17Metric.cover, height: L17Metric.cover)
-            VStack(alignment: .leading, spacing: L17Metric.tight) {
-                HStack(alignment: .center, spacing: L17Metric.tight) {
-                    L17Text(L17Copy("节点玩法", "Stop gameplay"), style: .caption, color: CheinColor.textSecondary)
-                        .padding(.horizontal, L17Metric.tight)
-                        .padding(.vertical, CheinRadius.xs / 4)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                    L17Text(L17MarketCopy(market), style: .caption, color: CheinColor.textTertiary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: L17ProjRowMetric.gap) {
+            L17ProjThumb(symbol: project.symbol, picture: project.cover)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(project.title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    L17ProjStatusDot(title: L17StatusCopy(shortStatus), tone: L17ProjStatusTone(shortStatus))
+                    Text(verbatim: "·")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                    Text(L17MarketCopy(market).text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .lineLimit(1)
                         .contentTransition(.opacity)
                         .animation(CheinMotion.push, value: market)
-                    L17Text(
-                        L17StatusCopy(project.shortStatus.zh.isEmpty ? project.status : project.shortStatus.zh),
-                        style: .caption,
-                        weight: .semibold,
-                        color: project.shortStatus.zh == "通过" ? CheinColor.success : CheinColor.textSecondary
-                    )
                 }
-                L17Text(project.title, style: .title3, weight: .bold)
-                L17Text(L17Copy("\(project.uses) 次引用 · \(project.minutes) 分钟", "\(project.uses) citations · \(project.minutes) min"), style: .caption, color: CheinColor.textTertiary)
+                L17Text(L17Copy("\(project.uses) 次引用 · \(project.minutes) 分钟", "\(project.uses) uses · \(project.minutes) min"), style: .footnote, color: CheinColor.textTertiary)
+                    .monospacedDigit()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            L17ProjChevron()
         }
+        .padding(.top, 12)
+        .padding(.bottom, CheinRadius.xs)
+        .padding(.horizontal, L17ProjRowMetric.rowPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private var ops: some View {
-        L17Ops(spacing: L17Metric.tight) {
+        L17ProjFlow(spacing: L17Metric.tight) {
             if market == "none" {
                 busyOp(L17Copy("提交广场", "Submit to Plaza")) {
                     setMarket("review", L17Copy("已提交广场审核", "Submitted for Plaza review"))
@@ -764,9 +817,7 @@ struct L17TemplateCard: View {
                 askDelete()
             }
         }
-        .padding(.vertical, CheinRadius.xs / 2)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .overlay(alignment: .top) { Divider() }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var liftActions: [L17ProjAction] {
@@ -827,7 +878,7 @@ struct L17TemplateCard: View {
 
     private func op(_ title: CheinCopy, destructive: Bool = false, label: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            L17ProjPill(title: title, kind: destructive ? .danger : .outline)
+            L17ProjOpFace(title: title, destructive: destructive)
         }
         .buttonStyle(L17PressStyle())
         .accessibilityLabel(Text((label ?? title).text(lang)))
@@ -835,61 +886,9 @@ struct L17TemplateCard: View {
 
     private func busyOp(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
         L17ProjBusyButton(action: action) { busy in
-            L17ProjPill(title: title, kind: .outline, busy: busy)
+            L17ProjOpFace(title: title, busy: busy)
         }
         .accessibilityLabel(Text(title.text(lang)))
-    }
-}
-
-/// Template actions sit on the right and wrap, matching the prototype's ops row.
-struct L17Ops: Layout {
-    var spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? L17Metric.poster
-        let rows = pack(width: width, subviews: subviews)
-        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let rows = pack(width: bounds.width, subviews: subviews)
-        var y = bounds.minY
-        var cursor = 0
-        for row in rows {
-            var x = bounds.maxX - row.width
-            for _ in 0..<row.count {
-                let subview = subviews[cursor]
-                let size = subview.sizeThatFits(.unspecified)
-                subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
-                x += size.width + spacing
-                cursor += 1
-            }
-            y += row.height + spacing
-        }
-    }
-
-    private func pack(width: CGFloat, subviews: Subviews) -> [(count: Int, width: CGFloat, height: CGFloat)] {
-        var rows: [(count: Int, width: CGFloat, height: CGFloat)] = []
-        var count = 0
-        var rowWidth: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            let next = rowWidth == 0 ? size.width : rowWidth + spacing + size.width
-            if count > 0, next > width {
-                rows.append((count, rowWidth, rowHeight))
-                count = 1
-                rowWidth = size.width
-                rowHeight = size.height
-            } else {
-                count += 1
-                rowWidth = next
-                rowHeight = max(rowHeight, size.height)
-            }
-        }
-        if count > 0 { rows.append((count, rowWidth, rowHeight)) }
-        return rows
     }
 }
 
@@ -917,8 +916,9 @@ struct L17ProjectDetail: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 24
+    @Environment(\.cheinPushedPage) private var pushed
     @State private var rulesOpen = false
+    @State private var titleInBar = false
     @State private var projectID: String
     @State private var baseStatus: String?
     /// Live read for a `live-<kind>-<id>` row (`api/project/my`, the old list's reader): loading / normal / no-permission / error.
@@ -1008,8 +1008,7 @@ struct L17ProjectDetail: View {
                 loadingView
             } else if phase == "error" {
                 VStack(alignment: .leading, spacing: 0) {
-                    navBar
-                    L17ProjStateBox.failure(L17Copy("项目加载失败", "Couldn't load project")) {
+                    L17ProjStateBox.failure(L17Copy("项目没能加载", "Couldn’t load this project")) {
                         if liveMode {
                             L17LiveCache.projects[liveRef?.kind ?? ""] = nil
                             Task { await load() }
@@ -1021,13 +1020,12 @@ struct L17ProjectDetail: View {
                     Spacer(minLength: 0)
                 }
             } else if phase == "no-permission" {
-                // State gap (create area): a shared link or a removed co-host opens a project that is not theirs to manage.
+                // A shared link or a removed co-host opens a project that is not theirs to manage.
                 VStack(alignment: .leading, spacing: 0) {
-                    navBar
                     L17ProjStateBox(
                         symbol: "lock",
-                        title: L17Copy("无法管理这个项目", "You can't manage this project"),
-                        detail: L17Copy("这个项目不属于你，或者你已不再是协作者", "This project isn't yours, or you're no longer a co-host"),
+                        title: L17Copy("这个项目不属于你", "This project isn’t yours"),
+                        detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
                         actionTitle: L17Copy("回到我的项目", "Back to My projects"),
                         action: { session.back() }
                     )
@@ -1035,16 +1033,48 @@ struct L17ProjectDetail: View {
                     Spacer(minLength: 0)
                 }
             } else {
-                GeometryReader { geo in
-                    detail(inset: geo.safeAreaInsets.top)
-                        .ignoresSafeArea(.container, edges: .top)
-                }
+                detail
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .navigationTitle(project.title.text(lang))
+        .l17InlineTitle()
+        .toolbar { toolbarItems }
+        .l17HidesTabBar()
         .onAppear(perform: adoptHandoff)
         .task { await load() }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
     }
+
+    /// System toolbar: the lane back (a pushed page has the system back), share and ···; the inline title arrives
+    /// once the serif hero title has scrolled under the bar.
+    @ToolbarContentBuilder
+    private var toolbarItems: some ToolbarContent {
+        if !pushed {
+            ToolbarItem(placement: .l17Lead) { L17BackButton() }
+        }
+        if showsContent {
+            ToolbarItem(placement: .principal) {
+                Text(project.title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .opacity(titleInBar ? 1 : 0)
+                    .animation(reduceMotion ? nil : CheinMotion.glass, value: titleInBar)
+                    .accessibilityHidden(!titleInBar)
+            }
+            ToolbarItem(placement: .l17Trail) {
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                    session.show(.share(shareText))
+                }
+            }
+            ToolbarItem(placement: .l17Trail) {
+                L17ProjMenu(actions: moreActions)
+            }
+        }
+    }
+
+    private var showsContent: Bool { !["loading", "error", "no-permission"].contains(phase) }
 
     private func adoptHandoff() {
         guard let handed = L17ProjHandoff.status else { return }
@@ -1055,136 +1085,117 @@ struct L17ProjectDetail: View {
         }
     }
 
+    /// `R.skeleton('detail')`: the stamp, title lines and two blocks.
     private var loadingView: some View {
-        VStack(spacing: 0) {
-            navBar
-            VStack(alignment: .leading, spacing: L17Metric.stack) {
-                L17ProjBone(height: 260, radius: 0)
-                VStack(alignment: .leading, spacing: L17Metric.stack) {
-                    L17ProjBone(height: L17Metric.block + L17Metric.tight / 2, fraction: 0.7)
-                    L17ProjBone(height: CheinRadius.m, fraction: 0.5)
-                    L17ProjBone(height: 120)
-                    L17ProjBone(height: 120)
-                }
-                .padding(.horizontal, L17Metric.inset)
-                .padding(.top, 4)
-                Spacer(minLength: 0)
-            }
-            .opacity(0.5)
+        VStack(alignment: .leading, spacing: L17Metric.stack) {
+            L17ProjBone(height: 280, radius: CheinRadius.xs / 2)
+                .padding(.horizontal, 6)
+                .padding(.bottom, L17Metric.tight)
+            L17ProjBone(height: L17Metric.block + L17Metric.tight / 2, fraction: 0.7)
+            L17ProjBone(height: CheinRadius.m, fraction: 0.5)
+            L17ProjBone(height: 120)
+            Spacer(minLength: 0)
         }
-        .background(CheinColor.ground)
+        .padding(.horizontal, L17Metric.inset)
+        .padding(.top, L17Metric.tight)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
     }
 
-    private func detail(inset: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    hero(inset: inset)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(project.title.text(lang))
-                            .font(.system(size: titleSize, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
-                        meta
-                    }
-                    .padding(.horizontal, L17Metric.inset)
-                    .padding(.top, L17Metric.inset)
+    private var detail: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                hero
+                    .padding(.top, L17Metric.tight)
                     .l17ProjRise(0)
-                    banner
-                        .padding(.top, L17Metric.stack)
-                        .l17ProjRise(1)
-                    quickActions
-                        .padding(.top, ["审核中", "未通过", "草稿"].contains(status) ? L17Metric.section : L17Metric.inset)
-                        .l17ProjRise(2)
-                    metrics.l17ProjRise(3)
-                    if !liveMode {
-                        signups.l17ProjRise(4)
-                    }
-                    themeCard.l17ProjRise(5)
-                    if !liveMode {
-                        auditPreview.l17ProjRise(6)
-                        progress
-                            .padding(.bottom, L17Metric.section)
-                            .l17ProjRise(7)
-                    } else {
-                        Color.clear.frame(height: L17Metric.section)
-                    }
+                banner
+                    .padding(.top, 20)
+                    .l17ProjRise(1)
+                quickActions
+                    .padding(.top, 26)
+                    .l17ProjRise(2)
+                metrics.l17ProjRise(3)
+                if !liveMode {
+                    signups.l17ProjRise(4)
+                    progress.l17ProjRise(5)
+                    auditPreview.l17ProjRise(6)
                 }
-                .animation(reduceMotion ? nil : CheinMotion.push, value: status)
+                playerRow
+                    .padding(.top, 28)
+                    .l17ProjRise(7)
+                rules
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.top, L17Metric.stack)
+                    .padding(.bottom, L17Metric.block)
             }
-            bottomBar
+            .animation(reduceMotion ? nil : CheinMotion.push, value: status)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(L17ProjScrollKey.space)).minY } action: { y in
+                let next = -y > 380
+                if next != titleInBar { titleInBar = next }
+            }
         }
-        .background(CheinColor.ground)
+        .coordinateSpace(.named(L17ProjScrollKey.space))
+        .l17BottomBar {
+            primary
+                .padding(.horizontal, L17Metric.inset)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+        }
     }
 
-    private var bottomBar: some View {
+    /// proto zzz-r2-1219f-a.js `TOPIC_SEAL` rule: the seal stamps the first character of the title.
+    private var seal: String { String(project.title.zh.prefix(1)) }
+
+    /// `R.hero`: the perforated stamp cover (5:4) with the 54 pt seal over its lower-right corner, the kicker,
+    /// the 32 pt serif title and the status line (dot opens the review history, then the opening hours).
+    private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
-            rules
-            primary
+            CheinPaperStamp {
+                Color.clear
+                    .aspectRatio(5 / 4, contentMode: .fit)
+                    .overlay {
+                        if let path = L17Pic.usable(project.cover) {
+                            CheinPicture(path)
+                        } else {
+                            L17Mark(symbol: project.symbol)
+                        }
+                    }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                CheinPaperSeal(seal, size: 54, angle: -7)
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 6)
+                    .offset(x: 6, y: 18)
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 22)
+            L17Text(liveMode ? L17Copy("主办", "Host") : L17Copy("主办 · 城市定向", "Host · City orienteering"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                .padding(.bottom, 6)
+            Text(project.title.text(lang))
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .tracking(0.5)
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            statusLine
+                .padding(.top, 4)
         }
         .padding(.horizontal, L17Metric.inset)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) { Divider() }
     }
 
-    private func hero(inset: CGFloat) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            // The prototype offsets its 250 pt cover by 106 pt beneath the 100 pt navigation area.
-            Group {
-                if let path = L17Pic.usable(project.cover) {
-                    CheinPicture(path)
-                } else {
-                    L17Mark(symbol: project.symbol)
-                }
-            }
-                .frame(height: 250)
-                .frame(height: 244, alignment: .bottom)
-                .frame(maxWidth: .infinity)
-                .clipShape(Rectangle())
-                .overlay {
-                    LinearGradient(
-                        stops: [
-                            Gradient.Stop(color: CheinColor.ground.opacity(0.35), location: 0),
-                            Gradient.Stop(color: Color.clear, location: 0.4),
-                            Gradient.Stop(color: CheinColor.ground.opacity(0.7), location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
+    private var statusLine: some View {
+        HStack(spacing: L17Metric.stack) {
             Button(action: { session.show(.audit(project.id)) }) {
-                HStack(spacing: L17Metric.tight) {
-                    Circle().fill(dot).frame(width: L17Metric.tight, height: L17Metric.tight)
-                    L17Text(statusText, style: .footnote, weight: .semibold)
-                        .contentTransition(.opacity)
-                }
-                .padding(.horizontal, L17Metric.stack)
-                .frame(minHeight: 28)
-                .background(CheinColor.ground.opacity(0.84), in: CheinRadius.continuous(CheinRadius.s))
-                .frame(minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
+                L17ProjStatusDot(title: statusText, tone: dot)
+                    .contentTransition(.opacity)
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(L17PressStyle())
             .accessibilityLabel(Text(L17Copy("状态：\(statusText.zh)，查看审核记录", "Status: \(statusText.en), review history").text(lang)))
-            .padding(.leading, L17Metric.inset)
-            .padding(.bottom, 6)
+            L17Text(hours, style: .subhead, color: CheinColor.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
         }
-        .overlay(alignment: .top) { navBar.padding(.top, inset) }
-    }
-
-    private var navBar: some View {
-        HStack(spacing: L17Metric.tight) {
-            CheinBackButton { dismiss() }
-                .background(.ultraThinMaterial, in: Circle())
-            Spacer()
-            L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
-                session.show(.share(shareText))
-            }
-            .background(.ultraThinMaterial, in: Circle())
-            L17ProjMenu(actions: moreActions, glass: true)
-        }
-        .padding(.horizontal, L17Metric.inset)
     }
 
     private var hours: CheinCopy {
@@ -1216,68 +1227,55 @@ struct L17ProjectDetail: View {
         }
     }
 
-    private var meta: some View {
-        L17ProjFlow(spacing: L17Metric.tight) {
-            Button(action: { session.go("project-edit", params: ["id": project.id, "focus": "schedule"]) }) {
-                chip(hours, symbol: "calendar")
-            }
-            .buttonStyle(L17PressStyle())
-            Button(action: { session.report(L17Copy("你是这条主题的主办方", "You're the host of this theme")) }) {
-                chip(L17Copy("主办", "Host"), symbol: nil)
-            }
-            .buttonStyle(L17PressStyle())
-            if !regs.isEmpty {
-                Button(action: { session.go("order-list", params: ["topic": project.id]) }) {
-                    chip(L17Copy("已售 \(soldCount) 份", "Sold \(soldCount)"), symbol: nil)
-                }
-                .buttonStyle(L17PressStyle())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func chip(_ title: CheinCopy, symbol: String?) -> some View {
-        HStack(spacing: CheinRadius.xs / 2) {
-            if let symbol { L17Icon(name: symbol, style: .caption, color: CheinColor.textSecondary) }
-            L17Text(title, style: .caption, weight: .medium, color: CheinColor.textSecondary)
-        }
-        .padding(.horizontal, 10)
-        .frame(minHeight: 28)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-        .contentShape(Rectangle())
-    }
-
+    /// The status banner as an `R.list` row: tinted tile, what is going on, one tinted action.
     @ViewBuilder
     private var banner: some View {
         if status == "审核中" {
-            L17ProjBanner(symbol: "clock", text: L17Copy("平台审核中，通常 1 个工作日内完成", "Platform review in progress, usually done within 1 business day"), tone: CheinColor.warning, actionTitle: L17Copy("查看", "View")) {
+            bannerRow("clock.fill", tone: CheinColor.warning, title: L17Copy("平台审核中 · 约 1 个工作日", "In review · about 1 working day"), detail: nil, action: L17Copy("查看", "View")) {
                 session.show(.audit(project.id))
             }
-            .padding(.horizontal, L17Metric.inset)
-            .transition(.opacity)
         } else if status == "未通过" {
-            L17ProjBanner(symbol: "exclamationmark.triangle", text: L17Copy("审核未通过：\(rejectReason.zh)", "Not approved: \(rejectReason.en)"), tone: CheinColor.destructive, actionTitle: L17Copy("申诉", "Appeal")) {
+            bannerRow("exclamationmark.triangle.fill", tone: CheinColor.destructive, title: L17Copy("审核未通过", "Not approved"), detail: rejectReason, action: L17Copy("申诉", "Appeal")) {
                 session.show(.audit(project.id))
             }
-            .padding(.horizontal, L17Metric.inset)
-            .transition(.opacity)
         } else if status == "草稿" {
-            L17ProjBanner(symbol: "pencil", text: L17Copy("草稿还没有提交审核，玩家看不到", "The draft hasn’t been submitted for review; players can’t see it"), tone: CheinColor.accent, actionTitle: L17Copy("继续编辑", "Continue editing")) {
+            bannerRow("pencil", tone: CheinColor.accent, title: L17Copy("草稿 · 玩家还看不到", "Draft · not visible to players"), detail: nil, action: L17Copy("继续编辑", "Continue editing")) {
                 session.go("project-edit", params: ["id": project.id])
             }
-            .padding(.horizontal, L17Metric.inset)
-            .transition(.opacity)
         }
     }
 
+    private func bannerRow(_ symbol: String, tone: Color, title: CheinCopy, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
+        L17ProjGroup {
+            HStack(spacing: L17ProjRowMetric.gap) {
+                L17ProjTile(symbol: symbol, tint: tone)
+                VStack(alignment: .leading, spacing: 3) {
+                    L17Text(title, style: .body, weight: .semibold)
+                    if let detail {
+                        L17Text(detail, style: .subhead, color: CheinColor.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: run) {
+                    L17ProjOpFace(title: action)
+                }
+                .buttonStyle(L17PressStyle())
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, L17ProjRowMetric.rowPadding)
+            .frame(minHeight: L17ProjRowMetric.rowHeight)
+        }
+        .transition(.opacity)
+    }
+
+    /// `.r2a-acts`: five 56 pt round actions over 13 pt labels, equal columns.
     private var quickActions: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: L17Metric.stack))
             : AnyLayout(HStackLayout(alignment: .top, spacing: L17Metric.tight))
         return layout {
-            qa("person.2.fill", L17Copy("俱乐部", "Club")) { session.show(.clubs) }
-            qa("storefront.fill", L17Copy("商家", "Merchant")) { session.show(.merchants) }
+            qa("person.2.fill", L17Copy("俱乐部", "Clubs")) { session.show(.clubs) }
+            qa("storefront.fill", L17Copy("商家", "Merchants")) { session.show(.merchants) }
             qa("person.fill", L17Copy("客户", "Customers")) { session.show(.customers) }
             qa("qrcode", L17Copy("二维码", "QR code")) { session.show(.qr) }
             L17ProjQuickMenu(title: L17Copy("更多", "More"), actions: editActions)
@@ -1294,157 +1292,114 @@ struct L17ProjectDetail: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// `R.sec` 概览 / 售卖 with the accent 结算 / 定价, then `.r2-stats`: big plain numbers over their labels.
+    /// A live row shows only the counts it carries (no income or partner figures).
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L17SectionTitle(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Checkout")) { session.go("earnings") }
+            L17ProjSection(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Payouts")) { session.go("earnings") }
             metricRow([
-                (soldCount.description, L17Copy("报名", "Sign up"), { session.show(.customers) }),
-                (status == "草稿" ? "0" : "\(project.views)", L17Copy("浏览", "Browse"), { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "Viewed in last 30 days \(project.views) times")) }),
-                (liveMode ? "—" : "¥\(L17Data.money(Double(soldCount * project.price)))", L17Copy("收入", "Income"), { session.go("income-detail") })
+                L17ProjStat(value: soldCount.description, label: L17Copy("报名", "Sign-ups")) { session.show(.customers) },
+                L17ProjStat(value: status == "草稿" ? "0" : "\(project.views)", label: L17Copy("浏览", "Views")) { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "Viewed \(project.views) times in the last 30 days")) },
+                liveMode ? nil : L17ProjStat(value: "¥\(L17Data.money(Double(soldCount * project.price)))", label: L17Copy("收入", "Income")) { session.go("income-detail") }
             ])
-            L17SectionTitle(title: L17Copy("售卖", "On sale"), trailing: L17Copy("定价", "Pricing")) { session.go("topic-pricing", params: ["id": project.id]) }
+            L17ProjSection(title: L17Copy("售卖", "Sales"), trailing: L17Copy("定价", "Pricing"), top: 28) { session.go("topic-pricing", params: ["id": project.id]) }
             metricRow([
-                ("\(soldCount)", L17Copy("已售份数", "Copies sold"), { session.go("order-list", params: ["topic": project.id]) }),
-                (liveMode ? "—" : "\(live ? 4 : 0)", L17Copy("已招节点", "Nodes recruited"), { session.show(.merchants) }),
-                (liveMode ? "—" : "\(live ? 1 : 0)", L17Copy("合作俱乐部", "Partner clubs"), { session.show(.clubs) })
+                L17ProjStat(value: "\(soldCount)", label: L17Copy("已售份数", "Sold")) { session.go("order-list", params: ["topic": project.id]) },
+                liveMode ? nil : L17ProjStat(value: "\(live ? 4 : 0)", label: L17Copy("已招节点", "Stops taken")) { session.show(.merchants) },
+                liveMode ? nil : L17ProjStat(value: "\(live ? 1 : 0)", label: L17Copy("合作俱乐部", "Partner clubs")) { session.show(.clubs) }
             ])
-            if !regs.isEmpty {
-                L17SectionTitle(title: L17Copy("核销", "Redeem"), trailing: L17Copy("台账", "Ledger")) { session.go("order-list", params: ["topic": project.id, "view": "ledger"]) }
-                metricRow([
-                    ("2", L17Copy("待核销", "Awaiting redemption"), { session.show(.customers) }),
-                    ("1", L17Copy("已核销", "Redeemed"), { session.show(.customers) })
-                ])
-            }
         }
-        .padding(.top, L17Metric.tight)
-        .padding(.horizontal, L17Metric.inset)
     }
 
-    private func metricRow(_ items: [(String, CheinCopy, () -> Void)]) -> some View {
+    private func metricRow(_ items: [L17ProjStat?]) -> some View {
+        let shown = items.compactMap { $0 }
         let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 0))
-            : AnyLayout(HStackLayout(spacing: 0))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: L17Metric.stack))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: L17Metric.stack))
         return layout {
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                if index > 0 { Divider().frame(maxHeight: 50) }
-                Button(action: item.2) {
-                    VStack(spacing: CheinRadius.xs / 4) {
-                        L17Text(L17Copy(item.0, item.0), style: .title3, weight: .bold, alignment: .center)
+            ForEach(Array(shown.enumerated()), id: \.offset) { _, item in
+                Button(action: item.run) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.value)
+                            .font(.chein(.title1, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .contentTransition(.numericText())
-                        L17Text(item.1, style: .caption, color: CheinColor.textSecondary, alignment: .center)
+                        L17Text(item.label, style: .footnote, color: CheinColor.textSecondary)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 82)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L17PressStyle())
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, L17Metric.inset)
     }
 
+    /// `R.sec('报名', 全部)` and the sign-up rows (avatar, name, time · 份 · price, a status dot), or the empty note.
     private var signups: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
-                L17Text(L17Copy("报名", "Sign up"), style: .title3, weight: .bold)
-                L17Text(L17Copy("\(soldCount) 人", "\(soldCount) people"), style: .footnote, color: CheinColor.textTertiary)
-                Spacer(minLength: L17Metric.tight)
-                if !regs.isEmpty {
-                    L17TextLink(title: L17Copy("全部", "All")) { session.show(.customers) }
-                }
-            }
-            .padding(.horizontal, L17Metric.inset)
-            .padding(.top, L17Metric.section)
+        VStack(alignment: .leading, spacing: 0) {
+            L17ProjSection(title: L17Copy("报名", "Sign-ups"), trailing: regs.isEmpty ? nil : L17Copy("全部", "All"), top: 28) { session.show(.customers) }
             if regs.isEmpty {
                 L17ProjStateBox(
                     symbol: "person.2",
-                    title: status == "进行中" ? L17Copy("还没有人报名", "Nobody has signed up yet") : L17Copy("开售后这里会显示报名", "Sign-ups appear here once on sale"),
-                    detail: status == "进行中" ? L17Copy("分享给朋友，或者邀请俱乐部一起带团", "Share with friends, or invite clubs to co-host") : L17Copy("审核通过并开售后，玩家的报名会出现在这里", "Once approved and on sale, player sign-ups will appear here"),
-                    actionTitle: status == "进行中" ? L17Copy("分享主题", "Share theme") : nil,
-                    action: status == "进行中" ? { session.show(.share(shareText)) } : nil
+                    title: status == "进行中" ? L17Copy("还没有人报名", "No sign-ups yet") : L17Copy("开售后显示报名", "Sign-ups show after launch"),
+                    actionTitle: session.pageState == "empty" ? L17Copy("分享主题", "Share") : nil,
+                    primary: false,
+                    action: session.pageState == "empty" ? { session.show(.share(shareText)) } : nil
                 )
-                .padding(.vertical, -L17Metric.stack)
+                .padding(.vertical, -L17Metric.block)
             } else {
-                VStack(spacing: 0) {
+                L17ProjGroup {
                     ForEach(Array(regs.enumerated()), id: \.element.0) { index, row in
-                        if index > 0 { Divider().padding(.leading, CheinSpace.rowHeight + L17Metric.tight) }
-                        Button(action: { session.go("order-detail", params: ["id": row.0]) }) {
-                            HStack(spacing: L17Metric.stack) {
-                                Group {
-                                    // projects.js D.regs: only 阿柚 carries a photo (`img: avatar.jpg`); the rest show an initial.
-                                    if row.0 == "r1", let path = L17Pic.usable(L17Pic.avatar) {
-                                        CheinPicture(path)
-                                    } else {
-                                        L17Text(L17Copy(String(row.1.zh.prefix(1)), String(row.1.en.prefix(1))), style: .body, weight: .semibold, alignment: .center)
-                                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                            .background(CheinColor.secondaryFill)
-                                    }
+                        L17ProjRow(title: row.1, line: index > 0, action: { session.go("order-detail", params: ["id": row.0]) }) {
+                            Group {
+                                // projects.js D.regs: only 阿柚 carries a photo (`img: avatar.jpg`); the rest show an initial.
+                                if row.0 == "r1", let path = L17Pic.usable(L17Pic.avatar) {
+                                    CheinPicture(path)
+                                } else {
+                                    L17Text(L17Copy(String(row.1.zh.prefix(1)), String(row.1.en.prefix(1))), style: .body, weight: .semibold, alignment: .center)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        .background(CheinColor.secondaryFill)
                                 }
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .clipShape(Circle())
-                                .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                                    L17Text(row.1, style: .body, weight: .medium)
-                                    L17Text(L17Copy("\(row.2.zh) · 1 份 · ¥\(row.4)", "\(row.2.en) · 1 portion · ¥\(row.4)"), style: .caption, color: CheinColor.textTertiary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                L17Text(row.3, style: .caption, color: row.3.zh == "已核销" ? CheinColor.success : CheinColor.textSecondary)
                             }
-                            .frame(minHeight: CheinSpace.rowHeight)
-                            .padding(.horizontal, L17Metric.inset)
-                            .contentShape(Rectangle())
+                            .frame(width: L17ProjRowMetric.lead, height: L17ProjRowMetric.lead)
+                            .clipShape(Circle())
+                            .accessibilityHidden(true)
+                        } sub: {
+                            L17Text(L17Copy("\(row.2.zh) · 1 份 · ¥\(row.4)", "\(row.2.en) · 1 ticket · ¥\(row.4)"), style: .subhead, color: CheinColor.textSecondary)
+                        } accessory: {
+                            L17ProjStatusDot(title: row.3, tone: row.3.zh == "已核销" ? CheinColor.success : CheinColor.warning)
                         }
-                        .buttonStyle(L17PressStyle())
-                        .l17ProjRise(index)
                     }
                 }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .padding(.horizontal, L17Metric.inset)
             }
         }
     }
 
-    private var themeCard: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SectionTitle(title: L17Copy("主题", "Themes")).padding(.horizontal, L17Metric.inset)
-            Button(action: { session.go("topic-detail", params: ["id": playerTopicID, "host": "1"]) }) {
-                HStack(spacing: L17Metric.stack) {
-                    L17Mark(symbol: project.symbol, picture: project.cover).frame(width: CheinSpace.rowHeight + L17Metric.tight, height: CheinSpace.rowHeight + L17Metric.tight)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                        L17Text(project.title, style: .body, weight: .semibold)
-                        if !liveMode {
-                            L17Text(L17Copy("城市定向 · 6 站", "City Orienteering · 6 stops"), style: .caption, color: CheinColor.textTertiary)
-                        }
-                        HStack(spacing: CheinRadius.xs / 4) {
-                            L17Text(L17Copy("查看玩家视角", "View player view"), style: .footnote, weight: .semibold)
-                            L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textSecondary)
-                        }
-                        .padding(.top, L17Metric.tight)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(L17Metric.stack)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .contentShape(CheinRadius.continuous(CheinRadius.card))
+    /// The player-view row: cover thumb, title, 查看玩家视角, chevron.
+    private var playerRow: some View {
+        L17ProjGroup {
+            L17ProjRow(title: project.title, subtitle: L17Copy("查看玩家视角", "See the player view"), action: {
+                session.go("topic-detail", params: ["id": playerTopicID, "host": "1"])
+            }) {
+                L17ProjThumb(symbol: project.symbol, picture: project.cover)
             }
-            .buttonStyle(L17ProjCardPress())
-            .padding(.horizontal, L17Metric.inset)
         }
     }
 
     private var auditPreview: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SectionTitle(title: L17Copy("审核记录", "Review history"), trailing: L17Copy("详情", "Details")) { session.show(.audit(project.id)) }
-                .padding(.horizontal, L17Metric.inset)
-            L17Card {
-                if auditRows.isEmpty {
-                    L17Text(L17Copy("还没有提交审核", "Nothing submitted for review yet"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
-                        .frame(maxWidth: .infinity)
-                } else {
+        VStack(alignment: .leading, spacing: 0) {
+            if !auditRows.isEmpty {
+                L17ProjSection(title: L17Copy("审核记录", "Review history"), trailing: L17Copy("详情", "Details"), top: 28) { session.show(.audit(project.id)) }
+                L17ProjGroup {
                     L17ProjTimeline(items: auditRows)
+                        .padding(L17Metric.inset)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(.horizontal, L17Metric.inset)
         }
     }
 
@@ -1508,23 +1463,18 @@ struct L17ProjectDetail: View {
     }
 
     private var progress: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
-                L17Text(L17Copy("进度", "Progress"), style: .title3, weight: .bold)
-                L17Text(L17Copy("城市定向 · 主办", "City Orienteering · Hosted"), style: .footnote, color: CheinColor.textTertiary)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, L17Metric.inset)
-            .padding(.top, L17Metric.section)
-            L17Card {
+        VStack(alignment: .leading, spacing: 0) {
+            L17ProjSection(title: L17Copy("进度", "Progress"), top: 28)
+            L17ProjGroup {
                 let all = steps
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(all.enumerated()), id: \.offset) { index, item in
                         stepRow(item, last: index == all.count - 1)
                     }
                 }
+                .padding(L17Metric.inset)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, L17Metric.inset)
         }
     }
 
@@ -1707,9 +1657,10 @@ struct L17ProjQuickFace: View {
     var body: some View {
         VStack(spacing: L17Metric.tight) {
             L17Icon(name: symbol)
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                .frame(width: 56, height: 56)
                 .background(CheinColor.surface, in: Circle())
-            L17Text(title, style: .caption, weight: .medium, alignment: .center)
+            L17Text(title, style: .footnote, weight: .medium, alignment: .center)
+                .lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
@@ -1725,8 +1676,20 @@ struct L17ProjQuickMenu: View {
         Menu {
             L17ProjMenuItems(actions: actions)
         } label: {
-            L17ProjQuickFace(symbol: "pencil", title: title)
+            L17ProjQuickFace(symbol: "ellipsis", title: title)
         }
         .menuOrder(.fixed)
     }
+}
+
+/// One `.r2-stat`: a big plain number over its label; the whole stat is a button.
+struct L17ProjStat {
+    let value: String
+    let label: CheinCopy
+    let run: () -> Void
+}
+
+/// The project page's scroll offset, for the inline title that arrives once the hero title has scrolled away.
+private enum L17ProjScrollKey {
+    static let space = "l17-project-scroll"
 }

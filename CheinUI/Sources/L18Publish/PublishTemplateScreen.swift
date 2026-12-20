@@ -11,10 +11,9 @@ struct PublishTemplateScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title2) private var introSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .title) private var introSize: CGFloat = 32
     @State private var live: String
     @State private var toast: CheinCopy?
-    @State private var info = false
     @State private var morph = false
     @State private var opened: String?
     @State private var shown = false
@@ -29,7 +28,8 @@ struct PublishTemplateScreen: View {
         _live = State(initialValue: state)
     }
 
-    private var showsOrbit: Bool { live == "normal" || live == "failed" }
+    /// Prototype `field`: the covers show in normal, failed and error (the error keeps the covers and adds a status line).
+    private var showsOrbit: Bool { live == "normal" || live == "failed" || live == "error" }
 
     var body: some View {
         ZStack {
@@ -41,7 +41,16 @@ struct PublishTemplateScreen: View {
                         .allowsHitTesting(!morph)
                         .opacity(shown || reduceMotion ? 1 : 0)
                         .animation(reduceMotion ? nil : CheinMotion.push, value: shown)
-                    rim
+                }
+                if live == "empty" {
+                    // Prototype `.tb-pi-empty`: no covers, one dashed 玩 seal (72 pt, -6°) at right 40 / top 190, 80 %.
+                    CheinPaperSeal("玩", size: 72, angle: -6, stamped: false)
+                        .opacity(0.8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(.top, 190)
+                        .padding(.trailing, 40)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
                 }
                 if live == "signed-out" {
                     // State gap (create area): creating a play needs an account; guests see sign-in, not a form they cannot save.
@@ -72,11 +81,14 @@ struct PublishTemplateScreen: View {
                         .background(CheinColor.ground.opacity(0.85))
                     }
                 } else {
-                    // Copy rises 10 pt after 0.2 s; the CTA after 0.4 s.
+                    // Copy rises 10 pt after 0.2 s; the CTA after 0.4 s. Prototype `.tb-pi-copy`: left 24, right 118,
+                    // centred at 46 % of the screen. Loading shows only the skeleton.
                     copy
-                        .padding(.leading, CheinSpace.side)
-                        .padding(.trailing, 120)
+                        .opacity(live == "loading" ? 0 : 1)
+                        .padding(.leading, CheinSpace.side + CheinRadius.xs)
+                        .padding(.trailing, 118)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .offset(y: -CheinSpace.side * 2)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .opacity(shown || reduceMotion ? 1 : 0)
@@ -87,20 +99,22 @@ struct PublishTemplateScreen: View {
                             nav.padding(.top, -6)
                             stage
                             Spacer(minLength: 0)
-                            cta
-                                .padding(.bottom, max(0, 34 - geo.safeAreaInsets.bottom))
-                                .opacity(shown || reduceMotion ? 1 : 0)
-                                .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs + 2)
-                                .animation(reduceMotion ? nil : CheinMotion.push.delay(0.4), value: shown)
+                            if live != "loading" {
+                                cta
+                                    .padding(.bottom, max(0, 30 - geo.safeAreaInsets.bottom))
+                                    .opacity(shown || reduceMotion ? 1 : 0)
+                                    .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs + 2)
+                                    .animation(reduceMotion ? nil : CheinMotion.push.delay(0.4), value: shown)
+                            }
                         }
                     }
                 }
             }
             .scaleEffect(morph ? 1.08 : 1)
             .blur(radius: morph ? 22 : 0)
-            // Prototype wash: a radial violet-to-black bloom that fades in with the blur.
+            // Prototype `.tb-pi .topic-template-pi-wash`: a radial seal-red (55 %) to black (60 %) bloom with the blur.
             RadialGradient(
-                colors: [CheinColor.accent.opacity(0.6), CheinColor.ground.opacity(0.55)],
+                colors: [CheinPaper.seal.opacity(0.55), Color.black.opacity(0.6)],
                 center: UnitPoint(x: 0.5, y: 0.4),
                 startRadius: 0,
                 endRadius: CheinSpace.rowHeight * 7
@@ -108,13 +122,10 @@ struct PublishTemplateScreen: View {
             .ignoresSafeArea()
             .opacity(morph ? 1 : 0)
             .allowsHitTesting(false)
-            if info { infoDialog }
         }
         .overlay(alignment: .bottom) { toastView }
         .animation(CheinMotion.push, value: morph)
         .animation(CheinMotion.pop, value: toast?.zh)
-        .animation(CheinMotion.pop, value: info)
-        .l18SwipeGuard(!info)
         .onChange(of: state) { _, new in
             live = new
             retrying = false
@@ -141,10 +152,8 @@ struct PublishTemplateScreen: View {
         HStack {
             if !hasSystemBack { CheinBackButton { leave() } }
             Spacer(minLength: CheinSpace.side)
-            L18IconButton(system: "info.circle", label: CheinCopy(zh: "说明", en: "Description"), glass: true) {
-                info = true
-            }
         }
+        .frame(minHeight: CheinHit.minimum)
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -170,57 +179,40 @@ struct PublishTemplateScreen: View {
                 guard !reduceMotion else { return }
                 withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) { pulse = true }
             }
-        } else if live == "error" {
-            errorBox(
-                title: CheinCopy(zh: "精选示例暂未加载", en: "Featured examples haven’t loaded yet"),
-                message: CheinCopy(zh: "精选示例加载失败，请重试", en: "Couldn’t load featured examples. Please try again"),
-                busy: retrying,
-                action: retryExamples
-            )
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
-            .padding(.top, CheinSpace.sectionTop)
-        } else if live == "empty" {
-            EmptyView()
         }
     }
 
-    /// Prototype `.topic-template-pi-err`: red-tinted strip, warning glyph, title + reason, small 重试 on the right.
-    private func errorBox(title: CheinCopy, message: CheinCopy, busy: Bool, action: @escaping () -> Void) -> some View {
-        HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.destructive)
-                .padding(.top, 2)
+    /// Prototype `status()` (`.tb-st`): one grouped row with a dot + word (15 pt semibold) and the accent action trailing.
+    private func statusLine(_ word: CheinCopy, tone: Color, busy: Bool, action: @escaping () -> Void) -> some View {
+        HStack(spacing: CheinRadius.xs + 2) {
+            Circle()
+                .fill(tone)
+                .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                L18Label(copy: title, style: .subhead, weight: .bold)
-                L18Label(copy: message, style: .footnote, color: CheinColor.destructive)
-            }
+            L18Label(copy: word, style: .subhead, weight: .semibold)
             Spacer(minLength: CheinRadius.xs)
             Button(action: action) {
                 HStack(spacing: 6) {
-                    Text(L18Copy.retry.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
                     if busy {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(CheinColor.textPrimary)
+                            .tint(CheinColor.accent)
                     }
+                    Text(L18Copy.retry.text(lang))
+                        .font(.chein(.subhead, weight: .medium))
+                        .foregroundStyle(CheinColor.accent)
                 }
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.leading, CheinRadius.xs + 2)
                 .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Capsule())
+                .contentShape(Rectangle())
             }
             .buttonStyle(L18PressStyle())
             .disabled(busy)
             .accessibilityLabel(Text(L18Copy.retry.text(lang)))
         }
-        .padding(.vertical, CheinRadius.s)
-        .padding(.horizontal, CheinRadius.s + 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: 58)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .accessibilityElement(children: .contain)
     }
 
@@ -248,36 +240,60 @@ struct PublishTemplateScreen: View {
                 Text(verbatim: plain)
             }
             .accessibilityLabel(Text(verbatim: plain))
+        } else if lang == .zh {
+            // The reference breaks the Chinese title after 一段路.
+            Text(verbatim: preferred)
+                .accessibilityLabel(Text(verbatim: plain.replacingOccurrences(of: " ", with: "")))
         } else {
             Text(verbatim: plain)
         }
     }
 
+    /// Prototype `.tb-pi-copy`: kicker (13 pt semibold, secondary), the 32 pt serif moment title on two lines,
+    /// then the 17 pt secondary line 12 pt below.
     private var copy: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            introLine(CheinCopy(zh: "把你玩过的一段路", en: "Turn a stretch you've\nplayed"))
-                .font(.system(size: introSize, weight: .heavy))
+        VStack(alignment: .leading, spacing: 0) {
+            L18Label(copy: CheinCopy(zh: "节点玩法", en: "Stop games"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                .padding(.bottom, CheinRadius.xs)
+            introLine(CheinCopy(zh: "把走过的一段路\n做成玩法", en: "Turn a walk you love\ninto a game"))
+                .font(.cheinSerif(introSize, relativeTo: .title))
                 .foregroundStyle(CheinColor.textPrimary)
-            introLine(CheinCopy(zh: "做成别人也能走的玩法", en: "Turn it into a game\nothers can play too"))
-                .font(.system(size: introSize))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                .lineSpacing(4)
+                .accessibilityAddTraits(.isHeader)
+            L18Label(copy: CheinCopy(zh: "别人也能照着走一遍", en: "so others can walk it too"), style: .body, color: CheinColor.textSecondary)
+                .padding(.top, CheinRadius.s)
         }
-        .tracking(lang == .en ? 0.4 : 1)
-        .lineSpacing(2)
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// Prototype `.tb-pi-cta`: optional status line, the primary 开始创建, then the plain accent 导入已有游戏.
     private var cta: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if live == "failed" {
-                errorBox(
-                    title: CheinCopy(zh: "创建页面没有打开", en: "Create page didn't open"),
-                    message: CheinCopy(zh: "创建页面没有打开，请重试", en: "Couldn't open the create page. Try again."),
-                    busy: morph,
-                    action: startCreating
-                )
+        VStack(spacing: CheinRadius.xs) {
+            if live == "error" {
+                statusLine(CheinCopy(zh: "精选示例没加载出来", en: "Examples didn’t load"), tone: CheinColor.warning, busy: retrying, action: retryExamples)
+                    .padding(.bottom, 6)
+            } else if live == "failed" {
+                statusLine(CheinCopy(zh: "创建页没有打开", en: "Couldn’t open the editor"), tone: CheinColor.destructive, busy: morph, action: startCreating)
+                    .padding(.bottom, 6)
             }
             CheinButton(CheinCopy(zh: "开始创建", en: "Start creating").text(lang), action: startCreating)
+            Button {
+                guard pushed == nil else { return }
+                opened = CheinLink.to("game-import")
+                pushed = L18Route("game-import")
+            } label: {
+                Label {
+                    Text(CheinCopy(zh: "导入已有游戏", en: "Import a game").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                } icon: {
+                    Image(systemName: "doc.badge.plus")
+                        .font(.chein(.subhead, weight: .semibold))
+                }
+                .foregroundStyle(CheinColor.accent)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L18PressStyle())
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -289,57 +305,6 @@ struct PublishTemplateScreen: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(zh: "精选玩法封面", en: "Featured gameplay covers").text(lang)))
         .accessibilityAddTraits(.allowsDirectInteraction)
-    }
-
-    /// Prototype rims: 46 pt frosted strips, blue fading to teal on the left and to red on the right.
-    private var rim: some View {
-        HStack {
-            rimStrip(LinearGradient(
-                stops: [
-                    .init(color: CheinColor.accent.opacity(0.22), location: 0),
-                    .init(color: CheinColor.success.opacity(0.08), location: 0.6),
-                    .init(color: .clear, location: 1)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            ))
-            Spacer(minLength: 0)
-            rimStrip(LinearGradient(
-                stops: [
-                    .init(color: CheinColor.accent.opacity(0.22), location: 0),
-                    .init(color: CheinColor.sealInk.opacity(0.08), location: 0.6),
-                    .init(color: .clear, location: 1)
-                ],
-                startPoint: .trailing,
-                endPoint: .leading
-            ))
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func rimStrip(_ ink: LinearGradient) -> some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial).opacity(0.35)
-            Rectangle().fill(ink)
-        }
-        .frame(width: CheinHit.minimum + 2)
-    }
-
-    private var infoDialog: some View {
-        L18DialogCard(
-            title: CheinCopy(zh: "创建节点玩法", en: "Create node game"),
-            message: CheinCopy(
-                zh: "把你玩过的一段路，做成别人也能走的玩法。开始创建后直接进入编辑器，名字在编辑器顶部填写。",
-                en: "Turn a stretch you've played into a game others can walk too. After you start creating, you go straight into the editor, where you enter the name at the top."
-            ),
-            confirm: L18Copy.gotIt,
-            cancel: nil,
-            danger: false,
-            onConfirm: { info = false },
-            onCancel: { info = false }
-        )
     }
 
     @ViewBuilder
