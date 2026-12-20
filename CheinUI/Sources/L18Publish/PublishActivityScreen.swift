@@ -221,43 +221,21 @@ struct PublishActivityScreen: View {
     private var content: some View {
         switch live {
         case "loading", "checking":
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    VStack(spacing: CheinRadius.s) {
-                        ForEach(0..<3, id: \.self) { _ in L18PASkeletonCard() }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                }
-            }
-            .scrollDisabled(true)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
+            // Prototype r2: R.skeleton('list') — five icon rows in one inset list.
+            ScrollView { L18R2Skeleton(kind: .list) }
+                .scrollDisabled(true)
         case "error":
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    L18PAStateBox(
-                        icon: "person",
-                        title: CheinCopy(zh: "暂时无法确认身份", en: "Can't confirm identity right now"),
-                        detail: CheinCopy(zh: "身份校验失败，请重试", en: "Identity check failed. Try again"),
-                        button: L18Copy.retry,
-                        busy: retrying,
-                        action: retry
-                    )
-                }
+                L18Cuv.error(
+                    CheinCopy(zh: "暂时无法确认身份", en: "Can’t verify you right now"),
+                    icon: "person.fill",
+                    busy: retrying,
+                    action: retry
+                )
             }
         case "signed-out":
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    L18PAStateBox(
-                        icon: "person",
-                        title: CheinCopy(zh: "登录后发布活动", en: "Log in to publish events"),
-                        detail: nil,
-                        button: L18Copy.login,
-                        busy: false
-                    ) {
-                        pushPage("login")
-                    }
-                }
+                L18Cuv.signedOut { pushPage("login") }
             }
         case "no-permission":
             permission
@@ -265,15 +243,10 @@ struct PublishActivityScreen: View {
             result
         case "load-error":
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    L18PAStateBox(
-                        icon: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "活动没加载出来", en: "Couldn’t load this event"),
-                        detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
-                        button: CheinCopy(zh: "重新加载", en: "Reload"),
-                        busy: false
-                    ) { apply("normal") }
-                }
+                L18Cuv.error(
+                    CheinCopy(zh: "活动没加载出来", en: "Couldn’t load this event"),
+                    button: CheinCopy(zh: "重新加载", en: "Reload")
+                ) { apply("normal") }
             }
         default:
             wizard
@@ -282,17 +255,14 @@ struct PublishActivityScreen: View {
 
     private var permission: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                // Prototype r2: R.empty(lock, 需要主理人身份) with the one action 申请成为主理人.
-                L18PAStateBox(
-                    icon: "lock",
-                    title: CheinCopy(zh: "需要主理人身份", en: "Club directors only"),
-                    detail: denyReason.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
-                    button: CheinCopy(zh: "申请成为主理人", en: "Become a director"),
-                    busy: false
-                ) {
-                    pushPage("club-apply")
-                }
+            // Prototype r2: R.empty(lock, 需要主理人身份) with the one action 申请成为主理人.
+            L18Cuv(
+                icon: "lock.fill",
+                title: CheinCopy(zh: "需要主理人身份", en: "Club directors only"),
+                detail: denyReason.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
+                button: CheinCopy(zh: "申请成为主理人", en: "Become a director")
+            ) {
+                pushPage("club-apply")
             }
         }
     }

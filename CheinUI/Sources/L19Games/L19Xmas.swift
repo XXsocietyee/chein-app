@@ -209,7 +209,7 @@ struct L19XmasIntro: View {
                 title: L19Proto.text(L19Copy.treesOnTheWay, lang),
                 detail: L19Proto.text(L19Copy.treesOnTheWayDetail, lang),
                 actionTitle: L19Copy.back.text(lang),
-                icon: "tree",
+                icon: "tree.fill",
                 action: { model.back(quietly: true) }
             )
         default:

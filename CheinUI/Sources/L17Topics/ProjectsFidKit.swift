@@ -253,7 +253,8 @@ struct L17ProjCommit: View {
     }
 }
 
-/// `.state-box`: icon in a raised circle, bold title, grey detail, one pill. Error retries are busy buttons.
+/// `.state-box` → `R2.empty` (`.r2-cuv`, 12-20 state pairs): symbol, bold title, grey line, one tinted capsule.
+/// Error retries are busy capsules. `bordered` is kept for call sites; the R2 look has no frame.
 struct L17ProjStateBox: View {
     let symbol: String
     let title: CheinCopy
@@ -266,39 +267,15 @@ struct L17ProjStateBox: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: L17Metric.stack) {
-            L17Icon(name: symbol, style: .title3, color: tone)
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                .background(CheinColor.surface, in: Circle())
-            L17Text(title, style: .title3, weight: .bold, alignment: .center)
-            if let detail {
-                L17Text(detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            }
-            if let actionTitle, let action {
-                if busy {
-                    L17ProjBusyButton(action: action) { spinning in
-                        L17ProjPill(title: actionTitle, kind: primary ? .primary : .secondary, busy: spinning)
-                    }
-                    .padding(.top, L17Metric.tight)
-                } else {
-                    Button(action: action) {
-                        L17ProjPill(title: actionTitle, kind: primary ? .primary : .secondary)
-                    }
-                    .buttonStyle(L17PressStyle())
-                    .padding(.top, L17Metric.tight)
-                }
-            }
-        }
-        .padding(.vertical, L17Metric.section)
-        .padding(.horizontal, L17Metric.block)
-        .frame(maxWidth: .infinity)
-        .overlay {
-            if bordered {
-                CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill)
-            }
-        }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.vertical, L17Metric.block)
+        L17Cuv(
+            symbol: symbol,
+            title: title,
+            detail: detail,
+            actionTitle: actionTitle,
+            tone: tone == CheinColor.textSecondary ? CheinColor.textTertiary : tone,
+            busy: busy,
+            action: action
+        )
     }
 }
 
@@ -306,13 +283,13 @@ extension L17ProjStateBox {
     /// `ui.error`: default detail and a busy 重试 that returns the page to normal.
     static func failure(
         _ title: CheinCopy,
-        detail: CheinCopy = L17Copy("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
-        retry: CheinCopy = L17Copy("重试", "Retry"),
+        detail: CheinCopy = L17Copy("检查网络后重试", "Check your connection and try again"),
+        retry: CheinCopy = L17Copy("重试", "Try again"),
         primary: Bool = true,
         action: @escaping () -> Void
     ) -> L17ProjStateBox {
         L17ProjStateBox(
-            symbol: "exclamationmark.triangle",
+            symbol: "wifi.slash",
             title: title,
             detail: detail,
             actionTitle: retry,
@@ -352,24 +329,8 @@ struct L17ProjBone: View {
 struct L17ProjListBones: View {
     var rows: Int = 5
 
-    @Environment(\.cheinLang) private var lang
-
     var body: some View {
-        VStack(spacing: L17Metric.stack) {
-            ForEach(0..<rows, id: \.self) { _ in
-                HStack(spacing: L17Metric.stack) {
-                    L17ProjBone(height: CheinSpace.rowHeight + L17Metric.tight)
-                        .frame(width: CheinSpace.rowHeight * 2 - L17Metric.stack)
-                    VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        L17ProjBone(height: CheinRadius.m, fraction: 0.8)
-                        L17ProjBone(height: L17Metric.stack, fraction: 0.55)
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, L17Metric.inset)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
+        L17R2Skeleton(kind: .list, rows: rows)
     }
 }
 

@@ -291,16 +291,18 @@ struct GameImportScreen: View {
                     CheinUnavailable(actionTitle: L18Copy.back) { leave() }
                     Spacer(minLength: 0)
                 } else if phase == "signed-out" {
-                    L18TopicEdStateBox(
-                        icon: "person",
-                        title: GameImportCopy.signedOutTitle,
-                        detail: GameImportCopy.signedOutDetail,
-                        button: GameImportCopy.login
-                    ) {
-                        opened = CheinLink.to("login")
-                        pushed = L18Route("login")
+                    // Prototype r2: the 导入游戏 large title over R.signedOut (登录后查看 · 登录).
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            heading(GameImportCopy.title)
+                                .padding(.horizontal, CheinSpace.side)
+                                .padding(.top, 6)
+                            L18Cuv.signedOut {
+                                opened = CheinLink.to("login")
+                                pushed = L18Route("login")
+                            }
+                        }
                     }
-                    Spacer(minLength: 0)
                 } else if phase == "done" {
                     donePage
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: CheinRadius.s)))

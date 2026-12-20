@@ -312,13 +312,12 @@ struct L21StateBox: View {
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
     @Environment(\.cheinPalette) private var palette
+    @State var taps = 0
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.chein(.title1, weight: .semibold))
-                .foregroundStyle(palette.textSecondary)
-                .accessibilityHidden(true)
+        VStack(spacing: L21StateMetric.gap) {
+            glyph
+                .padding(.bottom, L21StateMetric.glyphBottom)
             Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
@@ -333,14 +332,73 @@ struct L21StateBox: View {
                     .l21Wrap()
             }
             if let actionTitle, let action {
-                CheinCapsuleButton(actionTitle, kind: .secondary, haptic: .light, action: action)
-                    .padding(.top, 8)
+                Button {
+                    taps += 1
+                    action()
+                } label: {
+                    Text(actionTitle)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(palette.primaryText)
+                        .padding(.horizontal, L21StateMetric.actionSide)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(palette.primaryFill, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.cheinPill)
+                .cheinHaptic(.light, trigger: taps)
+                .padding(.top, L21StateMetric.actionTop)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 60)
+        .padding(.horizontal, L21StateMetric.side)
+        .padding(.top, L21StateMetric.top)
+        .padding(.bottom, L21StateMetric.bottom)
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
     }
+
+    /// c7 `.state-box .ico`: 64 pt tile (radius 20, raised gradient, hairline) inside two faint rings (104 / 148 pt)
+    /// that never take layout space.
+    private var glyph: some View {
+        Image(systemName: symbol)
+            .font(.chein(.title3, weight: .semibold))
+            .foregroundStyle(palette.textPrimary)
+            .frame(width: L21StateMetric.tile, height: L21StateMetric.tile)
+            .background(
+                LinearGradient(colors: [palette.raised, palette.surface], startPoint: .top, endPoint: .bottom),
+                in: RoundedRectangle(cornerRadius: L21StateMetric.tileRadius, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: L21StateMetric.tileRadius, style: .continuous)
+                    .strokeBorder(palette.textPrimary.opacity(0.14), lineWidth: 0.5)
+            )
+            .background {
+                Circle()
+                    .strokeBorder(palette.textPrimary.opacity(0.07), lineWidth: 1)
+                    .frame(width: L21StateMetric.innerRing, height: L21StateMetric.innerRing)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(palette.textPrimary.opacity(0.035), lineWidth: 1)
+                            .frame(width: L21StateMetric.outerRing, height: L21StateMetric.outerRing)
+                    }
+                    .allowsHitTesting(false)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// c7 `.state-box` measures (CSS px = pt): 28 / 20 padding, 8 gap, 10 under the tile, 14 above the action.
+enum L21StateMetric {
+    static let tile: CGFloat = 64
+    static let tileRadius: CGFloat = 20
+    static let innerRing: CGFloat = 104
+    static let outerRing: CGFloat = 148
+    static let gap: CGFloat = 8
+    static let glyphBottom: CGFloat = 10
+    static let actionTop: CGFloat = 14
+    static let actionSide: CGFloat = 22
+    static let side: CGFloat = 20
+    static let top: CGFloat = 56
+    static let bottom: CGFloat = 28
 }
 
 /// The camera picture under the AR pages (`.sc-cam.shop`) with its top and bottom scrims; `dim` darkens it for a card.

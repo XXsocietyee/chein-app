@@ -22,12 +22,14 @@ struct FEPlayPage: View {
             switch session.state {
             case "signed-out":
                 StateBox(system: "person", title: "登录后查看", detail: "登录后拆开主题卡包", action: "登录") { session.open(CheinLink.to("login")) }
-                    .padding(.top, CheinSpace.rowHeight)
+                    .padding(.top, CheinSpace.rowHeight + CheinRadius.s)
             case "loading":
-                SkeletonBlock().padding(.top, CheinSpace.rowHeight)
+                // `skeleton('cards')`: four 180 pt cards where the cover and pass sit.
+                StateSkeleton(kind: .cards(4))
+                    .padding(.top, StateMeasure.outerRing + CheinRadius.xs + 2)
             case "empty":
                 StateBox(system: "gift", title: "这个主题还没有上架的店", detail: "商家确认后会出现在卡包里", action: "返回") { session.back() }
-                    .padding(.top, CheinSpace.rowHeight)
+                    .padding(.top, StateMeasure.card + CheinRadius.s / 3)
             case "pack", "dealt", "station", "station-done", "all-done", "expired", "offline":
                 board
             default:
@@ -1420,14 +1422,18 @@ struct FreeExplorePage: View {
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        PlayScreen(largeTitle: "自由探索权益") {
+        // `skeleton('list')` replaces the whole page, large title included.
+        PlayScreen(largeTitle: session.state == "loading" ? nil : "自由探索权益") {
             switch session.state {
             case "loading":
-                SkeletonBlock()
+                StateSkeleton(kind: .rows(5))
+                    .padding(.top, -CheinRadius.s)
             case "missing-param":
                 StateBox(system: "exclamationmark.triangle", title: "链接已失效", action: "返回") { session.back() }
+                    .padding(.top, CheinRadius.xs)
             case "signed-out":
                 StateBox(system: "person", title: "登录后查看", detail: "请登录后查看", action: "登录") { session.open(CheinLink.to("login")) }
+                    .padding(.top, CheinRadius.xs)
             case "error":
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     Banner(zh: "权益加载失败，请重试", role: .destructive, system: "exclamationmark.triangle")
@@ -1438,6 +1444,7 @@ struct FreeExplorePage: View {
                 StateBox(system: "ticket", title: "这笔订单没有套票权益", detail: "订单号 CY20261211001", action: "查看订单") {
                     session.open(CheinLink.to("order-detail"))
                 }
+                .padding(.top, CheinRadius.xs)
             case "catalog":
                 catalog
             case "normal", "reserve", "pending":

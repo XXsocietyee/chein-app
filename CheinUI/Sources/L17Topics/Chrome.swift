@@ -205,98 +205,50 @@ struct L17Mark: View {
     }
 }
 
+/// `R2.empty` (`.r2-cuv`): see `L17Cuv`. `compact: true` for the in-section `.r2a-cuv-sm`.
 struct L17EmptyState: View {
     let symbol: String
     let title: CheinCopy
     var detail: CheinCopy?
     var actionTitle: CheinCopy?
     var primary: Bool = true
+    var compact: Bool = false
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: L17Metric.stack) {
-            L17Icon(name: symbol, style: .title2, color: CheinColor.textSecondary)
-            L17Text(title, style: .body, weight: .semibold, alignment: .center)
-            if let detail {
-                L17Text(detail, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-            }
-            if let actionTitle, let action {
-                if primary {
-                    CheinButton(actionTitle.text(resolvedLang), action: action)
-                } else {
-                    CheinButton(actionTitle.text(resolvedLang), kind: .secondary, action: action)
-                }
-            }
-        }
-        .padding(L17Metric.block)
-        .frame(maxWidth: .infinity)
+        L17Cuv(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, compact: compact, action: action)
     }
-
-    @Environment(\.cheinLang) private var resolvedLang
 }
 
+/// `R2.error`: wifi-off, title, 检查网络后重试, busy 重试.
 struct L17ErrorState: View {
     let title: CheinCopy
-    var detail: CheinCopy?
-    var retry: CheinCopy = L17Copy("重新加载", "Reload")
+    var detail: CheinCopy? = L17Copy("检查网络后重试", "Check your connection and try again")
+    var retry: CheinCopy = L17Copy("重试", "Try again")
     let action: () -> Void
 
-    @Environment(\.cheinLang) private var lang
-
     var body: some View {
-        VStack(spacing: L17Metric.stack) {
-            L17Icon(name: "exclamationmark.triangle", style: .title2, color: CheinColor.warning)
-            L17Text(title, style: .body, weight: .semibold, alignment: .center)
-            if let detail {
-                L17Text(detail, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-            }
-            CheinButton(retry.text(lang), kind: .secondary, action: action)
-        }
-        .padding(L17Metric.block)
-        .frame(maxWidth: .infinity)
+        L17Cuv(symbol: "wifi.slash", title: title, detail: detail, actionTitle: retry, busy: true, action: action)
     }
 }
 
+/// `R2.signedOut`: person, 登录后查看, 登录 (the page title stays in the bar).
 struct L17SignedOut: View {
-    let title: CheinCopy
+    var title: CheinCopy = L17Copy("登录后查看", "Sign in to continue")
     let action: () -> Void
 
-    @Environment(\.cheinLang) private var lang
-
     var body: some View {
-        VStack(spacing: L17Metric.stack) {
-            L17Icon(name: "person.crop.circle", style: .title1, color: CheinColor.textSecondary)
-            L17Text(title, style: .body, weight: .semibold, alignment: .center)
-            CheinButton(L17Copy("登录", "Log in").text(lang), action: action)
-        }
-        .padding(L17Metric.block)
-        .frame(maxWidth: .infinity)
+        L17Cuv(symbol: "person.fill", title: title, actionTitle: L17Copy("登录", "Sign in"), action: action)
     }
 }
 
+/// `R2.skeleton('list')`.
 struct L17Skeleton: View {
-    var rows: Int = 3
+    var rows: Int = 5
 
     var body: some View {
-        VStack(spacing: L17Metric.stack) {
-            ForEach(0..<rows, id: \.self) { _ in
-                HStack(spacing: L17Metric.stack) {
-                    CheinColor.secondaryFill
-                        .frame(width: L17Metric.cover, height: L17Metric.cover)
-                        .clipShape(CheinRadius.continuous(CheinRadius.s))
-                    VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        CheinColor.secondaryFill.frame(height: L17Metric.stack)
-                        CheinColor.secondaryFill.frame(width: L17Metric.hero, height: L17Metric.stack)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(L17Metric.inset)
-        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
+        L17R2Skeleton(kind: .list, rows: rows)
     }
-
-    @Environment(\.cheinLang) private var lang
 }
 
 struct L17Banner: View {

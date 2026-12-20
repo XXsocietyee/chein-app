@@ -270,28 +270,13 @@ struct PublishMapScreen: View {
     private var card: some View {
         VStack(spacing: 0) {
             if shown.isEmpty {
-                // Prototype R.empty(pin, 还没有站点, 回到章节添加).
-                VStack(spacing: CheinRadius.xs + 2) {
-                    Image(systemName: "mappin")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
-                        .background(CheinColor.secondaryFill, in: Circle())
-                        .accessibilityHidden(true)
-                    L18Label(copy: CheinCopy(zh: "还没有站点", en: "No stops yet"), style: .title3, weight: .bold, align: .center)
-                    Button { goBack() } label: {
-                        L18Label(copy: CheinCopy(zh: "回到章节添加", en: "Add stops"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
-                            .padding(.horizontal, CheinSpace.side + 4)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.primaryFill, in: Capsule())
-                    }
-                    .buttonStyle(L18PressStyle())
-                    .padding(.top, 6)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinSpace.titleToContent + 4)
-                .padding(.bottom, CheinSpace.titleToContent)
-                .padding(.horizontal, CheinSpace.titleToContent)
+                // Prototype R.empty(pin, 还没有站点, 回到章节添加) in `.tb-mcard .r2-cuv` (28 / 24 / 24).
+                L18Cuv(
+                    icon: "mappin",
+                    title: CheinCopy(zh: "还没有站点", en: "No stops yet"),
+                    button: CheinCopy(zh: "回到章节添加", en: "Add stops"),
+                    insets: EdgeInsets(top: 28, leading: 24, bottom: 24, trailing: 24)
+                ) { goBack() }
             } else {
                 HStack(spacing: CheinRadius.s) {
                     Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")

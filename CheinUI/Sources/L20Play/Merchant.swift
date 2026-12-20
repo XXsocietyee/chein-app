@@ -14,15 +14,16 @@ struct PlayMerchantPage: View {
             CheinColor.ground.ignoresSafeArea()
             switch session.state {
             case "loading":
-                SkeletonBlock(rows: 6).padding(.top, CheinSpace.rowHeight)
+                // `ui.skeleton('detail')` right under the navigation bar.
+                FidADetailSkeleton().padding(.top, CheinHit.minimum)
             case "empty":
                 StateBox(system: "exclamationmark.triangle", title: "链接已失效", action: "返回") { session.back() }
-                    .padding(.top, CheinSpace.rowHeight)
+                    .padding(.top, StateMeasure.innerRing * 2 + CheinSpace.side + 10)
             case "signed-out":
                 StateBox(system: "person", title: "登录后查看", detail: "登录后才能到店打卡和出示核销码", action: "登录") {
                     session.open(CheinLink.to("login"))
                 }
-                .padding(.top, CheinSpace.rowHeight)
+                .padding(.top, StateMeasure.outerRing + CheinSpace.cardGap * 3)
             case "normal", "arrived", "photo", "done", "receipt-unknown", "supply-exited":
                 content
             default:

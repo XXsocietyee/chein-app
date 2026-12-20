@@ -226,7 +226,6 @@ struct TopicMerchantApplyScreen: View {
         case "loading", "error", "signed-out", "missing-param", "not-merchant":
             ScrollView {
                 stateContent
-                    .padding(.top, live == "loading" ? 0 : -(CheinSpace.sectionTop + CheinRadius.s))
             }
             .scrollDisabled(live == "loading")
         default:
@@ -238,57 +237,32 @@ struct TopicMerchantApplyScreen: View {
     private var stateContent: some View {
         switch live {
         case "loading":
-            VStack(spacing: CheinRadius.s) {
-                ForEach(0..<4, id: \.self) { _ in
-                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 1.5, radius: CheinRadius.m)
+            // Prototype r2: R.skeleton('list') under the 商家报名 large title.
+            L18R2Skeleton(kind: .list)
+        case "error":
+            // Prototype r2: R.error() — 加载失败 / 检查网络后重试 / 重试.
+            L18Cuv.error {
+                if liveData != nil, state == "normal" {
+                    Task { @MainActor in await loadLive() }
+                } else {
+                    withAnimation(CheinMotion.pop) { live = "normal" }
                 }
             }
-            .padding(CheinSpace.side)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(CheinCopy(zh: "报名信息加载中", en: "Loading sign-up info").text(lang))
-        case "error":
-            L18TpmStateBox(
-                icon: "exclamationmark.triangle",
-                title: CheinCopy(zh: "报名信息加载失败", en: "Couldn't load sign-up info"),
-                detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
-                action: L18Copy.retry,
-                busyRetry: true,
-                onAction: {
-                    if liveData != nil, state == "normal" {
-                        Task { @MainActor in await loadLive() }
-                    } else {
-                        withAnimation(CheinMotion.pop) { live = "normal" }
-                    }
-                }
-            )
         case "signed-out":
-            L18TpmStateBox(
-                icon: "person",
-                title: CheinCopy(zh: "登录后填写报名", en: "Log in to fill out sign-up"),
-                detail: CheinCopy(zh: "登录商家账号后即可报名承接章节", en: "Log in with a merchant account to sign up to host chapters"),
-                action: L18TpmCopy.login,
-                onAction: { open("login") }
-            )
+            L18Cuv.signedOut { open("login") }
         case "missing-param":
-            L18TpmStateBox(
-                icon: "info.circle",
-                title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
-                detail: CheinCopy(zh: "缺少承接章节参数", en: "Host chapter parameter is missing"),
-                action: L18TpmCopy.back,
-                onAction: { goBack() }
-            )
+            L18Cuv(
+                icon: "link",
+                title: CheinCopy(zh: "链接已失效", en: "This link no longer works"),
+                button: CheinCopy(zh: "回到承接邀请", en: "Back to invitation")
+            ) { open("topic-merchant-info") }
         case "not-merchant":
-            L18TpmStateBox(
-                icon: "storefront",
-                title: CheinCopy(zh: "当前身份不能提交商家报名", en: "Your current role can't submit merchant sign-ups"),
-                detail: CheinCopy(zh: "成为城瘾商家后，才能承接主题章节、接待玩家到店", en: "Only Chein merchants can take theme chapters and host players in store"),
-                action: CheinCopy(zh: "了解成为商家", en: "Learn about becoming a merchant"),
-                secondary: L18TpmCopy.back,
-                onAction: {
-                    open("merchant-intro")
-                },
-                onSecondary: { goBack() }
-            )
+            L18Cuv(
+                icon: "storefront.fill",
+                title: CheinCopy(zh: "商家账号才能报名", en: "Merchant accounts only"),
+                detail: CheinCopy(zh: "成为城瘾商家后可承接章节", en: "Become a merchant to host chapters"),
+                button: CheinCopy(zh: "了解成为商家", en: "Become a merchant")
+            ) { open("merchant-intro") }
         default:
             EmptyView()
         }

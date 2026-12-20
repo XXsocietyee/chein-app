@@ -95,11 +95,11 @@ struct L21CollectionPage: View {
             switch state {
             case "loading": skeleton
             case "error":
-                L21StateBox(symbol: "wifi.exclamationmark", title: t("加载失败", "Couldn't load"),
+                L21StateBox(symbol: "exclamationmark.triangle.fill", title: t("加载失败", "Couldn't load"),
                             detail: t("收藏没有加载出来，检查网络后重试", "Your collection didn't load. Check the network and try again."),
                             actionTitle: t("重试", "Try again")) { state = "normal" }
             case "signed-out":
-                L21StateBox(symbol: "person.crop.circle", title: t("登录后查看", "Sign in to view"),
+                L21StateBox(symbol: "person.fill", title: t("登录后查看", "Sign in to view"),
                             detail: t("登录后查看你在城市里找到的收藏品", "Sign in to see the collectibles you found in the city"),
                             actionTitle: t("登录", "Sign in")) { nav.open("login") }
             default: collection

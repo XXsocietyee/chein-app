@@ -97,9 +97,9 @@ struct L17TemplateDetail: View {
             case "error":
                 L17TplPage(title: L17Copy("玩法", "Game")) { _ in
                     L17TplStateBlock(
-                        symbol: "exclamationmark.triangle",
+                        symbol: "wifi.slash",
                         title: L17Copy("玩法没能打开", "Couldn’t open this game"),
-                        detail: L17Copy("网络异常，玩法详情加载失败。", "Network error. The game details failed to load."),
+                        detail: L17Copy("检查网络后重试", "Check your connection and try again"),
                         actionTitle: L17Copy("重试", "Try again")
                     ) {
                         if liveMode { Task { await loadLive() } } else { session.pageState = "normal" }
@@ -866,9 +866,9 @@ struct L17TopicTemplateDetail: View {
             case "error":
                 L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
                     L17TplStateBlock(
-                        symbol: "exclamationmark.triangle",
+                        symbol: "wifi.slash",
                         title: L17Copy("主题模板没能打开", "Couldn’t open this template"),
-                        detail: L17Copy("网络异常，主题模板加载失败。", "Network error. The template failed to load."),
+                        detail: L17Copy("检查网络后重试", "Check your connection and try again"),
                         actionTitle: L17Copy("重试", "Try again")
                     ) {
                         if liveMode { Task { await loadLive() } } else { session.pageState = "normal" }

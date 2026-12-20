@@ -247,22 +247,9 @@ struct L17MyTemplates: View {
     private var content: some View {
         switch phase {
         case "signed-out":
-            L17ProjStateBox(
-                symbol: "person",
-                title: L17Copy("登录后查看", "Log in to view"),
-                detail: L17Copy("登录后管理你发布、收藏和导入的模板", "Sign in to manage templates you published, saved or imported"),
-                actionTitle: L17Copy("登录", "Log in"),
-                bordered: false
-            ) { session.go("login") }
-            .padding(.top, L17Metric.block)
+            L17SignedOut { session.go("login") }
         case "error":
-            L17ProjStateBox(
-                symbol: "exclamationmark.triangle",
-                title: L17Copy("我的模板没能加载", "Couldn't load your templates"),
-                detail: L17Copy("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
-                actionTitle: L17Copy("重新加载", "Reload"),
-                bordered: false
-            ) { retry() }
+            L17ErrorState(title: L17Copy("我的模板没能加载", "Couldn’t load your templates")) { retry() }
         case "loading":
             VStack(alignment: .leading, spacing: L17Metric.block) {
                 if L17MyTplList.shown.count > 1 { segment }
@@ -382,62 +369,37 @@ struct L17MyTemplates: View {
         .buttonStyle(L17PressStyle())
     }
 
+    /// proto `mtp.render` empties: one symbol, one title, one tinted action (no explanatory line).
     private func emptyBox(_ list: L17MyTplList) -> some View {
         switch list {
         case .mine:
             return L17ProjStateBox(
-                symbol: "sparkles",
-                title: L17Copy("还没有发布过玩法模板", "No gameplay templates yet"),
-                detail: L17Copy("发布后会出现在这里，也能在发布主题时直接选用", "Published templates show up here, and you can pick them when publishing a topic"),
-                actionTitle: L17Copy("发布玩法模板", "Publish game"),
+                symbol: "sparkle",
+                title: L17Copy("还没有发布过模板", "No templates yet"),
+                actionTitle: L17Copy("发布玩法模板", "Publish a game template"),
                 bordered: false
             ) { session.go("publish-template") }
         case .fav:
             return L17ProjStateBox(
                 symbol: "heart",
-                title: L17Copy("还没有收藏的模板", "No favourites yet"),
-                detail: L17Copy("在模板详情里点收藏，就会放到这里", "Tap favourite on a template to keep it here"),
-                actionTitle: L17Copy("去逛逛", "Browse"),
+                title: L17Copy("还没有收藏", "Nothing saved yet"),
+                actionTitle: L17Copy("去模板货架", "Browse templates"),
                 bordered: false
-            ) { session.back() }
+            ) { session.go("template-shelf") }
         case .imported:
             return L17ProjStateBox(
                 symbol: "play",
-                title: L17Copy("还没有导入的游戏", "No imported games yet"),
-                detail: L17Copy("把你做好的网页小游戏放进城瘾，审核通过后可以做成玩法模板", "Bring a web game you made into Chein. Once approved, turn it into a gameplay template"),
-                actionTitle: L17Copy("导入游戏", "Import game"),
+                title: L17Copy("还没有导入的游戏", "No imported games"),
+                actionTitle: L17Copy("导入游戏", "Import a game"),
                 bordered: false
             ) { session.go("game-import") }
         }
     }
 
+    /// `R.skeleton('list')` 18 pt under the strip (the page already insets 16 pt).
     private var skeleton: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<4, id: \.self) { _ in
-                HStack(spacing: L17MyTplMetric.rowGap) {
-                    CheinColor.secondaryFill
-                        .frame(width: L17MyTplMetric.cover, height: L17MyTplMetric.cover)
-                        .clipShape(CheinRadius.continuous(L17MyTplMetric.coverRadius))
-                    GeometryReader { geo in
-                        VStack(alignment: .leading, spacing: L17Metric.tight) {
-                            Capsule().fill(CheinColor.secondaryFill)
-                                .frame(width: geo.size.width * 0.6, height: CheinSpace.side)
-                            Capsule().fill(CheinColor.secondaryFill)
-                                .frame(width: geo.size.width * 0.4, height: CheinRadius.s)
-                        }
-                        .frame(maxHeight: .infinity, alignment: .center)
-                    }
-                    .frame(height: L17MyTplMetric.cover)
-                }
-                .padding(.vertical, CheinRadius.s)
-                .padding(.leading, L17Metric.inset)
-                .padding(.trailing, L17MyTplMetric.rowGap)
-            }
-        }
-        .padding(.vertical, CheinRadius.xs / 2)
-        .background(CheinColor.surface, in: CheinRadius.continuous(L17MyTplMetric.listRadius))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
+        L17R2Skeleton(kind: .list)
+            .padding(.horizontal, -L17Metric.inset)
     }
 
     // MARK: row

@@ -160,19 +160,20 @@ struct PublishTemplateScreen: View {
     @ViewBuilder
     private var stage: some View {
         if live == "loading" {
-            // Prototype stage: three 80 pt shimmer blocks centred in a 300 pt band under the nav.
-            VStack(spacing: CheinSpace.cardGap - 4) {
-                ForEach(0..<3, id: \.self) { _ in
-                    CheinRadius.continuous(CheinRadius.s)
+            // Prototype `.tb-pi-load` + R2 `skeleton('cards')`: two 150 pt cards (14 pt apart, 22 pt corners,
+            // 20 pt sides), 110 pt under the nav (reference publish-template@loading).
+            VStack(spacing: 14) {
+                ForEach(0..<2, id: \.self) { _ in
+                    CheinRadius.continuous(22)
                         .fill(CheinColor.surface)
                         .frame(maxWidth: .infinity)
-                        .frame(height: CheinSpace.rowHeight + CheinSpace.side + 2)
+                        .frame(height: 150)
                         .opacity(pulse ? 0.55 : 1)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
-            .padding(.top, CheinSpace.sectionTop)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 110)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
             .onAppear {

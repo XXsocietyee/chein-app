@@ -108,28 +108,15 @@ struct L17MyProjects: View {
     private var bodyForState: some View {
         switch phase {
         case "no-permission":
-            L17ProjStateBox(
-                symbol: "lock.fill",
-                title: L17Copy("当前身份不能查看这些项目", "This account can't view these projects"),
-                detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
-                actionTitle: L17Copy("返回", "Back")
-            ) { session.back() }
+            L17Cuv.noPermission(L17Copy("当前身份不能查看这些项目", "You can’t see these projects")) { session.go("me") }
         case "signed-out":
-            L17ProjStateBox(
-                symbol: "person",
-                title: L17Copy("登录后查看我的项目", "Log in to view my projects"),
-                detail: L17Copy("登录城瘾，同步你的票夹、俱乐部和城市印记", "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
-                actionTitle: L17Copy("登录", "Log in")
-            ) { session.go("login") }
+            L17Cuv.signedOut { session.go("login") }
         case "loading":
             L17ProjListBones()
                 .padding(.top, 18)
                 .transition(.opacity)
         case "error":
-            L17ProjStateBox.failure(
-                L17Copy("项目没能加载", "Couldn’t load projects"),
-                detail: L17Copy("网络异常，请重试", "Network error. Please try again")
-            ) {
+            L17ProjStateBox.failure(L17Copy("项目没能加载", "Couldn’t load projects")) {
                 if provider != nil { Task { await load(tab) } } else { session.pageState = "normal" }
             }
         default:
@@ -173,11 +160,7 @@ struct L17MyProjects: View {
             if items.isEmpty { emptyBox(1) } else { rowsFrame { cards(items) } }
         case 2:
             if session.pageState == "tpl-denied" {
-                L17ProjStateBox(
-                    symbol: "lock.fill",
-                    title: L17Copy("当前身份不能查看这些模板", "This account can't view these templates"),
-                    detail: L17Copy("请联系管理员开通", "Ask an admin for access")
-                )
+                L17Cuv.noPermission(L17Copy("当前身份不能查看这些模板", "You can’t see these templates")) { session.go("me") }
             } else if session.pageState == "tpl-loading" {
                 L17ProjListBones()
                     .padding(.top, 18)
@@ -247,7 +230,7 @@ struct L17MyProjects: View {
         case 1:
             return L17ProjStateBox(symbol: "calendar", title: L17Copy("还没有活动", "No events yet"), actionTitle: L17Copy("发布单场活动", "Publish an event")) { session.go("publish-activity") }
         case 2:
-            return L17ProjStateBox(symbol: "sparkles", title: L17Copy("还没有模板", "No templates yet"), actionTitle: L17Copy("做一个玩法", "Make a game")) { session.go("publish-template") }
+            return L17ProjStateBox(symbol: "sparkle", title: L17Copy("还没有模板", "No templates yet"), actionTitle: L17Copy("做一个玩法", "Make a game")) { session.go("publish-template") }
         default:
             return L17ProjStateBox(symbol: "flag", title: L17Copy("还没有主题", "No topics yet"), actionTitle: L17Copy("发布主题", "Publish a topic")) { session.go("publish-topic") }
         }
@@ -1017,20 +1000,12 @@ struct L17ProjectDetail: View {
                             withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" }
                         }
                     }
-                    .padding(.top, L17Metric.inset)
                     Spacer(minLength: 0)
                 }
             } else if phase == "no-permission" {
                 // A shared link or a removed co-host opens a project that is not theirs to manage.
                 VStack(alignment: .leading, spacing: 0) {
-                    L17ProjStateBox(
-                        symbol: "lock",
-                        title: L17Copy("这个项目不属于你", "This project isn’t yours"),
-                        detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
-                        actionTitle: L17Copy("回到我的项目", "Back to My projects"),
-                        action: { session.back() }
-                    )
-                    .padding(.top, L17Metric.inset)
+                    L17Cuv.noPermission(L17Copy("这个项目不属于你", "This project isn’t yours")) { session.go("me") }
                     Spacer(minLength: 0)
                 }
             } else {
@@ -1086,21 +1061,12 @@ struct L17ProjectDetail: View {
         }
     }
 
-    /// `R.skeleton('detail')`: the stamp, title lines and two blocks.
+    /// `R.skeleton('detail')`: hero, title bar, line and a three-row card.
     private var loadingView: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17ProjBone(height: 280, radius: CheinRadius.xs / 2)
-                .padding(.horizontal, 6)
-                .padding(.bottom, L17Metric.tight)
-            L17ProjBone(height: L17Metric.block + L17Metric.tight / 2, fraction: 0.7)
-            L17ProjBone(height: CheinRadius.m, fraction: 0.5)
-            L17ProjBone(height: 120)
+        VStack(spacing: 0) {
+            L17R2Skeleton(kind: .detail)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.top, L17Metric.tight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
     }
 
     private var detail: some View {

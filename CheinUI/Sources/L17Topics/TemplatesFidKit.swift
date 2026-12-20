@@ -80,67 +80,12 @@ extension View {
     }
 }
 
-/// `R2.skeleton`: `detail` is the 5:4 stamp block, the kicker / title lines, the three stat columns and body lines;
-/// `list` is five thumbnail rows. Card fill on the paper ground; pulses gently (still under Reduce Motion).
+/// `R2.skeleton`: `detail` (hero, title bar, line, three-row card) or `list` (five rows in one card): see `L17R2Skeleton`.
 struct L17TplSkeleton: View {
     var list = false
-    @State private var dim = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            if list { listRows } else { detail }
-        }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.top, CheinRadius.xs)
-        .opacity(dim ? 0.55 : 1)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) { dim = true }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
-    }
-
-    @ViewBuilder
-    private var detail: some View {
-        CheinPaper.card
-            .aspectRatio(5 / 4, contentMode: .fit)
-            .padding(.horizontal, 6)
-            .padding(.bottom, CheinRadius.s)
-        HStack { bar(height: 13); Spacer(minLength: L17Metric.hero) }
-        HStack { bar(height: 28); Spacer(minLength: L17Metric.cover) }
-        HStack(spacing: CheinRadius.s) {
-            ForEach(0..<3, id: \.self) { _ in bar(height: 44) }
-        }
-        .padding(.top, CheinRadius.s)
-        bar(height: 44)
-            .padding(.top, CheinRadius.s)
-        bar(height: 14)
-        HStack { bar(height: 14); Spacer(minLength: CheinSpace.rowHeight) }
-    }
-
-    @ViewBuilder
-    private var listRows: some View {
-        ForEach(0..<5, id: \.self) { _ in
-            HStack(spacing: 14) {
-                bar(height: 64, radius: CheinRadius.xs)
-                    .frame(width: 64)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    HStack { bar(height: 15); Spacer(minLength: CheinSpace.rowHeight) }
-                    HStack { bar(height: 12); Spacer(minLength: L17Metric.hero / 2) }
-                }
-            }
-            .padding(.vertical, 4)
-        }
-    }
-
-    private func bar(height: CGFloat, radius: CGFloat = 6) -> some View {
-        CheinPaper.card
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .clipShape(CheinRadius.continuous(radius))
+        L17R2Skeleton(kind: list ? .list : .detail)
     }
 }
 
@@ -834,7 +779,7 @@ struct L17TplGlassCapsuleStyle: ButtonStyle {
     }
 }
 
-/// `R2.error` / `R2.empty`: a symbol on a card-fill circle, title, optional line, one capsule action.
+/// `R2.error` / `R2.empty` (`.r2-cuv`): see `L17Cuv`.
 struct L17TplStateBlock: View {
     let symbol: String
     let title: CheinCopy
@@ -842,39 +787,8 @@ struct L17TplStateBlock: View {
     let actionTitle: CheinCopy
     let action: () -> Void
 
-    @Environment(\.cheinLang) private var lang
-
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            Image(systemName: symbol)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink2)
-                .frame(minWidth: 64, minHeight: 64)
-                .background(CheinPaper.card, in: Circle())
-                .accessibilityHidden(true)
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinPaper.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let detail {
-                Text(detail.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinPaper.ink2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Button(action: action) {
-                Text(actionTitle.text(lang))
-            }
-            .buttonStyle(CheinDockButtonStyle(.primary))
-            .fixedSize()
-            .padding(.top, CheinRadius.xs)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.titleToContent + CheinRadius.xs)
-        .padding(.top, CheinSpace.rowHeight * 2)
-        .padding(.bottom, CheinSpace.titleToContent)
+        L17Cuv(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, busy: symbol == "wifi.slash", action: action)
     }
 }
 

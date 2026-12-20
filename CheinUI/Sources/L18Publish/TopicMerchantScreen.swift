@@ -170,74 +170,39 @@ struct TopicMerchantInfoScreen: View {
         case "loading":
             loading
         case "error":
-            L18TpmStateBox(
-                icon: "exclamationmark.triangle",
-                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                detail: CheinCopy(zh: "主题信息暂时没取到，请稍后重试", en: "Couldn't load theme info. Try again in a moment."),
-                action: L18Copy.retry,
-                busyRetry: true,
-                onAction: {
-                    if CheinData.resolve(L18PublishData.self) != nil, state == "normal" {
-                        Task { @MainActor in await loadLive() }
-                    } else {
-                        withAnimation(CheinMotion.pop) { live = "normal" }
-                    }
+            // Prototype r2: R.error() — 加载失败 / 检查网络后重试 / 重试.
+            L18Cuv.error {
+                if CheinData.resolve(L18PublishData.self) != nil, state == "normal" {
+                    Task { @MainActor in await loadLive() }
+                } else {
+                    withAnimation(CheinMotion.pop) { live = "normal" }
                 }
-            )
-            .padding(.top, CheinHit.minimum)
+            }
         case "missing-param":
-            L18TpmStateBox(
-                icon: "info.circle",
-                title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
-                detail: CheinCopy(zh: "缺少主题参数", en: "Theme parameter is missing"),
-                action: L18TpmCopy.backPrevious,
-                onAction: { goBack() }
-            )
-            .padding(.top, CheinHit.minimum)
+            L18Cuv(
+                icon: "link",
+                title: CheinCopy(zh: "链接已失效", en: "This link no longer works"),
+                button: CheinCopy(zh: "去我的项目", en: "Go to My projects")
+            ) { open("my-projects") }
         case "signed-out":
-            L18TpmStateBox(
-                icon: "person",
-                title: CheinCopy(zh: "登录后查看主题", en: "Log in to view themes"),
-                detail: CheinCopy(zh: "登录后查看主办方发给你的承接邀请", en: "Log in to view hosting invitations from organizers"),
-                action: L18TpmCopy.login,
-                onAction: { open("login") }
-            )
-            .padding(.top, CheinHit.minimum)
+            L18Cuv.signedOut { open("login") }
         case "no-permission":
-            L18TpmStateBox(
-                icon: "lock",
-                title: CheinCopy(zh: "当前身份不能查看", en: "Your current role can't view this"),
-                detail: CheinCopy(zh: "这条承接邀请只对受邀商家开放", en: "This hosting invite is only open to invited merchants"),
-                action: L18TpmCopy.backPrevious,
-                onAction: { goBack() }
-            )
-            .padding(.top, CheinHit.minimum)
+            // Prototype r2 noPerm: lock, the reason, 请联系管理员开通, 去我的.
+            L18Cuv(
+                icon: "lock.fill",
+                title: CheinCopy(zh: "这条邀请只对受邀商家开放", en: "Only the invited merchant can open this"),
+                detail: CheinCopy(zh: "请联系管理员开通", en: "Ask an admin for access"),
+                button: CheinCopy(zh: "去我的", en: "Go to Me")
+            ) { open("me") }
         default:
             loaded
         }
     }
 
+    /// Prototype r2: R.skeleton('detail') — hero, title, line, three icon rows.
     private var loading: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                // `.sk` stamp cover, inset like the hero.
-                CheinColor.surface
-                    .aspectRatio(5 / 4, contentMode: .fit)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, CheinSpace.side + CheinRadius.s)
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    L18TpmSkeletonBlock(height: CheinSpace.titleToContent + 4, ratio: 0.7, radius: CheinRadius.xs)
-                    L18TpmSkeletonBlock(height: CheinSpace.side, ratio: 0.5, radius: CheinRadius.xs)
-                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight + CheinRadius.xs, radius: CheinRadius.m)
-                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 2 + CheinRadius.xs, radius: CheinRadius.m)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs / 2)
-            }
-        }
-        .scrollDisabled(true)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(CheinCopy(zh: "主题加载中", en: "Loading the theme").text(lang))
+        ScrollView { L18R2Skeleton(kind: .detail) }
+            .scrollDisabled(true)
     }
 
     /// r2 topic-merchant-info (H, merchant light): stamp cover with its seal, kicker / title / status line, four round

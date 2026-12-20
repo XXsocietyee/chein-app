@@ -40,7 +40,6 @@ struct TemplateEditorScreen: View {
     @State private var liftTick = 0
     @State private var picks = 0
     @State private var warnTick = 0
-    @State private var pulse = false
     @State private var reloading = false
     @State private var reloaded = 0
     @State private var reveal: String?
@@ -71,51 +70,41 @@ struct TemplateEditorScreen: View {
             VStack(spacing: 0) {
                 switch live {
                 case "loading":
-                    loadingSkeleton
+                    // Prototype r2: R.skeleton('detail') under the 编辑玩法 large title.
+                    ScrollView { L18R2Skeleton(kind: .detail) }
+                        .scrollDisabled(true)
                 case "error":
-                    gate(
-                        "exclamationmark.triangle",
-                        CheinCopy(zh: "玩法详情加载失败", en: "Couldn’t load gameplay details"),
-                        CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
-                        CheinCopy(zh: "重新加载", en: "Reload"),
+                    gateBox(.error(
+                        CheinCopy(zh: "玩法没加载出来", en: "Couldn’t load this game"),
+                        button: CheinCopy(zh: "重新加载", en: "Reload"),
                         busy: reloading,
-                        go: reload
-                    )
+                        action: reload
+                    ))
                 case "signed-out":
-                    gate(
-                        "person",
-                        CheinCopy(zh: "登录后编辑玩法模板", en: "Log in to edit gameplay templates"),
-                        CheinCopy(zh: "登录后可以保存草稿、发布到你的模板库", en: "Log in to save drafts and publish to your template library"),
-                        L18Copy.login
-                    ) {
+                    gateBox(.signedOut {
                         opened = CheinLink.to("login")
                         pushed = L18Route("login")
-                    }
+                    })
                 case "load-access":
                     // Prototype r2: R.noPerm — the request can't read this game.
-                    gate(
-                        "lock",
-                        CheinCopy(zh: "无法打开这个玩法", en: "Can’t open this game"),
-                        CheinCopy(zh: "你没有这个玩法的编辑权限", en: "You don’t have access to edit this game"),
-                        L18Copy.back
-                    ) { leave() }
+                    gateBox(.noPermission(CheinCopy(zh: "无法打开这个玩法", en: "Can’t open this game")))
                 case "load-op":
-                    gate(
-                        "clock",
-                        CheinCopy(zh: "采用还没确认", en: "Not confirmed yet"),
-                        CheinCopy(zh: "稍后在「我的玩法」查看", en: "Check My games later"),
-                        CheinCopy(zh: "我的玩法", en: "My games")
+                    gateBox(L18Cuv(
+                        icon: "clock",
+                        title: CheinCopy(zh: "采用还没确认", en: "Not confirmed yet"),
+                        detail: CheinCopy(zh: "稍后在「我的玩法」查看", en: "Check My games later"),
+                        button: CheinCopy(zh: "我的玩法", en: "My games")
                     ) {
                         opened = CheinLink.to("my-templates")
                         pushed = L18Route("my-templates")
-                    }
+                    })
                 case "load-invalid":
-                    gate(
-                        "exclamationmark.triangle",
-                        CheinCopy(zh: "找不到这个玩法", en: "Game not found"),
-                        CheinCopy(zh: "编号无效", en: "Invalid link"),
-                        L18Copy.back
-                    ) { leave() }
+                    gateBox(L18Cuv(
+                        icon: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "找不到这个玩法", en: "Game not found"),
+                        detail: CheinCopy(zh: "编号无效", en: "Invalid link"),
+                        button: CheinCopy(zh: "返回", en: "Go back")
+                    ) { leave() })
                 case "review":
                     review
                 case "normal", "draft", "submitting", "rejected", "failed":
@@ -164,7 +153,7 @@ struct TemplateEditorScreen: View {
             await openFreshPicker()
         }
         .accessibilityIdentifier(opened ?? "template-editor")
-        .navigationTitle(["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
+        .navigationTitle(["review", "error", "signed-out", "load-access", "load-op", "load-invalid"].contains(live) ? "" : live == "loading" ? CheinCopy(zh: "编辑玩法", en: "Edit game").text(lang) : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
         .l18TitleMode(large: true)
         .toolbar { toolbarItems }
         .l18EditorCancel(dirty: guardedBack && dirty) { back() }
@@ -992,60 +981,11 @@ struct TemplateEditorScreen: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Prototype `.state-box`: bordered, centred, round glyph tile, 20 pt title, reason, one white button.
-    private func gate(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy, _ button: CheinCopy, busy: Bool = false, go: @escaping () -> Void) -> some View {
-        VStack(spacing: CheinRadius.xs + 2) {
-            Image(systemName: symbol)
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
-            L18Label(copy: title, style: .title3, weight: .bold, align: .center)
-            L18Label(copy: detail, style: .body, color: CheinColor.textSecondary, align: .center)
-            L18TplBarButton(title: button, primary: true, busy: busy, enabled: true, action: go)
-                .padding(.top, 4)
-        }
-        .padding(.vertical, CheinSpace.sectionTop + 6)
-        .padding(.horizontal, CheinSpace.side + 4)
-        .frame(maxWidth: .infinity)
-        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.top, CheinSpace.sectionTop + 10)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .modifier(L18TplRise())
-    }
-
-    /// Prototype `ui.skeleton('detail')`: a 260 pt hero, a title bar, a meta bar, two 120 pt blocks.
-    private var loadingSkeleton: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            CheinColor.surface
-                .frame(maxWidth: .infinity)
-                .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
-                .padding(.bottom, CheinRadius.xs / 2)
-            Group {
-                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
-                    .frame(height: CheinSpace.titleToContent + 4)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.trailing, CheinSpace.rowHeight * 2)
-                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
-                    .frame(height: CheinSpace.side)
-                    .padding(.trailing, CheinSpace.rowHeight * 3)
-                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight * 2 - 4)
-                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight * 2 - 4)
-            }
-            .padding(.horizontal, CheinSpace.side)
-        }
-        .opacity(pulse ? 0.55 : 1)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) { pulse = true }
-        }
+    /// Prototype r2 `.r2-cuv` gate, top-aligned under the (empty) nav bar.
+    private func gateBox(_ box: L18Cuv) -> some View {
+        box
+            .frame(maxHeight: .infinity, alignment: .top)
+            .modifier(L18TplRise())
     }
 
     /// Prototype `ui.error` retry: spinner 0.9 s, then the editor with a success tap.
