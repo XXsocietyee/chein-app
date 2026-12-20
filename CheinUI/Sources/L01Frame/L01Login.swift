@@ -67,7 +67,9 @@ public struct L01SignInForm: View {
     /// (prototype `login` → `age-gate` after the tap, so the page itself opens clean).
     @AppStorage("questify.ageGate.adult.v1") private var adultConfirmed = false
     @State private var askAge = false
-    @State private var ageDeclined = false
+    /// QA-208 / OD #22, #42: a decline is remembered on this device (unknown age is never adult), so the next
+    /// sign-in shows 暂时无法注册 again instead of re-asking. The under-18 block stays until the legal text has the bands.
+    @AppStorage("questify.ageGate.declined.v1") private var ageDeclined = false
     @State private var pendingAction: L01LoginAction?
     @FocusState private var codeFocus: Bool
     /// Step 2 (`login@code`): the 6-box code after the SMS went out.
