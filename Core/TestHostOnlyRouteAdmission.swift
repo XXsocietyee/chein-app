@@ -47,4 +47,93 @@ public enum TestHostOnlyRouteAdmission {
         let relative = String(url.path.dropFirst(base.count + 1))
         return admitsCommunityRead(relative: relative, method: request.httpMethod, body: request.httpBody)
     }
+
+    /// QA round 13 (12-20): signed-in player routes the mini-program calls and the TEST backend serves (controller checked
+    /// in XXsocietyee/chengyin), which the production lease table refused on the TEST host with `notConfigured`. Each entry
+    /// is `METHOD /normalized/path` (numeric segments are `{}`). Admitted only on the TEST host, only with the signed-in
+    /// viewer's own token; Release compiles `testHostActive` to false, so production never admits these. No path moves money.
+    public static let signedInRawRoutes: [String] = [
+        // QA-166 post / comment report (ApiCommunityPostController @PostMapping("/reports"); MP square report sheet).
+        "POST /api/v1/community/reports",
+        // QA-170 帖文处置与申诉 appeal (ApiCommunityPostController @PostMapping("/appeals"); MP post-governance submit).
+        // The list read GET /api/v1/community/me/enforcements is already admitted as a TEST-host community read (OD #15).
+        "POST /api/v1/community/appeals",
+        // QA-171 profile save: nickname / bio / preferences (ApiUmsMemberController @RequestMapping("/api/user") @PostMapping("/update");
+        // MP gerenziliao save). Avatar / picture uploads (api/common/uploadOSS) stay on the player write grant's avatar approval.
+        "POST /api/user/update",
+        // QA-161 merchant workbench reads (切换到商家端 → MerchantHomeView): access, overview cards, upcoming runs, orders
+        // (ApiMerchantOperatorController @PostMapping("/access/me"); ApiMerchantController @RequestMapping("/api/merchant")
+        // /dashboard /todo-summary /events /upcoming-runs /orders /coupon-summary /marketing-home).
+        "POST /api/merchant/access/me",
+        "POST /api/merchant/dashboard",
+        "POST /api/merchant/todo-summary",
+        "POST /api/merchant/events",
+        "POST /api/merchant/upcoming-runs",
+        "POST /api/merchant/orders",
+        "POST /api/merchant/coupon-summary",
+        "POST /api/merchant/marketing-home",
+        // QA-161 merchant ledger / settlement / verify records, display only (ApiMerchantController /finance/overview
+        // /finance/redemptions /finance/redemption-detail /finance/settlement-entries /finance/public-transfer-batches
+        // /finance/public-transfer-batch-detail; ApiMerchantDeskController /arrivals/today). No path moves money.
+        "POST /api/merchant/finance/overview",
+        "POST /api/merchant/finance/redemptions",
+        "POST /api/merchant/finance/redemption-detail",
+        "POST /api/merchant/finance/settlement-entries",
+        "POST /api/merchant/finance/public-transfer-batches",
+        "POST /api/merchant/finance/public-transfer-batch-detail",
+        "POST /api/merchant/desk/arrivals/today",
+        // QA-161 merchant aftercare / customers / reviews / team reads (ApiMerchantAftercareController /list /detail
+        // /manual-case-detail; ApiMerchantCrmController /customers/list /customers/{customerMemberId}/detail;
+        // ApiMerchantReviewController /manage; ApiMerchantOperatorController /operators/list /operators/roles).
+        "POST /api/merchant/aftercare/list",
+        "POST /api/merchant/aftercare/detail",
+        "POST /api/merchant/aftercare/manual-case-detail",
+        "POST /api/merchant/crm/customers/list",
+        "POST /api/merchant/crm/customers/{}/detail",
+        "POST /api/merchant/reviews/manage",
+        "POST /api/merchant/operators/list",
+        "POST /api/merchant/operators/roles",
+        // QA-161 merchant brand-center reads (ApiMerchantController /info /business-status /coop-profile /npc/profile
+        // /npc/voice/status; ApiMerchantNodeController @RequestMapping("/api/merchant/city-node") /list;
+        // ApiPredictSettleController @RequestMapping("/api/merchant/predict") /inbox).
+        "POST /api/merchant/info",
+        "POST /api/merchant/business-status",
+        "POST /api/merchant/coop-profile",
+        "POST /api/merchant/npc/profile",
+        "POST /api/merchant/npc/voice/status",
+        "POST /api/merchant/city-node/list",
+        "POST /api/merchant/predict/inbox",
+        // QA-175 game import: 导入游戏 → 提交审核 / 我的提交 / 已发布目录 (ApiExternalGameController @RequestMapping("/api/external-game"):
+        // @PostMapping("/submissions"), @GetMapping("/submissions/mine"), @GetMapping("/submissions/{id}"),
+        // @PostMapping("/submissions/{id}/cancel"), @PostMapping("/submissions/{id}/resubmit"), @GetMapping("/catalog"),
+        // @GetMapping("/signing-key")). Catalog game ids are not numeric, so catalog/{gameId} detail + package stay refused.
+        "POST /api/external-game/submissions",
+        "GET /api/external-game/submissions/mine",
+        "GET /api/external-game/submissions/{}",
+        "POST /api/external-game/submissions/{}/cancel",
+        "POST /api/external-game/submissions/{}/resubmit",
+        "GET /api/external-game/catalog",
+        "GET /api/external-game/signing-key",
+    ]
+    public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
+        let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return nil }
+        return parts[0] + " " + ChinaReviewedRouteCapability.normalized(parts[1])
+    })
+
+    /// `relative` is the path below the API base, without a leading slash.
+    public static func admitsSignedInRoute(relative: String, method: String?) -> Bool {
+        guard testHostActive, let method, !relative.contains(".."), !relative.contains("//") else { return false }
+        return signedInRoutes.contains(method.uppercased() + " " + ChinaReviewedRouteCapability.normalized(relative))
+    }
+
+    /// The request as the app sends it against the production base (rewritten to TEST later). Needs an Authorization header.
+    public static func admitsSignedInRoute(_ request: URLRequest, baseURL: URL) -> Bool {
+        guard testHostActive, let url = request.url, url.fragment == nil, url.user == nil, url.password == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              request.value(forHTTPHeaderField: "Authorization")?.isEmpty == false else { return false }
+        let base = baseURL.path.hasSuffix("/") ? String(baseURL.path.dropLast()) : baseURL.path
+        guard url.path.hasPrefix(base + "/") else { return false }
+        return admitsSignedInRoute(relative: String(url.path.dropFirst(base.count + 1)), method: request.httpMethod ?? "GET")
+    }
 }

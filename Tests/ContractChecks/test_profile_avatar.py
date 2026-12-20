@@ -90,6 +90,8 @@ class AvatarContracts(unittest.TestCase):
         method=method.replace('        guard !payload.carriesUpload else { throw ProfileEditWriteError.notSent }\n','').rstrip()
         # A3-07: the rejection also carries the server errorCode (NICKNAME_TAKEN / NICKNAME_INVALID).
         method=method.replace(', errorCode: envelope.errorCode', '')
+        # QA-171: a route-gate refusal (APIError.notConfigured) was never sent.
+        method=method.replace('        // QA-171: the route gate refuses before anything is sent; that is "not sent", never an unconfirmed (locked) save.\n        catch APIError.notConfigured { throw ProfileEditWriteError.notSent }\n','')
         self.assertEqual(method,OLD_ORDINARY_SAVE.rstrip())
     def test_upload_and_image_save_never_fall_back_to_generic_http(self):
         self.assertIn('transport: (any ProfileAvatarDispatching)? = nil',self.upload)

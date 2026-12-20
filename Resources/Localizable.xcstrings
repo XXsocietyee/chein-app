@@ -216837,6 +216837,23 @@
         }
       }
     },
+    "nearby.locationFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t get your location; showing the default area"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未获取定位，当前显示默认位置"
+          }
+        }
+      }
+    },
     "nearby.longitude": {
       "localizations": {
         "en": {

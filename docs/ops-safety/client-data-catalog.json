@@ -578,7 +578,7 @@
       "kinds": [
         "userDefaults"
       ],
-      "purpose": "Role committed with the signed-in account (<scope>.restoreRole = accountID|role) so a cold restore survives a /api/userInfo without role; no token or personal data",
+      "purpose": "Role committed with the signed-in account (<scope>.restoreRole = accountID|role) so a cold restore survives a /api/userInfo without role; QA-174: the account id + nickname (<scope>.restoreAccount, plus a .offline mark) so a cold start without a connection stays signed in; no token",
       "retention": "Per storage scope; overwritten on each sign-in or restore",
       "deletion": "Cleared on logout, session expiry and unauthorized restore"
     },

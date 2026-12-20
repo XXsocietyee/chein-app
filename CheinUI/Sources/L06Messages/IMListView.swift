@@ -54,9 +54,26 @@ struct IMListView: View {
                 L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New messages"), glass: true) {
                     session.go(CheinLink.to("im-new"))
                 }
-                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) {
-                    more()
+                // QA-167: a system pull-down menu in the bar. The state-driven action sheet never presented from here.
+                Menu {
+                    ForEach(moreItems) { item in
+                        Button(item.title.text(lang), role: item.destructive ? .destructive : nil, action: item.action)
+                    }
+                } label: {
+                    // Same face as L06IconButton(glass: true).
+                    Image(systemName: "ellipsis")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background {
+                            Circle()
+                                .fill(.ultraThinMaterial)
+                                .overlay(Circle().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+                        }
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+                .accessibilityIdentifier("im-list.more")
             }
             .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
             }
@@ -674,14 +691,18 @@ struct IMListView: View {
         }
     }
 
-    private func more() {
-        session.showMenu(nil, items: [
-            L06MenuItem("全部标为已读", "Mark all as read") { readAll() },
+    /// The ⋯ menu. 黑名单 opens the blocked list (unblock from there). 全部标为已读 only changes the sample list, so a
+    /// live inbox leaves it out rather than claim the server's unread counts were cleared.
+    private var moreItems: [L06MenuItem] {
+        var items: [L06MenuItem] = []
+        if !live { items.append(L06MenuItem("全部标为已读", "Mark all as read") { readAll() }) }
+        items += [
             L06MenuItem("消息通知设置", "Message notification settings") { session.go(CheinLink.to("notify-settings")) },
             L06MenuItem("私信与帖文隐私", "DM and post privacy") { session.go(CheinLink.to("social-privacy")) },
             L06MenuItem("黑名单", "Blocked") { session.go(CheinLink.to("blocked-users")) },
             L06MenuItem("我的举报", "My reports") { session.go(CheinLink.to("report-list")) }
-        ])
+        ]
+        return items
     }
 
     private func pullRefresh() async {

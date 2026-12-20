@@ -14,6 +14,9 @@ import UIKit
     private var marketingModel: ComplianceViewModel?
     private var deregisterModel: ComplianceViewModel?
     private var cancellationNotice: SettingsLegalDocument?
+    /// 帖文处置与申诉: one coordinator, access and last snapshot per sheet visit (SettingsPostGovernanceSheet's state).
+    private var governance: (coordinator: SquareGovernanceCoordinator, access: SquareGovernanceSessionAccess)?
+    private var governanceSnapshot: SquareGovernanceSnapshot?
 
     init(session: AppSession) {
         self.session = session
@@ -33,6 +36,13 @@ import UIKit
         default:
             return true
         }
+    }
+
+    /// QA-160 (OWNER-DECISIONS-1219 #3): a merchant account gets 切换到商家端. The in-app merchant side follows the
+    /// Lane G gate (`PlayerLaunch.merchantCenterEnabled`); without it the row opens the mini-program intro.
+    func settingsMerchantEntry() -> L15SettingsMerchantEntry {
+        guard session.account?.effectiveRole == "merchant" else { return .become }
+        return .merchant(inApp: PlayerLaunch.merchantCenterEnabled)
     }
 
     private func text(_ key: String) -> String {
@@ -429,6 +439,92 @@ import UIKit
             return .verificationUnavailable
         case .idle, .unknown:
             return .failed(message: state.error.map { text($0) } ?? text("compliance.status.unconfirmed"))
+        }
+    }
+}
+
+// MARK: 帖文处置与申诉
+
+/// SettingsPostGovernanceSheet on the same `SquareGovernanceCoordinator` (GET /api/v1/community/me/enforcements,
+/// POST /api/v1/community/appeals) and the same row mapping (`PostGovernanceRow`). No sample rows on live data.
+extension L15SettingsLive {
+    private static let zhLocale = Locale(identifier: "zh-Hans")
+    private static let enLocale = Locale(identifier: "en")
+
+    /// A fresh coordinator + access per list read (the access is bound to the identity signed in now); the appeal reuses it.
+    private func freshGovernancePair() -> (coordinator: SquareGovernanceCoordinator, access: SquareGovernanceSessionAccess)? {
+        guard let coordinator = session.squareGovernance() else { return nil }
+        let pair = (coordinator: coordinator, access: session.squareGovernanceAccess())
+        governance = pair
+        governanceSnapshot = nil
+        return pair
+    }
+
+    func governanceRecords() async -> L15SettingsGovernanceRead {
+        guard session.isSignedIn else { return .signedOut }
+        guard let pair = freshGovernancePair() else { return .failed(message: text("mpd.postGov.loadFailed")) }
+        guard pair.access.identity != nil else { return .signedOut }
+        do {
+            let snapshot = try await pair.coordinator.load(access: pair.access)
+            governanceSnapshot = snapshot
+            return .loaded(records(snapshot, coordinator: pair.coordinator))
+        } catch SquareGovernanceFailure.signedOut {
+            return .signedOut
+        } catch {
+            return .failed(message: text("mpd.postGov.loadFailed"))
+        }
+    }
+
+    func governanceAppeal(recordID: String, reason: String) async -> L15SettingsAppealResult {
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .failed(message: text("mpd.postGov.reasonRequired")) }
+        guard let id = Int(recordID), id > 0, let pair = governance, let snapshot = governanceSnapshot else {
+            return .failed(message: text("mpd.postGov.submitFailed"))
+        }
+        guard pair.access.identity != nil else { return .failed(message: text("mpd.postGov.signInFirst")) }
+        let action = SquareGovernanceAction.appeal(enforcementID: id, reason: trimmed)
+        guard pair.coordinator.service.allows(action) else { return .failed(message: text("mpd.postGov.liveDisabled")) }
+        do {
+            let review = try pair.coordinator.prepare(action, snapshot: snapshot, access: pair.access)
+            _ = try await pair.coordinator.confirm(review, access: pair.access)
+            return .submitted
+        } catch SquareGovernanceFailure.unknown, SquareGovernanceFailure.outcomeLocked {
+            return .unconfirmed(message: text("mpd.postGov.unconfirmed"))
+        } catch SquareGovernanceFailure.appealRefused(let message) {
+            if let message, Locale.current.language.languageCode?.identifier == "zh" { return .failed(message: message) }
+            return .failed(message: text("mpd.postGov.submitFailed"))
+        } catch {
+            return .failed(message: text("mpd.postGov.submitFailed"))
+        }
+    }
+
+    private func records(_ snapshot: SquareGovernanceSnapshot, coordinator: SquareGovernanceCoordinator) -> [L15SettingsGovernanceRecord] {
+        PostGovernanceRow.rows(snapshot.enforcements).map { row in
+            func both(_ key: String) -> (String, String) {
+                (appLocalized(String.LocalizationValue(key), locale: Self.zhLocale), appLocalized(String.LocalizationValue(key), locale: Self.enLocale))
+            }
+            func meta(_ locale: Locale) -> String {
+                var parts = [appLocalized(String.LocalizationValue(row.isPost ? "mpd.postGov.target.post" : "mpd.postGov.target.account"), locale: locale)]
+                if !row.created.isEmpty { parts.append(row.created) }
+                if !row.ends.isEmpty { parts.append(appLocalized("mpd.postGov.until \(row.ends)", locale: locale)) }
+                return parts.joined(separator: " · ")
+            }
+            let type = both("mpd.postGov.type." + row.typeKey)
+            let label = both("mpd.postGov.state." + row.state.rawValue)
+            let hasNote = row.state != .expired && row.state != .unknown
+            let note = hasNote ? both("mpd.postGov.note." + row.state.rawValue) : nil
+            let tone: L15SettingsGovernanceTone
+            switch row.state {
+            case .reversed: tone = .reversed
+            case .upheld, .active: tone = .alert
+            case .appealing: tone = .pending
+            case .expired, .unknown: tone = .expired
+            }
+            let appealable = row.canAppeal && coordinator.service.allows(.appeal(enforcementID: row.id, reason: ""))
+            return L15SettingsGovernanceRecord(
+                id: String(row.id), typeZh: type.0, typeEn: type.1, labelZh: label.0, labelEn: label.1,
+                metaZh: meta(Self.zhLocale), metaEn: meta(Self.enLocale), noteZh: note?.0, noteEn: note?.1,
+                reason: row.decisionReason.isEmpty ? nil : row.decisionReason, canAppeal: appealable, tone: tone)
         }
     }
 }

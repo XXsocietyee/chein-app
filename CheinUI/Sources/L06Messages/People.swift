@@ -181,7 +181,9 @@ fileprivate struct L06PeopleContact: Identifiable {
     let name: CheinCopy
     let detail: CheinCopy
     let letter: String
-    let picture: String
+    let picture: String?
+    /// Live rows: the server conversation this person's chat already has.
+    var conversation: Int? = nil
 }
 
 @MainActor
@@ -191,8 +193,20 @@ struct L06NewMessages: View {
     let state: String
     @State private var query = ""
     @FocusState private var searching: Bool
+    /// QA-169: with live data the list is the people the player already has a direct chat with (owner #46: existing
+    /// chats are free). A new conversation starts from the other member's profile (发消息, `api/im/start`); there
+    /// is no server friend list to pick strangers from. nil while loading.
+    @State private var liveContacts: [L06PeopleContact]?
+    @State private var liveFailed = false
+    private let live: Bool
+
+    init(state: String) {
+        self.state = state
+        live = state == "normal" && L06Live.data != nil
+    }
 
     private var people: [L06PeopleContact] {
+        if live { return liveContacts ?? [] }
         if state == "empty" { return [] }
         return [
             L06PeopleContact(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), detail: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), letter: "柚", picture: "member/memoji-2.webp"),
@@ -219,15 +233,29 @@ struct L06NewMessages: View {
                     searchField
                         .padding(.bottom, CheinRadius.xs + 2)
                     L06PeopleGroup {
-                        L06PeopleCell(title: CheinCopy(zh: "新建群聊", en: "New group chat"), icon: "person.2") {
-                            session.go(CheinLink.to("channel-create"))
+                        // Live: new group chats are not issued from here (channel-create has no live page).
+                        if !live {
+                            L06PeopleCell(title: CheinCopy(zh: "新建群聊", en: "New group chat"), icon: "person.2") {
+                                session.go(CheinLink.to("channel-create"))
+                            }
                         }
-                        L06PeopleCell(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), icon: "qrcode", separator: true) {
+                        L06PeopleCell(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), icon: "qrcode", separator: !live) {
                             session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner"))
                         }
                     }
-                    L06PeopleGroupTitle(copy: CheinCopy(zh: "好友", en: "Friends"))
-                    if people.isEmpty {
+                    L06PeopleGroupTitle(copy: live ? CheinCopy(zh: "最近私信", en: "Recent messages") : CheinCopy(zh: "好友", en: "Friends"))
+                    if live && liveFailed {
+                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人没能加载", en: "Couldn't load your contacts"),
+                                       actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                            Task { await loadLive() }
+                        }
+                    } else if live && liveContacts == nil {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
+                    } else if live && people.isEmpty {
+                        L06PeopleEmpty(icon: "bubble.left", title: CheinCopy(zh: "还没有私信", en: "No messages yet"),
+                                       detail: CheinCopy(zh: "在玩家主页点「发消息」开始私信", en: "Open a player's profile and tap Message to start a chat"))
+                    } else if people.isEmpty {
                         L06PeopleEmpty(icon: "person", title: CheinCopy(zh: "还没有好友", en: "No friends yet"), detail: CheinCopy(zh: "在俱乐部里认识新朋友吧", en: "Meet new friends in clubs"))
                     } else if filtered.isEmpty {
                         L06Label(CheinCopy(zh: "没有找到「\(query)」", en: "No match for “\(query)”"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
@@ -245,10 +273,40 @@ struct L06NewMessages: View {
                 }
                 .animation(CheinMotion.glass, value: filtered.map(\.id))
                 .padding(.bottom, CheinSpace.sectionTop)
+                if live, !people.isEmpty {
+                    L06PeopleFoot(copy: CheinCopy(zh: "给新朋友发消息：在对方主页点「发消息」。", en: "To message someone new, tap Message on their profile."))
+                }
             }
             .scrollDismissesKeyboard(.interactively)
         }
         .l06EdgeBack()
+        .task {
+            guard live else { return }
+            await loadLive()
+        }
+    }
+
+    /// The counterparts of the player's direct chats, one row per person (requests stay under 消息请求).
+    private func loadLive() async {
+        guard let data = L06Live.data else { return }
+        liveFailed = false
+        switch await data.conversations() {
+        case .loaded(let list):
+            var seen: Set<Int> = []
+            var rows: [L06PeopleContact] = []
+            for conversation in list where conversation.kind == .direct && !conversation.isRequest {
+                guard let peer = conversation.peerID, peer > 0, seen.insert(peer).inserted else { continue }
+                let trimmed = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                let name = trimmed.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: trimmed, en: trimmed)
+                rows.append(L06PeopleContact(id: "dm\(conversation.id)", name: name, detail: CheinCopy(zh: "私信", en: "Direct message"),
+                                             letter: String(name.zh.prefix(1)), picture: nil, conversation: conversation.id))
+            }
+            liveContacts = rows
+        case .empty, .loading:
+            liveContacts = []
+        case .failed:
+            liveFailed = true
+        }
     }
 
     private var searchField: some View {
@@ -293,7 +351,11 @@ struct L06NewMessages: View {
             if separator { L06PeopleHairline(inset: CheinSpace.side + CheinRadius.l + CheinRadius.xs + CheinRadius.s) }
             Button {
                 searching = false
-                session.go(CheinLink.to("im-chat"), context: ["peer": person.id])
+                if let conversation = person.conversation {
+                    session.go(CheinLink.to("im-chat"), context: ["conversation": String(conversation)])
+                } else {
+                    session.go(CheinLink.to("im-chat"), context: ["peer": person.id])
+                }
             } label: {
                 HStack(spacing: CheinRadius.m) {
                     L06PeopleAvatar(id: person.id, letter: person.letter, picture: person.picture)

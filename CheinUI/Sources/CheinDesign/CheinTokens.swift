@@ -32,6 +32,16 @@ public struct CheinInnerNavigation: PreferenceKey {
     }
 }
 
+/// A chat (DM, group or club chat) is on screen: the shell's tab dock steps aside so the composer docks to the
+/// bottom edge / keyboard instead of sitting under the dock (QA-168).
+public struct CheinHidesDock: PreferenceKey {
+    public static let defaultValue = false
+
+    public static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 private enum CheinLocalBackKey: EnvironmentKey {
     static let defaultValue: (@MainActor @Sendable () -> Void)? = nil
 }

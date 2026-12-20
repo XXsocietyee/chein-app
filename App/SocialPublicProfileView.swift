@@ -18,7 +18,7 @@ import SwiftUI
     var selfEditAccess: ProfileSelfEditAccess? = nil
     var selfEditDiagnostics: (@MainActor (ProfileSelfEditTicket?, ProfileSelfEditTicket, ProfileSelfEditContext?) -> String)? = nil
     var localCoverOwner: ProfileLocalCoverOwner? = nil
-    /// Call sites still pass this. The live page does not paint 发消息, so the value is not shown.
+    /// False hides 发消息 on another member's page (it also needs a host IM destination).
     var showsStartChat = true
     var isCurrent: @MainActor () -> Bool = { true }
     /// MP `userinfo?tab=` (A2-06): `projects` is the MP key for 我的; unknown keys keep the default 帖文.
@@ -38,6 +38,9 @@ import SwiftUI
     @State private var relationRevision = 0
     /// MP `cy-profile` more sheet cell 举报 opens the report sheet (`onReportMember`).
     @State private var reportTarget: UGCReportPresentationTarget?
+    /// QA-169: 发消息 opens the server conversation (`api/im/start`) in place, through the host's IM destination.
+    @State private var openedConversationID: Int?
+    @Environment(\.socialConversationDestination) private var conversationDestination
     @State private var selfEditNavigation = ProfileSelfEditNavigation()
     @StateObject private var identityShareOwner = ProfileIdentitySharePageOwner()
     /// mp-nav r3: the loaded nickname for the visitor share title (MP cy/profile `getSharePayload` 「<昵称> 的城市主页」).
@@ -150,6 +153,9 @@ import SwiftUI
             // Tier 3 (std-common §7): the photo pager is a full-screen glass cover; swipe down closes it.
             .cyFullScreenGlassCover(isPresented: Binding(get: { workImagePreview != nil }, set: { if !$0 { workImagePreview = nil } })) {
                 if let preview = workImagePreview { SocialProfileImagePreviewPager(preview: preview) }
+            }
+            .navigationDestination(item: $openedConversationID) { id in
+                if let conversationDestination { conversationDestination(id) }
             }
             .cySheet(item: $reportTarget) { target in
                 UGCReportSheet(presentation: target, title: "ugc.safety.sheet.reportMember")
@@ -296,6 +302,16 @@ import SwiftUI
                             profilePill(title, systemImage: image)
                         }
                         .buttonStyle(.cyPressable)
+                        // QA-169: the MP dropped 发消息 for WeChat review only (de13d8e3); the app keeps a DM entry.
+                        if showsStartChat, conversationDestination != nil {
+                            SocialProfileInlineStartChatButton(memberID: profile.id, coordinator: actions,
+                                                               onOpen: { openedConversationID = $0 }) { title, image in
+                                HStack(spacing: ProfileSettingsMP.space1) { title }
+                                    .profileMPActionPill(.followed)
+                                    .opacity(image == nil ? 0.72 : 1)
+                            }
+                            .buttonStyle(.cyPressable)
+                        }
                     } else {
                         Spacer(minLength: 0)
                     }

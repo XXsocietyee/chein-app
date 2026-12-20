@@ -6129,7 +6129,7 @@ final class AppSession: ObservableObject {
                 let fresh=try await accountSessionService.currentAccount(token:credential,storedRole:storedRoles?.read())
                 guard !Task.isCancelled,gate.currentStamp == stamp,token == credential,account?.id == accountID,fresh.id == accountID,
                       ownAccountRefreshRequestID == requestID, compositionViewerRevision == viewerRevision else { return }
-                account=fresh
+                account=fresh; cachedSessionAccount?.record(fresh)
             } catch {
                 guard !Task.isCancelled, ownAccountRefreshRequestID == requestID,
                       gate.currentStamp == stamp, token == credential, account?.id == accountID,
@@ -7437,7 +7437,7 @@ final class AppSession: ObservableObject {
         committingAuthenticatedSession = true
         self.token = token; self.account = account
         committingAuthenticatedSession = false
-        storedRoles?.record(account)
+        storedRoles?.record(account); cachedSessionAccount?.record(account)
         _ = runtimeDependencies
     }
     /// E2E-20261112 F1: a roleless `/api/userInfo` restore keeps the role committed for the same account.
@@ -7481,11 +7481,11 @@ final class AppSession: ObservableObject {
             guard !Task.isCancelled, !(error is CancellationError), gate.isCurrent(operation) else { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
-                storedRoles?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear()
                 try? vault.clear()
             }
-            // Offline or server failure never silently deletes a valid saved credential.
-            errorKey=Self.messageKey(for:error)
+            // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
+            if error is URLError, let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
         }
     }
 
@@ -7581,7 +7581,7 @@ final class AppSession: ObservableObject {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true, forKey: restoreBlockedKey)
-                storedRoles?.clear()
+                storedRoles?.clear(); cachedSessionAccount?.clear()
                 try? vault.clear()
             }
             errorKey = Self.messageKey(for: error)
@@ -7636,7 +7636,7 @@ final class AppSession: ObservableObject {
         // Persist a non-secret tombstone before deletion. A Keychain failure cannot
         // silently restore a logged-out account at the next cold start.
         sessionDefaults.set(true,forKey:restoreBlockedKey)
-        storedRoles?.clear()
+        storedRoles?.clear(); cachedSessionAccount?.clear()
         clearLinkedMiniProgramAccountNote(); ClubPinnedNoticeReads.clearAll(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey=nil
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()
@@ -7701,7 +7701,7 @@ final class AppSession: ObservableObject {
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
         gate.invalidate()
         sessionDefaults.set(true,forKey:restoreBlockedKey)
-        storedRoles?.clear()
+        storedRoles?.clear(); cachedSessionAccount?.clear()
         clearLinkedMiniProgramAccountNote(); roamArea=nil;searchMapSelection.select(nil);token=nil;account=nil;isWorking=false;errorKey="auth.expired"
         participantCoordinator.synchronizeSession();synchronizeRegistration()
         clubActionCoordinator.synchronizeSession()

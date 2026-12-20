@@ -10,7 +10,9 @@ public struct NearbyTeamSession: Equatable {
     public let namespace: String
     public let role: String
     public init(accountID: Int, epoch: UInt64, region: String, namespace: String, role: String) { self.accountID = accountID; self.epoch = epoch; self.region = region; self.namespace = namespace; self.role = role }
-    public var valid: Bool { accountID > 0 && ["CN", "US"].contains(region) && !namespace.isEmpty && role == "player" }
+    /// QA-172: club accounts are members too (MP 附近的局 reads for any signed-in member; the reviewed read lease names
+    /// player and club). Merchant accounts stay out.
+    public var valid: Bool { accountID > 0 && ["CN", "US"].contains(region) && !namespace.isEmpty && (role == "player" || role == "club") }
 }
 /// A request description, not an executable live-network grant. Never embeds credentials.
 public struct NearbyTeamRequest: Equatable {

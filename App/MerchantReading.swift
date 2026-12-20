@@ -214,9 +214,39 @@ final class MerchantLoadModel<Value>: ObservableObject {
         if let reader = session.merchantOverviewReader {
             // No operational destinations, writers, image hosts, or record links.
             MerchantHomeView(reader: reader, showsRecordLinks: false).id(reader.id)
+                .cyPushedChrome(domain: .merchant)
         } else {
-            ContentUnavailableView("merchant.title", systemImage: "network.slash", description: Text("auth.notConfigured"))
+            // M02: no overview read approval is ever issued, so this page always said 这项功能还没开通 (and, pushed from
+            // the dark player shell, rendered dark). It now opens the session merchant workbench (light; its own
+            // loading / denied / failed states), the same one 设置 › 切换到商家端 opens.
+            if PlayerLaunch.merchantCenterEnabled {
+                SessionMerchantWorkbenchView(session: session)
+            } else {
+                // Lane G: no in-app merchant side in Release; the back-office stays in the mini-program (OD #3).
+                ContentUnavailableView("merchant.title", systemImage: "storefront", description: Text("pqm.merchantinfo.gated.message"))
+                    .cyPushedChrome(domain: .merchant)
+            }
         }
+    }
+}
+
+/// QA-160: the merchant side opened from the live shell (设置 › 切换到商家端) — the full session workbench with the same
+/// readers the account page used. Merchant side is always light (OWNER-DECISIONS-1219 #12): `cyPushedChrome(.merchant)`
+/// applies `.preferredColorScheme(.light)` and the light bar at this root.
+@MainActor struct SessionMerchantWorkbenchView: View {
+    @ObservedObject var session: AppSession
+    var body: some View {
+        MerchantHomeView(reader: session, marketingModel: session.merchantMarketingCoordinator,
+                         marketingDestination: { AnyView(SessionMerchantMarketingDestination(session: session, destination: $0)) },
+                         operationsReader: session.merchantOperationsReader,
+                         operationsDestinationFactory: { session.merchantOperationsDestination($0, access: $1) },
+                         businessReader: session.merchantBusinessReader, businessJournal: session.merchantBusinessJournal,
+                         contentService: session.merchantContentService, cooperationFlowReader: session.cooperationFlowReader,
+                         engagementReader: session.merchantEngagementReader, exportRecovery: session.merchantExportRecovery,
+                         predictionReader: session.merchantPredictionReader)
+            .environment(\.merchantPredictionWorkbenchEntry, { AnyView(SessionMerchantPredictionEntry(session: session)) })
+            .environment(\.merchantAnchorDestination, { access in AnyView(SessionMerchantAnchorView(access: access)) })
+            .cyPushedChrome(domain: .merchant)
     }
 }
 

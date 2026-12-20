@@ -681,7 +681,10 @@ extension EnvironmentValues {
         .editorToast($undoCenter.toast)
         .navigationTitle(model.coordinator.session != nil && step == .edit ? appLocalized("templateAuthor.editNavTitle", locale: locale) : appLocalized("templateAuthor.title", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
-        .cyPushedChrome(domain: .merchant)
+        // QA-175: only a merchant-scope draft (scope=MERCHANT, merchant centre) is light. The player's editor stays dark:
+        // the merchant domain's `.preferredColorScheme(.light)` turned the whole player window light.
+        .cyPushedChrome(domain: model.coordinator.operationScope == "MERCHANT" ? .merchant : .player)
+        .cyApplyColorScheme(model.coordinator.operationScope == "MERCHANT" ? nil : .dark)
         .toolbar {
             if model.coordinator.session != nil, step == .edit {
                 ToolbarItem(placement: .topBarTrailing) {

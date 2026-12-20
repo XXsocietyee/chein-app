@@ -82,6 +82,31 @@ public struct StoredSessionRoleStore {
     public func clear() { defaults.removeObject(forKey: key) }
 }
 
+/// QA-174: the last committed account's id and nickname (no credential), written on every committed session and cleared
+/// with the stored role on logout / expiry. A cold start without a connection rebuilds the signed-in account from it only
+/// when it is the same account as the stored role, so offline never looks signed out.
+public struct CachedSessionAccountStore {
+    private let defaults: UserDefaults
+    private let key: String
+    public init(defaults: UserDefaults, namespace: String) {
+        self.defaults = defaults; key = namespace + ".restoreAccount"
+    }
+    /// Also clears the offline mark: this account was just read from the server.
+    public func record(_ account: Account) {
+        guard account.id > 0 else { clear(); return }
+        defaults.set(["id": String(account.id), "nickname": account.nickname], forKey: key)
+        defaults.removeObject(forKey: key + ".offline")
+    }
+    public func account(for stored: StoredSessionRole) -> Account? {
+        guard let entry = defaults.dictionary(forKey: key) as? [String: String],
+              let raw = entry["id"], let id = Int(raw), id > 0, id == stored.accountID else { return nil }
+        return Account(id: id, nickname: entry["nickname"] ?? "", avatar: "", role: stored.role, userType: nil, xp: 0, level: 1)
+    }
+    public func markRestoredOffline() { defaults.set(true, forKey: key + ".offline") }
+    public var restoredOffline: Bool { defaults.bool(forKey: key + ".offline") }
+    public func clear() { defaults.removeObject(forKey: key); defaults.removeObject(forKey: key + ".offline") }
+}
+
 extension CNAccountSessionService {
     /// Exact bounded wire shapes from the native SMS/session adapter. This is a transport
     /// allowlist, not provider readiness, authentication, a role grant, or attestation.

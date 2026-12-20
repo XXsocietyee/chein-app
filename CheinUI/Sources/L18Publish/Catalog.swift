@@ -122,7 +122,12 @@ public struct L18PublishScreen: View {
         case "topic-merchant-apply":
             TopicMerchantApplyScreen(state: state, params: params)
         case "game-import":
-            GameImportScreen(state: state)
+            if let sessionPage, CheinSessionPage.gameImportLive {
+                // QA-175: the prototype form has no write; the app's import posts api/external-game/submissions.
+                sessionPage(CheinSessionPage.externalGameImport).id(CheinSessionPage.externalGameImport)
+            } else {
+                GameImportScreen(state: state)
+            }
         case "ar-import":
             ARModelImportScreen(state: state)
         default:

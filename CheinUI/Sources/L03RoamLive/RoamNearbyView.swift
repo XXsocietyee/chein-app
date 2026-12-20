@@ -158,11 +158,14 @@ struct RoamNearbyPage: View {
         case .loaded(let value):
             live = value
             mode = value.teams.isEmpty ? "empty" : "normal"
+            if let hint = value.locationHint, !hint.isEmpty { chrome.say(hint) }
         case .empty:
             live = nil
             mode = "empty"
-        case .failed:
+        case .failed(let message):
             mode = "error"
+            // QA-172: the reason the read did not run or failed (sign-in, account, availability), never a silent failure.
+            if !message.isEmpty { chrome.say(message) }
         }
     }
 
