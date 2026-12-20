@@ -192,6 +192,8 @@ import XCTest
         let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(raw.utf8))
         let kit = result.nodes.map { L19GamesLive.needsStationPage($0, task: PlayNodeTask.resolve(mode: 1, node: $0), mode: 1) }
         XCTAssertEqual(kit, [false, true, true])
-        XCTAssertFalse(L19GamesLive.needsStationPage(result.nodes[1], task: .answer, mode: 2))
+        // Mode 2 playkit stations also open the station page so the L19 sheet cannot trap the player.
+        XCTAssertTrue(L19GamesLive.needsStationPage(result.nodes[1], task: .answer, mode: 2))
+        XCTAssertTrue(L19GamesLive.needsStationPage(result.nodes[0], task: .other, mode: 2))
     }
 }

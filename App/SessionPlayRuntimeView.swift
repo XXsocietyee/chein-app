@@ -85,8 +85,13 @@ import UIKit
                 if let model = session.playDirector(activityID: activityID) { PlayDirectorView(model: model) }
                 else { CYEmptyState(systemImage: "gamecontroller", "playx.disabled") }
             case .prefab(let scope):
+                #if DEBUG
                 if let model = session.playPrefab(scope: scope) { PlayPrefabRuntimeView(model: model) }
                 else { CYEmptyState(systemImage: "gamecontroller", "playx.disabled") }
+                #else
+                let _ = scope
+                CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
+                #endif
             }
         }.id(session.sessionRevision).privacySensitive()
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)

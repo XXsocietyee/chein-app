@@ -142,7 +142,6 @@ struct L19SheetHost: View {
             tool(L19Copy.scanArrive.text(lang), L19Copy.scanOnSite.text(lang)) { model.scanArrive() }
             toggleRow(L19Copy.footprints.text(lang), L19Copy.footprintsDetail.text(lang), model.footprints) { model.toggleFootprints() }
             toggleRow(L19Copy.reminder.text(lang), L19Copy.reminderDetail.text(lang), model.reminderOn) { model.toggleReminder() }
-            toggleRow(L19Copy.music.text(lang), L19Copy.musicDetail.text(lang), model.musicOn) { model.toggleMusic() }
             toggleRow(L19Copy.narration.text(lang), L19Copy.narrationDetail.text(lang), model.narration) { model.toggleNarration() }
             toggleRow(L19Copy.motion.text(lang), L19Copy.motionDetail.text(lang), model.motionOn) { model.toggleMotion() }
             tool(L19Copy.lookRow.text(lang), "\(L19LookTable.familyName(model.look.family).text(lang)) · \(L19LookTable.name(family: model.look.family, palette: model.look.palette).text(lang))") {

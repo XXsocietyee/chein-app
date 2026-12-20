@@ -102,7 +102,8 @@ enum L08LiveMap {
             km: km,
             live: live.status == "live",
             completion: "—",
-            picture: live.coverURL
+            picture: live.coverURL,
+            game: live.orienteering
         )
     }
 }
