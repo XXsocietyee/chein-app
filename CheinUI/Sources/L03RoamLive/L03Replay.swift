@@ -312,6 +312,7 @@ struct L03ReplayBlock: View {
             .buttonStyle(L03PressStyle())
             .accessibilityRepresentation {
                 Toggle(L03ReplayText.privacyA11y.text(lang), isOn: privacy)
+                    .tint(CheinColor.success)
             }
         }
         .padding(.horizontal, CheinSpace.side)

@@ -92,31 +92,33 @@ struct RoamStartPage: View {
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(isLive ? L03StartLive.today(lang) : L03Text.today.text(lang))
+                // `RJ.lt('开始漫游', '上海 · 12月11日 · 多云 9°')`: subtitle under the large title.
+                Text(isLive ? L03StartLive.today(lang) : L03StartCopy.today.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
                 if shown == "offline" {
-                    L03Banner(text: L03Text.offlineStart.text(lang), symbol: "wifi.slash", tone: .error)
+                    L03Banner(text: L03StartCopy.offline.text(lang), symbol: "wifi.slash", tone: .warning)
                         .padding(.top, CheinSpace.side)
                 }
                 if shown == "in-progress" {
-                    L03Banner(text: L03Text.unfinished.text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info)
-                        .padding(.top, CheinSpace.side)
-                    HStack(spacing: CheinSpace.cardGap) {
-                        CheinButton(L03Text.endSave.text(lang), kind: .secondary) { askEnd() }
-                        CheinButton(L03Text.resume.text(lang)) { chrome.go(CheinLink.to("roam-session")) }
+                    // Prototype: the info banner itself is the way back into the open walk.
+                    Button { chrome.go(CheinLink.to("roam-session")) } label: {
+                        L03Banner(text: (isLive ? L03StartCopy.unfinishedLive : L03StartCopy.unfinished).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info)
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s)
+                    .buttonStyle(L03PressStyle())
+                    .padding(.top, CheinSpace.side)
+                    .accessibilityHint(L03Text.resume.text(lang))
                 }
+                // `.r4-map`: 220 high, 22 corner.
                 map
                     .frame(height: 220)
-                    .clipShape(CheinRadius.continuous(CheinRadius.card))
-                    .padding(CheinSpace.side)
-                L03SectionTitle(text: L03Text.pickRoute.text(lang))
-                VStack(spacing: 0) {
+                    .clipShape(CheinRadius.continuous(22))
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.side)
+                L03R4Header(text: L03StartCopy.route.text(lang))
+                L03R4Group {
                     ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
                         Button {
                             picked = index
@@ -124,55 +126,33 @@ struct RoamStartPage: View {
                             let prefix = L03Text.selected.text(lang)
                             chrome.say(lang == .en ? prefix + " " + name : prefix + name)
                         } label: {
-                            HStack(spacing: CheinSpace.cardGap) {
-                                L03CellIcon(symbol: choice.symbol)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(choiceName(index, choice).text(lang))
-                                        .font(.chein(.body, weight: .medium))
-                                        .foregroundStyle(CheinColor.textPrimary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Text(choice.detail.text(lang))
-                                        .font(.chein(.subhead))
-                                        .foregroundStyle(CheinColor.textSecondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                Image(systemName: "checkmark")
-                                    .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(CheinColor.accent)
-                                    .opacity(picked == index ? 1 : 0)
-                                    .scaleEffect(picked == index ? 1 : 0.5)
-                                    .animation(CheinMotion.pop, value: picked)
-                                    .accessibilityHidden(true)
-                            }
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, CheinRadius.s)
-                            .frame(minHeight: CheinSpace.rowHeight)
-                            .contentShape(Rectangle())
+                            L03R4Row(
+                                lead: .seal(L03StartCopy.glyph(choice, name: choiceName(index, choice).zh), picked == index ? .on : .todo),
+                                title: choiceName(index, choice).text(lang),
+                                subtitle: choiceDetail(choice).text(lang),
+                                tall: true,
+                                divider: index > 0,
+                                checked: picked == index
+                            )
                         }
-                        .buttonStyle(L03PressStyle())
+                        .buttonStyle(L03R4RowStyle())
                         .accessibilityAddTraits(picked == index ? .isSelected : [])
                     }
                 }
-                .padding(.vertical, 6)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
-                L03SectionTitle(text: L03Text.settings.text(lang))
+                L03R4Header(text: L03StartCopy.settings.text(lang))
                 VStack(spacing: 0) {
-                    toggle(L03Text.record.text(lang), sub: L03Text.recordSub.text(lang), on: $record)
+                    toggle(L03Text.record.text(lang), sub: nil, on: $record)
                     toggle(L03Text.notify.text(lang), sub: nil, on: $notify)
-                    toggle(L03Text.background.text(lang), sub: L03Text.backgroundSub.text(lang), on: $background)
+                    toggle(L03Text.background.text(lang), sub: nil, on: $background)
                 }
                 .padding(.vertical, 6)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
-                L03SectionTitle(text: L03Text.checks.text(lang))
+                L03R4Header(text: L03StartCopy.before.text(lang))
                 VStack(spacing: 0) {
-                    check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
+                    check(L03StartCopy.location.text(lang), symbol: "mappin", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
                         if blocked {
-                            chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03Text.allowMap, confirm: L03Text.allow, destructive: false) {
+                            chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03StartCopy.allowWhy, confirm: L03Text.allow, destructive: false) {
                                 if let data = L03Wire.data {
                                     Task {
                                         if await data.requestLocation() { mode = "normal" }
@@ -185,17 +165,13 @@ struct RoamStartPage: View {
                             chrome.say(L03Text.locationOn, lang)
                         }
                     }
-                    check(L03Text.camera.text(lang), symbol: "camera.fill", sub: nil, value: L03Text.on.text(lang), tint: CheinColor.success) {
-                        chrome.say(L03Text.cameraOn, lang)
-                    }
-                    check(L03Text.safety.text(lang), symbol: "flag.fill", sub: L03Text.safetySub.text(lang), value: nil) {
+                    check(L03Text.safety.text(lang), symbol: "exclamationmark.triangle", sub: nil, value: nil) {
                         sheet = .safety
                     }
                 }
                 .padding(.vertical, 6)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -246,31 +222,16 @@ struct RoamStartPage: View {
         .accessibilityLabel(L03Text.loading.text(lang))
     }
 
+    /// `RJ.map({ route: 'live', walked: 0, pins: p1–p4, lit: litBy(['c']), viewBox: '40 230 320 470' })`.
     private var map: some View {
-        ZStack(alignment: .topLeading) {
-            L03Map(
-                lit: isLive ? [] : L03Data.litStart,
-                showRoute: !isLive,
-                routeProgress: 0,
-                pins: isLive ? [] : L03Data.livePOIs.map(L03Data.poi),
-                viewport: L03Viewport(x: L03Data.startViewport.x, y: L03Data.startViewport.y, w: L03Data.startViewport.w, h: L03Data.startViewport.h),
-                onPin: { sheet = .pin($0.id) }
-            )
-            if !isLive {
-            HStack(spacing: L03Measure.tight) {
-                Image(systemName: "mappin")
-                    .font(.chein(.caption, weight: .semibold))
-                Text(L03Text.tapPins.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(CheinColor.textPrimary)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.ground.opacity(0.6), in: Capsule())
-            .padding(CheinSpace.cardGap)
-            }
-        }
+        L03Map(
+            lit: isLive ? [] : L03Data.litStart,
+            showRoute: !isLive,
+            routeProgress: 0,
+            pins: isLive ? [] : L03Data.livePOIs.map(L03Data.poi),
+            viewport: L03Viewport(x: L03Data.startViewport.x, y: L03Data.startViewport.y, w: L03Data.startViewport.w, h: L03Data.startViewport.h),
+            onPin: { sheet = .pin($0.id) }
+        )
     }
 
     private func toggle(_ title: String, sub: String?, on: Binding<Bool>) -> some View {
@@ -297,6 +258,11 @@ struct RoamStartPage: View {
     private func choiceName(_ index: Int, _ choice: L03StartChoice) -> CheinCopy {
         guard !isLive, index == 0, let topicID, let title = L03StartTopics.titles[topicID] else { return choice.name }
         return title
+    }
+
+    /// 自由漫游 reads 走到哪亮到哪 in the picker (prototype row copy).
+    private func choiceDetail(_ choice: L03StartChoice) -> CheinCopy {
+        choice.id == "free" ? L03StartCopy.freeDetail : choice.detail
     }
 
     private func check(_ title: String, symbol: String, sub: String?, value: String?, tint: Color? = nil, action: @escaping () -> Void) -> some View {
@@ -334,17 +300,6 @@ struct RoamStartPage: View {
         .buttonStyle(L03PressStyle())
     }
 
-    private func askEnd() {
-        if isLive {
-            // The open walk is ended (and saved) by its own recorder on the session page.
-            chrome.go(CheinLink.to("roam-session"))
-            return
-        }
-        chrome.ask(L03Dialog(title: L03Text.endLastTitle, message: L03Text.endLastMsg, confirm: L03Text.endSave, destructive: false) {
-            mode = "normal"
-        })
-    }
-
     @ViewBuilder private func sheetView(_ item: StartSheet) -> some View {
         switch item {
         case .safety:
@@ -360,7 +315,8 @@ struct RoamStartPage: View {
             }
             .background(CheinColor.ground.ignoresSafeArea())
         case .pin(let id):
-            L03SpotSheet(poi: L03Data.poi(id), onClose: { sheet = nil }, onLeave: { sheet = nil })
+            // `pinSheet: 'rjpoi'`: the app-wide pin sheet.
+            L03RoamPinSheet(poi: L03Data.poi(id)) { sheet = nil }
         }
     }
 }
@@ -381,7 +337,7 @@ enum L03StartLive {
     static let free = L03StartChoice(
         id: "free",
         name: CheinCopy(zh: "自由漫游", en: "Free roam"),
-        detail: CheinCopy(zh: "不设路线，走到哪亮到哪", en: "No route; it lights up wherever you walk"),
+        detail: CheinCopy(zh: "走到哪亮到哪", en: "Light up wherever you walk"),
         symbol: "safari",
         tone: .accent
     )
@@ -405,6 +361,29 @@ enum L03StartLive {
         formatter.setLocalizedDateFormatFromTemplate(lang == .en ? "MMMd" : "MMMd")
         let date = formatter.string(from: Date())
         return lang == .en ? "Today " + date : "今天 " + date
+    }
+}
+
+/// roam-start copy as the R4 rebuild words it (zzzz-r4-1219f.js `roam-start`).
+enum L03StartCopy {
+    static let today = CheinCopy(zh: "上海 · 12月11日 · 多云 9°", en: "Shanghai · Dec 11 · cloudy 9°")
+    static let route = CheinCopy(zh: "路线", en: "Route")
+    static let settings = CheinCopy(zh: "设置", en: "Settings")
+    static let before = CheinCopy(zh: "出发前", en: "Before you go")
+    static let location = CheinCopy(zh: "定位", en: "Location")
+    static let freeDetail = CheinCopy(zh: "走到哪亮到哪", en: "Light up wherever you walk")
+    static let offline = CheinCopy(zh: "离线 · 轨迹先存在本机", en: "Offline · track saved on this phone")
+    static let unfinished = CheinCopy(zh: "上一次漫游还没结束 · 已走 1.4 km", en: "Last roam not finished · 1.4 km walked")
+    static let unfinishedLive = CheinCopy(zh: "上一次漫游还没结束", en: "Last roam not finished")
+    static let allowWhy = CheinCopy(zh: "用来点亮你走过的街区", en: "To light up the streets you walk")
+
+    /// Seal glyph per route row: 源 (外滩源一小圈), 游 (自由漫游), 老 (老城慢行); live routes take their first character.
+    static func glyph(_ choice: L03StartChoice, name: String) -> String {
+        switch choice.id {
+        case "live": return name.contains("外滩源") ? "源" : String(name.prefix(1))
+        case "free": return "游"
+        default: return String(name.prefix(1))
+        }
     }
 }
 

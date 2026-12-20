@@ -79,106 +79,117 @@ struct OfficialRoutesPage: View {
         }
     }
 
+    /// Platform city topics (open `topic-detail`) and city routes (open `official-route`).
+    private var topics: [L03Official] {
+        liveRoutes == nil ? L03OfficialFixture.topics : routes.filter { liveTopics.contains($0.id) }
+    }
+    private var presets: [L03Official] {
+        liveRoutes == nil ? routes : routes.filter { !liveTopics.contains($0.id) }
+    }
+
+    /// R4 rebuild: perforated stamp carousel (圣诞寻树 + the first four topics), 城市线路 seal list, 更多主题 list.
     private var list: some View {
         ScrollView {
-            VStack(spacing: CheinRadius.s) {
+            VStack(alignment: .leading, spacing: 0) {
+                stamps
+                if !presets.isEmpty {
+                    L03R4Header(text: L03OfficialFixture.cityRoutes.text(lang))
+                    L03R4Group {
+                        ForEach(Array(presets.enumerated()), id: \.element.id) { index, route in
+                            Button { open(route) } label: {
+                                L03R4Row(
+                                    lead: .seal(L03OfficialFixture.glyph(route), .todo),
+                                    title: route.name.text(lang),
+                                    subtitle: L03Wire.routeLine(route, lang: lang),
+                                    tall: true,
+                                    divider: index > 0
+                                )
+                            }
+                            .buttonStyle(L03R4RowStyle())
+                            .accessibilityLabel(viewLabel(route))
+                        }
+                    }
+                }
+                let more = Array(topics.dropFirst(4))
+                if !more.isEmpty {
+                    L03R4Header(text: L03OfficialFixture.moreTopics.text(lang))
+                    L03R4Group {
+                        ForEach(Array(more.enumerated()), id: \.element.id) { index, route in
+                            Button { openTopic(route) } label: {
+                                L03R4Row(
+                                    lead: .image(route.cover),
+                                    title: route.name.text(lang),
+                                    subtitle: route.city.text(lang) + L03OfficialFixture.topicSuffix.text(lang),
+                                    tall: true,
+                                    divider: index > 0
+                                )
+                            }
+                            .buttonStyle(L03R4RowStyle())
+                            .accessibilityLabel(route.name.text(lang))
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
+        }
+    }
+
+    /// `.r4-stamps`: 150 × 188 perforated stamps, tilted ±1°, title 17 semibold and a grey line under each.
+    private var stamps: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 14) {
                 Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
-                    card(picture: "fe-night.jpg", snowing: true, festive: true, title: L03Text.xmas.text(lang), line: L03Text.xmasSub.text(lang))
+                    stamp(picture: "fe-night.jpg", title: L03Text.xmas.text(lang), line: L03OfficialFixture.xmasLine.text(lang), tilt: -1)
                 }
                 .buttonStyle(L03OfficialPressStyle())
-                .l03Settle()
                 .accessibilityLabel(L03Text.xmas.text(lang))
-                ForEach(Array(routes.enumerated()), id: \.element.id) { index, route in
-                    Button {
-                        if liveTopics.contains(route.id) {
-                            chrome.go(CheinLink.to("topic-detail"), params: ["id": route.id])
-                        } else {
-                            chrome.routeID = route.id
-                            chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
-                        }
-                    } label: {
-                        // Prototype: the first route card is text-only; later cards lead with their own cover.
-                        // Live routes always lead with their cover when they have one.
-                        card(
-                            picture: (index > 0 || liveRoutes != nil) ? route.cover : nil,
-                            snowing: false,
-                            title: route.name.text(lang),
-                            line: L03Wire.routeLine(route, lang: lang)
-                        )
+                ForEach(Array(topics.prefix(4).enumerated()), id: \.element.id) { index, route in
+                    Button { openTopic(route) } label: {
+                        stamp(picture: route.cover, title: route.name.text(lang), line: route.city.text(lang), tilt: index % 2 == 0 ? 1 : -1)
                     }
                     .buttonStyle(L03OfficialPressStyle())
-                    .l03Settle(stagger: Double(index + 1) * 0.06)
-                    .accessibilityLabel(viewLabel(route))
+                    .accessibilityLabel(route.name.text(lang))
                 }
             }
-            .padding(CheinSpace.side)
-        }
-    }
-
-    /// Prototype `.§orl`: picture edge to edge (686:320, aspect-fill), text block 12/16/16 below,
-    /// the whole card clipped to a 16 pt continuous corner.
-    private func card(picture: String?, snowing: Bool, festive: Bool = false, title: String, line: String) -> some View {
-        return VStack(alignment: .leading, spacing: 0) {
-            if let picture, !picture.isEmpty {
-                L03Picture(picture)
-                    .aspectRatio(686.0 / 320.0, contentMode: .fit)
-                    .frame(maxWidth: .infinity)
-                    .overlay { if snowing { snow } }
-                    .clipped()
-            }
-            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                Text(title)
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l03Fit()
-                Text(line)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-            }
+            .scrollTargetLayout()
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s)
-            .padding(.bottom, CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, L03Measure.tight)
+            .padding(.bottom, 6)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            // Prototype `.§xm`: the 圣诞寻树 card sits on a deep night-blue gradient instead of the plain card fill.
-            if festive {
-                LinearGradient(colors: [CheinColor.accent.opacity(0.22), CheinColor.ground], startPoint: UnitPoint(x: 0.33, y: 0), endPoint: UnitPoint(x: 0.67, y: 1))
-                    .background(CheinColor.ground)
-            } else {
-                CheinColor.surface
-            }
-        }
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .contentShape(CheinRadius.continuous(CheinRadius.m))
+        .scrollTargetBehavior(.viewAligned)
     }
 
-    /// Falling snow over the 圣诞寻树 card: 14 flakes, 4–8 s each, staggered by 0.7 s (prototype .§snow).
-    private var snow: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            GeometryReader { geo in
-                ForEach(0..<14, id: \.self) { index in
-                    let duration = 4.0 + Double(index % 5)
-                    // Prototype keyframe rjsnow: straight down 900 pt from top −10, linear, no sway.
-                    let phase: Double = reduceMotion
-                        ? Double((index * 17) % 80 + 10) / 100 * Double(geo.size.height) / 900
-                        : ((t + Double(index) * 0.7) / duration).truncatingRemainder(dividingBy: 1)
-                    let flake: CGFloat = CheinRadius.xs * 5 / 8
-                    Circle()
-                        .fill(CheinColor.textPrimary.opacity(0.8))
-                        .frame(width: flake, height: flake)
-                        .position(
-                            x: geo.size.width * CGFloat((index * 37) % 100) / 100 + flake / 2,
-                            y: -CheinRadius.xs - CheinRadius.xs / 4 + flake / 2 + 900 * CGFloat(phase)
-                        )
-                }
+    private func stamp(picture: String, title: String, line: String, tilt: Double) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            CheinStamp(width: 150, height: 188) {
+                L03Picture(picture)
             }
+            .rotationEffect(.degrees(tilt))
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.top, 10)
+            Text(line)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .lineLimit(1)
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .frame(width: 150, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func open(_ route: L03Official) {
+        if liveTopics.contains(route.id) {
+            openTopic(route)
+        } else {
+            chrome.routeID = route.id
+            chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
+        }
+    }
+
+    private func openTopic(_ route: L03Official) {
+        chrome.go(CheinLink.to("topic-detail"), params: ["id": route.id])
     }
 
     private func viewLabel(_ route: L03Official) -> String {
@@ -188,10 +199,9 @@ struct OfficialRoutesPage: View {
 }
 
 private enum RouteSheet: Identifiable {
-    case node(Int), pin(String), share
+    case pin(String), share
     var id: String {
         switch self {
-        case .node(let id): "node-\(id)"
         case .pin(let id): "pin-\(id)"
         case .share: "share"
         }
@@ -216,6 +226,7 @@ struct OfficialRoutePage: View {
     @Environment(\.openURL) private var openURL
 
     private var shown: String { mode ?? state }
+    private var isDetail: Bool { shown == "normal" || shown == "no-nodes" }
     private var nodes: [L03Node] { shown == "no-nodes" ? [] : route.nodes }
     private var pageTitle: String {
         switch shown {
@@ -241,24 +252,29 @@ struct OfficialRoutePage: View {
                     }
                 }
             } else if shown == "notfound" {
-                L03StateBox(symbol: "tray", title: L03Text.gone.text(lang))
+                L03StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L03Text.gone.text(lang), actionTitle: L03OfficialFixture.otherRoutes.text(lang)) {
+                    chrome.pop()
+                }
             } else {
                 detail
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(L03Ambient())
-        .navigationTitle(pageTitle)
-        .l03LargeNav()
+        // R4 `nav.title: ''`: the route name is the page's own headline (kicker + 32 pt title).
+        .navigationTitle(isDetail ? "" : pageTitle)
+        .l03TitleMode(large: !isDetail)
         .l03Back(isRoot: isRoot)
         .toolbar {
-            ToolbarItem(placement: .l03Trail) {
-                Button { more() } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .foregroundStyle(CheinColor.textPrimary)
+            // R4: the share button sits top-right (nav `right: share`).
+            if shown == "normal" || shown == "no-nodes" {
+                ToolbarItem(placement: .l03Trail) {
+                    Button { present(.share) } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                    .accessibilityLabel(L03Text.share.text(lang))
                 }
-                .accessibilityLabel(L03Text.more.text(lang))
             }
         }
         .overlay {
@@ -270,8 +286,8 @@ struct OfficialRoutePage: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            if shown == "normal", !nodes.isEmpty { alongButton }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if isDetail { alongButton }
         }
         .onAppear {
             guard L03Wire.data == nil else { return }
@@ -311,43 +327,34 @@ struct OfficialRoutePage: View {
     }
 
     private var alongButton: some View {
-        CheinButton(L03Text.along.text(lang)) {
-            chrome.routeID = route.id
-            chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
-        }
-        // Prototype `.cta`: 18 / 16 / 30 padding over a fade from clear to the page ground at 40 %.
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side + 2)
-        .padding(.bottom, L03Measure.tight)
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground, location: 0.4)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
+        L03R4Dock {
+            CheinButton(L03Text.along.text(lang)) {
+                chrome.routeID = route.id
+                chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
+            }
         }
     }
 
+    /// R4 rebuild: kicker + title, small map, 距离 / 时长 / 站点 stats, 站点 seal list (tap → maps), dock.
     private var detail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(subtitle)
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinRadius.s + 2)
+                VStack(alignment: .leading, spacing: 4) {
+                    L03R4Kick(text: L03OfficialFixture.kicker.text(lang) + route.city.text(lang))
+                    Text(route.name.text(lang))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 6)
+                // `.r4-map.sm`: 180 high, 22 corner; route drawn but not walked.
                 L03Map(
                     lit: L03Data.litLive,
-                    showLabels: false,
                     showRoute: true,
-                    routeProgress: 1,
-                    pins: isLive ? [] : L03Data.livePOIs.map(L03Data.poi),
+                    routeProgress: 0,
+                    pins: isLive ? [] : ["p1", "p2", "p3"].map(L03Data.poi),
                     viewport: L03Viewport(
                         x: L03Data.routeViewport.x,
                         y: L03Data.routeViewport.y,
@@ -356,30 +363,21 @@ struct OfficialRoutePage: View {
                     ),
                     onPin: { present(.pin($0.id)) }
                 )
-                // Prototype map card: 180 high, 16 corner, margin 0 16 16.
-                .frame(height: CheinSpace.sectionTop * 6)
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .frame(height: 180)
+                .clipShape(CheinRadius.continuous(22))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-                // Prototype: 600 15 ink2, margin 0 20 10.
-                Text(stopsTitle)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-                    .padding(.horizontal, CheinSpace.side + L03Measure.tight / 2)
-                    .padding(.bottom, L03Measure.tight * 1.25)
+                .padding(.top, 18)
+                L03R4Stats(items: stats)
+                    .padding(.top, 22)
                 if nodes.isEmpty {
-                    // Prototype `.pad.small.muted`: 13 pt, 16 pt padding.
-                    Text(CheinCopy(zh: "这条线路还没有节点", en: "This route has no nodes yet").text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l03Fit()
-                        .padding(CheinSpace.side)
-                    alongButton.padding(.top, CheinSpace.sectionTop)
-                }
-                VStack(spacing: L03Measure.tight * 1.25) {
-                    ForEach(nodes) { stop in
-                        nodeRow(stop)
+                    L03R4Header(text: L03OfficialFixture.stops.text(lang))
+                    L03StateBox(symbol: "mappin", title: L03OfficialFixture.noStops.text(lang))
+                } else {
+                    L03R4Header(text: L03OfficialFixture.stops.text(lang))
+                    L03R4Group {
+                        ForEach(Array(nodes.enumerated()), id: \.element.id) { index, stop in
+                            nodeRow(stop, divider: index > 0)
+                        }
                     }
                 }
             }
@@ -387,91 +385,38 @@ struct OfficialRoutePage: View {
         }
     }
 
-    private var subtitle: String {
-        if isLive { return L03Wire.routeLine(route, lang: lang) }
+    private var stats: [L03R4Stat] {
         let km = route.km.rounded() == route.km ? String(format: "%.0f", route.km) : String(format: "%.1f", route.km)
-        return "\(route.city.text(lang)) · \(km) km"
-    }
-
-    private var stopsTitle: String {
-        if lang == .en { return "Stop (\(nodes.count))" }
-        return "节点（\(nodes.count)）"
-    }
-
-    private func nodeRow(_ stop: L03Node) -> some View {
-        let row = HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Text("\(stop.id + 1)")
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                // Prototype `.§no`: 29 pt ring, 1.5 pt ink2 stroke.
-                .frame(width: CheinSpace.sectionTop - 1, height: CheinSpace.sectionTop - 1)
-                .overlay(Circle().strokeBorder(CheinColor.textSecondary, lineWidth: L03Measure.tight * 3 / 16))
-            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                Text(stop.name.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l03Fit()
-                Text(stop.address.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-                if stop.stay > 0 || !isLive {
-                    Text(stayLine(stop.stay))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l03Fit()
-                }
-            }
-            Spacer(minLength: L03Measure.tight)
-            if !stop.image.isEmpty {
-                L03Picture(stop.image)
-                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
-            }
+        var items: [L03R4Stat] = []
+        if route.km > 0 { items.append(L03R4Stat(value: km, unit: "km", label: L03OfficialFixture.distance.text(lang))) }
+        if route.mins > 0 {
+            items.append(L03R4Stat(value: "\(route.mins / 60):" + String(format: "%02d", route.mins % 60), label: L03OfficialFixture.duration.text(lang)))
         }
-        .padding(.vertical, CheinRadius.s)
-        .padding(.horizontal, CheinRadius.s + 2)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-        .contentShape(CheinRadius.continuous(CheinRadius.s))
-        .padding(.horizontal, CheinSpace.side)
+        if !nodes.isEmpty { items.append(L03R4Stat(value: "\(nodes.count)", label: L03OfficialFixture.stops.text(lang))) }
+        return items
+    }
 
+    private func nodeRow(_ stop: L03Node, divider: Bool) -> some View {
+        let row = L03R4Row(
+            lead: .seal(String(stop.name.zh.prefix(1)), .todo),
+            title: stop.name.text(lang),
+            subtitle: stop.address.text(lang),
+            value: stop.stay > 0 ? L03Data.stay(stop.stay, lang) : nil,
+            chevron: stop.located,
+            divider: divider
+        )
         return Group {
             if stop.located {
                 Button {
-                    sheet = .node(stop.id)
+                    maps(CheinCopy(zh: "导航到\(stop.name.zh)", en: "Directions to \(stop.name.en)"), live: liveStops[stop.id])
                 } label: { row }
-                .buttonStyle(L03OfficialPressStyle())
+                .buttonStyle(L03R4RowStyle())
                 .accessibilityLabel(stopLabel(stop))
             } else {
                 row.accessibilityElement(children: .combine)
                     .accessibilityLabel(stopLabel(stop))
             }
         }
-    }
-
-    private func sheetStay(_ minutes: Int) -> String {
-        let phrase: CheinCopy
-        switch minutes {
-        case 15: phrase = CheinCopy(zh: " · 参考停留 15 分钟", en: " · Suggested stay 15 min")
-        case 20: phrase = CheinCopy(zh: " · 参考停留 20 分钟", en: " · Suggested stay 20 min")
-        case 25: phrase = CheinCopy(zh: " · 参考停留 25 分钟", en: " · Suggested stay 25 min")
-        case 30: phrase = CheinCopy(zh: " · 参考停留 30 分钟", en: " · Suggested stay 30 min")
-        default: phrase = CheinCopy(zh: " · 参考停留 \(minutes) 分钟", en: " · Suggested stay \(minutes) min")
-        }
-        return phrase.text(lang)
-    }
-
-    private func stayLine(_ minutes: Int) -> String {
-        let phrase: CheinCopy
-        switch minutes {
-        case 15: phrase = CheinCopy(zh: "参考停留 15 分钟", en: "Suggested stay 15 min")
-        case 20: phrase = CheinCopy(zh: "参考停留 20 分钟", en: "Suggested stay 20 min")
-        case 25: phrase = CheinCopy(zh: "参考停留 25 分钟", en: "Suggested stay 25 min")
-        case 30: phrase = CheinCopy(zh: "参考停留 30 分钟", en: "Suggested stay 30 min")
-        default: phrase = CheinCopy(zh: "参考停留 \(minutes) 分钟", en: "Suggested stay \(minutes) min")
-        }
-        return phrase.text(lang)
     }
 
     private func stopLabel(_ stop: L03Node) -> String {
@@ -500,52 +445,13 @@ struct OfficialRoutePage: View {
         else { cover = item }
     }
 
-    private func more() {
-        menu = L03Menu(title: nil, items: [
-            .init(title: L03Text.share, destructive: false) { present(.share) },
-            .init(title: L03Text.copyName, destructive: false) { chrome.say(L03Text.copied, lang) }
-        ])
-    }
-
     @ViewBuilder private func sheetBody(_ item: RouteSheet) -> some View {
         switch item {
         case .share:
             L03ShareSheet { popTop() }
         case .pin(let id):
             L03RoamPinSheet(poi: L03Data.poi(id)) { popTop() }
-        case .node(let index):
-            nodeSheet(index)
         }
-    }
-
-    private func nodeSheet(_ index: Int) -> some View {
-        let stop = route.nodes.first { $0.id == index } ?? route.nodes[0]
-        let title = (lang == .en ? "Stop \(index + 1) · " : "第\(index + 1)站 · ") + stop.name.text(lang)
-        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: title) { popTop() }
-            L03Map(
-                pins: isLive ? [] : [L03Data.poi("p2")],
-                pinLabels: true,
-                viewport: L03Viewport(x: 0.5, y: 0.475, w: 0.5, h: 0.275),
-                onPin: { picked in
-                    cover = .pin(picked.id)
-                }
-            )
-            // Prototype node sheet map: 180 high, 16 corner, 12 to the address line.
-            .frame(height: CheinSpace.sectionTop * 6)
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
-            .padding(.bottom, -L03Measure.tight / 2)
-            Text(stop.address.text(lang) + (stop.stay > 0 || !isLive ? sheetStay(stop.stay) : ""))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l03Fit()
-            CheinButton(L03Text.navigate.text(lang)) {
-                maps(CheinCopy(zh: "导航到\(stop.name.zh)", en: "Navigate to \(stop.name.en)"), live: liveStops[index])
-            }
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.ground.ignoresSafeArea())
     }
 
     private func maps(_ title: CheinCopy, live: L03LiveStop? = nil) {
@@ -566,6 +472,34 @@ struct OfficialRoutePage: View {
             .init(title: L03Text.apple, destructive: false) { chrome.say(L03Text.openApple, lang) },
             .init(title: L03Text.amap, destructive: false) { chrome.say(L03Text.openAmap, lang) }
         ])
+    }
+}
+
+/// official-routes copy and catalog fixtures (`ROUTES` in zzzz-r4-1219f.js); fixtures show only without live data.
+enum L03OfficialFixture {
+    static let cityRoutes = CheinCopy(zh: "城市线路", en: "City routes")
+    static let moreTopics = CheinCopy(zh: "更多主题", en: "More topics")
+    static let topicSuffix = CheinCopy(zh: " · 主题", en: " · Topic")
+    static let xmasLine = CheinCopy(zh: "10 座城 · 88 棵树", en: "10 cities · 88 trees")
+    static let stops = CheinCopy(zh: "站点", en: "Stops")
+    static let otherRoutes = CheinCopy(zh: "看看其他线路", en: "See other routes")
+    static let noStops = CheinCopy(zh: "这条线路还没有站点", en: "This route has no stops yet")
+    static let kicker = CheinCopy(zh: "官方线路 · ", en: "Official route · ")
+    static let distance = CheinCopy(zh: "距离", en: "Distance")
+    static let duration = CheinCopy(zh: "时长", en: "Duration")
+    static let navigateTo = CheinCopy(zh: "导航到", en: "Directions to ")
+
+    static let topics: [L03Official] = [
+        L03Official(id: "winter", name: CheinCopy(zh: "末日寒冬", en: "Doomsday Winter"), city: CheinCopy(zh: "上海", en: "Shanghai"), km: 0, mins: 0, nodes: [], cover: "heat-escape.jpg"),
+        L03Official(id: "grad", name: CheinCopy(zh: "毕业清仓", en: "Graduation Clear-out"), city: CheinCopy(zh: "厦门", en: "Xiamen"), km: 0, mins: 0, nodes: [], cover: "midlife-day.jpg"),
+        L03Official(id: "band", name: CheinCopy(zh: "乐队重聚", en: "Band Reunion"), city: CheinCopy(zh: "西安", en: "Xi'an"), km: 0, mins: 0, nodes: [], cover: "city-camera.jpg"),
+        L03Official(id: "cat", name: CheinCopy(zh: "一猫三主", en: "One Cat, Three Owners"), city: CheinCopy(zh: "上海", en: "Shanghai"), km: 0, mins: 0, nodes: [], cover: "flavor-tour.jpg"),
+        L03Official(id: "mask", name: CheinCopy(zh: "冒牌货", en: "The Impostor"), city: CheinCopy(zh: "上海", en: "Shanghai"), km: 0, mins: 0, nodes: [], cover: "treasure-hunter.jpg")
+    ]
+
+    /// The seal carved for a route or stop: its first character.
+    static func glyph(_ route: L03Official) -> String {
+        String(route.name.zh.prefix(1))
     }
 }
 

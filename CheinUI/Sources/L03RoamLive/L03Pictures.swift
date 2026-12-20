@@ -54,7 +54,7 @@ struct L03RunnerPin: View {
     @State private var breathe = false
 
     private var size: CGFloat { CheinSpace.sectionTop + L03Measure.tight / 2 }
-    private var halo: Color { runner.sameTeam ? CheinColor.success.opacity(0.35) : CheinColor.accent.opacity(0.25) }
+    private var halo: Color { runner.sameTeam ? L03MapInk.teamHalo : L03MapInk.runnerHalo }
 
     var body: some View {
         L03Face(path: runner.avatar, size: size, ring: CheinColor.primaryFill, ringWidth: L03Measure.tight / 4, fill: CheinColor.surface)

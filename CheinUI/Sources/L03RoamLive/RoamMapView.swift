@@ -203,7 +203,7 @@ struct RoamMapPage: View {
         Button {
             mode = shown == "zoomed-out" ? "normal" : "zoomed-out"
         } label: {
-            pill((shown == "zoomed-out" ? CheinCopy(zh: "＋ 放大", en: "＋ Zoom in") : CheinCopy(zh: "－ 缩小", en: "－ Zoom out")).text(lang))
+            pill((shown == "zoomed-out" ? CheinCopy(zh: "＋ 放大", en: "＋ Zoom in") : CheinCopy(zh: "－ 缩小", en: "－ Zoom out")).text(lang), dark: true)
         }
         .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(shown == "zoomed-out" ? CheinCopy(zh: "放大地图", en: "Zoom map").text(lang) : CheinCopy(zh: "缩小地图", en: "Zoom out").text(lang))
@@ -211,7 +211,7 @@ struct RoamMapPage: View {
 
     private var listButton: some View {
         Button { present(.list) } label: {
-            pill(L03Text.list.text(lang), symbol: "line.3.horizontal.decrease")
+            pill(L03Text.list.text(lang), symbol: "line.3.horizontal.decrease", dark: true)
         }
         .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(CheinCopy(zh: "用列表查看地图内容", en: "View map content as a list").text(lang))
@@ -262,7 +262,8 @@ struct RoamMapPage: View {
         }
     }
 
-    private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil) -> some View {
+    /// `.ro-chip` (dark, 13 semibold, 12 pt sides) for 缩小 / 列表; the city pills keep the map glass.
+    private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil, dark: Bool = false) -> some View {
         HStack(spacing: 3) {
             if let symbol {
                 Image(systemName: symbol)
@@ -278,9 +279,15 @@ struct RoamMapPage: View {
             }
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, 5)
+        .padding(.horizontal, CheinRadius.s)
         .frame(minHeight: 32)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background {
+            if dark {
+                Capsule().fill(CheinColor.ground.opacity(0.72))
+            } else {
+                Capsule().fill(.ultraThinMaterial)
+            }
+        }
         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
     }
@@ -290,7 +297,7 @@ struct RoamMapPage: View {
             Spacer()
             VStack(spacing: CheinSpace.cardGap) {
                 L03LiveGlass(symbol: "map", label: CheinCopy(zh: "图层", en: "Layers").text(lang)) { present(.layers) }
-                L03LiveGlass(symbol: "location.north.line", label: L03Text.locate.text(lang)) { locate() }
+                L03LiveGlass(symbol: "safari", label: L03Text.locate.text(lang)) { locate() }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -425,6 +432,7 @@ struct RoamMapPage: View {
         }
     }
 
+    /// `ui.seg(['推荐线路', '最近记录'])`: a 3 pt-inset capsule track with a sliding thumb.
     private var segmentControl: some View {
         let layout = largeText
             ? AnyLayout(VStackLayout(spacing: L03Measure.tight))
@@ -433,11 +441,9 @@ struct RoamMapPage: View {
             segmentButton(0, L03Text.recommended.text(lang))
             segmentButton(1, L03Text.recentTitle.text(lang))
         }
-        .background(alignment: .bottom) {
-            CheinColor.textPrimary.opacity(0.08).frame(height: 1)
-        }
-        .animation(reduceMotion ? nil : .timingCurve(0.3, 1.35, 0.5, 1, duration: 0.42), value: segment)
-        .padding(.horizontal, largeText || lang == .en ? 0 : CheinSpace.side)
+        .padding(3)
+        .background(CheinColor.secondaryFill, in: largeText ? AnyShape(CheinRadius.continuous(CheinRadius.m)) : AnyShape(Capsule()))
+        .animation(reduceMotion ? nil : .timingCurve(0.3, 1.35, 0.5, 1, duration: 0.34), value: segment)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
@@ -447,23 +453,23 @@ struct RoamMapPage: View {
             segmentTaps += 1
         } label: {
             Text(title)
-                .font(.chein(.subhead, weight: segment == index ? .bold : .semibold))
+                .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(segment == index ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
-                .lineLimit(largeText ? nil : 2)
-                .minimumScaleFactor(largeText ? 1 : 0.9)
+                .lineLimit(largeText ? nil : 1)
+                .minimumScaleFactor(largeText ? 1 : 0.8)
                 .l03Fit()
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-                .overlay(alignment: .bottom) {
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background {
                     if segment == index {
-                        Capsule().fill(CheinColor.textPrimary)
-                            .frame(width: 36, height: 3)
+                        Capsule().fill(CheinColor.surface)
                             .matchedGeometryEffect(id: "mapseg", in: mapTabs)
                     }
                 }
+                .contentShape(Capsule())
         }
         .buttonStyle(L03L03MapPressStyle())
+        .frame(minHeight: CheinHit.minimum - 6)
         .accessibilityAddTraits(segment == index ? .isSelected : [])
     }
 

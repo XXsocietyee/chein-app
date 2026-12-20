@@ -472,8 +472,13 @@ struct L03WalkLivePage: View {
                 }
                 ForEach(snap.places) { place in
                     placeRow(place)
+                        .listRowBackground(CheinColor.surface)
                 }
             }
+            // Skinned list (UI-STANDARD §2.1): our ground and card rows, not the default grouped grey.
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(CheinColor.ground.ignoresSafeArea())
             .navigationTitle(L03WalkText.places.text(lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -504,11 +509,19 @@ struct L03WalkLivePage: View {
             } else if visiting == place.id {
                 ProgressView()
             } else {
-                Button(L03WalkText.checkIn.text(lang)) { visit(place) }
-                    .font(.chein(.footnote, weight: .semibold))
-                    .buttonStyle(.borderedProminent)
-                    .tint(CheinColor.accent)
-                    .disabled(snap.phase != .active || snap.busy || place.gapMeters != 0 || visiting != nil)
+                let blocked = snap.phase != .active || snap.busy || place.gapMeters != 0 || visiting != nil
+                Button { visit(place) } label: {
+                    Text(L03WalkText.checkIn.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(blocked ? CheinPalette.player.disabledText : CheinColor.primaryText)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: 32)
+                        .background(blocked ? CheinPalette.player.disabledFill : CheinColor.primaryFill, in: Capsule())
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L03PressStyle())
+                .disabled(blocked)
             }
         }
         .frame(minHeight: CheinHit.minimum)
