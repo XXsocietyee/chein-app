@@ -488,6 +488,15 @@ struct L04Router: View {
             case "tools-goals": GoalsPage(state: state)
             case "tools-anniversary": AnniversaryPage(state: state)
             case "tools-export": ExportPage(state: state)
+            case "passport-sets": L04PassportSetsPage(state: state)
+            case "stamp-set": L04StampSetPage(state: state)
+            case "set-reward": L04SetRewardPage(state: state)
+            case "stamp-earn":
+                // A cover reached as a route: the cover is the page; closing it leaves this step.
+                L04CoverLauncher(close: { close() }) {
+                    L04StampEarnPage(initial: state) {}
+                        .environmentObject(session)
+                }
             default: CheinRoutedPage(id: pageID, params: params) { PassportPage(state: "error") }
             }
         }

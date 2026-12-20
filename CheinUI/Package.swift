@@ -46,7 +46,7 @@ let package = Package(
         .testTarget(name: "L03RoamLiveTests", dependencies: ["L03RoamLive"], path: "Tests/L03RoamLiveTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L04Passport", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L04Passport", exclude: ["pages.txt"], resources: [.copy("Badges")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L04PassportTests", dependencies: ["L04Passport"], path: "Tests/L04PassportTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L05Journey", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L05Journey", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L05Journey", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L05Journey", exclude: ["pages.txt"], resources: [.copy("RecapBadges")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L05JourneyTests", dependencies: ["L05Journey"], path: "Tests/L05JourneyTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L06Messages", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L06Messages", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L06MessagesTests", dependencies: ["L06Messages"], path: "Tests/L06MessagesTests", swiftSettings: [.swiftLanguageMode(.v5)]),

@@ -432,6 +432,14 @@ struct PlayRecapPage: View {
                         CheinPaperRowLabel(lead: .icon("flag"), title: L20Copy.s(recap.line).text(lang), chevron: false)
                     }
                 }
+                // proto recaps.js entry: 看故事回顾 → game-recap (L05). Review host only until a recap-story reader exists.
+                if CheinData.showsSample("game-recap") {
+                    Button { session.open("game-recap") } label: {
+                        Label(CheinCopy(zh: "看故事回顾", en: "Watch the story recap").text(lang), systemImage: "play.fill")
+                    }
+                    .buttonStyle(CheinPaperButtonStyle(prominent: false))
+                    .padding(.top, 10)
+                }
             }
             .padding(.horizontal, 20)
             .id("\(session.state)-\(session.params["i"] ?? "")-\(recap.title)")

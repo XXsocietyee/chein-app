@@ -26,6 +26,10 @@ struct StampAlbumPage: View {
         L05Screen(title: CheinCopy(zh: "收集册", en: "Collection")) {
             VStack(spacing: 0) {
                 AlbumChips(active: "stamp") { EmptyView() }
+                // proto passport.js entry: 季节印章 · 新 → passport-sets (review host only; season stamps are Debug-only, owner #52).
+                if state == "normal" && !showsCollage && L05Recap.samples("passport-sets") {
+                    L05SeasonEntry { l05.open("passport-sets") }
+                }
                 ZStack(alignment: .top) {
                     stateBody
                         .id(state)

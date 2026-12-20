@@ -62,6 +62,31 @@ public enum L04Passport {
                 "normal", "prepared", "reading", "ready", "no-records", "error", "signed-out",
                 "stale", "incomplete"
             ]
+        ),
+        // 季节印章 (proto bets-passport/passport.js, owner bet 1). Season stamps are Debug-only in v1 (owner
+        // decision 52): live sessions show the unavailable state; samples only in previews and CheinHost.
+        CheinPageSpec(
+            id: "passport-sets",
+            title: "季节印章",
+            states: ["normal", "loading", "empty", "error", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "stamp-set",
+            title: "冬季·老城",
+            states: [
+                "normal", "complete", "complete-hidden", "ended", "signed-out", "loading",
+                "sheet-base", "sheet-merchant", "sheet-empty", "sheet-hidden", "sheet-hidden-found"
+            ]
+        ),
+        CheinPageSpec(
+            id: "stamp-earn",
+            title: "盖章",
+            states: ["locating", "normal", "scan", "earned", "merchant", "far", "already", "bad-code", "loc-denied"]
+        ),
+        CheinPageSpec(
+            id: "set-reward",
+            title: "集齐奖励",
+            states: ["normal", "claim-gold", "locked", "claimed", "picked-up", "sold-out", "expired"]
         )
     ]
 }

@@ -7,3 +7,7 @@ tools-monthly-recap
 tools-goals
 tools-anniversary
 tools-export
+passport-sets
+stamp-set
+stamp-earn
+set-reward

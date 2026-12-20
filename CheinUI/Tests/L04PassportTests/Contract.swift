@@ -11,7 +11,11 @@ enum L04PassportContract {
         "tools-monthly-recap",
         "tools-goals",
         "tools-anniversary",
-        "tools-export"
+        "tools-export",
+        "passport-sets",
+        "stamp-set",
+        "stamp-earn",
+        "set-reward"
     ]
 }
 
