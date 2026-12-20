@@ -16,6 +16,7 @@ import Observation
         let ticket = actions.ticket(model: model, nodeID: nodeID)
         let result = PlayTaskOutcomePresentation(snapshot: model.snapshot, nodeID: nodeID,
             phase: model.phase.rawValue, isCurrentRead: model.hasCurrentMediaSnapshot, unresolved: model.unresolved)
+        if !result.isQuiet {
         Section {
             VStack(alignment: .leading, spacing: Theme.Space.s2) {
                 VStack(alignment: .leading, spacing: Theme.Space.s2) {
@@ -75,6 +76,7 @@ import Observation
                 .onChange(of: scenePhase) { _, value in actions.setActive(value == .active) }
                 .onDisappear { actions.disappear() }
         } header: { Text(verbatim: localized("title")) }
+        }
     }
 
     private func localized(_ key: String) -> String {

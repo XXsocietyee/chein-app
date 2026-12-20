@@ -14,6 +14,14 @@ final class PlayTaskOutcomePresentationTests: XCTestCase {
         let result = value(try snapshot(#"{"nodeId":1,"done":false}"#))
         XCTAssertEqual(result.state, .pending); XCTAssertEqual(result.continuation, .none)
         XCTAssertNil(result.nextNodeID)
+        XCTAssertTrue(result.isQuiet)
+    }
+    /// QA-095: the outcome card waits for something to report; an untouched task shows no card.
+    func testOnlyUntouchedTasksAreQuiet() throws {
+        XCTAssertTrue(value(nil, phase: "idle").isQuiet)
+        XCTAssertFalse(value(try snapshot(#"{"nodeId":1,"done":true}"#)).isQuiet)
+        XCTAssertFalse(value(nil, phase: "submitting").isQuiet)
+        XCTAssertFalse(value(nil, phase: "failed").isQuiet)
     }
     func testCompletedCurrentTaskShowsOnlyUniqueAvailableNextName() throws {
         let result = value(try snapshot(#"{"nodeId":1,"done":true},{"nodeId":2,"name":"Synthetic next","done":false}"#))

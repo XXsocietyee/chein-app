@@ -9,6 +9,8 @@ public struct PlayTaskOutcomePresentation: Equatable {
     public let continuation: Continuation
     public let nextNodeID: Int?
     public let nextNodeName: String?
+    /// Nothing has happened on this task yet: the outcome card stays out of the way.
+    public var isQuiet: Bool { state == .pending || state == .awaitingRead }
 
     public init(snapshot: PlaySnapshot?, nodeID: Int, phase: String, isCurrentRead: Bool, unresolved: Bool) {
         var state: State = .awaitingRead
