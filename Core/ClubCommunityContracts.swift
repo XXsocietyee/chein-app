@@ -8,7 +8,7 @@ public struct ClubCommunityPost: Equatable, Identifiable {
     public let id: Int, clubID: Int?, authorMemberID: Int?, type: Int
     public private(set) var version: Int
     public let content: String, images: [String], nickname: String, createTime: String
-    public let clubName: String
+    public private(set) var clubName: String
     public let liked: Bool, edited: Bool, viewerCanManage: Bool
     public private(set) var pinned: Bool
     public let likeCount: Int, commentCount: Int
@@ -29,6 +29,8 @@ public struct ClubCommunityPost: Equatable, Identifiable {
     public func pinning(_ pinned: Bool, version: Int) -> ClubCommunityPost {
         var copy = self; copy.pinned = pinned; copy.version = version; return copy
     }
+    /// Same post with the club name blanked: `api/club/post/list` rows omit it, repost originals carry it.
+    var withoutClubName: ClubCommunityPost { var copy = self; copy.clubName = ""; return copy }
     public init(json: [String: Any]) throws {
         guard let id = json["id"] as? Int, id > 0 else { throw ClubCommunityFailure.invalid }
         self.id = id; clubID = json["clubId"] as? Int; authorMemberID = json["authorMemberId"] as? Int

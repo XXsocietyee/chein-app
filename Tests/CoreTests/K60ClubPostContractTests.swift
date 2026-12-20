@@ -99,6 +99,26 @@ import FoundationNetworking
         XCTAssertEqual(snapshot.postPage?.unpinnedIDs, [24])
     }
 
+    /// QA-103: a member's repost of a post on the same page embeds the feed-query original, which adds `clubName`.
+    func testPostListKeepsAPostRepostedOnTheSamePage() async throws {
+        let t = ClubPostRecorder()
+        t.reply = envelope(#"[{"itemType":"repost","repostId":602,"reposterMemberId":null,"reposterNick":"Lin","repostTime":"2026-12-19 10:00:00","post":{"id":24,"clubId":10,"authorMemberId":5,"isPinned":0,"content":"Bund loop","nickname":"Me","clubName":"城瘾跑团"}},{"id":24,"clubId":10,"authorMemberId":5,"isPinned":0,"content":"Bund loop","nickname":"Me"}]"#)
+        let snapshot = try await readService(t).read(.posts(clubID: 10, beforeID: nil, limit: 20), session: try session(), check: {})
+        XCTAssertEqual(snapshot.feedItems.map(\.id), ["r602", "p24"])
+        XCTAssertEqual(snapshot.posts.map(\.id), [24])
+    }
+
+    func testPostListStillRefusesConflictingCopiesOfOnePost() async throws {
+        let t = ClubPostRecorder()
+        t.reply = envelope(#"[{"itemType":"repost","repostId":602,"reposterMemberId":8,"post":{"id":24,"clubId":10,"isPinned":0,"content":"Bund loop","likeCount":3}},{"id":24,"clubId":10,"isPinned":0,"content":"Bund loop","likeCount":2}]"#)
+        do {
+            _ = try await readService(t).read(.posts(clubID: 10, beforeID: nil, limit: 20), session: try session(), check: {})
+            XCTFail("conflicting copies must not pick one version")
+        } catch let failure as ClubCommunityFailure {
+            XCTAssertEqual(failure, .stale)
+        }
+    }
+
     func testPostListSendsBeforeIDOnlyForALaterPage() async throws {
         let t = ClubPostRecorder()
         t.reply = envelope(#"{"rows":[{"id":18,"clubId":10,"isPinned":0,"content":"Earlier","nickname":"Zhou","createTime":"2026-11-19 08:00"}]}"#)
