@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 @MainActor private final class ClubChatViewModel: ObservableObject {
     @Published var phase: ClubChatPhase = .idle
@@ -44,6 +45,8 @@ import SwiftUI
             }
             .onDisappear { model.owner.suspend() }
             .cyDomainScreen(.player)
+            // QA-168: the club group chat (and its gate states) hides the shell's tab dock.
+            .preference(key: CheinHidesDock.self, value: true)
     }
 
     private var showsHistory: Bool {

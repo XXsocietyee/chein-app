@@ -426,6 +426,8 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             .onChange(of: phase) { _, next in
                 visibility.scene(active: next == .active)
                 avatar = nil
+                // QA-174: an account restored offline reads its profile again once the app is back in front.
+                if next == .active, session.accountRestoredOffline { Task { await session.refreshOwnAccount() } }
             }
             .onDisappear { visibility.disappear(); avatar = nil }
             .task(id: scope) {
@@ -555,6 +557,14 @@ extension MPParityRoute {
             } else {
                 MPParityDestination(route: .nativeEntry(path))
             }
+        case "merchant-home":
+            // QA-160: 切换到商家端 from 设置. Lane G keeps the in-app merchant side out of Release (the row opens the
+            // mini-program intro there instead); a direct link without it shows the unavailable state.
+            if PlayerLaunch.merchantCenterEnabled, session.account?.effectiveRole == "merchant" {
+                SessionMerchantWorkbenchView(session: session)
+            } else {
+                RouteUnavailableState()
+            }
         case "subpackageJourney/pages/xmas/index":
             PlayerChristmasRoutes(session: session)
         case "pages/play/circle/index":
@@ -564,6 +574,13 @@ extension MPParityRoute {
                 SessionClubChatView(clubID: id, session: session)
             } else {
                 MPParityDestination(route: .nativeEntry(path))
+            }
+        case CheinSessionPage.externalGameImport:
+            // QA-175 (owner #16 / #50): 导入游戏 from the publish menu / 我的模板 — link, QR or package file, 提交审核, 我的提交.
+            if session.account == nil {
+                NativeLoginHost(session: session)
+            } else {
+                PlayerGameImport(session: session)
             }
         case let member where member.hasPrefix("member-profile/"):
             if let id = Int(member.dropFirst("member-profile/".count)), id > 0 {
@@ -594,6 +611,23 @@ extension MPParityRoute {
         .cySheet(isPresented: $showsLogin) {
             LoginView(intent: .player).environmentObject(session)
         }
+    }
+}
+
+/// QA-175: the app's external game library and import, with the signed-in viewer's api/external-game bridge.
+@MainActor private struct PlayerGameImport: View {
+    let session: AppSession
+    @Environment(\.cheinLang) private var lang
+    @State private var store = ExternalGameStore()
+
+    var body: some View {
+        ScrollView {
+            ExternalGameLibrarySection(store: store, session: ExternalGameSessionRead.bridge(session))
+                .padding(.horizontal, CYSpacing.pageHorizontal)
+        }
+        .navigationTitle(Text(verbatim: lang == .zh ? "导入游戏" : "Import game"))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("publish.gameImport")
     }
 }
 

@@ -873,6 +873,8 @@ public enum ChinaReviewedRouteCapability {
         if isPlatformPassOrderWrite(request) { throw APIError.notConfigured }
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
            TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base) { return }
+        if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
+           TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: base) { return }
         guard admitsChinaProductionCall(url) else { throw APIError.notConfigured }
     }
 

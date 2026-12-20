@@ -1066,6 +1066,8 @@ import SwiftUI
                     SocialPublicProfileView(memberID: id, reader: session.socialAccountReader, squareReader: session.squareReader,
                                             actions: session.socialActionCoordinator, initialTab: query["tab"])
                         .environment(\.socialConversationDestination, session.socialConversationDestination) // A2-03 发消息
+                        // QA-165: the 举报 sheet reads this context; without it a signed-in viewer was told to sign in.
+                        .environment(\.ugcSafetyContext, session.makeUGCSafetyContext())
                 }
             } else { MPUserInfoMissingView() }
         case "subpackageRoam/history/index":

@@ -105,6 +105,8 @@ private struct L06RouteStack: View {
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.stack.count > 1) }
+        // QA-168: a pushed chat (DM or group) hides the shell dock; set here too, outside the navigation stack.
+        .background { Color.clear.preference(key: CheinHidesDock.self, value: ["im-chat", "channel-chat"].contains(session.stack.last?.pageID ?? "")) }
         .onAppear { session.lang = lang }
         .onChange(of: lang) { _, new in session.lang = new }
     }
@@ -143,6 +145,9 @@ private struct L06RouteStack: View {
         guard L06Live.data != nil else { return false }
         switch route.pageID {
         case "im-list":
+            return route.state == "normal"
+        case "im-new":
+            // QA-169: recent direct chats from the live conversation list (People.swift L06NewMessages).
             return route.state == "normal"
         case "im-chat":
             guard let raw = route.params["conversation"], let id = Int(raw) else { return false }

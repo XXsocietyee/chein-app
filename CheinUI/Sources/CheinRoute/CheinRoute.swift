@@ -43,6 +43,13 @@ public enum CheinRoute {
 public enum CheinSessionPage {
     public static let orders = "subpackageMember/order/order"
 
+    /// QA-175 / owner 12-19 #16 #50: the app's game import (link / QR / package file, 提交审核, 我的提交;
+    /// `api/external-game/*`), opened from 导入游戏 in the publish menu and 我的模板.
+    public static let externalGameImport = "external-game-import"
+
+    /// QA-175: 导入游戏 is a live page whenever live providers are registered (the session host renders it).
+    public static var gameImportLive: Bool { CheinData.liveFlag }
+
     /// A club's group chat (`POST api/club/chat`), opened from the club page's 进入频道.
     public static func clubChat(id: String) -> String { "club-chat/\(id)" }
 
@@ -166,6 +173,8 @@ public enum CheinSessionPage {
         case "publish-activity": "pages/publish/activity/index"
         case "publish-topic": "pages/publish/topicadd/topicadd"
         case "publish-template": "pages/publish/template-intro/index"
+        // QA-160: 切换到商家端 (merchant account, in-app merchant side enabled) opens the session's merchant workbench.
+        case "merchant-home": "merchant-home"
         case "my-projects", "project-edit", "template-editor", "topic-pricing", "publish-map",
              "topic-pricing-partner", "topic-merchant-info", "topic-merchant-apply":
             "subpackageA/pages/myproject/index"

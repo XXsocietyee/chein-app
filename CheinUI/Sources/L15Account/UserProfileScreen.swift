@@ -24,8 +24,9 @@ struct UserProfileScreen: View {
         _phase = State(initialValue: state)
     }
 
+    /// QA-173: live sessions have no follow list to open (the backend has no `api/user/follow-list`).
     private var canSelectMember: Bool {
-        sessionPage != nil && CheinSessionPage.path(for: "follow-list") != nil
+        L15ALive.data == nil && sessionPage != nil && CheinSessionPage.path(for: "follow-list") != nil
     }
 
     private var isSelf: Bool { phase == "self" || params["self"] == "1" }
@@ -267,8 +268,8 @@ struct UserProfileScreen: View {
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
         .buttonStyle(AccountPressStyle())
-        // MP cy-profile shows counts only; the server has no follow-list route.
-        .disabled(liveSelf != nil)
+        // MP cy-profile shows counts only; the server has no follow-list route (QA-173: also while the live profile loads).
+        .disabled(liveSelf != nil || L15ALive.data != nil)
     }
 
     private var actions: some View {

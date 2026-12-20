@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -18,6 +19,8 @@ struct SettingsScreen: View {
     /// Live download-cache size; nil keeps the prototype figure.
     @State private var liveCacheBytes: Int64?
     @State private var clubBusy = false
+    /// QA-160: 成为商家 vs 切换到商家端, from the live account role (prototype: 成为商家).
+    @State private var merchantEntry: L15SettingsMerchantEntry = .become
     @State private var presentedAudit = false
     @State private var choosingLanguage = false
 
@@ -163,6 +166,11 @@ struct SettingsScreen: View {
     @ViewBuilder private var identity: some View {
         if phase == "club" {
             AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag.fill", tint: .orange, action: openClub)
+        } else if case .merchant(let inApp) = merchantEntry {
+            // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
+            // Without the in-app merchant side the intro says the back-office is in the mini-program.
+            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro")) })
+                .accessibilityIdentifier("settings.switchToMerchant")
         } else {
             ZStack(alignment: .trailing) {
                 AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", tint: .orange, action: openClubApply)
@@ -172,10 +180,9 @@ struct SettingsScreen: View {
                         .allowsHitTesting(false)
                 }
             }
-            // The player app hides merchant onboarding (`L02MerchantAccess.hidden`): live would land on the home feed.
-            if L15SettingsSource.data == nil {
-                AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to("merchant-intro")) })
-            }
+            // QA-160 (OWNER-DECISIONS-1219 #3): 成为商家 opens the intro that links to the mini-program (merchant-intro).
+            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: .green, action: { hub.go(CheinLink.to("merchant-intro")) })
+                .accessibilityIdentifier("settings.becomeMerchant")
         }
     }
 
@@ -314,6 +321,7 @@ struct SettingsScreen: View {
         case .failed: next = "offline"
         case .ready(let isClubLeader): next = isClubLeader ? "club" : "normal"
         }
+        merchantEntry = live.settingsMerchantEntry()
         withAnimation(CheinMotion.pop) { phase = next }
     }
 
@@ -495,6 +503,34 @@ private struct GovRecord: Identifiable {
     var canAppeal: Bool
     var tone: GovTone
 
+    /// A live record (`L15SettingsData.governanceRecords`); server text stays as it is in both languages.
+    init(live: L15SettingsGovernanceRecord) {
+        id = live.id
+        type = C(live.typeZh, live.typeEn)
+        label = C(live.labelZh, live.labelEn)
+        meta = C(live.metaZh, live.metaEn)
+        note = live.noteZh.map { C($0, live.noteEn ?? $0) }
+        reason = live.reason.map { C($0, $0) }
+        canAppeal = live.canAppeal
+        switch live.tone {
+        case .alert: tone = .alert
+        case .pending: tone = .pending
+        case .reversed: tone = .reversed
+        case .expired: tone = .expired
+        }
+    }
+
+    init(id: String, type: CheinCopy, label: CheinCopy, meta: CheinCopy, note: CheinCopy?, reason: CheinCopy?, canAppeal: Bool, tone: GovTone) {
+        self.id = id
+        self.type = type
+        self.label = label
+        self.meta = meta
+        self.note = note
+        self.reason = reason
+        self.canAppeal = canAppeal
+        self.tone = tone
+    }
+
     static func fixture() -> [GovRecord] {
         [
             GovRecord(
@@ -555,12 +591,15 @@ private struct GovernanceSheet: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.laneDismiss) private var dismiss
     @State private var mode: String
-    @State private var rows = GovRecord.fixture()
+    /// QA-170: prototype rows only without a live provider in a samples build; live data starts empty and loads.
+    @State private var rows: [GovRecord]
     @State private var reason = ""
     @State private var appealBusy = false
 
     init(mode: String) {
-        _mode = State(initialValue: mode)
+        let live = L15SettingsSource.data != nil
+        _mode = State(initialValue: live ? "gov-loading" : (CheinData.samplesAllowed ? mode : "gov-empty"))
+        _rows = State(initialValue: !live && CheinData.samplesAllowed ? GovRecord.fixture() : [])
     }
 
     private var listing: Bool {
@@ -590,15 +629,36 @@ private struct GovernanceSheet: View {
                     }
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
-                    CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
-                        dismiss()
-                        hub.go(CheinLink.to("appeal"))
+                    if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
+                        CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
+                            dismiss()
+                            hub.go(CheinLink.to("appeal"))
+                        }
+                        .padding(.horizontal, CheinSpace.side)
                     }
-                    .padding(.horizontal, CheinSpace.side)
                 }
             }
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinSpace.side)
+        }
+        .task { await loadLive() }
+    }
+
+    /// Live read of my dispositions; the list, the empty state, sign-in or an honest error, never sample rows.
+    @MainActor private func loadLive() async {
+        guard let live = L15SettingsSource.data else { return }
+        let read: L15SettingsGovernanceRead = await live.governanceRecords()
+        withAnimation(CheinMotion.pop) {
+            switch read {
+            case .signedOut:
+                rows = []
+                mode = "gov-signed-out"
+            case .failed(let message):
+                if rows.isEmpty { mode = "gov-error" } else { hub.say(C(message, message), haptic: .warning) }
+            case .loaded(let records):
+                rows = records.map(GovRecord.init(live:))
+                mode = rows.isEmpty ? "gov-empty" : "list"
+            }
         }
     }
 
@@ -621,7 +681,12 @@ private struct GovernanceSheet: View {
                 actionTitle: C("重试", "Retry"),
                 glyph: "wifi.slash"
             ) {
-                withAnimation(CheinMotion.pop) { mode = "list" }
+                if L15SettingsSource.data != nil {
+                    mode = "gov-loading"
+                    Task { await loadLive() }
+                } else {
+                    withAnimation(CheinMotion.pop) { mode = "list" }
+                }
             }
         case "gov-empty":
             Text(hub.text(C("暂无处置记录。", "No moderation records.")))
@@ -733,6 +798,25 @@ private struct GovernanceSheet: View {
         }
         guard !appealBusy else { return }
         appealBusy = true
+        if let live = L15SettingsSource.data {
+            Task { @MainActor in
+                let result: L15SettingsAppealResult = await live.governanceAppeal(recordID: id, reason: trimmed)
+                appealBusy = false
+                switch result {
+                case .submitted:
+                    reason = ""
+                    hub.say(C("申诉已提交", "Appeal submitted"))
+                    await loadLive()
+                case .unconfirmed(let message):
+                    reason = ""
+                    hub.say(C(message, message), haptic: .warning)
+                    await loadLive()
+                case .failed(let message):
+                    hub.say(C(message, message), haptic: .warning)
+                }
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard appealBusy else { return }

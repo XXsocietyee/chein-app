@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct InvitePage: View {
     @Environment(\.cheinLang) private var lang
@@ -26,6 +27,11 @@ struct InvitePage: View {
     }
 
     private var syncing: Bool { phase == "pending-sync" }
+    /// QA-164: the invite code is prototype-only (preview / DEBUG samples). The backend issues no personal invite
+    /// code, so live mode (or Release without a provider) hides the code, its reward line and the copy button.
+    private var sampleInviteCode: String? {
+        L16Live.data == nil && CheinData.samplesAllowed ? "CY8816" : nil
+    }
     private var months: [L16InviteMonth] {
         if let liveInvitees { return L16LiveMap.inviteMonths(liveInvitees) }
         if L16Live.data != nil { return [] }
@@ -156,27 +162,40 @@ struct InvitePage: View {
         .l16Sheet(isPresented: $shareCard) {
             L16Sheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), onConfirm: { shareOpen = true }) {
                 VStack(spacing: CheinSpace.side) {
-                    Text(CheinCopy(zh: "我的邀请码", en: "My invite code").text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                    Text("CY8816")
-                        .font(Font.chein(.largeTitle, weight: .heavy).monospacedDigit())
-                        .tracking(CheinRadius.xs / 2)
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .textSelection(.enabled)
-                    Text(CheinCopy(zh: "好友首次购买后，你获得 120 积分", en: "You earn 120 points after a friend's first purchase").text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let code = sampleInviteCode {
+                        Text(CheinCopy(zh: "我的邀请码", en: "My invite code").text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                        Text(code)
+                            .font(Font.chein(.largeTitle, weight: .heavy).monospacedDigit())
+                            .tracking(CheinRadius.xs / 2)
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .textSelection(.enabled)
+                        Text(CheinCopy(zh: "好友首次购买后，你获得 120 积分", en: "You earn 120 points after a friend's first purchase").text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        // QA-164: the backend has no personal invite code or fixed reward (MP myinvite shares
+                        // `/pages/index/index?inviter=<userId>`); live mode shows no code and no made-up amount.
+                        Text(CheinCopy(zh: "好友通过你的邀请首次购买后，你会获得积分", en: "You'll earn points after a friend makes their first purchase through your invite").text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 HStack(spacing: CheinSpace.side) {
-                    CheinButton(CheinCopy(zh: "复制邀请码", en: "Copy invite code").text(lang), kind: .secondary) {
-                        bus.say(CheinCopy(zh: "已复制邀请码 CY8816", en: "Copied invite code CY8816"), lang: lang)
-                        shareCard = false
+                    if let code = sampleInviteCode {
+                        CheinButton(CheinCopy(zh: "复制邀请码", en: "Copy invite code").text(lang), kind: .secondary) {
+                            L16GrowClipboard.copy(code)
+                            bus.say(CheinCopy(zh: "已复制邀请码 \(code)", en: "Copied invite code \(code)"), lang: lang)
+                            shareCard = false
+                        }
                     }
                     CheinButton(CheinCopy(zh: "分享给好友", en: "Share with friends").text(lang)) {
                         shareOpen = true

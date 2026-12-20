@@ -78,6 +78,8 @@ public struct ProfileEditService: ProfileEditServing, ProfileAvatarEditServing {
         } catch { throw ProfileEditWriteError.notSent }
         let data: Data, status: Int
         do { (data, status) = try await transport.send(prepared) }
+        // QA-171: the route gate refuses before anything is sent; that is "not sent", never an unconfirmed (locked) save.
+        catch APIError.notConfigured { throw ProfileEditWriteError.notSent }
         catch { throw ProfileEditWriteError.outcomeUnknown }
         guard !Task.isCancelled else { throw ProfileEditWriteError.outcomeUnknown }
         let envelope = try? JSONDecoder().decode(Response.self, from: data)

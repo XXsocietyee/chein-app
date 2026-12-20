@@ -688,8 +688,13 @@ final class L01Session: ObservableObject {
             L01MenuItem(title: CheinCopy(zh: "保存", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已保存", en: "Saved")) },
             L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "链接已复制", en: "Link copied")) },
             L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this")) },
-            L01MenuItem(title: CheinCopy(zh: "屏蔽", en: "Block")) { [weak self] in self?.toast(CheinCopy(zh: "已屏蔽", en: "Blocked")) },
-            L01MenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.toast(CheinCopy(zh: "已提交举报", en: "Report submitted")) }
+            // QA-166: a card with no server id cannot be blocked or reported; outside previews say so instead of a fake success.
+            L01MenuItem(title: CheinCopy(zh: "屏蔽", en: "Block")) { [weak self] in
+                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已屏蔽", en: "Blocked") : CheinCopy(zh: "这条内容暂时不能屏蔽", en: "This post can't be blocked right now"))
+            },
+            L01MenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in
+                self?.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已提交举报", en: "Report submitted") : CheinCopy(zh: "这条内容暂时不能举报", en: "This post can't be reported right now"))
+            }
         ])
     }
 
@@ -761,8 +766,8 @@ final class L01Session: ObservableObject {
             L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { [weak self] in self?.open("publish-topic") },
             L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") }
         ]
-        // Game import has no backend yet; Release hides the entry.
-        if CheinData.showsSample("game-import") {
+        // QA-175 (owner #16 / #50): live opens the app's game import (api/external-game/*); samples keep the prototype.
+        if CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive {
             items.append(L01MenuItem(title: CheinCopy(zh: "导入游戏", en: "Import game")) { [weak self] in self?.open("game-import") })
         }
         return L01Menu(

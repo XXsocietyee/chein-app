@@ -957,7 +957,12 @@ struct L01ThreadCard: View {
         ]
         return L01Menu(title: CheinCopy(zh: "选择举报原因", en: "Choose a report reason"), items: reasons.map { reason in
             L01MenuItem(title: reason) { [session] in
-                guard let safety = CheinSafety.data else { return }
+                // QA-166: never drop a report silently; no provider is an honest failure.
+                guard let safety = CheinSafety.data else {
+                    let text = CheinSafety.failureText(.failed(message: nil))
+                    session.toast(CheinCopy(zh: text.zh, en: text.en))
+                    return
+                }
                 Task { @MainActor in
                     let result = await safety.report(.post(id: id), reason: reason.zh, note: "")
                     let text = result == .done ? (zh: "已提交举报，我们会尽快处理", en: "Report sent. We'll review it soon.") : CheinSafety.failureText(result)

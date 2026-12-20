@@ -181,29 +181,54 @@ import QuestifyCore
         return .ready
     }
 
+    /// MP `utils/location/last-location.js` FIXED: the point `subpackageRoam/nearby` reads around when no fix is available.
+    private static let fallbackLatitude: Double = 31.230416
+    private static let fallbackLongitude: Double = 121.473701
+
+    private func text(_ key: String) -> String {
+        appLocalized(String.LocalizationValue(key), locale: .current)
+    }
+
+    /// QA-172: MP `subpackageRoam/nearby` `fetchTeams` → `GET /api/team/nearby?lat&lng&radius` (ApiPlayTeamController
+    /// `@GetMapping("/nearby")`). A missing fix no longer stops the read: like the MP it reads around the fallback point
+    /// and says so; every refusal before the request names its reason instead of an empty failure.
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby> {
-        guard let session else { return .failed(message: "") }
-        var area: RoamSearchArea? = session.roamArea
-        if area == nil {
-            area = try? await session.locateRoamArea()
-        }
-        guard let center = area else { return .failed(message: "") }
+        guard let session else { return .failed(message: text("nearby.unconfigured")) }
         let coordinator: NearbyTeamCoordinator = session.makeNearbyTeamCoordinator()
         coordinator.bind(session.nearbyTeamSession)
-        guard coordinator.configured, coordinator.authenticated else { return .failed(message: "") }
-        let query = NearbyQueryContext(latitude: center.coordinate.latitude, longitude: center.coordinate.longitude, radius: radiusMeters)
-        guard query.valid else { return .failed(message: "") }
+        guard coordinator.authenticated else {
+            return .failed(message: text(session.account == nil ? "nearby.signIn" : "nearby.w208.denied"))
+        }
+        guard coordinator.configured else { return .failed(message: text("nearby.unconfigured")) }
+        var latitude: Double = Self.fallbackLatitude
+        var longitude: Double = Self.fallbackLongitude
+        var hint: String?
+        if let area = session.roamArea {
+            latitude = area.coordinate.latitude
+            longitude = area.coordinate.longitude
+        } else if let area = try? await session.locateRoamArea() {
+            latitude = area.coordinate.latitude
+            longitude = area.coordinate.longitude
+        } else {
+            if Task.isCancelled { return .loading }
+            hint = text("nearby.locationFallback")
+        }
+        let query = NearbyQueryContext(latitude: latitude, longitude: longitude, radius: radiusMeters)
+        guard query.valid else { return .failed(message: text("nearby.context.invalid")) }
         await coordinator.loadNearby(query)
         if Task.isCancelled { return .loading }
-        guard coordinator.messageKey == nil else { return .failed(message: "") }
+        if let key = coordinator.messageKey {
+            return .failed(message: coordinator.serverMessage.isEmpty ? text(key) : coordinator.serverMessage)
+        }
         nearbyCoordinator = coordinator
         nearbyOwner = session.teamViewIdentity
         let teams: [L03LiveTeam] = coordinator.teams.map { Self.team($0) }
         return .loaded(L03LiveNearby(
-            latitude: center.coordinate.latitude,
-            longitude: center.coordinate.longitude,
+            latitude: latitude,
+            longitude: longitude,
             radiusMeters: radiusMeters,
-            teams: teams
+            teams: teams,
+            locationHint: hint
         ))
     }
 
