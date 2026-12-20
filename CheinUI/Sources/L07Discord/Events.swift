@@ -952,27 +952,28 @@ struct DiscordEventCreatePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                DiscordSubtitle(copy: DiscordData.inServer)
-                // Prototype `.field>label` floats at the top-left of the field (12 pt ink3), not as a section title.
-                DiscordField(label: CheinCopy(zh: "活动地点", en: "Event location"), insetLabel: true) {
-                    VStack(spacing: CheinRadius.s) {
+                DiscordSubtitle(copy: DiscordData.server)
+                // Reference: 地点 is a section label over one card of two choices with a trailing checkmark.
+                DiscordField(label: CheinCopy(zh: "地点", en: "Location")) {
+                    DiscordChoiceGroup {
                         DiscordChoice(
                             title: CheinCopy(zh: "语音频道", en: "Voice channel"),
-                            detail: CheinCopy(zh: "在 #语音 里举行", en: "Held in #voice"),
-                            symbol: "speaker.wave.2",
+                            detail: CheinCopy(zh: "#语音", en: "#voice"),
+                            symbol: "speaker.wave.2.fill",
                             selected: session.eventVoice
                         ) { session.eventVoice = true }
                         DiscordChoice(
                             title: CheinCopy(zh: "线下集合点", en: "In-person meet-up point"),
-                            detail: CheinCopy(zh: "填写地址，成员可一键导航", en: "Enter an address so members can navigate in one tap"),
+                            detail: CheinCopy(zh: "成员可一键导航", en: "Members can navigate in one tap"),
                             symbol: "mappin",
-                            selected: !session.eventVoice
+                            selected: !session.eventVoice,
+                            separator: true
                         ) { session.eventVoice = false }
                     }
-                    .padding(.top, CheinSpace.sectionTop)
+                    .padding(.horizontal, -CheinSpace.side)
                 }
                 DiscordField(
-                    label: CheinCopy(zh: "活动名称", en: "Event name"),
+                    label: CheinCopy(zh: "名称", en: "Name"),
                     error: session.eventNameError ? missing : nil,
                     counter: session.eventName.isEmpty ? "0/40" : "\(session.eventName.count)/40",
                     insetLabel: true
@@ -988,21 +989,28 @@ struct DiscordEventCreatePage: View {
                             }
                         }
                 }
-                DiscordField(label: CheinCopy(zh: "开始时间", en: "Start time"), insetLabel: true) {
-                    HStack(spacing: CheinRadius.s) {
+                // Reference: one row card — 开始 on the left, the date and time as raised chips on the right.
+                DiscordField(label: CheinCopy(zh: "时间", en: "Time")) {
+                    HStack(spacing: CheinRadius.xs) {
+                        DiscordText(copy: CheinCopy(zh: "开始", en: "Starts"), style: .body, weight: .medium)
+                        Spacer(minLength: CheinRadius.xs)
                         TextField(CheinCopy(zh: "日期", en: "Date").text(lang), text: $dateDraft)
-                            .discordInsetInput()
+                            .discordChip()
+                            .frame(maxWidth: CheinSpace.rowHeight + CheinSpace.side * 2)
                         TextField(CheinCopy(zh: "时间", en: "Time").text(lang), text: $timeDraft)
-                            .discordInsetInput()
-                            .frame(maxWidth: CheinSpace.rowHeight + CheinSpace.side * 3)
+                            .discordChip()
+                            .frame(maxWidth: CheinSpace.rowHeight + CheinRadius.xs)
                     }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
                 DiscordField(
-                    label: CheinCopy(zh: "活动介绍", en: "Event description"),
+                    label: CheinCopy(zh: "介绍", en: "Description"),
                     insetLabel: true
                 ) {
                     TextField(
-                        CheinCopy(zh: "说说这次活动要做什么（选填）", en: "What will this event do? (optional)").text(lang),
+                        CheinCopy(zh: "这次活动做什么（选填）", en: "What's this event about? (optional)").text(lang),
                         text: session.binding(\.eventAbout),
                         axis: .vertical
                     )

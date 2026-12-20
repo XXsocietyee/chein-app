@@ -13,6 +13,8 @@ enum DiscordMeasure {
     static var avatarSmall: CGFloat { CheinSpace.side + CheinRadius.s }
     static var tile: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
     static var radio: CGFloat { CheinSpace.titleToContent }
+    /// `.dcx-choice .ic` 28 pt tile.
+    static let choiceTile: CGFloat = 28
     static var upload: CGFloat { CheinSpace.rowHeight + CheinSpace.side + CheinRadius.m }
     /// `.cell { padding: 12px 18px }` with a 40 pt icon → 64 pt row.
     static let cell: CGFloat = 64
@@ -102,6 +104,20 @@ extension View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .animation(CheinMotion.press, value: error)
+    }
+}
+
+extension View {
+    /// Reference `.dcx-time` chip: a raised rounded chip holding a short centred value (date, time).
+    func discordChip() -> some View {
+        self
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .multilineTextAlignment(.center)
+            .textFieldStyle(.plain)
+            .padding(.horizontal, CheinRadius.xs)
+            .frame(minHeight: CheinHit.minimum - 8)
+            .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.xs))
     }
 }
 
@@ -862,11 +878,15 @@ struct DiscordSearchField: View {
     }
 }
 
+/// One option of a single-choice list (`.dcx-choice` in the reference): a small icon tile, title + one-line detail,
+/// and a trailing accent checkmark on the selected row. Rows sit together in one `DiscordChoiceGroup` card,
+/// separated by hairlines that start at the text.
 struct DiscordChoice: View {
     let title: CheinCopy
     let detail: CheinCopy
     let symbol: String
     let selected: Bool
+    var separator: Bool = false
     let action: () -> Void
 
     @State private var taps = 0
@@ -878,40 +898,61 @@ struct DiscordChoice: View {
         } label: {
             HStack(spacing: CheinRadius.s) {
                 Image(systemName: symbol)
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: DiscordMeasure.tile, height: DiscordMeasure.tile)
-                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    .frame(width: DiscordMeasure.choiceTile, height: DiscordMeasure.choiceTile)
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs - 2))
+                VStack(alignment: .leading, spacing: 2) {
                     DiscordText(copy: title, style: .body, weight: .semibold)
-                    DiscordText(copy: detail, style: .footnote, color: CheinColor.textTertiary)
+                    DiscordText(copy: detail, style: .footnote, color: CheinColor.textSecondary)
                 }
-                Spacer(minLength: CheinRadius.s)
-                DiscordRadioMark(on: selected)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, CheinRadius.s)
+                .overlay(alignment: .top) {
+                    if separator {
+                        Rectangle().fill(CheinColor.separator).frame(height: 0.5).accessibilityHidden(true)
+                    }
+                }
+                DiscordCheck(on: selected)
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(selected ? CheinColor.accent.opacity(0.12) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .overlay {
-                CheinRadius.continuous(CheinRadius.m)
-                    .strokeBorder(selected ? CheinColor.accent : Color.clear)
-            }
             .contentShape(Rectangle())
         }
         .buttonStyle(DiscordPress())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .cheinHaptic(.selection, trigger: taps)
     }
 }
 
-struct DiscordRadioMark: View {
+/// The card that holds a single-choice list (`DiscordChoice` / `DiscordRadioRow` rows).
+struct DiscordChoiceGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// Selected mark for single-choice rows: the accent checkmark (iOS list selection), nothing when unselected.
+struct DiscordCheck: View {
     let on: Bool
 
     var body: some View {
         ZStack {
-            Circle().fill(on ? CheinColor.accent : CheinColor.textTertiary)
-            Circle().fill(CheinColor.surface).padding(on ? CheinRadius.s : CheinRadius.xs)
+            if on {
+                Image(systemName: "checkmark")
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.accent)
+                    .transition(.scale.combined(with: .opacity))
+            }
         }
         .frame(width: DiscordMeasure.radio, height: DiscordMeasure.radio)
+        .animation(CheinMotion.pop, value: on)
         .accessibilityHidden(true)
     }
 }
@@ -919,6 +960,7 @@ struct DiscordRadioMark: View {
 struct DiscordRadioRow: View {
     let title: CheinCopy
     let selected: Bool
+    var separator: Bool = false
     let action: () -> Void
 
     @State private var taps = 0
@@ -929,12 +971,19 @@ struct DiscordRadioRow: View {
             action()
         } label: {
             HStack(spacing: CheinRadius.s) {
-                DiscordText(copy: title, style: .subhead)
+                DiscordText(copy: title, style: .body)
                 Spacer(minLength: CheinRadius.s)
-                DiscordRadioMark(on: selected)
+                DiscordCheck(on: selected)
             }
-            .padding(.horizontal, DiscordMeasure.radioSide)
-            .frame(maxWidth: .infinity, minHeight: DiscordMeasure.radioRow, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: DiscordMeasure.radioRow + CheinRadius.xs, alignment: .leading)
+            .overlay(alignment: .top) {
+                if separator {
+                    Rectangle().fill(CheinColor.separator).frame(height: 0.5)
+                        .padding(.leading, CheinSpace.side)
+                        .accessibilityHidden(true)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(DiscordPress())
