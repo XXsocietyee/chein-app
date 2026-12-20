@@ -57,6 +57,21 @@ import CoreLocation
         do { for try await _ in stream { XCTFail() } } catch {}
         XCTAssertEqual(sensor.starts, 0)
     }
+    /// QA-093: the camera / library sheet belongs to the innermost host (the open kit sheet), never the page under it.
+    func testOnlyTheInnermostSheetHostPresentsDeviceSheets() {
+        let provider = PlayNativeDeviceProvider(grants: [.photo])
+        let page = UUID(), kit = UUID()
+        provider.enterSheetHost(page)
+        XCTAssertTrue(provider.presentsSheets(page))
+        provider.enterSheetHost(kit)
+        XCTAssertFalse(provider.presentsSheets(page))
+        XCTAssertTrue(provider.presentsSheets(kit))
+        provider.leaveSheetHost(kit)
+        XCTAssertTrue(provider.presentsSheets(page))
+        provider.leaveSheetHost(page)
+        XCTAssertFalse(provider.presentsSheets(page))
+    }
+
     func testScopedDeviceWrapperCannotElevateNativeProvider() {
         let provider = RuntimePlayDeviceProvider(native: PlayNativeDeviceProvider(grants: []), location: RuntimeAppTestLocation(), grants: [.photo, .scan, .motion], isCurrent: { true })
         XCTAssertTrue(provider.supported.isEmpty)

@@ -38,7 +38,7 @@ struct AppealPage: View {
             liveItems = []
             phase = "empty"
         case .failed(let message):
-            phase = message == "signed-out" ? "signed-out" : "error"
+            phase = message == "signed-out" || message == "not-open" ? message : "error"
         case .loading:
             break
         }
@@ -56,6 +56,8 @@ struct AppealPage: View {
                 switch phase {
                 case "loading":
                     L16ComplSkeleton(kind: .list)
+                case "not-open":
+                    CheinUnavailable()
                 case "error":
                     L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "申诉记录加载失败", en: "Couldn’t load appeal records"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }

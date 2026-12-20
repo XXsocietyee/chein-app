@@ -19,6 +19,7 @@ struct SettingsScreen: View {
     @State private var liveCacheBytes: Int64?
     @State private var clubBusy = false
     @State private var presentedAudit = false
+    @State private var choosingLanguage = false
 
     init(state: String) {
         self.state = state
@@ -133,6 +134,11 @@ struct SettingsScreen: View {
             withAnimation(CheinMotion.pop) { phase = "normal" }
             refreshingPermission = false
             hub.say(C("已刷新", "Refreshed"))
+        }
+        .confirmationDialog(hub.text(C("选择语言", "Choose language")), isPresented: $choosingLanguage, titleVisibility: .visible) {
+            Button(hub.text(C("简体中文", "简体中文"))) { choose(.zh) }
+            Button(hub.text(C("English", "English"))) { choose(.en) }
+            Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
@@ -253,18 +259,13 @@ struct SettingsScreen: View {
 
     private func language() {
         hub.pulse(.light)
-        deck.menu(C("选择语言", "Choose language"), [
-            LaneItem(title: C("简体中文", "简体中文")) {
-                withAnimation(CheinMotion.glass) { hub.lang = .zh }
-                setLang?(.zh)
-                hub.say(C("已切换为简体中文", "已切换为简体中文"))
-            },
-            LaneItem(title: C("English", "English")) {
-                withAnimation(CheinMotion.glass) { hub.lang = .en }
-                setLang?(.en)
-                hub.say(C("Language set to English", "Language set to English"))
-            }
-        ])
+        choosingLanguage = true
+    }
+
+    private func choose(_ lang: CheinLang) {
+        withAnimation(CheinMotion.glass) { hub.lang = lang }
+        setLang?(lang)
+        hub.say(lang == .en ? C("Language set to English", "Language set to English") : C("已切换为简体中文", "已切换为简体中文"))
     }
 
     private var cacheValue: CheinCopy {
