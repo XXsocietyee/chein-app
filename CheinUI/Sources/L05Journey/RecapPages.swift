@@ -403,11 +403,14 @@ struct GameRecapPage: View {
                 ForEach(L05Recap.stations.indices, id: \.self) { index in
                     CheinSeal(L05Recap.stations[index].1, size: 40, rotation: L05Recap.tilts[index])
                 }
-                Text(verbatim: "18")
-                    .font(.cheinSeal(size: 20))
-                    .foregroundStyle(CheinColor.d20Ink)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(CheinColor.d20Light)
                     .frame(width: 40, height: 40)
-                    .background(CheinColor.d20Light, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .overlay {
+                        Text(verbatim: "18")
+                            .font(.cheinSeal(size: 20))
+                            .foregroundStyle(CheinColor.d20Ink)
+                    }
                     .rotationEffect(.degrees(-8))
             }
             .frame(maxWidth: .infinity)

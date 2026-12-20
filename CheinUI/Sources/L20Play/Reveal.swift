@@ -800,11 +800,14 @@ struct RevealSteps: View {
                 VStack(spacing: 0) {
                     if index > 0 { Rectangle().fill(CheinColor.separator).frame(height: 0.5).padding(.leading, CheinSpace.side + 40) }
                     HStack(spacing: 14) {
-                        Text("\(index + 1)")
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                        Circle()
+                            .fill(CheinColor.strong)
                             .frame(width: 26, height: 26)
-                            .background(CheinColor.strong, in: Circle())
+                            .overlay {
+                                Text("\(index + 1)")
+                                    .font(.chein(.footnote, weight: .bold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                            }
                         Text(step)
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textPrimary)

@@ -1164,11 +1164,14 @@ private struct L08MeetMap: View {
                 .foregroundStyle(CheinPaper.jade.opacity(0.18))
                 .stroke(CheinPaper.jade, lineWidth: 1.2)
             Annotation("", coordinate: Self.point) {
-                Text(verbatim: "1")
-                    .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinPaper.onSeal)
+                Circle()
+                    .fill(CheinPaper.seal)
                     .frame(width: 24, height: 24)
-                    .background(CheinPaper.seal, in: Circle())
+                    .overlay {
+                        Text(verbatim: "1")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinPaper.onSeal)
+                    }
                     .overlay(Circle().strokeBorder(CheinPaper.ink, lineWidth: 1.5))
             }
             Annotation("", coordinate: me) {
