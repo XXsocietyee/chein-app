@@ -172,12 +172,17 @@ private indirect enum PlayStoredWire: Codable {
     }
 }
 private enum PlayStoredEvidence: Codable {
-    case answer(String), scan(String), location(longitude: Double, latitude: Double, coordinateSystem: String, accuracyMeters: Double?, measuredAt: Date?, simulatedBySoftware: Bool?), photo(uploadedURL: String), sensor(type: String, payload: [String: PlayStoredWire]), stationArrival
+    case answer(String), answerFix(text: String, longitude: Double, latitude: Double, accuracyMeters: Double?), scan(String), location(longitude: Double, latitude: Double, coordinateSystem: String, accuracyMeters: Double?, measuredAt: Date?, simulatedBySoftware: Bool?), photo(uploadedURL: String), sensor(type: String, payload: [String: PlayStoredWire]), stationArrival
 }
 extension PlayCompletionEvidence {
     public init(from decoder: Decoder) throws {
         switch try PlayStoredEvidence(from: decoder) {
         case .answer(let v): self = .answer(v)
+        case .answerFix(let text, let x, let y, let accuracy):
+            guard let fix = PlayAnswerFix(longitude: x, latitude: y, accuracyMeters: accuracy) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "answer fix"))
+            }
+            self = .answer(text, fix: fix)
         case .scan(let v): self = .scan(v)
         case .location(let x, let y, let system, let accuracy, let time, let simulated): self = .location(longitude: x, latitude: y, coordinateSystem: system, accuracyMeters: accuracy, measuredAt: time, simulatedBySoftware: simulated)
         case .photo(let v): self = .photo(uploadedURL: v)
@@ -188,7 +193,8 @@ extension PlayCompletionEvidence {
     public func encode(to encoder: Encoder) throws {
         let stored: PlayStoredEvidence
         switch self {
-        case .answer(let v): stored = .answer(v)
+        case .answer(let v, nil): stored = .answer(v)
+        case .answer(let v, let fix?): stored = .answerFix(text: v, longitude: fix.longitude, latitude: fix.latitude, accuracyMeters: fix.accuracyMeters)
         case .scan(let v): stored = .scan(v)
         case .location(let x, let y, let system, let accuracy, let time, let simulated): stored = .location(longitude: x, latitude: y, coordinateSystem: system, accuracyMeters: accuracy, measuredAt: time, simulatedBySoftware: simulated)
         case .photo(let v): stored = .photo(uploadedURL: v)

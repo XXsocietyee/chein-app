@@ -77,7 +77,15 @@ import QuestifyCore
     }
 
     func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome {
-        await submit(scope: scope, stationID: stationID, evidence: .answer(answer))
+        let fix = await answerFix()
+        return await submit(scope: scope, stationID: stationID, evidence: .answer(answer, fix: fix))
+    }
+
+    /// QA-091: like the mini-program, an answer carries the current fix when there is one; without it the server
+    /// refuses an answer that would start the run (开局前请先开启定位). No fix (denied, unavailable) sends none.
+    private func answerFix() async -> PlayAnswerFix? {
+        guard let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true)) else { return nil }
+        return PlayAnswerFix(longitude: fix.coordinate.longitude, latitude: fix.coordinate.latitude, accuracyMeters: fix.accuracyMeters)
     }
 
     func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome {
