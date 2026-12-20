@@ -166,7 +166,12 @@ struct L03WalkLivePage: View {
             presenceWanted = model.snap.presenceOn
         }
         .onDisappear { model.unbind() }
-        .onChange(of: scenePhase) { _, value in data.setForeground(value == .active) }
+        .onChange(of: scenePhase) { _, value in
+            // QA-108: `.inactive` (permission alert, Control Center, app switcher peek) is not leaving the walk;
+            // only `.background` is (mini-program onHide). Pausing on `.inactive` stopped the walk seconds after 继续漫游.
+            guard value != .inactive else { return }
+            data.setForeground(value == .active)
+        }
         .task(id: snap.phase == .active) { await pulseWhileActive() }
     }
 
@@ -604,7 +609,8 @@ struct L03WalkLivePage: View {
                 model.refresh()
             }
             // A walk holding background location keeps pulsing after Home; otherwise only in the foreground.
-            guard !Task.isCancelled, scenePhase == .active || model.snap.continuesInBackground else { return }
+            // `.inactive` keeps sampling (the recorder is still in the foreground); `.background` without a hold stops.
+            guard !Task.isCancelled, scenePhase != .background || model.snap.continuesInBackground else { return }
             await data.pulse()
             model.refresh()
         }
