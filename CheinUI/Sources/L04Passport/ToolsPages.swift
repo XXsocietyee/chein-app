@@ -124,7 +124,7 @@ struct MonthlyPage: View {
                 }
                 if zero == false && mode != "loading" && mode != "signed-out" { hero }
                 chips
-                if zero == false && mode == "normal" && weeks.isEmpty == false { chart }
+                if zero == false && mode == "normal" && (weeks.max() ?? 0) > 0 { chart }
                 if mode == "normal" && zero == false { rows }
                 if (mode == "normal" || mode == "empty") && (zero || items.isEmpty) {
                     Text(L04Copy.noneThisKind.text(lang))
@@ -190,22 +190,15 @@ struct MonthlyPage: View {
                 .padding(.bottom, CheinSpace.sectionTop)
                 .padding(.top, CheinRadius.xs)
             Text(L04Copy.routesDone.text(lang))
-                .font(.chein(.footnote))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
                 .padding(.top, CheinRadius.xs / 2)
                 .padding(.bottom, CheinSpace.side)
-            // `.§stats`: 26pt 800 italic readings, 60pt apart, 18pt above the chips.
-            HStack(alignment: .top, spacing: CheinSpace.side + CheinSpace.side + CheinSpace.titleToContent + CheinRadius.xs / 2) {
+            // `.§stats`: two equal columns (`flex: 1`) of 27 pt bold readings over 13 pt grey labels; no footnote.
+            HStack(alignment: .top, spacing: 0) {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
-            }
-            if mode == "normal" {
-                Text(L04Copy.recapFootnote.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .l04Wrap()
-                    .padding(.top, CheinRadius.s)
             }
         }
         // .§hero / .§stats are inset 20 pt.
@@ -215,13 +208,15 @@ struct MonthlyPage: View {
     private func sideStat(_ value: Int, _ label: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             Text("\(value)")
-                .font(L04Font(.title1, weight: .heavy, italic: true))
+                .font(.chein(.title1, weight: .bold).monospacedDigit())
                 .foregroundStyle(CheinColor.textPrimary)
+                .contentTransition(.numericText(value: Double(value)))
             Text(label.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var chips: some View {
@@ -239,14 +234,19 @@ struct MonthlyPage: View {
         }
     }
 
+    /// `.mr-chart`: "每周…" 20 pt title (22 above, 8 below), then a 177 pt surface card (22 pt corners, 14/16/12
+    /// padding) of 33 pt bars, 4 pt top corners; the peak or tapped week is white with its count, the rest 55 % white.
     private var chart: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
             Text(weeklyTitle(kind).text(lang))
-                .font(.chein(.body, weight: .bold))
+                .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap()
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs - 2)
             let peak = weeks.max() ?? 0
-            HStack(alignment: .bottom, spacing: CheinRadius.s) {
+            HStack(alignment: .bottom, spacing: CheinRadius.xs) {
                 ForEach(weeks.indices, id: \.self) { index in
                     let count = weeks[index]
                     let on = selectedWeek == index || (peak > 0 && count == peak)
@@ -254,42 +254,47 @@ struct MonthlyPage: View {
                         selectedWeek = index
                         session.say(weekOutcome(index + 1, count))
                     } label: {
-                        VStack(spacing: CheinRadius.xs) {
+                        VStack(spacing: CheinRadius.xs - 2) {
                             Text("\(count)")
                                 .font(.chein(.footnote, weight: .bold))
-                                .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
-                            // .§bar: 8 pt top corners, 4 pt bottom corners.
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .opacity(on ? 1 : 0)
                             UnevenRoundedRectangle(
-                                topLeadingRadius: CheinRadius.xs,
-                                bottomLeadingRadius: CheinRadius.xs / 2,
-                                bottomTrailingRadius: CheinRadius.xs / 2,
-                                topTrailingRadius: CheinRadius.xs,
+                                topLeadingRadius: CheinRadius.xs / 2,
+                                bottomLeadingRadius: 0,
+                                bottomTrailingRadius: 0,
+                                topTrailingRadius: CheinRadius.xs / 2,
                                 style: .continuous
                             )
-                                .fill(on ? CheinColor.primaryFill : CheinColor.secondaryFill)
-                                .frame(height: barHeight(count, peak: peak))
+                                .fill(on ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0.55))
+                                .frame(width: MonthlyChart.bar, height: barHeight(count, peak: peak))
                             Text(weekName(index + 1).text(lang))
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
                                 .l04Wrap(.center)
                         }
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .bottom)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .contentShape(Rectangle())
                     }
+                    .accessibilityLabel(Text(weekOutcome(index + 1, count).text(lang)))
                 }
             }
-            .frame(height: L04Metric.chart)
+            .padding(.top, CheinRadius.m - 2)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
+            .frame(minHeight: MonthlyChart.height)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
             .animation(CheinMotion.push, value: kind)
             .animation(CheinMotion.push, value: month)
             .animation(CheinMotion.push, value: selectedWeek)
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
+    /// `.§bar` height: `count / max × 118`; an empty week keeps a hairline so the column still reads.
     private func barHeight(_ count: Int, peak: Int) -> CGFloat {
-        let maxBar = CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s
-        let floor = CheinRadius.xs * 0.75
-        guard peak > 0, count > 0 else { return floor }
-        return max(floor, maxBar * CGFloat(count) / CGFloat(peak))
+        guard peak > 0, count > 0 else { return 0 }
+        return MonthlyChart.barMax * CGFloat(count) / CGFloat(peak)
     }
 
     private var items: [(String, CheinCopy)] {
@@ -1984,4 +1989,11 @@ fileprivate struct L04AnnPill: View {
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Capsule())
     }
+}
+
+/// tools.js `.mr-chart` metrics.
+private enum MonthlyChart {
+    static let height: CGFloat = 177
+    static let bar: CGFloat = 33
+    static let barMax: CGFloat = 118
 }
