@@ -345,7 +345,6 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
             CheinPaperStat(appLocalized("roam.session.arrived", locale: locale), value: "\(model.supplement?.footprintCount ?? 0)")
         ], size: 30, columns: 3)
     }
-    }
     /// Scene explore: a percent above 100, or none at all, paints 0.
     private var exploreText: String {
         let value = model.supplement?.explorePct
