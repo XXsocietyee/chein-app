@@ -254,15 +254,16 @@ fileprivate struct L01OnbDot: View {
                 let k = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.2) / 2.2
                 let e = 1 - pow(1 - k, 3)
                 Circle()
-                    .fill(CheinColor.accent.opacity(0.28))
+                    .fill(CheinPaper.discBlue.opacity(0.28))
                     .frame(width: halo, height: halo)
                     .scaleEffect(reduce ? 1 : 0.4 + 1.2 * e)
                     .opacity(reduce ? 0.5 : 1 - e)
             }
+            // Reference: the system "you are here" look — blue dot, white ring.
             Circle()
-                .fill(CheinColor.primaryFill)
+                .fill(CheinPaper.discBlue)
                 .frame(width: d, height: d)
-                .overlay(Circle().stroke(CheinColor.accent, lineWidth: ring).padding(-ring / 2))
+                .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: ring).padding(-ring / 2))
                 .shadow(color: CheinColor.ground.opacity(0.5), radius: 5, y: 2)
         }
         .frame(width: halo, height: halo)
@@ -287,8 +288,8 @@ fileprivate struct L01OnbWorld: View {
                 if showsMist { L01OnbMist(reveals: reveals) }
                 if let accuracy {
                     Circle()
-                        .fill(CheinColor.accent.opacity(0.16))
-                        .overlay(Circle().strokeBorder(CheinColor.accent.opacity(0.55), lineWidth: 1.5))
+                        .fill(CheinPaper.discBlue.opacity(0.16))
+                        .overlay(Circle().strokeBorder(CheinPaper.discBlue.opacity(0.55), lineWidth: 1.5))
                         .frame(width: L01OnbM.accuracy, height: L01OnbM.accuracy)
                         .position(x: accuracy.x * geo.size.width, y: accuracy.y * geo.size.height)
                 }
@@ -2418,7 +2419,6 @@ struct OnbAccountPage: View {
                         L01OnbPill(title: CheinCopy(zh: "以后再说", en: "Not now"), kind: .secondary, haptic: .light) { session.back() }
                     }
                     .padding(.top, 20)
-                    review
                 }
                 .padding(.horizontal, L01OnbM.pageInset)
             }
@@ -2433,41 +2433,6 @@ struct OnbAccountPage: View {
             guard session.currentID == "onb-account", session.sheet == nil else { return }
             open(key)
         }
-    }
-
-    private var review: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            L01Text(CheinCopy(zh: "审阅：其他需要登录的时刻", en: "Review: other moments that need sign-in"))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
-            HStack(spacing: CheinRadius.xs) {
-                reviewButton(CheinCopy(zh: "发布帖文", en: "Publish your post"), "post")
-                reviewButton(CheinCopy(zh: "购买门票", en: "Buy your tickets"), "buy")
-            }
-        }
-        .padding(.top, CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) {
-            Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
-        }
-        .padding(.top, 28)
-    }
-
-    private func reviewButton(_ title: CheinCopy, _ key: String) -> some View {
-        Button {
-            open(key)
-        } label: {
-            Text(title.text(lang))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(L01OnbPillStyle())
     }
 
     private func open(_ k: String) {

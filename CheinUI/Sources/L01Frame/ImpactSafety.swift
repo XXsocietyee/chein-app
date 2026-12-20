@@ -23,13 +23,14 @@ enum L01ImpactTime {
 
 /// iOS segmented control skinned per direction A (`00-r5a-kit.js` / `safety.js .sfy .seg`): 36 pt track of ink at 8 %,
 /// 10 radius, 2 pt inset; 32 pt thumb #4A3F35 (strong + ink 6 %), 8 radius, soft shadow; 14 semibold labels, ink2 → ink.
-/// English labels wrap instead of clipping.
+/// Labels stay on one line (shrinking slightly, e.g. 1900–1929); English and accessibility sizes wrap instead of clipping.
 struct L01ImpactSegmented: View {
     let titles: [CheinCopy]
     @Binding var index: Int
     var haptic: CheinHaptic = .selection
     var onPick: ((Int) -> Void)? = nil
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Namespace private var thumb
     @State private var taps = 0
@@ -46,9 +47,11 @@ struct L01ImpactSegmented: View {
                     Text(titles[i].text(lang))
                         .font(.chein(.subhead, weight: .semibold))
                         .multilineTextAlignment(.center)
+                        .lineLimit(lang == .zh && !typeSize.isAccessibilitySize ? 1 : nil)
+                        .minimumScaleFactor(0.8)
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textSecondary)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, minHeight: 32)
                         .background {
                             if index == i {
@@ -2099,7 +2102,7 @@ struct PrivacyNearbyPage: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, -CheinRadius.s)
+                .padding(.top, CheinFormMetrics.titleToSubtitle)
                 .padding(.bottom, CheinSpace.side)
             HStack(spacing: CheinRadius.xs) {
                 fuzzTile(real: true)
@@ -2210,13 +2213,28 @@ struct PrivacyNearbyPage: View {
                     startRadius: geo.size.width * 0.3,
                     endRadius: geo.size.width * 0.9
                 )
+                if hidden {
+                    VStack(spacing: CheinRadius.xs) {
+                        Image(systemName: "eye.slash")
+                            .font(.chein(.title2))
+                        L01Text(CheinCopy(zh: "没有人能看到你", en: "No one can see you"))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.horizontal, CheinRadius.s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CheinColor.ground.opacity(0.42)) // `.hide`: the map stays readable through the blur (reference)
+                    .background(.ultraThinMaterial)
+                    .transition(.opacity)
+                }
                 if real {
                     Circle()
-                        .fill(CheinColor.accent.opacity(0.22))
+                        .fill(CheinPaper.discBlue.opacity(0.22))
                         .frame(width: CheinRadius.m * 2, height: CheinRadius.m * 2)
                         .position(pin)
                     Circle()
-                        .fill(CheinColor.accent)
+                        .fill(CheinPaper.discBlue)
                         .overlay(Circle().strokeBorder(CheinColor.primaryFill, lineWidth: 3))
                         .frame(width: CheinRadius.m + 2, height: CheinRadius.m + 2)
                         .shadow(color: CheinColor.ground.opacity(0.5), radius: 3, y: 2)
@@ -2225,6 +2243,7 @@ struct PrivacyNearbyPage: View {
                     Circle()
                         .strokeBorder(CheinColor.textPrimary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                         .frame(width: CheinRadius.s - 2, height: CheinRadius.s - 2)
+                        .opacity(hidden ? 0 : 1)
                         .position(pin)
                     ZStack {
                         Circle()
@@ -2258,25 +2277,10 @@ struct PrivacyNearbyPage: View {
                 }
                 L01Text(real ? CheinCopy(zh: "你看到的", en: "You see") : CheinCopy(zh: "别人看到的", en: "Others see"))
                     .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(hidden ? CheinColor.textTertiary : CheinColor.textPrimary)
                     .padding(.horizontal, CheinRadius.s)
                     .padding(.bottom, 10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                if hidden {
-                    VStack(spacing: CheinRadius.xs) {
-                        Image(systemName: "eye.slash")
-                            .font(.chein(.title2))
-                        L01Text(CheinCopy(zh: "没有人能看到你", en: "No one can see you"))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .multilineTextAlignment(.center)
-                    }
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.horizontal, CheinRadius.s)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(CheinColor.ground.opacity(0.62)) // `.hide`: rgba(10,10,11,.62) over a 6 px blur
-                    .background(.ultraThinMaterial)
-                    .transition(.opacity)
-                }
             }
         }
         .aspectRatio(1 / 1.08, contentMode: .fit)
