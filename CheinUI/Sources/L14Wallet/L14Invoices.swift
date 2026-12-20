@@ -76,7 +76,8 @@ struct L14InvoiceList: View {
         if rows.isEmpty {
             L14StateBox(system: "tray", title: session.t(L14Copy.filterEmpty), detail: nil, secondaryTitle: session.t(L14Copy.viewAll), secondaryAction: { session.invoiceTab = 0 }, framed: true)
         } else {
-            VStack(spacing: CheinRadius.s) {
+            // `.xm-iv-card { margin: 0 0 24px }`.
+            VStack(spacing: CheinSpace.titleToContent) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, invoice in
                     card(invoice)
                         .l14Arrive(index)
@@ -90,49 +91,63 @@ struct L14InvoiceList: View {
     private func card(_ invoice: L14Invoice) -> some View {
         let title = session.invoiceTitle(invoice)
         let open = { session.go(CheinLink.to("invoice-detail"), invoiceID: invoice.id) }
+        let company = title?.kind == .company
+        // `.xm-iv-card`: 12 pt padding, 16 pt radius, #1C1C1E, 1 px white 8 % border, 24 pt below.
         return VStack(alignment: .leading, spacing: 0) {
             Button(action: open) {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // `.xm-iv-top`: 40 pt, 发票申请 500 12 #C7C7C7, status chip (24 pt, #0A0A0B, 700 12), rule, 12 below.
                     HStack(spacing: 10) {
                         Text(session.t(L14Copy.invoiceRequest))
-                            .font(.chein(.subhead, weight: .semibold))
-                            .frame(minHeight: 21, alignment: .leading)
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .font(.chein(.caption, weight: .medium))
+                            .foregroundStyle(L14InvoiceCard.key)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        L14Pill(text: session.t(session.invoiceStatus(invoice.key)), tone: session.invoiceTone(invoice.key))
+                        Text(session.t(session.invoiceStatus(invoice.key)))
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(L14InvoiceCard.statusInk(invoice.key))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .frame(minHeight: 24)
+                            .background(CheinColor.ground, in: Capsule())
                     }
-                    HStack(spacing: 6) {
-                        Text((title?.kind == .company) ? session.t(L14Copy.company) : session.t(L14Copy.personal))
-                            .font(.chein(.caption, weight: .medium))
-                            .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minHeight: 40)
+                    L14Rule(inset: 0)
+                        .padding(.bottom, CheinRadius.s)
+                    // `.xm-iv-mode`: 17 pt tag (800 12, #2A2A2C, blue 单位 / green 个人) + masked number.
+                    HStack(spacing: 5) {
+                        Text(company ? session.t(L14Copy.company) : session.t(L14Copy.personal))
+                            .font(.chein(.caption, weight: .heavy))
+                            .foregroundStyle(company ? CheinColor.accent : CheinColor.success)
                             .fixedSize(horizontal: true, vertical: true)
-                            .padding(.horizontal, CheinRadius.s)
-                            .frame(minHeight: 26)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 17)
+                            .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
                         Text(title?.masked ?? session.t(L14Copy.personalTitle))
                             .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textPrimary.opacity(0.65))
+                            .monospacedDigit()
+                            .foregroundStyle(L14InvoiceCard.key)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.top, 5)
                     Text(title?.name(session.lang) ?? session.t(L14Copy.personalTitle))
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(minHeight: 21, alignment: .leading)
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 6)
                     meta("clock", session.t(L14Copy.appliedOn) + " " + session.t(invoice.created))
+                        .padding(.top, 6)
                     meta("doc.text.fill", session.t(invoice.issuer) + " · " + session.ordersLong(invoice.orderCount ?? invoice.orders.count))
+                        .padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(L14Press())
 
-            // `.bt`: the amount row sits under a hairline.
+            // `.xm-iv-bot`: 16 pt down, rule, 12 pt padding-top.
             L14Rule(inset: 0)
-                .padding(.top, 12)
+                .padding(.top, CheinSpace.side)
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
@@ -147,12 +162,16 @@ struct L14InvoiceList: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
-            .padding(.top, 3)
+            .padding(.top, 4)
         }
-        .padding(.top, 14)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, 5)
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.top, 0)
+        .padding(.bottom, 4)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.m)
+                .strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 1)
+        }
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -162,7 +181,7 @@ struct L14InvoiceList: View {
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
             + Text(L14Money.trim(invoice.total))
-                .font(.chein(.body, weight: .bold))
+                .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
@@ -189,10 +208,10 @@ struct L14InvoiceList: View {
                 .font(.chein(.caption))
                 .frame(minHeight: 17)
                 .symbolRenderingMode(.monochrome)
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.65))
+                .foregroundStyle(L14InvoiceCard.key)
             Text(text)
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.65))
+                .foregroundStyle(L14InvoiceCard.key)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -879,6 +898,19 @@ struct L14InvoiceTitleEdit: View {
             name = session.newTitleDraft?.name ?? ""
             tax = ""
             isDefault = session.newTitleDraft?.isDefault ?? session.titles.isEmpty
+        }
+    }
+}
+
+/// `.xm-iv-*` colours: #C7C7C7 secondary; status ink 开具中 blue, 退款核验中 amber, 已开具 / 已驳回 / 已撤回 #C7C7C7.
+enum L14InvoiceCard {
+    static let key = CheinColor.textPrimary.opacity(0.78)
+
+    static func statusInk(_ key: String) -> Color {
+        switch key {
+        case "issued", "rejected", "cancelled": Self.key
+        case "paused": CheinColor.warning
+        default: CheinColor.accent
         }
     }
 }

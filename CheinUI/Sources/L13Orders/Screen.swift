@@ -450,6 +450,7 @@ struct L13SheetHost: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 ruleLine(L13Copy.ruleEarly)
                 ruleLine(L13Copy.ruleLate)
+                ruleLine(L13Copy.ruleAfter)
                 ruleLine(L13Copy.rulePoints)
                 ruleLine(L13Copy.ruleSeats)
                 CheinButton(L13Copy.gotIt.text(lang)) { session.sheet = nil }

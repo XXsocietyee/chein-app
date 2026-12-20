@@ -361,7 +361,7 @@ struct L14SheetStack: View {
             }) {
                 L14SheetRouter(sheet: sheet, session: session)
                     .overlay { L14SheetStack(session: session, depth: depth + 1) }
-                    .cheinWithdrawalContact(isPresented: top ? $session.showContact : .constant(false))
+                    .l14CounterpartContact(session: session, isPresented: top ? $session.showContact : .constant(false))
             }
             .id(sheet)
         }
@@ -418,7 +418,7 @@ struct L14Host: View {
                 .accessibilityAddTraits(.updatesFrequently)
             }
         }
-        .cheinWithdrawalContact(isPresented: session.sheet == nil || session.sheet == .more ? $session.showContact : .constant(false))
+        .l14CounterpartContact(session: session, isPresented: session.sheet == nil || session.sheet == .more ? $session.showContact : .constant(false))
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.routes.count > 1) }
         .onDisappear { session.newTitleDraft = nil }
         // Live data: each time a page comes to the top (push, back, first show) it re-reads its data.

@@ -6,6 +6,7 @@ import SwiftUI
 struct ParticipationListScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L12Session
     let state: String
     let showsBack: Bool
@@ -140,7 +141,8 @@ struct ParticipationListScreen: View {
                 compactAction: true
             ) { session.open(CheinLink.to("activity-list")) }
         } else if live == "normal" || live == "privacy" {
-            VStack(spacing: L12PassMetric.tilePad) {
+            // `.xm-cy { margin: 0 16px 24px }`.
+            VStack(spacing: L12CYMetric.gap) {
                 ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                     card(record)
                         .modifier(L12Rise(index: index, reduceMotion: reduceMotion))
@@ -151,65 +153,98 @@ struct ParticipationListScreen: View {
         }
     }
 
+    /// `.xm-cy`: min-height 168, 16 pt radius, #1C1C1E; a 216 pt cover fills the leading side and the 168 pt `.tx`
+    /// panel (12 pt padding, 16 / 18 / 16 margin) sits on the trailing side over the cover's edge.
+    /// Accessibility sizes stack the cover above the text so nothing is squeezed.
     private func card(_ record: L12Record) -> some View {
-        VStack(alignment: .leading, spacing: L12Metric.hair) {
-            Group {
-                HStack(alignment: .top, spacing: L12PassMetric.gap) {
-                    thumb(record)
-                    VStack(alignment: .leading, spacing: L12Metric.hair) {
-                        statusBadge(record)
-                        Text(record.name.text(lang))
-                            .font(.chein(.subhead, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        meta(symbol: "calendar", text: record.date.text(lang))
-                        meta(symbol: "mappin", text: "\(record.type.text(lang)) · \(record.address.text(lang))")
-                        if let verify = record.verify {
-                            // A.badge(verify, 'gray'): white .16 wash, primary ink
-                            L12TintChip(title: verify.text(lang), tint: CheinColor.textPrimary, fill: CheinColor.textPrimary.opacity(0.16))
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        return layout {
+            if stacked {
+                L12Cover(path: record.img)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: L12CYMetric.minHeight)
+                    .clipped()
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            } else {
+                Spacer(minLength: 0)
             }
-            .allowsHitTesting(false)
-            if record.voucher {
-                HStack(alignment: .center, spacing: L12PassMetric.gap) {
-                    Color.clear
-                        .frame(width: L12PassMetric.thumb)
-                        .accessibilityHidden(true)
-                        .allowsHitTesting(false)
-                    Button {
-                        session.open(CheinLink.to("ticket-detail"), params: ["id": feed == nil ? "k1" : record.id])
-                    } label: {
-                        Text(L12Copy.viewReceipt.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
-                            .overlay {
-                                Capsule().stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: L12Metric.hair / 8)
-                            }
-                    }
-                    .buttonStyle(L12LibraryPressStyle())
-                }
-            }
+            cardText(record)
+                .frame(width: stacked ? nil : L12CYMetric.panel, alignment: .leading)
+                .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
+                .padding(.top, stacked ? 0 : CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                .padding(.trailing, stacked ? 0 : L12CYMetric.trailing)
         }
-        .padding(L12PassMetric.inset)
-        .background {
+        .frame(maxWidth: .infinity, minHeight: L12CYMetric.minHeight, alignment: .topTrailing)
+        .background(alignment: .leading) {
             Button {
                 session.open(CheinLink.to("participation-detail"), params: ["id": record.id])
             } label: {
-                CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface)
-                    .contentShape(Rectangle())
+                ZStack(alignment: .leading) {
+                    CheinColor.surface
+                    if !stacked {
+                        L12Cover(path: record.img)
+                            .frame(width: L12CYMetric.cover)
+                            .frame(maxHeight: .infinity)
+                            .clipped()
+                    }
+                }
+                .contentShape(Rectangle())
             }
             .buttonStyle(L12LibraryPressStyle())
             .accessibilityLabel(record.name.text(lang))
         }
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private func cardText(_ record: L12Record) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                statusBadge(record)
+                    .padding(.bottom, 4)
+                // `b`: 700 18 / 1.25, two lines.
+                Text(record.name.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !record.date.text(lang).isEmpty {
+                    meta(symbol: "calendar", text: record.date.text(lang))
+                        .padding(.top, 6)
+                }
+                meta(symbol: "mappin", text: "\(record.type.text(lang)) · \(record.address.text(lang))")
+                    .padding(.top, 6)
+                if let verify = record.verify {
+                    L12TintChip(title: verify.text(lang), tint: CheinColor.textPrimary, fill: CheinColor.textPrimary.opacity(0.16))
+                        .padding(.top, 6)
+                }
+            }
+            .allowsHitTesting(false)
+            if record.voucher {
+                // `.gh`: full width, 32 pt, 8 pt radius, #2C2C2E, 600 12 px, 10 pt down.
+                Button {
+                    session.open(CheinLink.to("ticket-detail"), params: ["id": feed == nil ? "k1" : record.id])
+                } label: {
+                    Text(L12Copy.viewReceipt.text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, minHeight: L12CYMetric.button)
+                        .background(CheinColor.textPrimary.opacity(0.12), in: CheinRadius.continuous(CheinRadius.xs))
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -6)
+                }
+                .buttonStyle(L12LibraryPressStyle())
+                .padding(.top, 10)
+            }
+        }
+        .padding(CheinRadius.s)
     }
 
     private func thumb(_ record: L12Record) -> some View {
@@ -222,13 +257,15 @@ struct ParticipationListScreen: View {
         .accessibilityHidden(true)
     }
 
+    /// `.st`: 20 pt, 0 8 padding, 6 pt radius, #2A2A2C, 700 12 px.
     private func statusBadge(_ record: L12Record) -> some View {
-        let tint = toneInk(record.tone)
-        return L12TintChip(
-            title: record.status.text(lang),
-            tint: record.tone == .neutral ? CheinColor.textPrimary : tint,
-            fill: record.tone == .neutral ? CheinColor.textPrimary.opacity(0.16) : tint.opacity(0.2)
-        )
+        Text(record.status.text(lang))
+            .font(.chein(.caption, weight: .bold))
+            .foregroundStyle(record.tone == .neutral ? CheinColor.textPrimary : toneInk(record.tone))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, CheinRadius.xs)
+            .frame(minHeight: L12CYMetric.badge)
+            .background(CheinColor.textPrimary.opacity(0.12), in: CheinRadius.continuous(6))
     }
 
     private func toneInk(_ tone: L12Tone) -> Color {
@@ -249,7 +286,7 @@ struct ParticipationListScreen: View {
                 .font(.chein(.caption))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(CheinColor.textTertiary)
+        .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
     }
 
     private var agreeLine: some View {
@@ -322,4 +359,15 @@ struct ParticipationListScreen: View {
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinHit.minimum)
     }
+}
+
+/// `.xm-cy` geometry (participation.js).
+enum L12CYMetric {
+    static let minHeight: CGFloat = 168
+    static let cover: CGFloat = 216
+    static let panel: CGFloat = 168
+    static let trailing: CGFloat = 18
+    static let button: CGFloat = 32
+    static let badge: CGFloat = 20
+    static let gap: CGFloat = 24
 }

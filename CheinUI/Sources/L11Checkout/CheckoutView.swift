@@ -716,7 +716,7 @@ struct CheckoutView: View {
             L11Card {
                 feeLine(t("集合前 24 小时以上", "More than 24 hours before meetup"), value: t("全额退", "Full refund"))
                 feeSeparator
-                feeLine(t("集合前 24 小时内", "Within 24 hours before meetup"), value: t("退 50%", "50% off"))
+                feeLine(t("集合前 24 小时内", "Within 24 hours before meetup"), value: t("退 50%", "50% refund"))
                 feeSeparator
                 feeLine(t("开始后", "After start"), value: t("不退", "Non-refundable"))
             }
