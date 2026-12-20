@@ -86,18 +86,21 @@ extension PlatformMapDestination {
     private let opener: any PlatformMapOpening
     private let copier: any PlatformAddressCopying
     private let enabled: Bool
-    private var generation = 0
-    /// `installedApps()` probes `canOpenURL`; views read `apps` on every redraw, so it runs once per presentation.
-    @ObservationIgnored private var installed: [PlatformMapApp]?
+    @ObservationIgnored private var generation = 0
+    /// Map apps the review dialog offers, Apple Maps first; empty while gated. Filled by `refreshApps()` only: views read
+    /// it while rendering, and `canOpenURL` must not run per redraw (QA-083).
+    public private(set) var apps: [PlatformMapApp] = []
     public init(opener: any PlatformMapOpening, copier: any PlatformAddressCopying, enabled: Bool = false) {
         self.opener = opener; self.copier = copier; self.enabled = enabled
     }
-    public func select(_ destination: PlatformMapDestination?) { generation += 1; installed = nil; selected = destination; state = enabled ? .idle : .gated }
-    /// Map apps the review dialog offers, Apple Maps first; empty while gated. Probed once, again after `select` / `invalidate`.
-    public var apps: [PlatformMapApp] {
-        guard enabled else { return [] }
-        if let installed { return installed }
-        let probed = opener.installedApps(); installed = probed; return probed
+    /// Writes only what changed: every observed write re-renders the host, and the host calls `select` from
+    /// `onAppear` / `onChange`.
+    public func select(_ destination: PlatformMapDestination?) { reset(to: destination) }
+    /// Probes the installed map apps; call from the action that presents the review dialog.
+    public func refreshApps() {
+        guard enabled else { return }
+        let probed = opener.installedApps()
+        if probed != apps { apps = probed }
     }
     /// Only call after the user confirms this selected destination will be sent to Apple Maps.
     public func openReviewedDestination(_ destination: PlatformMapDestination, in app: PlatformMapApp = .apple) async {
@@ -113,7 +116,14 @@ extension PlatformMapDestination {
         guard enabled, let selected else { return }
         do { try copier.copy(selected.copyText); state = .copied } catch { state = .copyFailed }
     }
-    public func invalidate() { generation += 1; installed = nil; selected = nil; state = enabled ? .idle : .gated }
+    public func invalidate() { reset(to: nil) }
+    private func reset(to destination: PlatformMapDestination?) {
+        let next: PlatformMapState = enabled ? .idle : .gated
+        guard selected != destination || state != next else { return }
+        generation += 1
+        if selected != destination { selected = destination }
+        if state != next { state = next }
+    }
 }
 @MainActor public final class SyntheticPlatformMapAdapter: PlatformMapOpening, PlatformAddressCopying {
     public var result = false

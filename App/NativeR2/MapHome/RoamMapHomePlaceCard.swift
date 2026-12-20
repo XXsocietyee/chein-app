@@ -289,6 +289,7 @@ import QuestifyCore
                 Button {
                     if externalMaps == nil { externalMaps = dependencies.makeExternalMaps?() }
                     externalMaps?.select(mapDestination)
+                    externalMaps?.refreshApps()
                     confirmingDirections = true
                 } label: {
                     actionLabel("nativeR2.mapHome.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond.fill")

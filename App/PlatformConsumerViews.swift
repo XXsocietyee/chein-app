@@ -51,7 +51,7 @@ import SwiftUI
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            CYPillButton("platform.map.open", style: .secondary) { review = true }.disabled(model.state == .gated || model.state == .opening)
+            CYPillButton("platform.map.open", style: .secondary) { model.refreshApps(); review = true }.disabled(model.state == .gated || model.state == .opening)
                 .accessibilityIdentifier("platform.map.open")
             // P1-21: the driver is live now; the resting state needs no caption, only results do.
             if model.state != .idle {
@@ -129,7 +129,7 @@ extension PlatformMapApp {
         }
         .onAppear { if model == nil { model = makeModel?() } }
         .onChange(of: scope) { _, _ in model?.invalidate(); model = makeModel?() }
-        .onDisappear { model?.invalidate(); model = nil }
+        .onDisappear { model?.invalidate() }
     }
 }
 

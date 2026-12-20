@@ -260,6 +260,7 @@ struct RoamLiveAddressSearchSheet: View {
 
     private func navigate(_ item: RoamLiveAddressRow) {
         maps?.select(destination(item))
+        maps?.refreshApps()
         navigateTarget = item
     }
 
