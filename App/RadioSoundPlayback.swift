@@ -12,12 +12,26 @@ extension RadioSound {
 
     var caption: String {
         switch self {
+        case .ambience(let sound):
+            switch sound {
+            case .wind: return "风穿过树叶，轻响一阵高一阵低。"
+            case .rain: return "细密的雨点里，偶尔夹着清脆的敲击。"
+            case .traffic: return "两阵引擎声先后靠近，又慢慢远去。"
+            }
         case .monitor:
             return "指针越靠近亮区，电流声越轻，报时声越清楚。"
         case .ending(let ambience, let lead, let finish):
             let detail = lead == .paper ? "纸套窸窣" : "开关轻响"
             let close = finish == .broadcast ? "三声报时" : "落笔、封信"
             return "\(ambience.rawValue) · \(detail) · \(close)"
+        }
+    }
+
+    var playTitle: String {
+        switch self {
+        case .ambience: "试听环境声"
+        case .monitor: "试听滤波"
+        case .ending: "回听十七秒"
         }
     }
 }
@@ -45,7 +59,7 @@ extension RadioSound {
                 if playback.listening { playback.stop() }
                 else if phase == .active { playback.start(sound, position: position) }
             } label: {
-                Label(playback.listening ? "停止播放" : (sound == .monitor ? "试听滤波" : "回听十七秒"),
+                Label(playback.listening ? "停止播放" : sound.playTitle,
                       systemImage: playback.listening ? "stop.fill" : "speaker.wave.2.fill")
             }
             .buttonStyle(.bordered)

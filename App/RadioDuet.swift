@@ -1,18 +1,35 @@
 import Foundation
+import CryptoKit
 import SwiftUI
 import MultipeerConnectivity
+
+/// Only the public scene question seeds this local puzzle. Never send the prompt,
+/// authored evidence, answers or a stable story identifier to nearby devices.
+struct StudioDuetChallenge: Equatable, Sendable {
+    fileprivate let seed: Data
+    init(prompt: String) { seed = Data(SHA256.hash(data: Data(prompt.utf8))) }
+    var top: Int { 30 + Int(seed[0]) % 30 }
+    var bottom: Int { 60 + Int(seed[1]) % 30 }
+    var combined: String { "\(top)\(bottom)" }
+
+    func accepts(_ entry: String, sawTop: Bool, sawBottom: Bool) -> Bool {
+        sawTop && sawBottom && entry == combined
+    }
+}
 
 enum RadioDuetPairing {
     static func valid(_ code: String) -> Bool {
         code.count == 8 && code.utf8.allSatisfy { (48...57).contains($0) }
     }
 
-    static func invitation(room: UUID, code: String) -> Data {
-        Data((room.uuidString + code).utf8)
+    static func invitation(room: UUID, code: String, challenge: StudioDuetChallenge? = nil) -> Data {
+        let scope = Data((room.uuidString + code).utf8)
+        guard let challenge else { return scope }
+        return Data(SHA256.hash(data: scope + challenge.seed))
     }
 
-    static func accepts(_ context: Data?, room: UUID, code: String) -> Bool {
-        valid(code) && context == invitation(room: room, code: code)
+    static func accepts(_ context: Data?, room: UUID, code: String, challenge: StudioDuetChallenge? = nil) -> Bool {
+        valid(code) && context == invitation(room: room, code: code, challenge: challenge)
     }
 }
 
@@ -38,6 +55,7 @@ struct RadioDuetRound {
 
     let room: UUID
     let role: Role
+    let challenge: StudioDuetChallenge?
     private(set) var shared = false
     private(set) var partnerShared = false
     private(set) var tuned = false
@@ -47,9 +65,20 @@ struct RadioDuetRound {
     private var sent: UInt64 = 0
     private var received: UInt64 = 0
 
-    init(room: UUID, role: Role) {
+    init(room: UUID, role: Role, challenge: StudioDuetChallenge? = nil) {
         self.room = room
         self.role = role
+        self.challenge = challenge
+    }
+
+    var version: Int { challenge == nil ? 1 : 2 }
+    func clue(for holder: Role) -> String {
+        guard let challenge else { return holder.clue }
+        return holder == .tape ? "上半张 · \(challenge.top)" : "下半张 · \(challenge.bottom)"
+    }
+    private func missing(for holder: Role) -> Int {
+        guard let challenge else { return holder.missing }
+        return holder == .tape ? challenge.bottom : challenge.top
     }
 
     var canTune: Bool { shared && partnerShared && !tuned }
@@ -57,7 +86,7 @@ struct RadioDuetRound {
 
     mutating func share() { shared = true }
     mutating func tune(_ digits: String) -> Bool {
-        guard canTune, digits == String(role.missing) else { return false }
+        guard canTune, digits == String(missing(for: role)) else { return false }
         tuned = true
         return true
     }
@@ -71,8 +100,8 @@ struct RadioDuetRound {
     mutating func packet(message: String? = nil) throws -> Data {
         if let message, !Self.validMessage(message) { throw Failure.invalid }
         sent += 1
-        return try JSONEncoder().encode(Packet(version: 1, room: room, role: role, serial: sent,
-            shared: shared, dial: tuned ? role.missing : nil, confirmed: tuned && partnerTuned, message: message))
+        return try JSONEncoder().encode(Packet(version: version, room: room, role: role, serial: sent,
+            shared: shared, dial: tuned ? missing(for: role) : nil, confirmed: tuned && partnerTuned, message: message))
     }
 
     mutating func append(_ message: String, local: Bool) {
@@ -86,10 +115,10 @@ struct RadioDuetRound {
     mutating func receive(_ data: Data) throws -> Bool {
         guard data.count <= 1024,
               let frame = try? JSONDecoder().decode(Packet.self, from: data),
-              frame.version == 1, frame.room == room, frame.role == role.partner,
+              frame.version == version, frame.room == room, frame.role == role.partner,
               frame.serial > received, !partnerShared || frame.shared,
               !partnerTuned || frame.dial != nil, !partnerConfirmed || frame.confirmed,
-              frame.dial == nil || (shared && frame.shared && frame.dial == role.partner.missing),
+              frame.dial == nil || (shared && frame.shared && frame.dial == missing(for: role.partner)),
               !frame.confirmed || (tuned && frame.dial != nil),
               frame.message.map(Self.validMessage) ?? true else { throw Failure.invalid }
         let reply = tuned && !partnerTuned && frame.dial != nil
@@ -113,17 +142,19 @@ final class RadioDuetLink: NSObject, ObservableObject {
     private var candidate: MCPeerID?
     private var partner: MCPeerID?
     private var timeout: Task<Void, Never>?
+    private var challenge: StudioDuetChallenge?
 
     @Published private(set) var phase = Phase.idle
     @Published private(set) var code = ""
     @Published private(set) var round: RadioDuetRound?
     @Published private(set) var hint = ""
 
-    func start(host: Bool, input: String) {
+    func start(host: Bool, input: String, challenge: StudioDuetChallenge? = nil) {
         guard phase == .idle else { return }
+        self.challenge = challenge
         if host {
             code = String(Int.random(in: 10_000_000...99_999_999))
-            round = .init(room: UUID(), role: .tape)
+            round = .init(room: UUID(), role: .tape, challenge: challenge)
         } else {
             guard RadioDuetPairing.valid(input) else { return }
             code = input
@@ -139,7 +170,7 @@ final class RadioDuetLink: NSObject, ObservableObject {
         phase = .searching
         hint = ""
         if let round, round.role == .tape {
-            let info = ["v": "1", "room": round.room.uuidString, "prefix": String(code.prefix(4))]
+            let info = ["v": String(round.version), "room": round.room.uuidString, "prefix": String(code.prefix(4))]
             let host = MCNearbyServiceAdvertiser(peer: local, discoveryInfo: info, serviceType: Self.service)
             advertiser = host
             host.delegate = self
@@ -183,6 +214,7 @@ final class RadioDuetLink: NSObject, ObservableObject {
         phase = .idle
         partner = nil
         round = nil
+        challenge = nil
         code = ""
         hint = ""
     }
@@ -196,7 +228,7 @@ final class RadioDuetLink: NSObject, ObservableObject {
     func tune(_ digits: String) {
         guard phase == .connected else { return }
         guard round?.tune(digits) == true else {
-            hint = "还是杂音。母带记小时，播出单记分钟，填入队友那一半。"
+            hint = challenge == nil ? "还是杂音。母带记小时，播出单记分钟，填入队友那一半。" : "请核对队友发来的两位数字。"
             return
         }
         hint = ""
@@ -223,7 +255,8 @@ extension RadioDuetLink: MCNearbyServiceAdvertiserDelegate, MCNearbyServiceBrows
         Task { @MainActor [weak self] in
             guard let self, self.advertiser === advertiser, let session = self.session,
                   self.phase == .searching, self.candidate == nil, self.partner == nil || self.partner == peerID,
-                  let room = self.round?.room, RadioDuetPairing.accepts(context, room: room, code: self.code) else {
+                  let room = self.round?.room,
+                  RadioDuetPairing.accepts(context, room: room, code: self.code, challenge: self.challenge) else {
                 invitationHandler(false, nil)
                 return
             }
@@ -237,12 +270,13 @@ extension RadioDuetLink: MCNearbyServiceAdvertiserDelegate, MCNearbyServiceBrows
         Task { @MainActor [weak self] in
             guard let self, self.browser === browser, let session = self.session,
                   self.phase == .searching, self.candidate == nil, self.partner == nil || self.partner == peerID,
-                  info?["v"] == "1", info?["prefix"] == String(self.code.prefix(4)),
+                  info?["v"] == (self.challenge == nil ? "1" : "2"), info?["prefix"] == String(self.code.prefix(4)),
                   let id = info?["room"], let room = UUID(uuidString: id),
                   self.partner == nil || self.round?.room == room else { return }
             self.candidate = peerID
-            if self.partner == nil { self.round = .init(room: room, role: .schedule) }
-            browser.invitePeer(peerID, to: session, withContext: RadioDuetPairing.invitation(room: room, code: self.code), timeout: 15)
+            if self.partner == nil { self.round = .init(room: room, role: .schedule, challenge: self.challenge) }
+            let invitation = RadioDuetPairing.invitation(room: room, code: self.code, challenge: self.challenge)
+            browser.invitePeer(peerID, to: session, withContext: invitation, timeout: 15)
         }
     }
 
@@ -250,13 +284,13 @@ extension RadioDuetLink: MCNearbyServiceAdvertiserDelegate, MCNearbyServiceBrows
 
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) {
         Task { @MainActor [weak self] in
-            if self?.browser === browser { self?.pause("无法搜索电台，请检查本地网络权限。") }
+            if self?.browser === browser { self?.pause("无法搜索队友，请检查本地网络权限。") }
         }
     }
 
     nonisolated func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: Error) {
         Task { @MainActor [weak self] in
-            if self?.advertiser === advertiser { self?.pause("无法建立电台，请检查本地网络权限。") }
+            if self?.advertiser === advertiser { self?.pause("无法建立连接，请检查本地网络权限。") }
         }
     }
 }
@@ -293,6 +327,7 @@ extension RadioDuetLink: MCSessionDelegate {
 
 @MainActor
 struct RadioDuet: View {
+    var challenge: StudioDuetChallenge? = nil
     let onSolved: () -> Void
     @StateObject private var link = RadioDuetLink()
     @Environment(\.scenePhase) private var scenePhase
@@ -305,13 +340,13 @@ struct RadioDuet: View {
         VStack(alignment: .leading, spacing: 14) {
             if link.phase == .idle {
                 Text("两人各用一部手机，靠近后打开无线局域网和蓝牙。")
-                Button("建立电台") { link.start(host: true, input: "") }
+                Button(challenge == nil ? "建立电台" : "建立连接") { link.start(host: true, input: "", challenge: challenge) }
                     .buttonStyle(.borderedProminent)
                 HStack {
                     TextField("队友的 8 位配对码", text: $code)
                         .keyboardType(.numberPad)
                         .onChange(of: code) { _, value in code = String(value.filter { $0.isASCII && $0.isNumber }.prefix(8)) }
-                    Button("加入") { link.start(host: false, input: code) }.disabled(code.count != 8)
+                    Button("加入") { link.start(host: false, input: code, challenge: challenge) }.disabled(code.count != 8)
                 }
             } else {
                 if link.phase != .connected {
@@ -328,7 +363,7 @@ struct RadioDuet: View {
                 if !link.hint.isEmpty && link.round?.solved != true {
                     Text(link.hint).font(.callout)
                 }
-                Button("离开电台", role: .destructive) {
+                Button(challenge == nil ? "离开电台" : "断开连接", role: .destructive) {
                     link.leave()
                     code = ""
                     input = ""
@@ -344,27 +379,31 @@ struct RadioDuet: View {
     }
 
     @ViewBuilder private func controls(_ round: RadioDuetRound) -> some View {
-        Text(round.role.clue).font(.headline)
+        Text(round.clue(for: round.role)).font(.headline)
         if !round.shared {
             Button("把线索发给队友") { link.share() }.buttonStyle(.borderedProminent)
         }
         if round.partnerShared {
-            Text("队友的线索  \(round.role.partner.clue)")
+            Text("队友的线索  \(round.clue(for: round.role.partner))")
         } else {
             Text("等待队友发来另一半线索。")
         }
         if round.canTune {
-            Text("母带记小时，播出单记分钟。调好队友那一半。")
+            Text(challenge == nil ? "母带记小时，播出单记分钟。调好队友那一半。" : "两人各自输入对方那一半的数字。")
             HStack {
-                TextField(round.role == .tape ? "分钟" : "小时", text: $input)
+                TextField(challenge == nil ? (round.role == .tape ? "分钟" : "小时") : "队友的两位数字", text: $input)
                     .keyboardType(.numberPad)
                     .onChange(of: input) { _, value in input = String(value.filter { $0.isASCII && $0.isNumber }.prefix(2)) }
-                Button("调频") { link.tune(input) }.disabled(input.count != 2)
+                Button(challenge == nil ? "调频" : "核对") { link.tune(input) }.disabled(input.count != 2)
             }
         }
         if round.solved {
-            Text("23:17  两台机器对上了，没播出的录音可以恢复了。")
-            Button("恢复录音") {
+            if let challenge {
+                Text("双方记录一致 · \(challenge.combined)")
+            } else {
+                Text("23:17  两台机器对上了，没播出的录音可以恢复了。")
+            }
+            Button(challenge == nil ? "恢复录音" : "合并记录") {
                 guard !submitted, link.round?.solved == true else { return }
                 submitted = true
                 onSolved()
@@ -372,7 +411,7 @@ struct RadioDuet: View {
             .disabled(submitted)
             .buttonStyle(.borderedProminent)
         } else if round.tuned {
-            Text("你的刻度已锁定，等待队友确认。")
+            Text(challenge == nil ? "你的刻度已锁定，等待队友确认。" : "已核对，等待队友确认。")
         }
         if link.phase == .connected {
             ForEach(Array(round.messages.suffix(4).enumerated()), id: \.offset) { _, line in

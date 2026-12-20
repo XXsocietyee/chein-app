@@ -435,6 +435,47 @@ extension StudioVaultTests {
         XCTAssertThrowsError(try StudioRemoteRoute.topics(before: -1).request(baseURL: base, token: "unit"))
     }
 
+    func testPublisherWeeklyReportsAreBoundedAndNeverMixExactValues() throws {
+        let dates = ["2026-12-14", "2026-12-07", "2026-11-30", "2026-11-23"]
+        XCTAssertTrue(StudioWeekly.valid(dates))
+        XCTAssertFalse(StudioWeekly.valid(Array(dates.reversed())))
+        XCTAssertFalse(StudioWeekly.valid(Array(repeating: dates[0], count: 4)))
+        let rows = dates.map { date in
+            #"{"weekStart":"\#(date)","participants":"TEN","players":"PENDING","completion":"PENDING","reviewers":"NONE","rating":"NONE","nodes":[{"nodeId":7,"wrong":"PENDING","hints":"NONE"}]}"#
+        }.joined(separator: ",")
+        let reports = #"{"topicId":8,"title":"灯","nodes":[{"nodeId":7,"title":"门"}],"weeks":[\#(rows)]}"#
+        func valid(_ text: String) throws -> Bool {
+            try JSONDecoder().decode(StudioPublisherMetrics.self, from: Data(text.utf8)).valid(for: 8)
+        }
+        XCTAssertTrue(try valid(reports))
+        XCTAssertFalse(try valid(reports.replacingOccurrences(of: #""title":"灯""#, with: #""playerCount":1,"title":"灯""#)))
+        XCTAssertFalse(try valid(reports.replacingOccurrences(of: #""completion":"PENDING""#, with: #""completion":"ZERO""#)))
+        XCTAssertThrowsError(try valid(reports.replacingOccurrences(of: "TEN", with: "SIX")))
+        XCTAssertNotEqual(StudioWeekly.Share.pending.label, StudioWeekly.Share.none.label)
+        XCTAssertNotEqual(StudioWeekly.Share.zero.label, StudioWeekly.Share.pending.label)
+    }
+
+    func testReleaseMetadataHasNoLiveCountsAndWeeklyJourneyRequiresEveryScene() throws {
+        let id = UUID()
+        let digest = String(repeating: "a", count: 64)
+        let identity = #""submissionId":"\#(id)","digest":"\#(digest)""#
+        let metadata = #"{\#(identity),"revision":1,"listed":true}"#
+        let info = try JSONDecoder().decode(StudioReleaseInfo.self, from: Data(metadata.utf8))
+        XCTAssertTrue(info.valid)
+        XCTAssertNil(info.runs)
+        XCTAssertNil(info.completed)
+        let rows = ["2026-12-14", "2026-12-07", "2026-11-30", "2026-11-23"].map { date in
+            #"{"weekStart":"\#(date)","rooms":"TEN","completion":"MEDIUM","stages":[{"scene":1,"pass":"ZERO"},{"scene":2,"pass":"PENDING"}]}"#
+        }.joined(separator: ",")
+        let payload = #"{\#(identity),"weeks":[\#(rows)]}"#
+        func valid(_ text: String) throws -> Bool {
+            try JSONDecoder().decode(StudioJourney.self, from: Data(text.utf8)).matches(id, digest)
+        }
+        XCTAssertTrue(try valid(payload))
+        XCTAssertFalse(try valid(payload.replacingOccurrences(of: #""scene":2"#, with: #""scene":3"#)))
+        XCTAssertFalse(try valid(payload.replacingOccurrences(of: "TEN", with: "NONE")))
+    }
+
     func testPublisherMetricsRejectMismatchedScopeAndInvalidDenominators() throws {
         typealias M = StudioPublisherMetrics
         func snapshot(_ completed: Int, count: Int = 0, rating: Double? = nil, nodes: [M.Node] = []) -> M {

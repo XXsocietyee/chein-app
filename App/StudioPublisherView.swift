@@ -24,24 +24,66 @@ struct StudioPublisherMetrics: Decodable {
     struct Node: Decodable {
         let nodeId: Int
         let title: String
-        let answerCount, wrongCount, hintCount: Int
+        let answerCount, wrongCount, hintCount: Int?
+    }
+    struct Week: Decodable {
+        struct Result: Decodable {
+            let nodeId: Int
+            let wrong, hints: StudioWeekly.Share
+        }
+        enum Stars: String, Decodable {
+            case none = "NONE", pending = "PENDING", underThree = "UNDER_THREE"
+            case threeToFour = "THREE_TO_FOUR", fourPlus = "FOUR_PLUS"
+            var label: String {
+                switch self {
+                case .none: "暂无评分"
+                case .pending: "待积累"
+                case .underThree: "不足 3 星"
+                case .threeToFour: "3 至不足 4 星"
+                case .fourPlus: "4 星及以上"
+                }
+            }
+        }
+        let weekStart: String
+        let participants, players, reviewers: StudioWeekly.Band
+        let completion: StudioWeekly.Share
+        let rating: Stars
+        let nodes: [Result]
+
+        func valid(visible: Set<Int>) -> Bool {
+            let ids = Set(nodes.map(\.nodeId))
+            return ids.count == nodes.count && ids.isSubset(of: visible) && players.permits(completion)
+                && (reviewers == .none) == (rating == .none)
+                && (reviewers == .pending) == (rating == .pending)
+        }
     }
     let topicId: Int
     let title: String
-    let participantCount, playerCount, runCount, completedRunCount, ratingCount: Int
+    let participantCount, playerCount, runCount, completedRunCount, ratingCount: Int?
     let averageRating: Double?
     let nodes: [Node]
+    var weeks: [Week]? = nil
 
     func valid(for expected: Int) -> Bool {
-        guard topicId == expected, expected > 0, participantCount >= 0, playerCount >= 0,
-              playerCount <= runCount, (runCount == 0) == (playerCount == 0),
-              completedRunCount >= 0, completedRunCount <= runCount, ratingCount >= 0,
-              nodes.count <= 10, Set(nodes.map(\.nodeId)).count == nodes.count else { return false }
+        let ids = Set(nodes.map(\.nodeId))
+        guard topicId == expected, expected > 0, nodes.count <= 10,
+              ids.count == nodes.count, ids.allSatisfy({ $0 > 0 }) else { return false }
+        if let weeks {
+            return participantCount == nil && playerCount == nil && runCount == nil &&
+                completedRunCount == nil && ratingCount == nil && averageRating == nil &&
+                nodes.allSatisfy { $0.answerCount == nil && $0.wrongCount == nil && $0.hintCount == nil } &&
+                StudioWeekly.valid(weeks.map(\.weekStart)) && weeks.allSatisfy { $0.valid(visible: ids) }
+        }
+        // Legacy payloads remain structurally verifiable, but are never rendered as a report.
+        guard let participantCount, let playerCount, let runCount, let completedRunCount, let ratingCount,
+              participantCount >= 0, playerCount >= 0, playerCount <= runCount, (runCount == 0) == (playerCount == 0),
+              completedRunCount >= 0, completedRunCount <= runCount, ratingCount >= 0 else { return false }
         if let averageRating {
             guard ratingCount > 0, averageRating.isFinite, (1...5).contains(averageRating) else { return false }
         } else if ratingCount > 0 { return false }
-        return nodes.allSatisfy {
-            $0.nodeId > 0 && $0.wrongCount >= 0 && $0.wrongCount <= $0.answerCount && $0.hintCount >= 0
+        return nodes.allSatisfy { node in
+            guard let wrong = node.wrongCount, let answers = node.answerCount, let hints = node.hintCount else { return false }
+            return wrong >= 0 && wrong <= answers && hints >= 0
         }
     }
 }
@@ -230,7 +272,7 @@ private struct RetestTarget: Identifiable {
                 case .metrics(let id):
                     let data: StudioPublisherMetrics = try await api.send(route)
                     guard current, !Task.isCancelled else { return }
-                    guard data.valid(for: id) else { throw APIError.malformedResponse }
+                    guard data.valid(for: id), data.weeks != nil else { throw APIError.malformedResponse }
                     metrics = data
                     fetchedAt = Date()
                 default: return
@@ -263,61 +305,61 @@ private struct PublisherMetricsPanel: View {
     let metrics: StudioPublisherMetrics
     let fetchedAt: Date?
     let edit: (StudioPublisherMetrics.Node) -> Void
+    @State private var selected = 0
 
     var body: some View {
-        Section {
-            row("参与人数", "\(metrics.participantCount) 人")
-            row("路线玩家", "\(metrics.playerCount) 人")
-            row("完成局数 / 路线局数", "\(metrics.completedRunCount) / \(metrics.runCount)")
-            row("完成率", rate(metrics.completedRunCount, metrics.runCount))
-            note(metrics.runCount)
-        } header: {
-            Text(verbatim: metrics.title)
-        } footer: {
-            if let fetchedAt { Text("最近更新 · \(fetchedAt.formatted())") }
-            Text("跨版本累计。参与人数按进度或有效报名去重，路线玩家按路线会话去重。")
-        }
-        Section("星级评价") {
-            if let rating = metrics.averageRating {
-                row("平均星级", "\(rating.formatted(.number.precision(.fractionLength(1)))) / 5")
-            } else { Text("暂无评分") }
-            row("有效评分", "\(metrics.ratingCount) 条")
-            note(metrics.ratingCount)
-        }
-        Section {
-            if metrics.nodes.isEmpty { Text("暂无关卡作答或提示记录。") }
-            ForEach(metrics.nodes, id: \.nodeId) { node in
-                Button { edit(node) } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: "\(node.title) · #\(node.nodeId)").font(.headline)
-                        if node.answerCount > 0 {
-                            row("答错 / 作答", "\(node.wrongCount) / \(node.answerCount)")
-                            row("答错率", rate(node.wrongCount, node.answerCount))
-                            note(node.answerCount)
-                        }
-                        row("提示", "\(node.hintCount) 次")
-                        Label("复测计划", systemImage: "checklist")
-                    }
-                }
-                .accessibilityIdentifier("studio.retest.open.\(node.nodeId)")
+        if let weeks = metrics.weeks, weeks.indices.contains(selected) {
+            let week = weeks[selected]
+            Section {
+                StudioWeekPicker(dates: weeks.map(\.weekStart), selected: $selected)
+                row("参与人数", week.participants.label)
+                row("路线玩家", week.players.label)
+                row("玩家完成比例", week.completion.label)
+            } header: {
+                Text(verbatim: metrics.title)
+            } footer: {
+                Text("按当周新增进度或有效报名去重。完成比例指当周开启路线的玩家中，当周至少完成一次的人数占比。")
+                if let fetchedAt { Text("最近读取 · \(fetchedAt.formatted())") }
             }
-        } header: { Text("建议优先检查的关卡") }
-        footer: { Text("按答错次数、提示次数排序，最多 10 关。答错率仅含正误作答，提示单独统计。") }
+            Section {
+                row("评分人数", week.reviewers.label)
+                row("平均星级", week.rating.label)
+            } header: { Text("星级评价") }
+            footer: { Text("先计算每位评价者的当周均分，再按人平均。") }
+            Section {
+                if metrics.nodes.isEmpty { Text("暂无可查看的关卡。") }
+                ForEach(metrics.nodes, id: \.nodeId) { node in
+                    Button { edit(node) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: "\(node.title) · #\(node.nodeId)").font(.headline)
+                            if let result = week.nodes.first(where: { $0.nodeId == node.nodeId }) {
+                                row("曾答错", result.wrong.label)
+                                row("曾用提示", result.hints.label)
+                            } else { Text("此关未纳入该周汇总") }
+                            Label("复测计划", systemImage: "checklist")
+                        }
+                    }
+                    .accessibilityIdentifier("studio.retest.open.\(node.nodeId)")
+                }
+            } header: { Text("关卡复测") }
+            footer: { Text("按关卡编号显示前 10 关。曾答错按作答人数计算，曾用提示按作答或取提示人数计算。有活动的周，未到达的关卡也显示“待积累”。") }
+        }
     }
 
     private func row(_ label: String, _ value: String) -> some View {
         LabeledContent { Text(verbatim: value).monospacedDigit() } label: { Text(verbatim: label) }
     }
+}
 
-    private func rate(_ value: Int, _ total: Int) -> String {
-        guard total > 0 else { return "暂无数据" }
-        return (Double(value) / Double(total)).formatted(.percent.precision(.fractionLength(1)))
-    }
-
-    @ViewBuilder private func note(_ count: Int) -> some View {
-        if (1..<5).contains(count) {
-            Text("样本少于 5，仅供参考。").font(.caption).foregroundStyle(.secondary)
+struct StudioWeekPicker: View {
+    let dates: [String]
+    @Binding var selected: Int
+    var body: some View {
+        Picker("统计周（UTC 周一起）", selection: $selected) {
+            ForEach(dates.indices, id: \.self) { index in Text(verbatim: dates[index]).tag(index) }
         }
+        Text("本周未结算。仅显示最近四个完整周，每周首次读取后封存。满 5 人或 5 个独立房间才分档。小样本及可能推算个人结果的比例显示“待积累”，0% 表示已确认零次。")
+            .font(.caption).foregroundStyle(.secondary)
     }
 }
 

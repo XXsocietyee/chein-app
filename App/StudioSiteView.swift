@@ -26,6 +26,9 @@ import SwiftUI
                         Text("请先确认开放情况，在安全的公共区域停稳后观察。看不清或现场有变化，可切换查档。")
                             .font(.callout)
                         StudioSiteSearch(landmark: puzzle.landmark)
+                        #if DEBUG
+                        StudioDirectorObservation(landmark: puzzle.landmark)
+                        #endif
                     case .archive:
                         Text(verbatim: puzzle.evidence)
                             .fixedSize(horizontal: false, vertical: true)

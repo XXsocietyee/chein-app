@@ -1,0 +1,203 @@
+#if DEBUG
+import SwiftUI
+
+/// This panel manages a member's publishing permission only. It never lists a work.
+@MainActor struct StudioPublisherGrantView: View {
+    @ObservedObject var session: AppSession
+    let api: StudioRemoteAPI
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var operation: Task<Void, Never>?
+    @State private var prior: StudioPublisherGrant?
+    @State private var verified = false
+    @State private var accepted = false
+    @State private var confirming: StudioPublisherGrantRoute?
+    @State private var retry: StudioPublisherGrantRoute?
+    @State private var message = ""
+
+    private var current: Bool {
+        session === api.session && api.current && (session.account?.id ?? 0) > 0
+    }
+
+    var body: some View {
+        Form {
+            if current && phase == .active {
+                Section {
+                    Button("刷新本人资格") { perform(.status) }
+                        .accessibilityIdentifier("studio.publisher.grant.refresh")
+                    if operation != nil { ProgressView() }
+                    if !message.isEmpty { Text(verbatim: message) }
+                    if let retry, operation == nil {
+                        Button("重试已确认的申请操作") { perform(retry) }
+                            .accessibilityIdentifier("studio.publisher.grant.retry")
+                    }
+                } header: { Text("TEST 功能测试 · 待 UI 设计") }
+                footer: { Text("仅限个人在 TEST 公开发布免费作品。资格通过后仍需逐个作品审核和发布。") }
+                if verified, let prior {
+                    TimelineView(.periodic(from: .now, by: 1)) { tick in
+                        result(prior, now: tick.date)
+                    }
+                    if prior.canApply {
+                        Section("申请个人资格") {
+                            Toggle("我同意仅在 TEST 免费公开发布，并承担作品原创与内容安全责任。", isOn: $accepted)
+                                .accessibilityIdentifier("studio.publisher.grant.accept")
+                            Button(prior.status == .none ? "申请发布资格" : "重新申请发布资格") {
+                                confirming = .apply(.init(requestId: UUID(), accepted: accepted,
+                                                         expectedGrantId: prior.grantId))
+                            }
+                            .disabled(!accepted)
+                            .accessibilityIdentifier("studio.publisher.grant.apply")
+                        }
+                    }
+                }
+            }
+        }
+        .privacySensitive()
+        .disabled(operation != nil)
+        .navigationTitle("个人公开发布资格")
+        .alert(confirmationTitle, isPresented: Binding(
+            get: { confirming != nil && current && phase == .active },
+            set: { if !$0 { confirming = nil } }
+        ), presenting: confirming) { action in
+            Button("确认", role: action.isWithdrawal ? .destructive : nil) {
+                guard verified else { return }
+                if case .apply = action, !accepted { return }
+                perform(action)
+            }
+            Button("取消", role: .cancel) {}
+        } message: { action in
+            switch action {
+            case .withdraw(let input):
+                Text(input.expectedStatus == .active
+                     ? "放弃后，此资格不再支持公开发布。重新申请通过也不会自动恢复原授权作品。"
+                     : "本次待审核申请将撤回。若审核已完成，请先刷新状态。")
+            default:
+                Text("使用本人已登记的发布者身份申请。通过后资格有效期为 30 天。此操作不会发布作品。")
+            }
+        }
+        .task(id: phase) {
+            guard current else { clear(); dismiss(); return }
+            if phase == .active && operation == nil { perform(.status) }
+            if phase == .background { clear() }
+        }
+        .onChange(of: current) { _, valid in if !valid { clear(); dismiss() } }
+        .onDisappear { clear() }
+    }
+
+    private var confirmationTitle: String {
+        if case .withdraw(let input)? = confirming {
+            return input.expectedStatus == .active ? "放弃生效中的资格？" : "撤回待审核申请？"
+        }
+        return "确认提交申请？"
+    }
+
+    @ViewBuilder private func result(_ status: StudioPublisherGrant, now: Date) -> some View {
+        let pastDeadline = status.expiresAt.map { StudioPublisherGrant.date($0) <= now } ?? false
+        VStack(alignment: .leading, spacing: 10) {
+            Text(status.description(at: now)).accessibilityIdentifier("studio.publisher.grant.status")
+            if !status.identityRegistered {
+                Text("未确认发布者身份登记。请先通过已有登记流程办理，完成后刷新本人资格。")
+            }
+            if let applied = status.appliedAt {
+                Text("申请时间 · \(StudioPublisherGrant.date(applied).formatted())")
+            }
+            if let expires = status.expiresAt {
+                Text("原定到期 · \(StudioPublisherGrant.date(expires).formatted())")
+            }
+            if !status.reason.isEmpty { Text(verbatim: "审核说明 · \(status.reason)") }
+            if status.status == .pending || (status.status == .active && !pastDeadline) {
+                Button(status.status == .pending ? "撤回申请" : "主动放弃资格", role: .destructive) {
+                    confirming = .withdraw(.init(requestId: UUID(), grantId: status.grantId,
+                                                 expectedStatus: status.status))
+                }
+                .accessibilityIdentifier("studio.publisher.grant.withdraw")
+            }
+        }
+    }
+
+    private func clear() {
+        operation?.cancel()
+        operation = nil
+        prior = nil
+        accepted = false
+        confirming = nil
+        verified = false
+        retry = nil
+        message = ""
+    }
+
+    private func perform(_ route: StudioPublisherGrantRoute) {
+        guard current, phase == .active, operation == nil, route.allowed(after: prior) else { return }
+        accepted = false
+        verified = false
+        message = ""
+        retry = nil
+        operation = Task {
+            defer { if !Task.isCancelled { operation = nil } }
+            var awaitingWrite = route != .status
+            do {
+                if awaitingWrite {
+                    let receipt = try await api.sendPublisher(route)
+                    guard current, !Task.isCancelled else { return }
+                    guard route.accepts(receipt, after: prior) else { throw APIError.malformedResponse }
+                    prior = receipt
+                    awaitingWrite = false
+                }
+                // Only a separate authenticated read can enable the controls again.
+                let fresh = try await api.sendPublisher(.status)
+                guard current, !Task.isCancelled else { return }
+                guard fresh.follows(prior) else { throw APIError.malformedResponse }
+                prior = fresh
+                verified = true
+                if route != .status { message = "已回读最新资格状态。" }
+            } catch {
+                guard !Task.isCancelled else { return }
+                guard current else { clear(); dismiss(); return }
+                switch error {
+                case APIError.unauthorized:
+                    clear()
+                    dismiss()
+                case APIError.businessCode(409), APIError.httpStatus(409):
+                    message = "审核状态已变化，请刷新后重新确认。"
+                case APIError.businessCode(403), APIError.httpStatus(403),
+                     APIError.businessCode(404), APIError.httpStatus(404):
+                    prior = nil
+                    message = "无法确认当前账号的申请或登记资格，请刷新本人资格。"
+                case APIError.businessCode(400), APIError.httpStatus(400):
+                    message = "未能办理，请刷新后核对申请条件。"
+                case APIError.businessCode(429), APIError.httpStatus(429):
+                    if awaitingWrite { retry = route }
+                    message = "操作频繁，请稍后再试。"
+                default:
+                    if awaitingWrite { retry = route }
+                    message = awaitingWrite ? "结果待确认，请刷新或重试原请求。" : "状态未能核实，请重新刷新。"
+                }
+            }
+        }
+    }
+}
+
+private extension StudioPublisherGrantRoute {
+    var isWithdrawal: Bool {
+        if case .withdraw = self { return true }
+        return false
+    }
+}
+
+extension StudioPublisherGrant {
+    func description(at now: Date) -> String {
+        switch status {
+        case .none: return "尚未申请"
+        case .pending: return "审核中"
+        case .rejected: return "申请未通过，请查看审核说明后重新申请。"
+        case .withdrawn: return "已撤回申请"
+        case .revoked: return "资格已撤销或主动放弃。重新申请不会自动恢复原授权作品。"
+        case .expired: return "资格已到期。需重新申请，新资格不会自动恢复原授权作品。"
+        case .active:
+            if active(at: now) { return "个人免费公开发布资格已生效" }
+            if !identityRegistered { return "发布者登记未确认，当前资格暂不可用。" }
+            return "已到原定期限，请刷新服务器状态后再申请。"
+        }
+    }
+}
+#endif

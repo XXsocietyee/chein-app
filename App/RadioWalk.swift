@@ -6,6 +6,7 @@ import MapKit
 struct RadioWalk: View {
     let raining: Bool
     let brief: Bool
+    var studio = false
     let onChoice: (String) -> Void
 
     private enum Sound: String, CaseIterable {
@@ -38,8 +39,10 @@ struct RadioWalk: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("小满说：“最后一句说完，我想留一小段空白。你帮我挑个声音，让人听见这座城还醒着。”")
-                .font(.headline)
+            if !studio {
+                Text("小满说：“最后一句说完，我想留一小段空白。你帮我挑个声音，让人听见这座城还醒着。”")
+                    .font(.headline)
+            }
             if raining || brief {
                 Text(raining ? "留在室内，想象窗外的动静。" : "不用出门。停十秒，听听周围。")
             } else {
@@ -50,7 +53,7 @@ struct RadioWalk: View {
                 .accessibilityIdentifier("radio.walk.places")
                 .onChange(of: expanded) { _, open in if !open { clearSearch() } }
             }
-            Text("选一种声音写入片尾，不会录音。").font(.subheadline)
+            Text(studio ? "选一种最接近这段场景的声音，不会录音。" : "选一种声音写入片尾，不会录音。").font(.subheadline)
             ForEach(Sound.allCases, id: \.self) { sound in
                 Button {
                     clearSearch()
@@ -106,6 +109,7 @@ struct RadioWalk: View {
             }
             if let destination = selection {
                 Button("用苹果地图步行导航") {
+                    guard scenePhase == .active, !brief, !raining, selection === destination else { return }
                     // Keep the original MapKit destination. Apple Maps chooses the origin.
                     destination.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking], from: nil) { opened in
                         Task { @MainActor in

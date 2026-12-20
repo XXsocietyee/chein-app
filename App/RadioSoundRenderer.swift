@@ -9,6 +9,7 @@ enum RadioSound: Equatable, Sendable {
     enum Finish: Sendable { case broadcast, letter }
 
     case monitor
+    case ambience(Ambience)
     case ending(Ambience, Lead, Finish)
 
     static let rate = 24_000
@@ -38,6 +39,8 @@ enum RadioSound: Equatable, Sendable {
     func render() -> [Float] {
         var tape = Tape(seconds: self == .monitor ? 3 : Self.seconds)
         switch self {
+        case .ambience(let ambience):
+            tape.environment(ambience)
         case .monitor:
             tape.staticNoise()
             // An audible calibration signal, never a loop of the private message.

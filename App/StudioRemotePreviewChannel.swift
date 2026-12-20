@@ -1,6 +1,15 @@
 #if DEBUG
 import SwiftUI
 
+extension StudioChannelState {
+    // Both values have already passed transport and station signature checks.
+    func confirmsPublicLaunch(_ launch: StudioDirectoryRoute.Launch, team: Int, receipt: Self?) -> Bool {
+        guard let receipt, launch.teamId == team, roomId == receipt.roomId,
+              receipt.follows(nil, for: .launchPublic(launch)) else { return false }
+        return follows(receipt, for: .launchPublic(launch))
+    }
+}
+
 /// Internal TEST controls. Final player UI is a separate design pass.
 @MainActor struct StudioChannelPreviewView: View {
     @ObservedObject var session: AppSession
@@ -8,12 +17,14 @@ import SwiftUI
     let source: TeamChannelReference
     let identity: MessagingReadIdentity
     let teamVisit: String
+    var crew: StudioCrewState.Binding? = nil
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var generation = UUID()
     @State private var cooldown: Task<Void, Never>?
     @State private var siteRoute: StudioSitePuzzle.Route?
     @State private var room: StudioChannelState?
+    @State private var directorMemory: StudioDirector.Memory?
     @State private var reports: [UUID: StudioSignalReceipt] = [:]
     @State private var copies: [StudioArchive.FrozenCopy] = []
     @State private var selection: StudioArchive.FrozenCopy?
@@ -21,12 +32,19 @@ import SwiftUI
     @State private var leader = false
     @State private var message = ""
     @State private var order: [String] = []
+    @State private var siteEntry = ""
+    @State private var pulses = 0
+    @State private var revealed = false
+    @State private var checkpoint = StudioChannelRecovery.Checkpoint()
+    @State private var pendingEdit: Task<Void, Never>?
+    @State private var storageFailed = false
     @State private var retry: StudioRemoteRoute?
     @State private var operation: Task<Void, Never>?
 
     private var current: Bool {
-        api.current && session.teamViewIdentity == teamVisit && session.account?.id == identity.accountID &&
-            session.messagingReader.isConfigured && session.messagingReader.identity == identity
+        session === api.session && api.current && session.teamViewIdentity == teamVisit && session.account?.id == identity.accountID &&
+            session.messagingReader.isConfigured && session.messagingReader.identity == identity &&
+            (crew.map { $0.matches(source) && $0.expiry > Date() } ?? true)
     }
 
     var body: some View {
@@ -37,20 +55,46 @@ import SwiftUI
                         .accessibilityIdentifier("studio.channel.refresh")
                     if operation != nil { ProgressView() }
                     if !message.isEmpty { Text(message) }
+                    if storageFailed {
+                        Text("本机暂不能保护答题记录，请解锁后刷新。未确认的答案不会自动发送。")
+                    } else if let pending = checkpoint.pending, room != nil {
+                        Text("上次作答尚未确认。请刷新核对，或用原编号重试。")
+                        Button("核对并重试原作答") { perform(.answer(pending)) }
+                            .accessibilityIdentifier("studio.channel.answer.retry")
+                    }
                     if let retry {
                         Button("重试上次请求") { perform(retry) }
                     }
                 }
                 if let room {
+                    let look = room.style?.studioLook
                     Section(room.finished ? "本队已完成" : "第 \(room.scene) 场") {
                         if room.releaseId != nil {
                             Text(room.stationPack == nil ? "TEST 未启用签包" : "TEST 当前场景签名已核对")
                         }
-                        if let feedback = room.feedback, !feedback.isEmpty { Text(feedback) }
+                        if let feedback = room.feedback, !feedback.isEmpty {
+                            Text(feedback).cyThemeLook(look).listRowBackground(look?.colors.bg.swiftUIColor)
+                        }
                         if !room.finished {
-                            play(room).id("\(room.roomId).\(room.scene)")
+                            play(room).id("\(room.roomId).\(room.scene).\(room.mySlot ?? 0)")
+                                .cyThemeLook(look)
+                                .listRowBackground(look?.colors.bg.swiftUIColor)
+                                .environment(\.studioDirector, StudioDirector.Visit(
+                                    scope: .init(room: room.roomId, slot: room.mySlot), scene: room.scene,
+                                    confirmed: nil, memory: $directorMemory
+                                ))
+                                .disabled(checkpoint.pending != nil || storageFailed)
                         }
                     }
+                    if !room.finished && room.releaseId != nil {
+                        StudioJourneyActions(api: api, team: source.teamID, room: room) {
+                            current && self.room?.roomId == room.roomId && self.room?.revision == room.revision &&
+                            self.room?.scene == room.scene && checkpoint.pending == nil && !storageFailed
+                        }
+                        .id("\(room.roomId).\(room.revision).\(room.scene)")
+                    }
+                    StudioCompanionEntry(api: api, team: source.teamID, room: room, current: { current })
+                        .id(room.roomId)
                     StudioSignalsPanel(room: room, coolingDown: cooldown != nil, reports: reports) { slot, kind in
                         guard self.room?.roomId == room.roomId, self.room?.revision == room.revision,
                               self.room?.peers?.contains(where: { $0.slot == slot }) == true,
@@ -77,6 +121,9 @@ import SwiftUI
                     .id(room.roomId)
                 }
                 if leader && retry == nil && room?.finished != false {
+                    StudioDirectoryBrowser(session: session, api: api, teamId: source.teamID) {
+                        perform(.launchPublic($0))
+                    }
                     Section("已审核版本 · TEST 邀请") {
                         TextField("本版或项目默认邀请码", text: $invitation)
                             .textInputAutocapitalization(.never)
@@ -104,6 +151,9 @@ import SwiftUI
             } else { Text("测试会话已失效") }
         }
         .disabled(operation != nil)
+        .safeAreaInset(edge: .bottom, alignment: .trailing) {
+            if current { StudioPerformanceMeter(scene: StudioPerformanceMeter.label(game: room?.game, field: room?.field)) }
+        }
         .navigationTitle("TEST 频道试局")
         .alert("上传完整剧本并开局？", isPresented: Binding(
             get: { current && selection != nil }, set: { if !$0 { selection = nil } }
@@ -115,6 +165,14 @@ import SwiftUI
         }
         .privacySensitive()
         .opacity(scenePhase == .active ? 1 : 0)
+        .task(id: crew?.expiresAt) {
+            guard let crew else { return }
+            let remaining = crew.expiry.timeIntervalSinceNow
+            if remaining > 0 {
+                do { try await Task.sleep(for: .seconds(min(remaining, 7_260))) } catch { return }
+            }
+            if !Task.isCancelled { invalidate() }
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active, current else { return }
             if room == nil && retry == nil && selection == nil { perform(.state(source.teamID)) }
@@ -127,13 +185,30 @@ import SwiftUI
                 await reread(previous: previous, generation: generation, note: nil)
             }
         }
+        .onChange(of: progress) { before, after in
+            pendingEdit?.cancel()
+            guard current, scenePhase == .active, room != nil, after != checkpoint.progress else { return }
+            if after.entry.utf16.count > 8192 {
+                siteEntry = before.entry
+                message = "输入过长，请缩短后再试。"
+                return
+            }
+            if before.entry != after.entry {
+                // Avoid a synchronous Keychain round-trip on every keystroke.
+                pendingEdit = Task {
+                    do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+                    saveEdits()
+                }
+            } else { saveEdits() }
+        }
         .onChange(of: scenePhase) { _, phase in
+            if phase != .active { saveEdits() }
             if phase == .background { invalidate() }
         }
         .onChange(of: current) { _, valid in
             if !valid { invalidate() }
         }
-        .onDisappear { invalidate() }
+        .onDisappear { saveEdits(); invalidate() }
     }
 
     @ViewBuilder private func play(_ room: StudioChannelState) -> some View {
@@ -141,6 +216,14 @@ import SwiftUI
         if room.kind == .partners, let clue = room.clue { Text(verbatim: clue) }
         if room.waiting {
             Text("正在等待另一角色作答。")
+        } else if let board = room.kit {
+            StudioKitPlayer(board: board) { values in
+                guard let answer = StudioKitProjection.answer(board, values: values) else {
+                    message = "请检查本场互动的输入。"
+                    return
+                }
+                submit(answer, room)
+            }.id(board.challengeId).buttonStyle(.borderless)
         } else if room.kind == .order {
             Text(order.joined(separator: " → "))
             ForEach(room.options ?? [], id: \.self) { option in
@@ -160,7 +243,7 @@ import SwiftUI
                 }
             }
         } else if let site = room.site {
-            StudioChannelSite(landmark: site.landmark, evidence: site.evidence, visit: room.visit, route: $siteRoute,
+            StudioChannelSite(landmark: site.landmark, evidence: site.evidence, visit: room.visit, route: $siteRoute, entry: $siteEntry,
                               verifyVisit: { verifyVisit(room, then: $0) }) { submit($0, room) }
                 .id(site.landmark)
         } else if let scene = room.interaction {
@@ -168,7 +251,7 @@ import SwiftUI
                 StudioFieldView(scene: scene) { submit("field:" + scene.items, room) }
             }.buttonStyle(.borderless)
         } else if room.kind == .shake || room.kind == .scratch {
-            StudioChannelGesture(room: room) { submit($0, room) }
+            StudioChannelGesture(room: room, revealed: $revealed, pulses: $pulses) { submit($0, room) }
         } else {
             if room.kind == .fork, room.clue == StudioStory.Scene.directedFork,
                let options = room.options, options.count == 2 {
@@ -182,16 +265,92 @@ import SwiftUI
     }
 
     private func submit(_ value: String, _ target: StudioChannelState) {
-        guard room?.roomId == target.roomId, room?.revision == target.revision,
+        guard let latest = room, checkpoint.pending == nil, !storageFailed,
+              StudioChannelRecovery.Binding(latest) == StudioChannelRecovery.Binding(target),
               !target.finished, !target.waiting else { return }
+        guard !value.isEmpty, value.utf16.count <= 8192 else { message = "请检查作答长度。"; return }
         perform(.answer(.init(teamId: source.teamID, roomId: target.roomId, revision: target.revision,
                               requestId: UUID(), answer: value)))
+    }
+
+    private var progress: StudioChannelRecovery.Progress {
+        .init(order: order, entry: siteEntry, field: siteRoute.map { $0 == .field },
+              pulses: pulses, revealed: revealed)
+    }
+
+    private func journal() throws -> StudioChannelRecovery {
+        guard current, UIApplication.shared.isProtectedDataAvailable, let scope = session.storageScope,
+              let context = session.currentRuntimeDependencyContext,
+              context.session.namespace == scope.service, context.session.accountID == identity.accountID
+        else { throw ProjectEditError.persistenceUnavailable }
+        return try StudioChannelRecovery(namespace: scope.service, host: E2ETestHostOverride.testHost,
+            account: identity.accountID, team: source.teamID, conversation: source.conversationID,
+            storage: ProjectEditSecureStorage(scope: scope))
+    }
+
+    private func saveEdits() {
+        pendingEdit?.cancel()
+        guard current, !storageFailed, checkpoint.pending == nil, let room,
+              !room.finished, !room.waiting, progress != checkpoint.progress else { return }
+        save(progress, pending: nil, room: room)
+    }
+
+    private func save(_ draft: StudioChannelRecovery.Progress, pending: StudioRemoteRoute.Answer?,
+                      room: StudioChannelState) {
+        do {
+            let generation = try journal().save(draft, pending: pending, for: room, replacing: checkpoint.generation)
+            checkpoint = .init(generation: generation, progress: draft, pending: pending)
+        } catch { storageFailed = true }
+    }
+
+    private func resetDraft() {
+        pendingEdit?.cancel()
+        pendingEdit = nil
+        checkpoint = .init()
+        storageFailed = false
+        order = []
+        siteEntry = ""
+        siteRoute = nil
+        pulses = 0
+        revealed = false
+    }
+
+    private func restore(_ state: StudioChannelState, readStarted: Date) {
+        resetDraft()
+        do {
+            checkpoint = try journal().recover(state, readStarted: readStarted)
+            let draft = checkpoint.progress
+            order = draft.order
+            siteEntry = draft.entry
+            // This restores the panel only. Opening Maps still performs a new on-demand visit check.
+            siteRoute = draft.field.map { $0 ? .field : .archive }
+            pulses = draft.pulses
+            revealed = draft.revealed
+            switch checkpoint.outcome {
+            case .confirmed: message = "服务器已确认上次作答。"
+            case .changed: message = "进度或版本已有变化，未重发旧答案。请以当前试局为准。"
+            case .restored: message = checkpoint.pending == nil ? "已恢复本机未提交的进度。" : ""
+            case .none: break
+            }
+        } catch { storageFailed = true }
     }
 
     private var invitedVersion: StudioReleaseInvitation? { StudioReleaseInvitation(invitation) }
 
     private func perform(_ route: StudioRemoteRoute) {
         guard operation == nil, current, scenePhase == .active else { return }
+        let retryingAnswer = checkpoint.pending != nil
+        if case .answer(let input) = route {
+            guard let room, !storageFailed else { return }
+            pendingEdit?.cancel()
+            if let pending = checkpoint.pending {
+                guard input.requestId == pending.requestId, input.answer.utf8.elementsEqual(pending.answer.utf8)
+                else { return }
+            } else {
+                save(progress, pending: input, room: room)
+                guard !storageFailed else { return }
+            }
+        } else { saveEdits() }
         generation = UUID()
         message = ""
         retry = nil
@@ -205,18 +364,25 @@ import SwiftUI
             guard current, let rows = conversations,
                   TeamChannelReference.lookup(source.conversationID, in: rows) == source
             else { invalidate(); return }
-            let team = session.makeTeamCoordinator()
-            await team.loadDetail(.id(source.teamID), requireMembership: true)
-            guard !Task.isCancelled else { return }
-            guard current, team.pending == nil, team.readFailure == nil,
-                  let detail = team.detail, detail.team.id == source.teamID, detail.joined == true,
-                  detail.members.filter({ $0.identified && $0.id == identity.accountID }).count == 1
-            else { invalidate(); return }
-            leader = detail.leader == true &&
-                (detail.team.leaderMemberID == nil || detail.team.leaderMemberID == identity.accountID)
+            if let crew {
+                // The studio team is deliberately absent from paid activity/team detail APIs.
+                guard await verifyCrew(crew) else { if !Task.isCancelled { invalidate() }; return }
+                leader = crew.leader
+            } else {
+                let team = session.makeTeamCoordinator()
+                await team.loadDetail(.id(source.teamID), requireMembership: true)
+                guard !Task.isCancelled else { return }
+                guard current, team.pending == nil, team.readFailure == nil,
+                      let detail = team.detail, detail.team.id == source.teamID, detail.joined == true,
+                      detail.members.filter({ $0.identified && $0.id == identity.accountID }).count == 1
+                else { invalidate(); return }
+                leader = detail.leader == true &&
+                    (detail.team.leaderMemberID == nil || detail.team.leaderMemberID == identity.accountID)
+            }
+            if case .launchPublic(let input) = route, input.teamId != source.teamID { return }
             let invited: Bool
             switch route {
-            case .launch, .launchDefault: invited = true
+            case .launch, .launchDefault, .launchPublic: invited = true
             default: invited = false
             }
             if !leader {
@@ -244,10 +410,24 @@ import SwiftUI
                     message = "已回读本条互动的举报状态。"
                     return
                 }
+                if case .answer(let input) = route, retryingAnswer {
+                    // State first even for an explicit retry. Never replay across a teammate's
+                    // advance, a new room, changed site evidence or a previously accepted answer.
+                    await reread(previous: previous, generation: generation, note: nil)
+                    guard current, !Task.isCancelled, !storageFailed, let pending = checkpoint.pending,
+                          pending.requestId == input.requestId, pending.teamId == input.teamId,
+                          pending.roomId == input.roomId, pending.revision == input.revision,
+                          pending.answer.utf8.elementsEqual(input.answer.utf8) else { return }
+                }
+                let readStarted = Date()
                 let updated: StudioChannelState = try await api.send(route)
                 guard current, !Task.isCancelled else { return }
                 guard updated.follows(previous, for: route) else { throw APIError.malformedResponse }
-                display(updated)
+                if case .launchPublic(let launch) = route {
+                    await reread(previous: updated, generation: generation, note: nil, launch: launch)
+                    return
+                }
+                display(updated, readStarted: readStarted)
                 if invited { invitation = "" }
                 if case .signal = route { message = "互动已送出" }
                 if case .mute(let input) = route {
@@ -260,6 +440,26 @@ import SwiftUI
                 }
             } catch {
                 guard current, !Task.isCancelled else { return }
+                if case .answer = route, let previous {
+                    switch error {
+                    case APIError.businessCode(400), APIError.httpStatus(400),
+                         APIError.businessCode(422), APIError.httpStatus(422):
+                        save(progress, pending: nil, room: previous)
+                        message = "请再核对一下线索。"
+                        return
+                    case APIError.businessCode(409), APIError.httpStatus(409),
+                         APIError.businessCode(404), APIError.httpStatus(404):
+                        await reread(previous: previous, generation: generation, note: nil)
+                        return
+                    case APIError.unauthorized, APIError.businessCode(403), APIError.httpStatus(403):
+                        invalidate()
+                        return
+                    default:
+                        invalidate()
+                        message = "作答结果待确认，请联网后刷新本队试局。"
+                        return
+                    }
+                }
                 switch error {
                 case APIError.businessCode(429), APIError.httpStatus(429):
                     if case .signal = route {
@@ -285,7 +485,7 @@ import SwiftUI
                     } else if case .state = route {
                         reports = [:]
                         room = nil
-                        order = []
+                        resetDraft()
                         message = "暂无可进入的试局"
                     } else {
                         let note: String
@@ -304,14 +504,19 @@ import SwiftUI
                         message = "未能核实举报状态，请重试。"
                         return
                     }
+                    if case .launchPublic = route {
+                        await reread(previous: previous, generation: generation, note: "开局回执未确认，已重新读取本队当前试局。")
+                        return
+                    }
                     reports = [:]
                     room = nil
-                    order = []
+                    resetDraft()
                     leader = false
-                    if case .state = route {
-                        message = "读取失败，请刷新"
-                    } else {
-                        // A lost response never creates a new command or starts another room.
+                    switch route {
+                    case .state: message = "读取失败，请刷新"
+                    case .start, .launch, .launchDefault, .launchPublic:
+                        message = "未能确认开局结果，请先刷新本队试局。"
+                    default:
                         retry = route
                         message = "未能确认提交结果，请刷新或重试"
                     }
@@ -345,7 +550,7 @@ import SwiftUI
         }
     }
 
-    private func display(_ updated: StudioChannelState) {
+    private func display(_ updated: StudioChannelState, readStarted: Date) {
         reports = reports.filter { $0.value.roomId == updated.roomId && updated.received($0.key) }
         if let target = retry?.reportTarget, target.roomId != updated.roomId || !updated.received(target.signalId) {
             retry = nil
@@ -359,34 +564,55 @@ import SwiftUI
             copies = []
             message = ""
         }
-        if room?.roomId != updated.roomId || room?.scene != updated.scene {
-            order = []
-            siteRoute = nil
-        } else if room?.visit != updated.visit || room?.site?.landmark != updated.site?.landmark {
-            siteRoute = .archive
+        let prior = room
+        room = updated
+        if prior.map({ StudioChannelRecovery.Binding($0) }) != StudioChannelRecovery.Binding(updated) ||
+            checkpoint.pending != nil || storageFailed {
+            restore(updated, readStarted: readStarted)
+        }
+        if let prior, prior.roomId == updated.roomId, prior.scene == updated.scene,
+           prior.visit != updated.visit || prior.site?.landmark != updated.site?.landmark {
+            siteRoute = updated.site == nil ? nil : .archive
             message = "现场信息已更新，请先核对档案。"
         }
-        room = updated
+    }
+
+    private func verifyCrew(_ expected: StudioCrewState.Binding) async -> Bool {
+        guard current, !Task.isCancelled, expected.matches(source),
+              let latest: StudioCrewState = try? await api.crew(.status(source.teamID)) else { return false }
+        return current && !Task.isCancelled && latest.valid(for: source.teamID) && latest.binding == expected
     }
 
     // A manual action supersedes an in-flight passive read, even at the same revision.
-    private func reread(previous: StudioChannelState?, generation stamp: UUID, note: String?) async {
+    private func reread(previous: StudioChannelState?, generation stamp: UUID, note: String?,
+                        launch: StudioDirectoryRoute.Launch? = nil) async {
         let route = StudioRemoteRoute.state(source.teamID)
         do {
+            if let crew {
+                guard await verifyCrew(crew) else { throw APIError.malformedResponse }
+                guard generation == stamp else { return }
+            }
+            let readStarted = Date()
             let latest: StudioChannelState = try await api.send(route)
             guard current, !Task.isCancelled, generation == stamp else { return }
             guard latest.follows(previous, for: route) else { throw APIError.malformedResponse }
-            display(latest)
+            if let launch {
+                guard latest.confirmsPublicLaunch(launch, team: source.teamID, receipt: previous)
+                else { throw APIError.malformedResponse }
+            }
+            if latest.revision != previous?.revision || latest.waiting != previous?.waiting { message = "" }
+            display(latest, readStarted: readStarted)
             if let note { message = note }
-            else if latest.revision != previous?.revision || latest.waiting != previous?.waiting { message = "" }
         } catch {
             guard current, !Task.isCancelled, generation == stamp else { return }
+            saveEdits()
             invalidate()
             message = "无法确认当前试局，请刷新本队试局。"
         }
     }
 
     private func invalidate() {
+        directorMemory = nil
         generation = UUID()
         operation?.cancel()
         operation = nil
@@ -398,7 +624,7 @@ import SwiftUI
         reports = [:]
         room = nil
         copies = []
-        order = []
+        resetDraft()
         retry = nil
         leader = false
         message = "无法确认当前队伍成员身份"
@@ -410,9 +636,9 @@ import SwiftUI
     let evidence: String
     let visit: StudioChannelState.Visit?
     @Binding var route: StudioSitePuzzle.Route?
+    @Binding var entry: String
     let verifyVisit: ((() -> Void)?) -> Void
     let submit: (String) -> Void
-    @State private var entry = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -429,6 +655,8 @@ import SwiftUI
                     if let visit {
                         Text(verbatim: visit.address)
                         Text(verbatim: visit.observation)
+                        StudioDirectorObservation(landmark: landmark, verify: { verifyVisit($0) })
+                            .id(visit.revision).buttonStyle(.borderless)
                     }
                     StudioSiteSearch(landmark: landmark, reviewedAddress: visit?.address, authorize: { verifyVisit($0) })
                         .id(visit?.revision).buttonStyle(.borderless)
@@ -444,23 +672,27 @@ import SwiftUI
                     .disabled(entry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .onChange(of: route) { _, _ in entry = "" }
+        .onChange(of: route) { old, _ in if old != nil { entry = "" } }
     }
 }
 
 @MainActor private struct StudioChannelGesture: View {
     let room: StudioChannelState
+    @Binding var revealed: Bool
+    @Binding var pulses: Int
     let submit: (String) -> Void
-    @State private var revealed = false
-    @State private var pulses = 0
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         if room.kind == .scratch {
-            CYScratchCard(coverLabel: "线索", onReveal: { _ in revealed = true }) {
+            if revealed {
                 Text(verbatim: room.clue ?? "").font(.headline)
-            }.buttonStyle(.borderless)
+            } else {
+                CYScratchCard(coverLabel: "线索", onReveal: { _ in revealed = true }) {
+                    Text(verbatim: room.clue ?? "").font(.headline)
+                }.buttonStyle(.borderless)
+            }
             if revealed || reduced {
                 Button("已读线索") { submit("reveal:scratch") }.buttonStyle(.bordered)
             }

@@ -25,6 +25,8 @@ private struct StudioPlay: Identifiable {
     @State private var library = StudioArchive()
     @State private var loaded = false
     @State private var unreadable = false
+    @State private var creatingWithIdea = false
+    @State private var suggestedDraft: StudioStory?
     @State private var importing = false
     @State private var importFailed = false
     @State private var editing: StudioProject?
@@ -56,6 +58,8 @@ private struct StudioPlay: Identifiable {
                             .accessibilityIdentifier("studio.publisher.open")
                         }
                         #endif
+                        Button("从一句想法生成草稿") { creatingWithIdea = true }
+                            .accessibilityIdentifier("studio.idea")
                         Button("导入 JSON 草稿") { importing = true }.accessibilityIdentifier("studio.import")
                         ForEach(Array(StudioStory.examples.enumerated()), id: \.offset) { index, example in
                             Button(example.title) { importDraft(example) }
@@ -94,6 +98,15 @@ private struct StudioPlay: Identifiable {
         .task {
             do { library = try StudioArchive.read(from: file); loaded = true }
             catch { unreadable = true }
+        }
+        .sheet(isPresented: $creatingWithIdea, onDismiss: {
+            if let suggestedDraft { editing = StudioProject(draft: suggestedDraft) }
+            suggestedDraft = nil
+        }) {
+            StudioIdeaStudio { story in
+                suggestedDraft = story
+                creatingWithIdea = false
+            }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
             do {
@@ -302,7 +315,7 @@ private struct StudioDocument: FileDocument {
                             StudioSceneEditor(scene: $scene)
                         } label: {
                             VStack(alignment: .leading) {
-                                Text(verbatim: scene.game.label + routeName(scene.route)).font(.headline)
+                                Text(verbatim: scene.game.label + routeName(scene)).font(.headline)
                                 Text(verbatim: scene.prompt).lineLimit(2).foregroundStyle(.secondary)
                             }
                         }
@@ -314,11 +327,16 @@ private struct StudioDocument: FileDocument {
                             Button(kind.label) {
                                 draft.scenes.append(.init(game: kind, prompt: "", payoff: ""))
                             }
+                            .disabled(kind == .fork && forkCount >= StudioStory.maximumForks)
                         }
                     }
                 }
                 if !draft.scenes.isEmpty {
                     Section("路线排练") {
+                        NavigationLink("剧情分支与负担检查") { StudioBranchMap(story: $draft) }
+                            .accessibilityIdentifier("studio.route.graph")
+                        NavigationLink("路线与实测") { StudioRouteSurvey(story: draft) }
+                            .accessibilityIdentifier("studio.route.survey")
                         if !references.isEmpty {
                             Picker("对照已冻结的版本", selection: $compareID) {
                                 Text("不对照").tag("")
@@ -337,6 +355,10 @@ private struct StudioDocument: FileDocument {
                         let unfinished = draft.scenes.indices.filter { draft.scenes[$0].issue != nil }
                         if !unfinished.isEmpty {
                             Text(verbatim: "待填写　" + unfinished.map { String($0 + 1) }.joined(separator: "、"))
+                        }
+                        if forkCount > 0 {
+                            Text("每段从共同选择开始。路线一、二只看最近的选择，共同场景两路都会经过。")
+                                .font(.footnote)
                         }
                         ForEach(StudioRehearsalPlan(story: draft).routes) { route in
                             DisclosureGroup {
@@ -384,8 +406,17 @@ private struct StudioDocument: FileDocument {
         .alert("未保存。请检查设备空间，或缩短草稿后再试。", isPresented: $failed) {}
     }
 
-    private func routeName(_ route: StudioStory.Route) -> String {
-        switch route { case .both: return ""; case .first: return " · 路线一"; case .second: return " · 路线二" }
+    private var forkCount: Int { draft.scenes.filter { $0.game == .fork }.count }
+
+    private func routeName(_ scene: StudioStory.Scene) -> String {
+        let before = draft.scenes.prefix { $0.id != scene.id }.filter { $0.game == .fork }.count
+        if scene.game == .fork { return " · 第 \(before + 1) 段起点" }
+        let prefix = before == 0 ? "" : " · 第 \(before) 段"
+        switch scene.route {
+        case .both: return before == 0 ? "" : prefix + " · 共同"
+        case .first: return prefix + " · 路线一"
+        case .second: return prefix + " · 路线二"
+        }
     }
 
     private func save(freeze: Bool) {
@@ -405,10 +436,20 @@ private struct StudioDocument: FileDocument {
             Picker("游戏", selection: $scene.game) {
                 ForEach(StudioStory.Game.allCases, id: \.self) { Text(verbatim: $0.label).tag($0) }
             }
-            Picker("出现场合", selection: $scene.route) {
-                Text("共同").tag(StudioStory.Route.both)
-                Text("路线一").tag(StudioStory.Route.first)
-                Text("路线二").tag(StudioStory.Route.second)
+            .onChange(of: scene.game) { _, game in
+                if game == .fork { scene.route = .both }
+            }
+            if scene.game == .fork {
+                Text("共同选择 · 最多四段。下一次选择前，两条路线各需至少一场独有剧情。")
+                if scene.route != .both {
+                    Button("改为共同场景") { scene.route = .both }
+                }
+            } else {
+                Picker("本段出现场合", selection: $scene.route) {
+                    Text("共同").tag(StudioStory.Route.both)
+                    Text("路线一").tag(StudioStory.Route.first)
+                    Text("路线二").tag(StudioStory.Route.second)
+                }
             }
             Section("剧情与任务") {
                 TextField("玩家要做什么？", text: $scene.prompt, axis: .vertical).accessibilityIdentifier("studio.prompt")
@@ -420,7 +461,9 @@ private struct StudioDocument: FileDocument {
                     TextField("乙的线索", text: $scene.clueB, axis: .vertical)
                 }
             }
-            if scene.game == .field {
+            if scene.game == .kit {
+                StudioKitEditor(scene: $scene)
+            } else if scene.game == .field {
                 Picker("场景互动", selection: $scene.items) {
                     if !StudioField.keys.contains(scene.items) { Text("请选择").tag(scene.items) }
                     ForEach(StudioField.keys, id: \.self) { Text(verbatim: fieldLabel($0)).tag($0) }
@@ -483,6 +526,9 @@ private struct StudioDocument: FileDocument {
     let save: (StudioRun) -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var run: StudioRun
+    #if DEBUG
+    @State private var directorMemory: StudioDirector.Memory?
+    #endif
     @State private var failed = false
     @State private var reviewing = false
 
@@ -493,14 +539,7 @@ private struct StudioDocument: FileDocument {
         _run = State(initialValue: play.initial)
     }
 
-    private var look: CYThemeLook {
-        switch play.story.style {
-        case .paper: CYThemeLook(style: .paper, palette: .white)
-        case .cyber: CYThemeLook(style: .cyber)
-        case .stardust: CYThemeLook(style: .stardust)
-        case .survival: CYThemeLook(style: .survival)
-        }
-    }
+    private var look: CYThemeLook { play.story.style.studioLook }
 
     var body: some View {
         NavigationStack {
@@ -515,15 +554,22 @@ private struct StudioDocument: FileDocument {
                         if run.solved {
                             if scene.game == .scratch { Text(verbatim: scene.items).font(.headline) }
                             Text(verbatim: scene.payoff).font(.headline)
+                            if let extra = run.consequence, !extra.isEmpty { Text(verbatim: extra).font(.headline) }
                             Button("继续") { advance(scene) }
                                 .buttonStyle(.borderedProminent).accessibilityIdentifier("studio.next")
                         } else {
-                            StudioInteraction(scene: scene, hint: {
+                            StudioInteraction(scene: scene, board: run.kit, hint: {
                                 if let version = play.version {
                                     PlayReviewEvent.note(storyID: play.projectID, version: version, sceneID: scene.id, action: .hint)
                                 }
                             }, respond: { answer in submit(answer, scene: scene) })
                             .id(scene.id)
+                            #if DEBUG
+                            .environment(\.studioDirector, StudioDirector.Visit(
+                                scope: .init(room: play.id, slot: nil), scene: run.index + 1,
+                                confirmed: run.routeHistory.last, memory: $directorMemory
+                            ))
+                            #endif
                         }
                         if let version = play.version, let review {
                             Button("本场评测") { reviewing = true }
@@ -537,6 +583,12 @@ private struct StudioDocument: FileDocument {
                 .frame(maxWidth: 620, alignment: .leading)
                 .padding(22)
             }
+            #if DEBUG
+            .safeAreaInset(edge: .bottom, alignment: .trailing) {
+                let current = play.story.scenes.indices.contains(run.index) ? play.story.scenes[run.index] : nil
+                StudioPerformanceMeter(scene: StudioPerformanceMeter.label(game: current?.game.rawValue, field: current?.items))
+            }
+            #endif
             .background(look.colors.bg.swiftUIColor)
             .cyThemeLook(look)
             .navigationTitle(play.version.map { "本机试玩 · v\($0)" } ?? "草稿预览")
@@ -551,6 +603,12 @@ private struct StudioDocument: FileDocument {
                 }.accessibilityIdentifier("studio.play.close")
             }
             .onChange(of: run.index, initial: true) { _, index in
+                var next = run
+                next.prepareKit(in: play.story)
+                if next != run {
+                    guard save(next) else { failed = true; return }
+                    run = next
+                }
                 guard let version = play.version, play.story.scenes.indices.contains(index) else { return }
                 PlayReviewEvent.note(storyID: play.projectID, version: version,
                                      sceneID: play.story.scenes[index].id, action: .visit)
@@ -578,6 +636,7 @@ private struct StudioDocument: FileDocument {
     private func advance(_ scene: StudioStory.Scene) {
         var next = run
         next.advance(from: scene.id, in: play.story)
+        next.prepareKit(in: play.story)
         guard next != run else { return }
         guard save(next) else { failed = true; return }
         run = next
@@ -589,6 +648,7 @@ private struct StudioDocument: FileDocument {
 
 @MainActor private struct StudioInteraction: View {
     let scene: StudioStory.Scene
+    let board: StudioKitBoard?
     let hint: () -> Void
     let respond: (StudioRun.Answer) -> Bool
     @State private var sequence: [String] = []
@@ -600,8 +660,9 @@ private struct StudioDocument: FileDocument {
     @State private var showingHint = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    init(scene: StudioStory.Scene, hint: @escaping () -> Void, respond: @escaping (StudioRun.Answer) -> Bool) {
+    init(scene: StudioStory.Scene, board: StudioKitBoard?, hint: @escaping () -> Void, respond: @escaping (StudioRun.Answer) -> Bool) {
         self.scene = scene
+        self.board = board
         self.hint = hint
         self.respond = respond
         let values = scene.choices
@@ -614,6 +675,12 @@ private struct StudioDocument: FileDocument {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             switch scene.game {
+            case .kit:
+                if let board {
+                    StudioKitPlayer(board: board) { submit(.kit(board.challengeId, $0)) }.id(board.challengeId)
+                } else {
+                    Text("未能打开本场互动，请重试。")
+                }
             case .field:
                 StudioFieldView(scene: scene) { submit(.field) }
             case .scratch:

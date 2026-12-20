@@ -16,7 +16,8 @@ class AppStorePrivacyLaunchContracts(unittest.TestCase):
     def test_usage_strings_in_xcconfig_and_bilingual_catalog(self):
         keys = xcconfig_keys((ROOT / 'Config/Base.xcconfig').read_text())
         catalog = json.loads((ROOT / 'Resources/InfoPlist.xcstrings').read_text())['strings']
-        for name in ('NSLocationWhenInUseUsageDescription', 'NSMicrophoneUsageDescription'):
+        for name in ('NSLocationWhenInUseUsageDescription', 'NSMicrophoneUsageDescription',
+                     'NSMotionUsageDescription', 'NSSpeechRecognitionUsageDescription'):
             self.assertTrue(keys.get('INFOPLIST_KEY_' + name, '').strip(), name)
             localizations = catalog[name]['localizations']
             self.assertEqual(localizations['en']['stringUnit']['value'], keys['INFOPLIST_KEY_' + name])

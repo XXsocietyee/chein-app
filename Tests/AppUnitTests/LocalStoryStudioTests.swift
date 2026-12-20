@@ -28,8 +28,9 @@ final class LocalStoryStudioTests: XCTestCase {
         XCTAssertNotNil(draft.issue)
         XCTAssertTrue(Set(draft.scenes.map(\.id)).isDisjoint(with: reference.scenes.map(\.id)))
         XCTAssertTrue(draft.scenes.allSatisfy {
-            $0.prompt.isEmpty && $0.payoff.isEmpty && $0.hint.isEmpty && $0.clueA.isEmpty && $0.clueB.isEmpty &&
-                ($0.game == .field ? StudioField.keys.contains($0.items) : $0.items.isEmpty)
+            $0.prompt.isEmpty && $0.payoff.isEmpty && $0.hint.isEmpty && ($0.clueA.isEmpty || $0.suggestsRoute) &&
+                $0.clueB.isEmpty && ($0.game == .field ? StudioField.keys.contains($0.items) :
+                    ($0.game == .kit ? StudioKitRules.kinds.contains($0.items) : $0.items.isEmpty))
         })
         XCTAssertEqual(draft.differentSteps(from: reference), [])
         draft.scenes[0].game = .partners
@@ -48,12 +49,15 @@ final class LocalStoryStudioTests: XCTestCase {
         for story in [ferry, greenhouse] + StudioStory.examples {
             XCTAssertEqual(try StudioStory.decodeDocument(story.encodedFile()), story)
             XCTAssertNil(story.issue)
-            for choice in [0, 1] {
+            let paths = StudioRehearsalPlan(story: story).routes
+            XCTAssertEqual(paths.count, 1 << story.scenes.filter { $0.game == .fork }.count)
+            for path in paths {
                 var run = StudioRun()
-                var visited = Set<UUID>()
+                var visited: [Int] = []
                 while story.scenes.indices.contains(run.index) {
                     let scene = story.scenes[run.index]
-                    guard visited.insert(scene.id).inserted else { return XCTFail("Unexpected loop") }
+                    guard !visited.contains(run.index + 1) else { return XCTFail("Unexpected loop") }
+                    visited.append(run.index + 1)
                     let before = run
                     run.advance(from: scene.id, in: story)
                     XCTAssertEqual(before, run)
@@ -63,7 +67,14 @@ final class LocalStoryStudioTests: XCTestCase {
                     case .quiz, .find: answer = .pick(scene.choices[0])
                     case .partners: answer = .partners(scene.choices[0], read: [1, 2])
                     case .order: answer = .order(scene.choices)
-                    case .fork: answer = .pick(scene.choices[choice])
+                    case .fork:
+                        guard path.id.choices.indices.contains(run.routeHistory.count) else { return XCTFail("Unexpected fork") }
+                        let route = path.id.choices[run.routeHistory.count]
+                        answer = .pick(scene.choices[route == .first ? 0 : 1])
+                    case .kit:
+                        run.prepareKit(in: story)
+                        let board = try XCTUnwrap(run.kit)
+                        answer = try studioFixtureAnswer(scene, board)
                     case .shake: answer = .pulses(3)
                     case .field: answer = .field
                     }
@@ -73,10 +84,9 @@ final class LocalStoryStudioTests: XCTestCase {
                     run = try JSONDecoder().decode(StudioRun.self, from: JSONEncoder().encode(run))
                     XCTAssertTrue(run.valid(in: story))
                 }
-                let selected: StudioStory.Route = choice == 0 ? .first : .second
-                let expected = story.scenes.filter { $0.route == .both || $0.route == selected }
-                XCTAssertEqual(visited, Set(expected.map(\.id)))
-                XCTAssertEqual(run.route, story.scenes.contains { $0.game == .fork } ? selected : .both)
+                XCTAssertEqual(visited, path.numbers)
+                XCTAssertEqual(run.routeHistory, path.id.choices)
+                XCTAssertEqual(run.route, path.id.choices.last ?? .both)
             }
         }
     }

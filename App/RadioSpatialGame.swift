@@ -1,5 +1,6 @@
 import ARKit
 import Combine
+import CryptoKit
 import RealityKit
 import Metal
 import SwiftUI
@@ -22,13 +23,21 @@ struct RadioBeaconPuzzle {
     enum Response { case wrong, repeated, lit, restored, finished }
 
     static let sequence: [Signal] = [.bridge, .rain, .lamp]
+    let target: [Signal]
+    init(studioPrompt: String? = nil) {
+        guard let studioPrompt else { target = Self.sequence; return }
+        let orders: [[Signal]] = [[.lamp,.bridge,.rain], [.lamp,.rain,.bridge],
+                                  [.bridge,.rain,.lamp], [.bridge,.lamp,.rain],
+                                  [.rain,.bridge,.lamp], [.rain,.lamp,.bridge]]
+        target = orders[Int(SHA256.hash(data: Data(studioPrompt.utf8)).first ?? 0) % orders.count]
+    }
     private(set) var lit: [Signal] = []
-    var solved: Bool { lit.count == Self.sequence.count }
+    var solved: Bool { lit.count == target.count }
 
     mutating func tap(_ signal: Signal) -> Response {
         guard !solved else { return .finished }
         guard !lit.contains(signal) else { return .repeated }
-        guard Self.sequence[lit.count] == signal else { return .wrong }
+        guard target[lit.count] == signal else { return .wrong }
         lit.append(signal)
         return solved ? .restored : .lit
     }
@@ -74,9 +83,16 @@ struct RadioTuningFlight {
 }
 
 @MainActor struct RadioSpatialGame: View {
+    private let studio: Bool
     let onSolved: () -> Void
     private enum Mode { case flat, authorizing, placing, placed, practice }
-    @State private var puzzle = RadioBeaconPuzzle()
+    @State private var puzzle: RadioBeaconPuzzle
+
+    init(studioPrompt: String? = nil, onSolved: @escaping () -> Void) {
+        studio = studioPrompt != nil
+        self.onSolved = onSolved
+        _puzzle = State(initialValue: RadioBeaconPuzzle(studioPrompt: studioPrompt))
+    }
     @State private var mode = Mode.flat
     @State private var feedback = ""
     @State private var hints = 0
@@ -86,12 +102,18 @@ struct RadioTuningFlight {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("“灯亮时，雨已经停了。第一滴雨落下时，我刚过桥。”")
-                .font(.headline).fixedSize(horizontal: false, vertical: true)
-            Text("按发生的顺序点亮信标，接回录音。")
+            if studio {
+                Text("「\(puzzle.target[2].rawValue)」在「\(puzzle.target[1].rawValue)」之后，「\(puzzle.target[1].rawValue)」紧跟「\(puzzle.target[0].rawValue)」。")
+                    .font(.headline).fixedSize(horizontal: false, vertical: true)
+                Text("按标注顺序点亮信标。")
+            } else {
+                Text("“灯亮时，雨已经停了。第一滴雨落下时，我刚过桥。”")
+                    .font(.headline).fixedSize(horizontal: false, vertical: true)
+                Text("按发生的顺序点亮信标，接回录音。")
+            }
             if !puzzle.solved { controls }
             if mode == .placing || mode == .placed || mode == .practice {
-                Text(mode == .placing ? "留在原地，对准光线充足的桌面，轻点桌面中央放置收音机。" : "在画面中向上拖动蓄力，左右调整虚线，松手发球。每球只认第一个撞到的信标。")
+                Text(mode == .placing ? "留在原地，对准光线充足的桌面，轻点桌面中央放置球台。" : "在画面中向上拖动蓄力，左右调整虚线，松手发球。每球只认第一个撞到的信标。")
                     .font(.subheadline)
                 RadioBeaconAR(usesCamera: mode != .practice, lit: puzzle.lit, pick: pick, placed: {
                     mode = .placed
@@ -198,7 +220,11 @@ struct RadioTuningFlight {
     }
 
     private var hint: String {
-        switch hints {
+        if studio {
+            let next = puzzle.target.prefix(hints).map(\.rawValue).joined(separator: "、")
+            return "从头开始，依次点亮「\(next)」。"
+        }
+        return switch hints {
         case 1: "录音先说了最后发生的事。"
         case 2: "过桥后才开始下雨。"
         default: "依次点亮「桥」「雨」「灯」。"
@@ -222,11 +248,12 @@ struct RadioTuningFlight {
             feedback = "「\(signal.rawValue)」还没发生，前面还有一段。"
         case .lit:
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            feedback = "接回第\(puzzle.lit.count)段，\(signal == .bridge ? "桥板上的脚步声。" : "落在水面的雨声。")"
+            feedback = studio ? "已点亮第\(puzzle.lit.count)个信标「\(signal.rawValue)」。"
+                : "接回第\(puzzle.lit.count)段，\(signal == .bridge ? "桥板上的脚步声。" : "落在水面的雨声。")"
         case .restored:
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             mode = .flat
-            feedback = "桥、雨、灯，三段录音已经接上。"
+            feedback = studio ? "三个信标顺序正确。" : "桥、雨、灯，三段录音已经接上。"
             onSolved()
         }
         if voiceOver { UIAccessibility.post(notification: .announcement, argument: feedback) }

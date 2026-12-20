@@ -1,4 +1,6 @@
 #if DEBUG
+import CryptoKit
+import SwiftUI
 import XCTest
 @testable import Questify
 
@@ -382,6 +384,237 @@ final class StudioRemotePreviewTests: XCTestCase {
         XCTAssertThrowsError(try StudioRemoteAPI.decode((denied, 200)) as StudioVaultIndex) {
             XCTAssertEqual($0 as? APIError, .businessCode(403))
         }
+    }
+}
+
+/// Model the two detached, byte-exact assets emitted by the TEST StudioStationCompiler.
+/// The signing pair lives only in memory during a test and is never used by the app.
+private struct StudioSignedStationFixture {
+    let key = Curve25519.Signing.PrivateKey()
+    let room = UUID(), work = UUID(), edition = UUID()
+    var pin: String { key.publicKey.rawRepresentation.base64EncodedString() }
+
+    enum Variant {
+        case normal, extraFile, optionalBinding, alternateTrigger, hiddenMetadata, privateKeyInsteadOfNode
+    }
+
+    private func asset(_ path: String, bytes: Data, required: Bool = true) -> [String: Any] {
+        ["path": path, "size": bytes.count, "tier": "base", "required": required,
+         "sha256": SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()]
+    }
+
+    func state(field: String = "dial", board: StudioKitBoard? = nil, finished: Bool = false,
+               variant: Variant = .normal, style: StudioStory.Style = .paper, invited: Bool = false) throws -> StudioChannelState {
+        let game = finished ? "" : (board == nil ? "field" : "kit")
+        let adapter = game == "field" ? field : ""
+        let type = finished ? "end" : game + (board?.kind.lowercased() ?? adapter)
+        let task = "game.studio" + type + "@1"
+        let prompt = finished ? "" : (board?.prompt ?? "接通电台")
+        let reference = StudioChannelState.Publication(workId: work, revision: 9, topicId: 28, activityId: 6,
+                                                        nodeId: finished ? nil : 504)
+        var publication: [String: Any] = ["workId": work.uuidString.lowercased(), "revision": 9,
+                                           "topicId": 28, "activityId": 6, "nodeId": NSNull()]
+        if let node = reference.nodeId { publication["nodeId"] = node }
+        if variant == .privateKeyInsteadOfNode {
+            publication.removeValue(forKey: "nodeId")
+            publication["submissionId"] = UUID().uuidString
+        }
+        let metadata = try JSONEncoder().encode(StudioFieldAsset.catalog(for: [adapter]))
+        var resources = try XCTUnwrap(JSONSerialization.jsonObject(with: metadata) as? [[String: Any]])
+        if variant == .hiddenMetadata {
+            var record = try XCTUnwrap(resources.first)
+            record["url"] = "https://example.invalid/game"
+            resources = [record]
+        }
+        let station: [String: Any] = [
+            "nodeId": finished ? 3 : 2, "task": task, "before": prompt, "after": "信号恢复",
+            "trigger": ["triggerMode": "manual", "nonSequential": variant == .alternateTrigger] as [String: Any]
+        ]
+        var theme: [String: Any] = [
+            "topicId": 28, "contentVersion": "s5", "style": style.rawValue.uppercased(),
+            "chapters": [["id": 1, "stations": [station]] as [String: Any]],
+            "publication": publication, "fieldAssets": resources
+        ]
+        if invited { theme.removeValue(forKey: "publication") }
+        if let board { theme["kit"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(board)) }
+        let bytes = try JSONSerialization.data(withJSONObject: theme, options: .sortedKeys)
+        let binding = Data(edition.uuidString.lowercased().utf8)
+        var assets = [asset("theme.json", bytes: bytes), asset("release.txt", bytes: binding, required: variant != .optionalBinding)]
+        if variant == .extraFile { assets.append(asset("extra.txt", bytes: binding, required: false)) }
+        let manifest: [String: Any] = [
+            "id": "studio." + room.uuidString.lowercased(), "semver": "1.0.4", "schemaVersion": 1,
+            "minAppVersion": "0.1.0", "ageRating": "17+", "previewPack": true, "offlineTier": "base",
+            "signer": "studio.test.v1", "locales": ["zh-Hans"], "capabilities": ["theme.runtime@1", task],
+            "assets": assets
+        ]
+        let raw = try JSONSerialization.data(withJSONObject: manifest, options: .sortedKeys)
+        let signature = try key.signature(for: raw)
+        let envelope = try JSONSerialization.data(withJSONObject: [
+            "manifest": raw.base64EncodedString(), "signature": signature.base64EncodedString()
+        ])
+        var result = StudioChannelState(roomId: room, revision: 4, scene: finished ? 0 : 2, game: game,
+                                        prompt: prompt, options: [], clue: "", waiting: false, finished: finished,
+                                        feedback: "信号恢复", field: adapter)
+        result.releaseId = edition
+        result.style = style
+        result.publication = invited ? nil : reference
+        result.kit = board
+        result.stationPack = .init(envelope: envelope, theme: bytes)
+        return result
+    }
+}
+
+extension StudioRemotePreviewTests {
+    private func expectRejection(_ state: StudioChannelState, pin: String?,
+                                 file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            try await state.checkStation(pin: pin, version: "1.0")
+            XCTFail("Unverified studio station accepted", file: file, line: line)
+        } catch {}
+    }
+
+    @MainActor
+    func testAll42BoardsUnderFourSignedStudioLooks() async throws {
+        let sample = StudioSignedStationFixture()
+        let looks = StudioStory.Style.allCases
+        XCTAssertEqual(looks.count, 4)
+        XCTAssertEqual(Set(looks.map(\.studioLook)).count, 4)
+        XCTAssertEqual(StudioKitEditorKind.allCases.count, 42)
+        var checked = 0
+        for kind in StudioKitEditorKind.allCases {
+            let source = kind.definition.example
+            let board = try XCTUnwrap(StudioKitRules.open(source.kind, source.a, source.b, prompt: "请观察",
+                challengeId: UUID(), now: Date(timeIntervalSince1970: 1_800_000_000)), kind.rawValue)
+            for style in looks {
+                let label = "\(kind.rawValue) / \(style.rawValue)"
+                let room = try sample.state(board: board, style: style)
+                XCTAssertTrue(room.valid, label)
+                try await room.checkStation(pin: sample.pin, version: "1.0")
+                let look = try XCTUnwrap(room.style?.studioLook)
+                XCTAssertEqual(look, style.studioLook, label)
+                XCTAssertEqual(look.style.rawValue, style.rawValue.uppercased(), label)
+                XCTAssertEqual(look.colorScheme, style == .paper ? .light : .dark, label)
+                let colors = look.colors
+                for token in [colors.ink, colors.mute, colors.readableAccent] {
+                    XCTAssertTrue(token.meetsWCAGAA(against: colors.bg), label)
+                }
+                // Measure without presenting a window, invoking sensors, pressing buttons or advancing a scene.
+                autoreleasepool {
+                    let view = StudioKitPlayer(board: board) { _ in XCTFail("Layout submitted \(label)") }
+                        .cyThemeLook(look)
+                        .environment(\.dynamicTypeSize, .accessibility2)
+                    let size = UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 340, height: 5000))
+                    XCTAssertTrue(size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0, label)
+                }
+                checked += 1
+            }
+        }
+        XCTAssertEqual(checked, 168)
+    }
+
+    func testStyleCannotBeSwappedOrOmittedOnPublicEditionsAndOldInvitesStillLoad() async throws {
+        let sample = StudioSignedStationFixture()
+        let original = try sample.state(style: .survival)
+        var changed = original
+        changed.style = .cyber
+        XCTAssertFalse(changed.follows(original, for: .state(15)))
+        await expectRejection(changed, pin: sample.pin)
+        changed.style = nil
+        XCTAssertFalse(changed.valid)
+        await expectRejection(changed, pin: sample.pin)
+        var invite = try sample.state(style: .paper, invited: true)
+        invite.style = nil
+        XCTAssertTrue(invite.valid)
+        try await invite.checkStation(pin: sample.pin, version: "1.0")
+        invite.style = .stardust
+        await expectRejection(invite, pin: sample.pin)
+    }
+
+    func testOnlyTheFourLowercaseChannelStyleKeysDecode() throws {
+        func decode(_ style: String?) throws -> StudioChannelState {
+            var fields: [String: Any] = ["roomId": UUID().uuidString, "revision": 1, "scene": 1,
+                                         "game": "shake", "prompt": "敲门", "waiting": false, "finished": false]
+            fields["style"] = style
+            return try JSONDecoder().decode(StudioChannelState.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        for style in StudioStory.Style.allCases {
+            XCTAssertEqual(try decode(style.rawValue).style, style)
+        }
+        XCTAssertNil(try decode(nil).style)
+        XCTAssertThrowsError(try decode("PAPER"))
+        XCTAssertThrowsError(try decode("unknown"))
+    }
+
+    func testPublicPackRequiresPinnedTrustAndExactDetachedBytes() async throws {
+        let sample = StudioSignedStationFixture()
+        let state = try sample.state()
+        XCTAssertTrue(state.valid)
+        try await state.checkStation(pin: sample.pin, version: "1.0")
+        let alternate = StudioSignedStationFixture()
+        for bad in [nil, "", "broken", Data(repeating: 0, count: 32).base64EncodedString(), alternate.pin] {
+            await expectRejection(state, pin: bad)
+        }
+        var changed = state
+        let pack = try XCTUnwrap(state.stationPack)
+        changed.stationPack = .init(envelope: pack.envelope, theme: pack.theme + Data(" ".utf8))
+        await expectRejection(changed, pin: sample.pin)
+        changed.stationPack = nil
+        await expectRejection(changed, pin: nil)
+        changed.releaseId = nil
+        await expectRejection(changed, pin: nil)
+        XCTAssertFalse(changed.valid)
+    }
+
+    func testPublicEditionCannotBeConsumedAsAPrivateLaunchOrChangedInPlace() async throws {
+        let sample = StudioSignedStationFixture()
+        let state = try sample.state()
+        let launch = StudioDirectoryRoute.Launch(workId: sample.work, revision: 9, teamId: 15,
+                                                 requestId: UUID(), capabilities: StudioDirectoryRoute.supported)
+        XCTAssertTrue(state.follows(nil, for: .launchPublic(launch)))
+        XCTAssertFalse(state.follows(nil, for: .launch(sample.edition, 15, UUID())))
+        XCTAssertFalse(state.follows(nil, for: .launchDefault(UUID(), 15, UUID())))
+        var changed = state
+        changed.releaseId = sample.work
+        XCTAssertFalse(changed.valid)
+        changed.releaseId = UUID()
+        await expectRejection(changed, pin: sample.pin)
+        changed = state
+        changed.publication = .init(workId: sample.work, revision: 9, topicId: 28, activityId: 6, nodeId: 505)
+        XCTAssertFalse(changed.follows(state, for: .state(15)))
+        await expectRejection(changed, pin: sample.pin)
+        changed.publication = nil
+        XCTAssertFalse(changed.follows(nil, for: .launchPublic(launch)))
+        await expectRejection(changed, pin: sample.pin)
+        // A legacy private invitation may be unsigned only when both pin and pack are absent.
+        changed.stationPack = nil
+        try await changed.checkStation(pin: nil, version: "1.0")
+        await expectRejection(changed, pin: sample.pin)
+    }
+
+    func testEvenSignedStationsMustRespectTheBundledResourceAndManualTriggerContract() async throws {
+        let sample = StudioSignedStationFixture()
+        let tape = try sample.state(field: "tape")
+        try await tape.checkStation(pin: sample.pin, version: "1.0")
+        for variant in [StudioSignedStationFixture.Variant.extraFile, .optionalBinding, .alternateTrigger, .hiddenMetadata] {
+            let changed = try sample.state(variant: variant)
+            await expectRejection(changed, pin: sample.pin)
+        }
+        let ending = try sample.state(finished: true)
+        try await ending.checkStation(pin: sample.pin, version: "1.0")
+        let unexpected = try sample.state(finished: true, variant: .privateKeyInsteadOfNode)
+        await expectRejection(unexpected, pin: sample.pin)
+    }
+
+    func testSignedKitBindsDisplayedCardBytesAndChallengeIdentity() async throws {
+        let sample = StudioSignedStationFixture()
+        let id = UUID()
+        let board = StudioKitBoard(kind: "qa", cards: ["Caf\u{e9}", "钥匙"], prompt: "哪一个？", number: 0, challengeId: id)
+        var state = try sample.state(board: board)
+        try await state.checkStation(pin: sample.pin, version: "1.0")
+        state.kit = .init(kind: board.kind, cards: ["Cafe\u{301}", "钥匙"], prompt: board.prompt, number: 0, challengeId: id)
+        await expectRejection(state, pin: sample.pin)
+        state.kit = .init(kind: board.kind, cards: board.cards, prompt: board.prompt, number: 0, challengeId: UUID())
+        await expectRejection(state, pin: sample.pin)
     }
 }
 #endif

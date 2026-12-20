@@ -1,0 +1,238 @@
+#if DEBUG
+import Foundation
+import CryptoKit
+
+struct StudioPublicReview: Decodable, Equatable {
+    enum Status: String, Codable { case none = "NONE", pending = "PENDING", approved = "APPROVED", rejected = "REJECTED", withdrawn = "WITHDRAWN", revoked = "REVOKED", invalidated = "INVALIDATED" }
+    let reviewId: Int
+    let submissionId: UUID
+    let digest: String
+    let grantId: Int
+    let status: Status
+    let reason: String
+    let appliedAt: Int64?
+}
+struct StudioPublicPointer: Decodable, Equatable {
+    let workId: UUID?
+    let revision, version, rollout: Int
+    let submissionId: UUID?
+    let digest, region, reason: String
+    let topicId, activityId, reviewId: Int?
+    let visible: Bool
+}
+enum StudioDirectoryRoute {
+    struct Apply: Codable, Equatable {
+        let submissionId: UUID
+        let digest: String
+        let grantId, expectedReviewId: Int
+        let materialsAuthorized, privacyAuthorized: Bool
+        let requestId: UUID
+    }
+    struct Withdraw: Codable, Equatable {
+        let submissionId: UUID
+        let reviewId: Int
+        let expectedStatus: StudioPublicReview.Status
+        let requestId: UUID
+    }
+    struct Change: Codable, Equatable {
+        let submissionId: UUID
+        let digest: String
+        let expectedRevision, reviewId, rollout: Int
+        let region, reason: String
+        let requestId: UUID
+    }
+    case review(UUID), apply(Apply), withdraw(Withdraw), pointer(UUID), change(Change)
+    case trial(UUID), catalog, browse(String, Int?), history(UUID, Int?), launch(Launch)
+
+    struct Launch: Codable, Equatable {
+        let workId: UUID
+        let revision, teamId: Int
+        let requestId: UUID
+        let capabilities: [String]
+    }
+}
+
+private func studioDigest(_ text: String) -> Bool {
+    text.utf8.count == 64 && text.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+}
+
+extension StudioPublicReview {
+    func matches(_ info: StudioReleaseInfo) -> Bool {
+        guard info.matches(id: submissionId, digest: digest), reason.unicodeScalars.count <= 200 else { return false }
+        if status == .none { return reviewId == 0 && grantId == 0 && reason.isEmpty && appliedAt == nil }
+        return reviewId > 0 && grantId > 0 && (appliedAt ?? 0) > 0
+    }
+}
+
+extension StudioPublicPointer {
+    var valid: Bool {
+        if revision == 0 {
+            return workId == nil && submissionId == nil && version == 0 && digest.isEmpty && region == "CN"
+                && reason.isEmpty && topicId == nil && activityId == nil && reviewId == nil && rollout == 0 && !visible
+        }
+        return workId != nil && submissionId != nil && revision > 0 && version > 0 && studioDigest(digest) &&
+            (topicId ?? 0) > 0 && (activityId ?? 0) > 0 && (reviewId ?? 0) > 0 &&
+            (1...200).contains(reason.unicodeScalars.count) && StudioPublicPanelState.validRegion(region) &&
+            (rollout == 0 ? !visible : StudioPublicPanelState.rollouts.contains(rollout))
+    }
+}
+
+struct StudioDirectoryPage: Decodable {
+    struct Card: Decodable, Identifiable {
+        let workId: UUID
+        let revision, version: Int
+        let title: String
+        let scenes: Int
+        let region: String
+        let topicId, activityId: Int
+        var id: UUID { workId }
+    }
+
+    let items: [Card]
+    let nextBeforeId: Int?
+
+    func matches(region: String, before: Int?) -> Bool {
+        guard StudioPublicPanelState.validRegion(region), (before ?? 1) > 0 else { return false }
+        if let cursor = nextBeforeId, cursor <= 0 || cursor >= (before ?? Int.max) { return false }
+        return items.count <= 20 && Set(items.map(\.id)).count == items.count && items.allSatisfy {
+            $0.topicId > 0 && $0.activityId > 0 && (1...Int(Int32.max)).contains($0.revision) && $0.version > 0 &&
+            (1...96).contains($0.title.unicodeScalars.count) && (1...128).contains($0.scenes) &&
+            ($0.region == "CN" || $0.region == region)
+        }
+    }
+}
+
+struct StudioDirectoryHistory: Decodable {
+    let items: [StudioPublicPointer]
+    let nextBeforeRevision: Int?
+
+    func matches(workId: UUID, before: Int?) -> Bool {
+        var previous = before ?? Int.max
+        guard items.count <= 20 else { return false }
+        for item in items {
+            guard item.valid, item.workId == workId, item.revision < previous else { return false }
+            previous = item.revision
+        }
+        return nextBeforeRevision == nil || (items.count == 20 && nextBeforeRevision == previous)
+    }
+}
+
+extension StudioDirectoryRoute {
+    static var signingPin: String? { ProcessInfo.processInfo.environment["STUDIO_TEST_SIGNING_PUBLIC_KEY"] }
+
+    static func signingKey(_ pin: String?) -> Data? {
+        guard let pin, let key = Data(base64Encoded: pin), key.count == 32, key.base64EncodedString() == pin,
+              key.contains(where: { $0 != 0 }),
+              (try? Curve25519.Signing.PublicKey(rawRepresentation: key)) != nil else { return nil }
+        return key
+    }
+
+    static var canLaunch: Bool { signingKey(signingPin) != nil }
+
+    static var supported: [String] {
+        let builtin = ["quiz", "order", "find", "scratch", "fork", "shake", "partners"]
+        let fields = StudioField.keys.map { "field." + $0 }
+        let games = StudioKitRules.kinds.map { "kit." + $0 }
+        return (builtin + fields + games).map { $0 + "@1" }.sorted()
+    }
+
+    func request(baseURL: URL, token: String) throws -> URLRequest {
+        guard baseURL.scheme == "https", AuthRequestBuilder.isValidToken(token) else { throw APIError.invalidRequest }
+        let path: String, body: Data?
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        switch self {
+        case .catalog:
+            path = "catalog"
+            body = nil
+        case .trial(let id):
+            path = "trial/status?submissionId=\(id)"
+            body = nil
+        case .review(let id):
+            path = "public-review/status?submissionId=\(id)"
+            body = nil
+        case .apply(let input):
+            guard studioDigest(input.digest), input.grantId > 0, input.expectedReviewId >= 0,
+                  input.materialsAuthorized, input.privacyAuthorized else { throw APIError.invalidRequest }
+            path = "public-review/apply"
+            body = try encoder.encode(input)
+        case .withdraw(let input):
+            guard input.reviewId > 0, [.pending, .approved].contains(input.expectedStatus)
+            else { throw APIError.invalidRequest }
+            path = "public-review/withdraw"
+            body = try encoder.encode(input)
+        case .pointer(let id):
+            path = "directory/status?submissionId=\(id)"
+            body = nil
+        case .history(let id, let before):
+            if let before, !(1...Int(Int32.max)).contains(before) { throw APIError.invalidRequest }
+            path = "directory/history?submissionId=\(id)" + (before.map { "&beforeRevision=\($0)" } ?? "")
+            body = nil
+        case .browse(let region, let before):
+            guard StudioPublicPanelState.validRegion(region), (before ?? 1) > 0 else { throw APIError.invalidRequest }
+            path = "directory/list?region=\(region)" + (before.map { "&beforeId=\($0)" } ?? "")
+            body = nil
+        case .change(let change):
+            guard studioDigest(change.digest), (0..<Int(Int32.max)).contains(change.expectedRevision),
+                  change.reviewId > 0, StudioPublicPanelState.validRegion(change.region),
+                  change.rollout == 0 || StudioPublicPanelState.rollouts.contains(change.rollout),
+                  change.reason.rangeOfCharacter(from: .controlCharacters) == nil,
+                  StudioPublicPanelState.cleanReason(change.reason) == change.reason else { throw APIError.invalidRequest }
+            path = "directory/change"
+            body = try encoder.encode(change)
+        case .launch(let input):
+            guard (1...Int(Int32.max)).contains(input.revision), input.teamId > 0, input.capabilities == Self.supported
+            else { throw APIError.invalidRequest }
+            path = "directory/launch"
+            body = try encoder.encode(input)
+        }
+        let prefix = baseURL.appendingPathComponent("api/studio/").absoluteString
+        guard let url = URL(string: prefix + path) else { throw APIError.invalidRequest }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.httpShouldHandleCookies = false
+        request.httpMethod = body == nil ? "GET" : "POST"
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        request.httpBody = body
+        return request
+    }
+
+    static func accepts(_ request: URLRequest, baseURL: URL) -> Bool {
+        guard !request.httpShouldHandleCookies, request.httpBodyStream == nil, let url = request.url,
+              let token = request.value(forHTTPHeaderField: "Authorization"),
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              (request.httpBody?.count ?? 0) <= 8192 else { return false }
+        let values = (parts.queryItems ?? []).map { $0.value ?? "" }
+        let id = values.first.flatMap(UUID.init(uuidString:))
+        let tail = values.count == 2 ? Int(values[1]) : nil
+        let decoder = JSONDecoder()
+        let route: Self
+        do {
+            switch url.lastPathComponent {
+            case "catalog": route = .catalog
+            case "status":
+                guard let id else { return false }
+                switch url.deletingLastPathComponent().lastPathComponent {
+                case "directory": route = .pointer(id)
+                case "trial": route = .trial(id)
+                case "public-review": route = .review(id)
+                default: return false
+                }
+            case "history":
+                guard let id else { return false }
+                route = .history(id, tail)
+            case "list": route = .browse(values.first ?? "", tail)
+            case "apply": route = .apply(try decoder.decode(Apply.self, from: request.httpBody ?? Data()))
+            case "withdraw": route = .withdraw(try decoder.decode(Withdraw.self, from: request.httpBody ?? Data()))
+            case "change": route = .change(try decoder.decode(Change.self, from: request.httpBody ?? Data()))
+            case "launch": route = .launch(try decoder.decode(Launch.self, from: request.httpBody ?? Data()))
+            default: return false
+            }
+            let expected = try route.request(baseURL: baseURL, token: token)
+            return expected.url?.absoluteString == url.absoluteString && expected.httpMethod == request.httpMethod &&
+                expected.httpBody == request.httpBody && expected.allHTTPHeaderFields == request.allHTTPHeaderFields
+        } catch { return false }
+    }
+}
+#endif

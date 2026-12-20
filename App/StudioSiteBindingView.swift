@@ -54,7 +54,7 @@ enum StudioSiteBindingRoute {
         }
 
         var valid: Bool {
-            guard (1...6).contains(version), (0..<Int(Int32.max)).contains(expectedRevision) else { return false }
+            guard (1...Int(Int32.max)).contains(version), (0..<Int(Int32.max)).contains(expectedRevision) else { return false }
             guard Self.validDates(closedDates ?? [], limit: 64) else { return false }
             if mode == "archiveOnly" || mode == "closures" {
                 guard placeId == nil, observation == nil, accessibleAlternative == nil,
@@ -84,7 +84,7 @@ enum StudioSiteBindingRoute {
             path = "landmarks?submissionId=\(submission)"
             data = nil
         case let .status(submission, project, version, scene):
-            guard (1...6).contains(version) else { throw APIError.invalidRequest }
+            guard (1...Int(Int32.max)).contains(version) else { throw APIError.invalidRequest }
             path = "status?submissionId=\(submission)&projectId=\(project)&version=\(version)&sceneId=\(scene)"
             data = nil
         case .bind(let command):
@@ -120,7 +120,7 @@ enum StudioSiteBindingRoute {
             guard request.httpMethod == "GET", request.httpBody == nil, let q = parts.queryItems,
                   q.map(\.name) == ["submissionId", "projectId", "version", "sceneId"],
                   let submission = UUID(uuidString: q[0].value ?? ""), let project = UUID(uuidString: q[1].value ?? ""),
-                  let version = Int(q[2].value ?? ""), (1...6).contains(version),
+                  let version = Int(q[2].value ?? ""), (1...Int(Int32.max)).contains(version),
                   let scene = UUID(uuidString: q[3].value ?? "") else { return nil }
             return .status(submission, project, version, scene)
         }

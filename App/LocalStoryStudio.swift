@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// Local rehearsals are device-private fiction. These types carry no server IDs, author
 /// rights, capabilities, signed packages, live gameplay commands or rewards.
@@ -6,7 +7,7 @@ struct StudioStory: Codable, Equatable {
     enum Style: String, Codable, CaseIterable { case paper, cyber, stardust, survival }
     enum Route: String, Codable, CaseIterable { case both, first, second }
     enum Game: String, Codable, CaseIterable {
-        case quiz, order, find, scratch, fork, shake, partners, field
+        case quiz, order, find, scratch, fork, shake, partners, field, kit
         var label: String {
             switch self {
             case .quiz: return "单选"
@@ -17,6 +18,7 @@ struct StudioStory: Codable, Equatable {
             case .shake: return "摇动或点按"
             case .partners: return "同屏合作"
             case .field: return "场景互动"
+            case .kit: return "玩法库"
             }
         }
     }
@@ -33,6 +35,9 @@ struct StudioStory: Codable, Equatable {
         var clueB = ""
 
         static let directedFork = "studio.directed.v1"
+        var capability: String {
+            game == .field || game == .kit ? game.rawValue + "." + items : game.rawValue
+        }
         var suggestsRoute: Bool { game == .fork && clueA == Self.directedFork && clueB.isEmpty }
 
         var choices: [String] {
@@ -54,6 +59,10 @@ struct StudioStory: Codable, Equatable {
         var issue: String? {
             guard !prompt.studioBlank, !payoff.studioBlank else { return "请填写剧情和完成后的回应" }
             switch game {
+            case .kit:
+                if let issue = StudioKitRules.issue(items, clueA, clueB) { return issue }
+                let extra = ["branch", "profile"].contains(items) ? 301 : (["coinFlip", "diceRoll", "random"].contains(items) ? 81 : 0)
+                return payoff.unicodeScalars.count + extra > 4096 ? "请为选择带来的后果预留回应字数" : nil
             case .shake: return nil
             case .field:
                 guard StudioField.keys.contains(items) else { return "请选择可用的场景互动" }
@@ -83,20 +92,36 @@ struct StudioStory: Codable, Equatable {
         guard !title.studioBlank else { return "请填写主题名称" }
         guard !scenes.isEmpty else { return "请添加一个场景" }
         guard Set(scenes.map(\.id)).count == scenes.count else { return "场景编号重复" }
-        var fork = false, routes = Set<Route>()
+        for (index, scene) in scenes.enumerated() {
+            if let issue = scene.issue { return "第 \(index + 1) 场 · " + issue }
+        }
+        return routeIssue
+    }
+
+    static let maximumForks = 4
+
+    /// Each common fork starts a fresh segment. Shared scenes do not erase its choice.
+    var routeIssue: String? {
+        var segment = 0
+        var seen = Set<Route>()
         for (index, scene) in scenes.enumerated() {
             let prefix = "第 \(index + 1) 场 · "
-            if let issue = scene.issue { return prefix + issue }
             if scene.game == .fork {
-                if fork || scene.route != .both { return prefix + "只支持一次共同分支选择" }
-                fork = true
-            }
-            if scene.route != .both {
-                guard fork else { return prefix + "要先放置分支选择" }
-                routes.insert(scene.route)
+                guard scene.route == .both else { return prefix + "分支选择必须是共同场景" }
+                guard segment < Self.maximumForks else { return prefix + "最多安排四次分支选择" }
+                guard segment == 0 || seen.count == 2 else {
+                    return prefix + "请先为第 \(segment) 段的两条路线各安排至少一场独有剧情"
+                }
+                segment += 1
+                seen.removeAll()
+            } else if scene.route != .both {
+                guard segment > 0 else { return prefix + "要先放置分支选择" }
+                seen.insert(scene.route)
             }
         }
-        if fork && routes.count != 2 { return "请在分支选择之后，分别安排第一条和第二条路线的场景" }
+        if segment > 0 && seen.count != 2 {
+            return "请为第 \(segment) 段的两条路线各安排至少一场独有剧情"
+        }
         return nil
     }
 }
@@ -107,18 +132,69 @@ private extension String {
 
 struct StudioRun: Codable, Equatable {
     enum Answer {
-        case pick(String), order([String]), reveal, pulses(Int), field, partners(String, read: Set<Int>)
+        case kit(UUID, [String]), pick(String), order([String]), reveal, pulses(Int), field, partners(String, read: Set<Int>)
     }
     private(set) var index = 0
     private(set) var route: StudioStory.Route = .both
     private(set) var solved = false
+    private(set) var kit: StudioKitBoard?
+    private(set) var consequence: String?
+
+    // Pre-graph bookmarks have only the last route, and can represent at most one choice.
+    private var selections: [StudioStory.Route]?
+    private var checkpoint: Data?
+    var routeHistory: [StudioStory.Route] {
+        selections ?? (route == .both ? [] : [route])
+    }
+
+    // Detect stale bookmarks even when an author edits a scene without changing its UUID.
+    // This local consistency check is not an authorization or a server completion receipt.
+    private func fingerprint(in story: StudioStory) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        var snapshot = self
+        snapshot.checkpoint = nil
+        guard let content = try? encoder.encode(story), let position = try? encoder.encode(snapshot) else { return nil }
+        var digest = SHA256()
+        digest.update(data: content)
+        digest.update(data: position)
+        return Data(digest.finalize())
+    }
+
+    private mutating func bind(to story: StudioStory) {
+        if selections == nil { selections = routeHistory }
+        checkpoint = fingerprint(in: story)
+    }
+
+    mutating func prepareKit(in story: StudioStory, now: Date = Date()) {
+        guard !solved, kit == nil, story.scenes.indices.contains(index) else { return }
+        let scene = story.scenes[index]
+        guard scene.game == .kit, valid(in: story) else { return }
+        kit = StudioKitRules.open(scene.items, scene.clueA, scene.clueB,
+                                  prompt: scene.prompt, challengeId: UUID(), now: now)
+        if kit != nil { bind(to: story) }
+    }
 
     func valid(in story: StudioStory) -> Bool {
-        guard (0...story.scenes.count).contains(index) else { return false }
+        guard (0...story.scenes.count).contains(index), story.routeIssue == nil else { return false }
         let passed = story.scenes.prefix(index + (solved ? 1 : 0))
-        guard passed.contains(where: { $0.game == .fork }) == (route != .both) else { return false }
-        if index == story.scenes.count { return !solved }
+        let history = routeHistory
+        guard history.count == passed.filter({ $0.game == .fork }).count,
+              !history.contains(.both), (history.last ?? .both) == route else { return false }
+        if let checkpoint {
+            guard selections != nil, checkpoint == fingerprint(in: story) else { return false }
+        } else {
+            guard selections == nil else { return false }
+            if self != StudioRun(), story.scenes.filter({ $0.game == .fork }).count > 1 { return false }
+        }
+        if index == story.scenes.count { return !solved && kit == nil && consequence == nil }
         let scene = story.scenes[index]
+        if let kit {
+            guard scene.game == .kit, kit.kind == scene.items,
+                  StudioKitProjection.valid(kit, prompt: scene.prompt) else { return false }
+        }
+        if solved && scene.game == .kit && kit == nil { return false }
+        if consequence != nil && (!solved || kit == nil) { return false }
         return scene.route == .both || scene.route == route
     }
 
@@ -129,13 +205,19 @@ struct StudioRun: Codable, Equatable {
         guard scene.id == id, scene.issue == nil, valid(in: story) else { return false }
         let choices = scene.choices
         switch (scene.game, answer) {
+        case (.kit, .kit(let challengeId, let values)):
+            guard let kit, kit.challengeId == challengeId,
+                  StudioKitRules.accepts(kit, scene.clueA, scene.clueB, values, now: Date()) else { return false }
+            consequence = StudioKitRules.consequence(kit, scene.clueB, values)
         case (.quiz, .pick(let item)), (.find, .pick(let item)):
             guard item == choices.first else { return false }
         case (.order, .order(let ordered)):
             guard ordered == choices else { return false }
         case (.fork, .pick(let item)):
             guard let choice = choices.firstIndex(of: item) else { return false }
-            route = choice == 0 ? .first : .second
+            let next: StudioStory.Route = choice == 0 ? .first : .second
+            selections = routeHistory + [next]
+            route = next
         case (.partners, .partners(let item, let read)):
             guard read == [1, 2], item == choices.first else { return false }
         case (.shake, .pulses(let count)):
@@ -144,18 +226,23 @@ struct StudioRun: Codable, Equatable {
         default: return false
         }
         solved = true
+        bind(to: story)
         return true
     }
 
     mutating func advance(from id: UUID, in story: StudioStory) {
-        guard solved, story.scenes.indices.contains(index), story.scenes[index].id == id else { return }
+        guard solved, story.scenes.indices.contains(index), story.scenes[index].id == id,
+              valid(in: story) else { return }
         solved = false
+        kit = nil
+        consequence = nil
         index += 1
         while index < story.scenes.count {
             let next = story.scenes[index].route
             if next == .both || next == route { break }
             index += 1
         }
+        bind(to: story)
     }
 }
 
@@ -296,10 +383,46 @@ extension StudioStory {
     }
 }
 
+/// The wire key describes a complete playthrough. A scene's route still has just three values.
+struct StudioRouteKey: Hashable, Decodable {
+    let choices: [StudioStory.Route]
+    static let both = Self([])
+    static let first = Self([.first])
+    static let second = Self([.second])
+
+    init(_ choices: [StudioStory.Route]) { self.choices = choices }
+
+    var rawValue: String {
+        choices.isEmpty ? "both" : choices.map(\.rawValue).joined(separator: "/")
+    }
+
+    var title: String {
+        if choices.isEmpty { return "全程" }
+        if choices.count == 1 { return choices[0] == .first ? "第一条路线" : "第二条路线" }
+        return choices.map { $0 == .first ? "路线一" : "路线二" }.joined(separator: " → ")
+    }
+
+    init(from decoder: Decoder) throws {
+        let field = try decoder.singleValueContainer()
+        let raw = try field.decode(String.self)
+        if raw == "both" { self.init([]); return }
+        guard raw.utf8.count <= StudioStory.maximumForks * 7 - 1 else {
+            throw DecodingError.dataCorruptedError(in: field, debugDescription: "Studio path too long")
+        }
+        let steps = raw.components(separatedBy: "/")
+        let values = steps.compactMap { StudioStory.Route(rawValue: $0) }
+        guard (1...StudioStory.maximumForks).contains(steps.count),
+              values.count == steps.count, !values.contains(.both) else {
+            throw DecodingError.dataCorruptedError(in: field, debugDescription: "Invalid studio path")
+        }
+        self.init(values)
+    }
+}
+
 /// Editor-only projection. Keep the original scene numbers, without copying prompts or answer keys.
 struct StudioRehearsalPlan: Equatable {
     struct Path: Equatable, Identifiable {
-        let id: StudioStory.Route
+        let id: StudioRouteKey
         let name: String
         var numbers: [Int] = []
         var cooperative: [Int] = []
@@ -311,13 +434,28 @@ struct StudioRehearsalPlan: Equatable {
     let routes: [Path]
 
     init(story: StudioStory) {
-        let fork = story.scenes.firstIndex { $0.game == .fork && $0.route == .both }
-        func path(_ route: StudioStory.Route, _ name: String) -> Path {
-            var result = Path(id: route, name: name)
+        let forks = story.scenes.filter { $0.game == .fork && $0.route == .both }
+        guard forks.count <= StudioStory.maximumForks else { routes = []; return }
+        var combinations: [[StudioStory.Route]] = [[]]
+        for _ in forks {
+            combinations = combinations.flatMap { [$0 + [.first], $0 + [.second]] }
+        }
+        let labels = forks.map(\.choices)
+        routes = combinations.map { choices in
+            let names = zip(labels, choices).map { options, route -> String in
+                let offset = route == .first ? 0 : 1
+                return options.indices.contains(offset) ? options[offset] : (offset == 0 ? "第一条路线" : "第二条路线")
+            }
+            let name = names.isEmpty ? "主线" : names.joined(separator: " → ")
+            var result = Path(id: StudioRouteKey(choices), name: name)
+            var selected = StudioStory.Route.both
+            var segment = 0
             for (index, scene) in story.scenes.enumerated() {
-                if scene.route != .both {
-                    guard let fork, index > fork, scene.route == route else { continue }
+                if scene.game == .fork && scene.route == .both {
+                    selected = choices[segment]
+                    segment += 1
                 }
+                guard scene.route == .both || scene.route == selected else { continue }
                 let number = index + 1
                 result.numbers.append(number)
                 switch (scene.game, scene.items) {
@@ -330,13 +468,6 @@ struct StudioRehearsalPlan: Equatable {
                 }
             }
             return result
-        }
-        if let fork {
-            let names = story.scenes[fork].choices
-            routes = [path(.first, names.first ?? "第一条路线"),
-                      path(.second, names.count > 1 ? names[1] : "第二条路线")]
-        } else {
-            routes = [path(.both, "主线")]
         }
     }
 }
@@ -407,7 +538,7 @@ extension StudioStory {
     func emptyAdaptation() -> StudioStory {
         StudioStory(title: "", style: style, scenes: scenes.map { scene in
             Scene(game: scene.game, prompt: "",
-                  items: scene.game == .field ? scene.items : "", payoff: "", route: scene.route,
+                  items: scene.game == .field || scene.game == .kit ? scene.items : "", payoff: "", route: scene.route,
                   clueA: scene.suggestsRoute ? Scene.directedFork : "")
         })
     }
@@ -416,7 +547,7 @@ extension StudioStory {
         (0..<max(scenes.count, reference.scenes.count)).compactMap { i in
             guard scenes.indices.contains(i), reference.scenes.indices.contains(i) else { return i + 1 }
             let a = scenes[i], b = reference.scenes[i]
-            return a.route == b.route && a.game == b.game && a.suggestsRoute == b.suggestsRoute && (a.game != .field || a.items == b.items)
+            return a.route == b.route && a.capability == b.capability && a.suggestsRoute == b.suggestsRoute
                 ? nil : i + 1
         }
     }

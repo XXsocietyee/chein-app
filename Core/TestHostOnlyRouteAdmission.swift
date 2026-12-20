@@ -23,16 +23,22 @@ public enum TestHostOnlyRouteAdmission {
               let token = request.value(forHTTPHeaderField: "Authorization"),
               AuthRequestBuilder.isValidToken(token), target.fragment == nil else { return false }
         let urls = request.httpMethod == "GET" ? [
-            "api/studio/channel/state", "api/studio/channel/report", "api/studio/vault/read", "api/studio/submissions/status",
-            "api/studio/publisher/topics", "api/studio/publisher/metrics", "api/studio/retest/plan",
+            "api/studio/channel/state", "api/studio/channel/report", "api/studio/vault/read", "api/studio/submissions/status", "api/studio/submissions/copy",
+            "api/studio/trial/status", "api/studio/public-review/status", "api/studio/companion/state",
+            "api/studio/crew/status", "api/studio/catalog",
+            "api/studio/directory/list", "api/studio/directory/status", "api/studio/directory/history",
+            "api/studio/publisher/status", "api/studio/publisher/topics", "api/studio/publisher/metrics", "api/studio/retest/plan",
             "api/studio/releases/default", "api/studio/releases/mine", "api/studio/releases/journey", "api/studio/releases/info", "api/studio/sites/status",
             "api/studio/sites/landmarks", "api/studio/submissions/history", "api/studio/submissions/compare"
         ] :
-            ["api/studio/preview", "api/studio/channel/start", "api/studio/channel/answer",
-             "api/studio/releases/default", "api/studio/releases/launch-default",
+            ["api/studio/public-review/apply", "api/studio/public-review/withdraw", "api/studio/companion/act",
+            "api/studio/crew/create", "api/studio/crew/join", "api/studio/crew/leave",
+             "api/studio/directory/change", "api/studio/directory/launch", "api/studio/publisher/apply", "api/studio/publisher/withdraw",
+             "api/studio/preview", "api/studio/channel/start", "api/studio/channel/answer",
+             "api/studio/releases/default", "api/studio/releases/launch-default", "api/studio/releases/observation",
              "api/studio/releases/listing", "api/studio/releases/launch", "api/studio/sites/bind", "api/studio/retest/save",
              "api/studio/channel/mute", "api/studio/channel/report",
-             "api/studio/channel/signal", "api/studio/submissions/submit", "api/studio/submissions/withdraw",
+             "api/studio/channel/signal", "api/studio/submissions/submit", "api/studio/submissions/revise", "api/studio/submissions/withdraw",
              "api/studio/vault/open", "api/studio/vault/save", "api/studio/vault/restore", "api/studio/vault/delete"]
         return ["GET", "POST"].contains(request.httpMethod ?? "") && urls.contains {
             target.absoluteString.split(separator: "?", maxSplits: 1).first.map(String.init)

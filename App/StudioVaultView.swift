@@ -43,8 +43,19 @@ struct StudioVaultVisit: Identifiable {
         NavigationStack {
             List {
                 if api.current {
+                    if let identity = session.messagingReader.identity, session.messagingReader.isConfigured,
+                       session.account?.id == identity.accountID {
+                        NavigationLink("TEST 免费组队与频道试局") {
+                            StudioCrewView(session: session, api: api, identity: identity, teamVisit: session.teamViewIdentity)
+                        }
+                        .accessibilityIdentifier("studio.crew.entry")
+                    }
+                    NavigationLink("TEST 个人公开发布资格") {
+                        StudioPublisherGrantView(session: session, api: api)
+                    }
+                    .accessibilityIdentifier("studio.publisher.grant.open")
                     NavigationLink("TEST 我的送审记录") {
-                        StudioHistoryView(session: session, api: api)
+                        StudioHistoryView(session: session, api: api, store: store)
                     }
                     .accessibilityIdentifier("studio.submissions.history")
                     NavigationLink("TEST 已审版本管理 · 功能测试（待 UI）") {
@@ -231,6 +242,7 @@ private enum StudioReviewSelection: Identifiable {
 @MainActor private struct StudioHistoryView: View {
     @ObservedObject var session: AppSession
     let api: StudioRemoteAPI
+    let store: (StudioProject) -> Bool
     @State private var items: [StudioReviewHistory.Item] = []
     @State private var selection: StudioReviewSelection?
     @State private var reference: StudioReviewHistory.Item?
@@ -266,6 +278,9 @@ private enum StudioReviewSelection: Identifiable {
                             Button("作参照") { reference = item }
                         }
                     }.buttonStyle(.borderless)
+                    NavigationLink("取回原稿或追加送审版") {
+                        StudioRevisionPanel(session: session, api: api, item: item, store: store)
+                    }.accessibilityIdentifier("studio.revision." + String(item.id))
                 }
                 if more { Button("加载下一页") { load(next: true) } }
             }
@@ -577,8 +592,10 @@ private enum StudioReviewSelection: Identifiable {
     let submissionId: UUID
     let digest: String
     @State private var loading = false
-    @State private var stages: [StudioJourney.Stage]?
+    @State private var weeks: [StudioJourney.Week]?
+    @State private var selected = 0
     @State private var failed = false
+    @State private var reconciling = false
 
     var body: some View {
         if api.current {
@@ -588,24 +605,50 @@ private enum StudioReviewSelection: Identifiable {
                 .task(id: loading) {
                     guard loading else { return }
                     failed = false
-                    stages = nil
+                    reconciling = false
+                    weeks = nil
                     defer { loading = false }
                     do {
                         let result: StudioJourney = try await api.send(.journey(submissionId))
                         guard api.current, !Task.isCancelled else { return }
-                        guard result.matches(submissionId, digest) else { throw APIError.malformedResponse }
-                        stages = result.stages
+                        guard result.matches(submissionId, digest), let reports = result.weeks else {
+                            throw APIError.malformedResponse
+                        }
+                        weeks = reports
+                    } catch APIError.businessCode(409) {
+                        if api.current && !Task.isCancelled { reconciling = true }
                     } catch {
                         if api.current && !Task.isCancelled { failed = true }
                     }
                 }
             if failed { Text("未能读取本版场景统计。") }
-            if let stages {
-                if stages.isEmpty { Text("本版暂无场景记录。") }
-                ForEach(stages, id: \.scene) { row in
-                    Text("第 \(row.scene) 场 · 通过 \(row.passed) 局 / 进入 \(row.entered) 局")
+            if reconciling { Text("该版本仍在核对场次，请稍后重新读取。") }
+            if let weeks, weeks.indices.contains(selected) {
+                let week = weeks[selected]
+                StudioWeekPicker(dates: weeks.map(\.weekStart), selected: $selected)
+                LabeledContent("本版开局房间", value: week.rooms.label)
+                LabeledContent("完成比例", value: week.completion.label)
+                ForEach(week.stages, id: \.scene) { row in
+                    DisclosureGroup {
+                        if let wrong = row.wrong, let slow = row.slow, let exit = row.reportedExit,
+                           let deep = row.reportedDeepHint {
+                            LabeledContent("服务端 · 曾答错", value: wrong.label)
+                            LabeledContent("服务端 · 用时至少两分钟", value: slow.label)
+                            LabeledContent("自报 · 离开页面意愿", value: exit.label)
+                            LabeledContent("自报 · 二级提示", value: deep.label)
+                        } else { Text("该周未采集分场明细。") }
+                    } label: {
+                        LabeledContent("第 \(row.scene) 场通过比例", value: row.pass.label)
+                    }
                 }
+                Text("曾答错按支持判题的记录房间计算。用时按已计时且通过的房间计算，包含暂停。离开意愿按自愿报告过任一动作的房间计算，不代表整队中退。二级提示按报告过玩法提示的房间计算。未采集和不足门槛的明细均不推算。")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("按开局周分组，采用首次封存时的状态。完成比例按本版开局房间计算，各场通过比例按进入该场的房间计算。未到达的支线也可能显示“待积累”。")
+                    .font(.caption).foregroundStyle(.secondary)
             }
+        }
+        .onChange(of: api.current) { _, active in
+            if !active { weeks = nil; loading = false; failed = false; reconciling = false; selected = 0 }
         }
     }
 }
@@ -631,7 +674,7 @@ private enum StudioReviewSelection: Identifiable {
             if api.current {
                 if operation != nil { ProgressView() }
                 if !message.isEmpty { Text(message) }
-                Button("刷新发布状态与场次") { refresh() }
+                Button("刷新发布状态") { refresh() }
                     .accessibilityIdentifier("studio.release.refresh")
                 if let retryDefault {
                     Button("重试已确认的默认版本变更") { refresh(setting: retryDefault) }
@@ -639,9 +682,15 @@ private enum StudioReviewSelection: Identifiable {
                 }
                 if let info {
                     Text(info.listed ? "已发布给持邀请码的 TEST 队长" : "当前未上架")
-                    LabeledContent("本版开局", value: "\(info.runs) 场")
-                    LabeledContent("本版完成", value: "\(info.completed) 场")
                     StudioJourneyRows(session: session, api: api, submissionId: submissionId, digest: digest)
+                    NavigationLink("本版独立评审与盲测") {
+                        StudioTrialPanel(session: session, api: api, info: info)
+                    }.accessibilityIdentifier("studio.trial.result")
+                    if verified {
+                        NavigationLink("个人公开发布与复审") {
+                            StudioPublicPanel(session: session, api: api, info: info)
+                        }.accessibilityIdentifier("studio.public.author")
+                    }
                     if info.listed {
                         Button("复制本版邀请码") { refresh(copyCode: true) }
                             .accessibilityIdentifier("studio.release.copy")

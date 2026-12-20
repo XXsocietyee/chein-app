@@ -45,9 +45,24 @@ public struct QuestRuntime {
     private let stations: [Int: (Int, Station)]
 
     // Decodable skips unknown fields and treats null as absent. In v1 that could silently drop a trigger limit.
-    private static func validShape(_ raw: ContentDraftJSON) -> Bool {
-        guard case .object(let root) = raw, root.count == 4,
-              case .array(let chapters) = root[Data("chapters".utf8)] else { return false }
+    private static func validShape(_ raw: ContentDraftJSON, studio: Bool) -> Bool {
+        guard case .object(var root) = raw else { return false }
+        if studio {
+            if let fields = root.removeValue(forKey: Data("fieldAssets".utf8)) {
+                guard case .array(let assets) = fields, assets.count <= 2 else { return false }
+            }
+            if let publication = root.removeValue(forKey: Data("publication".utf8)) {
+                guard case .object(let reference) = publication,
+                      Set(reference.keys) == Set(["workId", "revision", "topicId", "activityId", "nodeId"].map { Data($0.utf8) }),
+                      reference[Data("topicId".utf8)] == root[Data("topicId".utf8)] else { return false }
+            }
+            if let kit = root.removeValue(forKey: Data("kit".utf8)) {
+                guard case .object(let board) = kit,
+                      Set(board.keys) == Set(["kind", "prompt", "number", "challengeId", "cards"].map { Data($0.utf8) })
+                else { return false }
+            }
+        }
+        guard root.count == 4, case .array(let chapters) = root[Data("chapters".utf8)] else { return false }
         let triggerFields = Set(["triggerMode", "nonSequential", "geo", "bearing", "bearingTolerance",
                                  "minSpeed", "attemptLimit", "releaseAt", "expireAt"].map { Data($0.utf8) })
         for chapter in chapters {
@@ -56,6 +71,7 @@ public struct QuestRuntime {
             for station in stations {
                 guard case .object(let row) = station, row.count == 5,
                       case .object(let trigger) = row[Data("trigger".utf8)],
+                      !studio || trigger.count == 2,
                       trigger.allSatisfy({ triggerFields.contains($0.key) && $0.value != .null }) else { return false }
                 if let geo = trigger[Data("geo".utf8)] {
                     guard case .object(let point) = geo, point.count == 4 else { return false }
@@ -67,10 +83,14 @@ public struct QuestRuntime {
 
     /// Pass the server's pinned package identity and preview authorization for the current player.
     public init(package: QuestPackage, id: String, version: String, preview: Bool) throws {
+        try self.init(package: package, id: id, version: version, preview: preview, studio: false)
+    }
+
+    private init(package: QuestPackage, id: String, version: String, preview: Bool, studio: Bool) throws {
         let manifest = package.manifest
         guard manifest.id == id, manifest.semver == version, manifest.previewPack == preview,
               let data = package.assets["theme.json"], data.count <= 2 * 1024 * 1024,
-              let text = String(data: data, encoding: .utf8), Self.validShape(try ContentDraftJSON.parse(text))
+              let text = String(data: data, encoding: .utf8), Self.validShape(try ContentDraftJSON.parse(text), studio: studio)
         else { throw QuestPackage.Failure.malformed }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -110,11 +130,17 @@ public struct QuestRuntime {
         let pack = try QuestPackage.verify(envelope, trustedKeys: ["studio.test.v1": pin],
             appVersion: appVersion, capabilities: ["theme.runtime@1", task],
             assets: ["theme.json": theme, "release.txt": Data(release.uuidString.lowercased().utf8)])
+        // Studio emits only a required station and a detached binding to the player-visible edition.
+        guard pack.manifest.offlineTier == .base, pack.manifest.assets.count == 2,
+              pack.manifest.assets.allSatisfy({ $0.required && $0.tier == .base })
+        else { throw QuestPackage.Failure.invalidAsset }
         let runtime = try QuestRuntime(package: pack, id: "studio." + room.uuidString.lowercased(),
-                                       version: "1.0.\(revision)", preview: true)
+                                       version: "1.0.\(revision)", preview: true, studio: true)
         guard runtime.contentVersion == "s\(revision + 1)", runtime.stations.count == 1,
-              let station = runtime.stations.values.first?.1, station.task == task,
-              scene == 0 || station.nodeId == scene else { throw QuestPackage.Failure.malformed }
+              let (chapter, station) = runtime.stations.values.first, chapter == 1, station.task == task,
+              station.trigger.triggerMode == .manual, !station.trigger.nonSequential,
+              scene == 0 ? (2...129).contains(station.nodeId) : station.nodeId == scene
+        else { throw QuestPackage.Failure.malformed }
         return station
     }
 

@@ -1,0 +1,415 @@
+#if DEBUG
+import Foundation
+import SwiftUI
+
+struct StudioPublicPanelState {
+    enum Action: String {
+        case apply = "申请免费公开再审"
+        case withdraw = "撤回再审申请"
+        case revoke = "撤销公开授权"
+        case publish = "公开上架或回滚至本版"
+        case remove = "下架本版"
+    }
+
+    enum Receipt {
+        case review(StudioPublicReview)
+        case pointer(StudioPublicPointer)
+    }
+
+    struct Draft {
+        var materials = false
+        var privacy = false
+        var regional = false
+        var code = ""
+        var rollout = 1
+        var reason = ""
+
+        var region: String { regional ? "CN-" + code : "CN" }
+    }
+
+    static let rollouts = [1, 10, 25, 50, 100]
+    private static let links = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
+    let info: StudioReleaseInfo
+    let grant: StudioPublisherGrant
+    let review: StudioPublicReview
+    let pointer: StudioPublicPointer
+
+    var valid: Bool {
+        info.valid && grant.valid && review.matches(info) && pointer.valid
+            && (pointer.submissionId != info.submissionId || pointer.digest == info.digest)
+    }
+
+    static func validRegion(_ value: String) -> Bool {
+        value == "CN" || (value.hasPrefix("CN-") && value.utf8.count == 9
+            && value.utf8.dropFirst(3).allSatisfy { (48...57).contains($0) })
+    }
+
+    static func cleanReason(_ input: String) -> String? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...200).contains(value.unicodeScalars.count), let links else { return nil }
+        let text = value.precomposedStringWithCompatibilityMapping
+        let pattern = #"(?i)(?:[a-z][a-z0-9+.-]*://|https?:|www\.|mailto:|(?:[a-z0-9-]+\.)+[a-z]{2,})"#
+        guard text.range(of: pattern, options: .regularExpression) == nil,
+              links.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil
+        else { return nil }
+        return value
+    }
+
+    func allows(_ action: Action, at now: Date) -> Bool {
+        guard valid else { return false }
+        switch action {
+        case .apply:
+            return grant.active(at: now)
+                && [.none, .rejected, .withdrawn, .revoked, .invalidated].contains(review.status)
+        case .withdraw:
+            return review.status == .pending
+        case .revoke:
+            return review.status == .approved
+        case .publish:
+            return info.listed && grant.active(at: now) && review.status == .approved
+                && review.grantId == grant.grantId
+        case .remove:
+            return pointer.submissionId == info.submissionId && pointer.rollout > 0
+                && (pointer.reviewId ?? 0) > 0
+        }
+    }
+
+    func attempt(_ action: Action, draft: Draft, at now: Date, requestId: UUID) -> Attempt? {
+        guard allows(action, at: now) else { return nil }
+        let route: StudioDirectoryRoute
+        switch action {
+        case .apply:
+            guard draft.materials, draft.privacy else { return nil }
+            route = .apply(.init(submissionId: info.submissionId, digest: info.digest,
+                grantId: grant.grantId, expectedReviewId: review.reviewId,
+                materialsAuthorized: draft.materials, privacyAuthorized: draft.privacy,
+                requestId: requestId))
+        case .withdraw, .revoke:
+            route = .withdraw(.init(submissionId: info.submissionId, reviewId: review.reviewId,
+                expectedStatus: review.status, requestId: requestId))
+        case .publish, .remove:
+            let removing = action == .remove
+            let region = removing ? pointer.region : draft.region
+            let target: Int? = removing ? pointer.reviewId : review.reviewId
+            guard let target, let reason = Self.cleanReason(draft.reason),
+                  removing || (Self.validRegion(region) && Self.rollouts.contains(draft.rollout))
+            else { return nil }
+            route = .change(.init(submissionId: info.submissionId, digest: info.digest,
+                expectedRevision: pointer.revision, reviewId: target,
+                rollout: removing ? 0 : draft.rollout, region: region, reason: reason,
+                requestId: requestId))
+        }
+        return Attempt(base: self, action: action, route: route)
+    }
+
+    struct Attempt {
+        let base: StudioPublicPanelState
+        let action: Action
+        let route: StudioDirectoryRoute
+        var receipt: Receipt?
+
+        func canSend(over latest: StudioPublicPanelState?, at now: Date) -> Bool {
+            let current = latest ?? base
+            guard receipt == nil, current.info == base.info,
+                  base.allows(action, at: now), current.allows(action, at: now) else { return false }
+            switch action {
+            case .apply:
+                return current.grant.grantId == base.grant.grantId && current.review == base.review
+            case .withdraw, .revoke:
+                return current.review == base.review
+            case .publish:
+                return current.review == base.review && current.pointer == base.pointer
+            case .remove:
+                return current.pointer.revision == base.pointer.revision
+                    && current.pointer.workId == base.pointer.workId
+                    && current.pointer.region == base.pointer.region
+                    && current.pointer.reviewId == base.pointer.reviewId
+            }
+        }
+
+        func verified(by read: StudioPublicPanelState) -> Bool {
+            guard read.valid, read.info == base.info, let receipt else { return false }
+            switch (route, receipt) {
+            case (.apply(let p), .review(let r)):
+                return r == read.review && r.status == .pending
+                    && r.reviewId > p.expectedReviewId && r.grantId == p.grantId
+            case (.withdraw(let p), .review(let r)):
+                let expected: StudioPublicReview.Status = p.expectedStatus == .pending ? .withdrawn : .revoked
+                return r == read.review && r.reviewId == p.reviewId && r.status == expected
+                    && r.grantId == base.review.grantId && r.appliedAt == base.review.appliedAt
+            case (.change(let p), .pointer(let r)):
+                return r == read.pointer && r.revision == p.expectedRevision + 1
+                    && r.revision - 1 == p.expectedRevision
+                    && (base.pointer.workId == nil || r.workId == base.pointer.workId)
+                    && r.submissionId == p.submissionId && r.digest == p.digest
+                    && r.reviewId == p.reviewId && r.region == p.region
+                    && r.rollout == p.rollout && r.reason == p.reason
+                    && (p.rollout != 0 || !r.visible)
+            default:
+                return false
+            }
+        }
+
+        var warning: String {
+            switch route {
+            case .apply:
+                return "确认素材已获授权，且已完成隐私审核。提交后须等待公开再审。"
+            case .withdraw(let p):
+                return p.expectedStatus == .pending
+                    ? "撤回后本次审核将终止，再次申请需要重新排队。"
+                    : "撤销后本版将失去公开资格，可能立即停止目录展示。恢复公开需要重新审核。"
+            case .change(let p):
+                let effect = p.rollout == 0
+                    ? "下架后本版将停止公开展示。"
+                    : "本版将替换作品当前的公开版本，可能影响正在灰度中的用户。"
+                return "\(effect)\n地区 \(p.region) · 放量 \(p.rollout)%\n原因：\(p.reason)"
+            default:
+                return ""
+            }
+        }
+    }
+}
+
+@MainActor
+struct StudioPublicPanel: View {
+    @ObservedObject var session: AppSession
+    let api: StudioRemoteAPI
+    let info: StudioReleaseInfo
+
+    private typealias Model = StudioPublicPanelState
+    private struct Scope: Equatable {
+        let session: ObjectIdentifier
+        let account: String
+        let info: StudioReleaseInfo
+    }
+
+    @Environment(\.scenePhase) private var phase
+    @State private var owner: Scope?
+    @State private var data: Model?
+    @State private var draft = Model.Draft()
+    @State private var prompt: Model.Attempt?
+    @State private var pending: Model.Attempt?
+    @State private var task: Task<Void, Never>?
+    @State private var notice = ""
+
+    private var scope: Scope? {
+        guard phase == .active, session === api.session, api.current,
+              (session.account?.id ?? 0) > 0, info.valid else { return nil }
+        return Scope(session: ObjectIdentifier(session),
+                     account: String(describing: session.account?.id ?? 0), info: info)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Text("仅限开启此功能的 TEST 签包。个人免费公开目录与普通 CMS、购票完全隔离。")
+                Text("地区按个人填写的信息筛选，不读取 GPS。灰度按队长计算。")
+            }
+            if let owner, owner == scope {
+                Section {
+                    Button("刷新资格、再审和公开版本") { run() }
+                        .disabled(task != nil)
+                    if task != nil { ProgressView("正在处理，请稍候") }
+                    if !notice.isEmpty { Text(notice) }
+                    if let pending, pending.receipt == nil, task == nil {
+                        Button("按原参数同号重试") { prompt = pending }
+                            .disabled(!pending.canSend(over: data, at: .now))
+                        if data != nil {
+                            Button("已核对最新状态，结束本次重试") {
+                                self.pending = nil
+                                notice = "已结束重试，未确认此前操作成功。"
+                            }
+                        }
+                    }
+                }
+                if let data {
+                    Section("作品当前公开版本") {
+                        if let id = data.pointer.submissionId {
+                            LabeledContent("公开版本", value: "V\(data.pointer.version)")
+                            LabeledContent("版本归属", value: id == info.submissionId ? "本版" : "其他版本")
+                            if let topic = data.pointer.topicId, let activity = data.pointer.activityId {
+                                LabeledContent("主题编号", value: String(topic))
+                                LabeledContent("活动编号", value: String(activity))
+                            }
+                            if let work = data.pointer.workId {
+                                NavigationLink("公开版本变更记录") {
+                                    StudioDirectoryLog(session: session, api: api, work: work, submission: info.submissionId)
+                                }
+                            }
+                            LabeledContent("地区", value: data.pointer.region)
+                            LabeledContent("放量", value: "\(data.pointer.rollout)%")
+                            LabeledContent("目录可见", value: data.pointer.visible ? "是" : "否")
+                            if !data.pointer.reason.isEmpty { Text(data.pointer.reason) }
+                        } else {
+                            Text("作品尚无公开版本")
+                        }
+                        LabeledContent("发布修订号", value: "\(data.pointer.revision)")
+                    }
+                    Section("个人免费公开再审") {
+                        TimelineView(.explicit([Date.distantPast, StudioPublisherGrant.date(data.grant.expiresAt ?? 0)])) { _ in
+                            controls(data, now: .now)
+                        }
+                    }
+                }
+            } else {
+                Text("请使用当前作者账号，在应用活跃时查看有效的已审版本。")
+            }
+        }
+        .navigationTitle("TEST 免费公开管理")
+        .onChange(of: scope, initial: true) { _, next in
+            reset()
+            owner = next
+            if next != nil { run() }
+        }
+        .onDisappear { reset() }
+        .alert(prompt?.action.rawValue ?? "确认操作", isPresented: Binding(
+            get: { prompt != nil }, set: { if !$0 { prompt = nil } }
+        ), presenting: prompt) { attempt in
+            Button("确认\(attempt.action.rawValue)", role: attempt.action == .apply ? nil : .destructive) {
+                run(attempt)
+            }
+            Button("取消", role: .cancel) {}
+        } message: { Text($0.warning) }
+    }
+
+    private func controls(_ model: Model, now: Date) -> some View {
+        let statuses: [StudioPublicReview.Status: String] = [
+            .none: "未申请", .pending: "审核中", .approved: "已通过", .rejected: "已拒绝",
+            .withdrawn: "已撤回", .revoked: "已撤销", .invalidated: "已失效"
+        ]
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(model.grant.active(at: now) ? "个人资格有效（有效期 30 天）" : "个人资格未生效或已失效")
+            if let expiry = model.grant.expiresAt {
+                Text("资格到期时间：\(StudioPublisherGrant.date(expiry).formatted())")
+            }
+            if !model.grant.reason.isEmpty { Text(model.grant.reason) }
+            Text("本版再审：\(statuses[model.review.status] ?? "未知")")
+            if !model.review.reason.isEmpty { Text(model.review.reason) }
+            Text(info.listed ? "本版已开启受邀上架" : "本版未开启受邀上架")
+            if pending == nil {
+                if model.allows(.apply, at: now) {
+                    Toggle("确认已取得全部素材授权", isOn: $draft.materials)
+                    Toggle("确认已完成隐私审核", isOn: $draft.privacy)
+                    action(.apply, model).disabled(!draft.materials || !draft.privacy)
+                }
+                if model.allows(.withdraw, at: now) { action(.withdraw, model) }
+                if model.allows(.revoke, at: now) { action(.revoke, model) }
+                if model.allows(.publish, at: now) {
+                    Picker("公开范围", selection: $draft.regional) {
+                        Text("全国 CN").tag(false)
+                        Text("指定地区").tag(true)
+                    }
+                    if draft.regional {
+                        TextField("六位地区代码，不含 CN-", text: $draft.code).keyboardType(.numberPad)
+                    }
+                    Picker("队长放量", selection: $draft.rollout) {
+                        ForEach(Model.rollouts, id: \.self) { Text("\($0)%").tag($0) }
+                    }
+                } else if model.review.status == .approved {
+                    Text("上架或回滚须开启受邀上架，并持有与本次再审一致的有效资格。")
+                }
+                if model.allows(.publish, at: now) || model.allows(.remove, at: now) {
+                    TextField("变更原因，1–200 字，不含链接", text: $draft.reason, axis: .vertical)
+                        .lineLimit(2...5)
+                    if model.allows(.publish, at: now) { action(.publish, model) }
+                    if model.allows(.remove, at: now) { action(.remove, model) }
+                }
+            }
+        }
+        .buttonStyle(.bordered)
+        .disabled(task != nil)
+    }
+
+    private func action(_ kind: Model.Action, _ model: Model) -> some View {
+        Button(kind.rawValue, role: kind == .apply || kind == .publish ? nil : .destructive) {
+            guard task == nil, pending == nil, owner != nil, owner == scope else { return }
+            guard let attempt = model.attempt(kind, draft: draft, at: .now, requestId: UUID()) else {
+                notice = "请检查资格、授权、六位地区代码及变更原因。原因须为 1–200 字且不含链接。"
+                return
+            }
+            prompt = attempt
+        }
+    }
+
+    private func reset() {
+        task?.cancel()
+        task = nil
+        owner = nil
+        data = nil
+        pending = nil
+        prompt = nil
+        draft = .init()
+        notice = ""
+    }
+
+    private func live(_ expected: Scope) -> Bool {
+        !Task.isCancelled && owner == expected && scope == expected
+    }
+
+    private func post(_ route: StudioDirectoryRoute) async throws -> Model.Receipt {
+        switch route {
+        case .apply, .withdraw:
+            return .review(try await api.directory(route))
+        case .change:
+            return .pointer(try await api.directory(route))
+        default:
+            throw URLError(.badURL)
+        }
+    }
+
+    private func run(_ write: Model.Attempt? = nil) {
+        guard task == nil, let expected = owner, scope == expected else { return }
+        if let write, !write.canSend(over: data, at: .now) {
+            notice = "资格或版本已变化，请刷新后核对。"
+            return
+        }
+        notice = ""
+        task = Task { @MainActor in
+            defer {
+                if !Task.isCancelled && owner == expected {
+                    if scope == expected { task = nil } else { reset() }
+                }
+            }
+            guard live(expected) else { return }
+            if var write {
+                guard write.canSend(over: data, at: .now) else {
+                    notice = "操作条件已变化，请刷新。"
+                    return
+                }
+                write.receipt = try? await post(write.route)
+                guard live(expected) else { return }
+                pending = write
+            }
+            do {
+                let grant = try await api.sendPublisher(.status)
+                guard live(expected) else { return }
+                let review: StudioPublicReview = try await api.directory(.review(info.submissionId))
+                guard live(expected) else { return }
+                let pointer: StudioPublicPointer = try await api.directory(.pointer(info.submissionId))
+                guard live(expected) else { return }
+                let latest = Model(info: info, grant: grant, review: review, pointer: pointer)
+                guard latest.valid else { throw URLError(.badServerResponse) }
+                data = latest
+                draft = .init()
+                if let pending {
+                    if pending.receipt == nil {
+                        notice = "提交结果未知。请核对最新状态，仅在条件仍匹配时同号重试。"
+                    } else {
+                        notice = pending.verified(by: latest)
+                            ? "本次变更已通过独立读回核实。"
+                            : "回执与最新状态不一致，无法确认本次变更成功。请核对当前版本。"
+                        self.pending = nil
+                    }
+                }
+            } catch {
+                guard live(expected) else { return }
+                data = nil
+                draft = .init()
+                notice = pending == nil ? "读取失败或数据不匹配，请刷新重试。"
+                    : "暂时无法核实变更结果，请刷新读回。未收到回执时可按原参数同号重试。"
+            }
+        }
+    }
+}
+#endif

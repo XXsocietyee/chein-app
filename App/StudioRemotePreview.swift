@@ -50,7 +50,7 @@ extension EnvironmentValues {
                             }
                             ForEach(result.paths.indices, id: \.self) { i in
                                 let path = result.paths[i]
-                                let title = path.route == .both ? "全程" : (path.route == .first ? "第一条路线" : "第二条路线")
+                                let title = path.route.title
                                 Text(title + " · " + path.scenes.map(String.init).joined(separator: " → "))
                             }
                         }
