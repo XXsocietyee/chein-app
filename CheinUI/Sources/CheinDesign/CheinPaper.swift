@@ -71,6 +71,70 @@ public struct CheinPerforatedEdge: Shape {
     }
 }
 
+/// A picture framed as a postage stamp: paper border, perforated edge and a soft drop shadow.
+public struct CheinPaperStamp<Picture: View>: View {
+    private let border: CGFloat
+    private let hole: CGFloat
+    private let pitch: CGFloat
+    private let picture: Picture
+
+    /// `border` 9 / hole 3.6 / pitch 10 is the detail cover (`.r2-stamp`); 6 / 2.8 / 8 the list thumbnail (`.a1-stamp`).
+    public init(border: CGFloat = 9, hole: CGFloat = 3.6, pitch: CGFloat = 10, @ViewBuilder picture: () -> Picture) {
+        self.border = border
+        self.hole = hole
+        self.pitch = pitch
+        self.picture = picture()
+    }
+
+    public var body: some View {
+        picture
+            .clipped()
+            .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+            .padding(border)
+            .background(CheinPaper.stampPaper)
+            .mask(CheinPerforatedEdge(hole: hole, pitch: pitch).fill(style: FillStyle(eoFill: true)))
+            .shadow(color: .black.opacity(0.28), radius: 9, y: 8)
+            .accessibilityHidden(true)
+    }
+}
+
+/// `.r2-seal`: a square vermilion seal with an inner rule and one serif glyph; `stamped: false` is the dashed
+/// outline of a stop not reached yet.
+public struct CheinPaperSeal: View {
+    private let glyph: String
+    private let size: CGFloat
+    private let angle: Double
+    private let stamped: Bool
+
+    public init(_ glyph: String, size: CGFloat = 26, angle: Double = 0, stamped: Bool = true) {
+        self.glyph = glyph
+        self.size = size
+        self.angle = angle
+        self.stamped = stamped
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.12, style: .continuous)
+        Text(glyph)
+            .font(.cheinSerif(size * 0.54, relativeTo: .body))
+            .dynamicTypeSize(.large)
+            .foregroundStyle(stamped ? CheinPaper.onSeal : CheinPaper.ink3)
+            .frame(width: size, height: size)
+            .background {
+                if stamped { shape.fill(CheinPaper.seal) } else { shape.strokeBorder(CheinPaper.ink3, lineWidth: 1.2) }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: stamped ? [] : [3, 2]))
+                    .foregroundStyle(stamped ? CheinPaper.onSeal : CheinPaper.ink3)
+                    .opacity(stamped ? 0.55 : 0.35)
+                    .padding(size * 0.08)
+            }
+            .rotationEffect(.degrees(angle))
+            .accessibilityHidden(true)
+    }
+}
+
 /// `.r2-btn`: the 52 pt dock capsule; `.primary` cream on ink, `.glass` a translucent circle for one symbol.
 public struct CheinDockButtonStyle: ButtonStyle {
     public enum Kind { case primary, glass }
