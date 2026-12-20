@@ -540,16 +540,14 @@ public struct L08Screen: View {
 
     private var preview: some View {
         CheinLaneStack(path: $session.path) {
-            L08SwipeBack {
-                L08PageBody(pageID: pageID, state: state, clubID: clubID)
-            }
-            .modifier(L08RootBack())
+            L08PageBody(pageID: pageID, state: state, clubID: clubID)
+                .l08PushIn()
+                .modifier(L08RootBack())
             .environment(\.l08Root, true)
         } destination: { route in
-            L08SwipeBack {
-                L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID, params: route.params)
-            }
-            .environment(\.l08Root, false)
+            L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID, params: route.params)
+                .l08PushIn()
+                .environment(\.l08Root, false)
         } chrome: { page in
             page
                 .background(CheinColor.ground)
@@ -780,85 +778,15 @@ private struct L08RootBack: ViewModifier {
     }
 }
 
-struct L08SwipeBack<Content: View>: View {
-    @EnvironmentObject private var session: L08Session
-    @Environment(\.l08Root) private var isRoot
-    /// Pushed onto a real stack: the system edge swipe pops this page, so the drag below must not pop it again.
-    @Environment(\.isPresented) private var systemPops
-    @ViewBuilder var content: () -> Content
-    @State private var drag: CGFloat = 0
-    @State private var width: CGFloat = 1
-    @State private var armed = false
-    @State private var childHandlesBack = false
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var popToken = 0
+/// The lane's back for a page with no system back (a stack root that can leave the lane); pushed pages use the system one.
+struct L08Back: View {
+    let action: () -> Void
+    @Environment(\.cheinPushedPage) private var pushed
+
+    init(_ action: @escaping () -> Void) { self.action = action }
 
     var body: some View {
-        content()
-            .offset(x: drag)
-            .cheinHaptic(.selection, trigger: snapTick)
-            .background {
-                GeometryReader { geo in
-                    CheinColor.ground.opacity(0)
-                        .onAppear { width = geo.size.width }
-                        .onChange(of: geo.size.width) { _, new in width = new }
-                }
-            }
-            .onPreferenceChange(CheinInnerNavigation.self) { childHandlesBack = $0 }
-            .simultaneousGesture(edge, including: childHandlesBack || systemPops ? .subviews : .all)
-            .l08PushIn()
-    }
-
-    private var edge: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.s, coordinateSpace: .local)
-            .onChanged { value in
-                let fromEdge = value.startLocation.x <= CheinSpace.side + CheinRadius.xs
-                let horizontal = abs(value.translation.width) > abs(value.translation.height)
-                let canPop = !(isRoot && session.path.isEmpty)
-                if !armed {
-                    guard fromEdge, horizontal, canPop, value.translation.width > 0 else { return }
-                    armed = true
-                    popToken += 1
-                }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L08Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = value.translation.width > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    snapTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                let wasArmed = armed
-                armed = false
-                guard wasArmed else { return }
-                let projected = value.predictedEndTranslation.width
-                if projected > width * 0.5 {
-                    if snapArmed == false { snapTick += 1 }
-                    snapArmed = false
-                    popToken += 1
-                    let token = popToken
-                    withAnimation(L08Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: value.velocity.width)) {
-                        drag = width
-                    } completion: {
-                        guard token == popToken else { return }
-                        drag = 0
-                        guard !childHandlesBack else { return }
-                        session.back()
-                    }
-                } else {
-                    snapArmed = false
-                    withAnimation(L08Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
-                        drag = 0
-                    }
-                }
-            }
+        if !pushed { CheinBackButton(action: action) }
     }
 }
 

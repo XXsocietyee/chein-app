@@ -7,14 +7,14 @@ import CheinAssets
 // `clubs-a-ierr` inline errors, `ui.error` boxes whose button spins and then reloads, and the
 // `clubs-a-rise` staggered entrance.
 
-/// Nav row (back + trailing icons) over a large title, like `A.pageTitle` under the prototype nav bar.
-/// The system navigation bar is hidden so only the 44 pt Chein back button shows.
+/// A list / ops page: the system bar carries the large title, the back and the trailing icons.
 struct L08RsPage<Trailing: View, Content: View>: View {
     let title: CheinCopy
     var subtitle: CheinCopy?
     var forceBack: Bool = true
     private let trailing: Trailing
     private let content: Content
+    @Environment(\.cheinLang) private var lang
 
     init(title: CheinCopy, subtitle: CheinCopy? = nil, forceBack: Bool = true, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -27,8 +27,11 @@ struct L08RsPage<Trailing: View, Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L08RsNavRow(forceBack: forceBack) { trailing }
-                L08RsTitle(title: title, subtitle: subtitle)
+                if let subtitle {
+                    L08Text(copy: subtitle, style: .footnote, color: CheinColor.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                }
                 content
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -36,7 +39,9 @@ struct L08RsPage<Trailing: View, Content: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationTitle(title.text(lang))
+        .l08LargeTitle()
+        .l08RsNav(forceBack: forceBack) { trailing }
     }
 }
 
@@ -46,22 +51,53 @@ extension L08RsPage where Trailing == EmptyView {
     }
 }
 
-struct L08RsNavRow<Trailing: View>: View {
+/// The page's back (only at a stack root; a pushed page has the system back) and trailing icons, in the system bar.
+struct L08RsNav<Trailing: View>: ViewModifier {
     @EnvironmentObject private var session: L08Session
     @Environment(\.l08Root) private var isRoot
     var forceBack: Bool = true
     @ViewBuilder var trailing: () -> Trailing
 
-    var body: some View {
-        HStack(spacing: 0) {
+    func body(content: Content) -> some View {
+        content.toolbar {
             if forceBack || !isRoot {
-                CheinBackButton { session.back() }
+                ToolbarItem(placement: .l08Lead) { L08Back { session.back() } }
             }
-            Spacer(minLength: CheinSpace.side)
-            trailing()
+            ToolbarItem(placement: .l08Trail) { trailing() }
         }
-        .frame(minHeight: CheinHit.minimum)
-        .padding(.horizontal, CheinRadius.xs)
+    }
+}
+
+extension View {
+    func l08RsNav<Trailing: View>(forceBack: Bool = true, @ViewBuilder trailing: @escaping () -> Trailing) -> some View {
+        modifier(L08RsNav(forceBack: forceBack, trailing: trailing))
+    }
+
+    @ViewBuilder
+    func l08LargeTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.large)
+        #else
+        self
+        #endif
+    }
+}
+
+extension ToolbarItemPlacement {
+    static var l08Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var l08Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
     }
 }
 

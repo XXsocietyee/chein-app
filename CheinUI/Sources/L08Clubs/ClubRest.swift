@@ -106,17 +106,16 @@ struct ClubMembersPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L08RsNavRow(forceBack: false) {
-                if manage {
-                    L08IconButton(symbol: "plus", label: CheinCopy(zh: "邀请成员", en: "Invite members")) { session.showShare() }
-                }
-            }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
-        .toolbar(.hidden, for: .navigationBar)
+        .l08RsNav(forceBack: false) {
+            if manage {
+                L08IconButton(symbol: "plus", label: CheinCopy(zh: "邀请成员", en: "Invite members")) { session.showShare() }
+            }
+        }
         .l08RsPushes($pushed)
         .task {
             guard data != nil, !liveStarted else { return }

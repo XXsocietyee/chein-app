@@ -707,8 +707,7 @@ struct L08PopMenu<Content: View>: View {
     }
 }
 
-/// Every L08 page is already wrapped in `L08SwipeBack` (Chrome.swift), which owns the interactive edge swipe.
-/// A second edge gesture here recognised alongside it, so one swipe popped two pages. Kept as a no-op so existing
+/// Every L08 page is a real navigation push, so the system edge swipe pops it. Kept as a no-op so existing
 /// `.l08EdgeBack()` call sites still compile; forms use `.l08FmLeave` to drop their toast when they are left.
 struct L08EdgeBack: ViewModifier {
     func body(content: Content) -> some View {
