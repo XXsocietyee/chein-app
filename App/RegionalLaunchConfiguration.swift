@@ -10,6 +10,9 @@ enum RegionalLaunchConfiguration {
     /// every United States build stay unconfigured and call no backend.
     @MainActor static var composition: AppCompositionRoot {
         #if DEBUG
+        if E2ETestHostOverride.isolatedUnitTest {
+            return makeComposition(reviewed: nil, build: .current)
+        }
         if let e2e = E2ETestHostOverride.selected() {
             ReviewedAreaSwitch.installReleaseMoneyDerivation(host: e2e.reviewed?.regional.apiConfiguration?.baseURL.host)
             // F-14: requests are rewritten to TEST, which serves the topic edit-request and publish-status routes.

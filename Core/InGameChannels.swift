@@ -210,7 +210,14 @@ public struct InGameChannelService {
         let (data, status) = try await transport.send(request)
         try Task.checkCancellation()
         guard (200..<300).contains(status) else { throw MessagingReadFailure(httpStatus: status) }
-        return try Self.decodeEnvelope(InGameChannelRef.self, from: data)
+        let channel = try Self.decodeEnvelope(InGameChannelRef.self, from: data)
+        if case .team(let teamID) = target {
+            guard channel.scope == "team", channel.teamId == teamID, channel.bizKey == "team_\(teamID)",
+                  channel.type == 4 else {
+                throw APIError.malformedResponse
+            }
+        }
+        return channel
     }
 
     public func summary(token: String, target: InGameChannelScope) async throws -> InGameChannelSummary {
@@ -233,7 +240,14 @@ public struct InGameChannelService {
         let (data, status) = try await transport.send(request)
         try Task.checkCancellation()
         guard (200..<300).contains(status) else { throw MessagingReadFailure(httpStatus: status) }
-        return try Self.decodeEnvelope(InGameChannelSummary.self, from: data)
+        let summary = try Self.decodeEnvelope(InGameChannelSummary.self, from: data)
+        if case .team(let teamID) = target {
+            guard summary.exists else { return InGameChannelSummary(exists: false) }
+            guard summary.scope == "team", summary.bizKey == "team_\(teamID)", (summary.conversationId ?? 0) > 0 else {
+                throw APIError.malformedResponse
+            }
+        }
+        return summary
     }
 
     private struct APIEnvelope<Payload: Decodable>: Decodable {

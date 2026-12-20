@@ -14,6 +14,7 @@ struct PlayNodeDetailView: View {
     @State private var extReviewModel: ExternalGameReviewModel?
     @State private var launchingExtGame: InstalledExternalGame?
     @State private var isLaunchingExtGame = false
+    @State private var gameVisit = UUID()
     @State private var extGameIssue: String?
     init(nodeID: Int, model: PlayViewModel) {
         self.nodeID = nodeID; self.model = model
@@ -50,27 +51,37 @@ struct PlayNodeDetailView: View {
         .onAppear { reviewOwner.appear(active: scenePhase == .active) }
         .onDisappear { reviewOwner.disappear(); if !reviewOwner.hasVisibleVisit { answer = "" } }
         .onChange(of: scenePhase) { _, value in reviewOwner.sceneChanged(active: value == .active) }
-        .onChange(of: model.reader.identity) { _, _ in reviewOwner.reset(); answer = "" }
-        .onChange(of: nodeID) { _, _ in reviewOwner.reset(); answer = "" }
+        .onChange(of: model.reader.identity) { _, _ in reviewOwner.reset(); answer = ""; retireGame() }
+        .onChange(of: nodeID) { _, _ in reviewOwner.reset(); answer = ""; retireGame() }
+        .onChange(of: externalGameSession?.token) { _, _ in retireGame() }
+        .onChange(of: model.visibleSnapshot?.result.contentVersion) { _, _ in retireGame() }
+        .onChange(of: model.visibleSnapshot?.route?.sessionID) { _, _ in retireGame() }
+        .onChange(of: model.visibleSnapshot?.result.teamID) { _, _ in retireGame() }
         .onChange(of: model.visibleSnapshot) { _, _ in answer = ""; answerReviewIssue = nil; reviewOwner.discardInvalidUnclaimedReview() }
         .onChange(of: reviewOwner.readGeneration) { _, _ in reviewOwner.discardInvalidUnclaimedReview() }
-        .cySheet(isPresented: Binding(get: { launchingExtGame != nil }, set: { if !$0 { launchingExtGame = nil } })) { Group {
-            if let game = launchingExtGame {
-                ExternalGameRunnerSheet(
-                    store: extGameStore,
-                    game: game,
-                    session: externalGameSession,
-                    review: ensuredExtModel(),
-                    nodeContext: ExternalGameNodePlayContext(nodeID: nodeID, topicID: nil, activityID: nil),
-                    onResultSubmitted: { outcome in
-                        if outcome.nodeCompleted {
-                            Task { await model.load(keepingReceipt: true) }
-                        }
+        .cySheet(isPresented: Binding(get: { launchingExtGame != nil }, set: { if !$0 { launchingExtGame = nil } })) {
+            gameRunner.cySheet(detents: [.large])
+        }
+    }
+
+    @ViewBuilder
+    private var gameRunner: some View {
+        if let game = launchingExtGame, let snapshot = model.visibleSnapshot,
+           let binding = snapshot.playableExternalGame(at: nodeID), binding.gameID == game.manifest.id,
+           binding.version == nil || binding.version == game.manifest.version {
+            let visit = gameVisit
+            ExternalGameRunnerSheet(
+                store: extGameStore,
+                game: game,
+                session: externalGameSession,
+                review: ensuredExtModel(),
+                nodeContext: ExternalGameNodePlayContext(nodeID: nodeID, scope: snapshot.scope),
+                onResultSubmitted: { outcome in
+                    if visit == gameVisit, outcome.nodeCompleted, model.visibleSnapshot == snapshot {
+                        Task { await model.load(keepingReceipt: true) }
                     }
-                )
-            }
-            }
-            .cySheet(detents: [.large])
+                }
+            )
         }
     }
 
@@ -81,18 +92,24 @@ struct PlayNodeDetailView: View {
         return m
     }
 
-    private func launchBoundExternalGame(_ gameID: String) async {
-        guard !isLaunchingExtGame else { return }
+    private func retireGame() {
+        gameVisit = UUID(); launchingExtGame = nil; extGameIssue = nil
+        isLaunchingExtGame = false; extReviewModel = nil
+    }
+
+    private func launchBoundExternalGame(_ binding: PlayNodeExternalGameBinding, visit: UUID) async {
+        guard visit == gameVisit, !isLaunchingExtGame, let externalGameSession,
+              let snapshot = model.visibleSnapshot, snapshot.playableExternalGame(at: nodeID) == binding else { return }
         isLaunchingExtGame = true
         extGameIssue = nil
-        defer { isLaunchingExtGame = false }
+        defer { if visit == gameVisit { isLaunchingExtGame = false } }
         let rm = ensuredExtModel()
-        if let installed = extGameStore.installedGames.first(where: { $0.manifest.id == gameID }) {
-            launchingExtGame = installed
-            return
+        if !extGameStore.installedGames.contains(where: { $0.manifest.id == binding.gameID }) {
+            await rm.install(gameID: binding.gameID, session: externalGameSession)
         }
-        await rm.install(gameID: gameID, session: externalGameSession)
-        if let installed = extGameStore.installedGames.first(where: { $0.manifest.id == gameID }) {
+        guard !Task.isCancelled, visit == gameVisit, model.visibleSnapshot == snapshot else { return }
+        if let installed = extGameStore.installedGames.first(where: { $0.manifest.id == binding.gameID }),
+           binding.version == nil || binding.version == installed.manifest.version {
             launchingExtGame = installed
         } else {
             extGameIssue = rm.notice.isEmpty ? W8Text.t("无法下载或解锁此游戏。", "Could not load external game.") : rm.notice
@@ -170,9 +187,10 @@ struct PlayNodeDetailView: View {
                             Text(verbatim: extGameIssue).cyText(.meta).foregroundStyle(CYColor.dangerText)
                         }
                         Button(isLaunchingExtGame ? W8Text.t("正在准备小游戏…", "Loading game…") : W8Text.t("启动外部小游戏", "Launch External Game")) {
-                            Task { await launchBoundExternalGame(ext.gameID) }
+                            let visit = gameVisit
+                            Task { await launchBoundExternalGame(ext, visit: visit) }
                         }
-                        .disabled(isLaunchingExtGame || externalGameSession == nil)
+                        .disabled(isLaunchingExtGame || externalGameSession == nil || snapshot.playableExternalGame(at: nodeID) != ext)
                         .accessibilityLabel(Text(verbatim: isLaunchingExtGame ? W8Text.t("正在准备小游戏", "Loading game") : W8Text.t("启动外部小游戏 \(ext.gameName ?? ext.gameID)", "Launch \(ext.gameName ?? ext.gameID)")))
                         .accessibilityIdentifier("play.node.externalGame.launch")
                     }

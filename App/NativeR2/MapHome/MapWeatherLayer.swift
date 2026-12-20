@@ -19,6 +19,7 @@ import SwiftUI
         let cell: String
         let topicID: Int?
         let account: Int?
+        var scope: String? = nil
     }
 
     static func request(latitude: Double?, longitude: Double?, topicID: Int?, account: Int?) -> Request {
@@ -76,9 +77,14 @@ import SwiftUI
 
     /// Refreshes now and then every ten minutes while the host is on screen (the light follows the sun, the cache TTL
     /// matches `weather-core.js`). Cancelled with the hosting `.task`.
-    func keepFresh(latitude: Double?, longitude: Double?, topicID: Int?, client: PlayerCapabilityClient?) async {
+    func keepFresh(latitude: Double?, longitude: Double?, topicID: Int?, client: PlayerCapabilityClient?,
+                   guide: AIGuideJournal? = nil) async {
+        guard !Task.isCancelled else { return }
+        guide?.playWeather = nil
         while !Task.isCancelled {
             await refresh(latitude: latitude, longitude: longitude, topicID: topicID, client: client)
+            guard !Task.isCancelled else { return }
+            guide?.playWeather = context
             try? await Task.sleep(nanoseconds: UInt64(Self.ttl * 1_000_000_000))
         }
     }
@@ -207,14 +213,18 @@ struct MapSceneWeather: ViewModifier {
     var onChipTap: (() -> Void)? = nil
     var strength: Double = 1
     @ObservedObject var model: SceneWeatherModel
+    var guide: AIGuideJournal? = nil
+    var guideScope: String? = nil
     @Environment(\.socialRoamCapabilities) private var capabilities
 
     func body(content: Content) -> some View {
-        content
+        var request = SceneWeatherModel.request(latitude: latitude, longitude: longitude, topicID: topicID, account: capabilities?.accountID)
+        request.scope = guideScope
+        return content
             .overlay { MapWeatherOverlay(context: model.context, strength: strength) }
             .overlay(alignment: chipAlignment) { chip }
-            .task(id: SceneWeatherModel.request(latitude: latitude, longitude: longitude, topicID: topicID, account: capabilities?.accountID)) {
-                await model.keepFresh(latitude: latitude, longitude: longitude, topicID: topicID, client: capabilities?.client)
+            .task(id: request) {
+                await model.keepFresh(latitude: latitude, longitude: longitude, topicID: topicID, client: capabilities?.client, guide: guide)
             }
     }
 

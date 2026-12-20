@@ -174,4 +174,31 @@ import XCTest
         entry.activate(ticket: try ticket(), requestedID: 41, reader: reader, provider: source, presentationID: presentation)
         XCTAssertNil(entry.target)
     }
+
+    func testLiveThemeReadUsesCurrentVisibilityAndOnlyRevealsPassTextAfterCompletion() throws {
+        let raw = #"""
+        {"topicId":71,"mode":1,"playable":true,"nodes":[
+          {"nodeId":1,"done":false,"storyText":" ","hookText":" First ","passText":"Too early","validationMethod":2},
+          {"nodeId":2,"done":true,"passText":" Completed "},
+          {"nodeId":3,"done":false,"locked":true,"storyText":"Secret","question":"Hidden","validationMethod":2},
+          {"nodeId":4,"routeNodeState":"HIDDEN","storyText":"Other branch"}]}
+        """#
+        let snapshot = try PlaySnapshot(scope: .topic(71), result: JSONDecoder().decode(PlayNodesResult.self, from: Data(raw.utf8)))
+        let read = L19GamesLive.read(snapshot, scope: .topic(71), runtime: nil)
+        XCTAssertEqual(read.stations.map(\.id), [1, 2, 3])
+        XCTAssertEqual(read.stations.map(\.story), ["First", "", ""])
+        XCTAssertEqual(read.stations.map(\.passed), ["", "Completed", ""])
+        XCTAssertEqual(read.stations.map(\.kit), [true, false, false])
+        XCTAssertEqual(read.stations.last?.question, "")
+        XCTAssertFalse(read.canSubmit)
+    }
+
+    /// QA-075: playkit stations (advanced config) and photo tasks open the full station page; plain answers stay on the L19 sheet.
+    func testPlaykitAndPhotoStationsOpenTheStationPage() throws {
+        let raw = #"{"mode":1,"playable":true,"nodes":[{"nodeId":1,"name":"钟楼","validationMethod":1},{"nodeId":2,"name":"邮局","validationMethod":3,"advancedConfigJson":{"qa":{"mode":"PICK","enabled":true,"options":[{"id":"a","label":"绿色","correct":true}]},"schemaVersion":1}},{"nodeId":3,"name":"拱廊","validationMethod":2}]}"#
+        let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(raw.utf8))
+        let kit = result.nodes.map { L19GamesLive.needsStationPage($0, task: PlayNodeTask.resolve(mode: 1, node: $0), mode: 1) }
+        XCTAssertEqual(kit, [false, true, true])
+        XCTAssertFalse(L19GamesLive.needsStationPage(result.nodes[1], task: .answer, mode: 2))
+    }
 }

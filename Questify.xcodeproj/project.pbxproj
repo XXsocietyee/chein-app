@@ -37497,6 +37497,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "663E7E002CE3C42C4C7F5BFA";
 		};
+		"51B962E102DFF41B44DD197C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/QuestPackage.swift";
+			"sourceTree" = "<group>";
+		};
+		"693B1A4377AA9301E0BBDBAD" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "51B962E102DFF41B44DD197C";
+		};
 		"771F2725200580197E494B43" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -37526,6 +37536,26 @@
 		"1DCBFF1695E8AD760D3FCEC1" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "95313242FCC013B20185917F";
+		};
+		"52B3CD63FC07BB5BCF446D18" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/QuestRuntime.swift";
+			"sourceTree" = "<group>";
+		};
+		"7515525876A6668388018B40" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "52B3CD63FC07BB5BCF446D18";
+		};
+		"6CF733D0E25D203C2FA70CE5" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Core/QuestStationTrigger.swift";
+			"sourceTree" = "<group>";
+		};
+		"D9821A8EAF0F98E2D45B189A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "6CF733D0E25D203C2FA70CE5";
 		};
 		"8F48DC8A2C9B2F5E8A03D808" = {
 			"isa" = "PBXFileReference";
@@ -49002,9 +49032,12 @@
 				"5EF1789058C2B51119086395",
 				"CE0F7040C0F335463C36CB4E",
 				"663E7E002CE3C42C4C7F5BFA",
+				"51B962E102DFF41B44DD197C",
 				"771F2725200580197E494B43",
 				"2E77DC53BD4BA17EFCDFCBDA",
 				"95313242FCC013B20185917F",
+				"52B3CD63FC07BB5BCF446D18",
+				"6CF733D0E25D203C2FA70CE5",
 				"8F48DC8A2C9B2F5E8A03D808",
 				"8728A36A2784C5535682EAB8",
 				"F917F3BA5AB032B4E681D068",
@@ -54362,9 +54395,12 @@
 				"DB4E47649D9AEAD98A31279D",
 				"7BE6CEE8DE33E6863BA533B1",
 				"9BD80C8FC1670C81FBCEAD14",
+				"693B1A4377AA9301E0BBDBAD",
 				"8082C960DE7A43FF89D1073C",
 				"DEFDE0576B5EDEC03BC11819",
 				"1DCBFF1695E8AD760D3FCEC1",
+				"7515525876A6668388018B40",
+				"D9821A8EAF0F98E2D45B189A",
 				"7714D14A260F28213AB5B663",
 				"2DD0444A05EA5F35ECB39FBD",
 				"D58ADDC34F4143D38C7BF471",

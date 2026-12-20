@@ -14,6 +14,12 @@ enum E2ETestHostOverride {
 
     /// True when this DEBUG process was launched against the TEST host. Requests still name the production base URL
     /// and are rewritten in `E2ETestHostTransport`, so host-based switches use this to judge the real target.
+    // Hosted unit tests construct their own transports and exercise both host policies in one process.
+    static var isolatedUnitTest: Bool {
+        let process = ProcessInfo.processInfo
+        return process.environment["XCTestConfigurationFilePath"] != nil && !process.arguments.contains("--e2e-test-host")
+    }
+
     static var active: Bool {
         let arguments = ProcessInfo.processInfo.arguments
         guard let i = arguments.firstIndex(of: "--e2e-test-host"), arguments.indices.contains(i + 1) else { return false }

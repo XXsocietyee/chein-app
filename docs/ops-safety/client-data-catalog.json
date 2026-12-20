@@ -791,6 +791,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "Core/PlayContentCompatibility.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Reads the nativeR2.games feature flag to declare supported game sections. A missing flag defaults to enabled.",
+      "retention": "Read only. This component does not persist the flag or player data.",
+      "deletion": "No local copy to clear. The feature flag is managed by its writer."
+    },
+    {
       "file": "Core/PlayCreatorTailFlows.swift",
       "kinds": [
         "userDefaults"

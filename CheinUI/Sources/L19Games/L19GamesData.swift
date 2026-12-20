@@ -95,9 +95,12 @@ public struct L19PlayStation: Sendable, Equatable {
     /// The station must be reached (located arrive or its code) before the answer is accepted.
     public let needsArrival: Bool
     public let arrived: Bool
+    /// The station runs a playkit (qa pick, dice, hint ladder, photo check…) or a task this page does not draw:
+    /// it opens the app's full station page (`L19GamesData.l19StationPage`), as MP pages/play opens advanced-game.
+    public let kit: Bool
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
-                task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false) {
+                task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false) {
         self.id = id
         self.name = name
         self.address = address
@@ -111,6 +114,7 @@ public struct L19PlayStation: Sendable, Equatable {
         self.options = options
         self.needsArrival = needsArrival
         self.arrived = arrived
+        self.kit = kit
     }
 }
 
@@ -211,4 +215,10 @@ public protocol L19GamesData: AnyObject {
     func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome
     /// The camera scanner scan-entry uses; nil when the camera is not available in this build.
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView?
+    /// The full station page for a `kit` station (playkit first, then its base task), on the same run as `l19Play`.
+    func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView?
+}
+
+extension L19GamesData {
+    public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
 }

@@ -219,10 +219,15 @@ import Observation
                 .accessibilityIdentifier("walking.steps.open").accessibilityFocused($stepsFocused)
         }
         // v3 §5: one white primary — 去核销 near the destination, otherwise 开始 / 继续 (the phases never overlap).
-        let verifies = model.phase == .nearDestination && onOpenVerification != nil
+        let offered = model.verificationRevision
+        let verifies = offered != nil && onOpenVerification != nil
         if verifies || model.phase.mayStart {
             CYPillButton(LocalizedStringKey(verifies ? "walking.openVerification" : (model.phase == .ready ? "walking.start" : "walking.resume"))) {
-                if verifies { onOpenVerification?(); return }
+                if verifies {
+                    guard scenePhase == .active, model.reference == reference, let offered,
+                          model.verificationRevision == offered else { return }
+                    onOpenVerification?(); return
+                }
                 Task {
                     await model.start()
                     guard !offline, model.phase == .navigating || model.phase == .nearDestination else { return }

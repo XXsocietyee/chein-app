@@ -294,7 +294,8 @@ struct TemplateGameplayPickerSheet: View {
         current: TemplateAuthoringMethod,
         includeAdvanced: Bool = true,
         includeCreator: Bool = true,
-        includeExternal: Bool = true
+        includeExternal: Bool = true,
+        nativeGames: Bool = NativeR2Flags.games
     ) -> [CatalogItem] {
         var items: [CatalogItem] = []
 
@@ -405,7 +406,14 @@ struct TemplateGameplayPickerSheet: View {
             items.append(externalItem)
         }
 
-        return items
+        return items.map { item in
+            guard case .namedSection(let section) = item.payload,
+                  let kind = PlayKitScreenKind(rawValue: section),
+                  !PlayClientCapabilities.supports(kind, nativeGames: nativeGames) else { return item }
+            // Keep the identity of an existing draft, but don't offer an unplayable selection.
+            return CatalogItem(id: item.id, title: item.title, summary: item.summary, systemImage: item.systemImage,
+                               category: item.category, badge: item.badge, payload: .infoOnly(reason: "playkit.unavailable"))
+        }
     }
 
     /// Detects the active catalog item for a draft so the editor header & picker stay in sync.

@@ -59,9 +59,11 @@ class ProjectStoryTemplateSelectionContracts(unittest.TestCase):
     def test_explicit_adoption_rereads_before_single_local_save(self):
         source = self.read('App/ProjectStoryTemplatePresentation.swift')
         apply = source.split('@discardableResult func apply(', 1)[1].split('private func accepts', 1)[0]
-        for text in ['state = .applying', 'original.source.detail(', 'current == selected.source', 'self.editor.persistExistingStoryChange(selected.draft, lease: original.lease)', 'self.state = .saveFailed', 'self.close(original)']:
+        for text in ['state = .applying', 'original.source.detail(', 'current == selected.source', 'let draft = try target.narrating(selected.draft, before: before, after: after)', 'self.editor.persistExistingStoryChange(draft, lease: original.lease)', 'self.state = .saveFailed', 'self.close(original)']:
             self.assertIn(text, apply)
         self.assertLess(apply.index('state = .applying'), apply.index('let task = Task'))
+        self.assertLess(apply.index('current == selected.source'), apply.index('target.narrating('))
+        self.assertLess(apply.index('target.narrating('), apply.index('persistExistingStoryChange('))
         self.assertEqual(apply.count('persistExistingStoryChange('), 1)
         self.assertNotIn('submit(', source)
 
@@ -73,7 +75,7 @@ class ProjectStoryTemplateSelectionContracts(unittest.TestCase):
             self.assertNotIn('persistLocalChange', body)
         view = self.read('App/ProjectStoryTemplateView.swift')
         self.assertIn('ProjectStoryTemplatePreview(source: review.source)', view)
-        self.assertIn('controller.apply(review, original: original)', view)
+        self.assertIn('controller.apply(review, original: original, before: introduction, after: followUp)', view)
         for text in ['AsyncImage', 'URLSession', 'coordinator.prepare', 'submit(']: self.assertNotIn(text, view)
 
     def test_real_chapter_controls_mount_first_middle_end_sheet(self):

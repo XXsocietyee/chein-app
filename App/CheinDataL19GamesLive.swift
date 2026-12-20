@@ -88,6 +88,15 @@ import QuestifyCore
         AnyView(NativeQRScanner(onScan: onCode))
     }
 
+    func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
+        guard let session, stationID > 0,
+              let snapshot = session.playExperience(for: Self.core(scope))?.snapshot,
+              let station = QuestRuntime.liveStation(nodeID: stationID, in: snapshot),
+              !station.locked, Self.needsStationPage(station.node, task: station.task, mode: snapshot.result.mode)
+        else { return nil }
+        return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
+    }
+
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
@@ -165,28 +174,29 @@ import QuestifyCore
         runtime.snapshot.map { read($0, scope: scope, runtime: runtime) }
     }
 
-    private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
+    static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
         let result: PlayNodesResult = snapshot.result
-        let stations: [L19PlayStation] = snapshot.visibleNodes.map { (node: PlayNode) -> L19PlayStation in
-            let story: String = Self.trimmed(node.storyText) ?? Self.trimmed(node.description) ?? ""
-            let task: PlayNodeTask = PlayNodeTask.resolve(mode: result.mode, node: node)
-            let options: [L19PlayOption] = node.validationMethod == 3
+        let stations = snapshot.visibleNodes.compactMap { node -> L19PlayStation? in
+            guard let live = QuestRuntime.liveStation(nodeID: node.id, in: snapshot) else { return nil }
+            let task = live.task
+            let options: [L19PlayOption] = !live.locked && node.validationMethod == 3
                 ? (node.options ?? [:]).sorted { $0.key < $1.key }.map { L19PlayOption(id: $0.key, text: $0.value) }
                 : []
             return L19PlayStation(
                 id: node.id,
                 name: Self.trimmed(node.name) ?? "",
                 address: Self.trimmed(node.address) ?? "",
-                story: story,
-                passed: Self.trimmed(node.passText) ?? "",
-                done: snapshot.isDone(node),
-                locked: snapshot.isLocked(node),
+                story: live.story ?? "",
+                passed: live.passed ?? "",
+                done: live.done,
+                locked: live.locked,
                 lockReason: Self.trimmed(snapshot.lockReason(node)),
                 task: Self.task(task),
-                question: Self.trimmed(node.question) ?? "",
+                question: live.locked ? "" : Self.trimmed(node.question) ?? "",
                 options: options,
                 needsArrival: task == .answer && (node.needScan == true || node.needGPS == true),
-                arrived: node.arrived == true
+                arrived: node.arrived == true,
+                kit: !live.locked && Self.needsStationPage(node, task: task, mode: result.mode)
             )
         }
         let mode: L19PlayMode
@@ -219,6 +229,13 @@ import QuestifyCore
             canSubmit: runtime.map(Self.writesGranted) ?? false,
             submission: runtime.flatMap(Self.submission)
         )
+    }
+
+    /// MP pages/play `startGame`: a station with `advancedConfig` opens advanced-game first; photo, preference and
+    /// sensor tasks have their own task page. City story only; the rest stays on the L19 sheet.
+    static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
+        guard mode == 1 else { return false }
+        return node.hasAdvancedPrerequisite || ![.answer, .arrive, .scan].contains(task)
     }
 
     private static func task(_ task: PlayNodeTask) -> L19StationTask {

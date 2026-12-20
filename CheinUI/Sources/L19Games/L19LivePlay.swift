@@ -39,11 +39,15 @@ struct L19LivePlay: View {
             }
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
-            .sheet(item: $model.liveStop) { ref in
-                L19LiveStopSheet(stationID: ref.id)
-                    .environmentObject(model)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
+            .sheet(item: $model.liveStop, onDismiss: refresh) { ref in
+                if model.liveStation(ref.id)?.kit == true, let page = model.liveStationPage(ref.id) {
+                    page.presentationDetents([.large])
+                } else {
+                    L19LiveStopSheet(stationID: ref.id)
+                        .environmentObject(model)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                }
             }
         }
     }
@@ -147,7 +151,7 @@ struct L19LiveStopSheet: View {
     }
 
     private var busy: Bool { model.liveBusy != nil }
-    private var canSubmit: Bool { model.livePlay?.canSubmit == true }
+    private var canSubmit: Bool { model.livePlay?.canSubmit == true && model.liveStation(stationID)?.kit != true }
 
     @ViewBuilder
     private func actions(_ station: L19PlayStation) -> some View {

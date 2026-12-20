@@ -4680,7 +4680,7 @@ final class AppSession: ObservableObject {
               let approval = composition.templateShelfReadApproval(context), approval.matches(context) else { return nil }
         return approval
     }
-    private func makeTemplateShelfReadTransport() -> TemplateShelfReadTransport? {
+    func makeTemplateShelfReadTransport() -> TemplateShelfReadTransport? {
         guard let approval = currentTemplateShelfReadApproval,
               let configuration = regionalConfiguration?.apiConfiguration else { return nil }
         let revision = compositionViewerRevision

@@ -68,7 +68,10 @@ struct TopicEditorScreen: View {
     @State private var modePick = 1
     @State private var gameTab = 0
     @State private var gameQuery = ""
+    @State private var personalGames: [GameItem] = []
     @State private var locQuery = ""
+    @State private var placeSearch: UUID?
+    @State private var searchedPlaces: [Place] = []
     @State private var dateEdit = DateEdit()
     @State private var pickSrc = 0
     @State private var pickSel: Int?
@@ -1988,7 +1991,8 @@ struct TopicEditorScreen: View {
             var stops: [L18TopicStop] = []
             for stop in chapter.nodes {
                 stops.append(L18TopicStop(name: stop.name, address: stop.addr, about: stop.desc,
-                                          minutes: stop.visit > 0 ? stop.visit : 30))
+                                          minutes: stop.visit > 0 ? stop.visit : 30, selectedPlace: stop.selectedPlace,
+                                          selectedTemplate: stop.selectedTemplate))
             }
             chapters.append(L18TopicChapter(title: chapter.title, story: story, stops: stops,
                                             reward: chapter.opening || chapter.ending ? "" : chapter.reward.trimmingCharacters(in: .whitespacesAndNewlines)))
@@ -2534,7 +2538,7 @@ struct TopicEditorScreen: View {
                     }
                 }
                 .padding(.bottom, CheinRadius.s)
-                if let game = Self.games.first(where: { $0.title == node.game }) {
+                if let game = usesLiveMedia ? node.selectedTemplate.map(Self.personalGame) : Self.games.first(where: { $0.title == node.game }) {
                     Button { openSheet(.games) } label: {
                         gameLine(game, on: false, mark: nil)
                     }
@@ -2647,9 +2651,26 @@ struct TopicEditorScreen: View {
         .contentShape(Rectangle())
     }
 
+    private static func personalGame(_ template: L18TopicTemplate) -> GameItem {
+        GameItem(id: String(template.id), title: template.title, sub: template.detail, cat: "—",
+                 mins: template.minutes ?? 0, people: template.players, diff: "—", uses: 0,
+                 cover: gameCover(""), reference: template)
+    }
+
+    private func loadPersonalGames(_ query: String) async {
+        personalGames = []
+        guard usesLiveMedia, gameTab == 1, let data = CheinData.resolve(L18PublishData.self) else { return }
+        if !query.isEmpty { try? await Task.sleep(nanoseconds: 350_000_000) }
+        guard !Task.isCancelled else { return }
+        let result = await data.l18TopicTemplates(query)
+        guard !Task.isCancelled, gameTab == 1, query == gameQuery.trimmingCharacters(in: .whitespaces),
+              CheinData.resolve(L18PublishData.self) === data, case .loaded(let rows) = result else { return }
+        personalGames = rows.map(Self.personalGame)
+    }
+
     private var gamesSheet: some View {
         let query = gameQuery.trimmingCharacters(in: .whitespaces)
-        let list = Self.games.filter { game in
+        let list = usesLiveMedia ? (gameTab == 1 ? personalGames : []) : Self.games.filter { game in
             (gameTab == 0 || game.uses < 600) && (query.isEmpty || game.title.contains(query) || game.cat.contains(query) || (Self.english[game.title] ?? "").localizedCaseInsensitiveContains(query))
         }
         return VStack(spacing: 0) {
@@ -2664,18 +2685,22 @@ struct TopicEditorScreen: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.xs + 2)
             searchField(c("搜索公共模板", "Search public templates"), text: $gameQuery)
+                .task(id: "\(gameTab):\(query)") { await loadPersonalGames(query) }
+                .onDisappear { personalGames = [] }
             sheetScroll {
                 if list.isEmpty {
                     L18TopicEdStateBox(icon: "magnifyingglass", title: c("暂无公共模板", "No public templates yet"), detail: c("换个关键词试试", "Try another keyword"))
                 } else {
                     ForEach(Array(list.enumerated()), id: \.element.id) { order, game in
                         Button {
+                            guard !usesLiveMedia || (gameTab == 1 && game.reference != nil) else { return }
                             nodeEdit?.game = game.title
+                            nodeEdit?.selectedTemplate = game.reference
                             buzz.play(.selection)
                             openSheet(.node)
                             report(c("已选用「\(game.title)」", "Using “\(Self.english[game.title] ?? game.title)”"))
                         } label: {
-                            gameLine(game, on: nodeEdit?.game == game.title, mark: gameTab == 0 ? c("公共", "Public") : c("我的", "Mine"))
+                            gameLine(game, on: usesLiveMedia ? nodeEdit?.selectedTemplate == game.reference : nodeEdit?.game == game.title, mark: gameTab == 0 ? c("公共", "Public") : c("我的", "Mine"))
                         }
                         .buttonStyle(L18TopicEdRowPress())
                         .accessibilityLabel(c("选用\(game.title)", "Use \(Self.english[game.title] ?? game.title)").text(lang))
@@ -2687,9 +2712,20 @@ struct TopicEditorScreen: View {
         }
     }
 
+    private func searchSubmittedPlace(_ request: UUID?) async {
+        let query = locQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let request, !query.isEmpty, usesLiveMedia, let data = CheinData.resolve(L18PublishData.self) else { return }
+        let result = await data.l18SearchPlaces(query)
+        guard !Task.isCancelled, request == placeSearch, query == locQuery.trimmingCharacters(in: .whitespacesAndNewlines),
+              CheinData.resolve(L18PublishData.self) === data, case .loaded(let rows) = result else { return }
+        var seen = Set<L18PublishPlace>()
+        searchedPlaces = rows.filter { $0.latitude != nil && $0.longitude != nil && seen.insert($0).inserted }
+            .map { Place(name: $0.name, addr: $0.address, result: $0) }
+    }
+
     private var locSheet: some View {
         let query = locQuery.trimmingCharacters(in: .whitespaces)
-        let list = Self.places.filter { query.isEmpty || $0.name.contains(query) || $0.addr.contains(query) || (Self.english[$0.name] ?? "").localizedCaseInsensitiveContains(query) }
+        let list = usesLiveMedia ? searchedPlaces : Self.places.filter { query.isEmpty || $0.name.contains(query) || $0.addr.contains(query) || (Self.english[$0.name] ?? "").localizedCaseInsensitiveContains(query) }
         return VStack(spacing: 0) {
             sheetHead(c("选择地点", "Choose a location"), back: true, onLeading: {
                 if nodeDirect { closeSheet() } else { openSheet(.node) }
@@ -2697,11 +2733,15 @@ struct TopicEditorScreen: View {
                 EmptyView()
             }
             searchField(c("搜索地点", "Search places"), text: $locQuery)
+                .onSubmit { if usesLiveMedia { searchedPlaces = []; placeSearch = UUID() } }
+                .onChange(of: locQuery) { _, _ in searchedPlaces = []; placeSearch = nil }
+                .task(id: placeSearch) { await searchSubmittedPlace(placeSearch) }
+                .onDisappear { searchedPlaces = []; placeSearch = nil }
             sheetScroll {
                 if list.isEmpty {
                     L18TopicEdStateBox(icon: "mappin.slash", title: c("没有找到这个地点", "Couldn't find this place"), detail: c("换个关键词试试", "Try another keyword"))
                 } else {
-                    ForEach(Array(list.enumerated()), id: \.element.addr) { order, place in
+                    ForEach(Array(list.enumerated()), id: \.element) { order, place in
                         Button { pickPlace(place) } label: {
                             HStack(spacing: CheinRadius.s) {
                                 Image(systemName: "mappin")
@@ -3919,7 +3959,7 @@ struct TopicEditorScreen: View {
             report(c("请填写节点名称", "Enter a node name"))
             return
         }
-        if node.game.isEmpty { node.game = Self.games[0].title }
+        if node.game.isEmpty && !usesLiveMedia { node.game = Self.games[0].title }
         guard form.chapters.indices.contains(nodeChapter) else { return }
         closeSheet()
         if nodeIndex < 0 {
@@ -3957,12 +3997,14 @@ struct TopicEditorScreen: View {
     }
 
     private func pickPlace(_ place: Place) {
+        guard !usesLiveMedia || (place.result != nil && searchedPlaces.contains(place)) else { return }
         buzz.play(.selection)
         if nodeDirect {
             guard form.chapters.indices.contains(nodeChapter), form.chapters[nodeChapter].nodes.indices.contains(nodeIndex) else { return }
             let old = form.chapters[nodeChapter].nodes[nodeIndex].name
             form.chapters[nodeChapter].nodes[nodeIndex].name = place.name
             form.chapters[nodeChapter].nodes[nodeIndex].addr = place.addr
+            form.chapters[nodeChapter].nodes[nodeIndex].selectedPlace = place.result
             for bi in form.chapters[nodeChapter].blocks.indices where form.chapters[nodeChapter].blocks[bi].type == "game" && form.chapters[nodeChapter].blocks[bi].node == old {
                 form.chapters[nodeChapter].blocks[bi].node = place.name
             }
@@ -3974,6 +4016,7 @@ struct TopicEditorScreen: View {
         }
         if nodeEdit?.name.isEmpty != false { nodeEdit?.name = place.name }
         nodeEdit?.addr = place.addr
+        nodeEdit?.selectedPlace = place.result
         openSheet(.node)
     }
 
@@ -4692,6 +4735,8 @@ extension TopicEditorScreen {
         var radius: Int
         var photos: Int
         var mapPoint: CGPoint? = nil
+        var selectedPlace: L18PublishPlace? = nil
+        var selectedTemplate: L18TopicTemplate? = nil
     }
 
     struct Block: Identifiable, Equatable {
@@ -4735,8 +4780,8 @@ extension TopicEditorScreen {
         var note: String
     }
 
-    struct Place: Equatable { var name: String; var addr: String }
-    struct GameItem: Identifiable { var id: String; var title: String; var sub: String; var cat: String; var mins: Int; var people: String; var diff: String; var uses: Int; var cover: String }
+    struct Place: Hashable { var name: String; var addr: String; var result: L18PublishPlace? = nil }
+    struct GameItem: Identifiable { var id: String; var title: String; var sub: String; var cat: String; var mins: Int; var people: String; var diff: String; var uses: Int; var cover: String; var reference: L18TopicTemplate? = nil }
     struct Issue: Identifiable { var id: String { key + label.zh }; var key: String; var label: CheinCopy; var whereText: CheinCopy }
     struct Preset { var id: String; var name: String; var en: String; var style: Int; var palette: Int }
 

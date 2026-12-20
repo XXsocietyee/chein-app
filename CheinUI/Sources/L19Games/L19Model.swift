@@ -803,6 +803,11 @@ final class L19Session: ObservableObject {
         await liveCommand(stationID) { data, scope in await data.l19Scan(scope: scope, stationID: stationID, code: text) }
     }
 
+    func liveStationPage(_ id: Int) -> AnyView? {
+        guard let scope = livePlay?.scope else { return nil }
+        return CheinData.resolve(L19GamesData.self)?.l19StationPage(scope: scope, stationID: id)
+    }
+
     func liveScanner(onCode: @escaping (String) -> Void) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19Scanner(onCode: onCode)
     }

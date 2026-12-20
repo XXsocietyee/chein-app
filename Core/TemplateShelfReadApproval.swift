@@ -160,6 +160,19 @@ public enum TemplateShelfReadRoute: Equatable {
         let (data, _) = try await send(request, acceptsResult: acceptsResult)
         return try OwnedTemplateConfigurationSnapshot(response: data, requestedID: id, accountID: context.session.accountID)
     }
+    /// The node picker requires the owner's current, undeleted gameplay draft. The display
+    /// projection below intentionally omits the fields that distinguish it from a story album.
+    public func ownedGameplay(_ id: MemberPlayTemplateID) async throws -> ProjectStoryTemplateDraft {
+        guard available, let context = current() else { throw APIError.notConfigured }
+        let request = try AuthRequestBuilder.makeFormRequest(url: configuration.baseURL.appendingPathComponent("api/template/myinfo"), fields: ["id": String(id.rawValue)], token: context.session.token)
+        let (data, _) = try await send(request)
+        guard data.count <= 1_048_576, let raw = try ApprovedTopicReleaseWire.envelope(data)["data"] else {
+            throw ProjectStoryTemplateError.invalidResponse
+        }
+        let draft = try ProjectStoryTemplateDraft.decode(raw, accountID: context.session.accountID, requestedID: id)
+        guard case .gameplay = draft.content else { throw ProjectStoryTemplateError.unsupported }
+        return draft
+    }
     public func detail(_ id: MemberPlayTemplateID, acceptsResult: () -> Bool = { true }) async throws -> MemberTemplateDetail {
         guard available, let context = current() else { throw APIError.notConfigured }
         let request = try AuthRequestBuilder.makeFormRequest(url: configuration.baseURL.appendingPathComponent("api/template/myinfo"), fields: ["id": String(id.rawValue)], token: context.session.token)

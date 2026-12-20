@@ -21,6 +21,11 @@ public protocol L18PublishData: AnyObject {
     /// Whether the merchant topic pages may open for this viewer (merchant center flag, sign-in, merchant role).
     func l18MerchantAccess() async -> L18MerchantAccess
 
+    /// 活动地点 search: the old `ActivityPublishingView` place picker (`PublishingMapKitAdapter.playerPublishing`,
+    /// Apple Maps local search). `.empty` when nothing matches, `.failed` when search is unavailable.
+    func l18SearchPlaces(_ query: String) async -> CheinLoad<[L18PublishPlace]>
+    func l18TopicTemplates(_ query: String) async -> CheinLoad<[L18TopicTemplate]>
+
     /// 发布活动 submit through the existing publishing service (prepare + submit).
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult
 
@@ -66,6 +71,7 @@ public protocol L18PublishData: AnyObject {
 }
 
 extension L18PublishData {
+    public func l18TopicTemplates(_ query: String) async -> CheinLoad<[L18TopicTemplate]> { .empty }
     public func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> { .empty }
     public func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
         .failed(message: nil)
@@ -281,18 +287,46 @@ public struct L18PartnerInfo: Sendable, Equatable {
     }
 }
 
+/// Reference to the personal shelf, separate from public-library and activity IDs.
+public struct L18TopicTemplate: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let scope: UUID
+    public let title: String
+    public let detail: String
+    public let minutes: Int?
+    public let players: String
+    public init(id: Int, scope: UUID, title: String, detail: String, minutes: Int?, players: String) {
+        self.id = id
+        self.scope = scope
+        self.title = title
+        self.detail = detail
+        self.minutes = minutes
+        self.players = players
+    }
+}
+
 public struct L18TopicStop: Sendable, Equatable {
     public var name: String
     public var address: String
     public var about: String
     /// Minutes at this stop (`nodeTime`).
     public var minutes: Int
+    public let selectedPlace: L18PublishPlace?
+    public let selectedTemplate: L18TopicTemplate?
+    public var confirmedPlace: L18PublishPlace? {
+        guard let selectedPlace, selectedPlace.address == address,
+              selectedPlace.latitude != nil, selectedPlace.longitude != nil else { return nil }
+        return selectedPlace
+    }
 
-    public init(name: String, address: String, about: String, minutes: Int) {
+    public init(name: String, address: String, about: String, minutes: Int, selectedPlace: L18PublishPlace? = nil,
+                selectedTemplate: L18TopicTemplate? = nil) {
         self.name = name
         self.address = address
         self.about = about
         self.minutes = minutes
+        self.selectedPlace = selectedPlace
+        self.selectedTemplate = selectedTemplate
     }
 }
 
@@ -436,6 +470,30 @@ public struct L18ActivityTicket: Sendable, Equatable {
         self.name = name
         self.price = price
         self.stock = stock
+    }
+}
+
+/// One 活动地点 search result; the activity request sends `name` as `addressName`.
+public struct L18PublishPlace: Sendable, Hashable {
+    public var name: String
+    public let address: String
+    public let latitude: Double?
+    public let longitude: Double?
+
+    public init(name: String, address: String) {
+        self.name = name
+        self.address = address
+        self.latitude = nil
+        self.longitude = nil
+    }
+
+    /// Retain the selected MapKit result as a pair, never a point inferred from address text.
+    public init?(name: String, address: String, latitude: Double, longitude: Double) {
+        guard latitude != 0, longitude != 0, (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
+        self.name = name
+        self.address = address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? name : address
+        self.latitude = latitude
+        self.longitude = longitude
     }
 }
 

@@ -104,6 +104,25 @@ import Combine
         .onChange(of: scenePhase) { _, phase in controller.sceneChanged(isActive: phase == .active) }
     }
 }
+/// The story editor has a reviewed snapshot, not the mutable template authoring session.
+@MainActor struct StorySensorRehearsal: View {
+    @State var state: TemplateSensorRehearsal
+
+    var body: some View {
+        DiscoverLiquidForm {
+            Section { sensorText("boundary"); sensorText("virtualTime") }
+            TemplateSensorRehearsalInputs(state: state) { bearing, accuracy, peak in
+                state.advance(bearing: bearing, accuracy: accuracy, peak: peak)
+            }
+            Section {
+                sensorText("feedback." + state.feedback.rawValue)
+                ProgressView(value: state.heldSeconds, total: state.duration)
+                Button { state.reset() } label: { sensorText("retry") }
+            }
+        }.privacySensitive().navigationTitle(sensorText("title"))
+    }
+}
+
 @MainActor private struct TemplateSensorRehearsalInputs: View {
     let state: TemplateSensorRehearsal
     let advance: (Double, Double, Double) -> Void

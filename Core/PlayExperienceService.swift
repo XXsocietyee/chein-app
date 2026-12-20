@@ -45,7 +45,10 @@ public struct PlayExperienceService {
     let transport: any HTTPTransport
     public let enabled: Set<PlayExperienceCapability>
     private let readLifetime: PlayInteractionLifetime?
-    public init(configuration: APIConfiguration, transport: any HTTPTransport, enabled: Set<PlayExperienceCapability> = [], readLifetime: PlayInteractionLifetime? = nil) {
+    private let clientContext: ClientContext?
+    public init(configuration: APIConfiguration, transport: any HTTPTransport, enabled: Set<PlayExperienceCapability> = [],
+                readLifetime: PlayInteractionLifetime? = nil, clientContext: ClientContext? = nil) {
+        self.clientContext = clientContext
         self.configuration = configuration; self.transport = transport; self.enabled = enabled; self.readLifetime = readLifetime
     }
     /// Only an actual bounded reply can prove authentication loss. Malformed or
@@ -67,7 +70,7 @@ public struct PlayExperienceService {
     @MainActor public var readLifetimeID: String? { readLifetime?.identity }
     @MainActor public var hasCurrentReadLifetime: Bool { readLifetime?.isCurrent ?? true }
     @MainActor public func bound(to lifetime: PlayInteractionLifetime) -> PlayExperienceService {
-        .init(configuration: configuration, transport: transport, enabled: enabled, readLifetime: lifetime)
+        .init(configuration: configuration, transport: transport, enabled: enabled, readLifetime: lifetime, clientContext: clientContext)
     }
     @MainActor func checkReadLifetime() throws { try readLifetime?.check() }
     @MainActor private func checkReturnedMode(_ value: Int?) throws { try readLifetime?.checkReturnedMode(value) }
@@ -304,6 +307,14 @@ public struct PlayExperienceService {
             let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
             request.httpBody = try encoder.encode(json)
         } else { request.httpMethod = postWithoutBody ? "POST" : "GET" }
+        // Keep strict header sets for all other reads and every journaled or signed write.
+        if let clientContext, enabled.contains(.capabilityDeclaration), request.httpMethod == "GET",
+           path == "api/play/nodes" || path == "api/play/content-manifest",
+           let host = configuration.baseURL.host?.lowercased(),
+           let production = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL)?.host?.lowercased(),
+           host.trimmingCharacters(in: CharacterSet(charactersIn: ".")) != production {
+            for (field, value) in clientContext.headers { request.setValue(value, forHTTPHeaderField: field) }
+        }
         return request
     }
     @MainActor private func send(_ request: URLRequest, capability: PlayExperienceCapability, attempt: PlayPreparedDispatch? = nil, beforeTransport: () throws -> Void = {}) async throws -> PlayWireValue {

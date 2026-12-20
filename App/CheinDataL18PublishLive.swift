@@ -84,6 +84,17 @@ final class L18PublishLive: L18PublishData {
         return session.account?.effectiveRole == "merchant" ? .allowed : .notMerchant
     }
 
+    func l18SearchPlaces(_ query: String) async -> CheinLoad<[L18PublishPlace]> {
+        do {
+            let rows: [PublishingPlace] = try await PublishingMapKitAdapter.playerPublishing.search(query)
+            let places = rows.compactMap { L18PublishPlace(name: $0.name, address: $0.address,
+                                                           latitude: $0.latitude, longitude: $0.longitude) }
+            return places.isEmpty ? .empty : .loaded(places)
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult {
         guard let session, session.isSignedIn else { return .signedOut }
         guard let service = session.publishingService, let account = session.publishingSession else {
@@ -219,6 +230,28 @@ extension L18PublishLive {
 }
 
 extension L18PublishLive {
+    func l18TopicTemplates(_ query: String) async -> CheinLoad<[L18TopicTemplate]> {
+        guard let session, session.isSignedIn, session.projectEditorIsConfigured,
+              let reader = session.makeTemplateShelfReadTransport() else { return .empty }
+        do {
+            var choices: [L18TopicTemplate] = []
+            var seen = Set<Int>()
+            // Up to fifty choices per keyword. Use only the reviewed shelf request size.
+            for page in 1...5 {
+                let request = try TemplateOwnShelfPage.request(page: page, keyword: query)
+                let (bytes, status) = try await reader.page(request)
+                let result = try TemplateOwnShelfPage.decode(bytes, httpStatus: status)
+                for row in result.rows where result.rowStates[row.id]?.personal == .draft && seen.insert(row.id).inserted {
+                    choices.append(.init(id: row.id, scope: reader.scope, title: row.title, detail: row.description ?? "",
+                                         minutes: row.durationMinutes, players: row.playersText ?? "—"))
+                }
+                if result.rows.count < TemplateOwnShelfPage.pageSize || page * TemplateOwnShelfPage.pageSize >= (result.total ?? Int.max) { break }
+            }
+            guard reader.available, !Task.isCancelled else { return .empty }
+            return choices.isEmpty ? .empty : .loaded(choices)
+        } catch { return .failed(message: "") }
+    }
+
     func l18SubmitTopic(_ draft: L18TopicDraft) async -> L18TopicSubmitResult {
         guard let session, session.isSignedIn else { return .signedOut }
         guard session.projectEditorIsConfigured else {
@@ -256,7 +289,10 @@ extension L18PublishLive {
                 node.address = stop.address
                 node.description = stop.about
                 node.nodeTime = stop.minutes
-                // The native stop picker has no map coordinates yet; the editor's own check reports them.
+                if let place = stop.confirmedPlace, let latitude = place.latitude, let longitude = place.longitude {
+                    node.latitude = String(latitude)
+                    node.longitude = String(longitude)
+                }
                 nodes.append(node)
             }
             chapter.nodes = nodes
@@ -277,6 +313,29 @@ extension L18PublishLive {
             tickets.append(ticket)
         }
         wire.tickets = tickets
+        let bindings = draft.chapters.enumerated().flatMap { ci, chapter in
+            chapter.stops.enumerated().compactMap { ni, stop in stop.selectedTemplate.map { (ci, ni, $0) } }
+        }
+        if !bindings.isEmpty {
+            guard let reader = session.makeTemplateShelfReadTransport(), let owner = coordinator.session,
+                  let identity = coordinator.identity else { return .blocked(message: nil) }
+            var checked: [Int: ProjectStoryTemplateDraft] = [:]
+            do {
+                for (ci, ni, choice) in bindings {
+                    guard reader.scope == choice.scope, let id = MemberPlayTemplateID(rawValue: choice.id) else {
+                        return .blocked(message: nil)
+                    }
+                    if checked[choice.id] == nil { checked[choice.id] = try await reader.ownedGameplay(id) }
+                    guard !Task.isCancelled, reader.available, owner == coordinator.session, identity == coordinator.identity,
+                          coordinator.snapshot == baseline, !coordinator.isLocked, let source = checked[choice.id],
+                          source.row.title.utf8.elementsEqual(choice.title.utf8) else { return .blocked(message: nil) }
+                    let chapter = wire.chapters[ci]
+                    let target = try ProjectNodeTemplateSelectionTarget(draft: wire, identity: identity, session: owner,
+                        chapterID: chapter.id, nodeID: chapter.nodes[ni].id)
+                    wire = try target.applying(source, to: wire, identity: identity, session: owner)
+                }
+            } catch { return .blocked(message: nil) }
+        }
         coordinator.prepare(wire)
         if !coordinator.issues.isEmpty {
             var labels: [String] = []
