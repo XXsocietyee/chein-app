@@ -18,6 +18,9 @@ struct L01ShellBody: View {
     @State private var lift: L01ChanLift?
     @State private var backX: CGFloat = 0
     @State private var innerNavigation = false
+    /// A chat pushed inside a root's own stack (im-list → chat, club → 群聊): the dock steps aside like it does
+    /// for shell pushes, so the composer docks to the bottom / keyboard instead of sitting under it (QA-168).
+    @State private var chatOnScreen = false
     @State private var postActions = false
 
     var body: some View {
@@ -41,7 +44,7 @@ struct L01ShellBody: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
-                    .padding(.bottom, session.hidesDock ? CheinSpace.side : CheinSpace.rowHeight * 2)
+                    .padding(.bottom, hidesDock ? CheinSpace.side : CheinSpace.rowHeight * 2)
                     .allowsHitTesting(false)
                     .accessibilityAddTraits(.isStaticText)
             }
@@ -52,8 +55,8 @@ struct L01ShellBody: View {
             session.outcome = nil
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !session.hidesDock { dock }
-            else if session.plusVisible && session.stack.isEmpty && session.rootID == "template" { plusButton }
+            if !hidesDock { dock }
+            else if !chatOnScreen && session.plusVisible && session.stack.isEmpty && session.rootID == "template" { plusButton }
         }
         .disabled(postActions)
         .allowsHitTesting(!postActions)
@@ -112,6 +115,8 @@ struct L01ShellBody: View {
         }
     }
 
+    private var hidesDock: Bool { session.hidesDock || chatOnScreen }
+
     private var underID: String {
         if session.stack.count >= 2 { return session.stack[session.stack.count - 2] }
         return session.rootID
@@ -136,6 +141,7 @@ struct L01ShellBody: View {
                         innerNavigation = active
                         if active { backX = 0 }
                     }
+                    .onPreferenceChange(CheinHidesDock.self) { chatOnScreen = $0 }
                     .environment(\.cheinPosts, session.posts)
                     .environment(\.cheinRootTab) { [weak target = session, origin = session.currentID] id, state, message in
                         guard let target, target.currentID == origin else { return }

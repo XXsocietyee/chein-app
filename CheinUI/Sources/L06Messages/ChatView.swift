@@ -85,6 +85,8 @@ struct L06ChatView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinAmbientGround().ignoresSafeArea())
+        // QA-168: the shell's tab dock steps aside while a chat is open; the composer docks to the bottom / keyboard.
+        .preference(key: CheinHidesDock.self, value: true)
         .overlay { recorderOverlay }
         .overlay { liftOverlay }
         .overlay { viewerOverlay }

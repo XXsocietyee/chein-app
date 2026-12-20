@@ -245,6 +245,9 @@ struct MessagingHistoryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // vf 12-11 (MP im/chat): the page colour only; the MP has no wallpaper pattern.
         .background(CYDS.Tone.bg)
+        // QA-168: the shell's tab dock steps aside while a chat is open, so the composer (bottom safe-area inset)
+        // docks to the bottom edge / keyboard instead of sitting under the dock.
+        .preference(key: CheinHidesDock.self, value: true)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: currentHistoryReady)
         .safeAreaInset(edge: .top, spacing: 0) {
             // MP im/chat/index.wxml:16-18: the conversation name is a fixed band under an empty bar.
