@@ -53,6 +53,8 @@ struct ClubCustomer: Identifiable {
 }
 
 enum ClubFixtures {
+    #if DEBUG
+    /// Preview / prototype-lane samples only (no provider registered). Release builds carry none.
     static let customers: [ClubCustomer] = [
         ClubCustomer(id: 41, name: CheinCopy(zh: "林夏", en: "Lin Xia"), verified: 3, pending: 0, last: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), day: "08-31", remark: CheinCopy(zh: "喜欢夜场，常带两位朋友", en: "Likes night sessions, often brings two friends"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), tags: [CheinCopy(zh: "常客", en: "Regular"), CheinCopy(zh: "夜场", en: "Evening session")], isNew: false, summary: CheinCopy(zh: "核销 3 次 · 最近 08-31", en: "Redeemed 3 times · Last 08-31"), openLabel: CheinCopy(zh: "查看客户 林夏", en: "View customer Lin Xia")),
         ClubCustomer(id: 52, name: CheinCopy(zh: "阿柚", en: "A-You"), verified: 0, pending: 2, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "09-02", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "139****0218", en: "139****0218"), tags: [], isNew: true, summary: CheinCopy(zh: "待核销 2 张 · 最近参加「苏州河夜航」", en: "2 awaiting redemption · Last joined “Suzhou Creek night cruise”"), openLabel: CheinCopy(zh: "查看客户 阿柚", en: "View customer A-You")),
@@ -60,9 +62,19 @@ enum ClubFixtures {
         ClubCustomer(id: 74, name: CheinCopy(zh: "未留姓名", en: "No name left"), verified: 1, pending: 0, last: CheinCopy(zh: "", en: ""), day: "07-28", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "137****8890", en: "137****8890"), tags: [], isNew: true, summary: CheinCopy(zh: "核销 1 次 · 最近 07-28", en: "Redeemed once · Last 07-28"), openLabel: CheinCopy(zh: "查看客户 未留姓名", en: "View customer No name left")),
         ClubCustomer(id: 85, name: CheinCopy(zh: "Momo", en: "Momo"), verified: 2, pending: 0, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "08-12", remark: CheinCopy(zh: "对坚果过敏", en: "Nut allergy"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), tags: [CheinCopy(zh: "过敏提醒", en: "Allergy alert")], isNew: false, summary: CheinCopy(zh: "核销 2 次 · 最近 08-12", en: "Redeemed twice · Last 08-12"), openLabel: CheinCopy(zh: "查看客户 Momo", en: "View customer Momo"))
     ]
+    #else
+    static let customers: [ClubCustomer] = []
+    #endif
 
     static func customer(memberId: Int) -> ClubCustomer {
-        customers.first { $0.id == memberId } ?? customers[0]
+        customers.first { $0.id == memberId } ?? customers.first ?? blank(memberId: memberId)
+    }
+
+    /// No sample to fall back to: an empty row (no name, no number) until a live read fills it.
+    static func blank(memberId: Int) -> ClubCustomer {
+        let none = CheinCopy(zh: "", en: "")
+        return ClubCustomer(id: memberId, name: none, verified: 0, pending: 0, last: none, day: "", remark: none,
+                            phone: none, tags: [], isNew: false, summary: none, openLabel: none, live: true)
     }
 }
 
@@ -116,7 +128,7 @@ struct CustomersScreen: View {
 
     private var sourceEmpty: Bool {
         if let liveRows { return liveRows.isEmpty && filter == 0 && applied.isEmpty }
-        return mode == "empty"
+        return mode == "empty" || ClubFixtures.customers.isEmpty
     }
 
     @MainActor private var isLive: Bool { L09Live.data != nil && L09CustomersLive.data != nil }
@@ -131,7 +143,8 @@ struct CustomersScreen: View {
 
     private var visible: [ClubCustomer] {
         if let liveRows { return liveRows }
-        if sourceEmpty { return [] }
+        // Live before the first read lands: no rows (the body shows loading), never the samples.
+        if isLive || sourceEmpty { return [] }
         return ClubFixtures.customers.filter { $0.matches(filter: shownFilter, keyword: shownKeyword) }
     }
 
@@ -192,7 +205,12 @@ struct CustomersScreen: View {
                     )
                 }
             default:
-                list
+                if isLive, liveRows == nil {
+                    // Live: never flash the sample customers before the first read lands.
+                    OfficeLoading(label: CheinCopy(zh: "正在加载客户名单", en: "Loading customer list"))
+                } else {
+                    list
+                }
             }
         }
         .task(id: keyword) {

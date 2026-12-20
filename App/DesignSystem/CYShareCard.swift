@@ -106,7 +106,7 @@ struct CYShareCardStyle: Equatable {
     }
 }
 
-/// One stat cell. `value == nil` renders as an em dash.
+/// One stat cell. A cell with `value == nil` is not drawn (`CYShareCardContent.shownStats`).
 struct CYShareStat: Equatable, Identifiable {
     let label: String
     let value: String?
@@ -126,7 +126,7 @@ struct CYShareCardContent: Equatable {
     var title: String
     /// Date or category line under the title. Optional.
     var subtitle: String?
-    /// Place line. `nil` shows an em dash when `showsPlace` is true; callers gate it behind a privacy toggle.
+    /// Place line. `nil` hides it; callers also gate it behind a privacy toggle (`showsPlace`).
     var place: String?
     var showsPlace = true
     var stats: [CYShareStat] = []
@@ -146,15 +146,19 @@ struct CYShareCardContent: Equatable {
     /// https, http, or `chein` URL drawn as a QR an iPhone camera can scan. A WeChat-only code is not drawn.
     var scanURL: URL? = nil
 
-    var placeDisplay: String { place?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? place! : "—" }
+    var placeDisplay: String { place?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? place! : "" }
+    /// QA-114: the poster shows only stats with a value; an unknown one is left out, never drawn as "—".
+    var shownStats: [CYShareStat] { stats.filter { $0.value != nil } }
+    /// The place line is shown only when the caller allows it and a place is known.
+    var showsKnownPlace: Bool { showsPlace && !placeDisplay.isEmpty }
     var trimmedCaption: String { caption.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// One VoiceOver sentence for the preview: title, subtitle, place, every stat, caption.
     var accessibilitySummary: String {
         var parts: [String] = [eyebrow, title]
         if let subtitle, !subtitle.isEmpty { parts.append(subtitle) }
-        if showsPlace { parts.append(placeDisplay) }
-        parts.append(contentsOf: stats.map { "\($0.label) \($0.display)" })
+        if showsKnownPlace { parts.append(placeDisplay) }
+        parts.append(contentsOf: shownStats.map { "\($0.label) \($0.display)" })
         if !trimmedCaption.isEmpty { parts.append(trimmedCaption) }
         if scanURL != nil { parts.append("QR") }
         return parts.joined(separator: ", ")
@@ -341,7 +345,7 @@ private struct CYShareMetaLine: View {
             if let subtitle = content.subtitle, !subtitle.isEmpty {
                 Label { Text(verbatim: subtitle) } icon: { Image(systemName: "calendar") }
             }
-            if content.showsPlace {
+            if content.showsKnownPlace {
                 Label { Text(verbatim: content.placeDisplay) } icon: { Image(systemName: "mappin.and.ellipse") }
             }
         }
@@ -474,8 +478,8 @@ private struct CYShareCardPoster: View {
                     .fixedSize(horizontal: false, vertical: true)
                 CYShareMetaLine(content: content)
                     .padding(.top, 6)
-                if !content.stats.isEmpty {
-                    CYShareStatsRow(stats: content.stats, valueSize: ratio.metric(24, 20))
+                if !content.shownStats.isEmpty {
+                    CYShareStatsRow(stats: content.shownStats, valueSize: ratio.metric(24, 20))
                         .padding(.top, ratio.metric(18, 12))
                 }
                 CYShareCaption(caption: content.trimmedCaption)
@@ -540,8 +544,8 @@ private struct CYShareCardTicket: View {
                 .zIndex(1)
                 // Lower stub: numbers.
                 VStack(alignment: .leading, spacing: 12) {
-                    if !content.stats.isEmpty {
-                        CYShareStatsRow(stats: content.stats, valueColor: inkText, labelColor: Color.black.opacity(0.55), valueSize: ratio.metric(28, 22))
+                    if !content.shownStats.isEmpty {
+                        CYShareStatsRow(stats: content.shownStats, valueColor: inkText, labelColor: Color.black.opacity(0.55), valueSize: ratio.metric(28, 22))
                     }
                     CYShareCaption(caption: content.trimmedCaption, color: Color.black.opacity(0.7))
                 }
@@ -590,16 +594,16 @@ private struct CYShareCardMinimal: View {
                         .frame(height: ratio.metric(220, 100))
                 }
                 Spacer(minLength: 10)
-                if !content.stats.isEmpty {
+                if !content.shownStats.isEmpty {
                     VStack(spacing: 0) {
-                        ForEach(content.stats.prefix(4)) { stat in
+                        ForEach(content.shownStats.prefix(4)) { stat in
                             HStack(alignment: .firstTextBaseline) {
                                 Text(verbatim: stat.label).cyText(.label).foregroundStyle(.white.opacity(0.7))
                                 Spacer(minLength: 8)
                                 Text(verbatim: stat.display).font(.system(size: ratio.metric(20, 17), weight: .semibold, design: .rounded)).monospacedDigit()
                             }
                             .padding(.vertical, ratio.metric(8, 5))
-                            if stat.id != content.stats.prefix(4).last?.id {
+                            if stat.id != content.shownStats.prefix(4).last?.id {
                                 Rectangle().fill(.white.opacity(0.14)).frame(height: 1)
                             }
                         }

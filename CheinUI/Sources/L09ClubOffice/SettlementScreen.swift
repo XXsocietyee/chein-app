@@ -38,31 +38,41 @@ struct SettlementScreen: View {
     private var pickedClub: Int? { L09Params.int(params, "settleClub") }
 
     @MainActor private var live: L09ClubOfficeData? { L09Live.data }
-    private var isLive: Bool { liveSummary != nil }
+    /// Preview builds with no provider registered show the prototype samples. A registered provider — or any
+    /// Release build — reads live only: before (or without) a summary every block is empty, never a sample.
+    private var prototype: Bool {
+        #if DEBUG
+        return live == nil
+        #else
+        return false
+        #endif
+    }
+
+    private var isLive: Bool { !prototype }
 
     private var topics: [L09SettlementTopic] {
-        if let summary = liveSummary {
-            return summary.topics.map { (row: L09LiveTopic) -> L09SettlementTopic in L09Live.topic(row) }
+        if isLive {
+            return (liveSummary?.topics ?? []).map { (row: L09LiveTopic) -> L09SettlementTopic in L09Live.topic(row) }
         }
         return L09SettlementData.topics
     }
 
     private var ledgers: [L09SettlementLedger] {
-        if liveSummary != nil {
+        if isLive {
             return liveLedger.map { (row: L09LiveLedgerRow) -> L09SettlementLedger in L09Live.ledger(row) }
         }
         return L09SettlementData.ledgers
     }
 
     private var sessions: [L09SettlementSession] {
-        if let summary = liveSummary {
-            return summary.sessions.map { (row: L09LiveSession) -> L09SettlementSession in L09Live.session(row) }
+        if isLive {
+            return (liveSummary?.sessions ?? []).map { (row: L09LiveSession) -> L09SettlementSession in L09Live.session(row) }
         }
-        return owner ? [L09SettlementData.session] : []
+        return owner ? L09SettlementData.sessions : []
     }
 
     private var owner: Bool {
-        if let summary = liveSummary { return summary.isOwner }
+        if isLive { return liveSummary?.isOwner ?? false }
         return mode != "admin"
     }
 
@@ -309,7 +319,7 @@ struct SettlementScreen: View {
             OfficeText(copy: CheinCopy(zh: "选择要查看结算的俱乐部", en: "Choose a club to view settlement"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
             L09SettlementCard {
-                if liveClubs.isEmpty {
+                if !isLive {
                     ForEach(Array(L09SettlementData.clubs.enumerated()), id: \.offset) { index, club in
                         L09SettlementRow(title: club, divided: index > 0) {
                             office.open("club-settlement?state=normal")
@@ -345,7 +355,10 @@ struct SettlementScreen: View {
                     }
                     .padding(.top, CheinRadius.s)
                 }
-            } else if owner {
+            }
+            #if DEBUG
+            // Preview prototype only: the sample owner blocks.
+            if !isLive, owner {
                 directPay
                 funds
                 L09SettlementCard {
@@ -360,6 +373,7 @@ struct SettlementScreen: View {
                 .padding(.top, CheinRadius.s)
                 freeRoam
             }
+            #endif
 
             if mode == "empty" {
                 OfficeStatus(
@@ -374,7 +388,8 @@ struct SettlementScreen: View {
         }
     }
 
-    /// Owner-only reference block. Marking settled only confirms; it does not write a ledger.
+    #if DEBUG
+    /// Owner-only reference block (preview prototype only). Marking settled only confirms; it does not write a ledger.
     private var freeRoam: some View {
         VStack(alignment: .leading, spacing: 0) {
             L09SettlementSection(CheinCopy(zh: "自由探索结算（参考）", en: "Free-roam settlement (reference)"))
@@ -393,6 +408,7 @@ struct SettlementScreen: View {
         }
         .padding(.top, CheinSpace.titleToContent)
     }
+    #endif
 
     /// 俱乐部直接付款 + the 联系客服 note.
     private var directPay: some View {
@@ -436,21 +452,34 @@ struct SettlementScreen: View {
     }
 
     private var pendingText: String {
-        if isLive { return liveFunds?.pendingText ?? "—" }
+        if isLive { return liveFunds?.pendingText ?? "" }
+        #if DEBUG
         return "¥3,072"
+        #else
+        return ""
+        #endif
     }
 
     private var disputedText: String {
-        if isLive { return liveFunds?.disputedText ?? "—" }
+        if isLive { return liveFunds?.disputedText ?? "" }
+        #if DEBUG
         return "¥1,280"
+        #else
+        return ""
+        #endif
     }
 
     private var withdrawableText: String {
         if isLive {
-            guard let funds = liveFunds, funds.amountsKnown else { return "—" }
+            // Unknown amounts say so in words (the 金额暂时无法确认 note above explains), never a dash.
+            guard let funds = liveFunds, funds.amountsKnown else { return CheinCopy(zh: "待确认", en: "Unconfirmed").text(lang) }
             return funds.withdrawableText
         }
+        #if DEBUG
         return withdraw == "zero" ? "¥0" : "¥8,128"
+        #else
+        return ""
+        #endif
     }
 
     /// 资金: the three stage tiles; each one, and 说明, explains the stages.
@@ -481,6 +510,10 @@ struct SettlementScreen: View {
                         Task { await loadFunds(live: live) }
                     }
                 }
+            } else if isLive, liveFunds == nil {
+                // Live with no funds read (yet): an honest line instead of three empty tiles.
+                OfficeText(copy: CheinCopy(zh: "暂无资金数据", en: "No funds data yet"), style: .footnote, color: CheinColor.textTertiary)
+                    .padding(.horizontal, CheinSpace.side)
             } else {
                 if isLive, let known = liveFunds?.amountsKnown, !known {
                     OfficeText(copy: CheinCopy(zh: "金额暂时无法确认", en: "Amounts can't be confirmed right now"), style: .footnote, color: CheinColor.textTertiary)
@@ -540,7 +573,10 @@ struct SettlementScreen: View {
         if let summary = liveSummary {
             return summary.settledAmountText ?? CheinCopy(zh: "金额待核验", en: "Amount pending verification").text(lang)
         }
-        return "¥12,480.00"
+        #if DEBUG
+        if !isLive { return "¥12,480.00" }
+        #endif
+        return CheinCopy(zh: "金额待核验", en: "Amount pending verification").text(lang)
     }
 
     private var profit: some View {
@@ -726,6 +762,29 @@ struct SettlementScreen: View {
         }
     }
 
+    /// The prototype's sample session sheet (preview builds only; live rows open `.liveSession`).
+    @ViewBuilder private var prototypeSessionSheet: some View {
+        #if DEBUG
+        if let session = L09SettlementData.sessions.first {
+            L09SettlementSheetBody(title: CheinCopy(zh: "本场结算明细", en: "This session's settlement details")) {
+                L09SettlementKVList(rows: [
+                    (CheinCopy(zh: "日期", en: "Date").text(lang), session.date.text(lang)),
+                    (CheinCopy(zh: "销售额", en: "Sales").text(lang), session.gross),
+                    (session.feeLabel.text(lang), session.feeText),
+                    (CheinCopy(zh: "商家核销费", en: "Merchant redemption fee").text(lang), session.merchant),
+                    (CheinCopy(zh: "本场净入", en: "This session's net income").text(lang), session.net),
+                    (CheinCopy(zh: "收款", en: "Payee").text(lang), CheinCopy(zh: "主理人本人 · 微信", en: "Club host (you) · WeChat").text(lang))
+                ])
+                L09SettlementSheetButton(title: CheinCopy(zh: "查看这场活动", en: "View this event")) {
+                    office.open(CheinLink.to("club-topic-detail") + "?topicId=9")
+                }
+            }
+        }
+        #else
+        EmptyView()
+        #endif
+    }
+
     // MARK: sheets — topic / session / ledger / stage
 
     @ViewBuilder
@@ -758,20 +817,7 @@ struct SettlementScreen: View {
                 L09SettlementSheetButton(title: CheinCopy(zh: "知道了", en: "Got it"), haptic: .light)
             }
         case .session:
-            let session = L09SettlementData.session
-            L09SettlementSheetBody(title: CheinCopy(zh: "本场结算明细", en: "This session's settlement details")) {
-                L09SettlementKVList(rows: [
-                    (CheinCopy(zh: "日期", en: "Date").text(lang), session.date.text(lang)),
-                    (CheinCopy(zh: "销售额", en: "Sales").text(lang), session.gross),
-                    (session.feeLabel.text(lang), session.feeText),
-                    (CheinCopy(zh: "商家核销费", en: "Merchant redemption fee").text(lang), session.merchant),
-                    (CheinCopy(zh: "本场净入", en: "This session's net income").text(lang), session.net),
-                    (CheinCopy(zh: "收款", en: "Payee").text(lang), CheinCopy(zh: "主理人本人 · 微信", en: "Club host (you) · WeChat").text(lang))
-                ])
-                L09SettlementSheetButton(title: CheinCopy(zh: "查看这场活动", en: "View this event")) {
-                    office.open(CheinLink.to("club-topic-detail") + "?topicId=9")
-                }
-            }
+            prototypeSessionSheet
         case .ledger(let index):
             let entry = ledgers[min(max(index, 0), ledgers.count - 1)]
             L09SettlementSheetBody(title: entry.title) {

@@ -2,7 +2,7 @@ import SwiftUI
 import MapKit
 
 /// Live chat route/signup line (`num.n(totalMileage) km · num.n(locationCount) 个点`).
-/// `num.n` paints an em dash for null, undefined, or blank, and paints a real 0.
+/// A real 0 is painted; a null, undefined or blank side is left out (QA-114), never an em dash.
 enum IMChatRouteCountLine {
     static let missing = "—"
 
@@ -15,8 +15,13 @@ enum IMChatRouteCountLine {
         return line(mileage: pair.mileage, stops: pair.stops)
     }
 
+    /// QA-114: a missing side drops its segment ("— km · — 个点" was a placeholder); empty when both are missing.
     private static func line(mileage: Double?, stops: Double?) -> String {
-        "\(paint(mileage)) km · \(paint(stops)) 个点"
+        var parts: [String] = []
+        let km = paint(mileage), count = paint(stops)
+        if km != missing { parts.append("\(km) km") }
+        if count != missing { parts.append("\(count) 个点") }
+        return parts.joined(separator: " · ")
     }
 
     static func paint(_ value: Double?) -> String {
@@ -99,11 +104,14 @@ enum IMChatRouteCountLine {
                         .accessibilityHidden(true)
                     Text(verbatim: displayName(detail.name))
                         .font(.headline)
-                    Text(verbatim: IMChatRouteCountLine.text(mileage: detail.totalMileage, stops: detail.locationCount))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("im.card.route.stats")
+                    let stats = IMChatRouteCountLine.text(mileage: detail.totalMileage, stops: detail.locationCount)
+                    if !stats.isEmpty {
+                        Text(verbatim: stats)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("im.card.route.stats")
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("im.card.route.loaded")

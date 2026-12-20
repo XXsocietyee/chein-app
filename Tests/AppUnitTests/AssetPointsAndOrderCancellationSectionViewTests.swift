@@ -502,6 +502,9 @@ final class G1ProductionGatesEndToEndTests: XCTestCase {
         XCTAssertTrue(session.profileFavoritesReader.isConfigured)
         let favPosts = try await session.profileFavoritesReader.favoritePosts(pageNumber: 1, pageSize: 20)
         XCTAssertEqual(favPosts.rows.map(\.id), [301])
+        XCTAssertTrue(favPosts.rows.allSatisfy { $0.generation == .communityV1 })
+        XCTAssertTrue(wire.requests.contains { $0.httpMethod == "GET" && $0.url?.path.hasSuffix("/api/v1/community/me/bookmarks") == true })
+        XCTAssertFalse(wire.requests.contains { $0.url?.path.hasSuffix("/api/creativesquare/list") == true })
         let favTopics = try await session.profileFavoritesReader.favoriteTopics(pageNumber: 1, pageSize: 20)
         XCTAssertEqual(favTopics.rows.map(\.id), [88])
 
@@ -675,7 +678,11 @@ private final class G1TestWire: HTTPTransport {
             return (Data(#"{"code":200}"#.utf8), 200)
         }
         if path.hasSuffix("/api/creativesquare/list") {
-            return (Data(#"{"code":200,"data":{"rows":[{"id":301,"title":"收藏帖子","memberId":12}]}}"#.utf8), 200)
+            // QA-119: the backend retired the legacy saved-post list (HTTP 410 GONE, body code 410).
+            return (Data(#"{"code":410,"msg":"旧版广场接口已停用，请更新客户端后使用社区帖文"}"#.utf8), 410)
+        }
+        if path.hasSuffix("/api/v1/community/me/bookmarks") {
+            return (Data(#"{"code":200,"data":{"items":[{"id":301,"body":"收藏帖子","authorId":12}],"hasMore":false}}"#.utf8), 200)
         }
         if path.hasSuffix("/api/topic/like_list") {
             if topicLiked {

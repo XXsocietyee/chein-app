@@ -233,7 +233,7 @@ extension L14Session {
     }
 
     private func l14Invoice(_ value: L14WalletInvoice) -> L14Invoice {
-        let issuer = value.issuer ?? "—"
+        let issuer = value.issuer ?? "" // QA-114: no issuer drops the segment, never "—"
         var invoice = L14Invoice(
             id: value.id,
             status: value.status,

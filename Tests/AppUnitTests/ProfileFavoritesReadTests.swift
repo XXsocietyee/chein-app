@@ -24,18 +24,19 @@ import SwiftUI
     func testPostsPaginationFailureRetriesSamePageAndReturnRefreshReplacesReceipt() async throws {
         let h = try ProfileFavoritesHarness(); await h.login(); h.wire.requests = []
         let reader = h.session.profileFavoritesReader, model = AccountCollectionPostsScreenModel()
-        h.wire.posts = [101,102];await model.refresh(reader:reader,pageSize:2)
+        h.wire.posts = [101,102];h.wire.more = true;await model.refresh(reader:reader,pageSize:2)
         XCTAssertEqual(model.state.pagination.rows.map(\.id),[101,102])
-        let first = try XCTUnwrap(reader.selectPost(.init(id:101,generation:.legacySquare),renderedScope:reader.scope))
+        let first = try XCTUnwrap(reader.selectPost(.init(id:101,generation:.communityV1),renderedScope:reader.scope))
         h.wire.status = 503;await model.loadMore(reader:reader,pageSize:2)
         XCTAssertNotNil(model.state.moreIssue);XCTAssertEqual(model.state.pagination.nextPage,2)
         XCTAssertEqual(model.state.pagination.rows.map(\.id),[101,102])
-        h.wire.status = 200;h.wire.posts = [103];await model.loadMore(reader:reader,pageSize:2)
+        h.wire.status = 200;h.wire.posts = [103];h.wire.more = false;await model.loadMore(reader:reader,pageSize:2)
         XCTAssertEqual(model.state.pagination.rows.map(\.id),[101,102,103]);XCTAssertNil(model.state.moreIssue)
-        XCTAssertEqual(h.wire.pages,[1,2,2]);first.retire()
+        // Page 1 has no cursor; both page-2 attempts carry the cursor page 1 stored (its last row).
+        XCTAssertEqual(h.wire.cursors,[nil,"102","102"]);XCTAssertTrue(h.wire.pages.isEmpty);first.retire()
         h.wire.posts = [103];await model.refresh(reader:reader,pageSize:2)
-        XCTAssertEqual(model.state.pagination.rows.map(\.id),[103]);XCTAssertEqual(h.wire.pages,[1,2,2,1])
-        XCTAssertFalse(first.isCurrent);XCTAssertNil(reader.selectPost(.init(id:101,generation:.legacySquare),renderedScope:reader.scope))
+        XCTAssertEqual(model.state.pagination.rows.map(\.id),[103]);XCTAssertEqual(h.wire.cursors,[nil,"102","102",nil])
+        XCTAssertFalse(first.isCurrent);XCTAssertNil(reader.selectPost(.init(id:101,generation:.communityV1),renderedScope:reader.scope))
     }
     func testTopicsAndSuccessfulEmptyUseDedicatedCurrentUserRoutes() async throws {
         let h = try ProfileFavoritesHarness();await h.login();h.wire.requests = []
@@ -52,14 +53,15 @@ import SwiftUI
         h.wire.override = nil;await model.refresh(reader:h.session.profileFavoritesReader,pageSize:10)
         XCTAssertNil(model.state.issue);XCTAssertEqual(model.state.pagination.rows.map(\.id),[101])
     }
-    func testSelectionRequiresLoadedExactLegacyIDAndCurrentReceipt() async throws {
+    func testSelectionRequiresLoadedExactBookmarkIDAndCurrentReceipt() async throws {
         let h = try ProfileFavoritesHarness();await h.login();let reader = h.session.profileFavoritesReader
-        XCTAssertNil(reader.selectPost(.init(id:101,generation:.legacySquare),renderedScope:reader.scope))
-        _ = try await reader.favoritePosts(pageNumber:1,pageSize:10)
         XCTAssertNil(reader.selectPost(.init(id:101,generation:.communityV1),renderedScope:reader.scope))
-        XCTAssertNil(reader.selectPost(.init(id:999,generation:.legacySquare),renderedScope:reader.scope))
-        XCTAssertNil(reader.selectPost(.init(id:101,generation:.legacySquare),renderedScope:UUID()))
-        let selected = try XCTUnwrap(reader.selectPost(.init(id:101,generation:.legacySquare),renderedScope:reader.scope))
+        _ = try await reader.favoritePosts(pageNumber:1,pageSize:10)
+        // QA-119: the accepted rows are v1 bookmarks, so a legacy route for the same id is not a loaded row.
+        XCTAssertNil(reader.selectPost(.init(id:101,generation:.legacySquare),renderedScope:reader.scope))
+        XCTAssertNil(reader.selectPost(.init(id:999,generation:.communityV1),renderedScope:reader.scope))
+        XCTAssertNil(reader.selectPost(.init(id:101,generation:.communityV1),renderedScope:UUID()))
+        let selected = try XCTUnwrap(reader.selectPost(.init(id:101,generation:.communityV1),renderedScope:reader.scope))
         _ = try await reader.favoritePosts(pageNumber:1,pageSize:10)
         XCTAssertFalse(selected.isCurrent)
     }
@@ -107,8 +109,9 @@ import SwiftUI
         }
     }
     func testLate401CannotSignOutSuccessorAndOldSelectionCannotReopen() async throws {
-        let h = try ProfileFavoritesHarness();await h.login();let selected = try await h.selection()
-        h.wire.holdPath = "list";let held = expectation(description:"old owner");h.wire.onHeld = { held.fulfill() }
+        // Page 2 needs the cursor page 1 stored, so page 1 reports more rows.
+        let h = try ProfileFavoritesHarness();await h.login();h.wire.more = true;let selected = try await h.selection()
+        h.wire.holdPath = "bookmarks";let held = expectation(description:"old owner");h.wire.onHeld = { held.fulfill() }
         let task = Task { try await h.session.profileFavoritesReader.favoritePosts(pageNumber:2,pageSize:10) }
         await fulfillment(of:[held],timeout:2);await h.session.logout();h.wire.account = 82;h.grants.list = nil
         await h.login();h.wire.finish(status:401)
@@ -157,8 +160,9 @@ import SwiftUI
     func login() async { session.authChannels.cancel();await session.authChannels.loginWithPhone(phone:"10000000000",code:"123456") }
     func selection() async throws -> ProfileFavoritePostSelection {
         let reader = session.profileFavoritesReader;_ = try await reader.favoritePosts(pageNumber:1,pageSize:10)
-        return try XCTUnwrap(reader.selectPost(.init(id:101,generation:.legacySquare),renderedScope:reader.scope))
+        return try XCTUnwrap(reader.selectPost(.init(id:101,generation:.communityV1),renderedScope:reader.scope))
     }
+    /// A raw legacy list request for the transport admission tests. The app's saved-post reads use the v1 bookmarks (QA-119).
     func request(path:String = "api/creativesquare/list",fields:[String:String] = ["favorite_only":"1","pageNum":"1","pageSize":"10"]) throws -> URLRequest {
         try AuthRequestBuilder.makeFormRequest(url:base.appendingPathComponent(path),fields:fields,token:"synthetic-favorites")
     }
@@ -185,11 +189,21 @@ import SwiftUI
 }
 @MainActor final class ProfileFavoritesWire: HTTPTransport {
     var requests:[URLRequest] = [], pages:[Int] = [], posts = [101]
+    /// QA-119: the `cursor` query of each `GET api/v1/community/me/bookmarks`, nil for the first page.
+    var cursors:[String?] = []
+    /// The next bookmark page's `hasMore`; when true its `nextCursor` is the page's last row.
+    var more = false
     var account = 81, status = 200
     var communityRead = false
     var override:String?, holdPath:String?, onHeld:(() -> Void)?
     var pending:CheckedContinuation<(Data,Int),Error>?
     var paths:[String] { requests.compactMap { $0.url?.lastPathComponent } }
+    /// Request paths below the API base, e.g. `api/v1/community/posts/101`.
+    var routes:[String] { requests.compactMap { $0.url?.path.components(separatedBy:"/native/").last } }
+    static let detailRoute = "api/v1/community/posts/101", commentsRoute = "api/v1/community/posts/101/comments"
+    static func detailBody(_ body:String = "Saved post") -> String {
+        "{\"code\":200,\"data\":{\"post\":{\"id\":101,\"authorId\":991,\"body\":\"\(body)\",\"version\":0}}}"
+    }
     func finish(status:Int = 200,body:String = #"{"code":200,"data":{"rows":[]}}"#) {
         let p = pending;pending = nil;holdPath = nil;p?.resume(returning:(Data(body.utf8),status))
     }
@@ -200,10 +214,23 @@ import SwiftUI
         if path == "features" { return (try JSONSerialization.data(withJSONObject:["code":200,"data":["communityPostRead":communityRead,"communityPostWrite":false]]),200) }
         let body = String(data:request.httpBody ?? Data(),encoding:.utf8) ?? ""
         if let range = body.range(of:"name=\"pageNum\"\r\n\r\n"),let page = Int(body[range.upperBound...].components(separatedBy:"\r\n")[0]) { pages.append(page) }
+        let route = request.url!.path.components(separatedBy:"/native/").last ?? ""
+        if route == "api/v1/community/me/bookmarks" {
+            cursors.append(URLComponents(url:request.url!,resolvingAgainstBaseURL:false)?.queryItems?.first { $0.name == "cursor" }?.value)
+        }
         if path == holdPath { return try await withCheckedThrowingContinuation { pending = $0;onHeld?() } }
         if let override { return (Data(override.utf8),status) }
         let payload:[String:Any]
-        if path == "info" { payload = ["id":101,"memberId":991,"content":"Saved post"] }
+        if route == "api/v1/community/me/bookmarks" {
+            var page:[String:Any] = ["items":posts.map { ["id":$0,"authorId":991,"body":"Saved post"] as [String:Any] },"hasMore":more]
+            if more, let last = posts.last { page["nextCursor"] = last }
+            payload = page
+        }
+        else if route == Self.detailRoute { payload = ["post":["id":101,"authorId":991,"body":"Saved post","version":0] as [String:Any]] }
+        else if route == Self.commentsRoute {
+            payload = ["items":[["id":401,"post_id":101,"author_id":992,"body":"Comment","version":0] as [String:Any]],"nextCursor":401]
+        }
+        else if path == "info" { payload = ["id":101,"memberId":991,"content":"Saved post"] }
         else if request.url!.path.hasSuffix("/comment/list") { payload = ["rows":[["id":401,"ownerType":3,"ownerId":101,"memberId":992,"content":"Comment"]]] }
         else if path == "like_list" { payload = ["rows":[["id":201,"memberId":993,"name":"Saved topic"]]] }
         else { payload = ["rows":posts.map { ["id":$0,"memberId":991,"content":"Saved post"] as [String:Any] }] }

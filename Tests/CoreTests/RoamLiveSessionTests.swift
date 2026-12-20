@@ -1023,6 +1023,7 @@ private final class LiveTransport: HTTPTransport {
         let originalFix = location.value, discoveries = service.base.discoveries
         location.value = try RoamDeviceFix(coordinate: originalFix.coordinate, accuracyMeters: 81,
             measuredAt: originalFix.measuredAt, datum: originalFix.datum)
+        owner.sampleMissWindow = 0 // QA-108: the miss window is used up, so this failed pulse pauses.
         await owner.pulse()
         XCTAssertEqual(owner.phase, .paused); XCTAssertNil(owner.placeMemory)
         XCTAssertEqual(owner.error as? RoamLiveFailure, .locationQuality)
@@ -1200,6 +1201,7 @@ private final class LiveTransport: HTTPTransport {
         let track = try XCTUnwrap(owner.currentRouteTrack)
         location.value = try RoamDeviceFix(coordinate: location.value.coordinate, accuracyMeters: 81,
             measuredAt: date.addingTimeInterval(2), datum: .gcj02)
+        owner.sampleMissWindow = 0 // QA-108: the miss window is used up, so this failed pulse pauses.
         await owner.pulse(); XCTAssertEqual(owner.phase, .paused); XCTAssertNotNil(owner.error)
         let bytes = storage.bytes, fixes = location.calls, reveals = service.reveals
         XCTAssertEqual(owner.currentRouteTrack, track); XCTAssertNotNil(owner.error)
@@ -1445,5 +1447,106 @@ private final class LiveTransport: HTTPTransport {
         XCTAssertNil(owner.completedHistory); XCTAssertNil(owner.finishedRouteTrack)
         XCTAssertFalse(storage.bytes.keys.contains { $0.hasPrefix("roam-history-v1-") })
         XCTAssertNotNil(owner.record); XCTAssertEqual(service.base.finishes, 1)
+    }
+}
+
+/// QA-108: distance accumulates from accepted fixes; a missed sample never pauses before the miss window; the start
+/// reads past a cached first fix; simulator fixes (5 m accuracy) are accepted.
+@MainActor final class RoamLiveDistanceAndPauseTests: XCTestCase {
+    private let date = Date(timeIntervalSince1970: 1_790_932_200)
+    private let key = String(repeating: "a", count: 32)
+    private var clock: TimeInterval = 100
+
+    private func fixture() throws -> (RoamLiveSessionController, LiveService, LiveLocation) {
+        let scope = try RoamHistoryScope(market: "cn", deployment: URL(string: "https://example.com/api/")!, accountID: 7)
+        let service = LiveService(RoamExperienceIdentity(scope: scope, epoch: 1)), location = LiveLocation(date), storage = LiveStorage()
+        let history = RoamHistoryStore(storage: storage, currentScope: { scope })
+        let owner = RoamLiveSessionController(service: service, location: location, journal: RoamLiveJournal(storage: storage), history: history,
+                                              now: { self.date }, monotonicNow: { self.clock }, key: { self.key })
+        owner.prepare(); return (owner, service, location)
+    }
+    /// Simulator walk: 5 m accuracy, ~9 m north every 3 s (3 m/s), sample times inside the 30 s freshness gate.
+    private func fix(_ step: Int, accuracy: Double = 5, age: TimeInterval? = nil) throws -> RoamDeviceFix {
+        try RoamDeviceFix(coordinate: XCTUnwrap(RoamCoordinate(latitude: 31.2 + Double(step) * 0.00008, longitude: 121.4)),
+                          accuracyMeters: accuracy, measuredAt: date.addingTimeInterval(age.map { -$0 } ?? Double(step * 3 - 27)), datum: .gcj02)
+    }
+
+    func testSimulatorFixesAreAcceptedAndDistanceAccumulates() async throws {
+        let (owner, _, location) = try fixture()
+        location.value = try fix(0); await owner.start(purposeAccepted: true)
+        XCTAssertEqual(owner.phase, .active); XCTAssertEqual(owner.record?.distanceMeters, 0)
+        for step in 1...4 { location.value = try fix(step); await owner.pulse() }
+        XCTAssertEqual(owner.phase, .active); XCTAssertNil(owner.error)
+        let meters = try XCTUnwrap(owner.record?.distanceMeters)
+        XCTAssertEqual(meters, 4 * 8.9, accuracy: 1.5)
+        XCTAssertGreaterThan((meters / 1000 * 100).rounded() / 100, 0) // 公里 shows 0.04, not 0.00
+        XCTAssertEqual(owner.track.count, 5)
+    }
+    func testMissedSampleKeepsWalkActiveAndDistanceAnchor() async throws {
+        let (owner, _, location) = try fixture()
+        location.value = try fix(0); await owner.start(purposeAccepted: true)
+        location.value = try fix(1); await owner.pulse()
+        location.value = try fix(2, accuracy: 120); clock += 3; await owner.pulse()
+        XCTAssertEqual(owner.phase, .active, "one poor sample must not pause the walk")
+        location.value = try fix(3); clock += 3; await owner.pulse()
+        XCTAssertEqual(owner.phase, .active)
+        XCTAssertEqual(try XCTUnwrap(owner.record?.distanceMeters), 3 * 8.9, accuracy: 1.5)
+    }
+    func testOutOfOrderSampleIsSkippedNotPaused() async throws {
+        let (owner, _, location) = try fixture()
+        location.value = try fix(2); await owner.start(purposeAccepted: true)
+        location.value = try fix(1); await owner.pulse()
+        XCTAssertEqual(owner.phase, .active); XCTAssertEqual(owner.record?.distanceMeters, 0)
+    }
+    func testWalkPausesOnlyAfterMissWindow() async throws {
+        let (owner, _, location) = try fixture()
+        location.value = try fix(0); await owner.start(purposeAccepted: true)
+        location.value = try fix(1, accuracy: 120)
+        for _ in 0..<20 { clock += 3; await owner.pulse(); XCTAssertEqual(owner.phase, .active) } // misses for 57 s
+        clock += 3; await owner.pulse() // 60 s since the first miss
+        XCTAssertEqual(owner.phase, .paused); XCTAssertEqual(owner.error as? RoamLiveFailure, .locationQuality)
+    }
+    func testAcceptedFixResetsMissWindow() async throws {
+        let (owner, _, location) = try fixture()
+        location.value = try fix(0); await owner.start(purposeAccepted: true)
+        location.value = try fix(1, accuracy: 120); clock += 50; await owner.pulse()
+        location.value = try fix(1); clock += 3; await owner.pulse()
+        location.value = try fix(2, accuracy: 120); clock += 50; await owner.pulse()
+        XCTAssertEqual(owner.phase, .active)
+    }
+    func testResumeKeepsRecordingAfterAPoorFirstSample() async throws {
+        let (owner, _, location) = try fixture()
+        location.value = try fix(0); await owner.start(purposeAccepted: true); owner.pause()
+        location.value = try fix(1, accuracy: 120); await owner.resume(purposeAccepted: true)
+        XCTAssertEqual(owner.phase, .active, "继续漫游 must not pause again on its first sample")
+        location.value = try fix(2); clock += 3; await owner.pulse()
+        location.value = try fix(3); clock += 3; await owner.pulse()
+        XCTAssertEqual(try XCTUnwrap(owner.record?.distanceMeters), 8.9, accuracy: 1.5)
+    }
+    func testStartReadsPastCachedFirstFix() async throws {
+        let (owner, service, location) = try fixture()
+        location.value = try fix(0, age: 120) // the hold's cached sample
+        location.callback = { [unowned location] in if location.calls == 2 { location.value = try! self.fix(1) } }
+        await owner.start(purposeAccepted: true)
+        XCTAssertEqual(owner.phase, .active); XCTAssertEqual(location.calls, 2); XCTAssertEqual(service.reveals, 1)
+    }
+    func testStartStillRefusesAPersistentlyPoorLocation() async throws {
+        let (owner, service, location) = try fixture()
+        location.value = try fix(0, accuracy: 81); await owner.start(purposeAccepted: true)
+        XCTAssertEqual(owner.phase, .locationDenied); XCTAssertEqual(service.reveals, 0)
+        XCTAssertEqual(location.calls, RoamLiveSampleGate.startAttempts)
+    }
+    func testGateCountsOnlySampleMisses() {
+        XCTAssertTrue(RoamLiveSampleGate.isSampleMiss(RoamLiveFailure.locationQuality))
+        XCTAssertTrue(RoamLiveSampleGate.isSampleMiss(APIError.invalidRequest))
+        XCTAssertTrue(RoamLiveSampleGate.isSampleMiss(PlayExperienceError.unsupported))
+        XCTAssertFalse(RoamLiveSampleGate.isSampleMiss(PlayExperienceError.disabled)) // revoked hold stops at once
+        XCTAssertFalse(RoamLiveSampleGate.isSampleMiss(CancellationError()))
+        XCTAssertFalse(RoamLiveSampleGate.isSampleMiss(RoamLiveFailure.staleIdentity))
+        XCTAssertFalse(RoamLiveSampleGate.isSampleMiss(APIError.httpStatus(503)))
+        var gate = RoamLiveSampleGate()
+        XCTAssertFalse(gate.missed(at: 10)); XCTAssertFalse(gate.missed(at: 69.9)); XCTAssertTrue(gate.missed(at: 70))
+        gate.accepted(); XCTAssertNil(gate.firstMissAt); XCTAssertFalse(gate.missed(at: 71))
+        var strict = RoamLiveSampleGate(); XCTAssertTrue(strict.missed(at: 1, window: 0))
     }
 }

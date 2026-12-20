@@ -88,7 +88,7 @@ enum L08LiveMap {
         let tag = start.isEmpty
             ? status
             : CheinCopy(zh: "\(start) · \(status.zh)", en: "\(start) · \(status.en)")
-        let km: String = live.kilometres.map { (value: Double) -> String in String(format: "%.1fkm", value) } ?? "—"
+        let km: String = live.kilometres.map { (value: Double) -> String in String(format: "%.1fkm", value) } ?? ""
         return L08Event(
             id: live.id,
             name: copy(live.name),
@@ -97,11 +97,11 @@ enum L08LiveMap {
                 ? CheinCopy(zh: "城市定向", en: "City Orienteering")
                 : CheinCopy(zh: "自由探索", en: "Free exploration"),
             tag: tag,
-            signup: live.signups.map { (value: Int) -> String in String(value) } ?? "—",
-            stations: live.stations.map { (value: Int) -> String in String(value) } ?? "—",
+            signup: live.signups.map { (value: Int) -> String in String(value) } ?? "",
+            stations: live.stations.map { (value: Int) -> String in String(value) } ?? "",
             km: km,
             live: live.status == "live",
-            completion: "—",
+            completion: "", // QA-114: an unknown value hides its segment, never "—"
             picture: live.coverURL
         )
     }

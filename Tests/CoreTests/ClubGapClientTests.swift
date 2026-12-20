@@ -124,6 +124,15 @@ final class ClubGapClientTests: XCTestCase {
         XCTAssertEqual(sent.httpMethod, "POST")
         XCTAssertEqual(sent.url?.path, "/prod-api/api/coop/invite")
     }
+    /// QA-124: group-code, workbench, events and notices have no backend controller; their rows are hidden.
+    func testAvailableSurfacesHideRoutesWithoutABackend() {
+        let shown = Set(ClubGapSurface.available.map(\.path))
+        for path in [ClubGapPaths.groupCode, ClubGapPaths.workbench, ClubGapPaths.events, ClubGapPaths.notices] {
+            XCTAssertTrue(ChinaReviewedRouteCapability.isBackendMissing("/" + path), path)
+            XCTAssertFalse(shown.contains(path), path)
+        }
+        XCTAssertTrue(shown.isSubset(of: Set(ClubGapSurface.all.map(\.path))))
+    }
 }
 
 private final class ClubGapScript: HTTPTransport, @unchecked Sendable {
@@ -133,4 +142,5 @@ private final class ClubGapScript: HTTPTransport, @unchecked Sendable {
         sent.append(request)
         return try result.get()
     }
+
 }

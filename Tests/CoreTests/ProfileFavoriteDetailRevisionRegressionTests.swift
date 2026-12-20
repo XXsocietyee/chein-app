@@ -66,7 +66,7 @@ import FoundationNetworking
         let config = try APIConfiguration(baseURL: runtime.baseURL)
         let listAccess = try ProfileFavoritesReadAccess(context: runtime, approval: .init(baseURL: runtime.baseURL,
             namespace: runtime.session.namespace, accountID: 7, paths: ProfileFavoritesReadRoute.paths))
-        let lists = ProfileFavoritesReader(service: .init(configuration: config, transport: wire),
+        let lists = ProfileFavoritesReader(service: .init(configuration: config, transport: wire, legacyFavoritesList: true),
             current: { context.current }, viewerRevision: { context.viewer }, access: { _ in listAccess })
         _ = try await lists.favoritePosts(pageNumber: 1, pageSize: 10)
         let selected = try XCTUnwrap(lists.selectPost(.init(id: 101, generation: .legacySquare), renderedScope: lists.scope))

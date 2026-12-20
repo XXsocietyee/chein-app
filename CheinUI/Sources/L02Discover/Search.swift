@@ -641,6 +641,10 @@ struct L02SearchResults: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.cardGap / 4)
             .transition(.identity)
+        } else if live == "unavailable" {
+            CheinUnavailable(.notOpen)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.cardGap)
         } else if live == "error" {
             L02SRStateBox(
                 symbol: "exclamationmark.triangle",
@@ -1062,9 +1066,10 @@ struct L02SearchResults: View {
                     case .empty:
                         liveRows = []
                         phase = "empty"
-                    case .failed:
+                    case .failed(let message):
                         liveRows = nil
-                        phase = "error"
+                        // A search service this build/account has not configured is unavailable, not a failed search.
+                        phase = message == "notConfigured" ? "unavailable" : "error"
                     case .loading:
                         phase = "loading"
                     }

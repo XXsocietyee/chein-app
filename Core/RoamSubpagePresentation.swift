@@ -219,7 +219,9 @@ public enum RoamShareSnapshotOutcome: Equatable {
     func snapshot(_ token: RoamShareToken) async -> RoamShareSnapshotOutcome
 }
 
-/// Offline DEBUG reader. Production composition supplies no reader until the anonymous route is reviewed.
+#if DEBUG
+/// Offline DEBUG reader (design fixtures and tests only; QA-139: compiled out of Release so its demo body never
+/// reaches a live path). Production composition supplies no reader until the anonymous route is reviewed.
 @MainActor public final class RoamShareSnapshotFixtureReader: RoamShareSnapshotReading {
     public static let readyToken = String(repeating: "0a", count: 16)
     public static let goneToken = String(repeating: "f1", count: 16)
@@ -233,6 +235,7 @@ public enum RoamShareSnapshotOutcome: Equatable {
         }
     }
 }
+#endif
 
 /// `scene-roam-poi-detail` node card. Labels follow `utils/validation-method-labels.js`.
 public struct RoamPOINodePresentation: Equatable {

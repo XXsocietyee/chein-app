@@ -57,7 +57,9 @@ private struct L02MerchantPreview: View {
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
-        _draft = StateObject(wrappedValue: L02MerchantDraft(state: state))
+        // QA-137: the live app (a registered L02 provider) never seeds the prototype's example draft.
+        let seeds: Bool = L02Live.data == nil
+        _draft = StateObject(wrappedValue: L02MerchantDraft(state: state, seedsSamples: seeds))
     }
 
     private enum Sheet: String, Identifiable {
@@ -1268,7 +1270,11 @@ final class L02MerchantDraft: ObservableObject {
 
     private static let filledStates: Set<String> = ["step2", "step3", "step4", "submitting", "failed", "success", "applied", "rejected", "approved", "has-clubs"]
 
-    init(state: String = "normal") {
+    /// True only without a registered L02 provider (CheinHost / previews). The live app starts every field empty.
+    let seedsSamples: Bool
+
+    init(state: String = "normal", seedsSamples: Bool = false) {
+        self.seedsSamples = seedsSamples
         if Self.filledStates.contains(state) { fill() }
     }
 
@@ -1281,20 +1287,19 @@ final class L02MerchantDraft: ObservableObject {
         errors = [:]; uploading = ""
     }
 
+    /// The prototype's seeded example (CheinHost / previews only). QA-137: the live app (L02 data registered) never
+    /// seeds a draft, and no example ever carries a real name, an ID number or a phone number.
     func fill() {
-        sampleFields = [\.name, \.desc, \.realName]
+        guard seedsSamples else { return }
+        sampleFields = [\.name, \.desc]
         name = "河畔咖啡"
         industry = ["咖啡", "烘焙甜品"]
-        phone = "138 0000 0000"
         address = "静安区南苏州路 1247 号（四行仓库对面，河边第二个门）"
         days = [true, true, true, true, true, true, true]
         start = "08:00"; end = "22:00"; hoursSet = true
         desc = "苏州河边的小咖啡馆，二楼能看到整条河湾。玩家到店出示核销码可兑换一杯手冲。"
         license = true
         brand = [1, 2]
-        realName = "林野"
-        idCard = "310101199001011234"
-        consent = true
         errors = [:]
     }
 

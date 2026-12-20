@@ -13,6 +13,10 @@ struct HistoryPage: View {
     /// Live walks when the app registered `L04PassportData`; nil keeps the prototype runs.
     @State private var live: [L04LiveRun]?
     @State private var liveTick = 0
+    /// QA-109: the `liveTick` whose read finished. Coming back from 月度回顾 re-runs `.task`; a finished read is not
+    /// restarted (that refetch got cancelled, -999, and blanked the page), and loaded rows are never dropped.
+    @State private var loadedTick: Int?
+    @State private var interruptedReads = 0
     /// Server passport totals, so the summary shows even when this device holds no walks.
     @State private var summary: L04LiveSummary?
 
@@ -112,10 +116,15 @@ struct HistoryPage: View {
             mode = "signed-out"
             return
         }
+        guard loadedTick != liveTick else { return }
         if live == nil { mode = "loading" }
         let result: CheinLoad<L04LiveHistory> = await data.l04History()
         if Task.isCancelled { return }
         if case .loaded(let value) = await data.l04Summary(), !Task.isCancelled { summary = value }
+        switch result {
+        case .loaded, .empty: loadedTick = liveTick
+        case .failed, .loading: break
+        }
         switch result {
         case .loaded(let value):
             if value.runs.isEmpty {
@@ -135,9 +144,15 @@ struct HistoryPage: View {
             canLoadMore = false
             mode = "empty"
         case .failed:
+            // A failed refresh keeps the rows already on screen; only a first read with nothing shown is an error.
+            if live?.isEmpty == false { break }
             mode = "error"
         case .loading:
-            break
+            // The read was interrupted (cancelled transport) without this task being cancelled: read again, at most twice.
+            if live == nil, interruptedReads < 2 {
+                interruptedReads += 1
+                liveTick += 1
+            }
         }
     }
 

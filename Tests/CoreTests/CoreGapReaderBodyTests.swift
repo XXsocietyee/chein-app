@@ -120,7 +120,7 @@ final class CoreGapReaderBodyTests: XCTestCase {
     func testFavoritePostsPageKeepsTheRawBodyForTheFavoritesProjection() async throws {
         let body = #"{"code":200,"data":{"rows":[{"id":11,"likeCount":0,"commentCount":0},{"id":12}],"total":2}}"#
         let transport = GapBodyTransport(body)
-        let service = try AccountCollectionService(configuration: config(), transport: transport)
+        let service = try AccountCollectionService(configuration: config(), transport: transport, legacyFavoritesList: true)
         let page = try await service.favoritePosts(pageNumber: 1, pageSize: 10, token: "synthetic-token")
         XCTAssertEqual(page.rawPayload.flatMap { String(data: $0, encoding: .utf8) }, body)
         XCTAssertEqual(transport.requests.first?.url?.path, "/fixture/api/creativesquare/list")

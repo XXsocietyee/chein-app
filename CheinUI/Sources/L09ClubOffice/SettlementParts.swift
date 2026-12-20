@@ -76,6 +76,8 @@ struct L09SettlementSession: Sendable {
 }
 
 enum L09SettlementData {
+    #if DEBUG
+    // Preview / prototype-lane samples only (no `L09ClubOfficeData` registered). Release carries none.
     static let topics: [L09SettlementTopic] = [
         L09SettlementTopic(
             name: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"),
@@ -114,7 +116,7 @@ enum L09SettlementData {
         L09SettlementLedger(number: "20817", record: "CL-0830-02", voucher: "CY083044", amount: "¥45.00")
     ]
 
-    static let session = L09SettlementSession(
+    static let sessions: [L09SettlementSession] = [L09SettlementSession(
         name: CheinCopy(zh: "外滩夜行 · 霓虹拾光 · 8月31日场", en: "Bund Night Walk · Neon Glow · Aug 31 session"),
         net: "¥2,816.00",
         date: CheinCopy(zh: "8月31日 14:00", en: "Aug 31 14:00"),
@@ -123,13 +125,19 @@ enum L09SettlementData {
         feeText: "¥184.32",
         merchant: "¥71.68",
         payee: CheinCopy(zh: "收款人 · 主理人本人", en: "Payee · Club host (you)")
-    )
+    )]
 
     static let clubs: [CheinCopy] = [
         CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"),
         CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"),
         CheinCopy(zh: "寻味城市小队", en: "Taste the City squad")
     ]
+    #else
+    static let topics: [L09SettlementTopic] = []
+    static let ledgers: [L09SettlementLedger] = []
+    static let sessions: [L09SettlementSession] = []
+    static let clubs: [CheinCopy] = []
+    #endif
 }
 
 enum L09SettlementSheet: Identifiable, Equatable {
