@@ -34,3 +34,33 @@ public enum AuthEndpoint: String {
     case logout = "api/logout"
     // No refresh or Google/Facebook route is invented without a verified server contract.
 }
+
+/// W0 display preferences only. No device, account, session or attribution identifiers.
+public struct ClientContext: Sendable, Equatable {
+    public let headers: [String: String]
+
+    public init(locale: Locale = .current, timeZone: TimeZone = .current, calendar: Calendar? = nil) {
+        let calendar = calendar ?? locale.calendar
+        let use24Hour = locale.hourCycle == .zeroToTwentyThree || locale.hourCycle == .oneToTwentyFour
+        var values = [
+            "X-Client-Type": PlayClientCapabilities.platform,
+            "X-Time-Zone": timeZone.identifier,
+            "X-Calendar": String(describing: calendar.identifier),
+            "X-First-Weekday": String(calendar.firstWeekday), // Foundation: Sunday = 1
+            "X-Use-24-Hour": use24Hour ? "true" : "false"
+        ]
+        // Keep one language tag. Drop locale extensions, variants and private-use subtags.
+        let tag = locale.identifier(.bcp47)
+        if let range = tag.range(of: #"^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2}|-[0-9]{3})?(?=-|$)"#, options: .regularExpression) {
+            values["Accept-Language"] = String(tag[range])
+        }
+        if let currency = locale.currency?.identifier, currency.range(of: #"^[A-Z]{3}$"#, options: .regularExpression) != nil {
+            values["X-Currency"] = currency
+        }
+        if let version = PlayClientCapabilities.bundleVersion,
+           version.range(of: #"^[0-9A-Za-z._-]{1,32}$"#, options: .regularExpression) != nil {
+            values["X-Client-Version"] = version
+        }
+        headers = values
+    }
+}

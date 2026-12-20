@@ -18,6 +18,31 @@ import UIKit
     private func notice(_ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) -> Notification {
         Notification(name: name, object: nil, userInfo: info)
     }
+    func testChapterVideoResumesAudiblyOnlyWhenAllowedAndOutputUnchanged() {
+        var audio = ChapterVideoAudioState()
+        XCTAssertTrue(audio.muted)
+        audio.muted = false
+        audio.receive(.interruptionBegan)
+        XCTAssertTrue(audio.interrupted)
+        audio.receive(.interruptionEnded(shouldResume: true))
+        XCTAssertFalse(audio.interrupted)
+        XCTAssertFalse(audio.muted)
+        audio.receive(.interruptionBegan)
+        audio.receive(.routeOldDeviceUnavailable)
+        audio.receive(.interruptionEnded(shouldResume: true))
+        XCTAssertTrue(audio.muted)
+        audio.muted = false
+        audio.receive(.interruptionBegan)
+        audio.receive(.interruptionEnded(shouldResume: false))
+        XCTAssertTrue(audio.muted)
+        audio.muted = false
+        audio.receive(.interruptionBegan)
+        audio.receive(.enteredBackground)
+        audio.receive(.interruptionEnded(shouldResume: true))
+        XCTAssertTrue(audio.muted)
+        XCTAssertFalse(audio.interrupted)
+    }
+
     func testNotificationMappingCoversCallsRoutesResetAndBackground() {
         let interruption = AVAudioSession.interruptionNotification, route = AVAudioSession.routeChangeNotification
         let cases: [(Notification, PlatformAudioLifecycleSignal)] = [

@@ -47,4 +47,28 @@ public enum TestHostOnlyRouteAdmission {
         let relative = String(url.path.dropFirst(base.count + 1))
         return admitsCommunityRead(relative: relative, method: request.httpMethod, body: request.httpBody)
     }
+
+    /// Both TEST routes are lookups. The server creates team channels at team creation/join only.
+    public static func admitsTeamChannelRead(_ request: URLRequest, baseURL: URL) -> Bool {
+        guard testHostActive, let url = request.url, request.httpBodyStream == nil, !request.httpShouldHandleCookies,
+              let token = request.value(forHTTPHeaderField: "Authorization"),
+              AuthRequestBuilder.isValidToken(token) else { return false }
+        if request.httpMethod == "GET" {
+            let prefix = baseURL.appendingPathComponent(InGameChannelService.summaryPath).absoluteString + "?scope=team&team_id="
+            guard request.httpBody == nil, url.absoluteString.hasPrefix(prefix) else { return false }
+            let id = String(url.absoluteString.dropFirst(prefix.count))
+            return Int(id).map { $0 > 0 && String($0) == id } == true
+        }
+        let prefix = "multipart/form-data; boundary="
+        guard request.httpMethod == "POST",
+              url.absoluteString == baseURL.appendingPathComponent(InGameChannelService.resolvePath).absoluteString,
+              let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix(prefix),
+              let body = request.httpBody, body.count <= 4096, let text = String(data: body, encoding: .utf8),
+              let field = text.range(of: "name=\"team_id\"\r\n\r\n"),
+              let line = text[field.upperBound...].range(of: "\r\n"),
+              let id = Int(text[field.upperBound..<line.lowerBound]), id > 0,
+              let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: InGameChannelScope.team(id: id).fields,
+                    token: token, boundary: String(type.dropFirst(prefix.count))) else { return false }
+        return canonical.httpBody == body
+    }
 }

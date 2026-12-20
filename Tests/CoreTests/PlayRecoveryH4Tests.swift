@@ -131,6 +131,62 @@ import FoundationNetworking
         XCTAssertThrowsError(try PlayActionReceipt.decode(denied, status: 200, routeActionID: "action-1"))
     }
 
+    func testConflictingReceiptIdentityCannotSettleTheOriginalAction() throws {
+        for json in [
+            #"{"code":500,"intentTerminal":true,"routeActionId":"other"}"#,
+            #"{"code":500,"intentTerminal":true,"data":{"actionId":42}}"#,
+            #"{"code":200,"data":{"routeActionId":"original","actionId":"other"}}"#,
+            #"{"code":200,"data":{"data":{"nodeId":701,"routeActionId":"other"}}}"#
+        ] {
+            XCTAssertThrowsError(try PlayActionReceipt.decode(Data(json.utf8), status: 200, routeActionID: "original")) {
+                XCTAssertEqual($0 as? PlayExperienceError, .malformed)
+            }
+        }
+        let reused = #"{"code":409,"errorCode":"INTENT_ACTION_REUSED","intentTerminal":true}"#
+        XCTAssertThrowsError(try PlayActionReceipt.decode(Data(reused.utf8), status: 200, routeActionID: "original")) {
+            XCTAssertEqual($0 as? PlayExperienceError, .unknownResult)
+        }
+    }
+
+    func testForeignFailureAfterLostAnswerKeepsOriginalUntilMatchingReceipt() async throws {
+        let current = try session(), transport = recorder(), recovery = PlayMemoryCompletionRecovery()
+        let api = try service(transport, enabled: [.reads, .classicCompletion, .actionContextBinding])
+        let key = PlayRunStorageKey.make(session: current, scope: .activity(41))
+        let path = "/api/play/action-receipt"
+        let foreign = #"{"code":500,"intentTerminal":true,"data":{"routeActionId":"other"}}"#
+        transport.responses["/api/play/answer"] = .failure(.unknownResult)
+        transport.responses[path] = .reply(Data(foreign.utf8), 200)
+        let first = PlayExperienceCoordinator(scope: .activity(41), service: api, recovery: recovery,
+                                              pausedStorage: PlayMemoryPausedStorage(), currentSession: { current })
+        await first.load()
+        await first.submit(try first.review(nodeID: 701, evidence: .answer("synthetic answer")))
+        let original = try await recovery.read(key)
+        XCTAssertEqual(original?.value.state, .unknown)
+        let actionID = try XCTUnwrap(original?.value.intent.advance?.actionID)
+
+        let reopened = PlayExperienceCoordinator(scope: .activity(41), service: api, recovery: recovery,
+                                                 pausedStorage: PlayMemoryPausedStorage(), currentSession: { current })
+        await reopened.load()
+        let retained = try await recovery.read(key)
+        XCTAssertEqual(retained, original)
+        XCTAssertEqual(reopened.submitRecovery, .pending(nodeID: 701))
+        XCTAssertFalse(reopened.canWrite)
+
+        let matching = #"{"code":500,"intentTerminal":true,"errorCode":"ANSWER_WRONG","actionId":"\#(actionID)"}"#
+        transport.responses[path] = .reply(Data(matching.utf8), 200)
+        await reopened.load()
+        guard case .failed(701, let refusal)? = reopened.submitRecovery else { return XCTFail("expected original refusal") }
+        XCTAssertEqual(refusal.errorCode, "ANSWER_WRONG")
+        let cleared = try await recovery.read(key)
+        XCTAssertNil(cleared)
+        let posts = transport.requests.filter { $0.httpMethod == "POST" }
+        XCTAssertEqual(posts.count, 1)
+        XCTAssertEqual(field(try XCTUnwrap(posts.first), "routeActionId"), actionID)
+        let reads = transport.requests.filter { $0.url?.path == path }
+        XCTAssertEqual(reads.count, 3)
+        XCTAssertTrue(reads.allSatisfy { $0.httpMethod == "GET" && field($0, "routeActionId") == actionID })
+    }
+
     func testBoundSubmitReadsContextThenSettlesATerminalRefusal() async throws {
         let current = try session(), transport = recorder(), recovery = PlayMemoryCompletionRecovery()
         transport.responses["/api/play/answer"] = .reply(Data(#"{"code":500,"msg":"答案不正确","errorCode":"ANSWER_WRONG","retryable":false,"intentTerminal":true,"newActionIdRequired":true}"#.utf8), 200)
@@ -247,6 +303,60 @@ import FoundationNetworking
         XCTAssertTrue(try store.promoteIfComplete(newer, owner: mine))
         XCTAssertEqual(store.completeIdentity(owner: mine), newIdentity)
         XCTAssertTrue(store.stored(owner: mine, identity: oldIdentity).isEmpty)
+    }
+
+    func testOldRunCannotReplaceOrClearNewPackForSameAccountAndTopic() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let current = try session(), transport = recorder()
+        let store = PlayContentPrefetchStore(root: root)
+        let owner = store.ownerDirectory(namespace: current.namespace, accountID: current.accountID, scope: .topic(71))
+        let player = PlayExperienceCoordinator(scope: .topic(71), service: try service(transport, enabled: [.reads]),
+                                               recovery: PlayMemoryCompletionRecovery(), pausedStorage: PlayMemoryPausedStorage(),
+                                               currentSession: { current })
+        let first = revision.replacingOccurrences(of: #""topicId":21"#, with: #""topicId":71"#)
+        let second = first.replacingOccurrences(of: #""contentRevisionId":7"#, with: #""contentRevisionId":8"#)
+        transport.queues["/api/play/content-manifest"] = [first, second].map {
+            .reply(PlayExperienceSyntheticFixtures.envelope($0), 200)
+        }
+        await player.load()
+        XCTAssertEqual(player.snapshot?.route?.sessionID, 501)
+        let started = AsyncStream<Void>.makeStream()
+        let resume = AsyncStream<Void>.makeStream()
+        defer { resume.continuation.finish() }
+        let old = try XCTUnwrap(player.makeOfflinePackModel(store: store, fetch: { _ in
+            started.continuation.yield(())
+            for await _ in resume.stream { break }
+            return Data("old".utf8)
+        }))
+        await old.load()
+        let oldID = try XCTUnwrap(old.manifest?.identity)
+        let batch = Task { await old.downloadRequired(); started.continuation.finish() }
+        for await _ in started.stream { break }
+        XCTAssertEqual(old.states["chapter:501:audio"], .downloading)
+
+        let nodes = PlayExperienceSyntheticFixtures.branch.replacingOccurrences(of: "501", with: "502")
+        let route = PlayExperienceSyntheticFixtures.route.replacingOccurrences(of: "501", with: "502")
+        transport.responses["/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(nodes), 200)
+        transport.responses["/api/play/route-state"] = .reply(PlayExperienceSyntheticFixtures.envelope(route), 200)
+        await player.load()
+        let fresh = try XCTUnwrap(player.makeOfflinePackModel(store: store, fetch: { _ in Data("new".utf8) }))
+        await fresh.load()
+        let newID = try XCTUnwrap(fresh.manifest?.identity)
+        XCTAssertNotEqual(oldID, newID)
+        await fresh.downloadRequired()
+        XCTAssertEqual(store.completeIdentity(owner: owner), newID)
+
+        resume.continuation.finish()
+        await batch.value
+        XCTAssertTrue(store.stored(owner: owner, identity: oldID).isEmpty)
+        XCTAssertEqual(store.completeIdentity(owner: owner), newID)
+        old.clearDownloads()
+        XCTAssertEqual(store.completeIdentity(owner: owner), newID)
+        XCTAssertEqual(store.stored(owner: owner, identity: newID).count, 1)
+        fresh.clearDownloads()
+        XCTAssertNil(store.completeIdentity(owner: owner))
+        XCTAssertEqual(player.snapshot?.route?.sessionID, 502)
     }
 
     func testClearDuringRequiredBatchDoesNotRestoreOrRestartDownloads() async throws {

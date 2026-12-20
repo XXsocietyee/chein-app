@@ -62,6 +62,16 @@ public struct PlaySnapshot: Equatable {
         return node.routeNodeState != nil && node.routeNodeState != "PLAYABLE" && node.routeNodeState != "COMPLETED"
     }
     public func lockReason(_ node: PlayNode) -> String? { route?.lockReasons[node.id] ?? node.lockReason }
+    /// A downloaded package alone confers no permission to start a scored stop.
+    public func playableExternalGame(at nodeID: Int) -> PlayNodeExternalGameBinding? {
+        guard availability == .active, result.leadSpectator != true,
+              let node = visibleNodes.first(where: { $0.id == nodeID }),
+              node.done == false, !isDone(node), !isLocked(node),
+              (node.needScan != true && node.needGPS != true) || node.arrived == true,
+              let binding = node.externalGame, ExternalGameValidator.isValidPackageID(binding.gameID) else { return nil }
+        return binding
+    }
+
     public func answerAvailability(for node: PlayNode) -> PlayAnswerAvailability {
         guard visibleNodes.contains(where: { $0.id == node.id }) else { return .locked }
         if isDone(node) { return .completed }

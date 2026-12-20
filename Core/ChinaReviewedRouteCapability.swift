@@ -872,7 +872,8 @@ public enum ChinaReviewedRouteCapability {
         // The order-list path is a player read. A write on that path is not admitted.
         if isPlatformPassOrderWrite(request) { throw APIError.notConfigured }
         if let base = URL(string: ReviewedMarketLaunch.chinaProductionBaseURL),
-           TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base) { return }
+           TestHostOnlyRouteAdmission.admitsCommunityRead(request, baseURL: base)
+            || TestHostOnlyRouteAdmission.admitsTeamChannelRead(request, baseURL: base) { return }
         guard admitsChinaProductionCall(url) else { throw APIError.notConfigured }
     }
 

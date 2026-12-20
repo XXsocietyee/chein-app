@@ -3367,7 +3367,8 @@ extension KeychainTokenStore: AppTokenStorage {}
                 guard let currentApproval = clubPostImageUploadApproval(context, clubID) else { return false }
                 return currentApproval == approval && currentApproval.matches(baseURL: api.baseURL, context: uploadContext)
             }
-        } else if MessagingHistoryReadRoute(request: request, baseURL: api.baseURL) != nil {
+        } else if MessagingHistoryReadRoute(request: request, baseURL: api.baseURL) != nil
+                    || TestHostOnlyRouteAdmission.admitsTeamChannelRead(request, baseURL: api.baseURL) {
             guard captured.isSignedInContentViewer,
                   let account = captured.accountID, let role = captured.role, let token = captured.token,
                   let session = try? PlayExperienceSession(accountID: account, epoch: captured.epoch,

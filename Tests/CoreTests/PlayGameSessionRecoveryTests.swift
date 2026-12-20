@@ -35,6 +35,35 @@ import FoundationNetworking
         XCTAssertThrowsError(try model.capturePlayerActionReview(), file: file, line: line)
     }
 
+    func testConcurrentReadFailureCannotLoseAppliedReceiptAndRepost() async throws {
+        let (_, wire, model) = try await setup()
+        let original = try command()
+
+        await model.submit(original)
+        assertUnknown(model, original)
+
+        wire.receipts = [
+            .value(receipt(original)),
+            .businessError(500)
+        ]
+        wire.views = [.value(try projection())]
+
+        // 第一条 APPLIED 返回前，让第二次查询先完成。
+        wire.beforeReceiptReply = { await model.load() }
+
+        await model.recover()
+        await model.retryExact()
+
+        XCTAssertEqual(
+            wire.posts.count, 1,
+            "A confirmed command must not be posted again"
+        )
+        XCTAssertEqual(model.receipt?.outcome, "APPLIED")
+        XCTAssertEqual(model.projection?.revision, 3)
+        XCTAssertNil(model.pending)
+        XCTAssertEqual(model.phase, "ready")
+    }
+
     func testPassiveRefreshClearsPreviousTeamOnReassignment() async throws {
         let (_, wire, model) = try await setup()
         var next = try XCTUnwrap(try projection().object)

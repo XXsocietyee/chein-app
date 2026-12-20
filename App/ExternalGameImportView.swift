@@ -494,6 +494,14 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
     let nodeID: Int
     let topicID: Int?
     let activityID: Int?
+
+    init(nodeID: Int, scope: PlaySessionScope) {
+        self.nodeID = nodeID
+        switch scope {
+        case .topic(let id): topicID = id; activityID = nil
+        case .activity(let id): activityID = id; topicID = nil
+        }
+    }
 }
 
 @available(macOS 14.0, *)
@@ -589,10 +597,11 @@ struct ExternalGameNodePlayContext: Equatable, Sendable {
                 }
             }
             .task {
-                startedAt = Date()
                 if let session, let review, sessionTicket == nil {
+                    startedAt = Date()
                     sessionTicket = await review.startPlaySession(
                         gameID: game.manifest.id,
+                        expectedSHA256: game.manifest.sha256.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
                         nodeID: nodeContext?.nodeID,
                         topicID: nodeContext?.topicID,
                         activityID: nodeContext?.activityID,

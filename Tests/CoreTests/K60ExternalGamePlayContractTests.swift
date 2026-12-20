@@ -130,6 +130,46 @@ final class K60ExternalGamePlayContractTests: XCTestCase {
         XCTAssertFalse(value.replayed)
     }
 
+    func testBoundGameNeedsVisibleUnlockedArrivedStop() throws {
+        func game(_ extra: String) throws -> PlayNodeExternalGameBinding? {
+            let data = Data((#"{"topicId":71,"playable":true,"nodes":[{"nodeId":501,"done":false,"externalGame":{"gameId":"rpg.one","version":"v1"}"# + extra + #"}],"chapters":[]}"#).utf8)
+            let nodes = try JSONDecoder().decode(PlayNodesResult.self, from: data)
+            return try PlaySnapshot(scope: .topic(71), result: nodes).playableExternalGame(at: 501)
+        }
+        XCTAssertEqual(try game("")?.version, "v1")
+        XCTAssertNil(try game(#","locked":true"#))
+        XCTAssertNil(try game(#","needScan":true"#))
+        XCTAssertEqual(try game(#","needScan":true,"arrived":true"#)?.gameID, "rpg.one")
+    }
+
+    func testCannotApplyAnotherGameOrSessionsReceipt() async throws {
+        let t = PlayRecorder(), c = try client(t)
+        let ticket = ExternalGameSessionTicket(sessionID: "EGS_abc", gameID: "rpg.one", nodeID: 501,
+                                              nonce: "n-123", issuedAtMs: 1, sessionSignature: "sig")
+        t.replies = [
+            envelope(#"{"sessionId":"EGS_other","gameId":"rpg.one","nodeId":501,"passed":true}"#),
+            envelope(#"{"sessionId":"EGS_abc","gameId":"rpg.two","nodeId":501,"passed":true}"#),
+            envelope(#"{"sessionId":"EGS_abc","gameId":"rpg.one","nodeId":502,"passed":true}"#),
+            envelope(#"{"sessionId":"EGS_abc","gameId":"rpg.one","nodeId":501,"nodeCompleted":true}"#)
+        ]
+        for _ in 0..<4 {
+            let outcome = await c.submitSignedResult(ticket: ticket, passed: true, score: nil, durationMs: 1000, token: "game-token")
+            XCTAssertNil(outcome)
+        }
+    }
+
+    func testTrialRequiresInstalledReleaseAndNoForeignNode() async throws {
+        let t = PlayRecorder(), c = try client(t)
+        let digest = String(repeating: "a", count: 64)
+        for (extra, accepted) in [("", false), (#","sha256":"old""#, false),
+                                  (#","sha256":"\#(digest)","nodeId":"501""#, false),
+                                  (#","sha256":"\#(digest)""#, true)] {
+            t.replies = [envelope(#"{"sessionId":"EGS_abc","gameId":"rpg.one","nonce":"n-123","issuedAtMs":123,"sessionSignature":"sig"\#(extra)}"#)]
+            let ticket = await c.startSession(gameID: "rpg.one", expectedSHA256: digest, token: "game-token")
+            XCTAssertEqual(ticket != nil, accepted)
+        }
+    }
+
     func testSessionResultWithoutScoreOmitsTheScoreKey() async throws {
         let t = PlayRecorder()
         let c = try client(t)

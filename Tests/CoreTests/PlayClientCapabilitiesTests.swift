@@ -6,7 +6,7 @@ import XCTest
 @available(macOS 14.0, *)
 @MainActor final class PlayClientCapabilitiesTests: XCTestCase {
     func testEveryNativePlayKitIsDeclaredWithServerSectionNaming() {
-        let keys = Set(PlayClientCapabilities.keys)
+        let keys = Set(PlayClientCapabilities.gameSections(nativeGames: true))
         for kind in PlayKitScreenKind.allCases {
             XCTAssertTrue(keys.contains("game." + kind.rawValue.lowercased()), kind.rawValue)
         }
@@ -22,6 +22,47 @@ import XCTest
         XCTAssertEqual(legacy, native.subtracting(["game.barter", "game.mixer"]))
         XCTAssertTrue(legacy.contains("game.hangman"))
         XCTAssertTrue(legacy.contains("game.compare"))
+        for kind in PlayKitScreenKind.allCases {
+            let key = "game." + kind.rawValue.lowercased()
+            XCTAssertEqual(PlayClientCapabilities.supports(kind, nativeGames: false), legacy.contains(key), key)
+        }
+    }
+
+    func testNodesAndStartDeclareTheSameThemeAndGames() throws {
+        let query = PlayClientCapabilities.nodesQuery(clientVersion: "1.2.3")
+        let fields = PlayClientCapabilities.startFields(clientVersion: "1.2.3")
+        let read = try XCTUnwrap(query["capabilities"])
+        let start = try XCTUnwrap(fields["supportedCapabilities"]?.array)
+        let tokens = PlayClientCapabilities.tokens
+        XCTAssertEqual(read, tokens.joined(separator: ","))
+        XCTAssertEqual(start, tokens.map { PlayWireValue.string($0) })
+        XCTAssertEqual(tokens.filter { $0.hasPrefix("theme.runtime@") }, ["theme.runtime@1"])
+
+        let games = PlayClientCapabilities.gameSections(nativeGames: PlayClientCapabilities.nativeGamesEnabled)
+        XCTAssertEqual(PlayClientCapabilities.keys.filter { $0.hasPrefix("game.") }, games.sorted())
+        XCTAssertEqual(tokens, PlayClientCapabilities.keys.map { $0 + "@1" })
+    }
+
+    func testThemeVersionAndNativeGameRequirementsAreIndependent() {
+        let retained = ["game.hangman", "game.compare"]
+        let nativeOnly = ["game.barter", "game.mixer"]
+        let cases: [(native: Bool, version: Int, games: [String], missing: [String])] = [
+            (true, 1, retained + nativeOnly, []),
+            (false, 1, retained, []),
+            (false, 1, retained + nativeOnly, nativeOnly),
+            (false, 2, retained, ["theme.runtime"]),
+            (false, 2, retained + nativeOnly, ["theme.runtime"] + nativeOnly),
+        ]
+        for row in cases {
+            let sections = PlayClientCapabilities.gameSections(nativeGames: row.native)
+            let declaration = PlayClientCapabilities.declaration(PlayClientCapabilities.base + sections)
+            let theme = UGRequiredCapability(key: "theme.runtime", minVersion: row.version)
+            let games = row.games.map { UGRequiredCapability(key: $0, minVersion: 1) }
+            let result = UGCompatibility.evaluate(required: [theme] + games, supportedCapabilities: declaration)
+            let expected = UGCompatibility(declared: true, supported: row.missing.isEmpty,
+                                           source: "DECLARED", missingKeys: row.missing)
+            XCTAssertEqual(result, expected, "\(row)")
+        }
     }
 
     func testOurRenderersDeclarePoolAndAnswerKitsWithoutForeignKeys() {

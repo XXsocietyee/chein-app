@@ -35,7 +35,8 @@ public struct CommerceOrderLineHostSummary: Equatable, Sendable {
         let nonTerminalRefund = line.refunds.contains { !$0.state.isTerminal }
         self.hasUnknownRefund = unknownRefund
         self.hasNonTerminalRefund = nonTerminalRefund
-        self.allowsClientRefundRetry = !unknownRefund && !nonTerminalRefund
+        // The summary has no selected request ID. A successful refund must never be repeated.
+        self.allowsClientRefundRetry = !line.refunds.isEmpty && line.refunds.allSatisfy { $0.state == .failed }
         self.isLineFulfilled = !activeTasks.isEmpty
             && activeTasks.allSatisfy { $0.state == .fulfilled }
             && fulfilledQty == line.quantity
@@ -59,7 +60,9 @@ public struct CommerceOrderHostSnapshot: Equatable, Sendable {
         self.lineSummaries = summaries
         let anyUnknownRefund = readback.projection == .refundUnknown || summaries.contains(where: \.hasUnknownRefund)
         self.requiresServerRefundQuery = anyUnknownRefund
-        self.canRetryRefundFromClient = !anyUnknownRefund && summaries.allSatisfy(\.allowsClientRefundRetry)
+        self.canRetryRefundFromClient = (readback.payment == .paid || readback.payment == .paidUnfulfillable)
+            && !summaries.contains(where: \.hasNonTerminalRefund)
+            && summaries.contains(where: \.allowsClientRefundRetry)
     }
 }
 
@@ -82,9 +85,10 @@ public struct StaffRedemptionHostEvaluation: Equatable, Sendable {
         self.scopeDecision = scopeDecision
         self.credentialLooksOpaque = credentialLooksOpaque
         self.previewConfirmable = previewConfirmable
-        self.canProceedToFinalConfirm = (scopeDecision == .allowed) && credentialLooksOpaque && previewConfirmable
-        self.finalOutcome = finalOutcome
-        switch finalOutcome {
+        let validPreview = scopeDecision == .allowed && credentialLooksOpaque && previewConfirmable
+        self.canProceedToFinalConfirm = validPreview && finalOutcome == nil
+        self.finalOutcome = validPreview ? finalOutcome : nil
+        switch self.finalOutcome {
         case .redeemed(let receiptID):
             self.finalReceiptID = receiptID
             self.isDuplicateRedemption = false

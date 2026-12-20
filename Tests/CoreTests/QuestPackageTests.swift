@@ -1,0 +1,151 @@
+import CryptoKit
+import Foundation
+import XCTest
+@testable import QuestifyCore
+
+final class QuestPackageTests: XCTestCase {
+    private let key = Curve25519.Signing.PrivateKey()
+    private var theme = Data(#"{"title":"Harbor"}"#.utf8)
+    private var keys: [String: Data] { ["preview-1": key.publicKey.rawRepresentation] }
+
+    private func asset(_ path: String = "theme.json", required: Bool = true, tier: String = "base") -> [String: Any] {
+        ["path": path, "size": theme.count, "required": required, "tier": tier,
+         "sha256": SHA256.hash(data: theme).map { String(format: "%02x", $0) }.joined()]
+    }
+
+    private func manifest(_ overrides: [String: Any] = [:]) throws -> Data {
+        let fields: [String: Any] = [
+            "id": "harbor", "semver": "2.0.0", "schemaVersion": 1, "minAppVersion": "1.9.0",
+            "signer": "preview-1", "ageRating": "12+", "locales": ["zh-Hans", "en"],
+            "previewPack": true, "offlineTier": "base", "capabilities": ["theme.runtime@1"], "assets": [asset()]
+        ]
+        return try JSONSerialization.data(withJSONObject: fields.merging(overrides) { _, new in new },
+                                          options: [.sortedKeys, .prettyPrinted])
+    }
+
+    private func envelope(_ bytes: Data, signing original: Data? = nil) throws -> Data {
+        try JSONSerialization.data(withJSONObject: [
+            "manifest": bytes.base64EncodedString(),
+            "signature": key.signature(for: original ?? bytes).base64EncodedString()
+        ])
+    }
+
+    private func verify(_ wire: Data, files: [String: Data]? = nil, app: String = "1.10",
+                        trusted: [String: Data]? = nil) throws -> QuestPackage {
+        try QuestPackage.verify(wire, trustedKeys: trusted ?? keys, appVersion: app,
+                                capabilities: ["theme.runtime@1"], assets: files ?? ["theme.json": theme])
+    }
+
+    func testSignatureBindsExactBytesAndUsesExternalTrust() throws {
+        let bytes = try manifest(), wire = try envelope(bytes)
+        let pack = try verify(wire)
+        XCTAssertEqual(pack.manifest.id, "harbor")
+        XCTAssertEqual(pack.manifest.semver, "2.0.0")
+        XCTAssertTrue(pack.manifest.previewPack)
+        XCTAssertEqual(pack.assets["theme.json"], theme)
+        XCTAssertThrowsError(try verify(wire, trusted: [:])) { XCTAssertEqual($0 as? QuestPackage.Failure, .untrustedSigner) }
+        let different = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation
+        XCTAssertThrowsError(try verify(wire, trusted: ["preview-1": different]))
+        XCTAssertThrowsError(try verify(envelope(bytes + Data([32]), signing: bytes))) {
+            XCTAssertEqual($0 as? QuestPackage.Failure, .invalidSignature)
+        }
+        XCTAssertThrowsError(try verify(envelope(manifest(["publicKey": key.publicKey.rawRepresentation.base64EncodedString()]))))
+    }
+
+    func testSchemaVersionCapabilitiesAndSizeLimitsFailClosed() throws {
+        let wire = try envelope(manifest())
+        XCTAssertThrowsError(try verify(wire, app: "1.8.99"))
+        XCTAssertThrowsError(try verify(wire, app: "1..10"))
+        let changes: [[String: Any]] = [
+            ["schemaVersion": 2], ["semver": "2.00.0"], ["ageRating": "0+"], ["locales": ["en", "EN"]],
+            ["capabilities": []], ["capabilities": ["theme.runtime@1", "game.barter@1"]],
+            ["capabilities": ["theme.runtime@1", "theme.runtime@1"]], ["assets": []],
+            ["assets": [asset("theme.json", required: false)]],
+            ["assets": [asset(), asset("art.png", tier: "rich")]]
+        ]
+        for change in changes {
+            XCTAssertThrowsError(try verify(envelope(manifest(change))), "\(change.keys)")
+        }
+        let bytes = String(decoding: try manifest(), as: UTF8.self)
+        let duplicate = #"{"\u0069d":"other","# + bytes.dropFirst()
+        XCTAssertThrowsError(try verify(envelope(Data(duplicate.utf8))))
+        XCTAssertThrowsError(try verify(Data(repeating: 0, count: 512 * 1024 + 1)))
+    }
+
+    func testUnsafeOrAmbiguousAssetNamesAreRejectedEvenWhenOptional() throws {
+        for path in ["../art.jpg", "/art.jpg", "dir//art.png", "a\\b.png", "a%2fb.png", ".hide.jpg", "script.js",
+                     "data:art.jpg", "a./b.png", "a.png?b", "theme.json", "THEME.JSON", "theme.json/x.png"] {
+            let wire = try envelope(manifest(["assets": [asset(), asset(path, required: false)]]))
+            XCTAssertThrowsError(try verify(wire), path)
+        }
+        var large = asset("a.mp4", required: false)
+        large["size"] = 52_428_801
+        XCTAssertThrowsError(try verify(envelope(manifest(["assets": [asset(), large]]))))
+        let many = (0..<6).map { i -> [String: Any] in
+            var row = asset("\(i).mp4", required: false)
+            row["size"] = 52_428_800
+            return row
+        }
+        XCTAssertThrowsError(try verify(envelope(manifest(["assets": [asset()] + many]))))
+    }
+
+    func testOnlyAbsentOptionalAssetsMaySkipIntegrityChecks() throws {
+        let wire = try envelope(manifest(["assets": [asset(), asset("a/notes.txt", required: false, tier: "rich")]]))
+        XCTAssertNoThrow(try verify(wire))
+        XCTAssertNoThrow(try verify(wire, files: ["theme.json": theme, "a/notes.txt": theme]))
+        XCTAssertThrowsError(try verify(wire, files: [:])) { XCTAssertEqual($0 as? QuestPackage.Failure, .missingAsset) }
+        XCTAssertThrowsError(try verify(wire, files: ["theme.json": theme, "extra.txt": theme]))
+        XCTAssertThrowsError(try verify(wire, files: ["theme.json": Data()]))
+        let other = Data(repeating: 0, count: theme.count)
+        XCTAssertThrowsError(try verify(wire, files: ["theme.json": other]))
+        XCTAssertThrowsError(try verify(wire, files: ["theme.json": theme, "a/notes.txt": other])) {
+            XCTAssertEqual($0 as? QuestPackage.Failure, .corruptAsset)
+        }
+    }
+
+    func testSignedPaperThemeUsesCurrentServerProgressAndDoesNotUnlockLocally() throws {
+        theme = Data(#"""
+        {"topicId":71,"contentVersion":"p3","style":"PAPER","chapters":[{"id":1,"stations":[
+          {"nodeId":7,"task":"game.qa@1","before":"读信","after":"打开回信",
+           "trigger":{"triggerMode":"gps","nonSequential":false,"minSpeed":0.5,"attemptLimit":2,
+                      "geo":{"lat":31,"lng":121,"unlockRadiusM":50,"accuracyMaxM":10}}}
+        ]}]}
+        """#.utf8)
+        let signed = try envelope(manifest(["capabilities":["theme.runtime@1", "game.qa@1"]]))
+        let package = try QuestPackage.verify(signed, trustedKeys: keys, appVersion: "2",
+            capabilities: Set(PlayClientCapabilities.tokens), assets: ["theme.json": theme])
+        func runtime(_ preview: Bool = true, version: String = "2.0.0") throws -> QuestRuntime {
+            try QuestRuntime(package: package, id: "harbor", version: version, preview: preview)
+        }
+        XCTAssertThrowsError(try runtime(false))
+        XCTAssertThrowsError(try runtime(version: "2.0.1"))
+        let run = try runtime()
+        func state(_ version: Int = 3, done: Bool = false, locked: Bool = false, spectator: Bool = false) throws -> PlaySnapshot {
+            let json = """
+            {"topicId":71,"publishedConfigVersion":\(version),"look":{"style":"PAPER"},"playable":true,
+             "leadSpectator":\(spectator),"nodes":[{"nodeId":7,"done":\(done),"locked":\(locked),"latitude":31,"longitude":121}]}
+            """
+            return try PlaySnapshot(scope: .topic(71), result: JSONDecoder().decode(PlayNodesResult.self, from: Data(json.utf8)))
+        }
+        XCTAssertNil(run.step(nodeID: 7, in: try state(4)))
+        XCTAssertNil(run.step(nodeID: 7, in: try state(locked: true)))
+        XCTAssertNil(run.step(nodeID: 7, in: try state(spectator: true)))
+        let current = try state(), step = try XCTUnwrap(run.step(nodeID: 7, in: current))
+        XCTAssertEqual(step.text, "读信")
+        XCTAssertEqual(step.task, "game.qa@1")
+        XCTAssertEqual(step.chapterID, 1)
+        let rule = try XCTUnwrap(step.trigger)
+        XCTAssertEqual(rule.hint(in: current, method: .gps, attempts: 0), .refused(.outOfOrder))
+        XCTAssertEqual(rule.hint(in: current, method: .gps, attempts: 2, nextNodeID: 7), .refused(.attemptsExhausted))
+        XCTAssertEqual(rule.hint(in: current, method: .gps, attempts: 0, nextNodeID: 7), .refused(.speedRequired))
+        let now = Date(), point = try XCTUnwrap(RoamCoordinate(latitude: 31, longitude: 121))
+        let fix = try RoamDeviceFix(coordinate: point, accuracyMeters: 10, measuredAt: now, datum: .gcj02)
+        XCTAssertEqual(rule.hint(in: current, method: .gps, attempts: 1, nextNodeID: 7, fix: fix,
+                                 deviceNow: now, speed: 1), .canAttempt(.gps))
+        XCTAssertEqual(run.step(nodeID: 7, in: current)?.text, "读信")
+        let completed = run.step(nodeID: 7, in: try state(done: true))
+        XCTAssertEqual(completed?.text, "打开回信")
+        XCTAssertNil(completed?.trigger)
+        XCTAssertThrowsError(try QuestRuntime(package: verify(envelope(manifest())), id: "harbor", version: "2.0.0", preview: true))
+    }
+}

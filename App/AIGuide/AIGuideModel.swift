@@ -158,3 +158,36 @@ struct PlayGuideJournalFeed: ViewModifier {
         }
     }
 }
+
+extension ProjectDraftStoryPreviewController {
+    /// Local author rehearsal only. Draft speech stays separate from reviewed guide prompts and the live journal.
+    struct GuidePreview {
+        let speaker: ProjectEditStoryAddBar.Speaker
+        let lines: [String]
+        let prompts: [String]
+    }
+
+    func guidePreview(in original: Presentation, chapterID: Data, speakerID: String = "narrator",
+                      weather: StoryGuideWeather?, brief: Bool, locale: Locale) -> GuidePreview? {
+        let chapters = original.capture.projection.chapters
+        guard isCurrent(original), chapters.indices.contains(selectedChapter) else { return nil }
+        let chapter = chapters[selectedChapter]
+        guard chapter.id == chapterID, !chapter.unsupported, chapter.role != .ending,
+              speakerID == "narrator" || ProjectEditStoryAddBar.castOn(model.draft) else { return nil }
+        let matches = ProjectEditStoryAddBar.speakers(model.draft).filter { $0.id == speakerID }
+        guard matches.count == 1, let speaker = matches.first, speaker.id.utf8.elementsEqual(speakerID.utf8) else { return nil }
+
+        // A task, reveal, conditional or branch ends the safe opening. Never assume its outcome.
+        let opening = chapter.rows.prefix { row in
+            !row.conditional && !row.unsupported && [.text, .line, .voice, .divider].contains(row.kind)
+        }
+        let lines = opening.compactMap { row -> String? in
+            guard !row.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            if speaker.isNarrator { return row.kind == .text ? row.text : nil }
+            return row.kind == .line && row.title.utf8.elementsEqual(speaker.id.utf8) ? row.text : nil
+        }
+        let prompts = AIStoryContent.catalog?.guidePrompts(for: .play, weather: weather,
+                                                           language: AIStoryContent.language(locale)) ?? []
+        return GuidePreview(speaker: speaker, lines: lines, prompts: brief ? Array(prompts.prefix(1)) : prompts)
+    }
+}

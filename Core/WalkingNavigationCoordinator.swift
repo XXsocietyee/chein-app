@@ -26,6 +26,14 @@ import Observation
     public private(set) var powerCondition = WalkingNavigationPowerPolicy.Condition()
     private var generation = UUID()
     private var cameraRevision = UUID()
+    private var lastFixAt: Date?
+
+    /// A previously rendered arrival action cannot survive replanning or permission loss.
+    public var verificationRevision: UUID? {
+        guard phase == .nearDestination, progress?.nearDestination == true, cameraScope != nil,
+              let lastFixAt, (-5...15).contains(now().timeIntervalSince(lastFixAt)) else { return nil }
+        return cameraRevision
+    }
     private var cameraScopeValue: WalkingMapCamera.Scope?
     private var busy = false
     private var lastReplanAt: Date?
@@ -110,7 +118,7 @@ import Observation
             try validate(result, fix: fix, target: value)
             cameraScopeValue = .init(ownerNamespace: ownerNamespace, target: value, retaining: cameraScopeValue, now: now())
             route = result; offRouteSamples = 0
-            apply(fix)
+            try apply(fix)
         } catch { fail(error, ticket: ticket) }
     }
     /// Called only while the view is active. It stores only the latest accuracy/progress, no track.
@@ -144,7 +152,7 @@ import Observation
                 }
                 // Do not display an arrival or confident progress while off the route.
                 phase = .navigating; progress = nil
-            } else { offRouteSamples = 0; apply(fix) }
+            } else { offRouteSamples = 0; publish(estimate) }
         } catch { fail(error, ticket: ticket) }
     }
     public func pause() {
@@ -187,6 +195,7 @@ import Observation
         guard accepts(ticket) else { throw CancellationError() }
         accuracyMeters = fix.accuracyMeters
         try validateFix(fix)
+        lastFixAt = fix.measuredAt
         return fix
     }
     private func validateFix(_ fix: RoamDeviceFix) throws {
@@ -216,14 +225,18 @@ import Observation
               result.steps.allSatisfy({ !$0.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
               let first = result.coordinates.first, let last = result.coordinates.last,
               SearchRoutePreview.distance(first, fix.coordinate) <= 250,
-              SearchRoutePreview.distance(last, target.coordinate.point) <= 250,
-              WalkingNavigationProgress.estimate(route: result, fix: fix, destination: target.coordinate.point) != nil
+              SearchRoutePreview.distance(last, target.coordinate.point) <= 250
         else { throw WalkingNavigationFailure.noRoute }
     }
-    private func apply(_ fix: RoamDeviceFix) {
-        guard let route, let target else { return }
-        progress = WalkingNavigationProgress.estimate(route: route, fix: fix, destination: target.coordinate.point)
-        phase = progress?.nearDestination == true ? .nearDestination : .navigating
+    private func apply(_ fix: RoamDeviceFix) throws {
+        guard let route, let target,
+              let estimate = WalkingNavigationProgress.estimate(route: route, fix: fix, destination: target.coordinate.point)
+        else { throw WalkingNavigationFailure.noRoute }
+        publish(estimate)
+    }
+    private func publish(_ estimate: WalkingNavigationProgress) {
+        progress = estimate
+        phase = estimate.nearDestination ? .nearDestination : .navigating
     }
     private func fail(_ error: Error, ticket: UUID) {
         guard accepts(ticket) else { return }

@@ -341,6 +341,7 @@ public final class PlayContentPrefetchStore: @unchecked Sendable {
     }
     /// Discards this account's copies for the run. Play progress is unaffected.
     public func clearDownloads() {
+        guard isCurrent() else { return }
         generation &+= 1; store.clear(owner: owner)
         states = states.mapValues { _ in .notStored }; previousCompleteIdentity = nil
     }
