@@ -124,7 +124,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
 enum L19RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         guard id == "play-session" else { return [:] }
-        return params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId", "id", "registrationId"].contains(entry.key) }
     }
 }
 

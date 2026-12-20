@@ -1630,7 +1630,7 @@ struct FreeExplorationStoreName: View {
     }
 
     private func heroFlipCard(node: PlayNode, snapshot: PlaySnapshot) -> some View {
-        let introText = node.description ?? node.hookText ?? node.cardHookLong
+        let introText = node.playerDescription ?? node.hookText ?? node.cardHookLong
         return CYFreeExplore3DCardBox(width: 240, height: 310, dimmed: node.done == true) {
             ZStack(alignment: .bottomLeading) {
                 // v3 §8: the store name sits on the photo, so the photo melts into the progressive card blur.
@@ -1774,7 +1774,7 @@ struct FreeExplorationStoreName: View {
                     }
                     Spacer(minLength: 0)
                 }
-                if let description = node.description, !description.isEmpty {
+                if let description = node.playerDescription, !description.isEmpty {
                     Text(verbatim: description)
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYDS.Tone.text2)

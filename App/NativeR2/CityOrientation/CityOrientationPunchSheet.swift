@@ -295,8 +295,7 @@ import SwiftUI
             }
 
             // MP index.js:6578: a description that only repeats the station name is not written again.
-            if snapshot.isStoryLocked(node) == false, let body = node.description?.trimmingCharacters(in: .whitespacesAndNewlines), !body.isEmpty,
-               (node.name ?? "").contains(body) == false {
+            if snapshot.isStoryLocked(node) == false, let body = node.playerDescription, (node.playerName ?? "").contains(body) == false {
                 Text(verbatim: body)
                     .cyText(.body)
                     .foregroundStyle(surface.text2)

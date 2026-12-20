@@ -93,6 +93,11 @@ import QuestifyCore
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
     }
 
+    func l19LivePlayPage(scope: L19PlayScope, registrationID: Int?) -> AnyView? {
+        guard let session, scope.id > 0, session.playExperience(for: Self.core(scope)) != nil else { return nil }
+        return AnyView(L19LivePlayRuntimePage(session: session, scope: Self.core(scope), registrationID: registrationID))
+    }
+
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
@@ -173,15 +178,15 @@ import QuestifyCore
     private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
         let result: PlayNodesResult = snapshot.result
         let stations: [L19PlayStation] = snapshot.visibleNodes.map { (node: PlayNode) -> L19PlayStation in
-            // MP utils/game-shell.js lead: the station's hook before its description.
-            let story: String = Self.trimmed(node.storyText) ?? Self.trimmed(node.hookText) ?? Self.trimmed(node.description) ?? ""
+            // MP utils/game-shell.js lead: story, then hook, then description. Seed labels stay hidden.
+            let story: String = node.playerLead ?? ""
             let task: PlayNodeTask = PlayNodeTask.resolve(mode: result.mode, node: node)
             let options: [L19PlayOption] = node.validationMethod == 3
                 ? (node.options ?? [:]).sorted { $0.key < $1.key }.map { L19PlayOption(id: $0.key, text: $0.value) }
                 : []
             return L19PlayStation(
                 id: node.id,
-                name: Self.trimmed(node.name) ?? "",
+                name: node.playerName ?? "",
                 address: Self.trimmed(node.address) ?? "",
                 story: story,
                 passed: Self.trimmed(node.passText) ?? "",
@@ -229,8 +234,10 @@ import QuestifyCore
     }
 
     /// MP pages/play `startGame`: a station with `advancedConfig` opens advanced-game first; photo, preference and
-    /// sensor tasks have their own task page. City story only; the rest stays on the L19 sheet.
+    /// sensor tasks have their own task page. Free explore (mode 2) is merchant scan, photo and verify, which the
+    /// L19 answer sheet cannot submit, so every free-explore station opens the full station page.
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
+        if mode == 2 { return true }
         guard mode == 1 else { return false }
         return node.hasAdvancedPrerequisite || ![.answer, .arrive, .scan].contains(task)
     }

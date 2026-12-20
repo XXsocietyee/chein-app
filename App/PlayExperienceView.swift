@@ -2290,13 +2290,13 @@ struct PlayThemeMusicKey: Equatable {
                 PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: result), title: node.name ?? "")
                     .accessibilityIdentifier("playx.station.artwork")
             }
-            PlayNodeTitle(name: node.name)
+            PlayNodeTitle(name: node.playerName)
                 .cyText(.pageTitle)
                 .foregroundStyle(palette.textPrimary)
             if model.snapshot?.isStoryLocked(node) == true {
                 CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
                     .accessibilityLabel(Text("playFree.story.locked.a11y"))
-            } else if let body = node.storyText ?? node.description {
+            } else if let body = node.playerLead {
                 Text(verbatim: body)
                     .cyText(.body)
                     .foregroundStyle(palette.textSecondary)
@@ -3253,8 +3253,9 @@ struct PlayLeadGatherAvatars: View {
     }
 }
 
-/// L19 live play (CheinUI play-session): one city-orientation station on the same coordinator as the L19 list, with
-/// every task this page runs (MP pages/play: advanced-game first, then the base task).
+/// L19 live play (CheinUI play-session): one station on the same coordinator as the full play screen, with
+/// every task this page runs (MP pages/play: advanced-game first, then the base task). D20, stillness,
+/// narrative and the team hint pool are wired the same way as `SessionPlayRuntimeView`.
 @MainActor struct PlayLiveStationPage: View {
     @ObservedObject var session: AppSession
     let scope: PlaySessionScope
@@ -3263,16 +3264,21 @@ struct PlayLeadGatherAvatars: View {
     var body: some View {
         Group {
             if let model = session.playExperience(for: scope) {
+                let configuration = try? PlayStillnessConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null)
                 PlayExperienceNodeView(nodeID: nodeID, model: model,
                     device: session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
                     advanced: session.playAdvanced(scope: scope, nodeID: nodeID, topicID: model.snapshot?.result.topicID, lifetime: model.makeInteractionLifetime()),
-                    stillness: nil,
+                    stillness: configuration.flatMap { session.playStillness(scope: scope, nodeID: nodeID, configuration: $0, lifetime: model.makeInteractionLifetime()) },
                     preference: session.playPreference(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
-                    journey: nil, narrative: nil, shopNPC: nil,
+                    journey: session.journeyCheck(scope: scope, topicID: model.snapshot?.result.topicID, nodeID: nodeID),
+                    narrative: session.journeyNarrative(scope: scope, topicID: model.snapshot?.result.topicID, query: .questions(nodeID: nodeID)),
+                    shopNPC: session.shopNPCNodeHost(scope: scope, nodeID: nodeID, runtime: model),
                     mediaScope: session.platformConsumers.scope,
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
-                    spatialApproval: session.playKitSpatialApproval)
+                    spatialApproval: session.playKitSpatialApproval,
+                    makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) })
+                .task { if model.snapshot == nil { await model.load() } }
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
             }
