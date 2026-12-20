@@ -143,7 +143,7 @@ struct PlaySessionView: View {
                                 Image(systemName: snapshot.isDone(node) ? "checkmark.circle.fill" : snapshot.isLocked(node) ? (node.weatherLocked == true ? "cloud.rain.circle" : "lock.circle") : "circle")
                                     .font(.title3).foregroundStyle(snapshot.isDone(node) ? CYColor.successText : (snapshot.isLocked(node) && node.weatherLocked == true) ? CYColor.warningText : CYColor.textTertiary)
                                 VStack(alignment: .leading, spacing: 5) {
-                                    if let name = node.name, !name.isEmpty { Text(verbatim: name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary) }
+                                    if let name = node.playerName, !name.isEmpty { Text(verbatim: name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary) }
                                     else { Text("play.node.untitled").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary) }
                                     if let chapterID = node.chapterID, let chapter = snapshot.result.chapters.first(where: { $0.id == chapterID }),
                                        let name = chapter.name, !name.isEmpty {

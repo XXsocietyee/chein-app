@@ -152,7 +152,7 @@ import SwiftUI
                 } description: {
                     // MP index.js:2889-2908 `_lockedTip`: the server reason, else 先完成「X」才会解锁, else 前路未知.
                     if let reason = snapshot.lockReason(node) { Text(verbatim: reason) }
-                    else if let name = node.unlockAfterNodeID.flatMap({ id in snapshot.result.nodes.first(where: { $0.id == id }) })?.name, !name.isEmpty {
+                    else if let name = node.unlockAfterNodeID.flatMap({ id in snapshot.result.nodes.first(where: { $0.id == id }) })?.playerName, !name.isEmpty {
                         Text("nativeR2.city.punch.lockedAfter \(name)")
                     } else {
                         Text("nativeR2.city.punch.lockedUnknown")
@@ -216,7 +216,7 @@ import SwiftUI
     @ViewBuilder private func stationHeader(snapshot: PlaySnapshot, node: PlayNode) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result),
-                               title: node.name ?? "",
+                               title: node.playerName ?? "",
                                aspectRatio: 2.4,
                                cornerRadius: cardRadius)
                 .overlay {
@@ -281,7 +281,7 @@ import SwiftUI
                 .accessibilityIdentifier("nativeR2.city.punch.cover")
 
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: node.name ?? "#\(nodeID)")
+                Text(verbatim: node.playerName ?? "#\(nodeID)")
                     .cyText(.sheetTitle)
                     .foregroundStyle(surface.text)
                     .cyLookTitle()
@@ -295,8 +295,7 @@ import SwiftUI
             }
 
             // MP index.js:6578: a description that only repeats the station name is not written again.
-            if snapshot.isStoryLocked(node) == false, let body = node.description?.trimmingCharacters(in: .whitespacesAndNewlines), !body.isEmpty,
-               (node.name ?? "").contains(body) == false {
+            if snapshot.isStoryLocked(node) == false, let body = node.playerDescription, (node.playerName ?? "").contains(body) == false {
                 Text(verbatim: body)
                     .cyText(.body)
                     .foregroundStyle(surface.text2)
@@ -722,7 +721,7 @@ import SwiftUI
     /// MP 导航 (index.wxml:1187, 1203): only for a station with coordinates, through the existing maps chooser.
     @ViewBuilder private var navigateButton: some View {
         if let node, node.latitude != nil, node.longitude != nil, let makeExternalMaps, let mediaScope, model.hasCurrentMediaSnapshot {
-            PlatformExternalMapHost(destination: .init(name: node.name ?? "#\(node.id)", address: node.address,
+            PlatformExternalMapHost(destination: .init(name: node.playerName ?? "#\(node.id)", address: node.address,
                                                        latitude: node.latitude, longitude: node.longitude),
                                     scope: mediaScope, makeModel: makeExternalMaps)
                 .frame(maxWidth: .infinity)

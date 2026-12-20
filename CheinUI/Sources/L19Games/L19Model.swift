@@ -852,6 +852,14 @@ final class L19Session: ObservableObject {
         return CheinData.resolve(L19GamesData.self)?.l19StationPage(scope: scope, stationID: id)
     }
 
+    /// Full play screen for an active live run. Nil when the app has not registered one (previews, station-list fallback).
+    func livePlayPage() -> AnyView? {
+        guard let scope = livePlay?.scope ?? L19PlayScope.from(params: routeParams) else { return nil }
+        let raw = routeParams["registrationId"] ?? routeParams["id"]
+        let registration = raw.flatMap(Int.init).flatMap { $0 > 0 ? $0 : nil }
+        return CheinData.resolve(L19GamesData.self)?.l19LivePlayPage(scope: scope, registrationID: registration)
+    }
+
     func liveScanner(onCode: @escaping (String) -> Void) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19Scanner(onCode: onCode)
     }

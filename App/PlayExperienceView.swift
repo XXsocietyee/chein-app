@@ -251,7 +251,7 @@ struct PlayThemeMusicKey: Equatable {
         return snapshot.visibleNodes.first(where: { $0.id == id })
     }
     private var guideContext: AIGuideContext {
-        AIGuideContext(surface: .play, place: nil, stop: guideStop?.name, nodeKind: guideStop?.npc == nil ? nil : "shop",
+        AIGuideContext(surface: .play, place: nil, stop: guideStop?.playerName, nodeKind: guideStop?.npc == nil ? nil : "shop",
                        weather: AIGuideWeatherMapping.weather(nil))
     }
     private var presentationLayer: some View {
@@ -311,7 +311,7 @@ struct PlayThemeMusicKey: Equatable {
             if let playerModel { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel).cyPushedChrome(domain: screenDomain) }
         }
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
-        .modifier(PlayGuideJournalFeed(journal: guideJournal, stop: guideStop?.name, greeting: guideStop?.npc?.greeting))
+        .modifier(PlayGuideJournalFeed(journal: guideJournal, stop: guideStop?.playerName, greeting: guideStop?.npc?.greeting))
         .modifier(PlayContactReader(
             currentNodeID: model.snapshot.flatMap { PlayTaskSummaryPresentation(snapshot: $0).currentNodeID },
             active: model.hasCurrentMediaSnapshot && model.snapshot != nil,
@@ -528,7 +528,7 @@ struct PlayThemeMusicKey: Equatable {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             CYRouteNodeRow(
                                 index: row.position,
-                                title: node.name ?? "#\(node.id)",
+                                title: node.playerName ?? "#\(node.id)",
                                 distanceAndETA: [node.address, node.businessTime].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " · "),
                                 requirement: PlayTaskStatusCardMapper.arrivalRequirement(for: node),
                                 completion: PlayTaskStatusCardMapper.routeCompletion(row.state),
@@ -620,7 +620,7 @@ struct PlayThemeMusicKey: Equatable {
                             .foregroundStyle(palette.textSecondary)
                         }
                         CYTaskStatusCard(
-                            title: node.name ?? "#\(node.id)",
+                            title: node.playerName ?? "#\(node.id)",
                             state: PlayTaskStatusCardMapper.state(
                                 node: node,
                                 snapshot: snapshot,
@@ -1713,7 +1713,7 @@ struct PlayThemeMusicKey: Equatable {
         }
     }
     private var journeyNodeNames: [Int: String] {
-        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.name.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.playerName.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
     }
     private static func finishClockText(_ seconds: Int) -> String? {
         guard seconds > 0 else { return nil }
@@ -1747,7 +1747,7 @@ struct PlayThemeMusicKey: Equatable {
 
 @MainActor private struct PlayExperienceNodeView: View {
     private var journeyNodeNames: [Int: String] {
-        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.name.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        Dictionary((model.snapshot?.visibleNodes ?? []).compactMap { node in node.playerName.map { (node.id, $0) } }, uniquingKeysWith: { first, _ in first })
     }
     let nodeID: Int
     @Bindable var model: PlayExperienceCoordinator
@@ -1832,7 +1832,7 @@ struct PlayThemeMusicKey: Equatable {
     /// MP `[topicName, placeNode.name].filter(Boolean).join(' · ')`.
     private var objectCardPlace: String? {
         guard let result = model.snapshot?.result else { return nil }
-        let parts = [result.topicName, result.nodes.first(where: { $0.id == nodeID })?.name]
+        let parts = [result.topicName, result.nodes.first(where: { $0.id == nodeID })?.playerName]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -2037,7 +2037,7 @@ struct PlayThemeMusicKey: Equatable {
                                 // is not an album stamp, so no passport count and no album exit are shown (`inAlbum`).
                                 let art = node.imgHidden == true ? nil : PlayStationImageResolver.first(node.imageURL)
                                 celebrations.enqueue(.stamp(CYStampPayload(
-                                    id: "play-\(model.snapshot?.result.topicID ?? 0)-\(nodeID)", place: node.name,
+                                    id: "play-\(model.snapshot?.result.topicID ?? 0)-\(nodeID)", place: node.playerName,
                                     passportCount: nil, artURL: art, inAlbum: false)))
                             } else {
                                 UIKitHapticsDriver.ensureInstalled()
@@ -2252,7 +2252,7 @@ struct PlayThemeMusicKey: Equatable {
             NavigationLink("playx.advanced") {
                 PlayInteractionBoundContent(context: model.interactionContext) { advancedContext in
                     PlayAdvancedView(model: advanced, device: device, mediaScope: mediaScope, makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-                                      stationQuestion: node.question, stationName: node.name, stationPassText: node.passText) { state in
+                                      stationQuestion: node.question, stationName: node.playerName, stationPassText: node.passText) { state in
                         try? model.acceptAdvanced(state, context: advancedContext)
                     }
                 }
@@ -2260,10 +2260,13 @@ struct PlayThemeMusicKey: Equatable {
         }
         let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
         let arrivalReplacesDevice = !scanArrival && arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
-        if let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: scanArrival && resolvedTask == .arrive ? .scan : resolvedTask,
+        // Answer and preference already have their own submit path; the device block would only print 暂不支持.
+        let deviceTask = scanArrival && resolvedTask == .arrive ? PlayNodeTask.scan : resolvedTask
+        let showsDevice = ![.answer, .preference].contains(deviceTask)
+        if showsDevice, let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: deviceTask,
             photoFilter: node.sensorType == "filter_shot" ? PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") : nil,
             unsupportedPhotoSubtype: node.validationMethod == 2 && node.sensorType?.isEmpty == false && (node.sensorType != "filter_shot" || PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") == nil), interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) }) }
-        else if !arrivalReplacesDevice, resolvedTask != .answer { Text("playx.device.disabled") }
+        else if showsDevice, !arrivalReplacesDevice, resolvedTask != .answer { Text("playx.device.disabled") }
     }
     @ViewBuilder
     private func nodeBriefCard(node: PlayNode) -> some View {
@@ -2287,16 +2290,16 @@ struct PlayThemeMusicKey: Equatable {
                 )
             }
             if let result = model.snapshot?.result {
-                PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: result), title: node.name ?? "")
+                PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: result), title: node.playerName ?? "")
                     .accessibilityIdentifier("playx.station.artwork")
             }
-            PlayNodeTitle(name: node.name)
+            PlayNodeTitle(name: node.playerName)
                 .cyText(.pageTitle)
                 .foregroundStyle(palette.textPrimary)
             if model.snapshot?.isStoryLocked(node) == true {
                 CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
                     .accessibilityLabel(Text("playFree.story.locked.a11y"))
-            } else if let body = node.storyText ?? node.description {
+            } else if let body = node.playerLead {
                 Text(verbatim: body)
                     .cyText(.body)
                     .foregroundStyle(palette.textSecondary)
@@ -2390,11 +2393,11 @@ struct PlayThemeMusicKey: Equatable {
             PlatformChapterAudioHost(selection: PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: model.hasCurrentMediaSnapshot), scope: mediaScope, makeModel: makeAudio)
             if model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false {
                 if let audio = node.questionAudio, !audio.isEmpty { PlatformAudioHost(rawURL: audio, scope: mediaScope, makeModel: makeAudio) }
-                PlatformExternalMapHost(destination: .init(name: node.name ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
+                PlatformExternalMapHost(destination: .init(name: node.playerName ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
             }
             if let snapshot = model.snapshot {
                 CYTaskStatusCard(
-                    title: node.name ?? "#\(node.id)",
+                    title: node.playerName ?? "#\(node.id)",
                     state: PlayTaskStatusCardMapper.state(
                         node: node,
                         snapshot: snapshot,
@@ -3253,8 +3256,9 @@ struct PlayLeadGatherAvatars: View {
     }
 }
 
-/// L19 live play (CheinUI play-session): one city-orientation station on the same coordinator as the L19 list, with
-/// every task this page runs (MP pages/play: advanced-game first, then the base task).
+/// L19 live play (CheinUI play-session): one station on the same coordinator as the full play screen, with
+/// every task this page runs (MP pages/play: advanced-game first, then the base task). D20, stillness,
+/// narrative and the team hint pool are wired the same way as `SessionPlayRuntimeView`.
 @MainActor struct PlayLiveStationPage: View {
     @ObservedObject var session: AppSession
     let scope: PlaySessionScope
@@ -3263,16 +3267,21 @@ struct PlayLeadGatherAvatars: View {
     var body: some View {
         Group {
             if let model = session.playExperience(for: scope) {
+                let configuration = try? PlayStillnessConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null)
                 PlayExperienceNodeView(nodeID: nodeID, model: model,
                     device: session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
                     advanced: session.playAdvanced(scope: scope, nodeID: nodeID, topicID: model.snapshot?.result.topicID, lifetime: model.makeInteractionLifetime()),
-                    stillness: nil,
+                    stillness: configuration.flatMap { session.playStillness(scope: scope, nodeID: nodeID, configuration: $0, lifetime: model.makeInteractionLifetime()) },
                     preference: session.playPreference(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
-                    journey: nil, narrative: nil, shopNPC: nil,
+                    journey: session.journeyCheck(scope: scope, topicID: model.snapshot?.result.topicID, nodeID: nodeID),
+                    narrative: session.journeyNarrative(scope: scope, topicID: model.snapshot?.result.topicID, query: .questions(nodeID: nodeID)),
+                    shopNPC: session.shopNPCNodeHost(scope: scope, nodeID: nodeID, runtime: model),
                     mediaScope: session.platformConsumers.scope,
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
-                    spatialApproval: session.playKitSpatialApproval)
+                    spatialApproval: session.playKitSpatialApproval,
+                    makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) })
+                .task { if model.snapshot == nil { await model.load() } }
             } else {
                 CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
             }

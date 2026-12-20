@@ -687,7 +687,7 @@ extension EnvironmentValues {
                             .foregroundStyle(surface.text2)
                     }
                 } label: {
-                    Text(verbatim: node.name ?? "#\(node.id)")
+                    Text(verbatim: node.playerName ?? "#\(node.id)")
                         .cyText(.cardTitle)
                         .foregroundStyle(surface.text)
                         .cyLookTitle()
@@ -709,7 +709,7 @@ extension EnvironmentValues {
                     .foregroundStyle(surface.text2)
             }
             if let makeExternalMaps {
-                let destination = PlatformMapDestination(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
+                let destination = PlatformMapDestination(name: node.playerName ?? "", address: node.addressHidden == true ? nil : node.address,
                                                          latitude: node.latitude, longitude: node.longitude)
                 if destination.hasCoordinates {
                     CityOrientationNavigateRow(destination: destination, makeModel: makeExternalMaps)

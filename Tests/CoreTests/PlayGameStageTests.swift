@@ -46,6 +46,14 @@ final class PlayGameStageTests: XCTestCase {
         XCTAssertTrue(PlayGameStage(ordinal: 0, stationName: nil, chapterTitle: " ", lead: nil).isEmpty)
     }
 
+    func testSeedLabelsStayOffTheGameStage() throws {
+        let route = try nodes(#"[{"nodeId":7,"name":"E2E 站点：qa_pick","description":"E2E 站点：qa_pick","hookText":"石碑上的图案象征什么？","latitude":31.2,"longitude":121.4}]"#)
+        let stage = try XCTUnwrap(PlayGameStage.resolve(nodeID: 7, nodes: route))
+        XCTAssertEqual(stage.stationName, "石碑上的图案象征什么？")
+        XCTAssertNil(stage.lead)
+        XCTAssertFalse(PlayNode.isSeedLabel(stage.stationName))
+    }
+
     func testOutcomeMirrorsAuthoritativeResultRules() throws {
         let p1 = try projection(.qa, #"{"finished":true,"passed":true}"#)
         XCTAssertEqual(PlayGameOutcome.resolve(p1), .passed)
