@@ -1151,13 +1151,14 @@ struct PhotoKit: View {
                 if shots == 0 {
                     shape
                         .fill(CheinColor.surface)
+                        .overlay { PoiStripes().clipShape(shape) }
                         .overlay {
                             shape.stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: CheinRadius.xs * 0.1875, dash: [CheinRadius.xs * 0.75, CheinRadius.xs / 2]))
                         }
                     VStack(spacing: CheinSpace.cardGap / 2) {
-                        Image(systemName: "camera")
+                        Image(systemName: "camera.fill")
                             .font(.chein(.title1))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .foregroundStyle(CheinColor.textPrimary)
                         Txt(requirement, style: .footnote, role: .secondary, align: .center)
                     }
                     .padding(CheinSpace.side)
@@ -1177,9 +1178,6 @@ struct PhotoKit: View {
                 FidABusyButton(title: "提交", busy: sending, enabled: shots > 0 && !taking && verdict?.0 != true) { submit() }
             }
             .padding(.top, CheinSpace.cardGap / 4)
-            if shots == 0 {
-                Txt("先拍一张", style: .footnote, role: .secondary)
-            }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, item: verdict.0 ? "获得 街角明信片" : nil, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(shots * 10 + (verdict.0 ? 1 : 0))
@@ -1769,5 +1767,24 @@ struct CoinKit: View {
             face = heads ? "正" : "反"
             flipping = false
         }
+    }
+}
+
+/// The photo slot's diagonal hatching (proto `.gameplay-photo-slot`: 45° stripes at low contrast).
+struct PoiStripes: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 22
+            var x: CGFloat = -size.height
+            while x < size.width {
+                var path = Path()
+                path.move(to: CGPoint(x: x, y: size.height))
+                path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                context.stroke(path, with: .color(CheinColor.textPrimary.opacity(0.04)), lineWidth: step / 2)
+                x += step
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

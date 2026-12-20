@@ -106,7 +106,7 @@ struct ExploreNode: Identifiable {
 
 enum ExplorePack {
     static let title = "自由探索 · 城市附近发现"
-    static let sub = "六家互补的小店，一张 30 天的权益地图。不分先后，不用一天走完，只去一家也算数。"
+    static let sub = "6 家小店 · 30 天内任意顺序"
     static let nodes: [ExploreNode] = [
         ExploreNode(id: "n1", name: "一只猫咖啡", chapter: "第一章", play: "手冲一杯 · 店猫陪坐", open: "营业中", openKind: .open, distance: "320 m", hook: "店猫芋圆认得常来的人，你还不算。坐满二十分钟它会过来闻你一下。", gameTitle: "店猫观察", gameBody: "在店里找到芋圆，拍一张它的照片。", kind: "photo", crowd: nil),
         ExploreNode(id: "n2", name: "慎成里面包房", chapter: "第二章", play: "下午茶套餐 · 葱油卷", open: "营业中", openKind: .open, distance: "540 m", hook: "下午三点出炉的葱油卷，五点前就卖完。", gameTitle: "猜面包", gameBody: "老板会给你一块切片，猜出它是哪一款。", kind: "choice", crowd: "排队中，建议先去别家"),
@@ -219,7 +219,7 @@ enum Arrivals {
     static let chapter = "第三章 · 老码头的灯"
 
     static let all: [String: ArrivalFix] = [
-        "approaching": ArrivalFix(meters: 286, accuracy: 18, x: 0.30, y: 0.78, tone: .warning, tag: "还差 236 米", highlight: false, title: "往老码头走", body: "沿中山南路向南 236 米，看到红色铸铁路灯就到了。走到站点 50 米内，「我已到达」会亮起。"),
+        "approaching": ArrivalFix(meters: 286, accuracy: 18, x: 0.30, y: 0.78, tone: .warning, tag: "还差 236 米", highlight: false, title: "往老码头走", body: "沿中山南路向南 236 米 · 红色铸铁路灯处"),
         "in-range": ArrivalFix(meters: 32, accuracy: 9, x: 0.49, y: 0.52, tone: .success, tag: "已在站点旁", highlight: true, title: "你已在站点旁", body: "绿圈就是站点范围。确认你就在门口，再按住盖印。"),
         "too-far": ArrivalFix(meters: 612, accuracy: 22, x: 0.14, y: 0.90, tone: .destructive, tag: "太远了", highlight: false, title: "离站点还太远", body: "现在离老码头 612 米，超出了 300 米的开局范围。到附近再试，或者换一条离你近的路线。"),
         "weak-gps": ArrivalFix(meters: 140, accuracy: 260, x: 0.40, y: 0.60, tone: .warning, tag: "定位不准", highlight: false, title: "定位不准", body: "现在的精度是 ±260 米，超过 200 米就无法判断你在哪。到开阔处等几秒，或直接扫现场的码到达。"),

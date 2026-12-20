@@ -64,12 +64,13 @@ struct L20PoiLivePhoto: View {
                 } else {
                     shape
                         .fill(CheinColor.surface)
+                        .overlay { PoiStripes().clipShape(shape) }
                         .overlay {
                             shape.stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: CheinRadius.xs * 0.1875, dash: [CheinRadius.xs * 0.75, CheinRadius.xs / 2]))
                         }
-                    Image(systemName: "camera")
+                    Image(systemName: "camera.fill")
                         .font(.chein(.title1))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityHidden(true)
                 }
             }
@@ -83,9 +84,6 @@ struct L20PoiLivePhoto: View {
                                enabled: live.photoURL != nil && !live.uploading) { onSubmit() }
             }
             .padding(.top, CheinSpace.cardGap / 4)
-            if live.photoJPEG == nil {
-                Txt("先拍一张", style: .footnote, role: .secondary)
-            }
             if cameraFailed {
                 Txt("无法打开相机", style: .footnote, role: .warning)
             }

@@ -174,12 +174,13 @@ struct FidBArrivalMap: View {
                     }
                     .position(x: geo.size.width / 2, y: geo.size.height * 0.48 - 34)
                     ZStack {
+                        // The reference's own-location puck is the map's location blue, not the accent.
                         Circle()
-                            .fill(CheinColor.accent.opacity(0.18))
-                            .overlay { Circle().stroke(CheinColor.accent.opacity(0.45), lineWidth: 1) }
+                            .fill(FidBLocation.puck.opacity(0.18))
+                            .overlay { Circle().stroke(FidBLocation.puck.opacity(0.45), lineWidth: 1) }
                             .frame(width: halo, height: halo)
                         Circle()
-                            .fill(CheinColor.accent)
+                            .fill(FidBLocation.puck)
                             .frame(width: CheinSpace.side, height: CheinSpace.side)
                             .overlay { Circle().stroke(CheinColor.textPrimary, lineWidth: 3) }
                     }
@@ -314,4 +315,9 @@ struct FidBNumberPad: ViewModifier {
         return content
         #endif
     }
+}
+
+/// Lane-private location colour (kit request K-G8-1: a map location / nav route token in CheinDesign).
+enum FidBLocation {
+    static let puck = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
 }

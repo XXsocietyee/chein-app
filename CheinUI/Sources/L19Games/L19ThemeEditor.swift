@@ -277,13 +277,14 @@ struct L19ThemeEditor: View {
                 } label: {
                     Text(name.text(lang))
                         .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0.85))
                         .multilineTextAlignment(.center)
                         .lineLimit(large ? nil : 2)
                         .minimumScaleFactor(large ? 1 : 0.75)
                         .padding(.horizontal, 2)
                         .frame(maxWidth: .infinity, minHeight: L19EditorMetric.chip)
-                        .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                        // ui.seg: the selected segment is a raised light-ink rounded rect, not a white capsule.
+                        .background(on ? CheinColor.textPrimary.opacity(0.24) : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
@@ -292,7 +293,7 @@ struct L19ThemeEditor: View {
             }
         }
         .padding(.horizontal, 3)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .padding(.horizontal, large ? 0 : CheinSpace.side)
         .animation(reduceMotion ? nil : CheinMotion.push, value: model.look.family)
     }

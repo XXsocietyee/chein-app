@@ -751,7 +751,7 @@ struct PlayNav: View {
         case .filter:
             icon("line.3.horizontal.decrease", "切换玩法") { session.sheet = .kitIndex }
         case .scan:
-            icon("qrcode.viewfinder", "扫码到达") { session.open("play-scan") }
+            icon("qrcode", "扫码到达") { session.open("play-scan") }
         case .chat:
             icon("bubble.left", "队伍频道") { session.open("channel-chat", params: ["id": "c1"]) }
         case .rank:

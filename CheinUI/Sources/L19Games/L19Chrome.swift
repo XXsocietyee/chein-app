@@ -438,12 +438,16 @@ struct L19RunClose: ViewModifier {
             }
     }
 
+    /// The reference's glass back circle is ink, not the accent: the system Close keeps its glass, tinted ink.
     @ViewBuilder private var close: some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            Button(role: .close) { ask() }
-        } else {
-            Button(L19Copy.close.text(lang)) { ask() }
+        Group {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                Button(role: .close) { ask() }
+            } else {
+                Button(L19Copy.close.text(lang)) { ask() }
+            }
         }
+        .tint(CheinColor.textPrimary)
     }
 
     private func ask() {

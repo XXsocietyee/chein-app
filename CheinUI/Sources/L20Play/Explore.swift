@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct FEPlayPage: View {
@@ -1599,29 +1600,41 @@ struct FreeExplorePage: View {
         }
     }
 
+    /// Prototype `tn-open`: play-nav belongs to L19; a build that cannot open it reports instead.
+    private func navigate() {
+        if CheinRoute.canOpen("play-nav") {
+            session.open("play-nav", state: "navigating", params: ["tn": "shop"])
+        } else {
+            session.report("已在地图打开步行导航")
+        }
+    }
+
     private func unit(_ name: String, _ status: String, _ perk: String) -> some View {
         PlayCard {
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 Txt(name, weight: .bold)
                 Spacer(minLength: CheinSpace.side)
-                Txt(status, style: .caption, weight: .semibold, role: status == "可用" ? .success : status == "已预约" ? .warning : .secondary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.side + CheinRadius.xs)
+                // GP.pill: a rounded-rect tag, 12 pt side padding, ~32 pt tall.
+                Txt(status, style: .footnote, weight: .semibold, role: status == "可用" ? .success : status == "已预约" ? .warning : .primary)
+                    .padding(.horizontal, CheinRadius.s)
+                    .frame(minHeight: CheinSpace.sectionTop + 2)
                     .background(
-                        (status == "可用" ? CheinColor.success : status == "已预约" ? CheinColor.warning : CheinColor.textSecondary).opacity(0.18),
-                        in: Capsule()
+                        (status == "可用" ? CheinColor.success : status == "已预约" ? CheinColor.warning : CheinColor.textSecondary).opacity(0.22),
+                        in: CheinRadius.continuous(CheinRadius.xs)
                     )
             }
-            Txt("\(perk) · 有效期至 2026-12-31", en: "\(L20Copy.s(perk).en) · valid through 2026-12-31", role: .secondary)
+            Txt("\(perk) · 有效期至 2026-12-31", en: "\(L20Copy.s(perk).en) · valid through 2026-12-31", style: .footnote, role: .secondary)
+            // free-explore.js `.row` of `.btn.small`: auto-width chips, primary 预约 then secondary 开始导航 / 更换商家.
             if status == "已预约" {
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    PButton("改期", kind: .secondary) { session.setState("reserve") }
-                    PButton("取消预约", kind: .secondary) { session.dialog = .cancelBooking }
+                Flow(spacing: CheinRadius.xs) {
+                    FEUnitChip(zh: "改期") { session.setState("reserve") }
+                    FEUnitChip(zh: "取消预约") { session.dialog = .cancelBooking }
                 }
             } else if status != "已使用" {
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    PButton("预约") { session.setState("reserve") }
-                    PButton("更换商家", kind: .secondary) { session.sheet = .exploreSwap }
+                Flow(spacing: CheinRadius.xs) {
+                    FEUnitChip(zh: "预约", primary: true) { session.setState("reserve") }
+                    FEUnitChip(zh: "开始导航") { navigate() }
+                    FEUnitChip(zh: "更换商家") { session.sheet = .exploreSwap }
                 }
             }
         }
@@ -1769,12 +1782,13 @@ fileprivate struct L20PlaySection<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     @ViewBuilder var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            Txt(title, style: .footnote, weight: .semibold, role: .secondary)
-                .padding(.horizontal, CheinSpace.side * 2)
+        // `.group-title`: 15 pt semibold ink2 at the 20 pt title margin; sections 24 pt apart.
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Txt(title, style: .subhead, weight: .semibold, role: .secondary)
+                .padding(.horizontal, CheinSpace.side + 4)
             content()
         }
-        .padding(.top, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent)
     }
 }
 
@@ -1830,5 +1844,28 @@ fileprivate struct FEPlayBlurBackdrop: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// `.btn.small` in a free-explore unit card: auto-width capsule, 34 pt tall, 13 pt semibold; 44 pt hit target.
+fileprivate struct FEUnitChip: View {
+    @Environment(\.cheinLang) private var lang
+    let zh: String
+    var primary = false
+    let action: () -> Void
+
+    @ViewBuilder var body: some View {
+        Button(action: action) {
+            Text(L20Copy.s(zh).text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .padding(.horizontal, CheinRadius.m)
+                .frame(minHeight: 34)
+                .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinPressStyle(.pill))
+        .padding(.vertical, -CheinRadius.xs / 2)
     }
 }

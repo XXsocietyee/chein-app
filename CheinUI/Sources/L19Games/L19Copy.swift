@@ -208,6 +208,7 @@ enum L19Copy {
     static let scanned = CheinCopy(zh: "已扫到这一站的二维码", en: "Scanned this stop's code")
     static let ahead = CheinCopy(zh: "就在前方", en: "Just ahead")
     static let tools = CheinCopy(zh: "更多", en: "More")
+    static let startNav = CheinCopy(zh: "开始导航", en: "Start navigation")
     static let samePath = CheinCopy(zh: "同路的人", en: "People on this route")
     static let samePathDetail = CheinCopy(zh: "正在走这条线的人 · 打个招呼", en: "People walking this route · say hello")
     static let sayHello = CheinCopy(zh: "打个招呼", en: "Say hello")
