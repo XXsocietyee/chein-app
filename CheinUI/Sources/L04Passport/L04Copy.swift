@@ -452,10 +452,10 @@ enum L04Copy {
     }
     static func jsonlCount(_ n: Int) -> CheinCopy { c("\(n) 条 · JSONL", "\(n) items · JSONL") }
 
-    static let dec10 = c("12月10日", "Dec 10")
-    static let dec6 = c("12月6日", "Dec 6")
-    static let nov29 = c("11月29日", "Nov 29")
-    static let nov15 = c("11月15日", "Nov 15")
+    static let dec10 = c("12月10日 周四", "Thu, Dec 10")
+    static let dec6 = c("12月6日 周日", "Sun, Dec 6")
+    static let nov29 = c("11月29日 周日", "Sun, Nov 29")
+    static let nov15 = c("11月15日 周日", "Sun, Nov 15")
     static let oct30 = c("10月30日", "Oct 30")
     static let fullDec10 = c("2026年12月10日", "Dec 10, 2026")
     static let fullDec6 = c("2026年12月6日", "Dec 6, 2026")

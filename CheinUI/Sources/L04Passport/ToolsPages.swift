@@ -267,7 +267,9 @@ struct MonthlyPage: View {
                                 style: .continuous
                             )
                                 .fill(on ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0.55))
-                                .frame(width: MonthlyChart.bar, height: barHeight(count, peak: peak))
+                                // `.§bar` fills its week column (8 pt gutters), as in the reference.
+                                .frame(maxWidth: .infinity)
+                                .frame(height: barHeight(count, peak: peak))
                             Text(weekName(index + 1).text(lang))
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
@@ -301,8 +303,11 @@ struct MonthlyPage: View {
         if zero { return [] }
         if let liveRecap {
             let kindCopy = kinds[max(0, min(2, kind))]
-            return liveRecap.rows.map { row in
-                (row.title, L04Copy.c("\(row.day) · \(kindCopy.zh)", "\(row.day) · \(kindCopy.en)"))
+            return liveRecap.rows.map { (row: L04LiveRecapRow) -> (String, CheinCopy) in
+                // `.§mrrow`: the day reads `12/18`, not the full yyyy-MM-dd.
+                let parts = row.day.split(separator: "-")
+                let day = parts.count == 3 ? "\(parts[1])/\(parts[2])" : row.day
+                return (row.title, L04Copy.c("\(day) · \(kindCopy.zh)", "\(day) · \(kindCopy.en)"))
             }
         }
         switch kind {
@@ -433,26 +438,26 @@ struct MonthlyPage: View {
 
     private func recordLine(month: Int, day: String, kind: Int) -> CheinCopy {
         let lines: [String: CheinCopy] = [
-            "12-10-0": L04Copy.c("2026-12-10 · 路线", "2026-12-10 · Route"),
-            "12-06-0": L04Copy.c("2026-12-06 · 路线", "2026-12-06 · Route"),
-            "12-03-0": L04Copy.c("2026-12-03 · 路线", "2026-12-03 · Route"),
-            "12-01-0": L04Copy.c("2026-12-01 · 路线", "2026-12-01 · Route"),
-            "12-10-1": L04Copy.c("2026-12-10 · 首次地点", "2026-12-10 · First location"),
-            "12-01-1": L04Copy.c("2026-12-01 · 首次地点", "2026-12-01 · First location"),
-            "12-10-2": L04Copy.c("2026-12-10 · 城市签", "2026-12-10 · City fortune"),
-            "12-01-2": L04Copy.c("2026-12-01 · 城市签", "2026-12-01 · City fortune"),
-            "11-10-0": L04Copy.c("2026-11-10 · 路线", "2026-11-10 · Route"),
-            "11-06-0": L04Copy.c("2026-11-06 · 路线", "2026-11-06 · Route"),
-            "11-03-0": L04Copy.c("2026-11-03 · 路线", "2026-11-03 · Route"),
-            "11-01-0": L04Copy.c("2026-11-01 · 路线", "2026-11-01 · Route"),
-            "11-10-1": L04Copy.c("2026-11-10 · 首次地点", "2026-11-10 · First location"),
-            "11-01-1": L04Copy.c("2026-11-01 · 首次地点", "2026-11-01 · First location"),
-            "11-10-2": L04Copy.c("2026-11-10 · 城市签", "2026-11-10 · City fortune"),
-            "11-01-2": L04Copy.c("2026-11-01 · 城市签", "2026-11-01 · City fortune")
+            "12-10-0": L04Copy.c("12/10 · 路线", "12/10 · Route"),
+            "12-06-0": L04Copy.c("12/06 · 路线", "12/06 · Route"),
+            "12-03-0": L04Copy.c("12/03 · 路线", "12/03 · Route"),
+            "12-01-0": L04Copy.c("12/01 · 路线", "12/01 · Route"),
+            "12-10-1": L04Copy.c("12/10 · 首次地点", "12/10 · First location"),
+            "12-01-1": L04Copy.c("12/01 · 首次地点", "12/01 · First location"),
+            "12-10-2": L04Copy.c("12/10 · 城市签", "12/10 · City fortune"),
+            "12-01-2": L04Copy.c("12/01 · 城市签", "12/01 · City fortune"),
+            "11-10-0": L04Copy.c("11/10 · 路线", "11/10 · Route"),
+            "11-06-0": L04Copy.c("11/06 · 路线", "11/06 · Route"),
+            "11-03-0": L04Copy.c("11/03 · 路线", "11/03 · Route"),
+            "11-01-0": L04Copy.c("11/01 · 路线", "11/01 · Route"),
+            "11-10-1": L04Copy.c("11/10 · 首次地点", "11/10 · First location"),
+            "11-01-1": L04Copy.c("11/01 · 首次地点", "11/01 · First location"),
+            "11-10-2": L04Copy.c("11/10 · 城市签", "11/10 · City fortune"),
+            "11-01-2": L04Copy.c("11/01 · 城市签", "11/01 · City fortune")
         ]
         if let line = lines["\(month)-\(day)-\(kind)"] { return line }
         let kindCopy = kinds[kind]
-        return L04Copy.c("2026-\(month)-\(day) · \(kindCopy.zh)", "2026-\(month)-\(day) · \(kindCopy.en)")
+        return L04Copy.c("\(month)/\(day) · \(kindCopy.zh)", "\(month)/\(day) · \(kindCopy.en)")
     }
 }
 
@@ -1215,7 +1220,7 @@ struct AnniversaryPage: View {
                     endPoint: .bottomTrailing
                 )
                 LinearGradient(
-                    colors: [CheinColor.warning.opacity(0.22), CheinColor.warning.opacity(0.06)],
+                    colors: [CheinColor.warning.opacity(0.12), CheinColor.warning.opacity(0.03)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -1239,7 +1244,7 @@ struct AnniversaryPage: View {
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .l04Wrap()
-                    .padding(.top, CheinRadius.xs / 2)
+                    .padding(.top, CheinRadius.xs * 3 / 4)
                 L04Hit(haptic: .selection) {
                     if let topicID {
                         session.open(CheinLink.to("topic-detail"), params: ["id": topicID])
@@ -1249,7 +1254,7 @@ struct AnniversaryPage: View {
                 } label: {
                     L04AnnPill(title: L04Copy.viewRoute.text(lang))
                 }
-                .padding(.top, CheinRadius.xs / 4)
+                .padding(.top, CheinRadius.xs * 3 / 4)
             }
             .padding(.horizontal, CheinSpace.side)
             // The card stack's 12pt gap plus 2pt makes the 14pt top; the 44pt hit frame supplies 6 of the 16pt bottom.
@@ -1410,8 +1415,8 @@ struct ExportPage: View {
                 if choosing {
                     chips
                     VStack(spacing: 0) {
-                        CheinRow(L04Copy.start.text(lang), value: startDate) { dateField = .start }
-                        CheinRow(L04Copy.endExclusive.text(lang), value: endDate) { dateField = .end }
+                        rangeRow(L04Copy.start, value: startDate) { dateField = .start }
+                        rangeRow(L04Copy.endExclusive, value: endDate) { dateField = .end }
                     }
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
@@ -1452,6 +1457,30 @@ struct ExportPage: View {
         .task(id: mode) { await readForward() }
         .task { setUpLive() }
         .animation(CheinMotion.push, value: mode)
+    }
+
+    /// `.§kv` row: 15 pt label and value (ink 80 % / ink2), a small chevron, 62 pt tall, 18 pt in.
+    private func rangeRow(_ title: CheinCopy, value: String, action: @escaping () -> Void) -> some View {
+        L04Hit(haptic: .selection, action: action) {
+            HStack(spacing: CheinRadius.s) {
+                Text(title.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                    .l04Wrap()
+                Spacer(minLength: CheinRadius.xs)
+                Text(verbatim: value)
+                    .font(.chein(.subhead))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textSecondary)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: CheinSpace.rowHeight)
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
+            .contentShape(Rectangle())
+        }
     }
 
     @ViewBuilder private var exportDateLayer: some View {

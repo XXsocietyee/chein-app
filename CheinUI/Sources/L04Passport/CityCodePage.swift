@@ -189,19 +189,19 @@ struct CityCodePage: View {
 
     private var close: some View {
         L04Hit(haptic: .light) { closeCode() } label: {
-            // `.§qrx`: a 30pt #eee disc 12pt in from the corner, inside a 44pt hit area.
+            // `.§qrx`: a 40pt light-grey disc with a white cross, 12pt in from the corner, inside a 44pt hit area.
             Image(systemName: "xmark")
-                .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(failed ? CheinColor.textPrimary : CheinColor.primaryText.opacity(0.8))
-                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(failed ? CheinColor.textPrimary : CheinCityStamp.paper)
+                .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
                 .background(
-                    failed ? CheinColor.secondaryFill : CheinColor.primaryText.opacity(0.07),
+                    failed ? CheinColor.secondaryFill : CheinColor.primaryText.opacity(0.14),
                     in: Circle()
                 )
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Circle())
         }
-        .padding(CheinRadius.xs - CheinRadius.xs / 2 + 1)
+        .padding(CheinRadius.xs + CheinRadius.xs / 4)
         .accessibilityLabel(Text(L04Copy.close.text(lang)))
     }
 
@@ -214,15 +214,17 @@ struct CityCodePage: View {
                 Canvas { context, size in
                     let cells = L04QR.cells(seed: seed)
                     let unit = size.width / 25
+                    // One path, filled once: neighbouring modules join without hairline seams.
+                    var modules = Path()
                     for index in cells.indices where cells[index] {
-                        let rect = CGRect(
+                        modules.addRect(CGRect(
                             x: CGFloat(index % 25) * unit,
                             y: CGFloat(index / 25) * unit,
                             width: unit,
                             height: unit
-                        )
-                        context.fill(Path(rect), with: .color(CheinColor.primaryText))
+                        ))
                     }
+                    context.fill(modules, with: .color(CheinColor.primaryText))
                 }
                 // A new code crossfades in over the old one instead of snapping.
                 .id(seed)
@@ -230,9 +232,9 @@ struct CityCodePage: View {
                 mark
             }
         }
+        // `.§qr`: black modules straight on the white card, no tinted well.
         .frame(width: L04Metric.qr, height: L04Metric.qr)
-        .background(CheinColor.primaryFill)
-        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .background(CheinCityStamp.paper)
     }
 
     private var mark: some View {
@@ -240,14 +242,14 @@ struct CityCodePage: View {
             CheinColor.primaryText
             // `I('logo', 24)`: the Chein hexagon with its C cut out.
             L04CodeLogo()
-                .fill(CheinColor.primaryFill, style: FillStyle(eoFill: true))
+                .fill(CheinCityStamp.paper, style: FillStyle(eoFill: true))
                 .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
         }
         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
         .overlay {
             CheinRadius.continuous(CheinRadius.s)
-                .strokeBorder(CheinColor.primaryFill, lineWidth: 4)
+                .strokeBorder(CheinCityStamp.paper, lineWidth: 4)
         }
         .accessibilityHidden(true)
     }
