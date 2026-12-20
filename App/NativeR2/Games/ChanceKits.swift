@@ -284,7 +284,7 @@ private struct ChanceCoinFace: View, Animatable {
                 subLine(values).font(.body).opacity(0.66).lineSpacing(5).frame(maxWidth: 360)
                 // MP `dz__hint` (full screen only): 摇一摇手机 before the roll, 再摇一次 after it.
                 if !context.inline {
-                    Label(values.isEmpty ? LocalizedStringKey("playkit.coin.shakeHint") : LocalizedStringKey("playkit.dice.again"),
+                    Label(values.isEmpty ? LocalizedStringKey("playkit.dice.inlineA11y") : LocalizedStringKey("playkit.dice.again"),
                           systemImage: "iphone.gen3.radiowaves.left.and.right")
                         .font(.subheadline).tracking(0.75).opacity(0.5)
                         .padding(.top, 8)
@@ -362,8 +362,11 @@ private struct ChanceCoinFace: View, Animatable {
                         Text(verbatim: String(total)).cyText(.dataXL).monospacedDigit()
                             .contentTransition(.numericText())
                             .accessibilityIdentifier("playkit.dice.total")
-                        if let action = raw["action"].text, !action.isEmpty {
-                            Text(verbatim: action).font(.title3).lineSpacing(6)
+                        Text(raw["success"].bool == true ? "playkit.d20.outcome.pass \(total)" : "playkit.d20.outcome.fail \(total)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(raw["success"].bool == true ? CYColor.successText : CYColor.dangerText)
+                        if let line = d20Line {
+                            Text(verbatim: line).font(.title3).lineSpacing(6)
                         }
                     }
                     .multilineTextAlignment(.center)
@@ -378,6 +381,13 @@ private struct ChanceCoinFace: View, Animatable {
             .onChange(of: values) { old, next in land(old: old, next: next, twoDice: rollMode != "normal") }
             .sensoryFeedback(.success, trigger: values, condition: CYHapticTransition.nonEmpty)
         }
+    }
+    /// The server's `action` line, else the station's `successText` / `failText` for the result.
+    private var d20Line: String? {
+        let outcome = raw["success"].bool == true ? raw["successText"] : raw["failText"]
+        return [raw["action"].text, outcome.text]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
     }
     /// The settle runs 1.2 s (plus 0.6 s picking the kept die of two); MP shows the outcome once the die has landed.
     private func land(old: [Int], next: [Int], twoDice: Bool) {

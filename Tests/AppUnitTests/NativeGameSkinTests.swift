@@ -4,6 +4,12 @@ import SwiftUI
 
 /// G8-kits: MP play-skins.wxss per kit and the route-look override (look-tokens.wxss `--pk-embed-*`).
 @MainActor final class NativeGameSkinTests: XCTestCase {
+    /// QA-094: MP rolls on the tap and the dice stage shows the roll itself, with no confirm or result sheet over it.
+    func testDiceRollsDirectlyAndDrawsItsOwnOutcome() {
+        XCTAssertTrue(NativeGameKits.sendsDirectly(kind: .diceRoll, action: "ROLL_DICE", accusation: false))
+        XCTAssertTrue(NativeGameKits.ownsOutcome.contains(.diceRoll))
+    }
+
     func testKitSkinNamesFollowMiniProgramStages() {
         XCTAssertEqual(NativeGameSkin.name(for: .qa), .qadark)
         XCTAssertEqual(NativeGameSkin.name(for: .qa, qaLight: true), .qa)

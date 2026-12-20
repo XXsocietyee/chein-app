@@ -31,6 +31,7 @@ enum NativeGameKits {
     /// accusation 确认指认 (after its own 这是最终指认 dialog), and the ballshake / compass run start and result.
     static let directActions: [PlayKitScreenKind: Set<String>] = [
         .coinFlip: ["FLIP_COIN"],
+        .diceRoll: ["ROLL_DICE"],
         .blindTaste: ["SUBMIT_BLIND_TASTE"],
         .branch: ["CHOOSE"],
         .classify: ["SUBMIT_CLASSIFY"],
@@ -49,7 +50,7 @@ enum NativeGameKits {
     }
     /// MP: these kits draw their own end state (coin face, blind-taste pick, branch ending, bingo ribbon,
     /// classify / compare line). No shell verdict block or result sheet on top of it.
-    static let ownsOutcome: Set<PlayKitScreenKind> = [.coinFlip, .blindTaste, .branch, .bingo, .classify, .compare]
+    static let ownsOutcome: Set<PlayKitScreenKind> = [.coinFlip, .diceRoll, .blindTaste, .branch, .bingo, .classify, .compare]
 }
 
 /// The shell wiring for `PlayKitScreen`. Same `prepare` → review → write path, same
