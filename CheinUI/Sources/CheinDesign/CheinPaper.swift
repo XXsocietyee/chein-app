@@ -72,10 +72,13 @@ public struct CheinPerforatedEdge: Shape {
 }
 
 /// A picture framed as a postage stamp: paper border, perforated edge and a soft drop shadow.
+/// The seal-book home uses the fixed `width` / `height` stamp; topic rows and the detail cover use the border stamp.
 public struct CheinStamp<Picture: View>: View {
     private let border: CGFloat
     private let hole: CGFloat
     private let pitch: CGFloat
+    private let width: CGFloat?
+    private let height: CGFloat?
     private let picture: Picture
 
     /// `border` 9 / hole 3.6 / pitch 10 is the detail cover (`.r2-stamp`); 6 / 2.8 / 8 the list thumbnail (`.a1-stamp`).
@@ -83,39 +86,84 @@ public struct CheinStamp<Picture: View>: View {
         self.border = border
         self.hole = hole
         self.pitch = pitch
+        self.width = nil
+        self.height = nil
+        self.picture = picture()
+    }
+
+    /// `.a1-stamp` on the seal-book home: a fixed frame with a 6 pt paper band.
+    public init(width: CGFloat, height: CGFloat, @ViewBuilder picture: () -> Picture) {
+        self.border = CheinSealMetric.stampPaper
+        self.hole = CheinSealMetric.perforationHole
+        self.pitch = CheinSealMetric.perforationPitch
+        self.width = width
+        self.height = height
         self.picture = picture()
     }
 
     public var body: some View {
-        picture
-            .clipped()
-            .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
-            .padding(border)
-            .background(CheinPaper.stampPaper)
-            .mask(CheinPerforatedEdge(hole: hole, pitch: pitch).fill(style: FillStyle(eoFill: true)))
-            .shadow(color: .black.opacity(0.28), radius: 9, y: 8)
-            .accessibilityHidden(true)
+        if let width, let height {
+            CheinPerforatedPaper()
+                .fill(CheinSealTone.paper)
+                .overlay {
+                    picture
+                        .frame(width: width - CheinSealMetric.stampPaper * 2, height: height - CheinSealMetric.stampPaper * 2)
+                        .clipped()
+                        .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+                }
+                .frame(width: width, height: height)
+                .accessibilityHidden(true)
+        } else {
+            picture
+                .clipped()
+                .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+                .padding(border)
+                .background(CheinPaper.stampPaper)
+                .mask(CheinPerforatedEdge(hole: hole, pitch: pitch).fill(style: FillStyle(eoFill: true)))
+                .shadow(color: .black.opacity(0.28), radius: 9, y: 8)
+                .accessibilityHidden(true)
+        }
     }
 }
 
 /// `.r2-seal`: a square vermilion seal with an inner rule and one serif glyph; `stamped: false` is the dashed
-/// outline of a stop not reached yet.
+/// outline of a stop not reached yet. The seal-book home uses `rotation` / `off` for the same tile.
 public struct CheinSeal: View {
+    private enum Style { case paper, sealBook }
     private let glyph: String
     private let size: CGFloat
     private let angle: Double
     private let stamped: Bool
+    private let style: Style
 
     public init(_ glyph: String, size: CGFloat = 26, angle: Double = 0, stamped: Bool = true) {
         self.glyph = glyph
         self.size = size
         self.angle = angle
         self.stamped = stamped
+        self.style = .paper
+    }
+
+    /// `.a1-seal` on the seal-book home.
+    public init(_ glyph: String, size: CGFloat = 28, rotation: Double = 0, off: Bool = false) {
+        self.glyph = glyph
+        self.size = size
+        self.angle = rotation
+        self.stamped = !off
+        self.style = .sealBook
     }
 
     public var body: some View {
+        Group {
+            if style == .sealBook { sealBookBody } else { paperBody }
+        }
+        .rotationEffect(.degrees(angle))
+        .accessibilityHidden(true)
+    }
+
+    private var paperBody: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.12, style: .continuous)
-        Text(glyph)
+        return Text(glyph)
             .font(.cheinSerif(size * 0.54, relativeTo: .body))
             .dynamicTypeSize(.large)
             .foregroundStyle(stamped ? CheinPaper.onSeal : CheinPaper.ink3)
@@ -130,8 +178,34 @@ public struct CheinSeal: View {
                     .opacity(stamped ? 0.55 : 0.35)
                     .padding(size * 0.08)
             }
-            .rotationEffect(.degrees(angle))
-            .accessibilityHidden(true)
+    }
+
+    private var sealBookBody: some View {
+        let corner = size * 0.12
+        let off = !stamped
+        let tone = off ? CheinSealTone.ink3 : CheinSealTone.onSeal
+        return RoundedRectangle(cornerRadius: corner, style: .continuous)
+            .fill(off ? Color.clear : CheinSealTone.seal)
+            .overlay {
+                if off {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .strokeBorder(CheinSealTone.ink3, lineWidth: 1.2)
+                }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .strokeBorder(tone.opacity(off ? 0.35 : 0.55), style: StrokeStyle(lineWidth: 1, dash: off ? [3, 2] : []))
+                    .padding(size * 0.08)
+            }
+            .overlay {
+                Text(verbatim: glyph)
+                    .font(.cheinSeal(size: size * 0.56))
+                    .foregroundStyle(tone)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+            .frame(width: size, height: size)
+            .shadow(color: off ? .clear : Color.black.opacity(0.08), radius: 0, y: 1)
     }
 }
 

@@ -57,50 +57,6 @@ extension Font {
     }
 }
 
-/// `.a1-seal`: a 朱砂方印 — seal-red tile, inner hairline frame, serif glyph; `off` is the dashed outline.
-public struct CheinSeal: View {
-    let glyph: String
-    let size: CGFloat
-    let rotation: Double
-    let off: Bool
-
-    public init(_ glyph: String, size: CGFloat = 28, rotation: Double = 0, off: Bool = false) {
-        self.glyph = glyph
-        self.size = size
-        self.rotation = rotation
-        self.off = off
-    }
-
-    public var body: some View {
-        let corner = size * 0.12
-        let tone = off ? CheinSealTone.ink3 : CheinSealTone.onSeal
-        RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(off ? Color.clear : CheinSealTone.seal)
-            .overlay {
-                if off {
-                    RoundedRectangle(cornerRadius: corner, style: .continuous)
-                        .strokeBorder(CheinSealTone.ink3, lineWidth: 1.2)
-                }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .strokeBorder(tone.opacity(off ? 0.35 : 0.55), style: StrokeStyle(lineWidth: 1, dash: off ? [3, 2] : []))
-                    .padding(size * 0.08)
-            }
-            .overlay {
-                Text(verbatim: glyph)
-                    .font(.cheinSeal(size: size * 0.56))
-                    .foregroundStyle(tone)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-            }
-            .frame(width: size, height: size)
-            .shadow(color: off ? .clear : Color.black.opacity(0.08), radius: 0, y: 1)
-            .rotationEffect(.degrees(rotation))
-            .accessibilityHidden(true)
-    }
-}
-
 /// The paper of `.a1-stamp`: the CSS mask punches a hole at every 8 pt grid point; only the ones that reach into the
 /// 6 pt paper band show (the picture covers the rest).
 public struct CheinPerforatedPaper: Shape {
@@ -119,31 +75,6 @@ public struct CheinPerforatedPaper: Shape {
             }
         }
         return Path(rect).subtracting(holes)
-    }
-}
-
-/// `.a1-stamp`: a perforated postage stamp framing its own picture (6 pt paper, hairline inside the frame).
-public struct CheinStamp<Picture: View>: View {
-    let width: CGFloat
-    let height: CGFloat
-    let picture: Picture
-
-    public init(width: CGFloat, height: CGFloat, @ViewBuilder picture: () -> Picture) {
-        self.width = width
-        self.height = height
-        self.picture = picture()
-    }
-
-    public var body: some View {
-        CheinPerforatedPaper()
-            .fill(CheinSealTone.paper)
-            .overlay {
-                picture
-                    .frame(width: width - CheinSealMetric.stampPaper * 2, height: height - CheinSealMetric.stampPaper * 2)
-                    .clipped()
-                    .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
-            }
-            .frame(width: width, height: height)
     }
 }
 
