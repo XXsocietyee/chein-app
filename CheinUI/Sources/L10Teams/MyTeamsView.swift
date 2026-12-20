@@ -2,6 +2,9 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct MyTeamsView: View {
     @Environment(\.cheinLang) private var lang
@@ -27,16 +30,34 @@ struct MyTeamsView: View {
     @State private var invites: [L10ReceivedInvite]
     @State private var openInvite: L10ReceivedInvite?
     @State private var joiningInvite = false
+    /// 加入码 (toolbar) — a sheet over this page, never the old team-join page (zz-invite-1219d.js `teamJoinCode`).
+    @State private var joinCodeShown: Bool
+    @State private var joinCode: String
+    @State private var joinCodeError: String?
+    @State private var joinCodeBusy = false
+    /// The team a code found: presented as the RECEIVED sheet once the join-code sheet has gone.
+    @State private var foundInvite: L10ReceivedInvite?
 
-    init(state: String, live: L10TeamsData? = nil, inviteCode: String? = nil) {
+    init(state requested: String, live: L10TeamsData? = nil, inviteCode: String? = nil, joinCode: Bool = false) {
+        // Prototype state names: `rows` is the filled list, `open` the nearby tab.
+        let state = ["rows": "teams", "open": "nearby", "nearby-rows": "nearby"][requested] ?? requested
         self.live = live
         self.inviteCode = inviteCode.flatMap { $0.isEmpty ? nil : $0 }
         // Prototype `my-teams` normal: one received invite and no team yet; `teams` is the filled list.
-        let previewInvites = live == nil && ["invite-open", "normal"].contains(state)
-        _invites = State(initialValue: previewInvites ? [.sample] : [])
-        _openInvite = State(initialValue: live == nil && state == "invite-open" ? .sample : nil)
-        let previewTeams = live == nil && state != "normal" && state != "invite-open"
-        _phase = State(initialValue: state == "invite-open" || state == "teams" ? "normal" : state)
+        // invite-open / -joined / -expired / -full / -ticket: the RECEIVED sheet in that status over the list.
+        let previewStatus: L10ReceivedInvite.Status? = live == nil ? Self.previewInviteStatus(state) : nil
+        let previewInvites = live == nil && (["invite-open", "normal", "invites", "join-code", "join-code-error"].contains(state) || previewStatus != nil)
+        var sample = L10ReceivedInvite.sample
+        if let previewStatus { sample.status = previewStatus }
+        _invites = State(initialValue: previewInvites ? [sample] : [])
+        _openInvite = State(initialValue: previewStatus != nil ? sample : nil)
+        let codeState = live == nil && (state == "join-code" || state == "join-code-error")
+        _joinCodeShown = State(initialValue: joinCode || codeState)
+        _joinCode = State(initialValue: live == nil && state == "join-code-error" ? "TEAM-0000" : "")
+        _joinCodeError = State(initialValue: live == nil && state == "join-code-error" ? Self.wrongCode : nil)
+        let sheetState = previewStatus != nil || codeState || state == "invites"
+        let previewTeams = live == nil && state != "normal" && !sheetState
+        _phase = State(initialValue: sheetState || state == "teams" ? "normal" : state)
         _groups = State(initialValue: previewTeams ? TeamGroup.sample : TeamGroup.emptyGroups)
         _nearby = State(initialValue: live == nil ? NearbyTeam.sample : [])
         _tab = State(initialValue: state.hasPrefix("nearby") ? 1 : 0)
@@ -75,6 +96,22 @@ struct MyTeamsView: View {
                 pane
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .sheet(isPresented: $joinCodeShown, onDismiss: {
+            // A found team opens its invitation only after the code sheet has gone (one sheet at a time).
+            if let found = foundInvite {
+                foundInvite = nil
+                openInvite = found
+            }
+        }) {
+            L10JoinCodeSheet(
+                code: $joinCode,
+                error: joinCodeError,
+                busy: joinCodeBusy,
+                onPaste: pasteJoinCode,
+                onFind: findJoinCode
+            )
+            .onChange(of: joinCode) { _, _ in joinCodeError = nil }
         }
         .sheet(item: $openInvite) { invite in
             L10ReceivedInviteSheet(
@@ -131,6 +168,79 @@ struct MyTeamsView: View {
             router.to(CheinLink.to("login"))
         case .failed:
             session.say(CheinCopy(zh: "邀请没能打开，稍后再试", en: "Couldn't open the invite. Try again later."), lang)
+        }
+    }
+
+    private static let wrongCode = CheinCopy(zh: "加入码不对，检查一下再试", en: "That code didn’t match — check it and try again").text(.zh)
+
+    private static func previewInviteStatus(_ state: String) -> L10ReceivedInvite.Status? {
+        switch state {
+        case "invite-open": .open
+        case "invite-joined": .member
+        case "invite-expired": .expired
+        case "invite-full": .full
+        case "invite-ticket": .ticket
+        default: nil
+        }
+    }
+
+    private func pasteJoinCode() {
+        guard live != nil else {
+            joinCode = L10ReceivedInvite.sample.code
+            return
+        }
+        #if canImport(UIKit)
+        let pasted: String = UIPasteboard.general.string ?? ""
+        #else
+        let pasted: String = ""
+        #endif
+        let trimmed = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            joinCodeError = CheinCopy(zh: "剪贴板里没有加入码", en: "No join code on the clipboard").text(lang)
+        } else {
+            joinCode = String(trimmed.prefix(40))
+        }
+    }
+
+    /// 查找队伍: the code's team becomes a 收到的邀请 row and opens as the RECEIVED sheet; a refusal stays under the field.
+    private func findJoinCode() {
+        let typed = joinCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty, !joinCodeBusy else { return }
+        guard let live else {
+            if typed.uppercased() == L10ReceivedInvite.sample.code {
+                let invite = L10ReceivedInvite.sample
+                withAnimation(CheinMotion.push) { invites = [invite] }
+                foundInvite = invite
+                joinCodeShown = false
+            } else {
+                joinCodeError = CheinCopy(zh: "加入码不对，检查一下再试", en: "That code didn’t match — check it and try again").text(lang)
+                session.feel(.error)
+            }
+            return
+        }
+        joinCodeBusy = true
+        Task { @MainActor in
+            let result: L10InviteLookupResult = await live.lookUpInvite(code: typed)
+            joinCodeBusy = false
+            switch result {
+            case .found(let found):
+                let invite = L10ReceivedInvite.live(found)
+                withAnimation(CheinMotion.push) {
+                    invites.removeAll { $0.id == invite.id }
+                    invites.insert(invite, at: 0)
+                }
+                foundInvite = invite
+                joinCodeShown = false
+            case .wrongCode(let message):
+                joinCodeError = message ?? CheinCopy(zh: "加入码不对，检查一下再试", en: "That code didn’t match — check it and try again").text(lang)
+                session.feel(.error)
+            case .signedOut:
+                joinCodeShown = false
+                router.to(CheinLink.to("login"))
+            case .failed:
+                joinCodeError = CheinCopy(zh: "网络没连上，检查网络后重试", en: "Not connected. Check your network and retry.").text(lang)
+                session.feel(.error)
+            }
         }
     }
 
@@ -330,7 +440,8 @@ struct MyTeamsView: View {
             CheinBackButton { router.back() }
             Spacer(minLength: CheinRadius.xs)
             Button {
-                router.to(CheinLink.to("team-join"), state: "code-entry")
+                joinCodeError = nil
+                joinCodeShown = true
             } label: {
                 Text(CheinCopy(zh: "加入码", en: "Join code").text(lang))
                     .font(.chein(.subhead, weight: .semibold))
@@ -397,7 +508,8 @@ struct MyTeamsView: View {
     }
 
     private var nearbyTitle: CheinCopy {
-        let count = phase == "nearby-empty" ? 0 : nearby.count
+        // Prototype: the count only shows while the nearby list itself is on screen (`nearby-rows`).
+        let count = phase == "nearby-empty" || tab != 1 ? 0 : nearby.count
         if count == 0 {
             return CheinCopy(zh: "附近招募", en: "Nearby recruiting")
         }
@@ -436,24 +548,22 @@ struct MyTeamsView: View {
                     withAnimation(CheinMotion.push) { phase = "normal" }
                 }
             } label: {
+                // `.mt-err`: one red-tinted bar, the line centred; a spinner joins it while it retries.
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     if retrying {
                         ProgressView()
                             .tint(CheinColor.destructive)
-                    } else {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.destructive)
                     }
                     L10Text(
                         copy: CheinCopy(zh: "队伍获取失败 · 轻点重试", en: "Couldn't get teams · Tap to retry"),
                         style: .footnote,
-                        color: CheinColor.destructive
+                        color: CheinColor.destructive,
+                        alignment: .center
                     )
                 }
                 .padding(CheinRadius.s)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .center)
+                .background(CheinColor.destructive.opacity(0.16), in: CheinRadius.continuous(CheinRadius.s))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
             }

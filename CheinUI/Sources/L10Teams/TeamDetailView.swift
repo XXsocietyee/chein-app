@@ -30,7 +30,9 @@ struct TeamDetailView: View {
             share: showsShare,
             onShare: { present(.invite) },
             teamPage: true,
-            trailing: showsShare ? AnyView(toolbarCircles) : nil
+            // Prototype: ＋ invite and ⋯ only on an open team I'm in; a visitor or a full / running / ended team
+            // shows the single share circle.
+            trailing: showsShare && joined && status == 0 ? AnyView(toolbarCircles) : nil
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 if !showsShare {

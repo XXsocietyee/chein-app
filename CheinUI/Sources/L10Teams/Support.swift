@@ -309,7 +309,8 @@ struct L10Badge: View {
         case .ok: CheinColor.success.opacity(0.16)
         case .warn: CheinColor.warning.opacity(0.16)
         case .danger: CheinColor.destructive.opacity(0.16)
-        case .lead: Color(red: 123 / 255, green: 91 / 255, blue: 214 / 255).opacity(0.24)
+        // `.clubs-b-badge.lead` reads --r3-accent: the palette accent (no separate lead shade).
+        case .lead: CheinColor.accent.opacity(0.16)
         }
     }
 
@@ -319,7 +320,7 @@ struct L10Badge: View {
         case .ok: CheinColor.success
         case .warn: CheinColor.warning
         case .danger: CheinColor.destructive
-        case .lead: Color(red: 185 / 255, green: 164 / 255, blue: 245 / 255)
+        case .lead: CheinColor.accent
         }
     }
 }
@@ -868,6 +869,7 @@ struct L10Scaffold<Content: View>: View {
 
     @Environment(\.l10Router) private var router
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPushedPage) private var pushed
     @State private var showShare = false
     @State private var scrolled = false
 
@@ -930,6 +932,8 @@ struct L10Scaffold<Content: View>: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        // The bar above is drawn in-page, so turn the system edge swipe back on for a pushed page.
+        .cheinSystemSwipeBack(pushed ? true : nil)
         .overlay {
             if showShare {
                 L10SheetChrome(onDismiss: { showShare = false }) {
@@ -975,14 +979,18 @@ struct L10SheetTitle: View {
     @Environment(\.l10Close) private var l10Close
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            L10Text(copy: title, style: .title3, weight: .bold)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+        // Sheet header (kit D): Close in the leading (cancellation) position, the title centred between equal sides.
+        HStack(alignment: .center, spacing: CheinRadius.xs) {
             CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { l10Close() }
+            L10Text(copy: title, style: .body, weight: .semibold, alignment: .center)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+            Color.clear
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.xs)
+        .padding(.top, CheinRadius.s)
     }
 }
 
