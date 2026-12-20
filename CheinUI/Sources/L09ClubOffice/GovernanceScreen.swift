@@ -226,7 +226,6 @@ struct GovernanceScreen: View {
                     L09GovernanceHairline()
                     L09GovernanceRow(
                         title: CheinCopy(zh: "转让主理人", en: "Transfer club host"),
-                        subtitle: CheinCopy(zh: "转让后你将失去主理人权限", en: "After transferring, you lose club host permissions"),
                         value: CheinCopy(zh: "选择成员", en: "Choose members"),
                         valueColor: CheinColor.warning,
                         chevron: false
@@ -249,25 +248,44 @@ struct GovernanceScreen: View {
         }
     }
 
+    /// The record row (`club-ops2.js` bans): 40 pt mark, name (16 medium), one ellipsed fact line (14 faint) and the
+    /// unban note; on the right the `.clubs-b-badge` (7 pt dot + 13 pt word) and 解封 under it.
     private func banRow(_ ban: Ban) -> some View {
         let active = ban.status == "active"
-        return HStack(alignment: .top, spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: CheinSpace.xsSpace / 4) {
-                OfficeText(copy: memberTitle(ban.name), style: .body, weight: .medium)
-                OfficeText(copy: banLine(ban), style: .footnote, color: CheinColor.textTertiary)
+        return HStack(alignment: .top, spacing: CheinRadius.s + 2) {
+            OfficeMark(name: ban.name.zh, diameter: 40)
+                .padding(.top, CheinRadius.s)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(ban.name.text(lang))
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                Text(banLine(ban).text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .lineLimit(1)
                 if let note = ban.note {
-                    OfficeText(copy: noteLine(note), style: .footnote, color: CheinColor.textTertiary)
+                    Text(noteLine(note).text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .lineLimit(1)
                         .transition(.opacity)
                 }
             }
             .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: CheinSpace.xsSpace) {
-                Text(statusCopy(ban.status).text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(active ? CheinColor.destructive : CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.opacity)
+            VStack(alignment: .trailing, spacing: CheinRadius.xs * 3 / 4) {
+                HStack(spacing: CheinRadius.xs * 3 / 4) {
+                    Circle()
+                        .fill(active ? CheinColor.destructive : CheinColor.textTertiary)
+                        .frame(width: 7, height: 7)
+                    Text(statusCopy(ban.status).text(lang))
+                        .font(.chein(.footnote, weight: .medium))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .lineLimit(1)
+                        .contentTransition(.opacity)
+                }
+                .fixedSize()
                 if active, ban.canUnban {
                     Button {
                         pickTick += 1
@@ -276,7 +294,7 @@ struct GovernanceScreen: View {
                         form = .unban
                     } label: {
                         OfficeText(copy: CheinCopy(zh: "解封", en: "Unban"), style: .subhead, weight: .semibold)
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .topTrailing)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(OfficePressStyle())
@@ -595,7 +613,9 @@ struct GovernanceScreen: View {
         guard let snapshot else {
             return CheinCopy(zh: "封禁原因：活动中多次无故缺席", en: "Ban reason: Repeatedly no-showed at events without cause")
         }
-        let reason: String = snapshot.activeBan?.reason ?? "—"
+        guard let reason = snapshot.activeBan?.reason, !reason.isEmpty else {
+            return CheinCopy(zh: "封禁原因：未填写", en: "Ban reason: not given")
+        }
         return CheinCopy(zh: "封禁原因：\(reason)", en: "Ban reason: \(reason)")
     }
 

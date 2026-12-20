@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -168,9 +169,9 @@ enum L09DirFixture {
     #endif
 }
 
-/// The six console pills (`clubs-b-mini`), wrapped. Disabled while offline.
+/// Every director sheet: the 现场 tools, the four hero shortcuts and J8 rules. Disabled while offline.
 enum L09DirPill: String, CaseIterable, Identifiable {
-    case unlock, teams, roles, incidents, broadcast, pauseStation
+    case unlock, teams, roles, incidents, broadcast, pauseStation, members, merchants, code, more, rules
 
     var id: String { rawValue }
 
@@ -182,12 +183,22 @@ enum L09DirPill: String, CaseIterable, Identifiable {
         case .incidents: CheinCopy(zh: "现场事件", en: "On-site events")
         case .broadcast: CheinCopy(zh: "定向广播", en: "Targeted broadcast")
         case .pauseStation: CheinCopy(zh: "暂停本站", en: "Pause this station")
+        case .members: CheinCopy(zh: "成员", en: "Members")
+        case .merchants: CheinCopy(zh: "商家", en: "Merchants")
+        case .code: CheinCopy(zh: "出示团码", en: "Show group code")
+        case .more: CheinCopy(zh: "更多", en: "More")
+        case .rules: CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules")
         }
     }
 
     /// Sheets holding a textarea open full screen (owner rule in `proto.js`).
     var full: Bool {
         self == .unlock || self == .broadcast || self == .pauseStation
+    }
+
+    /// D tall sheets without a textarea (`{ tall: true }` in the prototype).
+    var tall: Bool {
+        self == .roles || self == .members || self == .merchants || self == .more || self == .rules
     }
 }
 
@@ -414,6 +425,519 @@ struct L09DirTextArea: View {
                     .font(.chein(.caption).monospacedDigit())
                     .foregroundStyle(CheinColor.textTertiary)
             }
+        }
+    }
+}
+
+// MARK: - H3 / H4 / H5 / H6 activity page (`club-director.js` hero / verify / theme / nextList / tools)
+
+/// The session the console shows: cover, title, dates, tags, the 核销 numbers, the theme card and 接下来.
+struct L09DirActivity {
+    let cover: String
+    let title: CheinCopy
+    let dates: CheinCopy
+    let redeem: CheinCopy
+    let tags: [CheinCopy]
+    let pending: String
+    let verified: String
+    let total: String
+    let themeLine: CheinCopy
+    let themePills: [(CheinCopy, Bool)]
+    let slots: [L09DirSlot]
+    let tools: [L09DirTool]
+
+    var isEmpty: Bool { title.zh.isEmpty }
+}
+
+struct L09DirSlot: Identifiable {
+    let id: Int
+    let when: CheinCopy
+    let line: CheinCopy
+    let arrive: CheinCopy
+    let kind: CheinCopy
+}
+
+/// One `现场` tool row: what it opens and its trailing value.
+struct L09DirTool: Identifiable {
+    enum Target { case liveBoard, sheet(L09DirPill) }
+    let id: Int
+    let symbol: String
+    let title: CheinCopy
+    let value: CheinCopy?
+    let target: Target
+}
+
+extension L09DirFixture {
+    #if DEBUG
+    static let activity = L09DirActivity(
+        cover: "topic-template/covers/topic-fe-night.jpg",
+        title: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"),
+        dates: CheinCopy(zh: "8月2日 – 8月16日", en: "Aug 2 – Aug 16"),
+        redeem: CheinCopy(zh: "玩家可到店核销", en: "Players redeem in store"),
+        tags: [CheinCopy(zh: "经典定向", en: "Classic orienteering"), CheinCopy(zh: "本场 24 人", en: "24 in this session")],
+        pending: "13",
+        verified: "11",
+        total: "24",
+        themeLine: CheinCopy(zh: "3 章 · 7 站 · 经典定向", en: "3 chapters · 7 stops · Classic orienteering"),
+        themePills: [(CheinCopy(zh: "剧情已写", en: "Story written"), true), (CheinCopy(zh: "玩法 7/7", en: "Play 7/7"), false)],
+        slots: [
+            L09DirSlot(id: 0, when: CheinCopy(zh: "8.6 周三 19:30", en: "Wed 8.6 19:30"), line: CheinCopy(zh: "夜行者俱乐部 · 8 人", en: "Night Walkers Club · 8"),
+                       arrive: CheinCopy(zh: "预计 19:20–19:40 到店", en: "Arrives about 19:20–19:40"), kind: CheinCopy(zh: "俱乐部包团", en: "Club group")),
+            L09DirSlot(id: 1, when: CheinCopy(zh: "8.9 周六 14:00", en: "Sat 8.9 14:00"), line: CheinCopy(zh: "3人散客 · 3 人", en: "3 walk-ins · 3"),
+                       arrive: CheinCopy(zh: "预计 13:50–14:10 到店", en: "Arrives about 13:50–14:10"), kind: CheinCopy(zh: "自由到店", en: "Walk-in"))
+        ],
+        tools: [
+            L09DirTool(id: 0, symbol: "person.3", title: CheinCopy(zh: "队伍状态", en: "Team status"), value: CheinCopy(zh: "4 队", en: "4 teams"), target: .liveBoard),
+            L09DirTool(id: 1, symbol: "clock", title: CheinCopy(zh: "队伍进度", en: "Team progress"), value: CheinCopy(zh: "3 / 4 完成", en: "3 / 4 done"), target: .sheet(.teams)),
+            L09DirTool(id: 2, symbol: "square", title: CheinCopy(zh: "手动解锁章节", en: "Unlock a chapter"), value: CheinCopy(zh: "第二章", en: "Chapter 2"), target: .sheet(.unlock)),
+            L09DirTool(id: 3, symbol: "pencil", title: CheinCopy(zh: "角色分配", en: "Role assignment"), value: CheinCopy(zh: "2 人待分配", en: "2 unassigned"), target: .sheet(.roles)),
+            L09DirTool(id: 4, symbol: "info.circle", title: CheinCopy(zh: "现场事件", en: "On-site events"), value: CheinCopy(zh: "3", en: "3"), target: .sheet(.incidents)),
+            L09DirTool(id: 5, symbol: "megaphone", title: CheinCopy(zh: "定向广播", en: "Targeted broadcast"), value: nil, target: .sheet(.broadcast))
+        ]
+    )
+    #else
+    // Release: no sample session (this page has no live provider yet); the page shows only its chrome.
+    static let activity = L09DirActivity(
+        cover: "", title: CheinCopy(zh: "", en: ""), dates: CheinCopy(zh: "", en: ""), redeem: CheinCopy(zh: "", en: ""),
+        tags: [], pending: "", verified: "", total: "", themeLine: CheinCopy(zh: "", en: ""), themePills: [], slots: [], tools: []
+    )
+    #endif
+
+    /// J8 退出与暂停规则: product rules (not sample data), grouped as the prototype's `RULES`.
+    static let rules: [(CheinCopy, [(CheinCopy, CheinCopy?, L09DirRuleTone)])] = [
+        (CheinCopy(zh: "退出俱乐部", en: "Leaving the club"), [
+            (CheinCopy(zh: "主理人不能直接退出", en: "The host can't just leave"), CheinCopy(zh: "先转让主理人或解散俱乐部", en: "Transfer the host role or dissolve the club first"), .plain),
+            (CheinCopy(zh: "退出即终止会籍", en: "Leaving ends membership"), CheinCopy(zh: "未开始的场次随之取消", en: "Sessions not yet started are cancelled"), .plain),
+            (CheinCopy(zh: "群聊一并退出", en: "Group chats are left too"), CheinCopy(zh: "清理失败时退出不生效", en: "If clean-up fails, leaving doesn't take effect"), .warn)
+        ]),
+        (CheinCopy(zh: "退出队伍", en: "Leaving a team"), [
+            (CheinCopy(zh: "最后一人退出", en: "Last member leaves"), CheinCopy(zh: "队伍解散，群聊关闭", en: "The team dissolves and its chat closes"), .plain),
+            (CheinCopy(zh: "队长退出", en: "Captain leaves"), CheinCopy(zh: "自动移交给最早加入的队员", en: "Passes to the earliest member"), .plain)
+        ]),
+        (CheinCopy(zh: "退款", en: "Refunds"), [
+            (CheinCopy(zh: "已核销不退", en: "No refund once redeemed"), CheinCopy(zh: "探店日转人工处理", en: "Shop-visit days go to manual review"), .bad),
+            (CheinCopy(zh: "过了截止时间不退", en: "No refund after the deadline"), CheinCopy(zh: "以集合 / 开始时间为准", en: "Meeting / start time applies"), .plain),
+            (CheinCopy(zh: "进入履约窗不退", en: "No refund inside the service window"), nil, .plain),
+            (CheinCopy(zh: "截止时间缺失", en: "Deadline missing"), CheinCopy(zh: "转人工处理", en: "Goes to manual review"), .warn)
+        ]),
+        (CheinCopy(zh: "暂停一个站点", en: "Pausing a stop"), [
+            (CheinCopy(zh: "原因和恢复时间必填", en: "Reason and resume time required"), nil, .plain),
+            (CheinCopy(zh: "需绑定已批准的备用方案", en: "Needs an approved backup plan"), nil, .plain),
+            (CheinCopy(zh: "暂停期间本站停摆", en: "The stop is frozen while paused"), CheinCopy(zh: "玩家不能提交，商家不能核验", en: "Players can't submit; merchants can't verify"), .plain),
+            (CheinCopy(zh: "只影响本站", en: "Only this stop is affected"), CheinCopy(zh: "已发权益和已完成提交不变", en: "Issued perks and finished submissions stay"), .plain),
+            (CheinCopy(zh: "兜底完成自动记录", en: "Fallback completion is automatic"), CheinCopy(zh: "玩家到达备用站点即记为完成", en: "Reaching the backup stop counts as done"), .warn)
+        ]),
+        (CheinCopy(zh: "取消一整场", en: "Cancelling a whole session"), [
+            (CheinCopy(zh: "下架、退款、终止候补", en: "Unlist, refund, end the waitlist"), CheinCopy(zh: "原因 2–255 字，随通知发出", en: "Reason 2–255 characters, sent with the notice"), .bad)
+        ])
+    ]
+}
+
+enum L09DirRuleTone {
+    case plain, warn, bad
+
+    var color: Color {
+        switch self {
+        case .plain: CheinColor.textPrimary
+        case .warn: CheinColor.warning
+        case .bad: CheinColor.destructive
+        }
+    }
+}
+
+/// `.cdirect-hero` + `.cdirect-headrow` + name / meta / tags + the four `.cdirect-round` shortcuts.
+struct L09DirHero: View {
+    let activity: L09DirActivity
+    let status: CheinCopy
+    let ended: Bool
+    let onRound: (L09DirRound) -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            cover
+            HStack(alignment: .top) {
+                CheinPicture(activity.cover)
+                    .frame(width: 58, height: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(CheinColor.ground, lineWidth: 3)
+                            .padding(-3)
+                    }
+                    .padding(3)
+                    .shadow(color: .black.opacity(0.18), radius: 9, y: 6)
+                    .accessibilityHidden(true)
+                Spacer(minLength: CheinSpace.side)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(ended ? CheinColor.textTertiary : CheinColor.success)
+                        .frame(width: 6, height: 6)
+                    Text(status.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+                .padding(.horizontal, 10)
+                .frame(minHeight: 28)
+                .background(CheinColor.surface, in: Capsule())
+                .shadow(color: .black.opacity(0.10), radius: 4, y: 2)
+                .accessibilityElement(children: .combine)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, -42)
+            Text(activity.title.text(lang))
+                .font(.cheinSerif(28, relativeTo: .title))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+                .accessibilityAddTraits(.isHeader)
+            OfficeWrap(spacing: CheinRadius.s) {
+                meta("calendar", activity.dates)
+                meta("clock", activity.redeem)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 6)
+            if !activity.tags.isEmpty {
+                OfficeWrap(spacing: CheinRadius.xs) {
+                    ForEach(Array(activity.tags.enumerated()), id: \.offset) { _, tag in
+                        Text(tag.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .padding(.horizontal, 11)
+                            .frame(minHeight: 26)
+                            .overlay { Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 1) }
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 14)
+            }
+            HStack(spacing: 0) {
+                ForEach(L09DirRound.allCases) { round in
+                    Button { onRound(round) } label: {
+                        VStack(spacing: 9) {
+                            Image(systemName: round.symbol)
+                                .font(.chein(.title3))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: 56, height: 56)
+                                .background(CheinColor.surface, in: Circle())
+                                .shadow(color: .black.opacity(0.10), radius: 1.5, y: 1)
+                            Text(round.title.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(OfficePressStyle())
+                    .accessibilityLabel(Text(round.title.text(lang)))
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 28)
+        }
+    }
+
+    /// The cover runs under the transparent navigation bar and fades into the ground (`.cdirect-hero`).
+    private var cover: some View {
+        CheinPicture(activity.cover)
+            .frame(height: 240)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0.34), location: 0),
+                        .init(color: .clear, location: 0.38),
+                        .init(color: .clear, location: 0.62),
+                        .init(color: CheinColor.ground, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .clipped()
+            .ignoresSafeArea(.container, edges: .top)
+            .accessibilityHidden(true)
+    }
+
+    private func meta(_ symbol: String, _ copy: CheinCopy) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.chein(.caption))
+            Text(copy.text(lang))
+                .font(.chein(.subhead))
+        }
+        .foregroundStyle(CheinColor.textSecondary)
+    }
+}
+
+/// The four hero shortcuts (商家 / 成员 / 团码 / 更多).
+enum L09DirRound: String, CaseIterable, Identifiable {
+    case merchants, members, code, more
+
+    var id: String { rawValue }
+
+    var title: CheinCopy {
+        switch self {
+        case .merchants: CheinCopy(zh: "商家", en: "Merchants")
+        case .members: CheinCopy(zh: "成员", en: "Members")
+        case .code: CheinCopy(zh: "团码", en: "Group code")
+        case .more: CheinCopy(zh: "更多", en: "More")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .merchants: "cup.and.saucer"
+        case .members: "person.2"
+        case .code: "qrcode"
+        case .more: "pencil"
+        }
+    }
+}
+
+/// `.cdirect-sec`: 22 pt bold section title with an optional trailing jump (台账 >).
+struct L09DirSection: View {
+    let title: CheinCopy
+    var jump: CheinCopy?
+    var onJump: (() -> Void)?
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(alignment: .center) {
+            OfficeText(copy: title, style: .title2, weight: .bold)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: CheinSpace.side)
+            if let jump, let onJump {
+                Button(action: onJump) {
+                    HStack(spacing: 3) {
+                        Text(jump.text(lang))
+                            .font(.chein(.subhead, weight: .medium))
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.caption, weight: .semibold))
+                    }
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(OfficePressStyle())
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 32)
+        .padding(.bottom, CheinRadius.s)
+    }
+}
+
+/// `.cdirect-stats`: three numbers on one card, hairlines between the columns.
+struct L09DirStats: View {
+    let items: [(String, CheinCopy)]
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.0)
+                        .font(.chein(.largeTitle, weight: .heavy))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Text(item.1.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .leading) {
+                    if index > 0 {
+                        Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(width: 0.5)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 18)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// `.cdirect-theme`: 92 pt cover, title, facts, two soft pills and 打开剧情与玩法 >.
+struct L09DirThemeCard: View {
+    let activity: L09DirActivity
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                CheinPicture(activity.cover)
+                    .frame(width: 92, height: 92)
+                    .clipShape(CheinRadius.continuous(CheinRadius.s))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(activity.title.text(lang))
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(2)
+                    Text(activity.themeLine.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .padding(.top, 1)
+                    HStack(spacing: 6) {
+                        ForEach(Array(activity.themePills.enumerated()), id: \.offset) { _, pill in
+                            Text(pill.0.text(lang))
+                                .font(.chein(.caption, weight: .medium))
+                                .foregroundStyle(pill.1 ? CheinColor.success : CheinColor.textPrimary)
+                                .padding(.horizontal, 8)
+                                .frame(minHeight: 21)
+                                .background(CheinColor.raised, in: Capsule())
+                        }
+                    }
+                    .padding(.top, 6)
+                    HStack(spacing: 3) {
+                        Text(CheinCopy(zh: "打开剧情与玩法", en: "Open story and play").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.caption, weight: .semibold))
+                    }
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.top, 6)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .contentShape(CheinRadius.continuous(CheinRadius.card))
+        }
+        .buttonStyle(OfficePressStyle())
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityLabel(Text(CheinCopy(zh: "打开剧情与玩法", en: "Open story and play").text(lang)))
+    }
+}
+
+/// `.cdirect-next`: the upcoming sessions, a dot per slot and the kind capsule on the right.
+struct L09DirNextCard: View {
+    let slots: [L09DirSlot]
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            ForEach(slots) { slot in
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    Circle()
+                        .fill(CheinColor.textPrimary)
+                        .frame(width: 8, height: 8)
+                        .padding(.top, 7)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(slot.when.text(lang))
+                            .font(.chein(.subhead, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Text(slot.line.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
+                        Text(slot.arrive.text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(slot.kind.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 24)
+                        .background(CheinColor.raised, in: Capsule())
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// `.cdirect-trow`: one inset-grouped list of the live tools — 30 pt accent tile, title, value, chevron.
+struct L09DirToolsCard: View {
+    let tools: [L09DirTool]
+    let onTool: (L09DirTool) -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        OfficeCard {
+            ForEach(Array(tools.enumerated()), id: \.element.id) { index, tool in
+                Button { onTool(tool) } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        Image(systemName: tool.symbol)
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.onSeal)
+                            .frame(width: 30, height: 30)
+                            .background(CheinColor.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        Text(tool.title.text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let value = tool.value {
+                            Text(value.text(lang))
+                                .font(.chein(.body).monospacedDigit())
+                                .foregroundStyle(CheinColor.textTertiary)
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary.opacity(0.6))
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(OfficePressStyle())
+                .overlay(alignment: .top) {
+                    if index > 0 {
+                        Rectangle()
+                            .fill(CheinColor.textPrimary.opacity(0.10))
+                            .frame(height: 0.5)
+                            .padding(.leading, 58)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `.cdirect-foot`: 退出与暂停规则 above the one primary pill, docked at the bottom over a fade into the ground.
+struct L09DirFoot: View {
+    let title: CheinCopy
+    let enabled: Bool
+    let onRules: () -> Void
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button(action: onRules) {
+                HStack(spacing: 5) {
+                    Image(systemName: "info.circle")
+                    Text(CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules").text(lang))
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.caption, weight: .semibold))
+                }
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textTertiary)
+                .frame(maxWidth: .infinity, minHeight: 43)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(OfficePressStyle())
+            Button(title.text(lang), action: action)
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                .disabled(!enabled)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .padding(.bottom, CheinRadius.xs)
+        .background {
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.3))
+                .ignoresSafeArea(edges: .bottom)
         }
     }
 }

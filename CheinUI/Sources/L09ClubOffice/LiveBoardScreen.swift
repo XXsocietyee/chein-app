@@ -4,7 +4,7 @@ import CheinRoute
 import SwiftUI
 
 /// 队伍状态 (`proto/pages/clubs-b/club-live-board.js`, owner round 3 12-19): one vertical list of team cards on the
-/// light paper set (`r3.LIGHT`). Head: ● 进行中 · topic; stat row 在路上 / 已完成 / 到场 n/m (meter); then a card per
+/// one dark palette (owner-1219g: operator pages use the 首页 / 设置 tokens; `r3.LIGHT` is empty). Head: ● 进行中 · topic; stat row 在路上 / 已完成 / 到场 n/m (meter); then a card per
 /// team: name + status pill, ⌖ where + elapsed, the stop seals n/N, faces + 人数 · 更新时间.
 /// Live: `L09LiveBoardData` for the `activityId` the director opened; refreshes every 15 s while the session runs.
 struct LiveBoardScreen: View {
@@ -16,6 +16,8 @@ struct LiveBoardScreen: View {
     @State private var board: L09LiveBoard?
     @State private var refreshTick = 0
     @State private var refreshing = false
+    /// The team whose full-screen detail is open (owner: tap a card → full-screen modal, Close leading).
+    @State private var openTeam: L09BoardTeam?
     @Environment(\.cheinLang) private var lang
     @Environment(\.office) private var office
     @Environment(\.cheinPushedPage) private var pushed
@@ -49,8 +51,7 @@ struct LiveBoardScreen: View {
             .padding(.bottom, 40)
         }
         .scrollContentBackground(.hidden)
-        .background(CheinPaperLight.ground.ignoresSafeArea())
-        .environment(\.colorScheme, .light)
+        .background(CheinColor.ground.ignoresSafeArea())
         .navigationTitle(CheinCopy(zh: "队伍状态", en: "Team status").text(lang))
         .officeTitleMode(large: true)
         .toolbar {
@@ -68,11 +69,15 @@ struct LiveBoardScreen: View {
                         .rotationEffect(.degrees(refreshing && !reduceMotion ? 360 : 0))
                         .animation(refreshing && !reduceMotion ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: refreshing)
                 }
-                .buttonStyle(CheinPaperCircleStyle(fill: CheinPaperLight.glass, ink: CheinPaperLight.ink))
+                .buttonStyle(CheinPaperCircleStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "刷新", en: "Refresh").text(lang)))
             }
         }
         .cheinHaptic(.light, trigger: refreshTick)
+        .cheinHaptic(.selection, trigger: openTeam?.id)
+        .l09TeamCover(item: $openTeam) { team in
+            L09LiveBoardTeamDetail(team: team, board: board, ended: board?.ended ?? false)
+        }
         .task {
             guard live != nil else { return }
             await reload(spinner: false)
@@ -151,10 +156,14 @@ struct LiveBoardScreen: View {
             .padding(.top, 20)
         LazyVStack(spacing: 11) {
             ForEach(board.teams) { team in
-                card(team, board: board)
+                Button { openTeam = team } label: {
+                    card(team, board: board)
+                }
+                .buttonStyle(OfficePressStyle())
+                .accessibilityHint(Text(CheinCopy(zh: "打开队伍详情", en: "Opens the team detail").text(lang)))
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 29)
         if board.ended {
             Label {
@@ -163,7 +172,7 @@ struct LiveBoardScreen: View {
                 Image(systemName: "lock")
             }
             .font(.chein(.footnote))
-            .foregroundStyle(CheinPaperLight.ink3)
+            .foregroundStyle(CheinColor.textTertiary)
             .frame(maxWidth: .infinity)
             .padding(.top, 24)
         }
@@ -174,20 +183,20 @@ struct LiveBoardScreen: View {
         HStack(spacing: 10) {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(board.ended ? CheinPaperLight.ink3 : CheinPaperLight.green)
+                    .fill(board.ended ? CheinColor.textTertiary : CheinColor.success)
                     .frame(width: 8, height: 8)
                 Text((board.ended ? CheinCopy(zh: "已结束", en: "Ended") : CheinCopy(zh: "进行中", en: "Live")).text(lang))
                     .font(.chein(.subhead, weight: .medium))
-                    .foregroundStyle(CheinPaperLight.ink)
+                    .foregroundStyle(CheinColor.textPrimary)
             }
             if let title = board.title {
                 Text(title)
                     .font(.chein(.subhead, weight: .medium))
-                    .foregroundStyle(CheinPaperLight.ink2)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 6)
         .accessibilityElement(children: .combine)
     }
@@ -197,8 +206,8 @@ struct LiveBoardScreen: View {
         let out = board.teams.filter { $0.state == .moving || $0.state == .answering }.count
         let done = board.teams.filter { $0.state == .finished }.count
         return HStack(alignment: .top, spacing: 12) {
-            stat(value: "\(out)", unit: nil, label: CheinCopy(zh: "在路上", en: "Out now"), dot: CheinPaperLight.seal, meter: nil)
-            stat(value: "\(done)", unit: nil, label: CheinCopy(zh: "已完成", en: "Finished"), dot: CheinPaperLight.green, meter: nil)
+            stat(value: "\(out)", unit: nil, label: CheinCopy(zh: "在路上", en: "Out now"), dot: CheinPaper.seal, meter: nil)
+            stat(value: "\(done)", unit: nil, label: CheinCopy(zh: "已完成", en: "Finished"), dot: CheinColor.success, meter: nil)
             if let checkedIn = board.checkedIn {
                 let meter: Double? = board.expected.flatMap { $0 > 0 ? Double(checkedIn) / Double($0) : nil }
                 stat(value: "\(checkedIn)", unit: board.expected.map { "/\($0)" }, label: CheinCopy(zh: "到场", en: "Checked in"), dot: nil, meter: meter)
@@ -206,7 +215,7 @@ struct LiveBoardScreen: View {
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private func stat(value: String, unit: String?, label: CheinCopy, dot: Color?, meter: Double?) -> some View {
@@ -219,22 +228,22 @@ struct LiveBoardScreen: View {
                 if let unit {
                     Text(unit)
                         .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinPaperLight.ink3)
+                        .foregroundStyle(CheinColor.textTertiary)
                 }
             }
-            .foregroundStyle(CheinPaperLight.ink)
+            .foregroundStyle(CheinColor.textPrimary)
             HStack(spacing: 6) {
                 if let dot { Circle().fill(dot).frame(width: 7, height: 7) }
                 Text(label.text(lang))
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinPaperLight.ink3)
+                    .foregroundStyle(CheinColor.textTertiary)
             }
             if let meter {
                 Capsule()
-                    .fill(CheinPaperLight.ink.opacity(0.08))
+                    .fill(CheinColor.textPrimary.opacity(0.08))
                     .frame(height: 4)
                     .overlay(alignment: .leading) {
-                        Capsule().fill(CheinPaperLight.meter).scaleEffect(x: max(0, min(1, meter)), anchor: .leading)
+                        Capsule().fill(CheinColor.success).scaleEffect(x: max(0, min(1, meter)), anchor: .leading)
                     }
                     .padding(.top, 2)
             }
@@ -244,17 +253,17 @@ struct LiveBoardScreen: View {
     }
 
     private func tone(_ state: L09BoardTeamState, ended: Bool) -> (CheinCopy, Color) {
-        if ended && state != .finished { return (CheinCopy(zh: "未完成", en: "Unfinished"), CheinPaperLight.ink3) }
+        if ended && state != .finished { return (CheinCopy(zh: "未完成", en: "Unfinished"), CheinColor.textTertiary) }
         switch state {
-        case .notStarted: return (CheinCopy(zh: "未出发", en: "Not started"), CheinPaperLight.ink3)
-        case .moving: return (CheinCopy(zh: "在路上", en: "On the way"), CheinPaperLight.seal)
-        case .answering: return (CheinCopy(zh: "答题中", en: "Answering"), CheinPaperLight.orange)
-        case .finished: return (CheinCopy(zh: "已完成", en: "Finished"), CheinPaperLight.green)
-        case .paused: return (CheinCopy(zh: "已暂停", en: "Paused"), CheinPaperLight.orange)
+        case .notStarted: return (CheinCopy(zh: "未出发", en: "Not started"), CheinColor.textTertiary)
+        case .moving: return (CheinCopy(zh: "在路上", en: "On the way"), CheinPaper.seal)
+        case .answering: return (CheinCopy(zh: "答题中", en: "Answering"), CheinColor.warning)
+        case .finished: return (CheinCopy(zh: "已完成", en: "Finished"), CheinColor.success)
+        case .paused: return (CheinCopy(zh: "已暂停", en: "Paused"), CheinColor.warning)
         }
     }
 
-    /// `.tsb-card`: 22 pt cream card, a vermilion hairline while the team is out.
+    /// `.tsb-card`: 20 pt surface card, a vermilion hairline while the team is out.
     private func card(_ team: L09BoardTeam, board: L09LiveBoard) -> some View {
         let out = !board.ended && (team.state == .moving || team.state == .answering)
         let (word, color) = tone(team.state, ended: board.ended)
@@ -263,7 +272,7 @@ struct LiveBoardScreen: View {
             HStack(alignment: .center, spacing: 10) {
                 Text(team.name)
                     .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinPaperLight.ink)
+                    .foregroundStyle(CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 5) {
                     Circle().fill(color).frame(width: 6, height: 6)
@@ -278,16 +287,18 @@ struct LiveBoardScreen: View {
             HStack(spacing: 6) {
                 Image(systemName: "mappin")
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinPaperLight.ink3)
+                    .foregroundStyle(CheinColor.textTertiary)
                 Text(team.issue ?? team.whereText ?? placeFallback(team.state))
                     .font(.chein(.subhead))
-                    .foregroundStyle(team.issue == nil ? CheinPaperLight.ink2 : CheinPaperLight.orange)
+                    .foregroundStyle(team.issue == nil ? CheinColor.textSecondary : CheinColor.warning)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(team.elapsedText ?? "—")
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinPaperLight.ink)
-                    .monospacedDigit()
+                if let elapsed = team.elapsedText {
+                    Text(elapsed)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .monospacedDigit()
+                }
             }
             .padding(.top, 10)
             HStack(spacing: 8) {
@@ -295,7 +306,7 @@ struct LiveBoardScreen: View {
                 Spacer(minLength: 4)
                 Text("\(team.done)/\(total)")
                     .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinPaperLight.ink2)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .monospacedDigit()
             }
             .padding(.top, 13)
@@ -306,20 +317,24 @@ struct LiveBoardScreen: View {
                 if let line = peopleLine(team, ended: board.ended) {
                     Text(line)
                         .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaperLight.ink3)
+                        .foregroundStyle(CheinColor.textTertiary)
                 }
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
             }
             .padding(.top, 12)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinPaperLight.card, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+        .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .strokeBorder(out ? CheinPaperLight.seal.opacity(0.32) : CheinPaperLight.line, lineWidth: out ? 1 : 0.5)
+                .strokeBorder(out ? CheinPaper.seal.opacity(0.32) : CheinPaper.line, lineWidth: out ? 1 : 0.5)
         }
-        .shadow(color: CheinPaperLight.ink.opacity(0.05), radius: 6, y: 2)
+        .shadow(color: Color.black.opacity(0.12), radius: 6, y: 2)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(team.name), \(word.text(lang)), \(team.done)/\(total)"))
     }
@@ -328,7 +343,7 @@ struct LiveBoardScreen: View {
         switch state {
         case .finished: CheinCopy(zh: "已到终点", en: "At the finish").text(lang)
         case .notStarted: CheinCopy(zh: "集合点", en: "Meeting point").text(lang)
-        default: "—"
+        default: CheinCopy(zh: "位置未更新", en: "No position yet").text(lang)
         }
     }
 
@@ -351,16 +366,16 @@ struct LiveBoardScreen: View {
                 Text(glyph)
                     .font(.cheinSerif(13, relativeTo: .footnote))
                     .dynamicTypeSize(.large)
-                    .foregroundStyle(stamped ? CheinPaperLight.onSeal : (cur ? CheinPaperLight.seal : CheinPaperLight.ink3))
+                    .foregroundStyle(stamped ? CheinPaper.onSeal : (cur ? CheinPaper.seal : CheinColor.textTertiary))
                     .frame(minWidth: 26, minHeight: 26)
                     .background {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(stamped ? CheinPaperLight.seal : Color.clear)
+                            .fill(stamped ? CheinPaper.seal : Color.clear)
                     }
                     .overlay {
                         if !stamped {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .strokeBorder(cur ? CheinPaperLight.seal : CheinPaperLight.ink3.opacity(0.35), lineWidth: cur ? 1.5 : 1)
+                                .strokeBorder(cur ? CheinPaper.seal : CheinColor.textTertiary.opacity(0.35), lineWidth: cur ? 1.5 : 1)
                         }
                     }
             }
@@ -377,14 +392,14 @@ struct LiveBoardScreen: View {
                 CheinPicture(L09LiveBoardFixture.faces[(start + index) % L09LiveBoardFixture.faces.count])
                     .frame(width: 28, height: 28)
                     .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(CheinPaperLight.card, lineWidth: 2))
+                    .overlay(Circle().strokeBorder(CheinColor.surface, lineWidth: 2))
             }
             if count > 4 {
                 Text("+\(count - 4)")
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinPaperLight.card)
+                    .foregroundStyle(CheinColor.surface)
                     .frame(minWidth: 28, minHeight: 28)
-                    .background(CheinPaperLight.ink, in: Circle())
+                    .background(CheinColor.textPrimary, in: Circle())
             }
         }
         .accessibilityHidden(true)
@@ -392,18 +407,18 @@ struct LiveBoardScreen: View {
 
     private var skeleton: some View {
         VStack(alignment: .leading, spacing: 11) {
-            RoundedRectangle(cornerRadius: 6).fill(CheinPaperLight.line).frame(width: 180, height: 18)
+            RoundedRectangle(cornerRadius: 6).fill(CheinPaper.line).frame(width: 180, height: 18)
             HStack(spacing: 12) {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 8).fill(CheinPaperLight.line).frame(height: 60)
+                    RoundedRectangle(cornerRadius: 8).fill(CheinPaper.line).frame(height: 60)
                 }
             }
             .padding(.top, 10)
             ForEach(0..<3, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.card).fill(CheinPaperLight.card).frame(height: 170)
+                RoundedRectangle(cornerRadius: CheinRadius.card).fill(CheinColor.surface).frame(height: 170)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 6)
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
@@ -413,29 +428,194 @@ struct LiveBoardScreen: View {
         VStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(.chein(.title2))
-                .foregroundStyle(CheinPaperLight.ink2)
+                .foregroundStyle(CheinColor.textSecondary)
                 .frame(width: 58, height: 58)
-                .background(CheinPaperLight.card, in: Circle())
+                .background(CheinColor.surface, in: Circle())
                 .accessibilityHidden(true)
             Text(title.text(lang))
                 .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinPaperLight.ink)
+                .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
             if let action, let run {
                 Button(action: run) {
                     Text(action.text(lang))
                         .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinPaperLight.card)
+                        .foregroundStyle(CheinColor.surface)
                         .padding(.horizontal, 22)
                         .frame(minHeight: CheinHit.minimum)
-                        .background(CheinPaperLight.ink, in: Capsule())
+                        .background(CheinColor.textPrimary, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 60)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+// MARK: - Team detail (E full-screen cover)
+
+private extension View {
+    /// The team detail as a full-screen cover on iOS (a sheet on macOS, which has no covers).
+    @ViewBuilder
+    func l09TeamCover<V: View>(item: Binding<L09BoardTeam?>, @ViewBuilder content: @escaping (L09BoardTeam) -> V) -> some View {
+        #if os(iOS)
+        fullScreenCover(item: item) { team in content(team) }
+        #else
+        sheet(item: item) { team in content(team) }
+        #endif
+    }
+}
+
+/// `teamCover` in `club-live-board.js`: the team's name, status · where, the stop ring with 用时, and the stop seals.
+/// The member list, positions map and per-stop answers need fields the board projection doesn't carry yet, so only
+/// what the board knows is shown. Close sits at `.cancellationAction` (leading).
+struct L09LiveBoardTeamDetail: View {
+    let team: L09BoardTeam
+    let board: L09LiveBoard?
+    let ended: Bool
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
+
+    private var total: Int { team.total ?? board?.stopGlyphs.count ?? 0 }
+
+    private var tone: (CheinCopy, Color) {
+        if ended && team.state != .finished { return (CheinCopy(zh: "未完成", en: "Unfinished"), CheinColor.textTertiary) }
+        switch team.state {
+        case .notStarted: return (CheinCopy(zh: "未出发", en: "Not started"), CheinColor.textTertiary)
+        case .moving: return (CheinCopy(zh: "在路上", en: "On the way"), CheinPaper.seal)
+        case .answering: return (CheinCopy(zh: "答题中", en: "Answering"), CheinColor.warning)
+        case .finished: return (CheinCopy(zh: "已完成", en: "Finished"), CheinColor.success)
+        case .paused: return (CheinCopy(zh: "已暂停", en: "Paused"), CheinColor.warning)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if ended {
+                        Label {
+                            Text(CheinCopy(zh: "本场已结束，位置不再显示", en: "Session ended — positions hidden").text(lang))
+                        } icon: {
+                            Image(systemName: "lock")
+                        }
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                        .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+                        .padding(.bottom, CheinSpace.titleToContent)
+                    }
+                    Text(team.name)
+                        .font(.chein(.title1, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 6) {
+                        Circle().fill(tone.1).frame(width: 7, height: 7)
+                        Text(tone.0.text(lang))
+                            .font(.chein(.subhead, weight: .medium))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        if let place = team.issue ?? team.whereText {
+                            Text("·").foregroundStyle(CheinColor.textTertiary)
+                            Text(place)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(team.issue == nil ? CheinColor.textSecondary : CheinColor.warning)
+                                .lineLimit(2)
+                        }
+                    }
+                    .padding(.top, 6)
+                    .accessibilityElement(children: .combine)
+                    HStack(alignment: .center, spacing: 28) {
+                        ring
+                        if let elapsed = team.elapsedText {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(elapsed)
+                                    .font(.chein(.largeTitle, weight: .bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                Text(CheinCopy(zh: "用时", en: "Time").text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.top, CheinSpace.titleToContent)
+                    if let count = team.memberCount {
+                        Text(CheinCopy(zh: "成员", en: "Members").text(lang))
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.top, CheinSpace.sectionTop)
+                        HStack {
+                            Text(CheinCopy(zh: "\(count) 人", en: "\(count) people").text(lang))
+                                .font(.chein(.body))
+                                .foregroundStyle(CheinColor.textPrimary)
+                            Spacer(minLength: CheinSpace.side)
+                            if let updated = team.updatedText {
+                                Text(updated)
+                                    .font(.chein(.subhead))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                            }
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+                        .padding(.top, CheinRadius.s)
+                        .accessibilityElement(children: .combine)
+                    }
+                    Label {
+                        Text(CheinCopy(zh: "仅导演和队长可见", en: "Directors and leaders only").text(lang))
+                    } icon: {
+                        Image(systemName: "lock")
+                    }
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 28)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, 40)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(CheinColor.ground.ignoresSafeArea())
+            .officeTitleMode(large: false)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: {
+                        Text(CheinCopy(zh: "关闭", en: "Close").text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                }
+            }
+        }
+    }
+
+    /// `P.c7.ring`: done / total on a 30 pt-radius arc, green when finished, vermilion otherwise.
+    private var ring: some View {
+        let progress = total > 0 ? Double(team.done) / Double(total) : 0
+        return ZStack {
+            Circle().stroke(CheinColor.textPrimary.opacity(0.10), lineWidth: 8)
+            Circle()
+                .trim(from: 0, to: max(0, min(1, progress)))
+                .stroke(team.state == .finished ? CheinColor.success : CheinPaper.seal, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text("\(team.done)")
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text("/\(total)")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .monospacedDigit()
+        }
+        .frame(width: 68, height: 68)
+        .accessibilityElement()
+        .accessibilityLabel(Text(CheinCopy(zh: "完成 \(team.done) / \(total) 站", en: "\(team.done) of \(total) stops").text(lang)))
     }
 }
 

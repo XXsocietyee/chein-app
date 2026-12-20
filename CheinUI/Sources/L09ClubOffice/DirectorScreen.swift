@@ -5,8 +5,9 @@ import SwiftUI
 /// `club-director` — 活动导演台, the host console for one session of a game topic
 /// (`proto/pages/clubs-b/club-director.js`; the mini-program folded it into topic-detail). Opened from the club's
 /// 管理 tab (活动导演台 on a game project → sheet 选择场次) and from `club-workbench`.
-/// States: not-started (准备总览), live (teams, pills, leaderboard), paused (banner), ended (复盘), no-permission,
-/// offline (pills disabled, 开始离线记录). Pop-ups are the kit's: A alerts for the confirms, C sheets, D sheets
+/// States (proto aliases): not-started = 已确认 hero + 开始准备 → 准备总览; live = 进行中 hero, 核销, 主题, 接下来,
+/// 现场 tools + 结束活动; paused = live + banner + 恢复本局; ended = 已结束 + 查看结算报告 → 复盘; no-permission; offline
+/// (网络连接失败 + 重新连接). Pop-ups are the kit's: A alerts for the confirms, C sheets, D sheets
 /// for 角色分配 and the three with a textarea, toasts through `office.report`. Sample data only — there is no live provider yet.
 struct DirectorScreen: View {
     static let states: [String] = ["not-started", "live", "paused", "ended", "no-permission", "offline"]
@@ -46,29 +47,49 @@ struct DirectorScreen: View {
         })
     }
 
+    private var activity: L09DirActivity { L09DirFixture.activity }
+
+    /// Proto aliases: live / paused → running, not-started → confirmed, offline → network; `preparing` (D1) and
+    /// `recap` (D9) are the pages 开始准备 and 查看结算报告 lead to.
+    private var navTitle: CheinCopy? {
+        switch state {
+        case "preparing": CheinCopy(zh: "准备总览", en: "Prep overview")
+        case "recap": CheinCopy(zh: "活动复盘", en: "Event recap")
+        case "offline", "no-permission": CheinCopy(zh: "活动导演台", en: "Event director desk")
+        default: nil
+        }
+    }
+
+    private var isActivityPage: Bool { ["not-started", "live", "paused", "ended"].contains(state) }
+
     var body: some View {
-        OfficePage(title: CheinCopy(zh: "活动导演台", en: "Event director desk")) {
-            if state == "no-permission" {
-                noPermission
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    L09DirHead(state: state)
-                    if state == "ended" {
-                        L09DirRecap(onCopy: copyRecap)
-                    } else {
-                        banner
-                        if state == "not-started" {
-                            prepBody
-                        } else {
-                            liveBody
-                        }
-                        actions
-                    }
+        OfficePage(
+            title: navTitle ?? CheinCopy(zh: "活动导演台", en: "Event director desk"),
+            navTitle: navTitle,
+            showsLargeTitle: navTitle != nil
+        ) {
+            Group {
+                switch state {
+                case "no-permission":
+                    noPermission
+                case "offline":
+                    offlineStatus
+                case "preparing":
+                    prepPage
+                case "recap":
+                    L09DirRecap(onCopy: copyRecap)
+                default:
+                    activityPage
                 }
-                .animation(CheinMotion.push, value: state)
+            }
+            .animation(CheinMotion.push, value: state)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if isActivityPage, !activity.isEmpty {
+                L09DirFoot(title: footTitle, enabled: true, onRules: { open(.rules) }, action: footAction)
             }
         }
-        .clubSheet(item: shown, kind: { $0.full || $0 == .roles ? .tall : .medium }) { item in
+        .clubSheet(item: shown, kind: { $0.full || $0.tall ? .tall : .medium }) { item in
             if item.full { fullSheet(item) } else { halfSheet(item) }
         }
         .officeAlert(isPresented: $asking) {
@@ -105,117 +126,134 @@ struct DirectorScreen: View {
         )
     }
 
-    @ViewBuilder private var banner: some View {
-        if offline {
-            OfficeBanner(copy: CheinCopy(
-                zh: "网络未连接。现场操作先记在纸上，恢复网络后再导入。",
-                en: "You're offline. Write on-site actions on paper and import them when you're back online."
-            ))
-            .padding(.top, CheinRadius.s)
-        } else if state == "paused" {
-            OfficeBanner(
-                copy: CheinCopy(zh: "本局已暂停。玩家不能继续提交。", en: "This session is paused. Players can't submit."),
-                symbol: "info.circle",
-                tint: CheinColor.textSecondary
+    /// `network` (offline alias): the kit error box with 重新连接.
+    private var offlineStatus: some View {
+        OfficeStatus(
+            symbol: "wifi.slash",
+            title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"),
+            detail: CheinCopy(zh: "活动导演台暂时无法打开", en: "The director desk can't open right now"),
+            actionTitle: CheinCopy(zh: "重新连接", en: "Reconnect"),
+            hugAction: true,
+            action: { withAnimation(CheinMotion.push) { state = "live" } }
+        )
+    }
+
+    /// H3 (已确认) / H4 (进行中) / H6 (已结束): hero, 核销, 主题, 接下来 and — while running — 现场.
+    @ViewBuilder private var activityPage: some View {
+        if activity.isEmpty {
+            OfficeStatus(
+                symbol: "calendar",
+                title: CheinCopy(zh: "还没有活动", en: "No activity yet"),
+                detail: CheinCopy(zh: "在俱乐部管理里开一场", en: "Open one in club management"),
+                actionTitle: CheinCopy(zh: "俱乐部管理", en: "Club management"),
+                hugAction: true,
+                action: { office.open("club-workbench") }
             )
-            .padding(.top, CheinRadius.s)
-            .transition(.opacity)
+            .padding(.top, CheinSpace.titleToContent)
+        } else {
+            let ended = state == "ended"
+            VStack(alignment: .leading, spacing: 0) {
+                L09DirHero(activity: activity, status: heroStatus, ended: ended) { round in
+                    switch round {
+                    case .merchants: open(.merchants)
+                    case .members: open(.members)
+                    case .code: open(.code)
+                    case .more: open(.more)
+                    }
+                }
+                if state == "paused" {
+                    OfficeBanner(
+                        copy: CheinCopy(zh: "本局已暂停。玩家不能继续提交。", en: "This session is paused. Players can't submit."),
+                        symbol: "info.circle",
+                        tint: CheinColor.textSecondary
+                    )
+                    .padding(.top, CheinSpace.titleToContent)
+                    .transition(.opacity)
+                }
+                if state != "not-started" {
+                    L09DirSection(
+                        title: CheinCopy(zh: "核销", en: "Redemption"),
+                        jump: CheinCopy(zh: "台账", en: "Ledger"),
+                        onJump: { office.open("club-checkin") }
+                    )
+                    L09DirStats(items: [
+                        (ended ? "0" : activity.pending, CheinCopy(zh: "待我核销", en: "To redeem")),
+                        (ended ? activity.total : activity.verified, CheinCopy(zh: "我已核销", en: "Redeemed by me")),
+                        (activity.total, CheinCopy(zh: "本场总人数", en: "In this session"))
+                    ])
+                }
+                L09DirSection(title: CheinCopy(zh: "主题", en: "Theme"))
+                L09DirThemeCard(activity: activity) { office.open("club-topic-story") }
+                if !activity.slots.isEmpty {
+                    L09DirSection(title: CheinCopy(zh: "接下来", en: "Up next"))
+                    L09DirNextCard(slots: activity.slots)
+                }
+                if state == "live" || state == "paused", !activity.tools.isEmpty {
+                    L09DirSection(title: CheinCopy(zh: "现场", en: "On site"))
+                    L09DirToolsCard(tools: activity.tools) { tool in
+                        switch tool.target {
+                        case .liveBoard: office.open("club-live-board")
+                        case .sheet(let pill): open(pill)
+                        }
+                    }
+                }
+            }
         }
     }
 
-    /// not-started: 准备总览 — stations, signed-in teams, the merchant warn line.
-    private var prepBody: some View {
+    private var heroStatus: CheinCopy {
+        switch state {
+        case "not-started": CheinCopy(zh: "已确认", en: "Confirmed")
+        case "ended": CheinCopy(zh: "已结束", en: "Ended")
+        case "paused": CheinCopy(zh: "已暂停", en: "Paused")
+        default: CheinCopy(zh: "进行中", en: "Live")
+        }
+    }
+
+    private var footTitle: CheinCopy {
+        switch state {
+        case "not-started": CheinCopy(zh: "开始准备", en: "Start preparing")
+        case "ended": CheinCopy(zh: "查看结算报告", en: "View settlement report")
+        case "paused": CheinCopy(zh: "恢复本局", en: "Resume this session")
+        default: CheinCopy(zh: "结束活动", en: "End event")
+        }
+    }
+
+    private func footAction() {
+        switch state {
+        case "not-started": present(.prepare)
+        case "ended": withAnimation(CheinMotion.push) { state = "recap" }
+        case "paused": present(.resume)
+        default: present(.end)
+        }
+    }
+
+    /// D1 准备总览: stations, teams and roles, 开始活动 and the warn line.
+    private var prepPage: some View {
         VStack(alignment: .leading, spacing: 0) {
-            OfficeSection(CheinCopy(zh: "准备总览", en: "Prep overview"))
-            L09DirGroupTitle(copy: CheinCopy(zh: "节点状态 · 6/7 站就绪", en: "Stations · 6/7 ready"))
+            L09DirGroupTitle(copy: CheinCopy(zh: "站点准备", en: "Stop readiness"))
             OfficeCard {
                 ForEach(L09DirFixture.stations) { item in
                     L09DirRow(title: item.name, value: item.status, tone: item.tone)
                 }
             }
-            L09DirGroupTitle(copy: CheinCopy(zh: "队伍进度 · 3 支队伍已签到", en: "Team progress · 3 teams checked in"))
+            L09DirGroupTitle(copy: CheinCopy(zh: "队伍与角色", en: "Teams and roles"))
             OfficeCard {
                 ForEach(L09DirFixture.ready) { team in
                     teamRow(team)
                 }
             }
-            L09DirNote(
-                copy: CheinCopy(zh: "外白渡桥的商家还没确认承接，开始前请联系商家", en: "The Waibaidu Bridge merchant hasn't confirmed yet. Contact the merchant before starting"),
-                warn: true
-            )
-        }
-    }
-
-    /// live / paused / offline: teams, the six pills, the leaderboard with 隐藏榜单 / 显示榜单.
-    private var liveBody: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            OfficeSection(CheinCopy(zh: "队伍", en: "Team")) {
-                // 队伍状态 (club-live-board): every team's card, stop seals and elapsed time.
-                Button { office.open("club-live-board") } label: {
-                    OfficeText(copy: CheinCopy(zh: "队伍状态", en: "Team status"), style: .subhead, weight: .semibold)
-                        .frame(minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(offline)
-            }
-            OfficeCard {
-                ForEach(L09DirFixture.live) { team in
-                    teamRow(team)
-                }
-            }
-            OfficeWrap(spacing: CheinRadius.xs) {
-                ForEach(L09DirPill.allCases) { pill in
-                    OfficeMiniButton(title: pill.title.text(lang), prominent: false, enabled: !offline) {
-                        open(pill)
-                    }
-                    .opacity(offline ? 0.4 : 1)
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
-            OfficeSection(CheinCopy(zh: "排行榜", en: "Leaderboard")) {
-                OfficeMiniButton(
-                    title: (boardOn ? CheinCopy(zh: "隐藏榜单", en: "Hide leaderboard") : CheinCopy(zh: "显示榜单", en: "Show leaderboard")).text(lang),
-                    prominent: false,
-                    enabled: !offline
-                ) {
-                    present(boardOn ? .hideBoard : .showBoard)
-                }
-                .opacity(offline ? 0.4 : 1)
-            }
-            OfficeCard {
-                ForEach(L09DirFixture.board) { item in
-                    L09DirRankRow(item: item)
-                }
-            }
-            .opacity(boardOn ? 1 : 0.4)
-            .animation(CheinMotion.glass, value: boardOn)
-            if !boardOn {
-                L09DirNote(copy: CheinCopy(zh: "榜单已对玩家隐藏", en: "Leaderboard hidden from players"))
+            Button(CheinCopy(zh: "开始活动", en: "Start event").text(lang)) { tryStart() }
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.titleToContent)
+            if !L09DirFixture.stations.isEmpty {
+                L09DirNote(
+                    copy: CheinCopy(zh: "外白渡桥的商家还没确认承接", en: "The Waibaidu Bridge merchant hasn't confirmed yet"),
+                    warn: true
+                )
             }
         }
-    }
-
-    /// The CTA row sits in the flow, not sticky: a stuck bar covers the leaderboard on the first screen.
-    @ViewBuilder private var actions: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
-            switch state {
-            case "not-started":
-                CheinButton(CheinCopy(zh: "开始准备", en: "Start preparing").text(lang), kind: .secondary) { present(.prepare) }
-                CheinButton(CheinCopy(zh: "确认开局", en: "Confirm start").text(lang)) { tryStart() }
-            case "offline":
-                CheinButton(CheinCopy(zh: "开始离线记录", en: "Start offline notes").text(lang)) { present(.offline) }
-            case "paused":
-                CheinButton(CheinCopy(zh: "恢复本局", en: "Resume this session").text(lang)) { present(.resume) }
-                OfficeDangerButton(title: CheinCopy(zh: "结束活动", en: "End event").text(lang)) { present(.end) }
-            default:
-                CheinButton(CheinCopy(zh: "暂停本局", en: "Pause this session").text(lang), kind: .secondary) { present(.pauseRun) }
-                OfficeDangerButton(title: CheinCopy(zh: "结束活动", en: "End event").text(lang)) { present(.end) }
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
     }
 
     private func teamRow(_ team: L09DirTeam) -> some View {
@@ -298,6 +336,106 @@ struct DirectorScreen: View {
                 // The prototype keeps 确认处理 disabled: picking an incident and a mode only toasts.
                 CheinButton(CheinCopy(zh: "确认处理", en: "Confirm handling").text(lang), enabled: false) {}
             }
+        case .members:
+            OfficeTallSheet(title: L09DirPill.members.title) {
+                ForEach(Array(L09DirFixture.members.enumerated()), id: \.offset) { index, name in
+                    HStack(spacing: CheinRadius.s) {
+                        OfficeMark(name: name.zh, diameter: 44)
+                        OfficeText(copy: name, style: .body, weight: .bold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .overlay(alignment: .top) {
+                        if index > 0 { Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5).padding(.leading, 56) }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                OfficeCard {
+                    OfficeLine(
+                        title: L09DirPill.broadcast.title.text(lang),
+                        subtitle: CheinCopy(zh: "选队伍发一条现场通知", en: "Send a notice to chosen teams").text(lang),
+                        showsChevron: true
+                    ) {
+                        sheet = nil
+                        broadcast = ""
+                        full = .broadcast
+                    }
+                }
+                .padding(.horizontal, -CheinSpace.side)
+            } dock: {
+                EmptyView()
+            }
+        case .merchants:
+            OfficeTallSheet(title: L09DirPill.merchants.title, subtitle: activity.title) {
+                L09DirGroupTitle(copy: CheinCopy(zh: "站点", en: "Stops"), inset: false)
+                VStack(spacing: 0) {
+                    ForEach(L09DirFixture.stations) { item in
+                        L09DirRow(title: item.name, value: item.status, tone: item.tone)
+                    }
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            } dock: {
+                EmptyView()
+            }
+        case .code:
+            OfficeSheet(title: L09DirPill.code.title, onClose: { sheet = nil }) {
+                VStack(spacing: 0) {
+                    Image(systemName: "qrcode")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(Color.black)
+                        .padding(18)
+                        .frame(width: 200, height: 200)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .accessibilityLabel(Text(CheinCopy(zh: "团码", en: "Group code").text(lang)))
+                    OfficeText(copy: activity.title, style: .body, weight: .bold, alignment: .center)
+                        .padding(.top, 14)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 28)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                OfficeText(copy: CheinCopy(zh: "仅限本场", en: "This session only"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+            }
+        case .more:
+            OfficeTallSheet(title: L09DirPill.more.title) {
+                VStack(spacing: 0) {
+                    L09DirRow(title: CheinCopy(zh: "编辑主题内容", en: "Edit theme content")) { sheet = nil; office.open("club-topic-detail") }
+                    L09DirRow(title: CheinCopy(zh: "剧情与玩法", en: "Story and play")) { sheet = nil; office.open("club-topic-story") }
+                    L09DirRow(title: CheinCopy(zh: "核销台账", en: "Redemption ledger")) { sheet = nil; office.open("club-checkin") }
+                    L09DirRow(title: CheinCopy(zh: "场次管理", en: "Sessions")) { sheet = nil; office.open("club-event-ops") }
+                    L09DirRow(title: L09DirPill.rules.title) { sheet = L09DirPill.rules }
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            } dock: {
+                EmptyView()
+            }
+        case .rules:
+            OfficeTallSheet(title: L09DirPill.rules.title) {
+                ForEach(Array(L09DirFixture.rules.enumerated()), id: \.offset) { _, group in
+                    L09DirGroupTitle(copy: group.0, inset: false)
+                    VStack(spacing: 0) {
+                        ForEach(Array(group.1.enumerated()), id: \.offset) { index, rule in
+                            VStack(alignment: .leading, spacing: 4) {
+                                OfficeText(copy: rule.0, style: .subhead, weight: .bold, color: rule.2.color)
+                                if let detail = rule.1 {
+                                    OfficeText(copy: detail, style: .caption, color: CheinColor.textSecondary)
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 15)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .overlay(alignment: .top) {
+                                if index > 0 { Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5).padding(.leading, 14) }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                }
+            } dock: {
+                EmptyView()
+            }
         default:
             EmptyView()
         }
@@ -324,12 +462,13 @@ struct DirectorScreen: View {
         case .broadcast:
             OfficeTallSheet(title: L09DirPill.broadcast.title) {
                 OfficeText(copy: CheinCopy(zh: "发给 24 人", en: "Sending to 24 people"), style: .footnote, color: CheinColor.textSecondary)
-                Picker(CheinCopy(zh: "范围", en: "Radius").text(lang), selection: $scope) {
-                    ForEach(Array(L09DirFixture.scopes.enumerated()), id: \.offset) { index, item in
-                        Text(item.text(lang)).tag(index)
-                    }
-                }
-                .pickerStyle(.segmented)
+                // The kit's segmented track (seam rule), not an unskinned system `.segmented` picker.
+                CheinPaperSegmented(
+                    L09DirFixture.scopes.map { $0.text(lang) },
+                    selected: scope,
+                    select: { scope = $0 }
+                )
+                .accessibilityLabel(Text(CheinCopy(zh: "范围", en: "Scope").text(lang)))
                 OfficeFieldLabel(title: CheinCopy(zh: "内容", en: "Content"), required: true)
                 L09DirTextArea(
                     placeholder: CheinCopy(zh: "写点什么，比如：第 3 站临时排队，先去第 4 站", en: "Write something, for example: station 3 has a queue, go to station 4 first"),
@@ -401,6 +540,7 @@ struct DirectorScreen: View {
         switch item {
         case .prepare:
             prepared = true
+            withAnimation(CheinMotion.push) { state = "preparing" }
             office.report(CheinCopy(zh: "已进入准备", en: "Preparing"), .success)
         case .start:
             prepared = false

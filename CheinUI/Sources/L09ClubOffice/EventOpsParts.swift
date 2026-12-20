@@ -195,3 +195,10 @@ extension View {
         #endif
     }
 }
+
+/// The roster's check-in correction window (`roster.correctionStart` / `correctionEnd`): the note shows `until`, the
+/// ⓘ rule alert shows the whole `window`.
+struct L09EventOpsCorrection: Equatable {
+    let until: String
+    let window: String
+}
