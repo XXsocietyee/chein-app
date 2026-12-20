@@ -232,6 +232,87 @@ final class L01FrameLive: L01FrameData {
         return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
     }
 
+    // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)
+
+    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+        guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
+        let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
+        do {
+            let items = try await reader.section(core)
+            var seen = Set<HomeFeedDestination>()
+            let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> {
+        guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
+        guard page > 0 else { return .empty }
+        do {
+            let result = try await reader.page(query: HomeFeedQuery(kind: activities ? .activities : .topics), number: page)
+            let rows = result.items.map(L01FrameLive.homeCard)
+            if rows.isEmpty && page == 1 { return .empty }
+            return .loaded(L01LiveHomePage(cards: rows, hasMore: result.hasMore && !rows.isEmpty))
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    func l01HomeCounts() async -> L01LiveHomeCounts {
+        guard let session, session.isSignedIn else { return L01LiveHomeCounts(unread: nil, tickets: nil) }
+        var unread: Int?
+        let inbox: MessagingSessionReader = session.messagingReader
+        if inbox.isConfigured, let rows = try? await inbox.messagingConversations() {
+            unread = rows.reduce(0) { $0 + max(0, $1.unread ?? 0) }
+        }
+        var tickets: Int?
+        if let wallet = try? await session.ticketWalletReader.ticketWallet() {
+            tickets = wallet.tickets.filter { $0.isWalletUsable }.count
+        }
+        return L01LiveHomeCounts(unread: unread, tickets: tickets)
+    }
+
+    private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
+        let isActivity: Bool
+        let id: String
+        switch item.id {
+        case .activity(let value): isActivity = true; id = String(value)
+        case .topic(let value): isActivity = false; id = String(value)
+        }
+        let tags = item.feedTags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        var distance: String?
+        if let meters = item.distanceMeters, meters.isFinite, meters >= 0 {
+            distance = meters < 1000 ? "\(Int(meters.rounded())) m" : String(format: "%.1f km", meters / 1000)
+        }
+        var time = ""
+        if let raw = item.startDate, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            time = HomeFeedDate.display(raw, locale: Locale.current)
+        }
+        var price: Int?
+        if let amount = item.amount {
+            let value = NSDecimalNumber(decimal: amount).doubleValue
+            if value.isFinite, value >= 0 { price = Int(value.rounded(.up)) }
+        }
+        var stops: Int?
+        if case .topic(let topic) = item { stops = topic.locationCount }
+        return L01LiveHomeCard(
+            id: id,
+            isActivity: isActivity,
+            title: item.name,
+            eyebrow: item.featuredClubText ?? tags.first ?? "",
+            price: price,
+            time: time,
+            place: item.place ?? "",
+            coverURL: nonempty(item.imageURL),
+            distance: distance,
+            beta: item.isBeta,
+            productType: item.productType,
+            stops: stops
+        )
+    }
+
     // MARK: 本月足迹
 
     func l01Month() async -> CheinLoad<L01LiveMonth> {
