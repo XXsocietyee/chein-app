@@ -798,3 +798,13 @@ struct StubDash: Shape {
         return path
     }
 }
+
+/// Vertical tear line between a coupon's value stub and its body.
+private struct StubDash: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        return path
+    }
+}
