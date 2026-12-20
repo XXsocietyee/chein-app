@@ -14,12 +14,24 @@ enum RegionalLaunchConfiguration {
             ReviewedAreaSwitch.installReleaseMoneyDerivation(host: e2e.reviewed?.regional.apiConfiguration?.baseURL.host)
             // F-14: requests are rewritten to TEST, which serves the topic edit-request and publish-status routes.
             TestHostOnlyRouteAdmission.testHostActive = true
-            return e2e
+            return selectingOfficialPublicSource(e2e)
         }
         #endif
         let shipped = shippedComposition(build: .current)
         ReviewedAreaSwitch.installReleaseMoneyDerivation(host: shipped.reviewed?.regional.apiConfiguration?.baseURL.host)
-        return shipped
+        return selectingOfficialPublicSource(shipped)
+    }
+
+    /// OD 2026-12-19 #1 (QA-201): official events are live in v1. The China deployment that carries the
+    /// official-event read grant selects its public source, so guest api/official/events reads are composed
+    /// instead of failing as notConfigured. A deployment without the grant keeps the selection empty.
+    @MainActor static func selectingOfficialPublicSource(_ root: AppCompositionRoot) -> AppCompositionRoot {
+        guard let reviewed = root.reviewed, reviewed.regional.market == .china,
+              reviewed.reads.contains(.officialPublicEventCatalogAndDetail),
+              let api = reviewed.regional.apiConfiguration else { return root }
+        root.officialPublicEventReadSelection.select(
+            try? OfficialPublicEventReadSource(baseURL: api.baseURL, namespace: reviewed.storageScope.service))
+        return root
     }
 
     /// China selection uses `ReviewedAppDeployment` through `reviewedComposition` and the
