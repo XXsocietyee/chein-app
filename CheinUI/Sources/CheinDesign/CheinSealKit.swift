@@ -63,18 +63,37 @@ public struct CheinSeal: View {
     let size: CGFloat
     let rotation: Double
     let off: Bool
+    /// Topic detail uses the paper seal (`angle` / `stamped`); the home seal book uses `rotation` / `off`.
+    let paperStyle: Bool
 
     public init(_ glyph: String, size: CGFloat = 28, rotation: Double = 0, off: Bool = false) {
         self.glyph = glyph
         self.size = size
         self.rotation = rotation
         self.off = off
+        self.paperStyle = false
+    }
+
+    public init(_ glyph: String, size: CGFloat = 26, angle: Double = 0, stamped: Bool = true) {
+        self.glyph = glyph
+        self.size = size
+        self.rotation = angle
+        self.off = !stamped
+        self.paperStyle = true
     }
 
     public var body: some View {
+        Group {
+            if paperStyle { paperBody } else { sealBookBody }
+        }
+        .rotationEffect(.degrees(rotation))
+        .accessibilityHidden(true)
+    }
+
+    private var sealBookBody: some View {
         let corner = size * 0.12
         let tone = off ? CheinSealTone.ink3 : CheinSealTone.onSeal
-        RoundedRectangle(cornerRadius: corner, style: .continuous)
+        return RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(off ? Color.clear : CheinSealTone.seal)
             .overlay {
                 if off {
@@ -96,8 +115,26 @@ public struct CheinSeal: View {
             }
             .frame(width: size, height: size)
             .shadow(color: off ? .clear : Color.black.opacity(0.08), radius: 0, y: 1)
-            .rotationEffect(.degrees(rotation))
-            .accessibilityHidden(true)
+    }
+
+    private var paperBody: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.12, style: .continuous)
+        let stamped = !off
+        return Text(glyph)
+            .font(.cheinSerif(size * 0.54, relativeTo: .body))
+            .dynamicTypeSize(.large)
+            .foregroundStyle(stamped ? CheinPaper.onSeal : CheinPaper.ink3)
+            .frame(width: size, height: size)
+            .background {
+                if stamped { shape.fill(CheinPaper.seal) } else { shape.strokeBorder(CheinPaper.ink3, lineWidth: 1.2) }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: stamped ? [] : [3, 2]))
+                    .foregroundStyle(stamped ? CheinPaper.onSeal : CheinPaper.ink3)
+                    .opacity(stamped ? 0.55 : 0.35)
+                    .padding(size * 0.08)
+            }
     }
 }
 
@@ -124,26 +161,53 @@ public struct CheinPerforatedPaper: Shape {
 
 /// `.a1-stamp`: a perforated postage stamp framing its own picture (6 pt paper, hairline inside the frame).
 public struct CheinStamp<Picture: View>: View {
-    let width: CGFloat
-    let height: CGFloat
+    let width: CGFloat?
+    let height: CGFloat?
+    let border: CGFloat
+    let hole: CGFloat
+    let pitch: CGFloat
     let picture: Picture
 
     public init(width: CGFloat, height: CGFloat, @ViewBuilder picture: () -> Picture) {
         self.width = width
         self.height = height
+        self.border = 6
+        self.hole = 2.8
+        self.pitch = 8
+        self.picture = picture()
+    }
+
+    /// Topic list and detail stamps size themselves from the picture, with a paper border and perforated edge.
+    public init(border: CGFloat = 9, hole: CGFloat = 3.6, pitch: CGFloat = 10, @ViewBuilder picture: () -> Picture) {
+        self.width = nil
+        self.height = nil
+        self.border = border
+        self.hole = hole
+        self.pitch = pitch
         self.picture = picture()
     }
 
     public var body: some View {
-        CheinPerforatedPaper()
-            .fill(CheinSealTone.paper)
-            .overlay {
-                picture
-                    .frame(width: width - CheinSealMetric.stampPaper * 2, height: height - CheinSealMetric.stampPaper * 2)
-                    .clipped()
-                    .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
-            }
-            .frame(width: width, height: height)
+        if let width, let height {
+            CheinPerforatedPaper()
+                .fill(CheinSealTone.paper)
+                .overlay {
+                    picture
+                        .frame(width: width - CheinSealMetric.stampPaper * 2, height: height - CheinSealMetric.stampPaper * 2)
+                        .clipped()
+                        .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+                }
+                .frame(width: width, height: height)
+        } else {
+            picture
+                .clipped()
+                .overlay(Rectangle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+                .padding(border)
+                .background(CheinPaper.stampPaper)
+                .mask(CheinPerforatedEdge(hole: hole, pitch: pitch).fill(style: FillStyle(eoFill: true)))
+                .shadow(color: .black.opacity(0.28), radius: 9, y: 8)
+                .accessibilityHidden(true)
+        }
     }
 }
 
