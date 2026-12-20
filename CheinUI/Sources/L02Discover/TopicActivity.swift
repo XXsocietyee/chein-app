@@ -3,9 +3,8 @@ import CheinDesign
 import CheinAssets
 
 // MARK: - topic-list (推荐主题 · 全部)
-// proto: home-search/feed.js `topic-list` + 00-shared.js `.home-search-tcard / -rlist / -fly / -refresh / -end`.
-// Page chrome: proto.js navBar (plain back on a plain page, glass search + map on the right) and bindLargeTitle
-// (the `.lt` glides from the top-left into the centred nav title over the first 56 pt of scroll).
+// proto/integrated-1218 home-search/zzz-a1-1219f.js `topic-list` (Direction A 朱印, ref handoff/parity-ref-1220/topic-list.png):
+// large title, `城市 · N 个主题`, filter chips, then `.a1-trow` rows — 76×92 stamp, title / sub / tag · 区, price.
 
 struct L02TopicList: View {
     let state: String
@@ -113,7 +112,7 @@ struct L02TopicList: View {
         )
         // Only the list scrolls to refresh (not the city sheet overlay below).
         .refreshable { await refreshLive() }
-        .background(CheinAmbientGround().ignoresSafeArea())
+        .background(CheinPaper.ground.ignoresSafeArea())
         .overlay {
             // zz-citysheet.js: every push to city-picker opens the compact 切换城市 sheet instead.
             if citySheet {
@@ -145,16 +144,21 @@ struct L02TopicList: View {
         }
     }
 
+    /// `.subtitle`: 城市 · N 个主题 (the count once every page is in).
+    private var subtitle: String {
+        let city = session.city.short(lang)
+        guard current != "loading", !liveMore else { return city }
+        return lang == .en ? "\(city) · \(source.count) themes" : "\(city) · \(source.count) 个主题"
+    }
+
     private var head: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("EDITOR'S PICKS · \(session.city.short(lang))")
-                .font(.chein(.subhead, weight: .bold).width(.condensed))
-                .tracking(0.3)
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
+            Text(subtitle)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
                 .l02Wrap()
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: 22)
-                .padding(.bottom, L02TALayout.subtitleGap)
+                .padding(.horizontal, L02TALayout.paperSide)
+                .padding(.bottom, 18)
             if current == "offline" {
                 L02TAOfflineBanner()
                     .padding(.bottom, CheinRadius.s)
@@ -162,24 +166,23 @@ struct L02TopicList: View {
             }
             chipRow
             Color.clear
-                .frame(height: CheinRadius.s)
+                .frame(height: 12)
                 .accessibilityHidden(true)
         }
     }
 
     private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: L02TALayout.chipGap) {
+            HStack(spacing: 8) {
                 ForEach(Array(chipList.enumerated()), id: \.offset) { index, item in
-                    L02ChipButton(title: item.text(lang), isOn: chip == index) {
+                    L02TAPaperChip(title: item.text(lang), isOn: chip == index) {
                         guard chip != index else { return }
                         withAnimation(CheinMotion.push) { chip = index }
                     }
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            // The 36 pt capsule already carries 4 pt of transparent padding per side.
-            .padding(.vertical, L02TALayout.chipPad - 4)
+            .padding(.horizontal, L02TALayout.paperSide)
+            .padding(.vertical, 2)
         }
     }
 
@@ -241,106 +244,113 @@ struct L02TopicList: View {
         if shown.isEmpty {
             L02TAStateBox(
                 symbol: L02TASymbol.route,
-                title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
+                title: CheinCopy(zh: "这个分类还没有主题", en: "No themes in this category yet").text(lang),
                 detail: lang == .en ? "No themes under “\(chipList[min(chip, chipList.count - 1)].en)” yet" : "「\(chipList[min(chip, chipList.count - 1)].zh)」下还没有主题"
             )
         } else {
-            VStack(spacing: CheinRadius.s) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, topic in
-                    topicCard(topic)
+                    topicRow(topic, first: index == 0)
                         .l02TAFly(index: index, step: L02TAStagger.topic)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs / 2)
         }
     }
 
-    private func topicCard(_ topic: L02Topic) -> some View {
+    /// `.a1-trow`: 16 pt gap, 12 / 20 padding, hairline from the text column (112 pt) to 20 pt short of the edge.
+    private func topicRow(_ topic: L02Topic, first: Bool) -> some View {
         Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                topicMedia(topic)
-                topicBody(topic)
+            HStack(alignment: .center, spacing: 16) {
+                CheinStamp(border: 6, hole: 2.8, pitch: 8) {
+                    L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
+                        .frame(width: 64, height: 80)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(topic.title.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .lineLimit(2)
+                    Text(topic.sub.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .lineLimit(1)
+                        .padding(.top, 3)
+                    HStack(spacing: 10) {
+                        topicMark(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang), size: .subhead)
+                        topicMark(topic.place.text(lang), size: .footnote)
+                    }
+                    .padding(.top, 6)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(topic.priceText(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface)
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
-            .contentShape(CheinRadius.continuous(CheinRadius.m))
+            .padding(.vertical, 12)
+            .padding(.horizontal, L02TALayout.paperSide)
+            .overlay(alignment: .top) {
+                if !first {
+                    Rectangle()
+                        .fill(CheinPaper.line)
+                        .frame(height: 0.5)
+                        .padding(.leading, L02TALayout.paperSide + 76 + 16)
+                        .padding(.trailing, L02TALayout.paperSide)
+                }
+            }
+            .contentShape(Rectangle())
         }
-        .buttonStyle(L02PressStyle(scale: 0.97))
+        .buttonStyle(L02TAPaperRowStyle())
         .accessibilityIdentifier("topic.card")
         .accessibilityLabel(Text("\(topic.title.text(lang))，\(topic.sub.text(lang))，\(topic.priceText(lang))"))
         .accessibilityHint(Text(CheinCopy(zh: "打开主题详情", en: "Opens theme details").text(lang)))
     }
 
-    /// `.tcard .md` 150 pt cover (the topic's own `img`), tag chip `.k` at 12/12 on a 55 % black plate.
-    private func topicMedia(_ topic: L02Topic) -> some View {
-        ZStack(alignment: .topLeading) {
-            CheinColor.secondaryFill
-            L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
-            if !topic.tag.text(lang).trimmingCharacters(in: .whitespaces).isEmpty {
-                Text(topic.tag.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
-                    .padding(.horizontal, L02TALayout.chipX)
-                    .padding(.vertical, L02TALayout.chipY)
-                    .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
-                    .padding(CheinRadius.s)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: L02TALayout.topicMedia, maxHeight: L02TALayout.topicMedia)
-        .clipped()
-    }
-
-    /// `.tcard .bd` 12/14/14: 17 bold title, 13 pt sub, then `.rtags` (meta · 区) and the price at 15 bold.
-    private func topicBody(_ topic: L02Topic) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(topic.title.text(lang))
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.leading)
-                .l02Wrap()
-                .frame(minHeight: 22)
-            Text(topic.sub.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(L02TATone.ink2)
-                .multilineTextAlignment(.leading)
-                .l02Wrap()
-                .frame(minHeight: 19)
-                .padding(.top, L02TALayout.subTop)
-            HStack(alignment: .center, spacing: CheinSpace.cardGap / 2) {
-                HStack(spacing: L02TALayout.tagGap) {
-                    topicMark(topic.meta.text(lang))
-                    topicMark(topic.place.text(lang))
-                }
-                .padding(.top, CheinRadius.xs)
-                Spacer(minLength: CheinSpace.cardGap / 2)
-                Text(topic.priceText(lang))
-                    .font(.chein(.subhead, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .padding(.top, CheinRadius.xs)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, CheinRadius.s)
-        .padding(.horizontal, L02TALayout.bodyX)
-        .padding(.bottom, L02TALayout.bodyX)
-    }
-
-    @ViewBuilder private func topicMark(_ title: String) -> some View {
+    @ViewBuilder private func topicMark(_ title: String, size: CheinTextStyle) -> some View {
         if !title.trimmingCharacters(in: .whitespaces).isEmpty {
             Text(title)
-                .font(.chein(.caption))
-                .foregroundStyle(L02TATone.ink2)
+                .font(.chein(size))
+                .foregroundStyle(CheinPaper.ink2)
                 .lineLimit(1)
-                .frame(minHeight: 17)
-                .padding(.horizontal, CheinRadius.xs)
-                .padding(.vertical, L02TALayout.subTop)
-                .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
         }
+    }
+}
+
+/// `.chips button` on the 朱印 skin: 34 pt capsule, 14 pt sides, 500/14; selected is cream on ink.
+private struct L02TAPaperChip: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.subhead, weight: .medium))
+                .foregroundStyle(isOn ? CheinPaper.onPrimary : CheinPaper.ink)
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 34)
+                .background(isOn ? CheinPaper.primary : CheinPaper.press, in: Capsule())
+                .overlay { Capsule().strokeBorder(CheinPaper.line, lineWidth: isOn ? 0 : 0.5) }
+                .padding(.vertical, (CheinHit.minimum - 34) / 2)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(L02PressStyle())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+/// `.a1-trow:active`: the row fills with the press tint while held.
+private struct L02TAPaperRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? CheinPaper.press : Color.clear)
     }
 }
 
@@ -782,6 +792,8 @@ fileprivate enum L02TATone {
 }
 
 fileprivate enum L02TALayout {
+    /// Direction A page margin (`.a1-trow` / `.subtitle` / `.chips`: 20 pt).
+    static let paperSide: CGFloat = 20
     /// `.subtitle { margin: -6px 16px 18px }` after the 24 pt `.lt` margin.
     static let subtitleGap: CGFloat = CheinSpace.titleToContent - CheinRadius.xs * 0.75
     /// `.chips { gap: 10px; padding: 6px 16px }`.
@@ -1105,4 +1117,9 @@ fileprivate struct L02TAGrowBar: View {
         .accessibilityHidden(true)
         .onAppear { withAnimation(CheinMotion.push.speed(0.4)) { grown = true } }
     }
+}
+
+#Preview("topic-list · parity 1220") {
+    L02DiscoverScreen(pageID: "topic-list")
+        .preferredColorScheme(.dark)
 }
