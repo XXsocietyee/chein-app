@@ -143,7 +143,8 @@ struct L13OrderListView: View {
                 }
                 .animation(CheinMotion.push, value: visible.map(\.id))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                // chips, then `<div style="height:8px">` before the first card.
+                .padding(.top, CheinRadius.xs)
                 L13Text(copy: L13Copy.noMoreOrders, style: .caption, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, CheinSpace.side)
@@ -272,67 +273,61 @@ struct L13OrderCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { onAction(.open) } label: {
-                HStack(alignment: .top, spacing: CheinSpace.side - 2) {
-                    cover
-                    // .inf: head (min 18) · name margin-top 6 · time/addr margin-top 5.
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(alignment: .center, spacing: 6) {
-                            Text(order.mode.text(lang))
-                                .font(.chein(.caption))
-                                .foregroundStyle(modeInk)
+            // `.con`: 88×88 r8 cover, 14 pt gap, `.inf` column (head · name +6 · time +5 · addr +5).
+            HStack(alignment: .top, spacing: CheinSpace.side - 2) {
+                Button { onAction(.open) } label: { cover }
+                    .buttonStyle(L13CardPressStyle(pressed: $pressed))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Button { onAction(.open) } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            head
+                            Text(order.title.text(lang))
+                                .font(.chein(.body, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 1)
-                                .background(modeFill, in: CheinRadius.continuous(5))
-                            Spacer(minLength: 6)
-                            Text(order.status.text.text(lang))
-                                .font(.chein(.caption))
-                                .foregroundStyle(L13ToneColor.ink(order.status.tone))
-                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, 6)
+                            HStack(spacing: 4) {
+                                Image(systemName: "clock")
+                                    .font(.chein(.caption))
+                                Text(order.when.text(lang))
+                                    .font(.chein(.caption))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .padding(.top, 5)
                         }
-                        .frame(minHeight: 18)
-                        Text(order.title.text(lang))
-                            .font(.chein(.body, weight: .bold))
-                            .padding(.top, 1)
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 4) {
-                            Image(systemName: "clock")
-                                .font(.chein(.caption))
-                            Text(order.when.text(lang))
-                                .font(.chein(.caption))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(CheinColor.textSecondary)
-                    }
-                }
-            }
-            .buttonStyle(L13CardPressStyle(pressed: $pressed))
-            if let address = order.address {
-                Button { onAction(.map) } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "mappin")
-                            .font(.chein(.caption))
-                        Text(address.text(lang))
-                            .font(.chein(.caption))
-                    }
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        // Keep a 44 pt target without pushing the divider down.
-                        .padding(.vertical, 14)
-                        .contentShape(Rectangle())
-                        .padding(.vertical, -14)
+                    }
+                    .buttonStyle(L13CardPressStyle(pressed: $pressed))
+                    if let address = order.address {
+                        Button { onAction(.map) } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .font(.chein(.caption))
+                                Text(address.text(lang))
+                                    .font(.chein(.caption))
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            // Keep a 44 pt target without pushing the divider down.
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                            .padding(.vertical, -12)
+                        }
+                        .buttonStyle(L13PressButtonStyle())
+                        .padding(.top, 5)
+                        .accessibilityLabel(Text(L13Copy.openMap(address.text(lang)).text(lang)))
+                    }
                 }
-                .buttonStyle(L13PressButtonStyle())
-                .padding(.top, 5)
-                .padding(.leading, 118 + CheinSpace.side - 2)
-                .accessibilityLabel(Text(L13Copy.openMap(address.text(lang)).text(lang)))
             }
+            // `.bot`: margin-top 12, .5 px rgba(255,255,255,.08) rule, padding-top 10, min-height 40.
             Rectangle()
-                .fill(CheinColor.textTertiary.opacity(0.35))
+                .fill(CheinColor.textPrimary.opacity(0.08))
                 .frame(height: 0.5)
                 .padding(.top, CheinRadius.s)
             // .bot: padding-top 10, min-height 40, gap 10.
@@ -365,15 +360,43 @@ struct L13OrderCard: View {
     }
 
     private var cover: some View {
-        L13Thumb(path: L13Pictures.order(order.id), width: 118, height: 74, radius: 8, url: order.coverURL)
+        L13Thumb(path: L13Pictures.order(order.id), width: 88, height: 88, radius: CheinRadius.xs, url: order.coverURL)
     }
 
+    /// `.head`: mode capsule (800 12/17, 0 6 padding) left, status right, min-height 18.
+    private var head: some View {
+        HStack(alignment: .center, spacing: 6) {
+            Text(order.mode.text(lang))
+                .font(.chein(.caption, weight: .heavy))
+                .foregroundStyle(modeInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 1)
+                .background(modeFill, in: Capsule())
+            Spacer(minLength: 6)
+            Text(order.status.text.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(L13ToneColor.ink(order.status.tone))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(minHeight: 18)
+    }
+
+    /// `.mode` blue on white 8 % (城市定向), `.green` on green 14 % (自由探索), `.plain` ink2 on white 10 % (活动).
     private var modeInk: Color {
-        order.modeTone == .mute ? CheinColor.textSecondary : L13ToneColor.ink(order.modeTone)
+        switch order.modeTone {
+        case .ok: CheinColor.success
+        case .mute: CheinColor.textSecondary
+        default: CheinColor.accent
+        }
     }
 
     private var modeFill: Color {
-        order.modeTone == .mute ? CheinColor.secondaryFill : L13ToneColor.ink(order.modeTone).opacity(0.16)
+        switch order.modeTone {
+        case .ok: CheinColor.success.opacity(0.14)
+        case .mute: CheinColor.textPrimary.opacity(0.10)
+        default: CheinColor.textPrimary.opacity(0.08)
+        }
     }
 
     private var amount: some View {
