@@ -75,6 +75,27 @@ import XCTest
         XCTAssertTrue(ReviewedProductionFormMutationRoute.accepts(built, baseURL: base, token: token))
     }
 
+    /// QA-112: the chat's MP `markRead` (urlencoded `conversation_id`) passes the firewall; other shapes do not.
+    func testCompositionFirewallAdmitsTheChatMarkRead() throws {
+        let (composition, _) = try shipped()
+        let context = try player(composition)
+        let base = context.baseURL, token = context.session.token
+        var read = URLRequest(url: base.appendingPathComponent("api/im/read"))
+        read.httpMethod = "POST"
+        read.setValue("application/x-www-form-urlencoded;", forHTTPHeaderField: "Content-Type")
+        read.setValue(token, forHTTPHeaderField: "Authorization")
+        read.httpBody = Data("conversation_id=12".utf8)
+        XCTAssertTrue(ReviewedProductionFormMutationRoute.accepts(read, baseURL: base, token: token))
+        for body in ["conversation_id=0", "conversation_id=12&read_to=3", "conversation_id=x"] {
+            var other = read
+            other.httpBody = Data(body.utf8)
+            XCTAssertFalse(ReviewedProductionFormMutationRoute.accepts(other, baseURL: base, token: token), body)
+        }
+        var foreign = read
+        foreign.url = base.appendingPathComponent("api/im/delete")
+        XCTAssertFalse(ReviewedProductionFormMutationRoute.acceptsInboxRead(foreign, baseURL: base, token: token))
+    }
+
     // MARK: gap #11
 
     func testBundledSupportContactReadsWithoutAnyRequest() async throws {

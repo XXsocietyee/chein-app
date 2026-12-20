@@ -180,6 +180,7 @@ enum ReviewedMerchantMarketingReadRoute {
 
 enum ReviewedProductionFormMutationRoute {
     static func accepts(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        if acceptsInboxRead(request, baseURL: baseURL, token: token) { return true }
         guard let token, AuthRequestBuilder.isValidToken(token),
               request.httpMethod == "POST", request.httpBodyStream == nil,
               request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
@@ -238,6 +239,21 @@ enum ReviewedProductionFormMutationRoute {
         return canonical.httpBody == body
     }
 
+    /// MP im/chat `markRead`: urlencoded `conversation_id=<id>` and nothing else (`IMExpandedService.merchantInboxMarkReadRequest`).
+    static func acceptsInboxRead(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        guard let token, AuthRequestBuilder.isValidToken(token),
+              request.httpMethod == "POST", request.httpBodyStream == nil,
+              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
+              request.value(forHTTPHeaderField: "Cookie") == nil,
+              let url = request.url, url.query == nil, url.fragment == nil,
+              url.absoluteString == baseURL.appendingPathComponent("api/im/read").absoluteString,
+              request.value(forHTTPHeaderField: "Content-Type") == "application/x-www-form-urlencoded;",
+              let body = request.httpBody, let text = String(data: body, encoding: .utf8),
+              text.hasPrefix("conversation_id=") else { return false }
+        let raw = text.dropFirst("conversation_id=".count)
+        guard let id = Int(raw), id > 0, String(id) == raw else { return false }
+        return true
+    }
 }
 
 /// Handover 23 non-money paths. Merchant intent and marketing order/pay are not in this set.
