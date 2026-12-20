@@ -248,25 +248,32 @@ struct UserProfileScreen: View {
         return followed ? "213" : "212"
     }
 
-    private func stat(_ value: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            statLayout {
-                Text(value)
-                    .font(CheinProfile.statFont(size: statSize))
-                    .monospacedDigit()
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .contentTransition(.numericText())
-                    .animation(CheinMotion.pop, value: value)
-                Text(hub.text(label))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+    /// `api/user/follow-list` is not served, so live counts are plain figures, not links to an empty list.
+    @ViewBuilder private func stat(_ value: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
+        if L15ALive.data != nil {
+            statFigure(value, label)
+        } else {
+            Button(action: action) { statFigure(value, label) }
+                .buttonStyle(AccountPressStyle())
         }
-        .buttonStyle(AccountPressStyle())
+    }
+
+    private func statFigure(_ value: String, _ label: CheinCopy) -> some View {
+        statLayout {
+            Text(value)
+                .font(CheinProfile.statFont(size: statSize))
+                .monospacedDigit()
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(CheinColor.textPrimary)
+                .contentTransition(.numericText())
+                .animation(CheinMotion.pop, value: value)
+            Text(hub.text(label))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
     }
 
     private var actions: some View {
