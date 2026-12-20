@@ -39,12 +39,16 @@ struct L21MerchantHomePage: View {
         .cheinSheet(isPresented: $statsOpen) {
             L21MerchantStatsSheet { action in
                 statsOpen = false
-                switch action {
-                case "edit": nav.open("sc-make", state: "details")
-                case "remove": nav.merchantRow = "none"
-                case "pause": nav.merchantRow = "paused"
-                case "replace": nav.open("sc-make", state: "import")
-                default: nav.open("sc-find", state: "placed")
+                // One presentation at a time: the next cover goes up once the sheet is down.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    switch action {
+                    case "edit": nav.open("sc-make", state: "details")
+                    case "remove": nav.merchantRow = "none"
+                    case "pause": nav.merchantRow = "paused"
+                    case "replace": nav.open("sc-make", state: "import")
+                    default: nav.open("sc-find", state: "placed")
+                    }
                 }
             }
             .cheinMerchantSide()

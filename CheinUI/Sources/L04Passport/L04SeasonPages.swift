@@ -307,7 +307,11 @@ struct L04StampSetPage: View {
         .cheinSheet(item: $pick, kind: .tall) { pick in
             L04StampSheet(pick: pick, stamps: stamps, complete: complete, foundHidden: foundHidden) {
                 self.pick = nil
-                earn = true
+                // One presentation at a time: the cover goes up once the sheet is down.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    earn = true
+                }
             }
             .environmentObject(session)
         }
