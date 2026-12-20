@@ -6,7 +6,7 @@ import SwiftUI
 import UIKit
 #endif
 
-// Lane-private pieces for the season-stamp pages (kit requests in the PR: L04Badge enamel-pin view, L04SeasonSeals
+// Lane-private pieces for the season-stamp pages (kit requests in the PR: L04SeasonBadge enamel-pin view, L04SeasonSeals
 // progress row, L04MetaChip, L04BigStats, L04SeasonPoster share card).
 
 extension View {
@@ -30,7 +30,7 @@ enum L04BadgeImages {
 
 /// `BP.seal`: the enamel-pin badge (lit) or its line-art silhouette (dim); falls back to the ink seal when a glyph has
 /// no badge art.
-struct L04Badge: View {
+struct L04SeasonBadge: View {
     let glyph: String
     let kind: L04BadgeArt.Kind
     var index: Int? = nil
@@ -61,7 +61,7 @@ struct L04Badge: View {
     }
 }
 
-extension L04Badge {
+extension L04SeasonBadge {
     /// One stop of the book: merchant colour version when unlocked, base when stamped, silhouette otherwise.
     init(stamp: L04SeasonStamp, got: Bool, size: CGFloat, preferMerchant: Bool = true) {
         let merchant = got && preferMerchant && stamp.merchant?.got != nil
@@ -174,8 +174,8 @@ struct L04RulesSheet: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 6)
-                rule(L04Badge(glyph: "园", kind: .base, index: 1, size: 40), t("基础印章永远免费", "Base stamps are always free"), t("到站定位 + 扫站牌码，不用消费", "Be at the stop and scan its plate — no purchase"))
-                rule(L04Badge(glyph: "园", kind: .merchant, index: 1, hasMerchant: true, size: 40), t("商家彩色版只是纪念", "Merchant colour versions are keepsakes"), t("到店核销解锁 · 不计入集齐", "Unlocked in the shop · not counted for the set"))
+                rule(L04SeasonBadge(glyph: "园", kind: .base, index: 1, size: 40), t("基础印章永远免费", "Base stamps are always free"), t("到站定位 + 扫站牌码，不用消费", "Be at the stop and scan its plate — no purchase"))
+                rule(L04SeasonBadge(glyph: "园", kind: .merchant, index: 1, hasMerchant: true, size: 40), t("商家彩色版只是纪念", "Merchant colour versions are keepsakes"), t("到店核销解锁 · 不计入集齐", "Unlocked in the shop · not counted for the set"))
                 rule(Image(systemName: "gift").font(.chein(.title3)).foregroundStyle(CheinColor.textPrimary).frame(width: 40, height: 40), t("集齐只看基础印章", "Completing counts base stamps only"), t("免费 · 每人 1 份 · 可转赠，不能交易", "Free · one each · can be gifted, never traded"))
                 CheinCapsuleButton(t("知道了", "Got it"), haptic: .light) { dismiss() }
                     .padding(.top, 8)
@@ -208,7 +208,7 @@ struct L04RulesSheet: View {
 struct L04SeasonPoster: View {
     let title: String
     let subtitle: String
-    let badge: L04Badge
+    let badge: L04SeasonBadge
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

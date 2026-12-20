@@ -143,7 +143,7 @@ struct L04StampEarnPage: View {
             .overlay {
                 ZStack {
                     VStack(spacing: 6) {
-                        L04Badge(stamp: stop, got: state == "already", size: 44)
+                        L04SeasonBadge(stamp: stop, got: state == "already", size: 44)
                         Text(stop.station)
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -194,16 +194,16 @@ struct L04StampEarnPage: View {
             RadialGradient(colors: [CheinColor.collectionInk.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 200)
             if merchant, let first = L04SeasonSample.stamps.first {
                 ZStack {
-                    L04Badge(glyph: first.glyph, kind: .base, index: first.index, size: 170)
+                    L04SeasonBadge(glyph: first.glyph, kind: .base, index: first.index, size: 170)
                         .opacity(flipped ? 0 : 1)
-                    L04Badge(glyph: first.glyph, kind: .merchant, index: first.index, hasMerchant: true, size: 170)
+                    L04SeasonBadge(glyph: first.glyph, kind: .merchant, index: first.index, hasMerchant: true, size: 170)
                         .rotationEffect(.degrees(-4))
                         .rotation3DEffect(.degrees(flipped ? 0 : -180), axis: (x: 0, y: 1, z: 0))
                         .opacity(flipped ? 1 : 0)
                 }
                 .rotation3DEffect(.degrees(flipped ? 0 : 180), axis: (x: 0, y: 1, z: 0))
             } else {
-                L04Badge(stamp: stop, got: true, size: 170, preferMerchant: false)
+                L04SeasonBadge(stamp: stop, got: true, size: 170, preferMerchant: false)
                     .scaleEffect(pressed ? 1 : 1.9)
                     .opacity(pressed ? 1 : 0)
             }

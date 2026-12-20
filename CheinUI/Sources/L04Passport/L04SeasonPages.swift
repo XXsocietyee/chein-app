@@ -53,7 +53,7 @@ struct L04PassportSetsPage: View {
                             actionTitle: CheinCopy(zh: "重试", en: "Try again")) { session.open("passport-sets") }
             case "empty":
                 VStack(spacing: 10) {
-                    L04Badge(glyph: "?", kind: .hidden, size: 132)
+                    L04SeasonBadge(glyph: "?", kind: .hidden, size: 132)
                     Text(t("还没有季节印章", "No season stamps yet")).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
                     Text(t("上新时通知你", "We'll tell you when one opens")).font(.chein(.subhead)).foregroundStyle(CheinColor.textSecondary)
                     CheinCapsuleButton(t("开启上新提醒", "Turn on reminders"), haptic: .light) {
@@ -96,7 +96,7 @@ struct L04PassportSetsPage: View {
         let total = L04SeasonSample.total
         return Button { session.open(guest ? "login" : "stamp-set") } label: {
             VStack(spacing: 4) {
-                L04Badge(glyph: "园", kind: guest ? .setLine : .set, size: 168)
+                L04SeasonBadge(glyph: "园", kind: guest ? .setLine : .set, size: 168)
                     .background {
                         if !guest {
                             Circle()
@@ -155,7 +155,7 @@ struct L04PassportSetsPage: View {
                     ForEach(stamps) { stamp in
                         Button { session.open("stamp-set") } label: {
                             VStack(spacing: 4) {
-                                L04Badge(stamp: stamp, got: true, size: 92)
+                                L04SeasonBadge(stamp: stamp, got: true, size: 92)
                                 Text(stamp.name).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary).padding(.top, 4)
                                 Text(stamp.date ?? "").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
                             }
@@ -220,7 +220,7 @@ struct L04BookBadge: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                L04Badge(glyph: book.glyph, kind: started ? .set : .setLine, size: 118)
+                L04SeasonBadge(glyph: book.glyph, kind: started ? .set : .setLine, size: 118)
                     .overlay(alignment: .bottom) {
                         if !guest {
                             Text(book.done ? CheinCopy(zh: "已集齐", en: "Complete").text(lang) : "\(book.got)/\(book.total)")
@@ -299,7 +299,7 @@ struct L04StampSetPage: View {
             if samples {
                 ToolbarItem(placement: .l04Trail) {
                     L04PosterShare(poster: L04SeasonPoster(title: L04SeasonSample.name, subtitle: "城瘾 · 季节印章",
-                                                           badge: L04Badge(glyph: "园", kind: .set, size: 150)))
+                                                           badge: L04SeasonBadge(glyph: "园", kind: .set, size: 150)))
                 }
             }
         }
@@ -413,7 +413,7 @@ struct L04StampSetPage: View {
             session.open("set-reward", state: complete ? (foundHidden ? "claim-gold" : "normal") : "locked")
         } label: {
             HStack(spacing: 12) {
-                L04Badge(glyph: "园", kind: foundHidden ? .rewardGold : (complete ? .reward : .setLine), size: 64)
+                L04SeasonBadge(glyph: "园", kind: foundHidden ? .rewardGold : (complete ? .reward : .setLine), size: 64)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(complete ? t("免费领取限量编号珐琅徽章", "Claim your free numbered enamel pin") : t("集齐 12 枚 · 限量编号珐琅徽章", "Collect 12 · numbered enamel pin"))
                         .font(.chein(.subhead, weight: .semibold))
@@ -470,7 +470,7 @@ struct L04StampSetPage: View {
     private var hiddenRow: some View {
         Button { pick = L04StampPick(stop: nil) } label: {
             HStack(spacing: 16) {
-                L04Badge(glyph: L04SeasonSample.hiddenGlyph, kind: foundHidden ? .hiddenFound : .hidden, size: 112)
+                L04SeasonBadge(glyph: L04SeasonSample.hiddenGlyph, kind: foundHidden ? .hiddenFound : .hidden, size: 112)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(foundHidden ? L04SeasonSample.hiddenName : t("还没出现", "Not found yet"))
                         .font(.chein(.body, weight: .bold))
@@ -512,7 +512,7 @@ struct L04StampCell: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
-                L04Badge(stamp: stamp, got: got, size: 96)
+                L04SeasonBadge(stamp: stamp, got: got, size: 96)
                     .overlay(alignment: .topTrailing) {
                         if stamp.merchant != nil && !merchantUnlocked { L04MerchantDot().offset(x: -2, y: 2) }
                     }
@@ -574,7 +574,7 @@ struct L04StampSheet: View {
         } dock: {
             if got {
                 L04PosterShareButton(poster: L04SeasonPoster(title: stamp.name + " · " + L04SeasonSample.name, subtitle: "城瘾 · 季节印章",
-                                                             badge: L04Badge(stamp: stamp, got: true, size: 120)))
+                                                             badge: L04SeasonBadge(stamp: stamp, got: true, size: 120)))
                 CheinCapsuleButton(t("在地图上看", "See on the map"), kind: .secondary, haptic: .light) {
                     session.say(CheinCopy(zh: "已在地图上标出" + stamp.station, en: "Marked " + stamp.station + " on the map"))
                 }
@@ -588,7 +588,7 @@ struct L04StampSheet: View {
         CheinTallSheet(title: foundHidden ? L04SeasonSample.hiddenName : t("隐藏款", "Hidden stamp"),
                        subtitle: t("冬季·老城 · 不计入 12 枚", "Winter · Old Town · not counted in the 12")) {
             VStack(alignment: .leading, spacing: 0) {
-                L04Badge(glyph: L04SeasonSample.hiddenGlyph, kind: foundHidden ? .hiddenFound : .hidden, size: 220)
+                L04SeasonBadge(glyph: L04SeasonSample.hiddenGlyph, kind: foundHidden ? .hiddenFound : .hidden, size: 220)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 10)
                     .padding(.bottom, 18)
@@ -608,7 +608,7 @@ struct L04StampSheet: View {
         } dock: {
             if foundHidden {
                 L04PosterShareButton(poster: L04SeasonPoster(title: L04SeasonSample.hiddenName, subtitle: "城瘾 · 季节印章",
-                                                             badge: L04Badge(glyph: L04SeasonSample.hiddenGlyph, kind: .hiddenFound, size: 120)))
+                                                             badge: L04SeasonBadge(glyph: L04SeasonSample.hiddenGlyph, kind: .hiddenFound, size: 120)))
             } else {
                 CheinCapsuleButton(t("知道了", "Got it"), haptic: .light) { dismiss() }
             }
@@ -618,9 +618,9 @@ struct L04StampSheet: View {
     @ViewBuilder private func art(_ stamp: L04SeasonStamp, got: Bool, merchantGot: Bool) -> some View {
         if stamp.merchant != nil {
             HStack(spacing: 22) {
-                figure(L04Badge(glyph: stamp.glyph, kind: got ? .base : .empty, index: stamp.index, size: 150),
+                figure(L04SeasonBadge(glyph: stamp.glyph, kind: got ? .base : .empty, index: stamp.index, size: 150),
                        caption: t("基础版", "Base") + (got ? "" : t(" · 未盖", " · not yet")))
-                figure(L04Badge(glyph: stamp.glyph, kind: merchantGot ? .merchant : .empty, index: stamp.index, hasMerchant: true, size: 150),
+                figure(L04SeasonBadge(glyph: stamp.glyph, kind: merchantGot ? .merchant : .empty, index: stamp.index, hasMerchant: true, size: 150),
                        caption: t("商家彩色版", "Merchant colour") + (merchantGot ? "" : t(" · 未解锁", " · locked")))
                     .opacity(merchantGot ? 1 : 0.7)
             }
@@ -628,14 +628,14 @@ struct L04StampSheet: View {
             .padding(.top, 10)
             .padding(.bottom, 18)
         } else {
-            L04Badge(glyph: stamp.glyph, kind: got ? .base : .empty, index: stamp.index, size: 220)
+            L04SeasonBadge(glyph: stamp.glyph, kind: got ? .base : .empty, index: stamp.index, size: 220)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 10)
                 .padding(.bottom, 18)
         }
     }
 
-    private func figure(_ badge: L04Badge, caption: String) -> some View {
+    private func figure(_ badge: L04SeasonBadge, caption: String) -> some View {
         VStack(spacing: 10) {
             badge
             Text(caption).font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
@@ -679,7 +679,7 @@ struct L04StampSheet: View {
     @ViewBuilder private func merchantRow(_ stamp: L04SeasonStamp, merchantGot: Bool) -> some View {
         if let merchant = stamp.merchant {
             HStack(spacing: 12) {
-                L04Badge(glyph: stamp.glyph, kind: merchantGot ? .merchant : .empty, index: stamp.index, hasMerchant: true, size: 44)
+                L04SeasonBadge(glyph: stamp.glyph, kind: merchantGot ? .merchant : .empty, index: stamp.index, hasMerchant: true, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(merchant.name + (merchantGot ? t(" · 已解锁", " · unlocked") : t(" · 未解锁", " · locked")))
                         .font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
@@ -714,7 +714,7 @@ struct L04StampSheet: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
                 ForEach(stamps.indices.filter { $0 != skip }, id: \.self) { index in
                     VStack(spacing: 4) {
-                        L04Badge(stamp: stamps[index], got: stamps[index].got != nil, size: 58)
+                        L04SeasonBadge(stamp: stamps[index], got: stamps[index].got != nil, size: 58)
                         Text(stamps[index].name).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .accessibilityElement(children: .combine)
@@ -818,7 +818,7 @@ struct L04SetRewardPage: View {
     private var art: some View {
         Group {
             if tier == 0 {
-                L04Badge(glyph: "园", kind: gold ? .rewardGold : .reward, size: 180)
+                L04SeasonBadge(glyph: "园", kind: gold ? .rewardGold : .reward, size: 180)
                     .overlay(alignment: .bottom) {
                         Text(verbatim: "#\(L04SeasonSample.rewardNumber) / \(L04SeasonSample.rewardTotal)")
                             .font(.chein(.caption, weight: .bold))
@@ -833,7 +833,7 @@ struct L04SetRewardPage: View {
                 HStack(spacing: 0) {
                     CheinPicture("gameplay/xm-sh.jpg").frame(width: 166)
                     VStack(spacing: 6) {
-                        L04Badge(glyph: "园", kind: gold ? .rewardGold : .reward, size: 44)
+                        L04SeasonBadge(glyph: "园", kind: gold ? .rewardGold : .reward, size: 44)
                         Spacer(minLength: 0)
                         Text(L04SeasonSample.name).font(.cheinSerif(14, relativeTo: .footnote)).foregroundStyle(CheinColor.d20Ink)
                         Text(verbatim: "#\(L04SeasonSample.rewardNumber) / \(L04SeasonSample.rewardTotal)").font(.chein(.caption)).monospaced().foregroundStyle(CheinColor.d20Ink.opacity(0.7))
