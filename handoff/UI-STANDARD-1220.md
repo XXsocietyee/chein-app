@@ -107,3 +107,21 @@ Compile green and the native-rules checker (no increase) are prerequisites, not 
 | Lists / forms | NATIVE-RULES: `List`, `Form`, `.background.secondary` cards | Seam rule §2: skinned `List`/`Form` or ScrollView cards to the HTML; never default styling |
 | Segmented tabs | NATIVE-RULES: `Picker(.segmented)` | Seam rule: system control skinned; if the HTML look can't be reached, the HTML changes |
 | Visual source | NATIVE-STANDARD: "HTML = flow only, design natively" | HTML is the only visual spec; native = behaviour |
+
+## 8. Design process — first time right
+
+| Step | Output | Gate |
+|---|---|---|
+| 1. Intake | Page brief: the owner's words verbatim, the standing rules that apply (§4–§5, OWNER-DECISIONS), the mini-program behaviour, open questions asked once | Owner answers questions before design starts |
+| 2. References | 2–3 references per page: Mobbin flow (current app versions), one owner component site, Apple iOS 27 UI Kit anatomy for each native control used | Brief lists them; no reference, no design |
+| 3. HTML design | Prototype page with every state and a `data-native` primitive on every component (§3) | Self-review: §4/§5 checklists + ADA criteria (interaction, visuals, inclusivity, delight); then ONE owner review |
+| 4. Freeze | Approved page rendered into handoff/parity-ref-1220/all (tools/parity) | Frozen; changes only by the owner |
+| 5. Native build | Screens from the kit only; tokens from one token file shared by CSS and Swift | Compile, native-rules and default-styling ratchets |
+| 6. Automated visual check | Snapshot images from every #Preview, compared with the approved native baseline | No unreviewed snapshot change merges |
+| 7. Human gate | Still / motion / access evidence (§6) checked by the coordinator | Pass before the owner sees it |
+| 8. Owner view | One gallery of reference-vs-native pairs with the checklist result per page | Owner signs off per group |
+
+Adopted references and tools: Apple iOS & iPadOS 27 UI Kit (Figma/Sketch) for native control anatomy; GOV.UK Design
+System contribution criteria (useful, unique, usable, consistent, versatile) as the template for adding any new
+component to CheinDesign; Design Tokens Format Module 2025.10 (DTCG JSON) for the one token file; SnapshotPreviews
+(MIT) or swift-snapshot-testing (MIT) for snapshot tests from #Preview; Telegram-iOS source (GPL) for study only.
