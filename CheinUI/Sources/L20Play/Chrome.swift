@@ -1403,81 +1403,31 @@ struct L20SheetHost: View {
 
 struct L20Router: View {
     @EnvironmentObject private var session: L20Session
-    @State private var swipe: CGFloat = 0
-    @State private var swipeOrigin: CGFloat = 0
-    @State private var swiping = false
 
     @ViewBuilder var body: some View {
-        GeometryReader { geo in
-            let showsHero = session.heroID != nil && session.pageID == "fe-play"
-            ZStack(alignment: .bottom) {
-                page
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .offset(x: swipe)
-                    .allowsHitTesting(!showsHero && session.dialog == nil)
-                    .accessibilityHidden(showsHero || session.dialog != nil)
-                if showsHero {
-                    FEHero()
-                }
-                PlaySheets()
-                if let seal = session.seal {
-                    SealCeremony(seal: seal)
-                }
-                if let dialog = session.dialog {
-                    DialogCard(dialog: dialog)
-                        .transition(.opacity)
-                }
-                OutcomeToast()
+        let showsHero = session.heroID != nil && session.pageID == "fe-play"
+        ZStack(alignment: .bottom) {
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(!showsHero && session.dialog == nil)
+                .accessibilityHidden(showsHero || session.dialog != nil)
+            if showsHero {
+                FEHero()
             }
-            .simultaneousGesture(edgeSwipe(width: geo.size.width))
-            .animation(CheinMotion.pop, value: session.dialog?.id)
-            .animation(CheinMotion.push, value: session.pageID)
+            PlaySheets()
+            if let seal = session.seal {
+                SealCeremony(seal: seal)
+            }
+            if let dialog = session.dialog {
+                DialogCard(dialog: dialog)
+                    .transition(.opacity)
+            }
+            OutcomeToast()
         }
+        .animation(CheinMotion.pop, value: session.dialog?.id)
+        .animation(CheinMotion.push, value: session.pageID)
         .background(CheinColor.ground.ignoresSafeArea())
         .cheinHaptic(session.feel, trigger: session.feelTick)
-    }
-
-    private func edgeSwipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinRadius.s)
-            .onChanged { value in
-                guard session.pageID != "citynode-code" else { return }
-                guard session.canGoBack, session.sheet == nil, session.dialog == nil, session.seal == nil else { return }
-                guard LaneBoard.shared.lane.isEmpty, !(session.pageID == "fe-play" && session.heroID != nil) else { return }
-                guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                if swiping == false {
-                    swiping = true
-                    swipeOrigin = swipe
-                }
-                let raw = swipeOrigin + value.translation.width
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    swipe = L20Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-            }
-            .onEnded { value in
-                guard swiping else { return }
-                swiping = false
-                let projected = swipeOrigin + value.predictedEndTranslation.width
-                let velocity = value.velocity.width
-                if projected > width * 0.5 {
-                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L20Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
-                    withAnimation(motion, completionCriteria: .logicallyComplete) {
-                        swipe = width
-                    } completion: {
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            swipe = 0
-                            session.back()
-                        }
-                    }
-                } else {
-                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L20Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
-                    withAnimation(motion) { swipe = 0 }
-                }
-            }
     }
 
     private var codeBack: (@MainActor @Sendable () -> Void)? {
