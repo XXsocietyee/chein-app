@@ -681,34 +681,12 @@ struct L16Status: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            if spinning {
-                L16Spin()
-            } else {
-                Image(systemName: symbol)
-                    .font(.chein(.title1))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            }
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let detail, !detail.text(lang).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(detail.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        L16StateLayout(symbol: symbol, spinning: spinning, title: title, detail: detail) {
             if let actionTitle, let action {
-                CheinButton(actionTitle.text(lang), action: action)
+                L16StatePill(title: actionTitle.text(lang), action: action)
+                    .l16StateActionGap()
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
     }
 }
 

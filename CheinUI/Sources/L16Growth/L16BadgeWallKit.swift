@@ -72,8 +72,32 @@ struct L16BadgeWallListSkeleton: View {
     }
 }
 
-/// `.state-box`: a bordered card with an icon in a raised circle, a title, an optional detail and an optional
-/// white pill. `busy` swaps the pill label for a spinner (`data-busy`) and blocks repeat taps.
+/// `.g5-grid` while loading (growth.js badges `loading`): 20 pt down, two rows of three 72 pt medal blocks
+/// (10 pt corners) over a 56 × 14 name line.
+struct L16BadgeGridBones: View {
+    var body: some View {
+        VStack(spacing: CheinSpace.side + CheinRadius.xs - 2) {
+            ForEach(0..<2, id: \.self) { _ in
+                HStack(spacing: CheinRadius.xs) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        VStack(spacing: CheinRadius.xs) {
+                            L16BadgeWallShimmer(height: CheinSpace.rowHeight + CheinRadius.s - 2, width: CheinSpace.rowHeight + CheinRadius.s - 2, corner: CheinRadius.s - 2)
+                            L16BadgeWallShimmer(height: CheinRadius.s + 2, width: CheinSpace.fieldHeight - 2, corner: CheinRadius.xs / 2)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Loading"))
+    }
+}
+
+/// `.state-box` under the c7 / R5 skin (L16StateKit): icon tile on rings, a title, an optional detail and an
+/// optional white pill. `busy` swaps the pill label for a spinner (`data-busy`) and blocks repeat taps.
 struct L16BadgeWallStateBox: View {
     @Environment(\.cheinLang) private var lang
     let symbol: String
@@ -85,25 +109,7 @@ struct L16BadgeWallStateBox: View {
     @State private var taps = 0
 
     var body: some View {
-        VStack(spacing: CheinRadius.xs) {
-            Image(systemName: symbol)
-                .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                .background(CheinColor.surface, in: Circle())
-                .accessibilityHidden(true)
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let detail, !detail.text(lang).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(detail.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        L16StateLayout(symbol: symbol, title: title, detail: detail) {
             if let actionTitle, let action {
                 Button {
                     guard !busy else { return }
@@ -112,33 +118,24 @@ struct L16BadgeWallStateBox: View {
                 } label: {
                     ZStack {
                         Text(actionTitle.text(lang))
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.subhead, weight: .semibold))
                             .opacity(busy ? 0 : 1)
                         if busy {
-                            ProgressView()
-                                .tint(CheinColor.primaryText)
+                            L16GrowSpinner(tint: CheinColor.primaryText)
                         }
                     }
                     .foregroundStyle(CheinColor.primaryText)
-                    .padding(.horizontal, CheinSpace.titleToContent)
-                    .frame(minHeight: CheinSpace.hit)
+                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs - 2)
+                    .frame(minWidth: L16StateMetric.buttonMin, minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(L16Press())
-                .padding(.top, CheinRadius.xs)
                 .cheinHaptic(.medium, trigger: taps)
                 .accessibilityLabel(Text(busy ? CheinCopy(zh: "正在加载", en: "Loading").text(lang) : actionTitle.text(lang)))
+                .l16StateActionGap()
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs / 2)
-        .padding(.horizontal, CheinSpace.side)
-        .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5)
-        }
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.vertical, CheinSpace.side)
         .animation(CheinMotion.pop, value: busy)
     }
 }

@@ -200,7 +200,8 @@ struct L16GrowSpinner: View {
 
 // MARK: - State box
 
-/// `stateBox` (proto.js): icon, bold title, grey detail, one pill. A busy action spins first.
+/// `stateBox` (proto.js) under the c7 / R5 skin: icon tile on rings, bold title, grey detail, one pill (L16StateKit).
+/// A busy action spins first.
 struct L16GrowStateBox: View {
     @Environment(\.cheinLang) private var lang
     let symbol: String
@@ -211,40 +212,12 @@ struct L16GrowStateBox: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            Image(systemName: symbol)
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: Circle())
-                .accessibilityHidden(true)
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let detail, !detail.text(lang).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(detail.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        L16StateLayout(symbol: symbol, title: title, detail: detail) {
             if let actionTitle, let action {
-                Group {
-                    if busy {
-                        L16GrowBusyButton(title: actionTitle.text(lang), compact: true, then: action)
-                    } else {
-                        L16GrowPill(title: actionTitle.text(lang), action: action)
-                    }
-                }
-                .padding(.top, CheinRadius.xs)
+                L16StatePill(title: actionTitle.text(lang), busy: busy, action: action)
+                    .l16StateActionGap()
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.sectionTop)
-        .padding(.vertical, CheinSpace.sectionTop * 2)
-        .l16GrowRise(0)
     }
 }
 

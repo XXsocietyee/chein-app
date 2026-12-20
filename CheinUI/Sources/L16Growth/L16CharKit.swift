@@ -88,11 +88,10 @@ struct L16CharBusyButton: View {
     }
 }
 
-/// The prototype `.state-box`: hairline-bordered rounded box, icon in a raised circle, bold title,
-/// grey detail (hidden when blank), and an optional white primary action that can run busy first.
+/// The prototype `.state-box` under the c7 / R5 skin (L16StateKit): icon tile on rings, bold title, grey detail
+/// (hidden when blank), and an optional white primary action that can run busy first.
 struct L16CharStatus: View {
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var symbol: String = "tray"
     var spinning = false
     let title: CheinCopy
@@ -100,53 +99,13 @@ struct L16CharStatus: View {
     var actionTitle: CheinCopy?
     var busy = false
     var action: (() -> Void)?
-    @State private var shown = false
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
-            if spinning {
-                L16Spin()
-            } else {
-                Image(systemName: symbol)
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
-                    .background(CheinColor.secondaryFill, in: Circle())
-                    .scaleEffect(shown || reduceMotion ? 1 : 0.6)
-                    .accessibilityHidden(true)
-            }
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let detail, !detail.text(lang).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(detail.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        L16StateLayout(symbol: symbol, spinning: spinning, title: title, detail: detail) {
             if let actionTitle, let action {
-                if busy {
-                    L16CharBusyButton(title: actionTitle.text(lang), kind: .primary, done: action)
-                } else {
-                    CheinButton(actionTitle.text(lang), action: action)
-                }
+                L16StatePill(title: actionTitle.text(lang), busy: busy, action: action)
+                    .l16StateActionGap()
             }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.titleToContent + CheinRadius.s)
-        .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5)
-        }
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.top, CheinSpace.sectionTop)
-        .opacity(shown || reduceMotion ? 1 : 0)
-        .onAppear {
-            withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
         }
     }
 }

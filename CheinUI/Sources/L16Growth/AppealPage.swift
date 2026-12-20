@@ -63,7 +63,7 @@ struct AppealPage: View {
                         if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                     }
                 case "empty":
-                    L16ComplStateBox(symbol: "shield", title: CheinCopy(zh: "还没有申诉记录", en: "No appeal records yet"), detail: CheinCopy(zh: "对计分或成绩有异议时，可以在本局计分页申诉", en: "If you dispute scoring or results, you can appeal on this round's scoring page"))
+                    L16ComplStateBox(symbol: "exclamationmark.shield", title: CheinCopy(zh: "还没有申诉记录", en: "No appeal records yet"))
                 case "normal", "restricted":
                     L16ComplTabs(titles: [
                         CheinCopy(zh: "全部", en: "All"),

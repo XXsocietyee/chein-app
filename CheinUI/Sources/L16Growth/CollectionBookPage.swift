@@ -71,15 +71,13 @@ struct CollectionBookPage: View {
                 L16BadgeWallStateBox(
                     symbol: "star",
                     title: CheinCopy(zh: "收集册还是空的", en: "Your Collection is empty"),
-                    detail: CheinCopy(zh: "完成第一次打卡，就会收到第一枚印章。", en: "Complete your first check-in to get your first stamp."),
                     actionTitle: CheinCopy(zh: "开始漫游", en: "Start roaming")
                 ) { bus.push(CheinLink.to("play-hub"), lang: lang) }
             case "error":
                 // State gap (create area): the book is the player's own collection; the request can fail.
                 L16BadgeWallStateBox(
                     symbol: "exclamationmark.triangle",
-                    title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                    detail: CheinCopy(zh: "收集册没有加载出来，检查网络后重试", en: "Your Collection didn't load. Check your connection and try again."),
+                    title: CheinCopy(zh: "加载失败", en: "Couldn’t load"),
                     actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                     busy: retrying
                 ) { reload() }
