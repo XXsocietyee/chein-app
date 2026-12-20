@@ -3,18 +3,19 @@ import SwiftUI
 /// Direction A 朱印 (proto/integrated-1218 `core/a1-skin-1219f.js`): the warm paper-black player canvas and its kit.
 /// handoff/NATIVE-HTML-PARITY-1220.md: the HTML is the visual spec; these draw it, the system supplies behaviour.
 public enum CheinSealTone {
-    public static let ground = Color(red: 21 / 255, green: 17 / 255, blue: 13 / 255)
-    public static let card = Color(red: 35 / 255, green: 29 / 255, blue: 23 / 255)
-    public static let raised = Color(red: 46 / 255, green: 38 / 255, blue: 31 / 255)
-    public static let ink = Color(red: 242 / 255, green: 235 / 255, blue: 223 / 255)
-    public static let ink2 = Color(red: 179 / 255, green: 167 / 255, blue: 151 / 255)
-    public static let ink3 = Color(red: 148 / 255, green: 136 / 255, blue: 120 / 255)
-    public static let line = Color(red: 242 / 255, green: 235 / 255, blue: 223 / 255).opacity(0.10)
-    public static let press = Color(red: 242 / 255, green: 235 / 255, blue: 223 / 255).opacity(0.06)
-    public static let accent = Color(red: 255 / 255, green: 111 / 255, blue: 97 / 255)
-    public static let seal = Color(red: 184 / 255, green: 40 / 255, blue: 31 / 255)
+    // One palette (CheinPalette.player): the seal kit reads the same roles as every other page.
+    public static let ground = CheinPalette.player.ground
+    public static let card = CheinPalette.player.surface
+    public static let raised = CheinPalette.player.raised
+    public static let ink = CheinPalette.player.textPrimary
+    public static let ink2 = CheinPalette.player.textSecondary
+    public static let ink3 = CheinPalette.player.textTertiary
+    public static let line = CheinPalette.player.separator
+    public static let press = CheinPalette.player.textPrimary.opacity(0.06)
+    public static let accent = CheinPalette.player.accent
+    public static let seal = CheinPalette.player.seal
     public static let onSeal = Color(red: 255 / 255, green: 243 / 255, blue: 234 / 255)
-    public static let jade = Color(red: 95 / 255, green: 194 / 255, blue: 164 / 255)
+    public static let jade = CheinPalette.player.success
     public static let warn = Color(red: 240 / 255, green: 162 / 255, blue: 74 / 255)
     public static let paper = Color(red: 243 / 255, green: 235 / 255, blue: 221 / 255)
     /// `.a1-row .li` tints.
