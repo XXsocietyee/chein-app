@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 // No prototype page or reference exists for it; it is drawn exactly like the approved 导入游戏 (zzz-r2-1219f-b.js §5)
 // and shares its grouped-row pieces (GameImportScreen.swift): large left title, small grey group labels over dark
 // grouped cards (模型来源: 粘贴链接 / 从「文件」选择), fine print under each card, a 150 × 200 preview tile, label · value
-// rows, the system segmented control for 摆放方式, one white pill docked at the bottom. Pushed with the system back.
+// rows, the kit segmented choice (CheinSegmentedChoice) for 摆放方式, one white pill docked at the bottom. Pushed with the system back.
 // Flow: 选来源 → 读取 / 检查大小和面数 → 检查结果 → 信息 → 确认导入 → 已放进「我的模型」→ 用它做玩法模板.
 // Fixture-driven like 导入游戏 (no import endpoint yet): nothing here writes to the server; Release shows unavailable.
 

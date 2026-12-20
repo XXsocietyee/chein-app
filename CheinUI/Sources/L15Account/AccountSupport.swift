@@ -22,6 +22,11 @@ enum AccountMetrics {
     static let listPhoto = CheinSpace.cta
     /// proto .member-urow img: 46 pt.
     static let rowPhoto: CGFloat = 46
+    /// proto `.r5a .cell` icon well (settings / about / privacy references, 12-20): 40 pt, 10 pt corners.
+    static let rowIcon: CGFloat = 40
+    static let rowIconRadius: CGFloat = 10
+    /// proto `.r5a .cell`: 64 pt row pitch (52 pt min + 6 / 6).
+    static let rowMin: CGFloat = 52
     /// proto .member-about img: 80 pt tile.
     static let aboutLogo: CGFloat = 80
     static let dim = 0.35
@@ -904,15 +909,15 @@ struct AccountRow: View {
             HStack(alignment: .center, spacing: 12) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.chein(.subhead, weight: .semibold))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .frame(width: 30, height: 30)
-                        .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .frame(width: AccountMetrics.rowIcon, height: AccountMetrics.rowIcon)
+                        .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.rowIconRadius, style: .continuous))
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(title))
-                        .font(.chein(.body))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
@@ -940,7 +945,7 @@ struct AccountRow: View {
                 }
             }
             // `.r5a .cell`: 56 pt rows, 12 / 18 padding.
-            .frame(minHeight: 56)
+            .frame(minHeight: AccountMetrics.rowMin)
             .padding(.vertical, 6)
             .padding(.horizontal, 18)
             .contentShape(Rectangle())
@@ -1232,14 +1237,14 @@ struct AccountToggleRow: View {
                 HStack(spacing: 12) {
                     if let systemImage {
                         Image(systemName: systemImage)
-                            .font(.chein(.subhead, weight: .semibold))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(Color.white)
-                            .frame(width: 30, height: 30)
-                            .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .frame(width: AccountMetrics.rowIcon, height: AccountMetrics.rowIcon)
+                            .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.rowIconRadius, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         Text(hub.text(title))
-                            .font(.chein(.body))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinPaper.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
@@ -1280,7 +1285,7 @@ struct AccountToggleRow: View {
                     .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
             }
         }
-        .frame(minHeight: 56)
+        .frame(minHeight: AccountMetrics.rowMin)
         .padding(.vertical, 6)
         .padding(.horizontal, 18)
     }
