@@ -6,6 +6,8 @@ struct TopicDetailView: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.l10Router) private var router
     @EnvironmentObject private var session: L10Session
+    /// QA-135: merchants and participants have no read on this page; the live app gets the empty model.
+    @Environment(\.l10TopicConsole) private var console
 
     @ScaledMetric(relativeTo: .title2) private var headingSize: CGFloat = 24
     @State private var phase: String
@@ -781,16 +783,17 @@ struct TopicDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             TopicSheetTitle(title: CheinCopy(zh: "商家", en: "Merchant"))
             L10Card(raised: true) {
-                merchantContact(
-                    CheinCopy(zh: "巷屿咖啡", en: "Xiangyu Coffee"),
-                    CheinCopy(zh: "第 1 站 · 和平饭店门廊", en: "Stop 1 · Peace Hotel portico"),
-                    "138****2201"
-                )
-                merchantContact(
-                    CheinCopy(zh: "和平饭店", en: "Peace Hotel"),
-                    CheinCopy(zh: "第 7 站 · 外滩观景平台", en: "Stop 7 · Bund Observation Deck"),
-                    nil
-                )
+                if console.merchants.isEmpty {
+                    // QA-135: no fixed stores or phone numbers; an honest empty state until the page has a read.
+                    L10Text(copy: CheinCopy(zh: "还没有合作商家", en: "No partner merchants yet"), style: .subhead,
+                            color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(CheinSpace.side)
+                } else {
+                    ForEach(console.merchants) { merchant in
+                        merchantContact(merchant.name, merchant.stop, merchant.phone)
+                    }
+                }
             }
             Spacer(minLength: 0)
         }
@@ -805,16 +808,19 @@ struct TopicDetailView: View {
             CheinCopy(zh: "已接洽", en: "Contacted"),
             CheinCopy(zh: "已核销", en: "Redeemed")
         ]
-        let rows = Guest.sample.filter { filter == 0 || $0.bucket == filter }
+        let rows = console.guests.filter { filter == 0 || $0.bucket == filter }
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 TopicSheetTitle(title: CheinCopy(zh: "报名参与者", en: "Participants"))
-                HStack(spacing: CheinSpace.side) {
-                    L10Text(copy: CheinCopy(zh: "已售 24", en: "Sold 24"), style: .subhead)
-                    L10Text(copy: CheinCopy(zh: "待核销 11", en: "Awaiting redemption 11"), style: .subhead, color: CheinColor.warning)
-                    L10Text(copy: CheinCopy(zh: "已核销 13", en: "Redeemed 13"), style: .subhead, color: CheinColor.success)
+                // QA-135: the sold / redeemed counts are sample figures; they show only with sample rows (#Preview).
+                if !console.guests.isEmpty {
+                    HStack(spacing: CheinSpace.side) {
+                        L10Text(copy: CheinCopy(zh: "已售 24", en: "Sold 24"), style: .subhead)
+                        L10Text(copy: CheinCopy(zh: "待核销 11", en: "Awaiting redemption 11"), style: .subhead, color: CheinColor.warning)
+                        L10Text(copy: CheinCopy(zh: "已核销 13", en: "Redeemed 13"), style: .subhead, color: CheinColor.success)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
                 }
-                .padding(.horizontal, CheinSpace.side)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinRadius.s) {
                         ForEach(chips.indices, id: \.self) { index in
@@ -1307,39 +1313,19 @@ struct TopicDetailView: View {
     }
 
     private func selectedMember(_ name: CheinCopy) -> CheinCopy {
-        switch name.zh {
-        case "林夏": CheinCopy(zh: "已选择 林夏", en: "Selected Lin Xia")
-        case "阿柚": CheinCopy(zh: "已选择 阿柚", en: "Selected A-You")
-        case "周一一": CheinCopy(zh: "已选择 周一一", en: "Selected Mon Mon")
-        default: name
-        }
+        CheinCopy(zh: "已选择 \(name.zh)", en: "Selected \(name.en)")
     }
 
     private func contactTitle(_ name: CheinCopy) -> CheinCopy {
-        switch name.zh {
-        case "林夏": CheinCopy(zh: "联系 林夏", en: "Contact Lin Xia")
-        case "阿柚": CheinCopy(zh: "联系 阿柚", en: "Contact A-You")
-        case "Momo": CheinCopy(zh: "联系 Momo", en: "Contact Momo")
-        default: name
-        }
+        CheinCopy(zh: "联系 \(name.zh)", en: "Contact \(name.en)")
     }
 
     private func callButton(_ phone: CheinCopy) -> CheinCopy {
-        switch phone.zh {
-        case "138****5621": CheinCopy(zh: "呼叫 138****5621", en: "Call 138****5621")
-        case "139****0218": CheinCopy(zh: "呼叫 139****0218", en: "Call 139****0218")
-        case "186****3321": CheinCopy(zh: "呼叫 186****3321", en: "Call 186****3321")
-        default: phone
-        }
+        CheinCopy(zh: "呼叫 \(phone.zh)", en: "Call \(phone.en)")
     }
 
     private func dialLabel(_ name: CheinCopy) -> CheinCopy {
-        switch name.zh {
-        case "林夏": CheinCopy(zh: "拨打 林夏 的电话", en: "Call Lin Xia")
-        case "阿柚": CheinCopy(zh: "拨打 阿柚 的电话", en: "Call A-You’s phone")
-        case "Momo": CheinCopy(zh: "拨打 Momo 的电话", en: "Call Momo’s phone")
-        default: name
-        }
+        CheinCopy(zh: "拨打 \(name.zh) 的电话", en: "Call \(name.en)’s phone")
     }
 
     private func meetupChanged(_ day: CheinCopy, _ hour: String, _ minute: String) -> CheinCopy {
@@ -1519,7 +1505,7 @@ struct TopicDetailView: View {
                     session.say(CheinCopy(zh: "手机号已复制", en: "Phone number copied"), lang)
                     session.feel(.success)
                 }
-                .accessibilityLabel(Text(CheinCopy(zh: "复制 巷屿咖啡 的手机号", en: "Copy Xiangyu Coffee ’s phone number").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "复制 \(name.zh) 的手机号", en: "Copy \(name.en)’s phone number").text(lang)))
             }
         }
         .padding(CheinSpace.side)
@@ -1610,7 +1596,7 @@ private struct TopicSpec {
     }
 }
 
-private struct Guest: Identifiable {
+struct Guest: Identifiable {
     let id = UUID()
     let name: CheinCopy
     let session: CheinCopy
@@ -1620,13 +1606,6 @@ private struct Guest: Identifiable {
     let extra: CheinCopy?
     let bucket: Int
     let callable: Bool
-
-    static let sample: [Guest] = [
-        Guest(name: CheinCopy(zh: "林夏", en: "Lin Xia"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), status: CheinCopy(zh: "已核销", en: "Redeemed"), tone: .ok, extra: CheinCopy(zh: "核销 14:08", en: "Redeemed 14:08"), bucket: 3, callable: true),
-        Guest(name: CheinCopy(zh: "阿柚", en: "A-You"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "139****0218", en: "139****0218"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: .warn, extra: nil, bucket: 1, callable: true),
-        Guest(name: CheinCopy(zh: "周一一", en: "Mon Mon"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "无号码查看权限", en: "No permission to view the number"), status: CheinCopy(zh: "已接洽", en: "Contacted"), tone: .warn, extra: nil, bucket: 2, callable: false),
-        Guest(name: CheinCopy(zh: "Momo", en: "Momo"), session: CheinCopy(zh: "12月20日 19:30 场", en: "Dec 20 19:30"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: .warn, extra: nil, bucket: 1, callable: true)
-    ]
 }
 
 private struct PhoneTarget: Equatable {
@@ -2037,3 +2016,50 @@ extension View {
         modifier(TopicSwipeBack(enabled: enabled, back: back))
     }
 }
+
+/// One merchant a topic console lists (name, the stop it serves, the phone the merchant made public).
+struct TopicMerchant: Identifiable {
+    let id = UUID()
+    let name: CheinCopy
+    let stop: CheinCopy
+    let phone: String?
+}
+
+/// QA-135: what the topic console lists beyond the topic itself. The app has no read for these on this page, so the
+/// live default is empty (honest empty states); sample rows exist only for `#Preview`.
+struct TopicConsoleData {
+    var merchants: [TopicMerchant] = []
+    var guests: [Guest] = []
+}
+
+private struct TopicConsoleKey: EnvironmentKey {
+    static let defaultValue = TopicConsoleData()
+}
+
+extension EnvironmentValues {
+    var l10TopicConsole: TopicConsoleData {
+        get { self[TopicConsoleKey.self] }
+        set { self[TopicConsoleKey.self] = newValue }
+    }
+}
+
+#if DEBUG
+/// Preview-only sample rows (`#Preview("club-topic-detail")`). Never read by the live app.
+enum TopicConsolePreview {
+    static let data = TopicConsoleData(merchants: merchants, guests: guests)
+
+    static let merchants: [TopicMerchant] = [
+        TopicMerchant(name: CheinCopy(zh: "巷屿咖啡", en: "Xiangyu Coffee"),
+                      stop: CheinCopy(zh: "第 1 站 · 和平饭店门廊", en: "Stop 1 · Peace Hotel portico"), phone: "138****2201"),
+        TopicMerchant(name: CheinCopy(zh: "和平饭店", en: "Peace Hotel"),
+                      stop: CheinCopy(zh: "第 7 站 · 外滩观景平台", en: "Stop 7 · Bund Observation Deck"), phone: nil)
+    ]
+
+    static let guests: [Guest] = [
+        Guest(name: CheinCopy(zh: "林夏", en: "Lin Xia"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), status: CheinCopy(zh: "已核销", en: "Redeemed"), tone: .ok, extra: CheinCopy(zh: "核销 14:08", en: "Redeemed 14:08"), bucket: 3, callable: true),
+        Guest(name: CheinCopy(zh: "阿柚", en: "A-You"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "139****0218", en: "139****0218"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: .warn, extra: nil, bucket: 1, callable: true),
+        Guest(name: CheinCopy(zh: "周一一", en: "Mon Mon"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "无号码查看权限", en: "No permission to view the number"), status: CheinCopy(zh: "已接洽", en: "Contacted"), tone: .warn, extra: nil, bucket: 2, callable: false),
+        Guest(name: CheinCopy(zh: "Momo", en: "Momo"), session: CheinCopy(zh: "12月20日 19:30 场", en: "Dec 20 19:30"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: .warn, extra: nil, bucket: 1, callable: true)
+    ]
+}
+#endif
