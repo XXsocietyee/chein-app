@@ -415,8 +415,8 @@ struct ParticipationDetailScreen: View {
                         .frame(minHeight: L12PDMetric.tag)
                         .background(CheinColor.textPrimary.opacity(0.2), in: Capsule())
                 }
-                if let description {
-                    Text(description)
+                if let detailText {
+                    Text(detailText)
                         .font(.chein(.footnote))
                         .foregroundStyle(L12PDMetric.key)
                         .lineSpacing(3)
@@ -443,7 +443,7 @@ struct ParticipationDetailScreen: View {
     }
 
     /// `.ds` shows in normal / completed / links / entry-error / host. Live: the address (no description read).
-    private var description: String? {
+    private var detailText: String? {
         guard ["normal", "completed", "links", "entry-error", "host"].contains(live) else { return nil }
         if let feed { return feed.address.isEmpty ? nil : feed.address }
         return L12Copy.alongRiver.text(lang)
