@@ -76,15 +76,37 @@ public struct L17TopicsScreen: View {
         else { CheinRoute.exitRoute() }
     }
 
+    /// Topic detail opened as the lane root is pushed so the system back button can leave.
+    private var topicDetailNeedsSystemBack: Bool {
+        pageID == "topic-detail" && (CheinRoute.hasExit || localBack != nil)
+    }
+
     private var topicStack: some View {
         // Every `session.go(id)` pushes a real page: this lane's own screen, or the owning lane's
         // screen through `CheinRoutedPage` (proto `data-push`), with system swipe-back.
         CheinLaneStack(path: $path) {
-            L17PageFrame(pageID: pageID, isRoot: true, session: $session, path: $path)
+            if topicDetailNeedsSystemBack {
+                Color.clear
+                    .onAppear {
+                        guard path.isEmpty else { return }
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            path = [L17Route(id: "topic-detail", serial: 1, params: session.params, state: session.pageState)]
+                        }
+                    }
+            } else {
+                L17PageFrame(pageID: pageID, isRoot: true, session: $session, path: $path)
+            }
         } destination: { route in
             L17PushedPage(route: route, path: $path)
         }
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !path.isEmpty) }
+        .onChange(of: path.isEmpty) { wasEmpty, isEmpty in
+            guard topicDetailNeedsSystemBack, isEmpty, !wasEmpty else { return }
+            if let localBack { localBack() }
+            else { CheinRoute.exitRoute() }
+        }
     }
 }
 
@@ -209,7 +231,7 @@ struct L17TopicsPage: View {
         case "template-shelf":
             L17TemplateShelf(session: $session)
         case "topic-detail":
-            L17TopicDetail(session: $session)
+            NativeTopicDetail(session: $session)
         case "topic-tickets":
             L17TopicTickets(session: $session)
         case "my-templates":

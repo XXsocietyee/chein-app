@@ -6,7 +6,7 @@ import CheinAssets
 // proto/integrated-1218 home-search/zzz-a1-1219f.js `topic-list` (Direction A 朱印, ref handoff/parity-ref-1220/topic-list.png):
 // large title, `城市 · N 个主题`, filter chips, then `.a1-trow` rows — 76×92 stamp, title / sub / tag · 区, price.
 
-struct L02TopicList: View {
+struct L02TopicListLegacy: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
