@@ -3029,7 +3029,6 @@ struct L17TopicTickets: View {
                         Image(systemName: "chevron.right")
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinPaper.ink3)
-                            .rotationEffect(.degrees(on ? 90 : 0))
                             .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 16)

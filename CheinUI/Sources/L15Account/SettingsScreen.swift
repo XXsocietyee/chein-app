@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -23,6 +24,8 @@ struct SettingsScreen: View {
     @State private var merchantEntry: L15SettingsMerchantEntry = .become
     @State private var presentedAudit = false
     @State private var choosingLanguage = false
+    /// 护照 · N 枚印章 · Lv.N on the account row; nil until the live read returns (prototype figures without a source).
+    @State private var passport: L15SettingsPassport? = L15SettingsSource.data == nil ? .prototype : nil
 
     init(state: String) {
         self.state = state
@@ -39,7 +42,7 @@ struct SettingsScreen: View {
                 }
                 if phase != "signed-out" && phase != "no-permission" {
                     // R5 · Telegram-style account header row: avatar, name, one line → 编辑资料.
-                    SettingsMeHeader { hub.go(CheinLink.to("profile-edit")) }
+                    SettingsMeHeader(passport: passport) { hub.go(CheinLink.to("profile-edit")) }
                         .padding(.bottom, 22)
                 }
                 AccountGroup(rise: 0) {
@@ -308,6 +311,9 @@ struct SettingsScreen: View {
         guard let live = L15SettingsSource.data else { return }
         liveCacheBytes = await live.settingsCacheBytes()
         await readAccess(live)
+        if live.isSignedIn, let read = await live.settingsPassport() {
+            withAnimation(CheinMotion.pop) { passport = read }
+        }
     }
 
     private func readAccess(_ live: L15SettingsData) async {
@@ -1006,10 +1012,12 @@ private struct PrivacyLocationSheet: View {
 }
 
 
-/// `.group.r5-me`: the account header row — 56 pt avatar, nickname (17 semibold), one 15 pt line, chevron.
+/// `.group.r5-me`: the account header row — 60 pt avatar, nickname, the passport line (护照 · N 枚印章 · Lv.N,
+/// 15 pt), chevron; 92 pt tall (settings reference 12-20).
 struct SettingsMeHeader: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.cheinMe) private var me
+    let passport: L15SettingsPassport?
     let action: () -> Void
 
     var body: some View {
@@ -1017,7 +1025,7 @@ struct SettingsMeHeader: View {
             Button(action: action) {
                 HStack(spacing: 14) {
                     avatar
-                        .frame(width: 56, height: 56)
+                        .frame(width: 60, height: 60)
                         .clipShape(Circle())
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
@@ -1025,9 +1033,12 @@ struct SettingsMeHeader: View {
                         Text(verbatim: nickname)
                             .font(.chein(.title3, weight: .semibold))
                             .foregroundStyle(CheinPaper.ink)
-                        Text(hub.text(C("编辑资料与头像", "Edit profile and photo")))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinPaper.ink2)
+                        if let line = passportLine {
+                            Text(verbatim: line)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinPaper.ink2)
+                                .contentTransition(.numericText())
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
@@ -1035,12 +1046,14 @@ struct SettingsMeHeader: View {
                         .foregroundStyle(CheinPaper.ink3)
                         .accessibilityHidden(true)
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 16)
                 .padding(.horizontal, 18)
-                .frame(minHeight: 80)
+                .frame(minHeight: 92)
                 .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(hub.text(C("编辑资料与头像", "Edit profile and photo"))))
             .accessibilityIdentifier("settings.profile")
         }
     }
@@ -1050,16 +1063,38 @@ struct SettingsMeHeader: View {
         return hub.text(C("城瘾玩家", "Chein player"))
     }
 
+    /// 护照 · 9 枚印章 · Lv.4 — unknown parts are left out; nothing known, no line.
+    private var passportLine: String? {
+        guard let passport, passport.stamps != nil || passport.level != nil else { return nil }
+        var parts: [String] = [hub.text(C("护照", "Passport"))]
+        if let stamps = passport.stamps {
+            parts.append(hub.lang == .en ? "\(stamps) stamp\(stamps == 1 ? "" : "s")" : "\(stamps) 枚印章")
+        }
+        if let level = passport.level { parts.append("Lv.\(level)") }
+        return parts.joined(separator: " · ")
+    }
+
     @ViewBuilder private var avatar: some View {
         #if canImport(UIKit)
         if let data = me?.avatarData, let image = UIImage(data: data) {
             Image(uiImage: image).resizable().scaledToFill()
         } else {
-            placeholder
+            remoteOrPlaceholder
         }
         #else
-        placeholder
+        remoteOrPlaceholder
         #endif
+    }
+
+    @ViewBuilder private var remoteOrPlaceholder: some View {
+        if let url = passport?.avatarURL, !url.isEmpty {
+            L15ARemotePicture(path: url)
+        } else if L15SettingsSource.data == nil {
+            // CheinHost / previews: the prototype's account picture (proto 00-base store.profile).
+            CheinPicture(AccountProfile.sample.avatar)
+        } else {
+            placeholder
+        }
     }
 
     private var placeholder: some View {
@@ -1069,4 +1104,9 @@ struct SettingsMeHeader: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(CheinPaper.raised)
     }
+}
+
+extension L15SettingsPassport {
+    /// The prototype's account row (CheinHost catalogue without a live source only; the live app reads the account).
+    static let prototype = L15SettingsPassport(stamps: 9, level: 4, avatarURL: nil)
 }

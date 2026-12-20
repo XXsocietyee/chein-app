@@ -1,5 +1,8 @@
 import SwiftUI
 import CheinDesign
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Shared chrome for the publish lane. Spacing, type, color, and motion come from CheinDesign.
 /// CheinDesign has no 2pt stack gap (CheinRow uses one internally) and no hero height, so stacks
@@ -1239,5 +1242,23 @@ extension ToolbarItemPlacement {
         #else
         .primaryAction
         #endif
+    }
+}
+
+/// `--r2-serif` for the lane's display lines (节点玩法 intro, the merchant invitation title). The bundled
+/// Noto Serif SC Bold when it is registered; otherwise the system Songti bold, and at worst the system face in
+/// bold — never the regular sans the 12-20 parity pairs showed where the bundled face was missing.
+enum L18Serif {
+    #if canImport(UIKit)
+    private static let bundled: Bool = UIFont.familyNames.contains { family in
+        UIFont.fontNames(forFamilyName: family).contains("NotoSerifSC-Bold")
+    }
+    #else
+    private static let bundled = false
+    #endif
+
+    static func font(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        if bundled { return .cheinSerif(size, relativeTo: style) }
+        return Font.custom("STSongti-SC-Bold", size: size, relativeTo: style).weight(.bold)
     }
 }

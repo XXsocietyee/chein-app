@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct L18MapDraft {
     @Binding var chapters: [TopicEditorScreen.Chapter]
@@ -61,13 +62,31 @@ struct PublishMapScreen: View {
 
     private func loadRoute() {
         guard let draft else {
-            nodes = []
-            chapters = []
+            // CheinHost catalogue without a live source: the prototype's pj1 route (城市线索路线, 3 章 · 6 站), as the
+            // reference renders `publish-map`. The live app opens the map only from the editor, which supplies a draft.
+            if CheinData.resolve(L18PublishData.self) == nil {
+                let route = TopicEditorScreen.Chapter.route
+                let copy: @MainActor (String) -> CheinCopy = { CheinCopy(zh: $0, en: TopicEditorScreen.english[$0] ?? $0) }
+                _ = build(route, title: { chapter, _ in copy(chapter.title) }, copy: copy)
+            } else {
+                nodes = []
+                chapters = []
+            }
             return
         }
-        var route = draft.chapters
+        let route = build(draft.chapters, title: draft.title, copy: draft.copy)
+        if route != draft.chapters { draft.chapters = route }
+    }
+
+    /// Fills `chapters` / `nodes` from a route and returns it with every stop's map point set.
+    private func build(
+        _ source: [TopicEditorScreen.Chapter],
+        title: @MainActor (TopicEditorScreen.Chapter, Int) -> CheinCopy,
+        copy: @MainActor (String) -> CheinCopy
+    ) -> [TopicEditorScreen.Chapter] {
+        var route = source
         let span = CGFloat(max(1, route.reduce(0) { $0 + $1.nodes.count } - 1))
-        chapters = route.indices.map { draft.title(route[$0], $0) }
+        chapters = route.indices.map { title(route[$0], $0) }
         nodes = []
         for ci in route.indices {
             for ni in route[ci].nodes.indices {
@@ -75,13 +94,13 @@ struct PublishMapScreen: View {
                 let point = stop.mapPoint ?? Self.position(stop.name, nodes.count, span)
                 route[ci].nodes[ni].mapPoint = point
                 nodes.append(MapStop(id: stop.id,
-                    name: stop.name == "新节点" ? CheinCopy(zh: "新节点", en: "New stop") : draft.copy(stop.name),
+                    name: stop.name == "新节点" ? CheinCopy(zh: "新节点", en: "New stop") : copy(stop.name),
                     chapter: chapters[ci],
-                    place: stop.addr.isEmpty ? CheinCopy(zh: "还没选地点", en: "No place picked yet") : draft.copy(stop.addr),
-                    game: draft.copy(stop.game.isEmpty ? "细节观察" : stop.game), x: point.x, y: point.y))
+                    place: stop.addr.isEmpty ? CheinCopy(zh: "还没选地点", en: "No place picked yet") : copy(stop.addr),
+                    game: copy(stop.game.isEmpty ? "细节观察" : stop.game), x: point.x, y: point.y))
             }
         }
-        if route != draft.chapters { draft.chapters = route }
+        return route
     }
 
     /// `empty` renders no pins even though the draft still holds its chapters (proto: `state === 'empty' ? [] : mapNodes(S)`).

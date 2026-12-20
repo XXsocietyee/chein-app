@@ -259,6 +259,20 @@ public enum L15SettingsAppealResult: Sendable, Equatable {
     case failed(message: String)
 }
 
+/// The 设置 account row's passport line (护照 · N 枚印章 · Lv.N) and the account's avatar URL.
+/// nil fields are unknown and are left out of the line, never shown as a placeholder.
+public struct L15SettingsPassport: Sendable, Equatable {
+    public var stamps: Int?
+    public var level: Int?
+    public var avatarURL: String?
+
+    public init(stamps: Int?, level: Int?, avatarURL: String?) {
+        self.stamps = stamps
+        self.level = level
+        self.avatarURL = avatarURL
+    }
+}
+
 // MARK: Protocol
 
 @MainActor public protocol L15SettingsData: AnyObject {
@@ -317,11 +331,15 @@ public enum L15SettingsAppealResult: Sendable, Equatable {
 
     /// 成为商家 for players; 切换到商家端 for a merchant account (QA-160).
     func settingsMerchantEntry() -> L15SettingsMerchantEntry
+
+    /// The account row's stamp count, level and avatar URL; nil when signed out or unreadable.
+    func settingsPassport() async -> L15SettingsPassport?
 }
 
 public extension L15SettingsData {
     func settingsHelpAvailable(_ route: String) -> Bool { true }
     func settingsMerchantEntry() -> L15SettingsMerchantEntry { .become }
+    func settingsPassport() async -> L15SettingsPassport? { nil }
 }
 
 @MainActor enum L15SettingsSource {

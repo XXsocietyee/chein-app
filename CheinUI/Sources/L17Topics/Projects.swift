@@ -60,8 +60,9 @@ struct L17MyProjects: View {
     var body: some View {
         L17Screen(title: L17Copy("我的项目", "My projects")) {
             if phase != "signed-out" && phase != "no-permission" {
-                // proto `ui.seg(['主题', '活动', '模板'])`: content-switching tabs are the skinned segmented control.
-                CheinPaperSegmented([L17Copy("主题", "Topics").text(lang), L17Copy("活动", "Events").text(lang), L17Copy("模板", "Templates").text(lang)], selection: $tab)
+                // proto `ui.seg(['主题', '活动', '模板'])` on the card fill with the underline thumb (12-20 pair), the
+                // same strip as 收益明细 / 分析.
+                L17EarnSegment(titles: [L17Copy("主题", "Topics"), L17Copy("活动", "Events"), L17Copy("模板", "Templates")], selection: $tab, filled: true)
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.top, CheinRadius.xs / 2)
             }

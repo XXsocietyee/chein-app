@@ -683,11 +683,7 @@ struct TopicPricingPartnerScreen: View {
                         L18TpmKeyValue(key: CheinCopy(zh: "锁定", en: "Locked"), value: CheinCopy(zh: "开售即锁定", en: "When sales open"))
                     }
                     .padding(.top, CheinRadius.xs)
-                    if !partner.foot.zh.isEmpty {
-                        L18TpmLabel(copy: partner.foot, style: .footnote, color: CheinColor.textTertiary)
-                            .padding(.horizontal, CheinSpace.side * 2)
-                            .padding(.top, CheinRadius.xs)
-                    }
+                    // 12-20 parity: the reference goes straight from the terms card to 每卖出 1 份 (no foot line).
 
                     L18TpmSection(
                         title: CheinCopy(zh: "每卖出 1 份", en: "Per ticket sold"),

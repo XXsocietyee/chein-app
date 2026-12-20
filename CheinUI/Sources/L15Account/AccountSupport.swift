@@ -883,7 +883,7 @@ struct AccountRow: View {
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(title))
-                        .font(.chein(.body))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
@@ -1209,7 +1209,7 @@ struct AccountToggleRow: View {
                     }
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         Text(hub.text(title))
-                            .font(.chein(.body))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinPaper.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)

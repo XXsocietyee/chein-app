@@ -116,7 +116,7 @@ struct L17TopicPreview: View {
             L17TplSection(L17Copy("包含", "Inside"))
             L17TplList {
                 ForEach(Array(checks.enumerated()), id: \.offset) { index, item in
-                    CheinPaperRow(item.text(lang), chevron: false, separator: index > 0 ? 70 : nil) {
+                    CheinPaperRow(item.text(lang), chevron: false, separator: index > 0 ? 70 : nil, titleWeight: .semibold) {
                         CheinPaperLeadIcon(["flag.fill", "clock", "medal", "sparkles"][min(index, 3)])
                     }
                 }

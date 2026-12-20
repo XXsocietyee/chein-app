@@ -1145,18 +1145,17 @@ struct TemplateEditorScreen: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: CheinRadius.xs) {
                             ForEach(tabs.indices, id: \.self) { index in
-                                CheinChip(tabs[index].title.text(lang), isOn: gameTab == index) {
+                                gameTabChip(tabs[index].title, on: gameTab == index) {
                                     guard gameTab != index else { return }
                                     picks += 1
                                     withAnimation(CheinMotion.glass) { gameTab = index }
                                 }
-                                .accessibilityAddTraits(gameTab == index ? .isSelected : [])
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
                     }
                     .padding(.top, CheinSpace.side + 2)
-                    .padding(.bottom, CheinRadius.s)
+                    .padding(.bottom, CheinSpace.side + 2)
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, game in
                         if index > 0 {
                             Rectangle()
@@ -1181,6 +1180,21 @@ struct TemplateEditorScreen: View {
         .l18Sheet()
     }
 
+    /// r2 game-sheet tab (12-20 reference): 40 pt capsule, 15 pt bold label, 18 pt sides; cream when chosen.
+    private func gameTabChip(_ title: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title.text(lang))
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side + 2)
+                .frame(minHeight: CheinHit.minimum - 4)
+                .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(L18PressStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     private func gameSheetRow(_ game: EditorGame) -> some View {
         let on = gamePick == game.key
         return Button {
@@ -1195,8 +1209,8 @@ struct TemplateEditorScreen: View {
                 Image(systemName: game.symbol)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(game.tint)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(game.tint.opacity(0.16), in: CheinRadius.continuous(CheinRadius.s - 2))
+                    .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
+                    .background(game.tint.opacity(0.16), in: CheinRadius.continuous(CheinRadius.xs))
                 VStack(alignment: .leading, spacing: 3) {
                     L18Label(copy: game.title, style: .body, weight: .semibold)
                     L18Label(copy: game.reason ?? game.sub, style: .footnote, color: CheinColor.textSecondary)
@@ -3300,7 +3314,6 @@ private enum EditorGames {
     static let tabs: [(title: CheinCopy, items: [EditorGame])] = {
         let all = ordered
         return [
-            (CheinCopy(zh: "全部", en: "All"), all),
             (CheinCopy(zh: "问答", en: "Q&A"), all.filter { $0.group.zh == "问答" }),
             (CheinCopy(zh: "推理", en: "Deduction"), all.filter { $0.group.zh == "推理" }),
             (CheinCopy(zh: "互动", en: "Social"), all.filter { $0.group.zh == "互动" }),
@@ -3434,14 +3447,14 @@ private enum EditorGames {
             EditorGame(key: key, title: CheinCopy(zh: zh, en: en), sub: CheinCopy(zh: szh, en: sen), group: CheinCopy(zh: group, en: gen), symbol: symbol)
         }
         return [
-            game("qaPick", "选项问答", "Multiple-choice quiz", "2-4 个选项里选一个", "Pick one of 2–4 options", "问答", "Q&A", "checklist"),
+            game("qaPick", "选项问答", "Multiple-choice quiz", "2-4 个选项里选一个", "Pick one of 2–4 options", "问答", "Q&A", "checkmark"),
+            game("qaText", "文字问答", "Text Q&A", "出一道题，玩家打字作答", "Ask a question; players type their answers", "问答", "Q&A", "pencil"),
             game("pricePair", "图片选项", "Image options", "几张图里挑出正确的那张", "Pick the right one from several images", "问答", "Q&A", "photo"),
-            game("blindTaste", "闭眼盲品", "Blind tasting", "闭眼尝一口，从几个选项里猜是什么", "Close your eyes, take a bite, and guess from a few options", "问答", "Q&A", "eye.slash"),
-            game("predict", "到期揭晓", "Revealed at expiry", "今天选一个，到期商家给答案", "Pick one today; the merchant gives the answer when it expires", "问答", "Q&A", "flag"),
-            game("qaText", "文字问答", "Text Q&A", "出一道题，玩家打字作答", "Ask a question; players type their answers", "问答", "Q&A", "textformat"),
-            game("qaShot", "拍照打卡", "Photo check-in", "给一句提示词，玩家拍一张交上来", "Give a prompt; players take a photo and submit it", "问答", "Q&A", "camera"),
-            game("photoCheck", "拍照审核", "Photo review", "拍一张，写清要拍到什么，提交后等待判定", "Take a photo. Say what it should show, then wait for the verdict after submitting", "问答", "Q&A", "camera.viewfinder"),
-            game("objectCard", "拍物成卡", "Turn objects into cards", "拍下一件东西，生成一张能转着看的藏品卡", "Photograph an object to create a collectible card you can spin", "问答", "Q&A", "rectangle.portrait.on.rectangle.portrait.angled"),
+            game("blindTaste", "闭眼盲品", "Blind tasting", "闭眼尝一口，从几个选项里猜是什么", "Close your eyes, take a bite, and guess from a few options", "问答", "Q&A", "checkmark"),
+            game("predict", "到期揭晓", "Revealed at expiry", "今天选一个，到期商家给答案", "Pick one today; the merchant gives the answer when it expires", "问答", "Q&A", "flag.fill"),
+            game("qaShot", "拍照打卡", "Photo check-in", "给一句提示词，玩家拍一张交上来", "Give a prompt; players take a photo and submit it", "问答", "Q&A", "camera.fill"),
+            game("photoCheck", "拍照审核", "Photo review", "拍一张，写清要拍到什么，提交后等待判定", "Take a photo. Say what it should show, then wait for the verdict after submitting", "问答", "Q&A", "camera.fill"),
+            game("objectCard", "拍物成卡", "Turn objects into cards", "拍下一件东西，生成一张能转着看的藏品卡", "Photograph an object to create a collectible card you can spin", "问答", "Q&A", "camera.fill"),
             game("coin", "抛硬币", "Coin flip", "正反面各配一句，抛完照做", "One line each for heads and tails. Do it after the flip", "互动", "Social", "circle.lefthalf.filled"),
             game("dice", "掷骰子", "Roll the dice", "掷到几就做第几件事", "Do whatever number you roll", "互动", "Social", "dice"),
             game("random", "翻卡", "Flip card", "一副卡池抽一张，翻开就是这一关的任务", "Draw one card from the deck; the card you flip is this stage's task", "互动", "Social", "rectangle.stack"),

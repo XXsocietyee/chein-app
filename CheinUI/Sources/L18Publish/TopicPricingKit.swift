@@ -48,7 +48,20 @@ private typealias CheinColor = L18TpmInk
 extension View {
     /// The merchant page root: light palette, light system chrome, light ground.
     func l18TpmMerchant() -> some View {
+        // 12-20 parity: a page pushed inside the player stack kept the stack's dark appearance (white large title,
+        // white status bar, dark-skinned segmented control and slider on the light ground). Pin this page's own
+        // environment and its navigation bar to light as well; the preferred scheme alone loses to the dark root.
         cheinMerchantSide()
+            .environment(\.colorScheme, .light)
+            .l18TpmLightBar()
+    }
+
+    @ViewBuilder fileprivate func l18TpmLightBar() -> some View {
+        #if os(iOS)
+        toolbarColorScheme(.light, for: .navigationBar)
+        #else
+        self
+        #endif
     }
 
     /// A merchant sheet's own light ground (the lane stage host paints the player ground underneath).

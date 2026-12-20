@@ -45,6 +45,26 @@ import UIKit
         return .merchant(inApp: PlayerLaunch.merchantCenterEnabled)
     }
 
+    /// 设置 account row: 护照 · N 枚印章 · Lv.N from the same reads as the 我的 passport card (PassportOverviewSection:
+    /// album total, else the device count) and the growth-center level (AccountView hero), else the account level.
+    func settingsPassport() async -> L15SettingsPassport? {
+        guard let account = session.account, account.id > 0 else { return nil }
+        var level: Int? = account.level > 0 ? account.level : nil
+        let growth = session.growthCenterReader
+        if growth.isConfigured, growth.isAuthenticated, let overview = try? await growth.overview() {
+            level = overview.center.value?.level ?? overview.progress.value?.level ?? level
+        }
+        var stamps: Int?
+        let album = session.roamAlbumMetadataReader
+        if album.isConfigured, let page = try? await album.album(page: 1, pageSize: 1) {
+            stamps = page.total
+        } else if let records = try? session.roamExperienceReader.history() {
+            stamps = try? RoamPassportHome(records: records).stamps
+        }
+        let avatar = account.avatar.trimmingCharacters(in: .whitespacesAndNewlines)
+        return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar)
+    }
+
     private func text(_ key: String) -> String {
         appLocalized(String.LocalizationValue(key), locale: .current)
     }
