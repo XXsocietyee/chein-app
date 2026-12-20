@@ -24,6 +24,11 @@ class PlayerSettingsCleanupChecks(unittest.TestCase):
         self.assertNotIn('live.version ?? "—"', text)
         self.assertIn('info?["CFBundleShortVersionString"]', text)
 
+    def test_live_invoice_email_starts_empty(self):
+        """QA-133: the 发送到邮箱 field never pre-fills the design sample address with live data."""
+        text = (ROOT / "CheinUI/Sources/L14Wallet/L14Model.swift").read_text(encoding="utf-8")
+        self.assertIn('if live != nil { _email = Published(initialValue: "") }', text)
+
 
 if __name__ == "__main__":
     unittest.main()

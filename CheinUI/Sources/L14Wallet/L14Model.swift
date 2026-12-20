@@ -279,6 +279,7 @@ final class L14Session: ObservableObject {
         let live = CheinData.resolve(L14WalletData.self)
         self.live = live
         self.lang = lang
+        if live != nil { _email = Published(initialValue: "") }
         var titleID: String? = pageID == "invoice-title-edit" ? params["id"] : nil
         if live == nil, pageID == "invoice-title-edit", state == "edit", titleID == nil {
             titleID = "h1"
