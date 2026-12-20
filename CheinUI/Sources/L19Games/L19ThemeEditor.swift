@@ -282,18 +282,19 @@ struct L19ThemeEditor: View {
                         .lineLimit(large ? nil : 2)
                         .minimumScaleFactor(large ? 1 : 0.75)
                         .padding(.horizontal, 2)
-                        .frame(maxWidth: .infinity, minHeight: L19EditorMetric.chip)
-                        // ui.seg: the selected segment is a raised light-ink rounded rect, not a white capsule.
-                        .background(on ? CheinColor.textPrimary.opacity(0.24) : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .frame(minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, minHeight: L19EditorMetric.segThumb)
+                        // r4 `.seg .thumb`: #5A4E42, 8 pt radius, 2 pt inset; not a white capsule.
+                        .background(on ? L19EditorMetric.segThumbFill : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        // 34 pt visual, 44 pt hit target
+                        .contentShape(Rectangle().inset(by: -7))
                 }
                 .buttonStyle(L19PressStyle())
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 3)
-        .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(2)
+        // r4 `.seg`: --r4-seg (the strong system fill), 10 pt radius, 34 pt tall. Side margin stays 16 pt (§5).
+        .background(CheinColor.secondaryFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .padding(.horizontal, large ? 0 : CheinSpace.side)
         .animation(reduceMotion ? nil : CheinMotion.push, value: model.look.family)
     }
@@ -679,6 +680,9 @@ fileprivate enum L19EditorFont {
 fileprivate enum L19EditorMetric {
     static let preview: CGFloat = 360
     static let chip: CGFloat = 36
+    static let segThumb: CGFloat = 30
+    /// r4 `--r4-thumb` (kit request K-G8-2: a segmented-thumb token).
+    static let segThumbFill = Color(red: 0x5A / 255, green: 0x4E / 255, blue: 0x42 / 255)
     static let stepper: CGFloat = 32
 }
 
