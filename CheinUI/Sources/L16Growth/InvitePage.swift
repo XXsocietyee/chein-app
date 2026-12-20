@@ -67,7 +67,8 @@ struct InvitePage: View {
         guard !Task.isCancelled else { return }
         switch result {
         case .loaded(let page):
-            liveInvitees = page.invitees
+            var seen = Set<String>()
+            liveInvitees = page.invitees.filter { seen.insert($0.id).inserted }
             liveTotal = page.total
             livePage = 1
             more = !page.hasMore
@@ -89,10 +90,15 @@ struct InvitePage: View {
             loadingMore = false
             switch result {
             case .loaded(let page):
+                // QA-150: append like the MP points-history page, keyed by member id. A page that repeats rows
+                // already shown (server ignoring pageNum) adds nothing and ends paging instead of looping.
+                let current = liveInvitees ?? []
+                var seen = Set(current.map(\.id))
+                let fresh = page.invitees.filter { seen.insert($0.id).inserted }
                 livePage = next
-                liveInvitees = (liveInvitees ?? []) + page.invitees
+                if !fresh.isEmpty { liveInvitees = current + fresh }
                 liveTotal = page.total ?? liveTotal
-                more = !page.hasMore
+                more = !page.hasMore || fresh.isEmpty
                 failedOnce = false
                 retried = false
             case .empty:
