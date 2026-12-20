@@ -360,3 +360,17 @@ Checks: the contract modules that read the touched files fail the same tests bef
 - The 39 contract modules that read the touched files fail the same set of tests before and after (none new).
 
 Mini-program issues found: none.
+
+### QA-083 follow-up (P0): station 1 still hung on 08e5fe4f6, with about 540 canOpenURL calls a second (`2be33c419`)
+- `1bffafcf5` cached the probe per value, but `select` and `invalidate` cleared the cache and wrote the observed
+  `generation` / `selected` / `state` on every call, even when nothing changed. The hosts call them from `onAppear`,
+  `onChange` and `scenePhase`, and the dialog title and options read `apps` while rendering. So any appear/change churn
+  re-rendered the host and probed again. `PlatformExternalMapHost` and `CityOrientationNavigateRow` also set their model
+  to nil on disappear and built a new one on the next appear.
+- `apps` is now a stored value filled only by `refreshApps()`, which the action that presents the review dialog calls
+  (station button, CityOrientation 导航过去, map-home card, live address search). Rendering never probes.
+  `select` / `invalidate` write only the values that change, and `generation` is `@ObservationIgnored`. Both hosts
+  keep their model for the view's lifetime and only invalidate on disappear.
+- Test: `PlatformConsumerTests.testInstalledMapAppsAreProbedOncePerPresentation`. 1,000 renders plus `select(same)`
+  give 0 probes and 0 observation notifications, `refreshApps` gives 1 probe, a repeated `invalidate` notifies
+  nothing, and a gated model never probes.
