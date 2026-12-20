@@ -9,6 +9,7 @@ struct CityStampPage: View {
     var params: [String: String] = [:]
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.l04HasSystemBack) private var hasSystemBack
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var note = ""
@@ -61,7 +62,6 @@ struct CityStampPage: View {
         }
         .animation(CheinMotion.pop, value: askSettings)
         .animation(CheinMotion.pop, value: askPhotos)
-        .l04SwipeBack { session.pop() }
         .modifier(L04CameraSheet(isPresented: $cameraOpen) { taken in
             cameraOpen = false
             guard let taken else { return }
@@ -323,14 +323,11 @@ struct CityStampPage: View {
 
     private var stampNav: some View {
         HStack(spacing: CheinSpace.side) {
-            L04Hit(haptic: .selection) { session.pop() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Circle())
+            if hasSystemBack {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            } else {
+                CheinBackButton { session.pop() }
             }
-            .accessibilityLabel(Text(L04Copy.back.text(lang)))
             VStack(spacing: CheinRadius.xs / 2) {
                 Text((params["kind"] == "sticker" ? L04Copy.citySticker : L04Copy.cityStamp).text(lang))
                     .font(.chein(.body, weight: .bold))
