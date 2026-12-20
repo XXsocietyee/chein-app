@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -105,7 +106,7 @@ struct PickupTeamsView: View {
             }
             .task { await load() }
             .refreshable { await load() }
-            .sheet(item: $sheet) { item in sheetBody(item) }
+            .sheet(item: $sheet) { item in sheetBody(item).environmentObject(session) }
             .alert(CheinCopy(zh: "先完成实名认证", en: "Verify your ID first").text(lang), isPresented: $verifyAsked) {
                 Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
                 Button(CheinCopy(zh: "去认证", en: "Verify").text(lang)) { router.to("verify") }
@@ -192,18 +193,18 @@ struct PickupTeamsView: View {
                 case "loading":
                     L10PickupSkeleton()
                 case "signed-out":
-                    state(symbol: "person.crop.circle", CheinCopy(zh: "登录后找队友", en: "Log in to find teammates"), nil,
+                    stateBox(symbol: "person.crop.circle", CheinCopy(zh: "登录后找队友", en: "Log in to find teammates"), nil,
                           action: CheinCopy(zh: "登录", en: "Log in")) { router.to("login") }
                 case "error":
-                    state(symbol: "exclamationmark.triangle", CheinCopy(zh: "队伍没能加载", en: "Couldn't load teams"), nil,
+                    stateBox(symbol: "exclamationmark.triangle", CheinCopy(zh: "队伍没能加载", en: "Couldn't load teams"), nil,
                           action: CheinCopy(zh: "重试", en: "Retry")) { Task { await load() } }
                 case "no-area":
-                    state(symbol: "location", CheinCopy(zh: "先开始漫游", en: "Start a roam first"),
+                    stateBox(symbol: "location", CheinCopy(zh: "先开始漫游", en: "Start a roam first"),
                           CheinCopy(zh: "附近的公开队伍按你的漫游区域查找", en: "Open teams are found around your roam area"),
                           action: CheinCopy(zh: "去漫游", en: "Go roam")) { router.to("roam") }
                 case "no-ticket":
                     if sample { game }
-                    state(symbol: "ticket", CheinCopy(zh: "先报名这一场", en: "Sign up for this session first"),
+                    stateBox(symbol: "ticket", CheinCopy(zh: "先报名这一场", en: "Sign up for this session first"),
                           CheinCopy(zh: "持本场票才能找队友", en: "Hold a ticket for this session to find teammates"),
                           action: CheinCopy(zh: "去报名", en: "Sign up")) {
                         router.to("topic-detail", state: "club-session", params: ["via": "session"])
@@ -218,7 +219,7 @@ struct PickupTeamsView: View {
         }
     }
 
-    private func state(symbol: String, _ title: CheinCopy, _ detail: CheinCopy?, action: CheinCopy?, run: (() -> Void)?) -> some View {
+    private func stateBox(symbol: String, _ title: CheinCopy, _ detail: CheinCopy?, action: CheinCopy?, run: (() -> Void)?) -> some View {
         CheinPaperUnavailable(symbol: symbol, title: title.text(lang), detail: detail?.text(lang),
                               actionTitle: action?.text(lang), action: run)
     }
@@ -263,7 +264,7 @@ struct PickupTeamsView: View {
         L10PickupHeader(title: CheinCopy(zh: "公开队伍", en: "Open teams"),
                         trailing: CheinCopy(zh: "\(free) 支有空位", en: "\(free) with spots"))
         if teams.isEmpty {
-            state(symbol: "person.3", CheinCopy(zh: "附近还没有公开队伍", en: "No open teams nearby yet"),
+            stateBox(symbol: "person.3", CheinCopy(zh: "附近还没有公开队伍", en: "No open teams nearby yet"),
                   CheinCopy(zh: "可以自己发起一队", en: "Start one yourself"), action: nil, run: nil)
         }
         VStack(spacing: CheinRadius.s) {
@@ -472,7 +473,7 @@ struct PickupTeamsView: View {
 
     @ViewBuilder private var ended: some View {
         if sample { game }
-        state(symbol: "person.3", CheinCopy(zh: "队伍已解散", en: "Team disbanded"),
+        stateBox(symbol: "person.3", CheinCopy(zh: "队伍已解散", en: "Team disbanded"),
               CheinCopy(zh: "本场结束，群聊已关闭", en: "Session over · group chat closed"), action: nil, run: nil)
         HStack(alignment: .top, spacing: 0) {
             stat("4/4", CheinCopy(zh: "一起完成", en: "Finished together"))
@@ -653,7 +654,7 @@ private struct L10PickupCreateSheet: View {
     @State private var verifiedOnly = true
     @State private var open = true
     @State private var tag = 0
-    private let tags = [CheinCopy(zh: "新手友好", en: "Beginner friendly"), CheinCopy(zh: "慢慢走", en: "Easy pace"),
+    private static let tags = [CheinCopy(zh: "新手友好", en: "Beginner friendly"), CheinCopy(zh: "慢慢走", en: "Easy pace"),
                         CheinCopy(zh: "拍照党", en: "Photo lovers"), CheinCopy(zh: "想冲排名", en: "Going for rank")]
 
     var body: some View {
@@ -685,7 +686,7 @@ private struct L10PickupCreateSheet: View {
             .foregroundStyle(CheinPaper.ink)
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
             L10Wrap {
-                ForEach(Array(tags.enumerated()), id: \.offset) { index, item in
+                ForEach(Array(Self.tags.enumerated()), id: \.offset) { index, item in
                     CheinPaperChip(item.text(lang), isOn: tag == index) { tag = index }
                 }
             }
@@ -775,7 +776,7 @@ private struct L10PickupCodeSheet: View {
 private struct L10PickupSafetySheet: View {
     @Environment(\.cheinLang) private var lang
     let onClose: () -> Void
-    private let rows: [(String, CheinCopy)] = [
+    private static let rows: [(String, CheinCopy)] = [
         ("person.2", CheinCopy(zh: "第一次见面，约在集合点等人多的公共场所", en: "Meet first at the meeting point or another busy public place")),
         ("ticket", CheinCopy(zh: "不要转账、代买票或私下交易", en: "No transfers, proxy ticket buying or private deals")),
         ("exclamationmark.triangle", CheinCopy(zh: "感觉不对就点「举报」，城瘾安全团队 24 小时处理", en: "If something feels off, tap Report — the safety team responds 24/7")),
@@ -785,7 +786,7 @@ private struct L10PickupSafetySheet: View {
     var body: some View {
         L10PickupSheetFrame(title: CheinCopy(zh: "安全提示", en: "Safety"), onClose: onClose) {
             VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                ForEach(Array(Self.rows.enumerated()), id: \.offset) { index, row in
                     CheinPaperRow(row.1.text(lang), chevron: false, separator: index == 0 ? nil : 70) {
                         CheinPaperLeadIcon(row.0, tint: CheinPaper.ink)
                     }

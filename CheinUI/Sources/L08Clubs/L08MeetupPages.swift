@@ -634,13 +634,21 @@ struct ClubCalendarPage: View {
                     default:
                         head
                         if upcoming.isEmpty && past.isEmpty {
-                            CheinPaperUnavailable(
-                                symbol: "calendar",
-                                title: CheinCopy(zh: "还没有排期", en: "Nothing scheduled yet").text(lang),
-                                detail: CheinCopy(zh: "新活动发布后会出现在这里", en: "New events will show up here").text(lang),
-                                actionTitle: subscribed ? nil : CheinCopy(zh: "订阅俱乐部日历", en: "Subscribe to the club calendar").text(lang),
-                                action: subscribed ? nil : { subShown = true }
-                            )
+                            if subscribed {
+                                CheinPaperUnavailable(
+                                    symbol: "calendar",
+                                    title: CheinCopy(zh: "还没有排期", en: "Nothing scheduled yet").text(lang),
+                                    detail: CheinCopy(zh: "新活动发布后会出现在这里", en: "New events will show up here").text(lang)
+                                )
+                            } else {
+                                CheinPaperUnavailable(
+                                    symbol: "calendar",
+                                    title: CheinCopy(zh: "还没有排期", en: "Nothing scheduled yet").text(lang),
+                                    detail: CheinCopy(zh: "新活动发布后会出现在这里", en: "New events will show up here").text(lang),
+                                    actionTitle: CheinCopy(zh: "订阅俱乐部日历", en: "Subscribe to the club calendar").text(lang),
+                                    action: { subShown = true }
+                                )
+                            }
                         } else {
                             if !upcoming.isEmpty {
                                 L08MeetHeader(title: CheinCopy(zh: "接下来", en: "Coming up"),
