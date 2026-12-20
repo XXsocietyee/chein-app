@@ -51,6 +51,12 @@ public enum L09ClubOffice {
             id: "club-director",
             title: "活动导演台",
             states: DirectorScreen.states
+        ),
+        // Parity 1220: `proto/pages/clubs-b/club-live-board.js` (owner round 3, 12-19).
+        CheinPageSpec(
+            id: "club-live-board",
+            title: "队伍状态",
+            states: LiveBoardScreen.states
         )
     ]
 
@@ -68,7 +74,7 @@ public enum L09ClubOffice {
     /// account never sees the old club screens from this lane.
     static let livePageIDs: Set<String> = [
         "club-workbench", "club-settlement", "club-checkin", "club-customers", "club-customer-detail",
-        "club-event-ops", "club-governance", "club-payout"
+        "club-event-ops", "club-governance", "club-payout", "club-live-board"
     ]
 
     /// Re-select real records in the host. Only the host may decide whether settlement is available.
@@ -110,6 +116,8 @@ public enum L09ClubOffice {
             GovernanceScreen(state: state)
         case "club-director":
             DirectorScreen(state: state)
+        case "club-live-board":
+            LiveBoardScreen(state: state, activityID: L09Params.int(params, "activityId"))
         default:
             CheinRoutedPage(id: id, state: state, params: params)
         }

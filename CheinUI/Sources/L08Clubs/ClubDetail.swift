@@ -404,7 +404,7 @@ struct ClubDetailPage: View {
             .padding(.horizontal, CheinRadius.xs)
             .frame(height: CheinHit.minimum)
         }
-        .background { CheinAmbientGround() }
+        .background { CheinPaper.ground }
     }
 
     /// `ui.skeleton('detail')` pulled up under the clear header: a 260 pt cover block, then a title bar (70 %),

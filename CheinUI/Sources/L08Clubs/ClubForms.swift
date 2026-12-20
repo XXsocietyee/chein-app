@@ -1140,7 +1140,7 @@ struct ClubApplyPage: View {
         .l08FormChrome(CheinCopy(zh: "成为主理人", en: "Become a club host"), guarded: mode == "form" || submitting, back: goBack)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
-            if mode == "form" { CheinAmbientGround() } else { CheinPaper.ground }
+            if mode == "form" { CheinPaper.ground } else { CheinPaper.ground }
         }
         .onAppear {
             localize()
@@ -1918,7 +1918,7 @@ struct ClubCreatePage: View {
         .l08FormChrome(CheinCopy(zh: "创建俱乐部", en: "Create a club"), guarded: (mode == "form" && step > 1) || (mode != "done" && dirty) || submitting, back: goBack)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
-            if mode == "form" { CheinAmbientGround() } else { CheinPaper.ground }
+            if mode == "form" { CheinPaper.ground } else { CheinPaper.ground }
         }
         .onAppear {
             localize()

@@ -21,11 +21,23 @@ struct MyTeamsView: View {
     @State private var nearbyLoaded = false
     /// Nil in previews, CheinHost and tests: the prototype sample data stays.
     private let live: L10TeamsData?
+    /// The invite code of the link the player opened (team-join / push / chat deep links land here, never on a page).
+    private let inviteCode: String?
+    /// 收到的邀请: live = the link's invite (looked up); previews = 林夏's prototype invitation.
+    @State private var invites: [L10ReceivedInvite]
+    @State private var openInvite: L10ReceivedInvite?
+    @State private var joiningInvite = false
 
-    init(state: String, live: L10TeamsData? = nil) {
+    init(state: String, live: L10TeamsData? = nil, inviteCode: String? = nil) {
         self.live = live
-        _phase = State(initialValue: state)
-        _groups = State(initialValue: live == nil ? TeamGroup.sample : TeamGroup.emptyGroups)
+        self.inviteCode = inviteCode.flatMap { $0.isEmpty ? nil : $0 }
+        // Prototype `my-teams` normal: one received invite and no team yet; `teams` is the filled list.
+        let previewInvites = live == nil && ["invite-open", "normal"].contains(state)
+        _invites = State(initialValue: previewInvites ? [.sample] : [])
+        _openInvite = State(initialValue: live == nil && state == "invite-open" ? .sample : nil)
+        let previewTeams = live == nil && state != "normal" && state != "invite-open"
+        _phase = State(initialValue: state == "invite-open" || state == "teams" ? "normal" : state)
+        _groups = State(initialValue: previewTeams ? TeamGroup.sample : TeamGroup.emptyGroups)
         _nearby = State(initialValue: live == nil ? NearbyTeam.sample : [])
         _tab = State(initialValue: state.hasPrefix("nearby") ? 1 : 0)
     }
@@ -36,8 +48,9 @@ struct MyTeamsView: View {
         L10Scaffold(title: nil, chrome: false, teamPage: true) {
             VStack(alignment: .leading, spacing: 0) {
                 bar
-                L10Text(copy: CheinCopy(zh: "我的队伍", en: "My teams"), style: .title1, weight: .bold)
-                    .padding(.horizontal, CheinSpace.side)
+                L10Text(copy: CheinCopy(zh: "我的队伍", en: "My teams"), style: .largeTitle, weight: .heavy)
+                    .padding(.horizontal, 20)
+                    .accessibilityAddTraits(.isHeader)
                     // Prototype .clubs-b-pt: margin 4px 16px 14px.
                     .padding(.top, 4)
                     .padding(.bottom, 14)
@@ -56,9 +69,28 @@ struct MyTeamsView: View {
                     teamStyle: true
                 )
                 .padding(.bottom, 6)
+                if !nearbyTab && !invites.isEmpty && phase != "signed-out" && phase != "loading" {
+                    receivedInvites
+                }
                 pane
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .sheet(item: $openInvite) { invite in
+            L10ReceivedInviteSheet(
+                invite: invite,
+                joining: joiningInvite,
+                onDecline: { decline(invite) },
+                onJoin: { join(invite) },
+                onProfile: invite.inviterName == nil ? nil : {
+                    openInvite = nil
+                    router.to(CheinLink.to("user-profile"))
+                },
+                onReport: live == nil ? {
+                    openInvite = nil
+                    router.to(CheinLink.to("report"))
+                } : nil
+            )
         }
         .overlay {
             if let dialog {
@@ -73,6 +105,9 @@ struct MyTeamsView: View {
 
     private func liveStart() async {
         guard let live else { return }
+        if let inviteCode, live.isSignedIn {
+            await liveLookUpInvite(inviteCode, live: live)
+        }
         guard live.isSignedIn else {
             withAnimation(CheinMotion.push) { phase = tab == 1 ? phase : "signed-out" }
             if tab == 1 { await liveLoadNearby() }
@@ -80,6 +115,95 @@ struct MyTeamsView: View {
         }
         await liveLoadMine()
         if tab == 1 { await liveLoadNearby() }
+    }
+
+    /// The opened link's invite: shown in 收到的邀请 and presented as the RECEIVED sheet at once (zz-invite-1219d.js).
+    private func liveLookUpInvite(_ code: String, live: L10TeamsData) async {
+        let result: L10InviteLookupResult = await live.lookUpInvite(code: code)
+        switch result {
+        case .found(let found):
+            let invite = L10ReceivedInvite.live(found)
+            withAnimation(CheinMotion.push) { invites = [invite] }
+            openInvite = invite
+        case .wrongCode(let message):
+            session.say(message.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "邀请已失效", en: "Invitation expired"), lang)
+        case .signedOut:
+            router.to(CheinLink.to("login"))
+        case .failed:
+            session.say(CheinCopy(zh: "邀请没能打开，稍后再试", en: "Couldn't open the invite. Try again later."), lang)
+        }
+    }
+
+    /// `.ivA-mt`: 收到的邀请 title (21 bold) and one card per invitation.
+    private var receivedInvites: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            L10Text(copy: CheinCopy(zh: "收到的邀请", en: "Invitations"), style: .title2, weight: .bold)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(invites) { invite in
+                L10ReceivedInviteRow(invite: invite) { openInvite = invite }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+    }
+
+    private func decline(_ invite: L10ReceivedInvite) {
+        openInvite = nil
+        session.feel(.light)
+        withAnimation(CheinMotion.push) { invites.removeAll { $0.id == invite.id } }
+        session.say(CheinCopy(zh: "已婉拒", en: "Declined"), lang)
+    }
+
+    private func join(_ invite: L10ReceivedInvite) {
+        guard !joiningInvite else { return }
+        guard let live else {
+            joiningInvite = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                joiningInvite = false
+                openInvite = nil
+                session.feel(.success)
+                withAnimation(CheinMotion.push) { invites.removeAll { $0.id == invite.id } }
+                session.say(CheinCopy(zh: "已加入队伍", en: "Joined the team"), lang)
+                router.to(CheinLink.to("team-detail"), state: "member")
+            }
+            return
+        }
+        joiningInvite = true
+        Task { @MainActor in
+            let result: L10TeamJoinResult = await live.joinTeam(teamID: invite.teamID, code: invite.code)
+            joiningInvite = false
+            switch result {
+            case .joined(let teamID):
+                openInvite = nil
+                session.feel(.success)
+                withAnimation(CheinMotion.push) { invites.removeAll { $0.id == invite.id } }
+                session.say(CheinCopy(zh: "已加入队伍", en: "Joined the team"), lang)
+                router.to(CheinLink.to("team-detail"), state: "member", params: ["teamId": String(teamID)])
+            case .ticketRequired:
+                session.feel(.warning)
+                session.say(CheinCopy(zh: "需持本场票才能加入", en: "A ticket for this session is needed to join"), lang)
+            case .full:
+                session.feel(.warning)
+                session.say(CheinCopy(zh: "队伍已满", en: "Team is full"), lang)
+            case .ended:
+                session.feel(.warning)
+                session.say(CheinCopy(zh: "活动已结束", en: "The event has ended"), lang)
+            case .rejected(let message):
+                session.feel(.error)
+                session.say(CheinCopy(zh: message ?? "暂时不能加入，请稍后再试", en: message ?? "Can't join right now. Try again later."), lang)
+            case .notSent:
+                session.feel(.error)
+                session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later."), lang)
+            case .unknown:
+                session.feel(.warning)
+                session.say(CheinCopy(zh: "结果还没确认，稍后在我的队伍里看看", en: "Result not confirmed yet. Check My teams later."), lang)
+            case .signedOut:
+                openInvite = nil
+                router.to(CheinLink.to("login"))
+            }
+        }
     }
 
     private func liveLoadMine() async {
@@ -215,7 +339,7 @@ struct MyTeamsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 10)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(CheinPaper.glass, in: Capsule())
             }
             .buttonStyle(L10Press())
             .l10GlassIn()
@@ -233,7 +357,7 @@ struct MyTeamsView: View {
                 .foregroundStyle(CheinPaper.ink)
                 .padding(.horizontal, 10)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Capsule())
+                .background(CheinPaper.glass, in: Capsule())
             }
             .buttonStyle(L10Press())
             .l10GlassIn()
@@ -337,15 +461,24 @@ struct MyTeamsView: View {
             .buttonStyle(L10Press())
             .accessibilityLabel(Text(CheinCopy(zh: "队伍获取失败，轻点重试", en: "Couldn't get teams, tap to retry").text(lang)))
         } else if groups.allSatisfy({ $0.rows.isEmpty }) || phase == "empty" {
-            L10Status(
-                title: CheinCopy(zh: "还没有队伍", en: "No teams yet"),
-                systemImage: "person.2",
-                primary: CheinCopy(zh: "去地图找队伍", en: "Find teams on the map"),
-                secondary: CheinCopy(zh: "发起组队", en: "Start a team"),
-                boxed: true,
-                onPrimary: { router.to(CheinLink.to("roam-map")) },
-                onSecondary: { router.to(CheinLink.to("team-create")) }
-            )
+            // `.mt-empty`: 还没有队伍 (19 bold) and one cream 去地图找队伍 capsule, centred — no icon, no card.
+            VStack(spacing: 18) {
+                L10Text(copy: CheinCopy(zh: "还没有队伍", en: "No teams yet"), style: .title3, weight: .bold, alignment: .center)
+                Button {
+                    router.to(CheinLink.to("roam-map"))
+                } label: {
+                    Text(CheinCopy(zh: "去地图找队伍", en: "Find teams on the map").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.onPrimary)
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: CheinSpace.cta)
+                        .background(CheinPaper.primary, in: Capsule())
+                }
+                .buttonStyle(L10Press())
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 32)
+            .padding(.bottom, 24)
         } else {
             mineList
         }

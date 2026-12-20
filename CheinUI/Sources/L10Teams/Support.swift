@@ -659,17 +659,23 @@ struct L10Segment: View {
                 } label: {
                     Text(titles[item].text(lang))
                         .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(index == item ? CheinPaper.onPrimary : CheinPaper.ink)
+                        .foregroundStyle(teamStyle ? (index == item ? CheinPaper.ink : CheinPaper.ink3) : (index == item ? CheinPaper.onPrimary : CheinPaper.ink))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: teamStyle ? 36 : CheinHit.minimum)
                         .padding(.horizontal, teamStyle ? 4 : CheinRadius.xs)
                         .background {
                             if index == item {
-                                // Prototype `.seg .thumb`: one pill slides between segments.
-                                Capsule()
-                                    .fill(CheinPaper.primary)
-                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                                // Prototype `.seg .thumb` / `.mt-seg .on`: one thumb slides between segments.
+                                if teamStyle {
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(CheinPaper.raised)
+                                        .matchedGeometryEffect(id: "thumb", in: thumb)
+                                } else {
+                                    Capsule()
+                                        .fill(CheinPaper.primary)
+                                        .matchedGeometryEffect(id: "thumb", in: thumb)
+                                }
                             }
                         }
                         .frame(minHeight: CheinHit.minimum)
@@ -682,11 +688,15 @@ struct L10Segment: View {
         .padding(.horizontal, teamStyle ? 3 : CheinRadius.xs)
         .padding(.vertical, teamStyle ? 0 : CheinRadius.xs)
         .background {
-            // .seg has a 36 pt thumb and a 3 pt inset, inside the 44 pt hit area.
-            Capsule().fill(teamStyle ? CheinPaper.card : CheinColor.secondaryFill)
-                .padding(.vertical, teamStyle ? 1 : 0)
+            // `.mt-seg`: 42 pt track (radius 14), 36 pt thumb with a 3 pt inset, inside the 44 pt hit area.
+            if teamStyle {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CheinPaper.card)
+                    .padding(.vertical, 1)
+            } else {
+                Capsule().fill(CheinColor.secondaryFill)
+            }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, teamStyle ? 20 : CheinSpace.side)
         .animation(CheinMotion.glass, value: index)
         .cheinHaptic(.selection, trigger: index)
     }
@@ -851,6 +861,8 @@ struct L10Scaffold<Content: View>: View {
     var onShare: (() -> Void)? = nil
     var teamPage = false
     var teamFooter: AnyView? = nil
+    /// Trailing toolbar circles drawn instead of the share button (team detail: ＋ invite and ⋯).
+    var trailing: AnyView? = nil
     @State private var teamHeight: CGFloat?
     @ViewBuilder var content: () -> Content
 
@@ -862,7 +874,7 @@ struct L10Scaffold<Content: View>: View {
     var body: some View {
         ZStack(alignment: .top) {
             if teamPage {
-                CheinAmbientGround().ignoresSafeArea()
+                CheinPaper.ground.ignoresSafeArea()
             } else {
                 CheinPaper.ground.ignoresSafeArea()
                 LinearGradient(
@@ -942,7 +954,9 @@ struct L10Scaffold<Content: View>: View {
                     .accessibilityHidden(collapsesTitle && !scrolled)
             }
             Spacer(minLength: CheinRadius.xs)
-            if share {
+            if let trailing {
+                trailing
+            } else if share {
                 L10ShareButton(shown: $showShare, action: onShare)
                     .background {
                         if bleeds || teamPage { Circle().fill(.ultraThinMaterial) }
@@ -1409,7 +1423,7 @@ struct L10ToggleRow: View {
             .padding(.vertical, teamStyle ? L10TeamRow.verticalPadding : 0)
         }
         .toggleStyle(.switch)
-        .tint(CheinColor.success)
+        .tint(teamStyle ? CheinPaper.green : CheinColor.success)
         .disabled(locked)
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: teamStyle ? L10TeamRow.minimumHeight : CheinSpace.rowHeight)
