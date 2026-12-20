@@ -100,7 +100,7 @@
       const p = memberPos(t, mi); const x = p.x * 4; const y = p.y * 4;
       return `<g class="tsb-mk"><clipPath id="tsbc${mi}"><circle cx="${x}" cy="${y}" r="13"/></clipPath><circle cx="${x}" cy="${y}" r="16" fill="#fff"/><image href="${avOf(t, mi)}" x="${x - 13}" y="${y - 13}" width="26" height="26" clip-path="url(#tsbc${mi})" preserveAspectRatio="xMidYMid slice"/>${m[2] ? `<circle cx="${x + 11}" cy="${y - 11}" r="5" fill="#FFD60A" stroke="#000" stroke-width="1.5"/>` : ''}</g>`;
     }).join('');
-    return GP && GP.map ? GP.map({ img: 'assets/gameplay/map-9914601-light.jpg', pins: PINS, done: Math.min(t.done, N) - 1, streets: false, ps: 0.55, extra: marks, label: L('队伍位置', 'Team positions') }) : '';
+    return GP && GP.map ? GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: PINS, done: Math.min(t.done, N) - 1, streets: false, ps: 0.55, extra: marks, label: L('队伍位置', 'Team positions') }) : '';
   }
   function teamCover(ctx) {
     const t = teamOf(S.team);

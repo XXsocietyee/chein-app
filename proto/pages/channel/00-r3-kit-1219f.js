@@ -22,16 +22,17 @@
   const r3 = (P.r3 = P.r3 || {});
 
   /* ---- who is light (merchant / club-operator side) and who is dark (player side) ---- */
-  r3.LIGHT = ['club-director', 'club-live-board', 'club-workbench', 'club-checkin', 'club-customers', 'club-customer-detail',
-    'club-settlement', 'club-payout', 'club-event-ops', 'club-governance', 'club-enroll', 'club-join-requests', 'club-roles',
-    'club-group-code', 'club-notify', 'club-transfer', 'club-ai-plan', 'club-edit', 'club-create', 'club-apply', 'club-badges',
-    'club-topic-detail', 'club-topic-story'];
-  r3.DARK = ['club-detail', 'club-members', 'club-mine', 'club-calendar', 'club-event', 'meetup-checkin', 'pickup-teams',
+  /* owner-1219g (FORMS-REVOLUT-1219 §1): one palette — club operator pages (director, workbench, create, edit …) are
+     player side and use the same dark tokens as 首页 / 设置. Only true merchant pages stay light (other lanes' lists).
+     LIGHT keeps a sentinel id so the :is() selectors built from it stay valid. */
+  r3.LIGHT = ['__fk-none__'];
+  r3.OPERATOR = ['club-director', 'club-live-board', 'club-workbench', 'club-checkin', 'club-customers', 'club-customer-detail', 'club-settlement', 'club-payout', 'club-event-ops', 'club-governance', 'club-enroll', 'club-join-requests', 'club-roles', 'club-group-code', 'club-notify', 'club-transfer', 'club-ai-plan', 'club-edit', 'club-create', 'club-apply', 'club-badges', 'club-topic-detail', 'club-topic-story'];
+  r3.DARK = r3.OPERATOR.concat(['club-detail', 'club-members', 'club-mine', 'club-calendar', 'club-event', 'meetup-checkin', 'pickup-teams',
     'team-create', 'team-detail', 'team-join', 'my-teams',
     'im-list', 'im-chat', 'im-new', 'channel-chat', 'channel-create', 'channel-info', 'friend-profile', 'post-detail', 'post-compose',
     'blocked-users', 'social-privacy', 'dc-events', 'dc-event', 'dc-calendar', 'dc-event-create', 'dc-channel-create',
     'dc-category-create', 'dc-channel-settings', 'dc-server-create', 'dc-join', 'dc-search', 'dc-notify', 'dc-roles',
-    'dc-server-profile', 'dc-role-edit'];
+    'dc-server-profile', 'dc-role-edit']);
   r3.isLight = (id) => r3.LIGHT.indexOf(id) >= 0;
   r3.mine = (id) => r3.isLight(id) || r3.DARK.indexOf(id) >= 0;
 

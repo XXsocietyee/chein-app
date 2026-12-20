@@ -7,9 +7,10 @@
    - field / control fills that were drawn for dark only. */
 (function (P) {
   'use strict';
-  const DARK = ['club-detail', 'club-members', 'club-mine'];
-  const LIGHT = ['club-apply', 'club-create', 'club-edit', 'club-enroll', 'club-join-requests', 'club-roles', 'club-group-code',
+  /* owner-1219g: one palette — operator pages join the dark (home / settings) set; LIGHT keeps a sentinel id */
+  const DARK = ['club-detail', 'club-members', 'club-mine', 'club-apply', 'club-create', 'club-edit', 'club-enroll', 'club-join-requests', 'club-roles', 'club-group-code',
     'club-badges', 'club-notify', 'club-transfer', 'club-ai-plan'];
+  const LIGHT = ['__fk-none__'];
   const S = (ids) => `.screen:is(${ids.map((i) => `[data-page="${i}"]`).join(',')})`;
   const SA = S(DARK.concat(LIGHT)); const SL = S(LIGHT); const SD = S(DARK);
   const top = (sel) => sel.replace(/\)$/, '):not(.under):not(.leave)');

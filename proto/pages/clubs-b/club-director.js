@@ -83,7 +83,7 @@
 /* R3 */.cdirect-trow{min-height:56px}.cdirect-tic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--r3-accent);color:#fff;flex:0 0 auto}.cdirect-trow+.cdirect-trow::before{left:58px!important}
 .cdirect-tool{height:32px;padding:0 14px;border:0;border-radius:16px;background:var(--card);color:var(--ink2);font:400 13px/1 var(--sys);cursor:pointer}
 /* fixed bottom bar */
-.cdirect-foot{position:sticky;bottom:0;z-index:15;padding:18px 20px 31px;background:linear-gradient(rgba(245,240,230,0),var(--bg) 26px)}
+.cdirect-foot{position:sticky;bottom:0;z-index:15;padding:18px 20px 31px;background:linear-gradient(color-mix(in srgb,var(--bg) 0%,transparent),var(--bg) 26px)}
 .cdirect-rules{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:43px;padding:0;border:0;background:none;color:var(--ink4);font:400 13px/1 var(--sys);cursor:pointer}
 .cdirect-pill{display:flex;align-items:center;justify-content:center;width:100%;height:55px;padding:0 16px;border:0;border-radius:28px;background:var(--r3-pri-bg);color:var(--r3-pri-fg);font:600 17px/1 var(--sys);cursor:pointer;transition:transform .18s var(--ease)}
 .cdirect-pill:active{transform:scale(.98)}
@@ -222,19 +222,8 @@ button.cdirect-mem{width:100%;border:0;background:none;color:inherit;text-align:
 .cdirect-to{display:flex;align-items:center;gap:12px;padding:14px}
 .cdirect-to .tx b{display:block;font:700 16px/22px var(--sys)}.cdirect-to .tx span{display:block;font:400 13px/18px var(--sys);color:var(--ink3)}
 .cdirect-tier{flex:0 0 auto;padding:3px 10px;border-radius:10px;background:rgba(18,184,134,.16);color:var(--ok);font:600 12px/18px var(--sys)}
-/* R3 12-19f: sheets over the four merchant (light) pages of this worker — the core .sheet.tall/.full rules paint
-   #1C1C1E with !important, so they are overridden here with the same weight (light paper sheet, light grabber/×/dock). */
-.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) :is(.sheet.tall,.sheet.full){background:#F7F2E9!important;border-top-color:rgba(31,26,21,.08)!important;color:var(--ink)}
-.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet.tall.collapsed>.tall-hd{background:rgba(247,242,233,.92);box-shadow:0 .5px 0 rgba(31,26,21,.1)}
-.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet.tall .tall-hd .tall-grab{background:rgba(31,26,21,.22)!important}
-.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet.tall .tall-hd :is(.sh-x,.tall-lead){background:rgba(120,120,128,.14)!important;color:var(--ink)!important}
-.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet.tall:not(.has-dock)>.dock-legal{background:linear-gradient(rgba(247,242,233,0),rgba(247,242,233,.96) 22px)}
-.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet .tall-sub{color:var(--ink3)}
-.phone:has(.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]):not(.under):not(.leave)) .sheet .legal-pin{color:var(--ink3)}
-.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .state-box .ico{background:linear-gradient(160deg,#FFFDF8,#EEE7DA)!important;color:var(--ink2);box-shadow:inset 0 0 0 .5px rgba(31,26,21,.10),0 8px 24px rgba(31,26,21,.10)!important}
-.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .state-box .ico::before,.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .state-box .ico::after{border-color:rgba(31,26,21,.07)}
-.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .sk{background:#EAE3D6!important}.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.6) 50%,transparent)}
-.screen:is([data-page="club-director"],[data-page="club-live-board"],[data-page="club-topic-detail"],[data-page="club-topic-story"]) .cta{background:linear-gradient(rgba(245,240,230,0),var(--bg) 36%)}
+/* owner-1219g: the R3 light-sheet overrides for director / live board / topic pages were removed — one palette,
+   these operator pages now use the same dark tokens as 首页 / 设置 (FORMS-REVOLUT-1219 §1). */
 /* T2 centred confirm (00 rules: no top bar, no ✕, 311 wide, r18, #4D4D4D, z 900) */
 `;
     document.head.appendChild(st);
