@@ -49,6 +49,8 @@ struct E2ETestHostTransport: HTTPTransport {
     let underlying: any HTTPTransport
 
     func send(_ request: URLRequest) async throws -> (Data, Int) {
+        // QA-210: --e2e-force-offline simulates offline for the transport too, not only the banner.
+        if ProcessInfo.processInfo.arguments.contains("--e2e-force-offline") { throw URLError(.notConnectedToInternet) }
         var outgoing = request
         if let url = request.url?.absoluteString, url.hasPrefix(ReviewedMarketLaunch.chinaProductionBaseURL) {
             let rest = url.dropFirst(ReviewedMarketLaunch.chinaProductionBaseURL.count)

@@ -41,6 +41,10 @@ import QuestifyCore
 
     @discardableResult
     func recheck() -> Bool {
+        #if DEBUG
+        // QA-210: 重试连接 never ends a forced-offline run; the banner stays and the retry reports still offline.
+        if simulateOffline { applyConnectivity(online: false); stillOfflineAfterRecheck = true; return false }
+        #endif
         if let monitor {
             let online = monitor.currentPath.status != .unsatisfied
             applyConnectivity(online: online)
