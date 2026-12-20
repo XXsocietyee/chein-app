@@ -49,14 +49,14 @@ enum L06People {
     /// Letter-avatar colours from CH.people / CH.channels (_shared.js), all drawn from `groupColors`.
     static func color(_ id: String) -> Color {
         switch id {
-        case "you": groupColors[5]
-        case "lin", "c1": groupColors[0]
-        case "bei", "c2": groupColors[1]
-        case "c3": groupColors[2]
-        case "host": groupColors[3]
-        case "mo": groupColors[4]
-        case "hub", "c4": groupColors[6]
-        default: groupColors[6]
+        case "you": L06Lists.groupColors[5]
+        case "lin", "c1": L06Lists.groupColors[0]
+        case "bei", "c2": L06Lists.groupColors[1]
+        case "c3": L06Lists.groupColors[2]
+        case "host": L06Lists.groupColors[3]
+        case "mo": L06Lists.groupColors[4]
+        case "hub", "c4": L06Lists.groupColors[6]
+        default: L06Lists.groupColors[6]
         }
     }
 
