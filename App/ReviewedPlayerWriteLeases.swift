@@ -978,7 +978,6 @@ enum ReviewedPlayerReadRoute {
         "api/user/address/delete", "api/user/address/setDefault",
         "api/publish/home", "api/ai/theme/draft/quota",
         "api/coop/complaint/topics", "api/coop/complaint/mine", "api/coop/complaint/report",
-        "api/club/calendar/sessions",
         "api/coupon/mypublishlist", "api/coupon/publish", "api/coupon/stop",
         "api/invoice/list", "api/invoice/detail", "api/invoice/orders/eligible", "api/invoice/titles",
         "api/invoice/apply", "api/invoice/request",
@@ -1005,18 +1004,9 @@ enum ReviewedPlayerReadRoute {
             return true
         }
         if relative == "api/coop/complaint/topics" || relative == "api/coop/complaint/mine" {
-            guard method == "POST", let body = request.httpBody, !body.isEmpty else { return false }
+            guard method == "POST" else { return false }
+            guard let body = request.httpBody, !body.isEmpty else { return true }
             return (try? JSONSerialization.jsonObject(with: body)) is [String: Any]
-        }
-        if relative == "api/club/calendar/sessions" {
-            // `ApiClubCalendarController.sessions`: POST JSON `{clubId, month}` (month `yyyy-MM`).
-            guard method == "POST", let body = request.httpBody,
-                  let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
-                  Set(json.keys) == ["clubId", "month"],
-                  let club = json["clubId"] as? Int, club > 0,
-                  let month = json["month"] as? String,
-                  month.range(of: #"^\d{4}-\d{2}$"#, options: .regularExpression) != nil else { return false }
-            return true
         }
         return nil
     }

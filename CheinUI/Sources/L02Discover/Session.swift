@@ -26,13 +26,14 @@ extension EnvironmentValues {
 struct L02Back: View {
     let action: () -> Void
     @Environment(\.l02Pushed) private var pushed
+    @Environment(\.cheinPushedPage) private var hostPushed
 
     init(action: @escaping () -> Void) {
         self.action = action
     }
 
     var body: some View {
-        if !pushed { CheinBackButton(action: action) }
+        if !pushed && !hostPushed { CheinBackButton(action: action) }
     }
 }
 

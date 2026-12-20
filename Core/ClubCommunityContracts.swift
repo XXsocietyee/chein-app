@@ -29,12 +29,8 @@ public struct ClubCommunityPost: Equatable, Identifiable {
     public func pinning(_ pinned: Bool, version: Int) -> ClubCommunityPost {
         var copy = self; copy.pinned = pinned; copy.version = version; return copy
     }
-    /// `post/list` page rows carry no `clubName`; the same post embedded in a repost does. Everything else must match.
-    func sameProof(as other: ClubCommunityPost) -> Bool {
-        var mine = self, theirs = other
-        mine.clubName = ""; theirs.clubName = ""
-        return mine == theirs
-    }
+    /// Same post with the club name blanked: `api/club/post/list` rows omit it, repost originals carry it.
+    var withoutClubName: ClubCommunityPost { var copy = self; copy.clubName = ""; return copy }
     public init(json: [String: Any]) throws {
         guard let id = json["id"] as? Int, id > 0 else { throw ClubCommunityFailure.invalid }
         self.id = id; clubID = json["clubId"] as? Int; authorMemberID = json["authorMemberId"] as? Int
