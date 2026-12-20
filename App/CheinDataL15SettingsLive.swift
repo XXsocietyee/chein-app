@@ -22,7 +22,7 @@ import UIKit
     var isSignedIn: Bool { session.isSignedIn }
 
     /// 我的申诉 / 我的举报 read only through supplied leases (L16GrowthLive.appeals / reports); without one they cannot load.
-    func settingsHelpAvailable(_ route: String) -> Bool {
+    func settingsRowAvailable(_ route: String) -> Bool {
         switch route {
         case "appeal":
             guard let context = session.memberScoreReadIdentity.context else { return false }
@@ -30,6 +30,8 @@ import UIKit
         case "report-list":
             guard let context = session.memberReportProgressIdentity.context else { return false }
             return session.composition.selectedMemberReportProgressApproval(context)?.capabilities.contains(.history) == true
+        case "notify-pref":
+            return !ChinaReviewedRouteCapability.isBackendMissing("api/im/notify-pref")
         default:
             return true
         }

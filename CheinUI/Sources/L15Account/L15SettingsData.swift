@@ -242,13 +242,12 @@ public enum L15SettingsCodeResult: Sendable, Equatable {
     func deregisterSubmit(code: String) async -> L15SettingsDeregisterStage
     func deregisterCancel() async -> L15SettingsDeregisterStage
 
-    // 帮助与反馈
-    /// False when the app has no reader for this 帮助与反馈 route ("appeal" / "report-list"); the row is hidden.
-    func settingsHelpAvailable(_ route: String) -> Bool
+    /// False when the app has no backend for this settings row ("appeal" / "report-list" / "notify-pref"); the row is hidden.
+    func settingsRowAvailable(_ route: String) -> Bool
 }
 
 public extension L15SettingsData {
-    func settingsHelpAvailable(_ route: String) -> Bool { true }
+    func settingsRowAvailable(_ route: String) -> Bool { true }
 }
 
 @MainActor enum L15SettingsSource {
