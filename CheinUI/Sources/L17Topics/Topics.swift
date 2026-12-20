@@ -163,6 +163,7 @@ struct L17TopicDetail: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var reading = L17Reading.shared
     @ObservedObject private var prep = L17PrepStore.shared
+    @Environment(\.cheinPushedPage) private var pushed
     @State private var tab = 0
     @State private var openChapters: Set<String> = []
     @State private var revealed: Set<String> = []
@@ -249,7 +250,6 @@ struct L17TopicDetail: View {
                 loadingView
             case "error":
                 VStack(spacing: 0) {
-                    nav(solid: false, menu: false)
                     Spacer(minLength: 0)
                     L17ErrorState(title: L17Copy("主题详情加载失败", "Theme details failed to load"), detail: L17Copy("主题详情暂时无法加载，请稍后重试。", "Theme details are unavailable right now. Try again in a moment."), retry: L17Copy("重新加载", "Try again")) {
                         if liveMode { Task { await loadLive() } }
@@ -259,7 +259,6 @@ struct L17TopicDetail: View {
                 }
             case "missing-param":
                 VStack(spacing: 0) {
-                    nav(solid: false, menu: false)
                     Spacer(minLength: 0)
                     missingView
                     Spacer(minLength: 0)
@@ -268,6 +267,13 @@ struct L17TopicDetail: View {
                 content
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .navigationTitle(topic.title.text(lang))
+        .l17InlineTitle()
+        .toolbar { toolbarItems }
+        .l17NavEdge(navEdge)
+        .l17HidesTabBar()
         .onAppear {
             session.cart.topicID = topicID
             // Chapters shown are this topic's live chapters (or the samples).
@@ -287,7 +293,6 @@ struct L17TopicDetail: View {
 
     private var loadingView: some View {
         VStack(alignment: .leading, spacing: 0) {
-            nav(solid: false, menu: false)
             CheinColor.secondaryFill
                 .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
             VStack(alignment: .leading, spacing: CheinRadius.s) {
@@ -337,45 +342,33 @@ struct L17TopicDetail: View {
 
     // MARK: nav
 
-    private func nav(solid: Bool, edge: Bool = false, menu: Bool) -> some View {
-        let titled = state == "route" || solid
-        return HStack(spacing: 0) {
-            L17BackButton()
-                .background(.ultraThinMaterial, in: Circle())
-            Spacer(minLength: L17Metric.tight)
-            if menu {
-                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More"), action: openMore)
-                    .background(.ultraThinMaterial, in: Circle())
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            }
+    /// System toolbar row: the lane back (a pushed page has the system back) leading, ··· trailing, and the inline
+    /// title once the serif hero title has scrolled under the bar. Items that would be empty are left out, so iOS 26
+    /// draws no empty glass circle.
+    @ToolbarContentBuilder
+    private var toolbarItems: some ToolbarContent {
+        if !pushed {
+            ToolbarItem(placement: .l17Lead) { L17BackButton() }
         }
-        .overlay {
-            if titled && menu {
+        if showsContent {
+            ToolbarItem(placement: .principal) {
                 Text(topic.title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .padding(.horizontal, CheinHit.minimum + L17Metric.tight)
-                    .transition(.opacity)
+                    .opacity(state == "route" || solidNav ? 1 : 0)
+                    .animation(reduceMotion ? nil : CheinMotion.glass, value: solidNav)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityHidden(!(state == "route" || solidNav))
+            }
+            ToolbarItem(placement: .l17Trail) {
+                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More"), action: openMore)
             }
         }
-        .padding(.horizontal, L17Metric.tight)
-        .frame(minHeight: CheinHit.minimum)
-        .background {
-            if !L17ScrollEdge.isSystem {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .overlay(CheinColor.ground.opacity(0.45))
-                    .opacity(solid || edge ? 1 : 0)
-                    .ignoresSafeArea(edges: .top)
-            }
-        }
-        .animation(reduceMotion ? nil : CheinMotion.glass, value: titled)
-        .animation(reduceMotion ? nil : CheinMotion.glass, value: solid || edge)
     }
+
+    private var showsContent: Bool { !["loading", "error", "missing-param"].contains(state) }
 
     private func openMore() {
         var items = [
@@ -484,15 +477,15 @@ struct L17TopicDetail: View {
 
     private var content: some View {
         GeometryReader { outer in
-            let inset = outer.safeAreaInsets.top
-            let viewport = max(outer.size.height + inset + outer.safeAreaInsets.bottom, CheinSpace.rowHeight * 8)
-            // topic.js places the tabs 300 pt from the screen top, including the navigation bar.
-            let lead = max(0, min(viewport / 2, CheinTopic.routeTop - inset - CheinHit.minimum))
+            let viewport = max(outer.size.height, CheinSpace.rowHeight * 8)
+            // topic.js places the tabs 300 pt from the screen top; the top safe area already holds the toolbar row.
+            let lead = max(0, min(viewport / 2, CheinTopic.routeTop - outer.safeAreaInsets.top))
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
+                        // The stamp starts directly under the toolbar row (ref topic-detail.png).
                         hero
-                            .padding(.top, inset + CheinHit.minimum + 4)
+                            .padding(.top, 8)
                         statusLine
                         bigStats
                         stopSeals
@@ -520,9 +513,6 @@ struct L17TopicDetail: View {
                                     .background(CheinPaper.ground)
                             }
                         }
-                        Color.clear
-                            .frame(height: 52 + 30 + outer.safeAreaInsets.bottom)
-                            .accessibilityHidden(true)
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         guard state == "route", !didJump, height > 0 else { return }
@@ -538,21 +528,15 @@ struct L17TopicDetail: View {
                 .coordinateSpace(.named(L17TdSpace.scroll))
                 .onPreferenceChange(L17TdScrollKey.self) { y in
                     // The inline title arrives once the serif hero title has scrolled under the bar.
-                    let next = -y > 360
+                    let next = -y > 340
                     if next != solidNav { solidNav = next }
                     let edge = -y > CheinSpace.rowHeight
                     if edge != navEdge { navEdge = edge }
                 }
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
-                .l17TopBar {
-                    nav(solid: solidNav, edge: navEdge, menu: true)
-                        .padding(.top, inset)
-                }
+                .l17BottomBar { dock }
             }
-            .ignoresSafeArea(.container, edges: .vertical)
-            .overlay(alignment: .bottom) { dock(bottom: outer.safeAreaInsets.bottom) }
         }
-        .background(CheinPaper.ground.ignoresSafeArea())
         .coordinateSpace(.named(L17TdSpace.name))
         .overlay { overlays }
     }
@@ -674,6 +658,7 @@ struct L17TopicDetail: View {
         case "signed-out": session.go(CheinLink.to("login"))
         case "offline": session.report(L17Copy("网络未连接，请稍后再试", "No connection. Please try again later"))
         default:
+            if signedOut { session.go(CheinLink.to("login")); return }
             if freeSelfPlay { openSelfPlay(); return }
             // Priced live topics only browse sessions. The session sheet does not check out while live.
             if sells { session.present(topic.price == 0 ? .sessionPick : .buy) }
@@ -722,7 +707,9 @@ struct L17TopicDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)
             }
+            if hasPublisher || topic.rating > 0 {
             HStack(spacing: 16) {
+                if hasPublisher {
                 Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": topic.author.zh]) }) {
                     HStack(spacing: 8) {
                         L17Mark(symbol: "person.fill", picture: L17Pic.avatar)
@@ -737,6 +724,7 @@ struct L17TopicDetail: View {
                 }
                 .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
+                }
                 if topic.rating > 0 {
                     HStack(spacing: 6) {
                         HStack(spacing: 1) {
@@ -756,9 +744,13 @@ struct L17TopicDetail: View {
                 }
             }
             .padding(.top, 4)
+            }
         }
         .padding(.horizontal, 20)
     }
+
+    /// The publisher name (avatar + name) shows only with a name; the rating only with a score.
+    private var hasPublisher: Bool { !topic.author.text(lang).trimmingCharacters(in: .whitespaces).isEmpty }
 
     /// `.r2a-status` (dot + word, trailing link) and `.r2a-offline`.
     @ViewBuilder
@@ -805,42 +797,60 @@ struct L17TopicDetail: View {
             let word = liveMode ? L17Copy("已报名", "Signed up") : L17Copy("已购 · 90 天内可玩", "Bought · playable for 90 days")
             return L17TdStatus(tint: CheinColor.success, word: word, link: (L17Copy("票夹", "Tickets"), "ticket-wallet"))
         }
-        if signedOut { return L17TdStatus(tint: CheinPaper.ink3, word: L17Copy("未登录", "Signed out"), link: (L17Copy("登录", "Sign in"), "login")) }
+        // A guest has no status row (ref topic-detail.png); 立即报名 asks them to sign in.
         return nil
     }
 
-    /// `R2.stats`: equal columns, 30 pt bold value with a 15 pt unit, 13 pt label. Distance is sample-only.
+    /// Stations: the topic's count, else the stops its chapters list.
+    private var stationCount: Int { max(topic.nodes, stops.count) }
+
+    /// `R2.stats`: three equal columns (30 pt bold value, 15 pt unit, 13 pt label). A stat without data is left out
+    /// rather than printed as 0; the columns keep their width.
     private var bigStats: some View {
-        var items: [(String, CheinCopy, CheinCopy)] = [("\(topic.nodes)", L17Copy("站", ""), L17Copy("站点", "Stops"))]
-        if !liveMode { items.append(("3.2", L17Copy("公里", "km"), L17Copy("全程", "Distance"))) }
-        items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time")))
-        return HStack(alignment: .top, spacing: 12) {
-            ForEach(items.indices, id: \.self) { index in
-                let item = items[index]
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(item.0)
-                            .font(.title.bold())
-                            .monospacedDigit()
-                            .foregroundStyle(CheinPaper.ink)
-                        if !item.1.text(lang).isEmpty {
-                            Text(item.1.text(lang))
-                                .font(.chein(.subhead, weight: .semibold))
-                                .foregroundStyle(CheinPaper.ink2)
+        var items: [(String, CheinCopy, CheinCopy)] = []
+        if stationCount > 0 { items.append(("\(stationCount)", L17Copy("站", ""), L17Copy("站点", "Stops"))) }
+        if topic.km > 0 {
+            items.append((topic.km.formatted(.number.precision(.fractionLength(0...1))), L17Copy("公里", "km"), L17Copy("全程", "Distance")))
+        }
+        if topic.hours > 0 { items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time"))) }
+        let columns = max(items.count, 3)
+        return Group {
+            if !items.isEmpty {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(0..<columns, id: \.self) { index in
+                        if index < items.count {
+                            let item = items[index]
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                                    Text(item.0)
+                                        .font(.title.bold())
+                                        .monospacedDigit()
+                                        .foregroundStyle(CheinPaper.ink)
+                                    if !item.1.text(lang).isEmpty {
+                                        Text(item.1.text(lang))
+                                            .font(.chein(.subhead, weight: .semibold))
+                                            .foregroundStyle(CheinPaper.ink2)
+                                    }
+                                }
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                Text(item.2.text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinPaper.ink2)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                        } else {
+                            Color.clear
+                                .frame(maxWidth: .infinity, maxHeight: 1)
+                                .accessibilityHidden(true)
                         }
                     }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    Text(item.2.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink2)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
+                .padding(.horizontal, 20)
+                .padding(.top, 26)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 26)
     }
 
     /// Every stop of every chapter, in route order.
@@ -859,7 +869,9 @@ struct L17TopicDetail: View {
     @ViewBuilder
     private var stopSeals: some View {
         let nodes = stops
-        if !nodes.isEmpty {
+        if nodes.isEmpty && stationCount > 0 {
+            lockedSeals(stationCount)
+        } else if !nodes.isEmpty {
             HStack(alignment: .firstTextBaseline) {
                 Text(L17Copy("沿途印章", "Stamps on the route").text(lang))
                     .font(.system(.title2, weight: .bold))
@@ -897,9 +909,48 @@ struct L17TopicDetail: View {
         }
     }
 
-    /// `R2.cta`: ♡ glass circle and the primary capsule, docked over a fade into the page ground; `bottom` is the
-    /// home-indicator inset (the scroll view ignores the safe area).
-    private func dock(bottom: CGFloat) -> some View {
+    /// A topic that sends its station count but not its stops (story still locked): one dashed seal per station,
+    /// numbered in route order, under the same header.
+    @ViewBuilder
+    private func lockedSeals(_ count: Int) -> some View {
+        let shown = min(count, 6)
+        HStack(alignment: .firstTextBaseline) {
+            Text(L17Copy("沿途印章", "Stamps on the route").text(lang))
+                .font(.system(.title2, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            Text("0/\(count)")
+                .font(.chein(.subhead, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink2)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 30)
+        .padding(.bottom, 12)
+        HStack(alignment: .top, spacing: 6) {
+            ForEach(0..<shown, id: \.self) { index in
+                Button(action: { withAnimation(reduceMotion ? nil : CheinMotion.push) { tab = 2 } }) {
+                    VStack(spacing: 8) {
+                        CheinSeal("\(index + 1)", size: 40, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: false)
+                        Text(L17Copy("第\(index + 1)站", "Stop \(index + 1)").text(lang))
+                            .font(.caption2)
+                            .foregroundStyle(CheinPaper.ink2)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                .accessibilityLabel(Text(L17Copy("第\(index + 1)站，未盖章", "Stop \(index + 1), not stamped").text(lang)))
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    /// `R2.cta`: ♡ glass circle and the primary capsule, pinned to the bottom safe area by `l17BottomBar` (system
+    /// scroll edge on iOS 26, a fade into the page ground before it). A pushed page reserves no tab-bar space.
+    private var dock: some View {
         HStack(spacing: 10) {
             Button(action: toggleFav) {
                 Image(systemName: saved ? "heart.fill" : "heart")
@@ -918,13 +969,8 @@ struct L17TopicDetail: View {
             .opacity(ctaOff ? 0.4 : 1)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 14)
-        .padding(.bottom, 16 + bottom)
-        .background {
-            LinearGradient(stops: [.init(color: CheinPaper.ground.opacity(0), location: 0), .init(color: CheinPaper.ground, location: 0.36)],
-                           startPoint: .top, endPoint: .bottom)
-                .allowsHitTesting(false)
-        }
+        .padding(.top, 10)
+        .padding(.bottom, 8)
     }
 
     private var hairline: some View {

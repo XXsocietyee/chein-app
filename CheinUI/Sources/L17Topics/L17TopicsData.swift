@@ -296,8 +296,11 @@ public struct L17LiveTopic: Sendable, Identifiable {
     public let selfPlayPrice: Int?
     /// Empty for list rows.
     public let tickets: [L17LiveTicket]
+    /// Route length in km (`totalMileage`); 0 when the server sends none.
+    public let km: Double
 
-    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool, coverURL: String? = nil, selfPlayPrice: Int? = nil, tickets: [L17LiveTicket] = []) {
+    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool, coverURL: String? = nil, selfPlayPrice: Int? = nil, tickets: [L17LiveTicket] = [], km: Double = 0) {
+        self.km = km.isFinite ? max(km, 0) : 0
         self.coverURL = coverURL
         self.selfPlayPrice = selfPlayPrice
         self.tickets = tickets
@@ -516,7 +519,8 @@ enum L17LiveCache {
             author: copy(live.author),
             city: copy(city(live.place)),
             symbol: free ? "point.topleft.down.to.point.bottomright.curvepath" : "flag",
-            look: L17Copy("城市", "City")
+            look: L17Copy("城市", "City"),
+            km: live.km
         )
     }
 

@@ -30,8 +30,7 @@ struct L02Search: View {
     private var categoryTiles: [(CheinCopy, String)] {
         guard let liveEntry else { return L02SearchData.categories }
         return liveEntry.categories.map { item in
-            let symbol = L02SearchData.categories.first(where: { item.name.contains($0.0.zh) })?.1 ?? "square.grid.2x2"
-            return (L02Live.copy(item.name), symbol)
+            (L02Live.copy(item.name), L02SearchPaper.symbol(forCategory: item.name))
         }
     }
 
@@ -454,10 +453,30 @@ struct L02Search: View {
 
 /// SF Symbol fills for the search page's solid category squares (`.a1-row .li` draws filled glyphs).
 enum L02SearchPaper {
+    /// Server category names → the glyph of their tinted square (ref search.png). First matching keyword wins.
+    private static let categoryGlyphs: [([String], String)] = [
+        (["解谜", "谜题", "冒险", "密室"], "puzzlepiece"),
+        (["徒步", "户外", "登山"], "figure.hiking"),
+        (["咖啡"], "cup.and.saucer"),
+        (["历史", "人文", "建筑", "博物"], "building.columns"),
+        (["城市", "漫步", "探索", "定向"], "safari"),
+        (["美食", "餐", "小吃"], "bag"),
+        (["摄影", "拍照"], "camera"),
+        (["夜"], "moon"),
+        (["骑行", "单车"], "bicycle"),
+        (["书"], "book"),
+        (["自然", "公园"], "leaf"),
+        (["亲子", "家庭"], "person.2")
+    ]
+
+    static func symbol(forCategory name: String) -> String {
+        categoryGlyphs.first(where: { keys, _ in keys.contains(where: name.contains) })?.1 ?? "square.grid.2x2"
+    }
+
     static func filled(_ symbol: String) -> String {
         switch symbol {
         case "safari": return "safari.fill"
-        case "bag", "camera", "moon", "book", "leaf", "person.2": return symbol + ".fill"
+        case "bag", "camera", "moon", "book", "leaf", "person.2", "cup.and.saucer", "building.columns", "puzzlepiece": return symbol + ".fill"
         case "square.grid.2x2": return "square.grid.2x2.fill"
         default: return symbol
         }

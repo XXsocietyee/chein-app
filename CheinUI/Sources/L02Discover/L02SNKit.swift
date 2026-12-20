@@ -121,15 +121,23 @@ struct L02SNBar<Trailing: View>: ViewModifier {
     var large = true
     let onBack: () -> Void
     @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.l02Pushed) private var pushed
+
+    /// An item with nothing in it still draws an empty glass circle on iOS 26, so absent items are left out.
+    private var hasTrailing: Bool { Trailing.self != EmptyView.self }
 
     func body(content: Content) -> some View {
         content
             .navigationTitle(title)
             .l02TitleMode(large: large)
             .toolbar {
-                ToolbarItem(placement: .l02Lead) { L02Back(action: onBack) }
-                ToolbarItem(placement: .l02Trail) {
-                    HStack(spacing: CheinSpace.cardGap / 2) { trailing() }
+                if !pushed {
+                    ToolbarItem(placement: .l02Lead) { L02Back(action: onBack) }
+                }
+                if hasTrailing {
+                    ToolbarItem(placement: .l02Trail) {
+                        HStack(spacing: CheinSpace.cardGap / 2) { trailing() }
+                    }
                 }
             }
     }

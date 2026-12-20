@@ -514,10 +514,11 @@ enum L17TopicsLiveFormat {
                             productType: detail.productType,
                             price: price,
                             minutes: max((detail.totalTimeSeconds ?? 0) / 60, 0),
-                            stops: detail.locationCount ?? visibleStops,
+                            // `locationCount` 0 with listed stops is a missing count, not an empty route.
+                            stops: max(detail.locationCount ?? 0, visibleStops),
                             sold: sold,
                             rating: detail.averageRating ?? 0,
-                            author: trimmed(detail.publisher?.name ?? detail.clubName),
+                            author: publisherName(detail),
                             place: trimmed(detail.addressName),
                             chapters: chapters,
                             soldOut: soldOut,
@@ -532,7 +533,15 @@ enum L17TopicsLiveFormat {
                                               time: [trimmed(ticket.startTime), trimmed(ticket.endTime)].filter { !$0.isEmpty }.joined(separator: " – "),
                                               remaining: ticket.remaining,
                                               soldOut: ticket.isSoldOut)
-                            })
+                            },
+                            km: detail.totalMileage ?? 0)
+    }
+
+    /// `contentPublisherName`, else the club; a platform topic with none is 城瘾官方.
+    static func publisherName(_ detail: TopicDetail) -> String {
+        let named = [detail.publisher?.name, detail.clubName].map(trimmed).first { !$0.isEmpty }
+        if let named { return named }
+        return detail.contentPublisherType?.uppercased() == "PLATFORM" ? "城瘾官方" : ""
     }
 
     /// Yuan; nil unless the topic has self-play with a known price.
