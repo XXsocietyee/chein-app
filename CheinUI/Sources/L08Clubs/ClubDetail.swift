@@ -100,6 +100,7 @@ struct ClubDetailPage: View {
     @State private var welcomeDraft = ""
     @State private var sheetPile: [L08DetailSheet] = []
     @State private var reporting: L08Person?
+    @State private var reportingTarget: L08ReportAsk?
     @State private var viewerPath = ""
     @State private var holdLock = false
     @State private var holdPulse = 0
@@ -290,6 +291,7 @@ struct ClubDetailPage: View {
     private var peopleRows: [L08Person] { live?.people ?? L08Data.people }
     /// Owner stats have no live reader in this lane yet: show an em dash rather than sample numbers.
     private func statText(_ sample: String) -> String { live == nil ? sample : "—" }
+    private func statHint(_ sample: CheinCopy, _ unknown: CheinCopy) -> CheinCopy { live == nil ? sample : unknown }
     /// Settings-sheet sample values (客户数 / 角色数 / 分润) have no live reader either: live rows show no value.
     private func sampleValue(_ sample: String) -> String? { live == nil ? sample : nil }
     /// 入会申请 badge: the prototype's 3 in fixtures; live shows the server's pending count (none when 0 / unknown).
@@ -354,6 +356,7 @@ struct ClubDetailPage: View {
         .cheinHaptic(.medium, trigger: holdPulse)
         .modifier(L08DetailSheetStack(pile: $sheetPile, depth: 0) { AnyView(sheetBody($0)) })
         .l08ReportReason($reporting, lang: lang) { person, reason in reportMember(person, reason: reason) }
+        .l08ReportReason($reportingTarget, title: \.title, lang: lang) { ask, reason in liveReport(ask.target, note: reason) }
     }
 
     private var signInCard: some View {
@@ -1194,7 +1197,7 @@ struct ClubDetailPage: View {
                                 confirmTitle: CheinCopy(zh: "举报", en: "Report"),
                                 cancelTitle: L08Strings.cancel,
                                 destructive: false,
-                                onConfirm: { liveReport(Int(comment.id).map { CheinReportTarget.clubPostComment(id: $0) }) }
+                                onConfirm: { liveReport(Int(comment.id).map { CheinReportTarget.clubPostComment(id: $0) }, note: "俱乐部页举报") }
                             ))
                         } label: {
                             Text(CheinCopy(zh: "举报", en: "Report").text(lang))
@@ -1929,10 +1932,10 @@ struct ClubDetailPage: View {
             if role.owner && !hideProjects {
                 L08Text(copy: CheinCopy(zh: "成员与活动概况", en: "Members & events overview"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 HStack(spacing: CheinRadius.xs) {
-                    stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management")) { go("club-workbench", params: clubParams) }
-                    stat(statText("128"), CheinCopy(zh: "游玩人次", en: "Plays"), hint: CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers")) { go("club-customers", params: clubParams) }
-                    stat(statText("97"), CheinCopy(zh: "完成人次", en: "Completions"), hint: CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers")) { go("club-customers", params: clubParams) }
-                    stat(statText("75.8%"), CheinCopy(zh: "完成率", en: "Completion rate"), hint: CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement")) { go("club-settlement", params: clubParams) }
+                    stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: statHint(CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management"), CheinCopy(zh: "项目暂无数据，打开俱乐部管理", en: "Projects unavailable, open club management"))) { go("club-workbench", params: clubParams) }
+                    stat(statText("128"), CheinCopy(zh: "游玩人次", en: "Plays"), hint: statHint(CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers"), CheinCopy(zh: "游玩人次暂无数据，查看客户", en: "Plays unavailable, view customers"))) { go("club-customers", params: clubParams) }
+                    stat(statText("97"), CheinCopy(zh: "完成人次", en: "Completions"), hint: statHint(CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers"), CheinCopy(zh: "完成人次暂无数据，查看客户", en: "Completions unavailable, view customers"))) { go("club-customers", params: clubParams) }
+                    stat(statText("75.8%"), CheinCopy(zh: "完成率", en: "Completion rate"), hint: statHint(CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement"), CheinCopy(zh: "完成率暂无数据，查看结算", en: "Completion rate unavailable, view settlement"))) { go("club-settlement", params: clubParams) }
                 }
                 VStack(spacing: 0) {
                     ForEach(eventRows) { event in
@@ -2812,15 +2815,9 @@ struct ClubDetailPage: View {
         askReport(title: CheinCopy(zh: "举报动态", en: "Report post"), target: clubPostTarget(postID))
     }
 
+    /// MP pages/club/governance promptAndSubmitCase: a club-page report carries a written reason (QA-048).
     private func askReport(title: CheinCopy, target: CheinReportTarget?) {
-        session.ask(L08Dialog(
-            title: title,
-            message: CheinCopy(zh: "确认举报？平台将尽快处理。", en: "Confirm report? The platform will handle it soon."),
-            confirmTitle: CheinCopy(zh: "举报", en: "Report"),
-            cancelTitle: L08Strings.cancel,
-            destructive: false,
-            onConfirm: { liveReport(target) }
-        ))
+        reportingTarget = L08ReportAsk(title: title, target: target)
     }
 
     private func clubPostTarget(_ postID: String) -> CheinReportTarget? {
@@ -2829,13 +2826,13 @@ struct ClubDetailPage: View {
     }
 
     /// Sample clubs keep the prototype toast; a live club reports through the server or says why it can't.
-    private func liveReport(_ target: CheinReportTarget?) {
+    private func liveReport(_ target: CheinReportTarget?, note: String) {
         guard live != nil, let safety = CheinSafety.data else { return session.say(L08Strings.reported) }
         guard let target else {
             return session.say(CheinCopy(zh: "这里暂时还不能举报", en: "Reporting isn't available here yet"))
         }
         Task { @MainActor in
-            let result = await safety.report(target, reason: "其他", note: "俱乐部页举报")
+            let result = await safety.report(target, reason: "其他", note: note)
             if result == .done { return session.say(L08Strings.reported) }
             let text = CheinSafety.failureText(result)
             session.say(CheinCopy(zh: text.zh, en: text.en))

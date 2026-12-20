@@ -241,6 +241,14 @@ public enum L15SettingsCodeResult: Sendable, Equatable {
     /// Submits with the SMS code (or Sign in with Apple when the stage is `.form(viaApple: true)`).
     func deregisterSubmit(code: String) async -> L15SettingsDeregisterStage
     func deregisterCancel() async -> L15SettingsDeregisterStage
+
+    // 帮助与反馈
+    /// False when the app has no reader for this 帮助与反馈 route ("appeal" / "report-list"); the row is hidden.
+    func settingsHelpAvailable(_ route: String) -> Bool
+}
+
+public extension L15SettingsData {
+    func settingsHelpAvailable(_ route: String) -> Bool { true }
 }
 
 @MainActor enum L15SettingsSource {

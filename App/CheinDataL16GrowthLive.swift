@@ -229,7 +229,7 @@ import L16Growth
 
     func reports() async -> CheinLoad<[L16LiveReport]> {
         guard isSignedIn else { return .failed(message: "signed-out") }
-        guard let reader = currentReportReader(), reader.allows(.history) else { return .failed(message: "") }
+        guard let reader = currentReportReader(), reader.allows(.history) else { return .failed(message: "not-open") }
         do {
             let records = try await loadReportHistory(reader)
             if records.isEmpty { return .empty }
@@ -244,7 +244,7 @@ import L16Growth
     func report(id: String) async -> CheinLoad<L16LiveReport> {
         guard isSignedIn else { return .failed(message: "signed-out") }
         guard let key = Int64(id), key > 0 else { return .empty }
-        guard let reader = currentReportReader(), reader.allows(.history) else { return .failed(message: "") }
+        guard let reader = currentReportReader(), reader.allows(.history) else { return .failed(message: "not-open") }
         do {
             if reportRecords[key] == nil { _ = try await loadReportHistory(reader) }
             guard let original = reportRecords[key] else { return .failed(message: "no-permission") }
@@ -263,7 +263,7 @@ import L16Growth
     func appeals() async -> CheinLoad<L16LiveAppeals> {
         guard let session else { return .failed(message: "") }
         guard isSignedIn else { return .failed(message: "signed-out") }
-        guard let client = session.makeMemberScoreAppealListClient(), client.allows(.list) else { return .failed(message: "") }
+        guard let client = session.makeMemberScoreAppealListClient(), client.allows(.list) else { return .failed(message: "not-open") }
         do {
             var rows: [MemberScoreAppealRow] = []
             var page = 1

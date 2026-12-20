@@ -37,11 +37,11 @@ import SwiftUI
         .toolbar {
             // At most two actions: search, then pins (or a … menu once the host adds more).
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if coordinator.isCurrent && coordinator.client.allows(.search) {
+                if coordinator.isCurrent && coordinator.client.offers(.search) {
                     Button { showingSearch = true } label: { Image(systemName: "magnifyingglass") }
                         .accessibilityLabel(Text("search.title", tableName: "NativeChannelMessage"))
                 }
-                let showsPins = coordinator.isCurrent && coordinator.client.allows(.pins)
+                let showsPins = coordinator.isCurrent && coordinator.client.offers(.pins)
                 if let moreActions {
                     Menu {
                         if showsPins {
@@ -137,5 +137,24 @@ import SwiftUI
             .cyText(.bodyCompact)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("ncm47.recovery")
+    }
+}
+
+extension NativeChannelMessageAccess {
+    /// An entry is offered only when the access grants it and the backend serves its route; `.missing` routes stay hidden.
+    func offers(_ capability: NativeChannelMessageCapability) -> Bool {
+        guard allows(capability) else { return false }
+        let path: String
+        switch capability {
+        case .search: path = "api/im/search"
+        case .pins: path = "api/im/pins"
+        case .mutate(.edit): path = "api/im/message/edit"
+        case .mutate(.recall): path = "api/im/message/recall"
+        case .mutate(.pin): path = "api/im/pin"
+        case .mutate(.unpin): path = "api/im/unpin"
+        case .mutate(.sort): path = "api/im/pins/sort"
+        default: return true
+        }
+        return ChinaReviewedRouteCapability.mark(for: path) == .liveInProduction
     }
 }

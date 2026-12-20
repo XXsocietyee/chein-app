@@ -231,6 +231,8 @@ import UIKit
     /// https cover downloaded before the bitmap is drawn. Non-https strings are ignored.
     var coverHTTPS: String? = nil
     var titleKey: LocalizedStringKey = "roam.share.title"
+    /// A title from another strings table (the key above reads `Localizable` only).
+    var title: Text? = nil
     var saveKey: LocalizedStringKey = "playerShare.session.save"
     var backKey: LocalizedStringKey = "playerShare.session.back"
     var generatingKey: LocalizedStringKey = "playerShare.session.generating"
@@ -308,7 +310,7 @@ import UIKit
                 .animation(CYMotion.token(.enter, reduceMotion: reduceMotion), value: image != nil)
             }
             .background(CYColor.bgPage.ignoresSafeArea())
-            .navigationTitle(Text(titleKey))
+            .navigationTitle(title ?? Text(titleKey))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

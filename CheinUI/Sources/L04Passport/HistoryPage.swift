@@ -236,9 +236,8 @@ struct HistoryPage: View {
     }
 
     private var tools: some View {
-        // `.§tools`: three equal pills 10pt apart, icon beside the label (calendar / filter / download).
+        // `.§tools`: equal pills 10pt apart, icon beside the label (filter / download). 那年今日 is hidden (P30).
         HStack(alignment: .top, spacing: CheinRadius.xs + CheinRadius.xs / 4) {
-            tool("calendar", L04Copy.anniversary, CheinLink.to("tools-anniversary"))
             tool("line.3.horizontal.decrease", L04Copy.monthly, CheinLink.to("tools-monthly-recap"))
             tool("square.and.arrow.down", L04Copy.exportShort, CheinLink.to("tools-export"))
         }

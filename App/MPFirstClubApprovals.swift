@@ -129,7 +129,9 @@ enum MPFirstClubWriteRoute {
         // `acceptsTopicRegistrations` before the "registration" substring guard.
         "api/club/topic-node-answer",
         // 1128 gap #18 (C-07a; MP event-ops): the occurrence browser (locked / editable / cancelled).
-        "api/club/event-ops/series/occurrences"
+        "api/club/event-ops/series/occurrences",
+        // QA-120 (ClubGovernanceService.readCalendarSessions): the 活动日历 month read `{clubId, month}`.
+        "api/club/calendar/sessions"
     ]
     /// 1128 gap #14 (C-19; MP pages/club/enroll/index.js:373): the 报名名册 read `{clubId, topicId}`. Its path contains
     /// "registration", so it is matched exactly before the substring guard; no other registration path passes here.
@@ -196,6 +198,7 @@ enum MPFirstClubWriteRoute {
             }
             if relative == "api/club/crm/topic-manage-stats", !admitsNullableActivity(object) { return false }
             if relative == "api/club/crm/topic-customers", let filter = object["filter"], !(filter is String) { return false }
+            if relative == "api/club/calendar/sessions", !(object["month"] is String) { return false }
             return shape.admits(object)
         }
         return true
@@ -345,7 +348,8 @@ enum MPFirstClubWriteRoute {
         // The app always sends `filter` (ClubGovernanceRead.topicCustomers.fields); a filterless body is not a reviewed shape (c39eec637).
         "api/club/crm/topic-customers": .init(ids: ["clubId", "topicId"], required: ["filter"]),
         "api/club/topic-node-answer": .init(ids: ["clubId", "topicId", "nodeId"]),
-        "api/club/event-ops/series/occurrences": .init(ids: ["clubId", "seriesId"])
+        "api/club/event-ops/series/occurrences": .init(ids: ["clubId", "seriesId"]),
+        "api/club/calendar/sessions": .init(ids: ["clubId"], required: ["month"])
     ]
     /// `activityId` must be JSON null or a positive integer (ClubGovernanceRead.topicStats).
     static func admitsNullableActivity(_ object: [String: Any]) -> Bool {

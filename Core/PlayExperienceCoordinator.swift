@@ -513,7 +513,7 @@ public struct PlayCompletionReview: Equatable {
             task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
         }
         switch (task, evidence) {
-        case (.answer, .answer(let text)):
+        case (.answer, .answer(let text, _)):
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   node.validationMethod != 3 || node.options?[text] != nil else { throw PlayExperienceError.invalidAction }
             guard (node.needScan != true && node.needGPS != true) || node.arrived == true else { throw PlayExperienceError.invalidAction }
@@ -568,7 +568,7 @@ public struct PlayCompletionReview: Equatable {
                                                   advancedReady: advancedReadyNodeIDs.contains(nodeID)) { return refusal }
         if unresolved { return .unresolved }
         guard canWrite else { return .busy }
-        if case .answer(let text)? = evidence { return PlayReviewRefusal.answer(text, nodeID: nodeID, in: snapshot) }
+        if case .answer(let text, _)? = evidence { return PlayReviewRefusal.answer(text, nodeID: nodeID, in: snapshot) }
         return nil
     }
     public func cancelReview() { if phase == .reviewing { phase = .ready } }

@@ -207,9 +207,11 @@ struct L16Page<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
     @Environment(\.l16Pushed) private var pushed
+    @Environment(\.cheinPushedPage) private var hostPushed
     let title: CheinCopy
     var large: Bool
     private let trail: () -> AnyView
+    private let hasTrail: Bool
     private let footer: () -> AnyView
     private let content: () -> Content
 
@@ -217,6 +219,7 @@ struct L16Page<Content: View>: View {
         self.title = title
         self.large = large
         self.trail = { AnyView(EmptyView()) }
+        self.hasTrail = false
         self.footer = { AnyView(EmptyView()) }
         self.content = content
     }
@@ -225,6 +228,7 @@ struct L16Page<Content: View>: View {
         self.title = title
         self.large = large
         self.trail = { AnyView(trail()) }
+        self.hasTrail = Trail.self != EmptyView.self
         self.footer = { AnyView(EmptyView()) }
         self.content = content
     }
@@ -233,6 +237,7 @@ struct L16Page<Content: View>: View {
         self.title = title
         self.large = large
         self.trail = { AnyView(EmptyView()) }
+        self.hasTrail = false
         self.footer = { AnyView(footer()) }
         self.content = content
     }
@@ -252,10 +257,12 @@ struct L16Page<Content: View>: View {
         .navigationTitle(title.text(lang))
         .l16TitleMode(large: large)
         .toolbar {
-            if !pushed {
+            if !pushed && !hostPushed {
                 ToolbarItem(placement: .l16Lead) { CheinBackButton { bus.pop() } }
             }
-            ToolbarItem(placement: .l16Trail) { trail() }
+            if hasTrail {
+                ToolbarItem(placement: .l16Trail) { trail() }
+            }
         }
     }
 }

@@ -13,6 +13,9 @@ import PhotosUI
     let supported: Set<PlayDeviceKind>
     var showingCamera = false
     var showingLibraryPicker = false
+    /// Hosts that can present the camera and library sheets, innermost last; only the innermost presents,
+    /// since a sheet raised by a view under an open kit sheet dismisses that kit sheet.
+    private(set) var sheetHosts: [UUID] = []
     private(set) var photoFrame: PlayKitPhotoFrame?
     private(set) var authorizationInFlight = false
     private var cameraGeneration: UInt64 = 0
@@ -162,12 +165,46 @@ import PhotosUI
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         takeLocationReply(manager)?.resume(throwing: error)
     }
+    func enterSheetHost(_ id: UUID) { sheetHosts.removeAll { $0 == id }; sheetHosts.append(id) }
+    func leaveSheetHost(_ id: UUID) { sheetHosts.removeAll { $0 == id } }
+    func presentsSheets(_ id: UUID) -> Bool { sheetHosts.last == id }
     func cancel() {
         cameraGeneration &+= 1; authorizationInFlight = false
         finishCamera(nil)
         if let manager = locationManager { takeLocationReply(manager)?.resume(throwing: CancellationError()) }
         motionManager?.stopAccelerometerUpdates(); motionManager = nil
         let motion = motionReply; motionReply = nil; motion?.resume(throwing: CancellationError())
+    }
+}
+
+private struct PlayNativeDeviceHostKey: EnvironmentKey { static let defaultValue: PlayNativeDeviceProvider? = nil }
+extension EnvironmentValues {
+    var playNativeDeviceHost: PlayNativeDeviceProvider? {
+        get { self[PlayNativeDeviceHostKey.self] }
+        set { self[PlayNativeDeviceHostKey.self] = newValue }
+    }
+}
+
+/// Camera and library sheets for `PlayNativeDeviceProvider`, presented by the innermost mounted host.
+@MainActor struct PlayNativeDeviceSheets: ViewModifier {
+    let provider: PlayNativeDeviceProvider?
+    @State private var host = UUID()
+
+    func body(content: Content) -> some View {
+        if let provider {
+            content
+                .environment(\.playNativeDeviceHost, provider)
+                .cySheet(isPresented: Binding(get: { provider.showingCamera && provider.presentsSheets(host) }, set: { if !$0 { provider.cancel() } })) {
+                    PlayNativeCameraSheet(provider: provider).ignoresSafeArea().cySheet(detents: [.large])
+                }
+                .cySheet(isPresented: Binding(get: { provider.showingLibraryPicker && provider.presentsSheets(host) }, set: { if !$0 { provider.cancel() } })) {
+                    PlayKitNativePhotoLibrarySheet(provider: provider).cySheet(detents: [.large])
+                }
+                .onAppear { provider.enterSheetHost(host) }
+                .onDisappear { provider.leaveSheetHost(host) }
+        } else {
+            content
+        }
     }
 }
 

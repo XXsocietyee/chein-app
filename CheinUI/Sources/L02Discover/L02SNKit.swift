@@ -121,15 +121,22 @@ struct L02SNBar<Trailing: View>: ViewModifier {
     var large = true
     let onBack: () -> Void
     @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.l02Pushed) private var pushed
+    @Environment(\.cheinPushedPage) private var hostPushed
 
+    /// An item with no content still draws an empty glass circle, so a missing back or trail adds no item.
     func body(content: Content) -> some View {
         content
             .navigationTitle(title)
             .l02TitleMode(large: large)
             .toolbar {
-                ToolbarItem(placement: .l02Lead) { L02Back(action: onBack) }
-                ToolbarItem(placement: .l02Trail) {
-                    HStack(spacing: CheinSpace.cardGap / 2) { trailing() }
+                if !pushed && !hostPushed {
+                    ToolbarItem(placement: .l02Lead) { CheinBackButton(action: onBack) }
+                }
+                if Trailing.self != EmptyView.self {
+                    ToolbarItem(placement: .l02Trail) {
+                        HStack(spacing: CheinSpace.cardGap / 2) { trailing() }
+                    }
                 }
             }
     }

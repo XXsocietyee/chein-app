@@ -697,6 +697,8 @@ enum ReviewedPlayerReadRoute {
     private var socialWritersByContext: [String: ReviewedSocialWriteGrant] = [:]
     private var blacklistByContext: [String: NativeBlacklistApproval] = [:]
     private var clubCommunityReadByContext: [String: ClubCommunityReadApproval] = [:]
+    private var memberScoreReadByContext: [String: MemberScoreListApproval] = [:]
+    private var memberReportProgressByContext: [String: MemberReportProgressApproval] = [:]
     private var imPreviewLeaseByKey: [String: IMPreviewTemplateLease] = [:]
     private var workshopPurchasedByContext: [String: WorkshopPurchasedReadApproval] = [:]
     private var friendChannelInviteByKey: [String: NativeFriendChannelInviteApproval] = [:]
@@ -985,6 +987,8 @@ enum ReviewedPlayerReadRoute {
         "api/common/uploadOSS"
     ]
     static let wp06MoneyPaths: Set<String> = ["api/coupon/publish", "api/coupon/stop"]
+    /// 投诉建议 topics and 我的投诉 progress: JSON POST reads (`CooperationFlowResource.usesGet` is false).
+    static let wp06ComplaintReads: Set<String> = ["api/coop/complaint/topics", "api/coop/complaint/mine"]
     /// Nil leaves the request to the other player-write rules. False refuses it.
     /// Address and the other dedicated reads return nil so the generic root still cannot borrow them.
     static func wp06PartialPageDecision(method: String, relative: String, request: URLRequest, url: URL) -> Bool? {
@@ -999,6 +1003,13 @@ enum ReviewedPlayerReadRoute {
         }
         if relative == "api/coop/complaint/report" {
             guard method == "POST", let body = request.httpBody, !body.isEmpty else { return false }
+            return true
+        }
+        if wp06ComplaintReads.contains(relative) {
+            guard method == "POST",
+                  request.value(forHTTPHeaderField: "Content-Type") == "application/json",
+                  let body = request.httpBody, !body.isEmpty,
+                  (try? JSONSerialization.jsonObject(with: body)) is [String: Any] else { return false }
             return true
         }
         return nil
@@ -1162,6 +1173,27 @@ enum ReviewedPlayerReadRoute {
         if let existing = clubCommunityReadByContext[key], !existing.isRevoked, Date() < existing.expiresAt { return existing }
         guard let issued = try? ClubCommunityReadApproval(context: context, expiresAt: Date().addingTimeInterval(3600)) else { return nil }
         clubCommunityReadByContext[key] = issued
+        return issued
+    }
+
+    /// QA-104: the player's own score appeals and reputation (read-only), cached per context for the hour.
+    func memberScoreRead(_ context: RuntimeDependencyContext) -> MemberScoreListApproval? {
+        guard socialRole(context) else { return nil }
+        let key = contextKey(context)
+        if let existing = memberScoreReadByContext[key], existing.matches(context) { return existing }
+        guard let issued = try? MemberScoreListApproval(context: context, expiresAt: Date().addingTimeInterval(3600),
+                                                        capabilities: [.list, .sessionDetail, .reputation]) else { return nil }
+        memberScoreReadByContext[key] = issued
+        return issued
+    }
+
+    /// QA-104: the player's own reports and their progress (read-only), cached per context for the hour.
+    func memberReportProgress(_ context: RuntimeDependencyContext) -> MemberReportProgressApproval? {
+        guard socialRole(context) else { return nil }
+        let key = contextKey(context)
+        if let existing = memberReportProgressByContext[key], existing.matches(context) { return existing }
+        guard let issued = try? MemberReportProgressApproval(context: context, expiresAt: Date().addingTimeInterval(3600)) else { return nil }
+        memberReportProgressByContext[key] = issued
         return issued
     }
 
@@ -1860,6 +1892,8 @@ extension AppCompositionRoot {
         nativeFriendTeamInviteApproval = { [gates] context, mode in gates.friendTeamInvite(context, mode: mode) }
         nativeFriendChannelSourceApproval = { [gates] context, channelID in gates.friendChannelSource(context, channelID: channelID) }
         clubCommunityReadApproval = { [gates] context in gates.clubCommunityRead(context) }
+        memberScoreReadApproval = { [gates] context in gates.memberScoreRead(context) }
+        memberReportProgressApproval = { [gates] context in gates.memberReportProgress(context) }
         clubPostImageUploadApproval = { [gates] context, clubID in gates.clubPostImageUpload(context, clubID: clubID) }
         nativeChannelManagementApproval = { [gates] context, viewer, scope in
             gates.channelManagement(context, viewerRevision: viewer, scope: scope)

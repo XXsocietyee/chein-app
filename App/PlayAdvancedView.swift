@@ -24,6 +24,7 @@ import SwiftUI
     @State private var continueReason: String?
     /// The one playkit sheet over the pack. Opening another replaces it; closing the panel closes it.
     @State private var openKit: PlayAdvancedKitSheet?
+    @Environment(\.playNativeDeviceHost) private var nativeDeviceHost
     @State private var kitDirty = false
     @State private var albumCapture = false
     @State private var showingAlbumRetry = false
@@ -204,6 +205,7 @@ import SwiftUI
         .onDisappear { teamSurfaceVisible = false; model.endTeamSurface(id: teamSurfaceID); model.closeAdvancedPanel() }
         .cySheet(item: $openKit, onDismiss: { kitDirty = false; albumCapture = false; model.closePlayKitSheet() }) { sheet in
             NavigationStack { kitSheet(sheet) }
+                .modifier(PlayNativeDeviceSheets(provider: nativeDeviceHost))
                 .cyDomainSheet(detents: sheet.halfSheet ? [.half, .full] : [.full])
                 .interactiveDismissDisabled(kitDirty)
         }

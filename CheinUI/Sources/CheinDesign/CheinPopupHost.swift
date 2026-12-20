@@ -205,6 +205,7 @@ private struct CheinSystemPopupHost: View {
 private final class CheinUIKitPopup {
     private weak var controller: UIAlertController?
     private var pending: Task<Void, Never>?
+    private var onUnpresented: (() -> Void)?
 
     func present(
         style: UIAlertController.Style,
@@ -227,10 +228,12 @@ private final class CheinUIKitPopup {
             alert.addAction(UIAlertAction(title: cancel, style: .cancel) { _ in onClose() })
         }
         controller = alert
+        onUnpresented = onClose
         pending = Task { @MainActor [weak self, weak alert] in
             for _ in 0..<40 {
                 guard let self, let alert, self.controller === alert, !Task.isCancelled else { return }
-                if let top = Self.topController(), top.presentedViewController == nil, !top.isBeingPresented, !top.isBeingDismissed {
+                if let top = Self.topController(), top.viewIfLoaded?.window != nil, top.presentedViewController == nil,
+                   !top.isBeingPresented, !top.isBeingDismissed {
                     if let popover = alert.popoverPresentationController {
                         popover.sourceView = top.view
                         popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY, width: 0, height: 0)
@@ -241,12 +244,17 @@ private final class CheinUIKitPopup {
                 }
                 try? await Task.sleep(for: .milliseconds(80))
             }
+            // Nothing could present it: clear the caller's state so the next request presents again.
+            guard let self, let alert, self.controller === alert, !Task.isCancelled else { return }
+            self.controller = nil
+            self.onUnpresented?()
         }
     }
 
     func dismiss() {
         pending?.cancel()
         pending = nil
+        onUnpresented = nil
         if let alert = controller, alert.presentingViewController != nil, !alert.isBeingDismissed {
             alert.dismiss(animated: true)
         }
@@ -254,9 +262,12 @@ private final class CheinUIKitPopup {
     }
 
     private static func topController() -> UIViewController? {
+        // Only the app's own normal-level windows: overlay windows (the pass-through island above alert level) can
+        // be key or listed first, and an alert presented there is hidden or cannot be tapped.
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let windows = scenes.flatMap(\.windows)
-        var top = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        let windows = (scene?.windows ?? []).filter { !$0.isHidden && $0.windowLevel == .normal && $0.rootViewController != nil }
+        var top = (windows.first { $0.isKeyWindow } ?? windows.last)?.rootViewController
         while let next = top?.presentedViewController, !next.isBeingDismissed {
             top = next
         }

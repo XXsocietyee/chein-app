@@ -101,6 +101,16 @@ import XCTest
         XCTAssertFalse(MPFirstClubWriteRoute.accepts(json("api/club/event-ops/series/occurrences", body: #"{"clubId":3}"#), baseURL: base, token: token))
     }
 
+    /// QA-120: the 活动日历 month read `{clubId, month}` (ClubGovernanceService.readCalendarSessions).
+    func testCalendarSessionsMonthRead() {
+        let path = "api/club/calendar/sessions"
+        XCTAssertTrue(MPFirstClubWriteRoute.accepts(json(path, body: #"{"clubId":3,"month":"2026-12"}"#), baseURL: base, token: token))
+        XCTAssertFalse(MPFirstClubWriteRoute.accepts(json(path, body: #"{"clubId":3}"#), baseURL: base, token: token))
+        XCTAssertFalse(MPFirstClubWriteRoute.accepts(json(path, body: #"{"clubId":3,"month":202612}"#), baseURL: base, token: token))
+        XCTAssertFalse(MPFirstClubWriteRoute.accepts(json(path, body: #"{"clubId":0,"month":"2026-12"}"#), baseURL: base, token: token))
+        XCTAssertFalse(MPFirstClubWriteRoute.accepts(json(path, body: #"{"clubId":3,"month":"2026-12","extra":1}"#), baseURL: base, token: token))
+    }
+
     /// P2-4: the player path (`reviewedDeployment`) offers the create-page name check and sends `{name}` through the
     /// composition firewall. A blank, untrimmed, over-long, or extra-key body is refused and does not leave the device.
     func testReviewedDeploymentSendsCreateNameCheck() async throws {

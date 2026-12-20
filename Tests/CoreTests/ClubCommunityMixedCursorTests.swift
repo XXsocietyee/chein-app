@@ -67,6 +67,15 @@ final class ClubCommunityMixedCursorTests: XCTestCase {
         XCTAssertEqual(page.items.map(\.id), ["p4", "r3"])
         XCTAssertNil(page.items[1].reposterMemberID)
     }
+    func testRepostOriginalWithClubNameMatchesItsPageRow() throws {
+        var embedded = post(50); embedded["clubName"] = "城瘾跑团"
+        let page = try ClubCommunityPostPage(clubID: 10, beforeID: nil, limit: 20, rows: [repost(2, original: embedded), post(50)])
+        var cursor = ClubCommunityReadCursor()
+        let snapshot = try cursor.accept(page.snapshot(), identity: identity)
+        XCTAssertEqual(snapshot.posts.map(\.id), [50])
+        XCTAssertEqual(snapshot.posts.first?.clubName, "城瘾跑团")
+        XCTAssertEqual(snapshot.feedItems.map(\.id), ["r2", "p50"])
+    }
     func testConflictingOriginalProofRejectedAndOldCursorUnchanged() throws {
         var cursor = ClubCommunityReadCursor()
         _ = try cursor.accept(ClubCommunityPostPage(clubID: 10, beforeID: nil, limit: 1, rows: [post(50)]).snapshot(), identity: identity)
