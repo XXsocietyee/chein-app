@@ -7,7 +7,10 @@ enum L11CheckoutContract {
         "official-detail",
         "checkout",
         "checkout-success",
-        "participant-pick"
+        "participant-pick",
+        "official-inbox",
+        "official-mine",
+        "official-organizer"
     ]
 }
 

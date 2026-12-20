@@ -60,6 +60,9 @@ public enum CheinLane: String, CaseIterable, Sendable {
             for page in lane.pages where map[page.id] == nil { map[page.id] = lane }
         }
         map["orient-world"] = .games
+        // N2 (12-20): the official ops pages are built in L11 (system navigation, system confirmations, no sample
+        // data in the app). L02's older copies stay registered until that lane retires them.
+        for id in ["official-inbox", "official-mine", "official-organizer"] { map[id] = .checkout }
         return map
     }()
 

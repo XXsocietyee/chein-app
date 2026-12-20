@@ -28,6 +28,22 @@ public enum L11Checkout {
             id: "participant-pick",
             title: "参与人信息",
             states: ["normal", "max", "empty", "loading", "error"]
+        ),
+        // N2 (12-20): official ops from proto ticketing-a/official-ops.js (CheinAppRoot routes these ids here).
+        CheinPageSpec(
+            id: "official-inbox",
+            title: "官方活动邀约",
+            states: ["normal", "loading", "error", "empty", "signed-out", "refreshing", "submitting", "action-error"]
+        ),
+        CheinPageSpec(
+            id: "official-mine",
+            title: "我发布的",
+            states: ["normal", "loading", "error", "no-permission", "empty", "refreshing", "recover-error", "stats"]
+        ),
+        CheinPageSpec(
+            id: "official-organizer",
+            title: "主办控制台",
+            states: ["ready", "loading", "missing", "denied", "error", "account", "blocked", "unknown", "paused", "form-error", "submitting", "success", "recovery"]
         )
     ]
 }
@@ -79,6 +95,9 @@ public struct L11CheckoutRoot: View {
     public var body: some View {
         if previewEnabled {
             L11CheckoutPreview(pageID: pageID, state: state, params: params)
+        } else if L11Official.ids.contains(pageID) {
+            // No official-ops route in the data layer yet: the honest state, never sample duties.
+            L11OfficialUnavailable(pageID: pageID)
         } else {
             L11UnavailableCheckout(pageID: pageID)
         }
@@ -150,7 +169,7 @@ private struct L11CheckoutPreview: View {
 
     var body: some View {
         CheinLaneStack(path: Binding(get: { store.path }, set: { store.path = $0 })) {
-            L11Page(store: store, id: store.rootPage)
+            L11Page(store: store, id: store.rootPage, state: store.rootState)
         } destination: { dest in
             L11Page(store: store, id: dest.id, state: dest.state, params: dest.params)
         }
@@ -239,6 +258,12 @@ struct L11Page: View {
             CheckoutSuccessView(store: store)
         case "participant-pick":
             ParticipantPickView(store: store)
+        case "official-inbox":
+            OfficialInboxView(store: store, state: state)
+        case "official-mine":
+            OfficialMineView(store: store, state: state)
+        case "official-organizer":
+            OfficialOrganizerView(store: store, state: state)
         default:
             L11ExternalPage(store: store, id: id, state: state, params: params)
         }
