@@ -79,6 +79,9 @@ public enum CheinPaper {
     public static let discPink = Color(red: 255 / 255, green: 55 / 255, blue: 95 / 255)
     public static let discBlue = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
     public static let discPurple = Color(red: 175 / 255, green: 82 / 255, blue: 222 / 255)
+    /// Own-location puck, walker dot and nav route (`#0A84FF`, proto nav-turn.js): the same value as `discBlue`,
+    /// named for maps (L03 walker, L19 nav glyph, L20 location puck).
+    public static let location = discBlue
 }
 
 extension Font {
@@ -119,158 +122,146 @@ public struct CheinPaperGlassStyle: ButtonStyle {
     }
 }
 
-/// `.seg.cyt-segmented`: equal-width segments on a warm track with a sliding thumb (system segmented behaviour: one
-/// selection, `.selection` haptic, selected trait for VoiceOver). Two looks from the prototype:
-/// - `init(_:selection:)` (首页 / 通知 / 官方活动): 32 pt segments, `segTrack` radius 10, `segThumb` radius 8.
-/// - `init(_:index:)` (主页 / 漫游): 32 pt thumb `segThumb` radius 8 with a deeper shadow, one line, 20 pt side margin.
-/// - `init(_:selected:select:)` (clubs / teams): 36 pt track radius 9, `raised` thumb radius 7, selected label semibold,
-///   others medium; Reduce Motion fades instead.
+/// `.seg.cyt-segmented`: the one segmented control of the kit (proto `core/a1-skin-1219f.js` lines 99–104, applied to
+/// every A1 page): a 36 pt track with 2 pt padding and a 10 pt corner in `rgba(118,104,88,.24)` (light `.14`,
+/// `palette.systemFill`); equal 32 pt segments, 14 pt 600 ink labels; the selected segment sits on an 8 pt-corner thumb
+/// `#5A4E42` (light `#FFFDF8`) with `box-shadow: 0 3px 8px rgba(0,0,0,.18)`.
+///
+/// Behaviour is the system segmented control's: one selection; each segment is a button with `.isButton` and
+/// `.isSelected` for VoiceOver; `.selection` haptic on change; a spring thumb (a short fade under Reduce Motion);
+/// labels scale with Dynamic Type and wrap to two lines at accessibility sizes.
+///
+/// The three initialisers are thin adapters over one body and differ only in how the selection is passed.
+/// `index:` keeps its built-in 20 pt side margin (主页 / 漫游 place it without padding of their own).
 public struct CheinPaperSegmented: View {
-    private enum Look { case home, me, clubs }
     private let titles: [String]
     private let selected: Int
     private let select: (Int) -> Void
-    private let look: Look
+    private let sideMargin: CGFloat
     @Namespace private var thumb
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    public init(_ titles: [String], selection: Binding<Int>) {
+    private init(titles: [String], selected: Int, sideMargin: CGFloat, select: @escaping (Int) -> Void) {
         self.titles = titles
-        self.selected = selection.wrappedValue
-        self.select = { selection.wrappedValue = $0 }
-        self.look = .home
-    }
-
-    public init(_ titles: [String], index: Binding<Int>) {
-        self.titles = titles
-        self.selected = index.wrappedValue
-        self.select = { index.wrappedValue = $0 }
-        self.look = .me
-    }
-
-    public init(_ labels: [String], selected: Int, select: @escaping (Int) -> Void) {
-        self.titles = labels
         self.selected = selected
         self.select = select
-        self.look = .clubs
+        self.sideMargin = sideMargin
+    }
+
+    /// Selected index plus a change handler (clubs, teams, club office).
+    public init(_ labels: [String], selected: Int, select: @escaping (Int) -> Void) {
+        self.init(titles: labels, selected: selected, sideMargin: 0, select: select)
+    }
+
+    /// Binding to the selected index (首页 / 通知 / 官方活动 / 项目).
+    public init(_ titles: [String], selection: Binding<Int>) {
+        self.init(titles: titles, selected: selection.wrappedValue, sideMargin: 0) { selection.wrappedValue = $0 }
+    }
+
+    /// Binding to the selected index, with the page's 20 pt side margin built in (主页 / 漫游).
+    public init(_ titles: [String], index: Binding<Int>) {
+        self.init(titles: titles, selected: index.wrappedValue, sideMargin: CheinPaperMetric.side) { index.wrappedValue = $0 }
     }
 
     public var body: some View {
-        switch look {
-        case .home: homeBody
-        case .me: meBody
-        case .clubs: clubsBody
-        }
-    }
-
-    private var homeBody: some View {
         HStack(spacing: 0) {
-            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                let on = index == selected
-                Button {
-                    if reduceMotion { select(index) } else { withAnimation(CheinMotion.glass) { select(index) } }
-                } label: {
-                    Text(title)
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background {
-                            if on {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(CheinPaper.segThumb)
-                                    .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
-                                    .matchedGeometryEffect(id: "thumb", in: thumb)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
+            ForEach(titles.indices, id: \.self) { index in
+                segment(index)
             }
         }
         .padding(2)
-        .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .frame(minHeight: 44)
-        .cheinHaptic(.selection, trigger: selected)
-    }
-
-    private var meBody: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { i in
-                Button {
-                    guard i != selected else { return }
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) { select(i) }
-                } label: {
-                    Text(titles[i])
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background {
-                            if selected == i {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(CheinPaper.segThumb)
-                                    .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
-                                    .matchedGeometryEffect(id: "thumb", in: thumb)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected == i ? [.isSelected] : [])
-            }
-        }
-        .padding(2)
-        .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.horizontal, CheinPaperMetric.side)
-        .sensoryFeedback(.selection, trigger: selected)
-    }
-
-    private var clubsBody: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(titles.enumerated()), id: \.offset) { index, label in
-                Button {
-                    guard index != selected else { return }
-                    select(index)
-                } label: {
-                    Text(label)
-                        .font(.chein(.subhead, weight: index == selected ? .semibold : .medium))
-                        .foregroundStyle(CheinPaper.ink.opacity(index == selected ? 1 : 0.86))
-                        .multilineTextAlignment(.center)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background {
-                            if index == selected {
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(CheinPaper.raised)
-                                    .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-                                    .matchedGeometryEffect(id: "chein.paper.seg", in: thumb)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(index == selected ? .isSelected : [])
-            }
-        }
-        .padding(2)
-        .frame(minHeight: 36)
-        .background(CheinPaper.track, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .frame(minHeight: CheinPaperSegmentedMetric.track)
+        .background(palette.systemFill, in: RoundedRectangle(cornerRadius: CheinPaperSegmentedMetric.trackRadius, style: .continuous))
         .animation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.glass, value: selected)
+        .padding(.horizontal, sideMargin)
         .cheinHaptic(.selection, trigger: selected)
         .accessibilityElement(children: .contain)
     }
+
+    private func segment(_ index: Int) -> some View {
+        let on = index == selected
+        return Button {
+            guard index != selected else { return }
+            select(index)
+        } label: {
+            Text(titles[index])
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: CheinPaperSegmentedMetric.segment)
+                .background {
+                    if on {
+                        RoundedRectangle(cornerRadius: CheinPaperSegmentedMetric.thumbRadius, style: .continuous)
+                            .fill(thumbFill)
+                            .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
+                            .matchedGeometryEffect(id: "chein.paper.segmented.thumb", in: thumb)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
+    }
+
+    /// `.thumb` `#5A4E42` on the player side, `#FFFDF8` (the light card) on the merchant side.
+    private var thumbFill: Color { palette.side == .player ? CheinPaper.segThumb : palette.surface }
+}
+
+/// `.seg.cyt-segmented` geometry (a1-skin-1219f.js:99–103).
+public enum CheinPaperSegmentedMetric {
+    public static let track: CGFloat = 36
+    public static let trackRadius: CGFloat = 10
+    public static let segment: CGFloat = 32
+    public static let thumbRadius: CGFloat = 8
+}
+
+private struct CheinPaperSegmentedPreview: View {
+    @State private var a = 0
+    @State private var b = 1
+    @State private var c = 2
+    var body: some View {
+        VStack(spacing: 20) {
+            CheinPaperSegmented(["主题", "活动"], selection: $a)
+            CheinPaperSegmented(["我的", "成就", "帖文", "关于"], index: $b)
+            CheinPaperSegmented(["帖文", "活动", "概览"], selected: c) { c = $0 }
+        }
+        .padding(.vertical, 24)
+        .padding(.horizontal, 16)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(CheinPaper.ground)
+    }
+}
+
+#Preview("CheinPaperSegmented · one look") {
+    CheinPaperSegmentedPreview()
+}
+
+#Preview("CheinPaperSegmented · merchant") {
+    CheinPaperSegmented(["全部", "待核销", "已完成"], selected: 1) { _ in }
+        .padding(16)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(CheinPalette.merchant.ground)
+        .cheinMerchantSide()
+}
+
+#Preview("CheinPaperSegmented · AX3") {
+    CheinPaperSegmented(["我的", "附近招募"], selected: 0) { _ in }
+        .padding(16)
+        .background(CheinPaper.ground)
+        .dynamicTypeSize(.accessibility3)
 }
 
 extension Font {
-    /// `--r2-serif`: the bundled Noto Serif SC Bold (Songti-like), scaling with `style`. Outside the app (previews,
-    /// package tests) the face is not registered and the system font stands in.
+    /// `--a1-serif` / `--r2-serif` at the prototype's 900: the bundled Noto Serif SC Black (see `CheinSerifFace`),
+    /// scaling with `style` (Dynamic Type). Display titles, seal glyphs and moments only, never body text.
     public static func cheinSerif(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom("NotoSerifSC-Bold", size: size, relativeTo: style)
+        .custom(CheinSerifFace.display, size: size, relativeTo: style)
     }
 }
 
@@ -404,11 +395,14 @@ public struct CheinDockButtonStyle: ButtonStyle {
 public struct CheinPaperSection<Trailing: View>: View {
     private let title: String
     private let top: CGFloat
+    private let side: CGFloat
     private let trailing: Trailing
 
-    public init(_ title: String, top: CGFloat = 30, @ViewBuilder trailing: () -> Trailing) {
+    /// `side` defaults to the 朱印 20 pt margin; pass `CheinSpace.side` (16 pt) on pages built to the 16 pt rule.
+    public init(_ title: String, top: CGFloat = 30, side: CGFloat = CheinPaperMetric.side, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.top = top
+        self.side = side
         self.trailing = trailing()
     }
 
@@ -422,21 +416,23 @@ public struct CheinPaperSection<Trailing: View>: View {
             trailing
                 .font(.chein(.subhead, weight: .medium))
         }
-        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.horizontal, side)
         .padding(.top, top)
         .padding(.bottom, 12)
     }
 }
 
 extension CheinPaperSection where Trailing == EmptyView {
-    public init(_ title: String, top: CGFloat = 30) {
-        self.init(title, top: top) { EmptyView() }
+    public init(_ title: String, top: CGFloat = 30, side: CGFloat = CheinPaperMetric.side) {
+        self.init(title, top: top, side: side) { EmptyView() }
     }
 }
 
 public enum CheinPaperMetric {
     /// Page side margin of the 朱印 skin (`margin: 0 20px`).
     public static let side: CGFloat = 20
+    /// Serif display tracking (`.onb-h1`, `.r5-moment`, `.bpr-h`: `letter-spacing:.5px`), for `.tracking(_:)`.
+    public static let serifTracking: CGFloat = 0.5
     /// `.r2-list` corner.
     public static let listRadius: CGFloat = 22
     /// `.a1-list` corner (search page).
@@ -446,10 +442,13 @@ public enum CheinPaperMetric {
 /// `.r2-list`: card fill, 22 pt corner, 20 pt side margin. Rows inside draw their own hairline.
 public struct CheinPaperList<Content: View>: View {
     private let radius: CGFloat
+    private let side: CGFloat
     private let content: Content
 
-    public init(radius: CGFloat = CheinPaperMetric.listRadius, @ViewBuilder content: () -> Content) {
+    /// `side` defaults to the 朱印 20 pt margin; pass `CheinSpace.side` (16 pt) on pages built to the 16 pt rule.
+    public init(radius: CGFloat = CheinPaperMetric.listRadius, side: CGFloat = CheinPaperMetric.side, @ViewBuilder content: () -> Content) {
         self.radius = radius
+        self.side = side
         self.content = content()
     }
 
@@ -457,7 +456,7 @@ public struct CheinPaperList<Content: View>: View {
         VStack(spacing: 0) { content }
             .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .padding(.horizontal, CheinPaperMetric.side)
+            .padding(.horizontal, side)
     }
 }
 
