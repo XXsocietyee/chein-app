@@ -60,7 +60,7 @@ struct L10TopicStoryLift: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(lifted && !reduceMotion ? 1.02 : 1)
-            .shadow(color: CheinColor.ground.opacity(lifted ? 0.6 : 0), radius: CheinRadius.card, y: CheinRadius.s)
+            .shadow(color: CheinPaper.ground.opacity(lifted ? 0.6 : 0), radius: CheinRadius.card, y: CheinRadius.s)
             .onAppear {
                 withAnimation(CheinMotion.pop) { lifted = true }
             }
@@ -120,7 +120,7 @@ struct L10TopicStoryNetError: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L10Text(copy: title, style: .subhead, weight: .semibold, color: CheinColor.warning)
                 if let detail {
-                    L10Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: detail, style: .footnote, color: CheinPaper.ink2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -131,7 +131,7 @@ struct L10TopicStoryNetError: View {
                 } label: {
                     Text(action.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .padding(.horizontal, CheinRadius.s)
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())

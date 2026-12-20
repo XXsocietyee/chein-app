@@ -270,7 +270,7 @@ struct L10Text: View {
     let copy: CheinCopy
     var style: CheinTextStyle = .body
     var weight: Font.Weight?
-    var color: Color = CheinColor.textPrimary
+    var color: Color = CheinPaper.ink
     var alignment: TextAlignment = .leading
 
     var body: some View {
@@ -305,7 +305,7 @@ struct L10Badge: View {
 
     private var fill: Color {
         switch tone {
-        case .neutral: CheinColor.textPrimary.opacity(0.1)
+        case .neutral: CheinPaper.ink.opacity(0.1)
         case .ok: CheinColor.success.opacity(0.16)
         case .warn: CheinColor.warning.opacity(0.16)
         case .danger: CheinColor.destructive.opacity(0.16)
@@ -315,7 +315,7 @@ struct L10Badge: View {
 
     private var color: Color {
         switch tone {
-        case .neutral: CheinColor.textSecondary
+        case .neutral: CheinPaper.ink2
         case .ok: CheinColor.success
         case .warn: CheinColor.warning
         case .danger: CheinColor.destructive
@@ -340,7 +340,7 @@ struct L10Avatar: View {
         } else {
             Text(String(name.prefix(1)))
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: diameter, height: diameter)
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
@@ -373,12 +373,12 @@ struct L10SectionTitle: View {
                 copy: title,
                 style: compact ? .subhead : .title3,
                 weight: compact ? .semibold : .bold,
-                color: compact ? CheinColor.textSecondary : CheinColor.textPrimary
+                color: compact ? CheinPaper.ink2 : CheinPaper.ink
             )
             Spacer(minLength: CheinRadius.xs)
             if let trailing {
                 Button(action: { trailingAction?() }) {
-                    L10Text(copy: trailing, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: trailing, style: .footnote, color: CheinPaper.ink2)
                         .frame(minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(L10Press())
@@ -449,7 +449,7 @@ struct L10Card<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(raised ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(radius))
+            .background(raised ? CheinColor.secondaryFill : CheinPaper.card, in: CheinRadius.continuous(radius))
             .padding(.horizontal, CheinSpace.side)
     }
 }
@@ -473,7 +473,7 @@ struct L10Foot: View {
         case .warn: CheinColor.warning
         case .danger: CheinColor.destructive
         case .ok: CheinColor.success
-        default: CheinColor.textTertiary
+        default: CheinPaper.ink3
         }
     }
 }
@@ -496,7 +496,7 @@ struct L10InlineError: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L10Text(copy: title, style: .body, weight: .semibold, color: CheinColor.destructive)
                 if let detail {
-                    L10Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: detail, style: .footnote, color: CheinPaper.ink2)
                 }
             }
             Spacer(minLength: CheinRadius.xs)
@@ -507,7 +507,7 @@ struct L10InlineError: View {
                 } label: {
                     Text(action.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinPaper.ink)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
@@ -518,7 +518,7 @@ struct L10InlineError: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .combine)
     }
@@ -544,12 +544,12 @@ struct L10Status: View {
         VStack(spacing: boxed ? CheinRadius.s : CheinSpace.side) {
             Image(systemName: systemImage)
                 .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Circle())
             L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
             if let detail {
-                L10Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                L10Text(copy: detail, style: .subhead, color: CheinPaper.ink2, alignment: .center)
             }
             if let primary {
                 statusButton(primary, kind: primaryKind, showsBusy: busy, action: onPrimary)
@@ -563,7 +563,7 @@ struct L10Status: View {
         .background {
             if boxed {
                 CheinRadius.continuous(CheinRadius.card)
-                    .strokeBorder(CheinColor.textTertiary)
+                    .strokeBorder(CheinPaper.ink3)
             }
         }
         .padding(.horizontal, boxed ? CheinSpace.side + CheinRadius.xs : 0)
@@ -587,10 +587,10 @@ struct L10Status: View {
                         ProgressView()
                     }
                 }
-                .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.ink)
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
                 .frame(minHeight: CheinHit.minimum)
-                .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .background(kind == .primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
             }
             .buttonStyle(L10Press())
             .disabled(showsBusy)
@@ -609,7 +609,7 @@ struct L10Skeleton: View {
         if detail {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 RoundedRectangle(cornerRadius: 0, style: .continuous)
-                    .fill(CheinColor.surface)
+                    .fill(CheinPaper.card)
                     .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     block(height: CheinRadius.l, fraction: 0.7)
@@ -624,7 +624,7 @@ struct L10Skeleton: View {
             VStack(spacing: CheinRadius.s) {
                 ForEach(0..<rows, id: \.self) { _ in
                     RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                        .fill(CheinColor.surface)
+                        .fill(CheinPaper.card)
                         .frame(height: CheinSpace.rowHeight)
                 }
             }
@@ -636,7 +636,7 @@ struct L10Skeleton: View {
     private func block(height: CGFloat, fraction: CGFloat) -> some View {
         GeometryReader { geo in
             RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                .fill(CheinColor.surface)
+                .fill(CheinPaper.card)
                 .frame(width: geo.size.width * fraction, height: height, alignment: .leading)
         }
         .frame(height: height)
@@ -659,17 +659,23 @@ struct L10Segment: View {
                 } label: {
                     Text(titles[item].text(lang))
                         .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(index == item ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .foregroundStyle(teamStyle ? (index == item ? CheinPaper.ink : CheinPaper.ink3) : (index == item ? CheinPaper.onPrimary : CheinPaper.ink))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: teamStyle ? 36 : CheinHit.minimum)
                         .padding(.horizontal, teamStyle ? 4 : CheinRadius.xs)
                         .background {
                             if index == item {
-                                // Prototype `.seg .thumb`: one pill slides between segments.
-                                Capsule()
-                                    .fill(CheinColor.primaryFill)
-                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                                // Prototype `.seg .thumb` / `.mt-seg .on`: one thumb slides between segments.
+                                if teamStyle {
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(CheinPaper.raised)
+                                        .matchedGeometryEffect(id: "thumb", in: thumb)
+                                } else {
+                                    Capsule()
+                                        .fill(CheinPaper.primary)
+                                        .matchedGeometryEffect(id: "thumb", in: thumb)
+                                }
                             }
                         }
                         .frame(minHeight: CheinHit.minimum)
@@ -682,11 +688,15 @@ struct L10Segment: View {
         .padding(.horizontal, teamStyle ? 3 : CheinRadius.xs)
         .padding(.vertical, teamStyle ? 0 : CheinRadius.xs)
         .background {
-            // .seg has a 36 pt thumb and a 3 pt inset, inside the 44 pt hit area.
-            Capsule().fill(teamStyle ? CheinColor.surface : CheinColor.secondaryFill)
-                .padding(.vertical, teamStyle ? 1 : 0)
+            // `.mt-seg`: 42 pt track (radius 14), 36 pt thumb with a 3 pt inset, inside the 44 pt hit area.
+            if teamStyle {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CheinPaper.card)
+                    .padding(.vertical, 1)
+            } else {
+                Capsule().fill(CheinColor.secondaryFill)
+            }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, teamStyle ? 20 : CheinSpace.side)
         .animation(CheinMotion.glass, value: index)
         .cheinHaptic(.selection, trigger: index)
     }
@@ -715,11 +725,11 @@ struct L10FormButton: View {
             } label: {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
+                    .foregroundStyle(CheinPaper.onPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
+                    .background(CheinPaper.primary, in: Capsule())
                     .opacity(isComplete ? 1 : 0.35)
             }
             .buttonStyle(L10Press())
@@ -727,7 +737,7 @@ struct L10FormButton: View {
             if let note {
                 Text(note)
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -750,13 +760,13 @@ struct L10DangerButton: View {
             ZStack {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(busy ? 0 : 1)
                 if busy {
                     ProgressView()
-                        .tint(CheinColor.textPrimary)
+                        .tint(CheinPaper.ink)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
@@ -802,14 +812,14 @@ struct L10MiniButton: View {
 
     private var foreground: Color {
         switch kind {
-        case .primary: CheinColor.primaryText
+        case .primary: CheinPaper.onPrimary
         case .danger: CheinColor.destructive
-        case .plain: CheinColor.textPrimary
+        case .plain: CheinPaper.ink
         }
     }
 
     private var background: Color {
-        kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+        kind == .primary ? CheinPaper.primary : CheinColor.secondaryFill
     }
 }
 
@@ -834,7 +844,7 @@ struct L10ShareButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(L10Press())
-        .foregroundStyle(CheinColor.textPrimary)
+        .foregroundStyle(CheinPaper.ink)
         .accessibilityLabel(Text(L10Word.share.text(lang)))
         .cheinHaptic(.light, trigger: taps)
     }
@@ -851,6 +861,8 @@ struct L10Scaffold<Content: View>: View {
     var onShare: (() -> Void)? = nil
     var teamPage = false
     var teamFooter: AnyView? = nil
+    /// Trailing toolbar circles drawn instead of the share button (team detail: ＋ invite and ⋯).
+    var trailing: AnyView? = nil
     @State private var teamHeight: CGFloat?
     @ViewBuilder var content: () -> Content
 
@@ -862,11 +874,11 @@ struct L10Scaffold<Content: View>: View {
     var body: some View {
         ZStack(alignment: .top) {
             if teamPage {
-                CheinAmbientGround().ignoresSafeArea()
+                CheinPaper.ground.ignoresSafeArea()
             } else {
-                CheinColor.ground.ignoresSafeArea()
+                CheinPaper.ground.ignoresSafeArea()
                 LinearGradient(
-                    colors: [CheinColor.surface, CheinColor.ground],
+                    colors: [CheinPaper.card, CheinPaper.ground],
                     startPoint: .top,
                     endPoint: .center
                 )
@@ -942,7 +954,9 @@ struct L10Scaffold<Content: View>: View {
                     .accessibilityHidden(collapsesTitle && !scrolled)
             }
             Spacer(minLength: CheinRadius.xs)
-            if share {
+            if let trailing {
+                trailing
+            } else if share {
                 L10ShareButton(shown: $showShare, action: onShare)
                     .background {
                         if bleeds || teamPage { Circle().fill(.ultraThinMaterial) }
@@ -1013,7 +1027,7 @@ struct L10ShareSheet: View {
                                     .font(.chein(.title3, weight: .semibold))
                                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                                     .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                                L10Text(copy: target.title, style: .caption, color: CheinColor.textSecondary, alignment: .center)
+                                L10Text(copy: target.title, style: .caption, color: CheinPaper.ink2, alignment: .center)
                                     .frame(width: CheinSpace.rowHeight)
                             }
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1027,7 +1041,7 @@ struct L10ShareSheet: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 }
 
@@ -1052,13 +1066,13 @@ struct L10InviteSheet: View {
                     .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     L10Text(copy: L10Word.comeTeam, style: .body, weight: .semibold)
-                    L10Text(copy: L10Word.inviteWhen, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: L10Word.inviteWhen, style: .footnote, color: CheinPaper.ink2)
                     HStack(spacing: CheinRadius.s) {
-                        L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinColor.textSecondary)
+                        L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinPaper.ink2)
                         Text(code)
                             .font(.chein(.body, weight: .bold))
                             .monospaced()
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinPaper.ink)
                         Spacer(minLength: CheinRadius.xs)
                         L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
                             L10Pasteboard.copy(code)
@@ -1069,7 +1083,7 @@ struct L10InviteSheet: View {
                 }
                 .padding(CheinSpace.side)
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
 
@@ -1082,7 +1096,7 @@ struct L10InviteSheet: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 
     private func inviteAction(_ system: String, _ title: CheinCopy, _ outcome: CheinCopy, _ haptic: CheinHaptic) -> some View {
@@ -1105,7 +1119,7 @@ struct L10InviteSheet: View {
                     .font(.chein(.title3, weight: .semibold))
                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                     .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                L10Text(copy: title, style: .caption, color: CheinColor.textSecondary, alignment: .center)
+                L10Text(copy: title, style: .caption, color: CheinPaper.ink2, alignment: .center)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
@@ -1133,9 +1147,9 @@ struct L10IconPrimaryButton: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(CheinColor.primaryText)
+            .foregroundStyle(CheinPaper.onPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.primaryFill, in: Capsule())
+            .background(CheinPaper.primary, in: Capsule())
         }
         .buttonStyle(L10Press())
         .cheinHaptic(.light, trigger: taps)
@@ -1170,7 +1184,7 @@ struct L10CopyChip: View {
                     .font(.chein(.footnote, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(copied ? CheinColor.success : CheinColor.textPrimary)
+            .foregroundStyle(copied ? CheinColor.success : CheinPaper.ink)
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
             .background(CheinColor.secondaryFill, in: Capsule())
@@ -1203,7 +1217,7 @@ struct L10DangerSheet: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L10SheetTitle(title: title)
                 if let message {
-                    L10Text(copy: message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                    L10Text(copy: message, style: .subhead, color: CheinPaper.ink2, alignment: .center)
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, CheinSpace.side)
                 }
@@ -1212,9 +1226,9 @@ struct L10DangerSheet: View {
                         HStack(alignment: .top, spacing: CheinRadius.s) {
                             Image(systemName: row.0)
                                 .font(.chein(.body))
-                                .foregroundStyle(row.0 == "exclamationmark.triangle" ? CheinColor.destructive : CheinColor.textTertiary)
+                                .foregroundStyle(row.0 == "exclamationmark.triangle" ? CheinColor.destructive : CheinPaper.ink3)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            L10Text(copy: row.1, style: .subhead, color: CheinColor.textSecondary)
+                            L10Text(copy: row.1, style: .subhead, color: CheinPaper.ink2)
                         }
                     }
                 }
@@ -1238,14 +1252,14 @@ struct L10DangerSheet: View {
                     if let alternate, let onAlternate {
                         CheinButton(alternate.text(lang), kind: .secondary, action: onAlternate)
                         if let alternateHint {
-                            L10Text(copy: alternateHint, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                            L10Text(copy: alternateHint, style: .caption, color: CheinPaper.ink3, alignment: .center)
                         }
                     }
                     Button {
                         dismiss()
                         l10Close()
                     } label: {
-                        L10Text(copy: L10Word.cancel, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                        L10Text(copy: L10Word.cancel, style: .body, color: CheinPaper.ink2, alignment: .center)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(L10Press())
@@ -1254,7 +1268,7 @@ struct L10DangerSheet: View {
                 .disabled(busy)
             }
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
         .cheinHaptic(.success, trigger: doneTick)
     }
 }
@@ -1315,7 +1329,7 @@ struct L10PickSheet: View {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     L10Text(copy: row.title, style: .body)
                                     if let subtitle = row.subtitle {
-                                        L10Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                                        L10Text(copy: subtitle, style: .footnote, color: CheinPaper.ink2)
                                     }
                                 }
                                 Spacer(minLength: CheinRadius.xs)
@@ -1323,7 +1337,7 @@ struct L10PickSheet: View {
                                     copy: row.id == selected ? L10Word.chosen : L10Word.choose,
                                     style: .footnote,
                                     weight: row.id == selected ? .semibold : .regular,
-                                    color: row.id == selected ? CheinColor.textPrimary : CheinColor.textTertiary
+                                    color: row.id == selected ? CheinPaper.ink : CheinPaper.ink3
                                 )
                             }
                             .padding(.horizontal, CheinSpace.side)
@@ -1341,7 +1355,7 @@ struct L10PickSheet: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 }
 
@@ -1354,24 +1368,24 @@ struct L10ToastBar: View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             Text(text)
                 .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinRadius.xs)
             if let undo {
                 Button(action: onUndo) {
                     Text(undo)
                         .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
+                        .foregroundStyle(CheinPaper.onPrimary)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
+                        .background(CheinPaper.primary, in: Capsule())
                 }
                 .buttonStyle(L10Press())
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
         .accessibilityElement(children: .combine)
     }
 }
@@ -1403,13 +1417,13 @@ struct L10ToggleRow: View {
             VStack(alignment: .leading, spacing: teamStyle ? L10TeamRow.labelSpacing : CheinRadius.xs) {
                 L10Text(copy: title, style: teamStyle ? .subhead : .body, weight: teamStyle ? .medium : .semibold)
                 if let subtitle {
-                    L10Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                    L10Text(copy: subtitle, style: .footnote, color: CheinPaper.ink2)
                 }
             }
             .padding(.vertical, teamStyle ? L10TeamRow.verticalPadding : 0)
         }
         .toggleStyle(.switch)
-        .tint(CheinColor.success)
+        .tint(teamStyle ? CheinPaper.green : CheinColor.success)
         .disabled(locked)
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: teamStyle ? L10TeamRow.minimumHeight : CheinSpace.rowHeight)
@@ -1506,22 +1520,22 @@ struct L10PosterSheet: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
         .onAppear { session.feel(.heavy) }
     }
 
     private var poster: some View {
         let night = style == 1
-        let ink = night ? CheinColor.textPrimary : CheinColor.primaryText
-        let paper = night ? CheinColor.ground : CheinColor.primaryFill
+        let ink = night ? CheinPaper.ink : CheinPaper.onPrimary
+        let paper = night ? CheinPaper.ground : CheinPaper.primary
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             HStack {
-                L10Text(copy: CheinCopy(zh: "主题", en: "Themes"), style: .caption, weight: .semibold, color: night ? CheinColor.primaryText : CheinColor.primaryFill)
+                L10Text(copy: CheinCopy(zh: "主题", en: "Themes"), style: .caption, weight: .semibold, color: night ? CheinPaper.onPrimary : CheinPaper.primary)
                     .padding(.horizontal, CheinRadius.s)
                     .padding(.vertical, CheinRadius.xs)
-                    .background(night ? CheinColor.textPrimary : CheinColor.primaryText, in: Capsule())
+                    .background(night ? CheinPaper.ink : CheinPaper.onPrimary, in: Capsule())
                 Spacer(minLength: CheinRadius.xs)
-                L10Text(copy: CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL"), style: .caption, color: CheinColor.textSecondary)
+                L10Text(copy: CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL"), style: .caption, color: CheinPaper.ink2)
             }
             L10Text(copy: L10Word.comeTeam, style: .title2, weight: .bold, color: ink)
             if samples {
@@ -1540,12 +1554,12 @@ struct L10PosterSheet: View {
                         L10Text(
                             copy: CheinCopy(zh: "扫码查看主题，一起走一趟", en: "Scan to see the theme and walk it together"),
                             style: .caption,
-                            color: CheinColor.textSecondary
+                            color: CheinPaper.ink2
                         )
                         L10Text(
                             copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer Invited by you · ¥10 off a new user's first order"),
                             style: .caption,
-                            color: CheinColor.textTertiary
+                            color: CheinPaper.ink3
                         )
                     }
                     Text("印")
@@ -1584,7 +1598,7 @@ struct L10PosterSheet: View {
                 .font(.chein(.body, weight: .semibold))
             L10Text(copy: title, style: .caption, alignment: .center)
         }
-        .foregroundStyle(CheinColor.textPrimary)
+        .foregroundStyle(CheinPaper.ink)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
         .opacity(busy ? 0.5 : 1)
@@ -1630,7 +1644,7 @@ struct L10PosterShareSheet: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background(CheinPaper.ground)
     }
 }
 

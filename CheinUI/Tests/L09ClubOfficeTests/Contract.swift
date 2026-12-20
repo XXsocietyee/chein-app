@@ -11,7 +11,8 @@ enum L09ClubOfficeContract {
         "club-payout",
         "club-event-ops",
         "club-governance",
-        "club-director"
+        "club-director",
+        "club-live-board"
     ]
 }
 
@@ -45,4 +46,11 @@ enum L09ClubOfficeContract {
     // No live provider for the console yet: a signed-in account must not get sample data from the host either.
     #expect(L09ClubOffice.livePageIDs.contains("club-director") == false)
     #expect(L09ClubOffice.hostedDestination(for: "club-director") == nil)
+}
+
+@Test func liveBoardReadsTheDirectorSessionOnly() {
+    let spec = L09ClubOffice.pages.first { $0.id == "club-live-board" }
+    #expect(spec?.title == "队伍状态")
+    #expect(spec?.states.contains("missing-param") == true)
+    #expect(L09ClubOffice.livePageIDs.contains("club-live-board"))
 }
