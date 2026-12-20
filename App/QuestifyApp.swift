@@ -1,3 +1,4 @@
+import L01Frame
 import CheinApp
 import CheinRoute
 import CheinDesign
@@ -38,6 +39,7 @@ struct QuestifyApp: App {
                     .onAppear { CheinDataLiveRegistry.clear() }
                 }
             }
+            .environment(\.localEpisode, { AnyView(RadioEpisodeView()) })
             .onAppear { ColdStartSignpost.end() }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
         }

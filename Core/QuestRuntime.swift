@@ -100,6 +100,24 @@ public struct QuestRuntime {
         stations = rows
     }
 
+    /// Public, non-scoring stories shipped in the application. No URLs, downloaded packs or server snapshots.
+    public static func bundledStory(folder: String, id: String, version: String, trustedKeys: [String: Data],
+                                    files: [String]) throws -> [Int: Station] {
+        guard let base = Bundle.main.resourceURL, let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              ([folder] + files).allSatisfy({ $0.range(of: #"\A[A-Za-z0-9][A-Za-z0-9._-]*\z"#, options: .regularExpression) != nil })
+        else { throw QuestPackage.Failure.malformed }
+        let directory = base.appendingPathComponent(folder, isDirectory: true)
+        let envelope = try Data(contentsOf: directory.appendingPathComponent("release.qpkg"))
+        var assets = [String: Data]()
+        for name in files {
+            assets[name] = try Data(contentsOf: directory.appendingPathComponent(name), options: .mappedIfSafe)
+        }
+        let package = try QuestPackage.verify(envelope, trustedKeys: trustedKeys, appVersion: appVersion,
+                                              capabilities: Set(PlayClientCapabilities.tokens), assets: assets)
+        let runtime = try QuestRuntime(package: package, id: id, version: version, preview: false)
+        return runtime.stations.mapValues { $0.1 }
+    }
+
     /// The server already supplies online stations. Never create a local release or advance progress from a trigger.
     public struct LiveStation {
         public let node: PlayNode

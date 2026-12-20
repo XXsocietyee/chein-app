@@ -4,6 +4,13 @@
   "note": "Facts are from source comments and code at the time of writing. Purpose/retention/deletion marked pending are open items for privacy review, not decisions. No store is uploaded by this catalog.",
   "entries": [
     {
+      "file": "App/RadioEpisodeView.swift",
+      "kinds": ["userDefaults"],
+      "purpose": "One device-local public story bookmark. Scene, preset ambience, weather, duration, branch, pair flag and ending only. No message, name, coordinate, recording, transcript or pairing code.",
+      "retention": "Until player reset or app data removal. Shared by players on the device, independent of accounts.",
+      "deletion": "Choose 重来 and 清除并重来 inside the episode."
+    },
+    {
       "file": "App/AppCompositionRoot.swift",
       "kinds": [
         "userDefaults"

@@ -1,0 +1,112 @@
+{
+  "topicId": 2317,
+  "contentVersion": "s1",
+  "style": "CYBER",
+  "chapters": [
+    {
+      "id": 1,
+      "stations": [
+        {
+          "nodeId": 1,
+          "task": "game.imageguess@1",
+          "before": "小满寄来一盒母带。纸套上是你第一次值夜班时的字。「零点拆台。能帮我把最后十七秒找回来吗？那晚，我看着阿禾去拔了线。」\n\n你是当年的值班员。找出停播后还在动的东西。",
+          "after": "卷盘还在转。停下的是广播，录音可能还在。",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        },
+        {
+          "nodeId": 2,
+          "task": "game.qa@1",
+          "before": "耳机左声道里混进一句气声。\n\n「阿禾，你把雨衣留下。你总把这些话当成节目，我只想当面说给你听。」\n\n小满想让谁听到这段话？",
+          "after": "带盒上那行「只给一个人」有了名字。你把它记进了修复单。",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        },
+        {
+          "nodeId": 3,
+          "task": "game.truefalse@1",
+          "before": "阿禾翻出电源表的照片。\n\n「红灯是发射灯。停播前后，录音机表针都在 12 伏。我确实拔了一根线，可你们谁也没问我是拔的哪根。」\n\n录音机断电了吗？",
+          "after": "录音机一直供电。还不能断言那根线通向哪里。",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "stations": [
+        {
+          "nodeId": 4,
+          "task": "game.walk@1",
+          "before": "「给我录一段空白吧。」小满笑了一声，「我想听听你那边的城。」\n\n找一个安全的停留点，先收起手机。停稳后听四周，或看远处静物。选一种你想留在片尾的背景。全程不用录音。",
+          "after": "你在修复单上给这段空白起了名字。纸背透出了三个被擦掉的符号。",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        },
+        {
+          "nodeId": 5,
+          "task": "game.sort@1",
+          "before": "阿禾发来检修台的装配图。「要找监听线，就得把那晚三次报时接回去。」",
+          "after": "三盏灯下露出校准表。桥墩两座，雨滴三颗，灯丝一根。",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        },
+        {
+          "nodeId": 6,
+          "task": "game.match@1",
+          "before": "接线盘有三路旋钮，每格只能设 1、2 或 3。把检修台上数到的数量发给监听机。\n\n桥墩两座，雨滴三颗，灯丝一根。",
+          "after": "耳机里传来凳脚刮地的声音。监听线路通了。要定位那把椅子，还缺一条时间记录。",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "stations": [
+        {
+          "nodeId": 7,
+          "task": "game.typein@1",
+          "before": "电台把小时记在母带背面，分钟另记在播出单上。两人各拿一份，交换后只调自己缺的半边。也可以在同一台手机上轮流查档。",
+          "after": "23 时 17 分。你在同一刻的两条轨道上看到标注「发射断开，监听保留」。",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        },
+        {
+          "nodeId": 8,
+          "task": "game.reaction@1",
+          "before": "最后十七秒里，电流声比说话声大。阿禾说「让指针停在中间那段亮色里，我就能把它滤掉。」",
+          "after": "小满的声音终于清楚了。「阿禾，雨衣给我留着。明早我想再和你走一次桥。别把这句播出去啊。」\n\n阿禾轻轻应了一声。「我把发射线拔了。你慢慢说。」",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        },
+        {
+          "nodeId": 9,
+          "task": "game.branch@1",
+          "before": "还剩一格空白。小满同意把三声报时留给这座城，最后那句只给阿禾。\n\n你想怎样完成最后一班节目？",
+          "after": "卷带停了。窗外的第一辆车，正开过桥。",
+          "trigger": {
+            "triggerMode": "manual",
+            "nonSequential": false
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,8 @@ import SwiftUI
 /// `proto/pages/home-search/feed.js`, the city sheet from `home-search/zz-citysheet.js`, and the
 /// English rules in `core/zz-en.js` (`.hm i` eyebrows are hidden in English).
 struct HomePage: View {
+    @Environment(\.localEpisode) private var localEpisode
+    @State private var showsEpisode = false
     @Environment(\.l01Account) private var source
     let state: String
     @Environment(\.cheinLoginHost) private var loginHost
@@ -36,6 +38,7 @@ struct HomePage: View {
         }
         .overlay(alignment: .top) { topEdge }
         .onPreferenceChange(L01FeedKey.self) { session.noteFeed($0) }
+        .fullScreenCover(isPresented: $showsEpisode) { localEpisode?() }
         .sheet(isPresented: $citySheet) {
             L01HomeCitySheet(isPresented: $citySheet)
                 .environmentObject(session)
@@ -157,6 +160,11 @@ struct HomePage: View {
                     }
                     .padding(.vertical, CheinSpace.side + 4)
                     .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                if localEpisode != nil {
+                    menuItem(CheinCopy(zh: "零点以前的回声", en: "Echoes Before Midnight"), "RADIO 23", big: false, index: 0, id: "home.radio") {
+                        showsEpisode = true
+                    }
                 }
                 let menu = L01Fixtures.homeMenu.filter { loginHost.isPreview || $0.page != "merchant-intro" }
                 ForEach(Array(menu.enumerated()), id: \.offset) { index, item in
@@ -686,5 +694,16 @@ struct L01HomeLogo: Shape {
         path.addArc(center: center, radius: 2.7 * s, startAngle: .degrees(40.6), endAngle: .degrees(270), clockwise: false)
         path.closeSubpath()
         return path
+    }
+}
+
+private struct LocalEpisodeKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> AnyView)? = nil
+}
+
+public extension EnvironmentValues {
+    var localEpisode: (@MainActor () -> AnyView)? {
+        get { self[LocalEpisodeKey.self] }
+        set { self[LocalEpisodeKey.self] = newValue }
     }
 }

@@ -9,6 +9,10 @@ QuestRuntime is the Swift runtime inside Chein’s data-driven theme engine. Pla
 | Start from a ticket | [L19GamesLive](../../App/CheinDataL19GamesLive.swift) → PlayLiveStationPage | Reuse the session coordinator for advanced and device tasks. Recheck visibility on every read, including after a team branch change. |
 | External game | PlayNodeDetailView → ExternalGameRunnerSheet | Check the bound game version and original scope. Discard stale results. A free trial cannot complete a scored node. |
 
+## Bundled, free episode
+
+[零点以前的回声](RADIO.md) opens from the live home menu. It ships a signed local episode with the app. Each device saves its own bookmark. A nearby pair can restore one recording together. This path has no ticket, remote release, server score or payment authority.
+
 ## Online and packaged content
 
 Both play entries use [QuestRuntime.liveStation](../../Core/QuestRuntime.swift). The existing online content manifest identifies service content. It cannot stand in for a signed package.

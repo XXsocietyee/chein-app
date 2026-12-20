@@ -21,6 +21,19 @@ struct PlayNodeDetailView: View {
         _reviewOwner = StateObject(wrappedValue: PlayAnswerReviewPresentation(model: model))
     }
     var body: some View {
+        reviewedNode
+            .onChange(of: externalGameSession?.token) { _, _ in retireGame() }
+            .onChange(of: model.visibleSnapshot?.result.contentVersion) { _, _ in retireGame() }
+            .onChange(of: model.visibleSnapshot?.route?.sessionID) { _, _ in retireGame() }
+            .onChange(of: model.visibleSnapshot?.result.teamID) { _, _ in retireGame() }
+            .cySheet(isPresented: gamePresented) { gameRunner.cySheet(detents: [.large]) }
+    }
+
+    private var gamePresented: Binding<Bool> {
+        Binding(get: { launchingExtGame != nil }, set: { if !$0 { launchingExtGame = nil } })
+    }
+
+    private var reviewedNode: some View {
         Group {
             if model.reader.identity == nil {
                 PlayIssueView(issue: .init(APIError.unauthorized))
@@ -53,15 +66,8 @@ struct PlayNodeDetailView: View {
         .onChange(of: scenePhase) { _, value in reviewOwner.sceneChanged(active: value == .active) }
         .onChange(of: model.reader.identity) { _, _ in reviewOwner.reset(); answer = ""; retireGame() }
         .onChange(of: nodeID) { _, _ in reviewOwner.reset(); answer = ""; retireGame() }
-        .onChange(of: externalGameSession?.token) { _, _ in retireGame() }
-        .onChange(of: model.visibleSnapshot?.result.contentVersion) { _, _ in retireGame() }
-        .onChange(of: model.visibleSnapshot?.route?.sessionID) { _, _ in retireGame() }
-        .onChange(of: model.visibleSnapshot?.result.teamID) { _, _ in retireGame() }
         .onChange(of: model.visibleSnapshot) { _, _ in answer = ""; answerReviewIssue = nil; reviewOwner.discardInvalidUnclaimedReview() }
         .onChange(of: reviewOwner.readGeneration) { _, _ in reviewOwner.discardInvalidUnclaimedReview() }
-        .cySheet(isPresented: Binding(get: { launchingExtGame != nil }, set: { if !$0 { launchingExtGame = nil } })) {
-            gameRunner.cySheet(detents: [.large])
-        }
     }
 
     @ViewBuilder
