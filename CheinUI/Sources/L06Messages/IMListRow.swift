@@ -20,6 +20,18 @@ enum L06IMListMetric {
     static let kindBadge: CGFloat = CheinRadius.m
     /// `.msgx-dot` 10 pt unread dot.
     static let dot: CGFloat = CheinRadius.s - 2
+    /// `.channel-conv .avw` 60 pt avatar.
+    static let avatar: CGFloat = 60
+    /// `.channel-conv .row { padding: 14px 16px }`
+    static let rowInset: CGFloat = 14
+    /// `.channel-conv .tx { gap: 4px }`
+    static let lineGap: CGFloat = 4
+    /// `.channel-conv .tp { gap: 6px }`, also the chip's side padding.
+    static let tagGap: CGFloat = 6
+    /// `.channel-tag { border-radius: 5px }`
+    static let tagRadius: CGFloat = 5
+    /// `.badge` 20 pt.
+    static let badge: CGFloat = 20
 }
 
 /// A 消息 row: tap opens, long-press (0.48 s) opens the full action list, swipe left reveals the actions
@@ -58,10 +70,10 @@ struct L06IMListRow: View {
                         .allowsHitTesting(isOpen && axis == nil && offset == -reveal)
                 }
             }
-            .clipShape(CheinRadius.continuous(CheinRadius.s))
+            .clipped()
             .overlay {
-                CheinRadius.continuous(CheinRadius.s)
-                    .stroke(CheinColor.accent, lineWidth: 1.5)
+                Rectangle()
+                    .strokeBorder(CheinColor.accent, lineWidth: 1.5)
                     .opacity(highlighted ? 1 : 0)
                     .allowsHitTesting(false)
             }
@@ -156,23 +168,24 @@ struct L06IMListRow: View {
         .onChange(of: legacyDown) { _, down in pressing = down }
     }
 
+    /// `.channel-conv .row` — full-bleed black row, 14 / 16 padding, 60 pt avatar, 12 pt gap; two lines 4 pt apart:
+    /// 17 pt bold title + tags + 13 pt time, then the 15 pt preview + unread badge.
     private var card: some View {
         let stacked = AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-        let heading = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75))
+        let heading = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .center, spacing: L06IMListMetric.tagGap))
         let detail = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.xs))
         return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: CheinRadius.s) {
             avatar
-                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: L06IMListMetric.lineGap) {
                 heading {
-                    L06Label(item.title, style: .subhead, weight: .semibold)
+                    L06Label(item.title, style: .body, weight: .bold)
                         .layoutPriority(1)
                     tags
                     if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs / 2) }
                     Text(L06IMListClock.label(item.at).text(lang))
-                        .font(.chein(.caption))
+                        .font(.chein(.footnote))
                         .monospacedDigit()
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
                 detail {
@@ -182,13 +195,13 @@ struct L06IMListRow: View {
                 }
             }
         }
-        .padding(.horizontal, CheinRadius.xs)
-        .padding(.vertical, CheinRadius.xs + 1)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 2, alignment: .leading)
-        .background(CheinColor.surface)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, L06IMListMetric.rowInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.settingsGround)
         .overlay {
-            CheinColor.secondaryFill
-                .opacity(pressing ? 0.45 : 0)
+            CheinColor.surface
+                .opacity(pressing ? 0.6 : 0)
                 .allowsHitTesting(false)
         }
         .animation(reduce ? nil : CheinMotion.press, value: pressing)
@@ -196,31 +209,31 @@ struct L06IMListRow: View {
     }
 
     private var previewText: some View {
-        let ink = item.unread > 0 ? CheinColor.textSecondary : CheinColor.textTertiary
-        let body = Text(item.preview.text(lang)).foregroundStyle(ink)
+        let body = Text(item.preview.text(lang)).foregroundStyle(CheinColor.textSecondary)
         let line = item.mineLast ? Text(CheinCopy(zh: "你：", en: "You: ").text(lang)).foregroundStyle(CheinColor.textSecondary) + body : body
         return line
-            .font(.chein(.footnote))
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
+            .font(.chein(.subhead))
+            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            .truncationMode(.tail)
     }
 
+    /// Title-line chips (`.channel-tag`): 官方 blue, invite status (待确认 / 已接受 / 已拒绝) tinted, 系统 / 已发送 grey.
     @ViewBuilder
     private var tags: some View {
         if item.official {
-            tag(CheinCopy(zh: "官方", en: "Official"))
+            pill(CheinCopy(zh: "官方", en: "Official"), tone: .official)
+        }
+        if let invite = item.invite {
+            pill(invite.status, tone: invite.tone)
         }
         if item.muted {
             Image(systemName: "bell.slash")
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityLabel(Text(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)))
         }
         if item.system {
             tag(CheinCopy(zh: "系统", en: "System"))
-        }
-        if item.kind == .invite {
-            tag(CheinCopy(zh: "邀请", en: "Invite"))
         }
         if item.isSent {
             tag(CheinCopy(zh: "已发送", en: "Sent"), symbol: "paperplane")
@@ -232,13 +245,14 @@ struct L06IMListRow: View {
         switch item.kind {
         case .conv:
             if item.unread > 0 {
+                // `.badge` — 20 pt, 8 pt corners, red (grey when muted), 12 pt semibold white.
                 Text(item.unread > 99 ? "99+" : "\(item.unread)")
-                    .font(.chein(.caption, weight: .bold))
+                    .font(.chein(.caption, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinRadius.xs * 0.75)
-                    .frame(minWidth: CheinRadius.m + 4, minHeight: CheinRadius.m + 4)
-                    .background(item.muted ? CheinColor.secondaryFill : CheinColor.accent, in: Capsule())
+                    .padding(.horizontal, L06IMListMetric.tagGap)
+                    .frame(minWidth: L06IMListMetric.badge, minHeight: L06IMListMetric.badge)
+                    .background(item.muted ? CheinColor.swipePin : CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
                     .fixedSize()
                     .transition(.scale.combined(with: .opacity))
             } else if item.mineLast, item.lastRead {
@@ -247,15 +261,13 @@ struct L06IMListRow: View {
         case .note:
             if item.unread > 0 {
                 Circle()
-                    .fill(CheinColor.accent)
+                    .fill(CheinColor.sealInk)
                     .frame(width: L06IMListMetric.dot, height: L06IMListMetric.dot)
                     .accessibilityLabel(Text(CheinCopy(zh: "未读", en: "Unread").text(lang)))
                     .transition(.scale.combined(with: .opacity))
             }
         case .invite, .outvite:
-            if let invite = item.invite {
-                pill(invite.status, tone: invite.tone)
-            }
+            EmptyView()
         case .sent:
             if let delivery = item.delivery {
                 pill(delivery.label, tone: delivery.tone, symbol: delivery == .failed ? "exclamationmark.triangle.fill" : nil)
@@ -273,9 +285,9 @@ struct L06IMListRow: View {
         }
         .font(.chein(.caption, weight: .semibold))
         .foregroundStyle(CheinColor.textSecondary)
-        .padding(.horizontal, CheinRadius.xs * 0.75)
+        .padding(.horizontal, L06IMListMetric.tagGap)
         .padding(.vertical, 1)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(L06IMListMetric.tagRadius))
         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
     }
 
@@ -289,16 +301,17 @@ struct L06IMListRow: View {
         }
         .font(.chein(.caption, weight: .semibold))
         .foregroundStyle(tone.ink)
-        .padding(.horizontal, CheinRadius.xs * 0.75)
+        .padding(.horizontal, L06IMListMetric.tagGap)
         .padding(.vertical, 1)
-        .background(tone.fill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
+        .background(tone.fill, in: CheinRadius.continuous(L06IMListMetric.tagRadius))
         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         .contentTransition(.opacity)
     }
 
     private var avatar: some View {
         face
-            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .frame(width: L06IMListMetric.avatar, height: L06IMListMetric.avatar)
+            .overlay { Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5) }
             .overlay(alignment: .bottomTrailing) {
                 if let badge = item.kindBadge {
                     Image(systemName: badge.symbol)
@@ -308,7 +321,7 @@ struct L06IMListRow: View {
                         .frame(width: L06IMListMetric.kindBadge, height: L06IMListMetric.kindBadge)
                         .background(badge.tint, in: Circle())
                         .padding(2.5)
-                        .background(CheinColor.surface, in: Circle())
+                        .background(CheinColor.settingsGround, in: Circle())
                         .offset(x: 3, y: 3)
                 }
             }
@@ -319,19 +332,19 @@ struct L06IMListRow: View {
     private var face: some View {
         switch item.face {
         case .person(let id):
-            L06Avatar(id: id)
+            L06Avatar(id: id, size: L06IMListMetric.avatar)
         case .symbol(let name, let tint):
             ZStack {
                 Circle().fill(tint)
                 Image(systemName: name)
-                    .font(.chein(.title3, weight: .semibold))
+                    .font(.chein(.title2, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
         case .letter(let letter, let tint):
             ZStack {
                 Circle().fill(tint)
                 Text(letter)
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
         }
