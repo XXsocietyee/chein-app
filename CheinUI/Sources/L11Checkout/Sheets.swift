@@ -788,3 +788,13 @@ struct L11SheetsPressStyle: ButtonStyle {
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
+
+/// The dashed tear line between a coupon stub and its body (restored after the G5 merge removed it with the old success view).
+struct StubDash: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        return path
+    }
+}
