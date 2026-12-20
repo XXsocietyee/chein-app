@@ -1035,7 +1035,7 @@ struct SocialPrivacyView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if session.canGoBack {
-                CheinBackButton { session.back() }
+                L06Back { session.back() }
                     .padding(.leading, CheinRadius.xs)
             }
             L06Label(CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy"), style: .largeTitle, weight: .bold)

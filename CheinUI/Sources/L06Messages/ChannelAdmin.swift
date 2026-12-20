@@ -712,7 +712,7 @@ struct ChannelCreateView: View {
             if showsForm {
                 VStack(spacing: 0) {
                     HStack(spacing: CheinRadius.xs) {
-                        if session.canGoBack { CheinBackButton { session.back() } }
+                        if session.canGoBack { L06Back { session.back() } }
                         Spacer(minLength: CheinRadius.xs)
                         navCreate
                     }

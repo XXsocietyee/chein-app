@@ -154,7 +154,7 @@ struct PostDetailView: View {
             .padding(.horizontal, CheinSpace.side + CheinHit.minimum * 2 + CheinRadius.xs)
             HStack(spacing: CheinRadius.xs) {
                 if session.canGoBack {
-                    CheinBackButton { session.back() }
+                    L06Back { session.back() }
                 }
                 Spacer()
                 L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: true) {
@@ -2290,10 +2290,6 @@ struct PostComposeView: View {
             guard !Task.isCancelled, session.stack.last?.id == route.id, posts === owner,
                   phase == "submitting" else { return }
             submission = nil
-            guard session.edge == 0 else {
-                phase = "normal"
-                return
-            }
             if failOnce {
                 failOnce = false
                 phase = "failed"

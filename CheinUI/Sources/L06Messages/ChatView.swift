@@ -150,7 +150,7 @@ struct L06ChatView: View {
 
     var header: some View {
         HStack(spacing: CheinRadius.xs) {
-            CheinBackButton { session.back() }
+            L06Back { session.back() }
             if kind == .room && !typeSize.isAccessibilitySize { roomTitle }
             Spacer(minLength: CheinRadius.xs)
             trailingButtons

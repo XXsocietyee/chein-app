@@ -97,9 +97,6 @@ final class L06Session: ObservableObject {
     @Published var dialog: L06Dialog?
     @Published var menu: L06Menu?
     @Published var share = false
-    @Published var edge: CGFloat = 0
-    @Published var draggingEdge = false
-    @Published var zoom = false
     @Published var undo: L06Undo?
     @Published var haptic: CheinHaptic = .selection
     @Published var hapticTick = 0
@@ -160,11 +157,8 @@ final class L06Session: ObservableObject {
         let id = CheinLink.to(pageID)
         bump(.selection)
         if L06Messages.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
-            withAnimation(CheinMotion.push) {
-                self.zoom = zoom
-                if let context { self.context = context }
-                stack.append(L06Route(pageID: id, state: state, params: context ?? [:]))
-            }
+            if let context { self.context = context }
+            stack.append(L06Route(pageID: id, state: state, params: context ?? [:]))
         } else {
             toast(outcome ?? L06Nav.opened(id), haptic: .selection)
         }
@@ -175,32 +169,7 @@ final class L06Session: ObservableObject {
 
     func back() {
         guard stack.count > 1 else { CheinRoute.exitRoute(); return }
-        draggingEdge = false
-        withAnimation(CheinMotion.swipeBackFinish) {
-            edge = 0
-            zoom = false
-            stack.removeLast()
-        }
-    }
-
-    func followEdge(_ distance: CGFloat) {
-        draggingEdge = true
-        edge = max(0, distance)
-    }
-
-    func endEdge(pastHalf: Bool, width: CGFloat) {
-        draggingEdge = false
-        if pastHalf, stack.count > 1 {
-            withAnimation(CheinMotion.swipeBackFinish) { edge = width }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(320))
-                if stack.count > 1 { stack.removeLast() }
-                edge = 0
-                zoom = false
-            }
-        } else {
-            withAnimation(CheinMotion.swipeBackCancel) { edge = 0 }
-        }
+        stack.removeLast()
     }
 
     func ask(_ title: CheinCopy, message: CheinCopy? = nil, confirm: CheinCopy, action: @escaping () -> Void) {
@@ -260,6 +229,43 @@ enum L06Paste {
 }
 
 @MainActor
+struct L06Push: Hashable {
+    let id: UUID
+}
+
+/// A pushed page, read live from the session.
+struct L06PushedRoute<Page: View>: View {
+    let push: L06Push
+    @ObservedObject var session: L06Session
+    @ViewBuilder let page: (L06Route) -> Page
+
+    var body: some View {
+        if let route = session.stack.first(where: { $0.id == push.id }) { page(route) }
+    }
+}
+
+/// The lane's back where there is no system back (a stack root that can leave the lane).
+struct L06Back: View {
+    let action: () -> Void
+    @Environment(\.cheinPushedPage) private var pushed
+
+    var body: some View {
+        if !pushed { CheinBackButton(action: action) }
+    }
+}
+
+/// The app's live chat: pushed, it keeps the system bar and back; at the lane root it draws its own back.
+struct L06LiveChat: View {
+    let chat: AnyView
+    let back: () -> Void
+    @Environment(\.cheinPushedPage) private var pushed
+
+    var body: some View {
+        CheinNavigationRoot { chat }
+            .environment(\.cheinLocalBack, pushed ? nil : { @MainActor @Sendable in back() })
+    }
+}
+
 struct L06Chrome: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
