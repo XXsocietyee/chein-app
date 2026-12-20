@@ -1,6 +1,24 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "playx.answer.optionsMissing": {
+      "comment": "Station answer section: a choice question whose options did not arrive with the route",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This question's choices didn't load. Ask the organizer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这道选择题的选项没有加载出来，请联系主办方。"
+          }
+        }
+      }
+    },
     "scanAR.review.rejectedLabel" : {
       "extractionState" : "manual",
       "localizations" : {

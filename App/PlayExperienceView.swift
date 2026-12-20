@@ -1779,6 +1779,7 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
     @State private var answer = ""
+    @FocusState private var answerFocused: Bool
     /// cloud-1205 reward-moments: the app celebration queue (nil in fixtures); an arrive / scan check-in presses its stamp there.
     @Environment(\.cyCelebrationCenter) private var celebrations
     @State private var review: PlayCompletionReview?
@@ -2133,7 +2134,7 @@ struct PlayThemeMusicKey: Equatable {
     private func nodeAnswerSection(node: PlayNode, context: PlayInteractionContext?) -> some View {
         if PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) == .answer {
             Section("playx.answer") {
-                if let options = node.options, node.validationMethod == 3 {
+                if let options = node.options, !options.isEmpty {
                     // N-PLAY-MAP (r10): keyed options (A / B / C) as plain List rows with a checkmark
                     // (MP pages/play/index.wxml answer options); one row per option inside the Section.
                     ForEach(options.keys.sorted(), id: \.self) { key in
@@ -2158,9 +2159,14 @@ struct PlayThemeMusicKey: Equatable {
                         .accessibilityAddTraits(on ? .isSelected : [])
                         .accessibilityIdentifier("playx.answer.option." + key)
                     }
+                } else if node.validationMethod == 3 {
+                    Label("playx.answer.optionsMissing", systemImage: "list.bullet.rectangle")
+                        .foregroundStyle(palette.textSecondary)
+                        .accessibilityIdentifier("playx.answer.optionsMissing")
                 } else {
                     // MP index.wxml:1290.
                     TextField("playx.answer.placeholder.find", text: $answer, axis: .vertical)
+                        .focused($answerFocused)
                         .foregroundStyle(palette.textPrimary)
                         .accessibilityIdentifier("playx.answer.field")
                 }
@@ -2183,6 +2189,7 @@ struct PlayThemeMusicKey: Equatable {
                 CYResultButton(submitTitle, loading: "playx.phase.submitting", done: "playx.completed",
                                systemImage: "checkmark.circle.fill", phase: answerPhase) {
                     rejectionText = nil
+                    answerFocused = false
                     prepare(.answer(answer), context: context)
                 }
                 .identifier("playx.answer.review")
