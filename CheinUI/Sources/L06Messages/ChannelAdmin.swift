@@ -723,14 +723,10 @@ struct ChannelCreateView: View {
                 swatches
                 nameField
                 settingsCard
-                L06ChannelFoot(copy: CheinCopy(zh: "关联俱乐部后，俱乐部成员可以在「频道」里直接找到这个群聊。", en: "Once linked to a club, club members can find this group chat directly in Channels."))
                 L06ChannelGroupTitle(copy: CheinCopy(zh: "邀请成员 · 已选 \(picks.count)", en: "Invite members · Selected \(picks.count)"))
                 friendsSection
             }
             .padding(.bottom, CheinSpace.sectionTop)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            ctaButton
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -921,30 +917,6 @@ struct ChannelCreateView: View {
         .buttonStyle(L06ChannelCellPress())
         .accessibilityLabel(Text(L06People.name(id).text(lang)))
         .accessibilityAddTraits(on ? [.isSelected] : [])
-    }
-
-    private var ctaButton: some View {
-        Button(action: create) {
-            ZStack {
-                L06Label(CheinCopy(zh: "创建", en: "Create"), weight: .semibold, color: CheinColor.primaryText, alignment: .center)
-                    .opacity(working ? 0 : 1)
-                if working {
-                    ProgressView().tint(CheinColor.primaryText)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.primaryFill, in: Capsule())
-            .contentShape(Capsule())
-        }
-        .buttonStyle(L06ChannelViewsPressStyle())
-        .disabled(working)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .background {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: CheinColor.ground, location: 0.4)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .bottom)
-        }
-        .accessibilityLabel(Text(CheinCopy(zh: "创建", en: "Create").text(lang)))
     }
 
     // MARK: club sheet
@@ -1222,8 +1194,9 @@ struct ChannelInfoView: View {
     private var header: some View {
         VStack(spacing: CheinRadius.xs * 0.75) {
             groupMark
-            L06Label(title, style: .title3, weight: .bold, alignment: .center)
-            L06Label(memberLine, style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+            L06Label(title, style: .subhead, weight: .semibold, color: CheinColor.textSecondary, alignment: .center)
+                .padding(.top, CheinRadius.xs / 2)
+            L06Label(memberLine, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.side)
@@ -1266,7 +1239,7 @@ struct ChannelInfoView: View {
 
     private var quickRow: some View {
         HStack(spacing: L06ChannelMetric.gap10) {
-            quick(CheinCopy(zh: "发消息", en: "Send message"), icon: "bubble.left", on: false) { sendMessage() }
+            quick(CheinCopy(zh: "发消息", en: "Send message"), icon: "bubble.left.fill", on: false) { sendMessage() }
             quick(muted ? CheinCopy(zh: "已免打扰", en: "Muted") : CheinCopy(zh: "免打扰", en: "Do not disturb"), icon: muted ? "bell.slash" : "bell", on: muted) {
                 muted.toggle()
                 muteToast(muted)
@@ -1285,11 +1258,11 @@ struct ChannelInfoView: View {
         Button(action: action) {
             VStack(spacing: CheinRadius.xs / 2) {
                 Image(systemName: icon)
-                    .font(.chein(.title3))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(on ? CheinColor.warning : CheinColor.textPrimary)
                     .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
-                L06Label(label, style: .caption, weight: .medium, color: on ? CheinColor.warning : CheinColor.textPrimary, alignment: .center)
+                L06Label(label, style: .caption, weight: .semibold, color: on ? CheinColor.warning : CheinColor.textPrimary, alignment: .center)
             }
             .padding(.horizontal, CheinRadius.xs / 2)
             .padding(.vertical, CheinRadius.xs)
@@ -1368,12 +1341,7 @@ struct ChannelInfoView: View {
                     .font(.chein(.title3, weight: .medium))
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(width: L06ChannelMetric.grid, height: L06ChannelMetric.grid)
-                    .overlay(
-                        Circle().strokeBorder(
-                            CheinColor.textTertiary,
-                            style: StrokeStyle(lineWidth: L06ChannelMetric.line, dash: [CheinRadius.xs / 2, CheinRadius.xs * 0.375])
-                        )
-                    )
+                    .overlay(Circle().strokeBorder(CheinColor.separator, lineWidth: L06ChannelMetric.line))
                 L06Label(copy, style: .caption, color: CheinColor.textSecondary, lines: 2, alignment: .center)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
