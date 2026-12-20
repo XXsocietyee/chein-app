@@ -165,12 +165,23 @@ struct L02ScanEntry: View {
         .frame(maxWidth: .infinity)
         .frame(height: L02SCMetric.camera)
         .background {
-            RadialGradient(
-                colors: [CheinColor.surface, CheinColor.ground],
-                center: UnitPoint(x: 0.5, y: 0.4),
-                startRadius: 0,
-                endRadius: L02SCMetric.camera * 0.7
-            )
+            // `.se-cam{background:radial-gradient(120% 80% at 50% 40%,#2a2f3a,#0b0c10)}`: the cool camera glow,
+            // built from the ground, a white lift and the kit blue so the panel reads as a dark viewfinder.
+            ZStack {
+                CheinColor.ground
+                RadialGradient(
+                    colors: [Color.white.opacity(0.07), Color.black.opacity(0.4)],
+                    center: UnitPoint(x: 0.5, y: 0.4),
+                    startRadius: 0,
+                    endRadius: L02SCMetric.camera * 0.75
+                )
+                RadialGradient(
+                    colors: [CheinPaper.discBlue.opacity(0.10), CheinPaper.discBlue.opacity(0.03)],
+                    center: UnitPoint(x: 0.5, y: 0.4),
+                    startRadius: 0,
+                    endRadius: L02SCMetric.camera * 0.75
+                )
+            }
             .ignoresSafeArea(edges: .top)
         }
         .accessibilityElement(children: .combine)
@@ -185,15 +196,16 @@ struct L02ScanEntry: View {
         if found {
             return CheinCopy(zh: "已识别：门店码", en: "Recognized: shop code").l02(lang)
         }
-        return CheinCopy(zh: "把门店、活动或主题上的城瘾码放进框里", en: "Fit the Chein code on a shop, event, or theme in the frame").l02(lang)
+        // zzz-a1-1219f.js scan-entry copy: labels, not sentences.
+        return CheinCopy(zh: "对准城瘾码", en: "Aim at a Chein code").l02(lang)
     }
 
     private var toolRow: some View {
         HStack(spacing: CheinRadius.s) {
             tool(
                 system: "qrcode",
-                // Live opens the real camera scanner, so the button must not say 模拟 (simulate).
-                title: L02SocialLive.data != nil ? CheinCopy(zh: "扫码", en: "Scan") : CheinCopy(zh: "模拟扫码", en: "Simulate scan"),
+                // zz-discover.js 1219 copy: 扫码 both live (real camera) and in previews (simulated shop code).
+                title: CheinCopy(zh: "扫码", en: "Scan"),
                 label: L02SocialLive.data != nil ? CheinCopy(zh: "打开相机扫码", en: "Open the camera to scan") : CheinCopy(zh: "模拟扫到门店码", en: "Simulate scanning shop code")
             ) {
                 if L02SocialLive.data != nil {
@@ -226,6 +238,7 @@ struct L02ScanEntry: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.side + CheinRadius.xs / 4)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     private func tool(system: String, title: CheinCopy, label: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -239,7 +252,9 @@ struct L02ScanEntry: View {
                     .minimumScaleFactor(0.8)
             }
             .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: L02SCMetric.toolWidth, height: L02SCMetric.toolHeight)
+            .padding(.horizontal, CheinRadius.xs / 2)
+            // `.se-row .glass-btn{height:72px;width:96px}`, flex-shrunk equally when the row is full.
+            .frame(maxWidth: L02SCMetric.toolWidth, minHeight: L02SCMetric.toolHeight)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
             .overlay(
                 CheinRadius.continuous(CheinRadius.card)
@@ -258,7 +273,7 @@ struct L02ScanEntry: View {
             tint: CheinColor.accent,
             kicker: CheinCopy(zh: "门店码 · 外滩老码头", en: "Shop code · Old Dock, the Bund").l02(lang),
             title: CheinCopy(zh: "外滩夜行 · 第 3 站", en: "Bund Night Walk · Stop 3").l02(lang),
-            detail: CheinCopy(zh: "你在 30 米内，可以直接开始这一站", en: "You're within 30 m. You can start this stop now.").l02(lang)
+            detail: CheinCopy(zh: "30 米内", en: "Within 30 m").l02(lang)
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s + 2)
@@ -458,7 +473,8 @@ fileprivate struct L02SCFrame: View {
     private var tint: Color {
         if found { return CheinColor.success }
         if invalid { return CheinColor.destructive }
-        return CheinColor.textPrimary
+        // zzz-a1-1219f.js `.se-frame i{border-color:#FF6F61}`.
+        return CheinColor.accent
     }
 
     var body: some View {
@@ -501,7 +517,8 @@ fileprivate struct L02SCFrame: View {
 
     private var line: some View {
         LinearGradient(
-            colors: [CheinColor.accent.opacity(0), CheinColor.accent, CheinColor.accent.opacity(0)],
+            // `.se-line{background:linear-gradient(90deg,transparent,#0A84FF,transparent)}`.
+            colors: [CheinPaper.discBlue.opacity(0), CheinPaper.discBlue, CheinPaper.discBlue.opacity(0)],
             startPoint: .leading,
             endPoint: .trailing
         )

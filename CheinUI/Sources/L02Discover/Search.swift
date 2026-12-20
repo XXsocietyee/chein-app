@@ -66,7 +66,7 @@ struct L02Search: View {
                     if showHistory { historyBlock }
                     if !hotWords.isEmpty {
                         sectionHead(CheinCopy(zh: "热门", en: "Popular").l02(lang))
-                            .padding(.top, showHistory ? 24 : 8)
+                            .padding(.top, showHistory ? 8 : 0)
                         keywordWrap(hotWords, recent: false)
                     }
                     if catState != "no-category" {
@@ -74,7 +74,7 @@ struct L02Search: View {
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinPaper.ink2)
                             .padding(.horizontal, 36)
-                            .padding(.top, 28)
+                            .padding(.top, 22)
                             .padding(.bottom, 8)
                             .accessibilityAddTraits(.isHeader)
                         categories
@@ -137,8 +137,8 @@ struct L02Search: View {
         .background(CheinPaper.searchFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .animation(CheinMotion.pop, value: query.isEmpty)
         .padding(.horizontal, CheinPaperMetric.side)
-        .padding(.top, 4)
-        .padding(.bottom, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
     }
 
     /// `.a1-searchf .x`: the text-field erase disc (FORMS-REVOLUT trailing ⓧ while editing), not a close button;
@@ -199,7 +199,6 @@ struct L02Search: View {
                 .buttonStyle(L02PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "清除最近搜索", en: "Clear recent searches").l02(lang)))
             }
-            .padding(.top, 8)
             keywordWrap(session.history, recent: true)
         }
         .transition(.opacity)
@@ -207,7 +206,7 @@ struct L02Search: View {
 
     /// `.a1-recent`: wrapped 34 pt chips, 8 pt apart; recent ones lead with the ink3 clock.
     private func keywordWrap(_ words: [String], recent: Bool) -> some View {
-        L02SearchFlow(spacing: 8) {
+        L02SearchFlow(spacing: 8, lineSpacing: -2) {
             ForEach(Array(words.enumerated()), id: \.element) { index, word in
                 CheinPaperChip(
                     CheinCopy(zh: word, en: englishWord(word)).l02(lang),
@@ -720,7 +719,8 @@ struct L02SearchResults: View {
             L02SRStateBox(
                 symbol: "magnifyingglass",
                 title: CheinCopy(zh: "没有找到", en: "Not found").l02(lang),
-                detail: CheinCopy(zh: "没有和「\(query)」相关的主题、活动、帖文、俱乐部或商家", en: "No match for “\(L02ProtoEnglish.keyword(query, .en))” in themes, events, posts, clubs, or merchants").l02(lang),
+                // zzz-a1-1219f.js search-results empty copy.
+                detail: CheinCopy(zh: "换个关键词试试「\(query)」", en: "Try a different keyword than “\(L02ProtoEnglish.keyword(query, .en))”").l02(lang),
                 actionTitle: CheinCopy(zh: "换个关键词", en: "Try another keyword").l02(lang),
                 primary: false
             ) {
@@ -1619,10 +1619,14 @@ struct L02FilterSheet: View {
 
 struct L02SearchFlow: Layout {
     var spacing: CGFloat = 8
+    /// Gap between wrapped rows; `nil` uses `spacing`. Chips with a 44 pt hit frame around a 34 pt capsule pass -2
+    /// so the visible capsules sit 8 pt apart (`.a1-recent{gap:8px}`).
+    var lineSpacing: CGFloat? = nil
 
     #if os(Linux)
-    init(spacing: CGFloat = 8, @ViewBuilder content: () -> some View) {
+    init(spacing: CGFloat = 8, lineSpacing: CGFloat? = nil, @ViewBuilder content: () -> some View) {
         self.spacing = spacing
+        self.lineSpacing = lineSpacing
     }
     #endif
 
@@ -1640,7 +1644,7 @@ struct L02SearchFlow: Layout {
             let size = view.sizeThatFits(.unspecified)
             if x > 0, x + spacing + size.width > width {
                 x = 0
-                y += row + spacing
+                y += row + (lineSpacing ?? spacing)
                 row = 0
             }
             if x > 0 { x += spacing }
@@ -1658,7 +1662,7 @@ struct L02SearchFlow: Layout {
             let size = view.sizeThatFits(.unspecified)
             if x > bounds.minX, x + spacing + size.width > bounds.maxX {
                 x = bounds.minX
-                y += row + spacing
+                y += row + (lineSpacing ?? spacing)
                 row = 0
             }
             if x > bounds.minX { x += spacing }

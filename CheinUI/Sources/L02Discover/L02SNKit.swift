@@ -95,6 +95,8 @@ struct L02SNGlassButton: View {
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
 
+    private var hitPad: CGFloat { max(0, (CheinHit.minimum - size) / 2) }
+
     var body: some View {
         Button {
             taps += 1
@@ -106,7 +108,10 @@ struct L02SNGlassButton: View {
                 .frame(width: size, height: size)
                 .background(.ultraThinMaterial, in: Circle())
                 .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-                .contentShape(Circle())
+                // A disc smaller than 44 pt keeps its drawn size in the layout but a 44 pt hit area.
+                .padding(hitPad)
+                .contentShape(Rectangle())
+                .padding(-hitPad)
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
         .accessibilityLabel(Text(label.text(lang)))
@@ -739,7 +744,7 @@ struct L02SNCellIcon: View {
             .font(.chein(.body, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
-            .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+            .background(CheinColor.raised, in: Circle())
             .accessibilityHidden(true)
     }
 }
@@ -751,7 +756,7 @@ struct L02SNCellText: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {
             Text(title)
-                .font(.chein(.body, weight: .medium))
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l02Wrap()
             if let sub, !sub.isEmpty {
@@ -779,7 +784,8 @@ struct L02SNToggleCell: View {
             L02SNCellText(title: title, sub: sub)
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
-                .tint(CheinColor.success)
+                // a1-skin-1219f.js `.toggle.on{background:#34C759}`: the kit's green disc token.
+                .tint(CheinPaper.discGreen)
                 .allowsHitTesting(!locked)
                 .opacity(locked ? 0.45 : 1)
         }

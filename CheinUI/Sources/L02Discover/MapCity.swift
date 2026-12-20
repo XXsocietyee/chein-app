@@ -139,11 +139,11 @@ struct L02SearchMap: View {
             let size = geo.size
             ZStack {
                 CheinColor.ground
-                L02MCBaseMap(lang: lang)
+                G1DBaseMap(lang: lang)
                     .frame(width: size.width * 1.4, height: size.height * 1.2)
                     .position(x: size.width / 2 + pan.width, y: size.height / 2 + pan.height)
                 if live != "no-permission" {
-                    L02MCMeDot()
+                    G1DMeDot()
                         .position(x: size.width / 2, y: size.height / 2)
                         .accessibilityElement()
                         .accessibilityLabel(Text(L02MCCopy.me.l02(lang)))
@@ -163,7 +163,7 @@ struct L02SearchMap: View {
 
     private func pin(_ point: L02MapPoint, index: Int) -> some View {
         let shown = visible(point)
-        return L02MCPin(
+        return G1DMapPin(
             merchant: point.merchant,
             selected: pinned == point.id,
             index: index,
@@ -238,17 +238,24 @@ struct L02SearchMap: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .accessibilityHidden(true)
-                TextField(L02MCCopy.mapSearch.l02(lang), text: $query)
+                TextField(
+                    "",
+                    text: $query,
+                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.placeholder)
+                )
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .tint(CheinColor.accent)
                     .submitLabel(.search)
                     .onSubmit(runSearch)
                     .accessibilityLabel(Text(L02MCCopy.mapSearchLabel.l02(lang)))
             }
-            .padding(.horizontal, CheinRadius.s)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinRadius.s + 2)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + 2)
+            // zzz-a1-1219f.js `.mtop .searchf{background:rgba(118,104,88,.32)}` over the blur.
+            .background(CheinPaper.searchFillDeep, in: Capsule())
             .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().stroke(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+            .overlay(Capsule().stroke(CheinColor.separator, lineWidth: 0.5))
             L02IconButton(system: "line.3.horizontal.decrease", label: L02MCCopy.filterMap, haptic: .light) {
                 showFilter = true
             }
@@ -826,6 +833,8 @@ struct L02CityPicker: View {
         .animation(CheinMotion.pop, value: ask)
         .animation(CheinMotion.glass, value: live)
         .l02Screen()
+        // zzz-a1-1219f.js city-picker: large 选择城市 title; leading dismiss is the system one (back when pushed).
+        .l02SNBar(CheinCopy(zh: "选择城市", en: "Choose city").l02(lang), onBack: { session.pop() })
         .cheinHaptic(.selection, trigger: pickTaps)
         .cheinHaptic(.selection, trigger: scrubTaps)
         .onAppear {
@@ -870,29 +879,48 @@ struct L02CityPicker: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
-            TextField(L02MCCopy.searchCity.l02(lang), text: $query)
-                .font(.chein(.subhead))
+            TextField(
+                "",
+                text: $query,
+                prompt: Text(L02MCCopy.searchCity.l02(lang)).foregroundStyle(CheinPaper.ink3)
+            )
+                .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
+                .tint(CheinColor.accent)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .accessibilityLabel(Text(L02MCCopy.searchCity.l02(lang)))
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill") // native-ok: text-field erase ⓧ (FORMS-REVOLUT), not a close
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinPaper.ink3)
+                        .frame(width: 32, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L02PressStyle(scale: 0.9))
+                .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Remove").l02(lang)))
+            }
         }
-        .padding(.horizontal, CheinRadius.s - 2)
-        .frame(minHeight: CheinSpace.cta - 4)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs / 2)
+        // `.a1-searchf`: 40 pt (44 with Dynamic Type headroom), 12 pt corner, 12 pt sides, the warm translucent fill.
+        .padding(.horizontal, CheinRadius.s)
+        .frame(minHeight: CheinHit.minimum)
+        .background(CheinPaper.searchFill, in: RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.top, CheinRadius.s)
     }
 
     /// `.group-title` (owner spacing block): 600 15 pt grey, 30 pt above, 20 pt in, 12 pt below; 44 pt clear of the index.
-    private func groupTitle(_ title: String) -> some View {
+    private func groupTitle(_ title: String, top: CGFloat = 28) -> some View {
         Text(title)
             .font(.chein(.subhead, weight: .semibold))
-            .foregroundStyle(CheinColor.textSecondary)
+            .foregroundStyle(CheinPaper.ink2)
             .l02Wrap()
-            .padding(.leading, CheinSpace.side + 4)
+            .padding(.leading, CheinPaperMetric.side)
             .padding(.trailing, CheinHit.minimum)
-            .padding(.top, CheinSpace.sectionTop)
+            .padding(.top, top)
             .padding(.bottom, CheinRadius.s)
             .accessibilityAddTraits(.isHeader)
     }
@@ -951,43 +979,34 @@ struct L02CityPicker: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.xs / 2)
         .frame(minHeight: CheinSpace.rowHeight)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.leading, CheinSpace.side)
-        .padding(.trailing, CheinHit.minimum)
+        // `.ccur{margin:0 20px;border-radius:20px;background:var(--a1-card);min-height:56px}`: full width.
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinPaperMetric.a1Radius))
+        .padding(.horizontal, CheinPaperMetric.side)
         .accessibilityElement(children: .contain)
     }
 
     private func chipGrid(_ ids: [String], marksCurrent: Bool) -> some View {
         let cities = ids.compactMap { id in L02City.all.first { $0.zh == id } }
-        let columns = Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3)
-        // Keep the prototype’s 40 pt chips and row positions while extending each tap target.
-        let hitInset = CheinRadius.xs / 4
-        return LazyVGrid(columns: columns, spacing: CheinRadius.xs - 2 * hitInset) {
+        // `.hot{gap:10px} .hot button{height:44px;border-radius:22px;background:var(--a1-card)}`, `.sel` = primary.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+        return LazyVGrid(columns: columns, spacing: 10) {
             ForEach(cities) { city in
                 let on = marksCurrent && city.zh == session.city.zh
                 Button { choose(city) } label: {
                     Text(city.short(lang))
-                        .font(.chein(.subhead, weight: on ? Font.Weight.semibold : Font.Weight.medium))
-                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(on ? CheinPaper.onPrimary : CheinPaper.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum - 2 * hitInset)
-                        .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
-                        .overlay {
-                            if !on {
-                                CheinRadius.continuous(CheinRadius.s)
-                                    .stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
-                            }
-                        }
-                        .frame(minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .background(on ? CheinPaper.primary : CheinPaper.card, in: Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(L02PressStyle())
                 .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
             }
         }
-        .padding(.vertical, -hitInset)
-        .padding(.leading, CheinSpace.side)
+        .padding(.leading, CheinPaperMetric.side)
         // proto: the chip grid and the city cards stop 60 pt short of the edge, clear of the A–Z column.
         .padding(.trailing, CheinHit.minimum + CheinSpace.side)
     }
@@ -1006,9 +1025,11 @@ struct L02CityPicker: View {
             ForEach(found, id: \.0) { group in
                 // The title itself is the scroll target; the index jump anchors it below the nav (proto offsetTop − 110),
                 // so no tall anchor view sits between the letter and its card.
-                groupTitle(group.0)
-                    .id(group.0)
-                cityGroup(group.1)
+                VStack(alignment: .leading, spacing: 0) {
+                    groupTitle(group.0, top: 22)
+                    cityGroup(group.1)
+                }
+                .id(group.0)
             }
         }
     }
@@ -1024,10 +1045,15 @@ struct L02CityPicker: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .lineLimit(1)
                         Spacer(minLength: CheinSpace.side)
+                        // `.cell .val`: the city's initial in ink3, then the ink ✓ on the current city.
+                        Text(city.letter)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinPaper.ink3)
+                            .accessibilityHidden(true)
                         if city.zh == session.city.zh {
                             Image(systemName: "checkmark")
                                 .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.accent)
+                                .foregroundStyle(CheinPaper.ink)
                         }
                     }
                     .padding(.horizontal, CheinSpace.side + 2)
@@ -1039,8 +1065,8 @@ struct L02CityPicker: View {
             }
         }
         .padding(.vertical, CheinRadius.xs - 2)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.leading, CheinSpace.side)
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.leading, CheinPaperMetric.side)
         .padding(.trailing, CheinHit.minimum + CheinSpace.side)
     }
 
@@ -1053,8 +1079,9 @@ struct L02CityPicker: View {
         return VStack(spacing: 0) {
             ForEach(rows, id: \.self) { letter in
                 Text(letter)
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(scrub == letter ? CheinColor.textPrimary : CheinColor.textTertiary)
+                    .font(.chein(.caption, weight: .bold))
+                    // zzz-a1-1219f.js `.idx button{color:var(--accent)}`; the scrubbed letter lifts to ink.
+                    .foregroundStyle(scrub == letter ? CheinColor.textPrimary : CheinColor.accent)
                     .frame(width: CheinHit.minimum, height: row)
             }
         }
