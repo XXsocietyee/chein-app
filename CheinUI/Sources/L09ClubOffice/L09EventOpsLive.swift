@@ -1,5 +1,6 @@
 import CheinRoute
 import Foundation
+import SwiftUI
 
 // MARK: - Live data seam for `club-event-ops` (活动运营, wave 2)
 //
@@ -118,9 +119,19 @@ public struct L09EventOpsHub: Sendable, Equatable {
     }
 }
 
+/// A live event-ops write. The app's governance page for it owns the form, the dispatch authorization and the readback.
+public enum L09EventOpsWrite: Sendable, Equatable {
+    case createSeries
+    case editSeries(seriesID: Int, topicID: Int)
+    case cancelSession
+    case correctArrival
+}
+
 @MainActor public protocol L09EventOpsData: AnyObject {
     /// `activityID` is the one session the link names (`activityId`), nil for the club hub.
     func l09EventOpsHub(clubID: Int, activityID: Int?) async -> CheinLoad<L09EventOpsHub>
+    /// The app page that performs `write`, or nil when this session cannot (the entry stays hidden).
+    func l09EventOpsWritePage(_ write: L09EventOpsWrite, clubID: Int, activityID: Int?) -> AnyView?
 }
 
 enum L09EventOpsLive {

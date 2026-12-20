@@ -1,12 +1,46 @@
 import CheinRoute
 import Foundation
 import L09ClubOffice
+import SwiftUI
 
 /// Live `club-event-ops` (活动运营) for lane L09ClubOffice: the same reads, in the same order, as the old
 /// `ClubOpsEventView` hub (`session.clubGovernanceAccess`): `.access` → `ClubOpsEventAccess`, then `.eventTopics`
 /// (`ClubOpsEventTopicNames.facts`) and `.series` (`ClubOpsEventSeriesList`) for a manager, and for one session
-/// `.occurrenceStatus` (`ClubOpsEventCancellation`) and `.roster` for a check-in role. Reads only.
+/// `.occurrenceStatus` (`ClubOpsEventCancellation`) and `.roster` for a check-in role.
 extension L09ClubOfficeLive: L09EventOpsData {
+    /// The governance page that hosts each write's form, dispatch authorization and readback, as the old hub opened it:
+    /// 创建排期 from `.eventTopics`, 编辑未来场次 from `.seriesDetail`, 取消本场 from `.occurrenceStatus`, 更正签到 from `.roster`.
+    func l09EventOpsWritePage(_ write: L09EventOpsWrite, clubID: Int, activityID: Int?) -> AnyView? {
+        guard clubID > 0, let session, let g = session.clubManagementContext.governance else { return nil }
+        let operation: ClubGovernanceRead
+        let scope: ClubGovernanceScope
+        switch write {
+        case .createSeries:
+            operation = .eventTopics
+            scope = ClubGovernanceScope(clubID: clubID)
+        case .editSeries(let seriesID, let topicID):
+            guard seriesID > 0, topicID > 0 else { return nil }
+            operation = .seriesDetail
+            scope = ClubGovernanceScope(clubID: clubID, topicID: topicID, seriesID: seriesID)
+        case .cancelSession, .correctArrival:
+            guard let activityID, activityID > 0 else { return nil }
+            operation = write == .cancelSession ? .occurrenceStatus : .roster
+            scope = ClubGovernanceScope(clubID: clubID, activityID: activityID)
+        }
+        return AnyView(
+            NavigationStack {
+                ClubGovernanceReadView(operation: operation, scope: scope, identity: session.clubIdentity, access: g.access, coordinator: g.coordinator)
+            }
+            .environment(\.clubEnrollmentProfile, g.enrollmentProfile)
+            .environment(\.clubOwnerRefundCoordinator, g.ownerRefund)
+            .environment(\.clubOpsTimeFactory, g.opsTimeFactory)
+            .environment(\.clubCustomerTopics, g.customerTopics)
+            .environment(\.clubStoryTemplates, g.storyTemplates)
+            .environment(\.clubTerminalSessions, g.terminalSessions)
+            .environment(\.clubOwnerFunds, g.ownerFunds)
+        )
+    }
+
     func l09EventOpsHub(clubID: Int, activityID: Int?) async -> CheinLoad<L09EventOpsHub> {
         let activity: Int? = (activityID ?? 0) > 0 ? activityID : nil
         let accessScope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, activityID: activity)

@@ -5,14 +5,21 @@ import SwiftUI
 
 /// `club-event-ops` (活动运营). With a registered `L09EventOpsData` (signed in) the hub reads the club's real topics,
 /// series, and — for the session the link names (`activityId`) — its cancellation and roster, as the old
-/// `ClubOpsEventView` did. Creating / editing series, cancelling a session and marking arrivals are not wired live yet:
-/// live mode hides those entries.
+/// `ClubOpsEventView` did. Live, creating / editing series, cancelling a session and correcting arrivals open the app's
+/// governance page for that write (`L09EventOpsData.l09EventOpsWritePage`); an entry the session cannot open is hidden.
 struct EventOpsScreen: View {
     private struct Person: Identifiable {
         let id: Int
         let name: CheinCopy
         let phone: CheinCopy
         var wait: CheinCopy?
+    }
+
+    private struct LiveScope: Equatable {
+        let clubID: Int
+        let activityID: Int?
+        let canManage: Bool
+        let canCheckin: Bool
     }
 
     private struct TopicChoice: Identifiable {
@@ -121,6 +128,8 @@ struct EventOpsScreen: View {
     @State private var liveLoaded = false
     @State private var liveCancelReason: String?
     @State private var liveCorrection: CheinCopy?
+    @State private var liveScope: LiveScope?
+    @State private var bridged: L09EventOpsWrite?
     @State private var signingIn = false
     @Namespace private var recurThumb
     @Environment(\.office) private var office
@@ -240,6 +249,11 @@ struct EventOpsScreen: View {
         .task(id: liveRun) { await loadLive() }
         .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let office09 { office09.l09SignInView() }
+        }
+        .officeSheet(isPresented: Binding(get: { bridged != nil }, set: { if !$0 { bridged = nil } }), kind: .tall, onDismiss: { liveRun += 1 }) {
+            if let bridged, let liveScope, let page = live?.l09EventOpsWritePage(bridged, clubID: liveScope.clubID, activityID: liveScope.activityID) {
+                page
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsEditor && live == nil {
@@ -460,11 +474,11 @@ struct EventOpsScreen: View {
                         .transition(L09EventOpsMotion.appear)
                 }
             }
-            if live == nil {
+            if live == nil || bridge(.createSeries) != nil {
                 Divider()
                     .padding(.leading, CheinSpace.side)
                 Button {
-                    startNewSchedule()
+                    if live != nil { bridge(.createSeries)?() } else { startNewSchedule() }
                 } label: {
                     HStack(spacing: CheinSpace.side) {
                         OfficeText(copy: CheinCopy(zh: "添加日期", en: "Add date"), style: .body)
@@ -486,7 +500,8 @@ struct EventOpsScreen: View {
     private func seriesBlock(_ item: Series, editingNow: Bool) -> some View {
         let open = expanded == item.id
         let current = editingID == item.id && editingNow
-        let edit: (() -> Void)? = live == nil ? { beginEdit(item) } : nil
+        let edit: (() -> Void)? = live == nil ? { beginEdit(item) }
+            : Int(item.id).flatMap { (id: Int) -> (() -> Void)? in item.topicID.flatMap { bridge(.editSeries(seriesID: id, topicID: $0)) } }
         return VStack(alignment: .leading, spacing: 0) {
             if series.first?.id != item.id {
                 Divider()
@@ -495,7 +510,7 @@ struct EventOpsScreen: View {
             OfficeLine(
                 title: item.title.text(lang),
                 subtitle: (item.waitlist ? CheinCopy(zh: "候补开启", en: "Waitlist on") : CheinCopy(zh: "候补关闭", en: "Waitlist off")).text(lang),
-                value: live == nil ? (current ? CheinCopy(zh: "编辑中", en: "Editing") : CheinCopy(zh: "编辑未来场次", en: "Edit future sessions")).text(lang) : nil,
+                value: edit == nil ? nil : (current ? CheinCopy(zh: "编辑中", en: "Editing") : CheinCopy(zh: "编辑未来场次", en: "Edit future sessions")).text(lang),
                 valueColor: current ? CheinColor.success : CheinColor.textSecondary,
                 showsChevron: edit != nil,
                 action: edit
@@ -574,7 +589,7 @@ struct EventOpsScreen: View {
                 OfficeLine(title: CheinCopy(zh: "主持小费", en: "Host tip").text(lang), value: CheinCopy(zh: "暂不可开通", en: "Can't be enabled yet").text(lang), showsChevron: true) {
                     office.report(CheinCopy(zh: "主持小费暂不可开通", en: "Host tips can't be enabled yet"), .warning)
                 }
-                if live == nil || mode == "cancelled" {
+                if live == nil || mode == "cancelled" || bridge(.cancelSession) != nil {
                     Divider()
                         .padding(.leading, CheinSpace.side)
                 }
@@ -597,7 +612,9 @@ struct EventOpsScreen: View {
                     }
                     .padding(CheinSpace.side)
                 } else if live != nil {
-                    EmptyView()
+                    if let open = bridge(.cancelSession) {
+                        OfficeLine(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), showsChevron: true, titleColor: CheinColor.destructive, action: open)
+                    }
                 } else if mode == "cancel-failed" {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         OfficeInlineError(
@@ -737,7 +754,7 @@ struct EventOpsScreen: View {
                     phone = person
                 }
             }
-            if tab != "waitlist" && live == nil {
+            if tab != "waitlist" && (live == nil || bridge(.correctArrival) != nil) {
                 if markingID == person.id {
                     L09EventOpsBusyPill(prominent: !arrivedTab)
                         .transition(.opacity)
@@ -1167,6 +1184,7 @@ struct EventOpsScreen: View {
         case .failed(let message):
             mode = L09ClubResolve.state(for: message)
         case .loaded(let hub):
+            liveScope = LiveScope(clubID: clubID, activityID: activityID, canManage: hub.canManage, canCheckin: hub.canCheckin)
             applyLive(hub, withSession: activityID != nil)
         }
     }
@@ -1304,7 +1322,22 @@ struct EventOpsScreen: View {
         withAnimation(CheinMotion.push) { mode = next }
     }
 
-    /// Live: the write flows (series create / edit, cancel, arrival correction) are not wired natively yet.
+    /// Live: opens the app page for `write` when the hub's permissions allow it and the app can host it; nil hides the entry.
+    private func bridge(_ write: L09EventOpsWrite) -> (() -> Void)? {
+        guard let live, let liveScope else { return nil }
+        switch write {
+        case .correctArrival:
+            guard liveScope.canCheckin, liveScope.activityID != nil else { return nil }
+        case .cancelSession:
+            guard liveScope.canManage, liveScope.activityID != nil else { return nil }
+        case .createSeries, .editSeries:
+            guard liveScope.canManage else { return nil }
+        }
+        guard live.l09EventOpsWritePage(write, clubID: liveScope.clubID, activityID: liveScope.activityID) != nil else { return nil }
+        return { bridged = write }
+    }
+
+    /// Live: the inline series form has no live write; its bar is hidden, so this only guards a stale tap.
     private func reportLiveWriteClosed() {
         office.report(CheinCopy(zh: "这项操作暂未在此开放", en: "This action isn't available here yet"), .warning)
     }
@@ -1374,7 +1407,7 @@ struct EventOpsScreen: View {
         }
         guard markingID == nil else { return }
         if live != nil {
-            reportLiveWriteClosed()
+            bridge(.correctArrival)?()
             return
         }
         markingID = person.id
@@ -1588,7 +1621,7 @@ struct EventOpsScreen: View {
 
     private func openCancel() {
         if live != nil {
-            reportLiveWriteClosed()
+            bridge(.cancelSession)?()
             return
         }
         cancelReason = ""
