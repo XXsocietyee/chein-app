@@ -5,6 +5,7 @@
   "states": [
    "normal",
    "owner-1219f",
+   "owner-1219g",
    "owner-1219d",
    "owner-1219b",
    "owner-1219",
@@ -173,7 +174,17 @@
   "states": [
    "normal",
    "submitting",
-   "error"
+   "error",
+   "code",
+   "code-filled",
+   "code-error",
+   "code-loading",
+   "consent",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -530,7 +541,12 @@
    "success",
    "review",
    "failed",
-   "signed-out"
+   "signed-out",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -664,7 +680,12 @@
    "redirecting",
    "signed-out",
    "no-permission",
-   "limit"
+   "limit",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -681,7 +702,12 @@
    "no-permission",
    "missing-param",
    "gate-login",
-   "gate-deny"
+   "gate-deny",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -838,7 +864,12 @@
    "empty",
    "merchants",
    "merchant-invite",
-   "merchant-confirm"
+   "merchant-confirm",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -1028,7 +1059,12 @@
    "success",
    "error",
    "no-ticket",
-   "signed-out"
+   "signed-out",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -1205,7 +1241,12 @@
    "rejected",
    "pending",
    "passed",
-   "offline"
+   "offline",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -1692,7 +1733,12 @@
    "avatar-rejected",
    "nick-checking",
    "nick-error",
-   "signed-out"
+   "signed-out",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -1760,7 +1806,12 @@
    "failed",
    "missing-param",
    "signed-out",
-   "bound-phone"
+   "bound-phone",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -2041,7 +2092,12 @@
    "minor",
    "unknown",
    "submitting",
-   "error"
+   "error",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -2068,7 +2124,12 @@
    "child-active",
    "revoked",
    "loading",
-   "signed-out"
+   "signed-out",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -2588,7 +2649,12 @@
    "details",
    "rejected",
    "preview",
-   "submitted"
+   "submitted",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -2978,7 +3044,12 @@
    "unavailable",
    "submitting",
    "failed",
-   "unknown"
+   "unknown",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -3166,7 +3237,12 @@
    "too-big",
    "approved",
    "rejected",
-   "shared"
+   "shared",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -3194,7 +3270,12 @@
    "confirm",
    "failed",
    "done",
-   "signed-out"
+   "signed-out",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -3336,7 +3417,12 @@
    "review",
    "rejected",
    "failed",
-   "signed-out"
+   "signed-out",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -3406,7 +3492,12 @@
    "onsale",
    "publish-warn",
    "copy-notice",
-   "staging"
+   "staging",
+   "f-empty",
+   "f-focused",
+   "f-filled",
+   "f-error",
+   "f-loading"
   ]
  },
  {
@@ -3644,6 +3735,22 @@
   "states": [
    "normal",
    "flows"
+  ]
+ },
+ {
+  "id": "forms-kit",
+  "title": "表单规范",
+  "states": [
+   "normal",
+   "fields",
+   "picker",
+   "otp",
+   "buttons",
+   "confirm",
+   "info",
+   "priming",
+   "priming-loc",
+   "consent"
   ]
  },
  {
