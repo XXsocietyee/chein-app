@@ -1,4 +1,5 @@
 #if DEBUG
+import CheinDesign
 import SwiftUI
 
 // Mock screens. Strings are the mini program's own labels, with fixture names and counts.
@@ -97,6 +98,7 @@ struct NativeGallerySquare: View {
                 )
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("动态")
         .navigationBarTitleDisplayMode(.inline)
@@ -135,6 +137,7 @@ struct NativeGalleryPlayTab: View {
                 playRow("河坊街茶韵线", "节点玩法 · 杭州", tag: "即将开始", kind: .warning)
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("玩法")
         .navigationBarTitleDisplayMode(.inline)
@@ -175,6 +178,7 @@ struct NativeGalleryClubTab: View {
                 clubRow("良渚同行", "同城其他俱乐部 · 需审核加入")
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("发现")
         .navigationBarTitleDisplayMode(.inline)
@@ -303,6 +307,7 @@ struct NativeGalleryActivityDetail: View {
                 NativeGalleryBorderedButton(title: "查看主题路线")
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("活动详情")
         .navigationBarTitleDisplayMode(.inline)
@@ -358,6 +363,7 @@ struct NativeGalleryPlayPage: View {
                 NativeGalleryBorderedButton(title: "提示")
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("游玩")
         .navigationBarTitleDisplayMode(.inline)
@@ -426,6 +432,7 @@ struct NativeGalleryClubHome: View {
                 }
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("俱乐部主页")
         .navigationBarTitleDisplayMode(.inline)
@@ -478,6 +485,7 @@ struct NativeGalleryMerchant: View {
                     .font(.body)
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("工作台")
         .navigationBarTitleDisplayMode(.inline)
@@ -539,6 +547,7 @@ struct NativeGalleryMe: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("我的")
         .navigationBarTitleDisplayMode(.inline)
@@ -682,6 +691,7 @@ struct NativeGalleryLobby: View {
                 NativeGalleryProminentButton(title: "去起点")
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("开局大厅")
         .navigationBarTitleDisplayMode(.inline)

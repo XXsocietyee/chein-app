@@ -1,4 +1,5 @@
 #if DEBUG
+import CheinDesign
 import SwiftUI
 
 // DEBUG-only native iOS design gallery. Launch with `--design-fixture native-gallery`
@@ -93,7 +94,7 @@ struct NativeGalleryProminentButton: View {
             Text(verbatim: title)
                 .font(.body)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.cheinPrimary)
         .tint(NativeGalleryPaint.action)
     }
 }
@@ -106,7 +107,7 @@ struct NativeGalleryBorderedButton: View {
             Text(verbatim: title)
                 .font(.body)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cheinSecondary)
         .tint(NativeGalleryPaint.action)
     }
 }
@@ -264,6 +265,7 @@ struct NativeGalleryIndex: View {
                 }
             }
         }
+        .cheinListSkin()
         .listStyle(.insetGrouped)
         .navigationTitle("原生样张")
         .navigationBarTitleDisplayMode(.inline)
@@ -359,7 +361,7 @@ struct NativeGalleryListForm: View {
                     Text("上海").tag("上海")
                 }
                 .font(.body)
-                Toggle("到点提醒", isOn: .constant(true))
+                Toggle("到点提醒", isOn: .constant(true)).toggleStyle(.chein)
                     .font(.body)
             }
             Section("列表") {
@@ -374,6 +376,7 @@ struct NativeGalleryListForm: View {
                 }
             }
         }
+        .cheinListSkin()
         .navigationTitle("分组列表与表单")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -434,6 +437,7 @@ struct NativeGallerySheets: View {
                     .font(.footnote)
             }
         }
+        .cheinListSkin()
         .navigationTitle("半屏弹层")
         .navigationBarTitleDisplayMode(.inline)
         .cySheet(isPresented: $open) {
@@ -454,6 +458,7 @@ struct NativeGallerySheets: View {
                         }
                     }
                 }
+                .cheinListSkin()
                 .navigationTitle("开局前准备")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -508,6 +513,7 @@ struct NativeGalleryButtons: View {
                 NativeGalleryBorderedButton(title: "重试")
             }
         }
+        .cheinListSkin()
         .navigationTitle("系统按钮")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -526,6 +532,7 @@ struct NativeGalleryConfirm: View {
                     .font(.footnote)
             }
         }
+        .cheinListSkin()
         .navigationTitle("破坏性确认")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("放弃本轮修改", isPresented: $open, titleVisibility: .visible) {
@@ -553,6 +560,7 @@ struct NativeGalleryStatusTags: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .cheinListSkin()
         .navigationTitle("状态标签")
         .navigationBarTitleDisplayMode(.inline)
     }

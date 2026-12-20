@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 
 /// Original shared sheet. Each occurrence owns its review; host identity gates remain in force.
@@ -168,14 +169,14 @@ private struct OfficialActionPageTitle: ViewModifier {
                 Picker("officialAction.category", selection: $draft.category) {
                     ForEach(["city_light", "custom", "festival", "brand", "challenge"], id: \.self) { Text(LocalizedStringKey("officialAction.category." + $0)).tag($0) }
                 }
-                Toggle("officialAction.dates", isOn: $includeDates)
+                Toggle("officialAction.dates", isOn: $includeDates).toggleStyle(.chein)
                 if includeDates {
                     DatePicker("officialAction.start", selection: $start)
                     DatePicker("officialAction.end", selection: $end)
                 }
             }
             Section("officialAction.rewards") {
-                Toggle("officialAction.collective", isOn: $draft.collective)
+                Toggle("officialAction.collective", isOn: $draft.collective).toggleStyle(.chein)
                 if draft.collective {
                     Picker("officialAction.metric", selection: $draft.metric) {
                         ForEach(["light_count", "complete_count", "signup_count"], id: \.self) { Text(LocalizedStringKey("officialAction.metric." + $0)).tag($0) }
@@ -183,7 +184,7 @@ private struct OfficialActionPageTitle: ViewModifier {
                     TextField("officialAction.threshold", value: $draft.threshold, format: .number).keyboardType(.decimalPad)
                 }
                 TextField("officialAction.xp", value: $draft.experience, format: .number).keyboardType(.decimalPad)
-                Toggle("officialAction.badge", isOn: $draft.badge)
+                Toggle("officialAction.badge", isOn: $draft.badge).toggleStyle(.chein)
                 Text("officialAction.rewardWarning").foregroundStyle(.secondary)
             }
             Section {
@@ -213,6 +214,7 @@ private struct OfficialActionPageTitle: ViewModifier {
                 ForEach(OfficialAudience.allCases, id: \.self) { role in
                     Toggle(LocalizedStringKey("officialAction.role." + role.rawValue), isOn: Binding(
                         get: { draft.audience.contains(role) }, set: { if $0 { draft.audience.insert(role) } else { draft.audience.remove(role) } }))
+                        .toggleStyle(.chein)
                 }
                 TextField("officialAction.city", text: $draft.city)
                 Text("officialAction.cityWarning").foregroundStyle(.secondary)
@@ -221,10 +223,11 @@ private struct OfficialActionPageTitle: ViewModifier {
                 ForEach(OfficialChannel.allCases, id: \.self) { channel in
                     Toggle(LocalizedStringKey("officialAction.channel." + channel.rawValue), isOn: Binding(
                         get: { draft.channels.contains(channel) }, set: { if $0 { draft.channels.insert(channel) } else { draft.channels.remove(channel) } }))
+                        .toggleStyle(.chein)
                 }
             }
             Section("officialAction.copy") {
-                Toggle("officialAction.split", isOn: $draft.split)
+                Toggle("officialAction.split", isOn: $draft.split).toggleStyle(.chein)
                 if draft.split {
                     ForEach(OfficialAudience.allCases.filter { draft.audience.contains($0) }, id: \.self) { role in
                         Text(LocalizedStringKey("officialAction.role." + role.rawValue)).font(.headline).accessibilityAddTraits(.isHeader)
@@ -449,6 +452,7 @@ struct OfficialParticipationPresentation {
                     Text("official.safetyNotice.agree \(title)")
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .toggleStyle(.chein)
                 .accessibilityIdentifier("officialAction.safetyNotice.consent")
             }
             // The mini-program signs up through the SIGNUP command with a kept request id.
@@ -492,6 +496,7 @@ struct OfficialParticipationPresentation {
                     Toggle(merchant.name, isOn: Binding(get: { selected.contains(merchant.id) }, set: {
                         if $0 { selected.insert(merchant.id) } else { selected.remove(merchant.id) }
                     }))
+                        .toggleStyle(.chein)
                 }
             }
             Text("officialAction.inviteWarning")

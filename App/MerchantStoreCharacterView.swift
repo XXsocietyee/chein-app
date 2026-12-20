@@ -647,7 +647,7 @@ private struct StoreCharacterPresetSheet: View {
                             VStack(spacing: 6) {
                                 MerchantNPCPresetArtwork(avatar: preset).frame(width: 88, height: 88)
                                     .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).stroke(c.presetPick == preset.id ? Color.accentColor : .clear, lineWidth: 3))
+                                    .overlay(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).stroke(c.presetPick == preset.id ? CYDomainPalette.roleAccent : .clear, lineWidth: 3))
                                 Text(LocalizedStringKey(preset.titleKey)).cyText(.meta)
                             }
                         }
@@ -768,7 +768,7 @@ private struct StoreCharacterVoiceSheet: View {
             t("storeCharacter.voice.mode").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
             HStack(spacing: 6) {
                 ForEach(0..<StoreCharacterVoiceScript.sentenceCount, id: \.self) { index in
-                    Capsule().fill(index == 0 ? Color.accentColor : Color.secondary.opacity(0.3)).frame(height: 4)
+                    Capsule().fill(index == 0 ? CYDomainPalette.roleAccent : Color.secondary.opacity(0.3)).frame(height: 4)
                 }
             }
             .accessibilityElement().accessibilityLabel(t("storeCharacter.voice.progress"))

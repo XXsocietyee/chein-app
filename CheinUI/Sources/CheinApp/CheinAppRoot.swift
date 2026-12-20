@@ -231,6 +231,7 @@ public struct CheinAppRoot: View {
             .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
             .preferredColorScheme(.dark)
+            .cheinAccentTint()
     }
 }
 

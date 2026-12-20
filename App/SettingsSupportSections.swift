@@ -76,7 +76,7 @@ import UIKit
             .accessibilityIdentifier("settingsNative.openAbout")
         }
         .listRowBackground(CYDS.Tone.card)
-        .environment(\.settingsTileTint, SettingsTint.blue)
+        .environment(\.settingsTileTint, SettingsTint.accent)
         Section {
             NavigationLink {
                 SettingsSoundPreferencesView(store: soundStore)

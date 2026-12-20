@@ -496,7 +496,7 @@ struct SettingsView: View {
                 .contentShape(Rectangle())
             }
             .accessibilityIdentifier("settings.teams")
-            .environment(\.settingsTileTint, SettingsTint.blue)
+            .environment(\.settingsTileTint, SettingsTint.accent)
             SupportTicketReadEntry(session: session).environment(\.settingsTileTint, SettingsTint.teal)
         }
         .environment(\.settingsGroupedRows, true)
@@ -546,7 +546,7 @@ struct SettingsView: View {
                     .pickerStyle(.menu)
                     .tint(CYDS.Tone.text2)
                 }
-                .environment(\.settingsTileTint, SettingsTint.blue)
+                .environment(\.settingsTileTint, SettingsTint.accent)
                 Text("settings.languageNotice")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text3)
@@ -613,9 +613,10 @@ struct SettingsGuideHandoff {
 }
 
 
-/// iOS Settings tile colours: one system hue per group (they adapt to Light/Dark and Increase Contrast).
+/// iOS Settings tile colours: one hue per group (they adapt to Light/Dark and Increase Contrast). The former system
+/// blue tile is our accent token (UI-STANDARD-1220 §2.1).
 enum SettingsTint {
-    static let blue = Color.blue
+    static let accent = CYDomainPalette.roleAccent
     static let green = Color.green
     static let orange = Color.orange
     static let red = Color.red
@@ -734,12 +735,12 @@ private struct SettingsSearchResults: View {
     private let entries = [
         Entry(id: "sound", key: "settingsNative.sound.title", symbol: "speaker.wave.2.fill", tint: SettingsTint.pink, words: "sound haptics vibration audio"),
         Entry(id: "agreement", key: "settingsNative.legal.user_agreement", symbol: "doc.text.fill", tint: SettingsTint.gray, words: "terms user agreement legal"),
-        Entry(id: "privacy", key: "settingsNative.legal.privacy_policy", symbol: "hand.raised.fill", tint: SettingsTint.blue, words: "privacy policy data"),
+        Entry(id: "privacy", key: "settingsNative.legal.privacy_policy", symbol: "hand.raised.fill", tint: SettingsTint.accent, words: "privacy policy data"),
         Entry(id: "about", key: "settingsNative.about.title", symbol: "info.circle.fill", tint: SettingsTint.gray, words: "about version build"),
         Entry(id: "marketing", key: "compliance.marketing", symbol: "megaphone.fill", tint: SettingsTint.orange, words: "marketing consent promotions coupons"),
         Entry(id: "roam", key: "compliance.roam", symbol: "location.fill", tint: SettingsTint.green, words: "roam location consent tracking"),
         Entry(id: "close", key: "compliance.cancellation", symbol: "person.crop.circle.badge.minus", tint: SettingsTint.red, words: "close delete deregister account"),
-        Entry(id: "language", key: "settings.language", symbol: "globe", tint: SettingsTint.blue, words: "language english chinese"),
+        Entry(id: "language", key: "settings.language", symbol: "globe", tint: SettingsTint.accent, words: "language english chinese"),
     ]
     private func title(_ e: Entry) -> String { appLocalized(String.LocalizationValue(stringLiteral: e.key), locale: locale) }
     private var matches: [Entry] {

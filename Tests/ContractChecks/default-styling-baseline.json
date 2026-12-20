@@ -1,0 +1,1467 @@
+{
+  "files": {
+    "App/AICreationHubView.swift": {
+      "default_list_form": 1
+    },
+    "App/AIGuide/AIGuideSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/AISafetyPrecheckGate.swift": {
+      "default_list_form": 1
+    },
+    "App/AccountCollectionFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/AccountView.swift": {
+      "default_list_form": 1
+    },
+    "App/ActivityEditingView.swift": {
+      "default_list_form": 1
+    },
+    "App/BankWithdrawalView.swift": {
+      "unstyled_link": 1
+    },
+    "App/BeGapImDesk.swift": {
+      "default_list_form": 1
+    },
+    "App/BeGapMerchantScreens.swift": {
+      "default_list_form": 1
+    },
+    "App/BundleCancelView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/BundleCommerceMount.swift": {
+      "default_list_form": 5
+    },
+    "App/BundleDetailView.swift": {
+      "default_list_form": 1,
+      "unstyled_link": 1
+    },
+    "App/BundleExitSwapView.swift": {
+      "default_list_form": 1
+    },
+    "App/BundleMerchantStallView.swift": {
+      "default_list_form": 1
+    },
+    "App/BundleReserveWindowView.swift": {
+      "default_list_form": 3
+    },
+    "App/CatalogShareCardView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ChapterStoryView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 2
+    },
+    "App/CityCurrentSnapshotView.swift": {
+      "default_list_form": 1
+    },
+    "App/CityKit/CityMonoSheets.swift": {
+      "untinted_toggle": 2
+    },
+    "App/CityMerchantValueView.swift": {
+      "default_list_form": 2
+    },
+    "App/CityNeutralTaskView.swift": {
+      "default_list_form": 1
+    },
+    "App/CityOnsiteTaskView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubAIDesignView.swift": {
+      "rounded_border_field": 3
+    },
+    "App/ClubActivityReportView.swift": {
+      "default_list_form": 4
+    },
+    "App/ClubCalendarSessionRows.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubCheckinRailView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubCommunityViews.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ClubComponents.swift": {
+      "system_blue": 1
+    },
+    "App/ClubContextualViews.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubDetailOpenSettingsSection.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ClubDirectorTeamSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubDirectoryView.swift": {
+      "default_list_form": 2
+    },
+    "App/ClubEventCalendarView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubGapSurfaces.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubGovernanceCommandForm.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ClubInvitationFeedbackView.swift": {
+      "default_list_form": 2
+    },
+    "App/ClubKit/ClubCreateKit.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubKit/ClubMemberActionKit.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubKit/ClubR1Kit.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ClubLeadPrimaryActionView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubLeadProgressView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubManagedProjectsSection.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubMemberWelcomeSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubMembersView.swift": {
+      "default_list_form": 2
+    },
+    "App/ClubOperationsFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubOperationsViews.swift": {
+      "untinted_toggle": 3
+    },
+    "App/ClubOpsEventFormFields.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ClubOpsMemberActionCard.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubOwnerRefundPanel.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubPayoutReceiverView.swift": {
+      "default_list_form": 3
+    },
+    "App/ClubProfileChoiceEditor.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/ClubProjectLaunchView.swift": {
+      "default_list_form": 3
+    },
+    "App/ClubPublicActivityListView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubPublicRosterView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubReadSkeleton.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubRosterBucketContent.swift": {
+      "unstyled_link": 1
+    },
+    "App/ClubSessionQuickStartView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubSettlementDetail.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubStatsOverviewView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubStoryHostAnswer.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubTerminalSessionView.swift": {
+      "default_list_form": 1
+    },
+    "App/ClubTopicGenericOpsSheet.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ClubTopicSettingsInlineToggles.swift": {
+      "untinted_toggle": 1
+    },
+    "App/CollectSetAuthorView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/CommunityMemberReportSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/CommunityTrustPlayerViews.swift": {
+      "default_list_form": 1,
+      "rounded_border_field": 1
+    },
+    "App/ContextualPickers.swift": {
+      "default_list_form": 2
+    },
+    "App/CoopFinanceProfitView.swift": {
+      "default_list_form": 1
+    },
+    "App/CoopPoolApplicationEditor.swift": {
+      "default_list_form": 1
+    },
+    "App/CoopRelationDiscoveryView.swift": {
+      "default_list_form": 1
+    },
+    "App/CoopSettlementDetailView.swift": {
+      "default_list_form": 2
+    },
+    "App/CoopWithdrawShellViews.swift": {
+      "default_list_form": 2
+    },
+    "App/CooperationContextualViews.swift": {
+      "default_list_form": 3
+    },
+    "App/CooperationFlowWorkbench.swift": {
+      "default_list_form": 5
+    },
+    "App/CouponManagementView.swift": {
+      "rounded_border_field": 3
+    },
+    "App/CouponValidityRangeEditor.swift": {
+      "untinted_toggle": 2
+    },
+    "App/CreatorContentFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/CreatorContentViews.swift": {
+      "default_list_form": 1
+    },
+    "App/CreatorMaintenanceViews.swift": {
+      "default_list_form": 2
+    },
+    "App/CreatorPostGameOutcomeView.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignFixtures/Cur3UITestFixtures.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignFixtures/Cur4Fixtures.swift": {
+      "default_list_form": 4
+    },
+    "App/DesignFixtures/Cur9Fixtures.swift": {
+      "default_list_form": 2
+    },
+    "App/DesignFixtures/CurFixtures2.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignFixtures/CurFixtures3.swift": {
+      "default_list_form": 2
+    },
+    "App/DesignFixtures/CurFixtures5.swift": {
+      "default_list_form": 5
+    },
+    "App/DesignFixtures/CurFixtures6.swift": {
+      "default_list_form": 3
+    },
+    "App/DesignFixtures/CurFixtures8.swift": {
+      "default_list_form": 2
+    },
+    "App/DesignFixtures/D2Fixtures.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignFixtures/E2Fixtures.swift": {
+      "default_list_form": 2
+    },
+    "App/DesignFixtures/E3Fixtures.swift": {
+      "segmented_picker": 1,
+      "untinted_toggle": 1
+    },
+    "App/DesignFixtures/E4LoadingFixtures.swift": {
+      "segmented_picker": 1
+    },
+    "App/DesignFixtures/E5cFixtures.swift": {
+      "default_list_form": 3
+    },
+    "App/DesignFixtures/GParityFixtures.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignFixtures/IAFixtures.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignFixtures/IMRecipientPreviewFixtures.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignFixtures/PublishDesignFixtures.swift": {
+      "default_list_form": 3
+    },
+    "App/DesignFixtures/RegistrationAppPayFixtures.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignSystem/CYCelebrationShare.swift": {
+      "untinted_toggle": 1
+    },
+    "App/DesignSystem/CYConfirmSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignSystem/CYDSControls.swift": {
+      "untinted_toggle": 1
+    },
+    "App/DesignSystem/CYLanguageProofLayout.swift": {
+      "segmented_picker": 1
+    },
+    "App/DesignSystem/CYListRow.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignSystem/CYScreenStyle.swift": {
+      "default_list_form": 1
+    },
+    "App/DesignSystem/CYShareComposer.swift": {
+      "untinted_toggle": 1
+    },
+    "App/DesignSystem/CYStatusOfflineBanner.swift": {
+      "bordered_button": 2
+    },
+    "App/DoorReferralViews.swift": {
+      "default_list_form": 2
+    },
+    "App/EditorKitFields.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ExploreCompletionView.swift": {
+      "default_list_form": 1
+    },
+    "App/ExternalGameReviewScreens.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/FreeExplorationViews.swift": {
+      "default_list_form": 1
+    },
+    "App/FreeExplorationVisitConfigView.swift": {
+      "default_list_form": 1
+    },
+    "App/FreeExploreTopicCatalogScreen.swift": {
+      "default_list_form": 1
+    },
+    "App/G6CapabilityViews.swift": {
+      "default_list_form": 1
+    },
+    "App/GroupPollOriginalResultView.swift": {
+      "default_list_form": 1
+    },
+    "App/GroupPollViews.swift": {
+      "untinted_toggle": 1
+    },
+    "App/HomeSearchTabParityViews.swift": {
+      "default_list_form": 1
+    },
+    "App/HostTipViews.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/IMConversationReadAllView.swift": {
+      "system_blue": 1
+    },
+    "App/IMCoopInviteStripView.swift": {
+      "default_list_form": 3
+    },
+    "App/IMExpandedViews.swift": {
+      "untinted_toggle": 2
+    },
+    "App/IMVideoViews.swift": {
+      "default_list_form": 2
+    },
+    "App/InvoiceLaunchPresentation.swift": {
+      "system_blue": 1
+    },
+    "App/InvoiceLaunchTitleEditor.swift": {
+      "untinted_toggle": 1
+    },
+    "App/JourneyContentFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/JourneyNarrativeView.swift": {
+      "default_list_form": 1
+    },
+    "App/JourneyReportViews.swift": {
+      "default_list_form": 1
+    },
+    "App/LocationShareAndSideQuestSectionView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/MPGap/AccountPublish/AccountPublishGapRound4Views.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 6
+    },
+    "App/MPGap/AccountPublish/AccountPublishGapViews.swift": {
+      "untinted_toggle": 1
+    },
+    "App/MPGap/AccountPublish/AccountPublishR8Mounts.swift": {
+      "default_list_form": 1
+    },
+    "App/MPGap/AccountPublish/AccountPublishR9Mounts.swift": {
+      "untinted_toggle": 1
+    },
+    "App/MPGap/AccountPublish/ProjectEditCastMemberEditor.swift": {
+      "system_blue": 1
+    },
+    "App/MPGap/AccountPublish/ProjectEditD20Sheet.swift": {
+      "untinted_toggle": 3
+    },
+    "App/MPGap/AccountPublish/ProjectEditRuntimeCustomValues.swift": {
+      "untinted_toggle": 3
+    },
+    "App/MPGap/AccountPublish/ProjectEditRuntimeStatRow.swift": {
+      "untinted_toggle": 1
+    },
+    "App/MPGap/AccountPublish/ProjectEditRuntimeValuesRows.swift": {
+      "untinted_toggle": 2
+    },
+    "App/MPGap/AccountPublish/ProjectEditThemeRulesSection.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 5
+    },
+    "App/MPGap/AccountPublish/ProjectInitialStateBindingSection.swift": {
+      "untinted_toggle": 2
+    },
+    "App/MPGap/AccountPublish/ProjectNodeArrivalPage.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MPGap/AccountPublish/TemplateAuthoringOutcomeFeedbackSection.swift": {
+      "untinted_toggle": 1
+    },
+    "App/MPGap/AccountPublish/TemplateScanARViews.swift": {
+      "segmented_picker": 1
+    },
+    "App/MPGap/Club/ClubGapManageExtensions.swift": {
+      "default_list_form": 2
+    },
+    "App/MPGap/Club/ClubGapRemainingViews.swift": {
+      "default_list_form": 1
+    },
+    "App/MPGap/Club/ClubGapRound4Views.swift": {
+      "default_list_form": 1
+    },
+    "App/MPGap/Member/OrientScoreGapViews.swift": {
+      "default_list_form": 1
+    },
+    "App/MPGap/Member/ReportAppealAndCouponSummaryViews.swift": {
+      "default_list_form": 1
+    },
+    "App/MPGap/PlayRoam/ObjectCardCategoryAndRenameSheets.swift": {
+      "default_list_form": 1
+    },
+    "App/MPGap/PlayRoam/PlayCompanionBoardView.swift": {
+      "default_list_form": 1
+    },
+    "App/MPGap/PlayRoam/PlayToolsAndLeadSheetView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 3
+    },
+    "App/MPGap/PlayRoam/RoamSessionToolsSheetView.swift": {
+      "default_list_form": 3,
+      "untinted_toggle": 3
+    },
+    "App/MPGap/PlayShell/PlayScoreScreenView.swift": {
+      "default_list_form": 1
+    },
+    "App/MPGap/PlayerContent/PlayerContentRound2Views.swift": {
+      "unstyled_link": 1
+    },
+    "App/MPGap/PlayerContent/PlayerContentRound4Views.swift": {
+      "untinted_toggle": 1
+    },
+    "App/MPGap/XmasHunt/PlayXmasRoutePicker.swift": {
+      "default_list_form": 1
+    },
+    "App/MapCoreEntryHubView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/MapPublicLayerCallerView.swift": {
+      "default_list_form": 1
+    },
+    "App/MapPublicStoryNodeDetailView.swift": {
+      "default_list_form": 2
+    },
+    "App/MapSearchPlayerViews.swift": {
+      "default_list_form": 1
+    },
+    "App/MarketingConsentOfferRow.swift": {
+      "untinted_toggle": 1
+    },
+    "App/MemberHomeFixture.swift": {
+      "default_list_form": 2
+    },
+    "App/MerchantAftercareEvidenceFlow.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantAftercareParityViews.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantBrandImagesView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantBundleReservationsView.swift": {
+      "default_list_form": 2
+    },
+    "App/MerchantBusinessEditor.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantBusinessRecordViews.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantBusinessViews.swift": {
+      "default_list_form": 2
+    },
+    "App/MerchantCRMDateRangePicker.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantCampaignHistoryView.swift": {
+      "default_list_form": 3
+    },
+    "App/MerchantChapterInvitationViews.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantCityTemplateHandoffFixture.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantCityTemplateHandoffView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantClaimSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantContentEditor.swift": {
+      "unstyled_link": 1,
+      "untinted_toggle": 3
+    },
+    "App/MerchantContentParitySections.swift": {
+      "default_list_form": 5
+    },
+    "App/MerchantContentViews.swift": {
+      "default_list_form": 3
+    },
+    "App/MerchantCoopFieldEntry.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantCustomerContactFlow.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantCustomerDetailSections.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantDecorR8Parity.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantDecorTagEditor.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantDeskAnchorSection.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantDiscoverView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantEngagementComposer.swift": {
+      "default_list_form": 2
+    },
+    "App/MerchantEvidenceSelectionView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantFeaturedActivityPicker.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantGameNodeEntryView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantGameNodeView.swift": {
+      "default_list_form": 2,
+      "rounded_border_field": 3,
+      "segmented_picker": 1
+    },
+    "App/MerchantGamePlayerView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantHomeView.swift": {
+      "default_list_form": 2
+    },
+    "App/MerchantInsightHeroSections.swift": {
+      "segmented_picker": 1
+    },
+    "App/MerchantInsightRecommendationRows.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantLedgerSettlementOverview.swift": {
+      "default_list_form": 1,
+      "segmented_picker": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantMarketingView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/MerchantNPCFieldEntry.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantNPCKnowledgeDraftView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantNPCMapPointView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/MerchantNPCViews.swift": {
+      "default_list_form": 1,
+      "rounded_border_field": 1,
+      "untinted_toggle": 2
+    },
+    "App/MerchantNPCVoiceSamplesView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/MerchantOfferWithdrawalOriginalComposition.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantOfferWithdrawalOriginalView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantOfferWithdrawalView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantOfficialRecruitmentView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantOnboardingCategoryPicker.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantOnboardingHoursEditor.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantOnboardingView.swift": {
+      "default_list_form": 4,
+      "untinted_toggle": 1
+    },
+    "App/MerchantOperationsEditor.swift": {
+      "segmented_picker": 1,
+      "untinted_toggle": 2
+    },
+    "App/MerchantOperationsViews.swift": {
+      "default_list_form": 3,
+      "untinted_toggle": 1
+    },
+    "App/MerchantOperatorInvitationLandingView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantOrdersView.swift": {
+      "default_list_form": 2
+    },
+    "App/MerchantPayoutAccountView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantPerkTemplatesView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantPerkValidityCalendar.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantPredictionInboxView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantProjectBrowserControls.swift": {
+      "segmented_picker": 1
+    },
+    "App/MerchantProjectRecentEventsView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantProjectsView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantRegistrationAvailabilityPicker.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantReviewOriginalRecoveryEntry.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantReviewReplyRecoveryView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantSettlementOverviewView.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantStationServiceTimeFields.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantStationSubmissionImportView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/MerchantStoreCharacterView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/MerchantStoreFieldEntry.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantStoreHoursEditor.swift": {
+      "untinted_toggle": 1
+    },
+    "App/MerchantStoreIndustryPicker.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantTemplateAssistSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantTemplateCategoryPicker.swift": {
+      "default_list_form": 1
+    },
+    "App/MerchantTemplateSuggestionEditSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/MessagingMessageDetailView.swift": {
+      "default_list_form": 1,
+      "system_blue": 1
+    },
+    "App/MistViews.swift": {
+      "default_list_form": 3
+    },
+    "App/ModCreatorIncomeViews.swift": {
+      "default_list_form": 2
+    },
+    "App/ModInstallationQaEditorView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/ModInstallationSavedRehearsalView.swift": {
+      "default_list_form": 1
+    },
+    "App/ModInstallationView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ModSettlementViews.swift": {
+      "default_list_form": 2
+    },
+    "App/ModUpgradeView.swift": {
+      "default_list_form": 2
+    },
+    "App/ModVenueOperationsView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/NPCChatDataView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeAttributeAuthorViews.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeBlacklistView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeChannelAuditEntry.swift": {
+      "default_list_form": 2
+    },
+    "App/NativeChannelChainView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeChannelCheckinView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeChannelManagementViews.swift": {
+      "default_list_form": 4,
+      "untinted_toggle": 1
+    },
+    "App/NativeChannelMentionEntry.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 3
+    },
+    "App/NativeChannelMessageActionSheet.swift": {
+      "default_list_form": 2
+    },
+    "App/NativeChannelMessageContextView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeChannelNotificationConversationView.swift": {
+      "untinted_toggle": 3
+    },
+    "App/NativeChannelOnboardingView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeChannelProgressBoardView.swift": {
+      "default_list_form": 1,
+      "system_blue": 1
+    },
+    "App/NativeChannelProgressEntry.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeChannelProgressOwnHistoryView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeChannelProgressPrivacyView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeChannelRoleEntry.swift": {
+      "untinted_toggle": 7
+    },
+    "App/NativeChannelWelcomeView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeConditionAuthorFieldForm.swift": {
+      "untinted_toggle": 2
+    },
+    "App/NativeConditionAuthorProjectCatalogHost.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeConditionAuthorView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/NativeEnrollmentView.swift": {
+      "unstyled_link": 2
+    },
+    "App/NativeFriendChannelInviteEntry.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeFriendDirectoryView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeFriendMetadataView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/NativeMotionReminderViews.swift": {
+      "unstyled_link": 2
+    },
+    "App/NativePlatformFixtureHost.swift": {
+      "default_list_form": 1
+    },
+    "App/NativePresentationFixtureSupport.swift": {
+      "default_list_form": 1,
+      "system_blue": 1
+    },
+    "App/NativeR2/CityOrientation/CityOrientationEventDetailList.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/NativeR2/Games/NativeGameBarterMixerKits.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeR2/Games/NativeGameHUD.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeR2/Games/NativeGameHintSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeR2/MapHome/MapWeatherLayer.swift": {
+      "unstyled_link": 1
+    },
+    "App/NativeR2/MapHome/RoamMapHomePlaceNote.swift": {
+      "unstyled_link": 1
+    },
+    "App/NativeR2/MapHome/RoamMapHomeSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeR2/MapHome/RoamMapHomeView.swift": {
+      "default_list_form": 2
+    },
+    "App/NativeR2/Motion/MotionR2Flows.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeR2/Motion/MotionR2Metrics.swift": {
+      "default_list_form": 1,
+      "system_blue": 1
+    },
+    "App/NativeR2/Motion/NativeR2Motion.swift": {
+      "system_blue": 1
+    },
+    "App/NativeR2/Motion/NativeR2RouteReplay.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeR2/Social/CYPeopleComponents.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeR2/Story/NR2StageResultSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeRpgConditionAuthorView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeRpgEnvironmentAuthorView.swift": {
+      "untinted_toggle": 3
+    },
+    "App/NativeRpgGrowthAuthorView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/NativeRpgPassiveRulesAuthorView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/NativeSharedRecoveryAuthorView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeStoryWalkingAuthorView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeVerificationView.swift": {
+      "default_list_form": 2
+    },
+    "App/NativeWebhookDeliveryLogView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/NativeWebhookEndpointEditor.swift": {
+      "untinted_toggle": 1
+    },
+    "App/NativeWebhookInboundLogView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeWebhookManagementView.swift": {
+      "default_list_form": 1
+    },
+    "App/NativeWebhookSubscriptionEditor.swift": {
+      "untinted_toggle": 3
+    },
+    "App/NativeZeroHPAuthorView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/NearbyMerchantView.swift": {
+      "default_list_form": 2
+    },
+    "App/NearbyTeamMapViews.swift": {
+      "segmented_picker": 1
+    },
+    "App/NearbyTeamViews.swift": {
+      "rounded_border_field": 2
+    },
+    "App/NonCashRewardViews.swift": {
+      "default_list_form": 1
+    },
+    "App/ObjectCardViews.swift": {
+      "default_list_form": 1
+    },
+    "App/OfficialEventDetailView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/OfficialEventFixtureSupport.swift": {
+      "bordered_button": 1
+    },
+    "App/OfficialPrivateViews.swift": {
+      "default_list_form": 1
+    },
+    "App/OrientLobbyTeamsView.swift": {
+      "default_list_form": 1
+    },
+    "App/OwnedTemplateConfigurationView.swift": {
+      "default_list_form": 2
+    },
+    "App/OwnedTopicCoverAuthorView.swift": {
+      "default_list_form": 2
+    },
+    "App/OwnerDraftBrowserView.swift": {
+      "default_list_form": 1
+    },
+    "App/ParticipantManagementDetailView.swift": {
+      "default_list_form": 2
+    },
+    "App/ParticipationSupportView.swift": {
+      "unstyled_link": 1
+    },
+    "App/PersonalLocationShareView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/PlayAreaPopupCloseSurfaces.swift": {
+      "untinted_toggle": 1
+    },
+    "App/PlayBranchHistoryView.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayDeviceTaskViews.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayDirectorView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/PlayEntryCodeSection.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayExperienceView.swift": {
+      "default_list_form": 3
+    },
+    "App/PlayFinishRouteFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayGapMiscSurfaces.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayInPlayTools.swift": {
+      "default_list_form": 3
+    },
+    "App/PlayKitTimedChallengeView.swift": {
+      "rounded_border_field": 1
+    },
+    "App/PlayOpeningFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayPlayerAndCircleViews.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayPreferenceViews.swift": {
+      "default_list_form": 2
+    },
+    "App/PlayRecoveryViews.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayRewardBadgeViews.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayRouteMapView.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayRuntimeGapViews.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/PlaySharedPlanLifecycleView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/PlayTeamBackpackView.swift": {
+      "default_list_form": 1
+    },
+    "App/PlayerGapViews.swift": {
+      "untinted_toggle": 1
+    },
+    "App/PlayerParityBViews.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/PrivacyProtectionView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/PrivateHomeFixtureHost.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileAuthorPostsRefreshFixture.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileCasePictureRemovalEditor.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ProfileEditFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileFavoriteRemovalFixture.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileFavoriteRemovalView.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileIdentityShareSection.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileLocalCoverFixture.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileParticipantsView.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileParticipationScheduleFixture.swift": {
+      "default_list_form": 1
+    },
+    "App/ProfileSelfOrdersFixture.swift": {
+      "default_list_form": 1
+    },
+    "App/ProjectClubLeadFields.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ProjectDraftNodeOverview.swift": {
+      "default_list_form": 1
+    },
+    "App/ProjectEditDetailForms.swift": {
+      "untinted_toggle": 4
+    },
+    "App/ProjectEditLaunchView.swift": {
+      "default_list_form": 1
+    },
+    "App/ProjectEditRichStoryForms.swift": {
+      "untinted_toggle": 6
+    },
+    "App/ProjectEditView.swift": {
+      "untinted_toggle": 4
+    },
+    "App/ProjectInitialAttributesEditor.swift": {
+      "untinted_toggle": 2
+    },
+    "App/ProjectInitialStateCarryPicker.swift": {
+      "default_list_form": 1
+    },
+    "App/ProjectInitialStateEditor.swift": {
+      "untinted_toggle": 1
+    },
+    "App/ProjectMerchantDraftViews.swift": {
+      "default_list_form": 1
+    },
+    "App/ProjectStoryVariablePicker.swift": {
+      "default_list_form": 1
+    },
+    "App/ProjectThoughtDefinitionsEditor.swift": {
+      "untinted_toggle": 2
+    },
+    "App/PublicMerchantHomeView.swift": {
+      "default_list_form": 1
+    },
+    "App/PublicMerchantReviewEditor.swift": {
+      "default_list_form": 1
+    },
+    "App/PublicMerchantReviewsView.swift": {
+      "default_list_form": 1
+    },
+    "App/PublisherIdentityRegistrationView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/PublisherLifecycleFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/PublisherLifecycleViews.swift": {
+      "default_list_form": 2,
+      "unstyled_link": 1
+    },
+    "App/PublishingManagementViews.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/PublishingModesFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/PublishingModesViews.swift": {
+      "default_list_form": 4
+    },
+    "App/QmodAuthorImportView.swift": {
+      "default_list_form": 1
+    },
+    "App/QuestifyApp.swift": {
+      "default_list_form": 2
+    },
+    "App/QuestifyDensityMap.swift": {
+      "system_blue": 1
+    },
+    "App/RegistrationFixtureSupport.swift": {
+      "bordered_button": 1,
+      "default_list_form": 1
+    },
+    "App/RegistrationSheetView.swift": {
+      "unstyled_link": 1,
+      "untinted_toggle": 2
+    },
+    "App/RewardPledgeViews.swift": {
+      "default_list_form": 1
+    },
+    "App/RoamExperienceHubView.swift": {
+      "default_list_form": 3,
+      "untinted_toggle": 3
+    },
+    "App/RoamExplorationExportView.swift": {
+      "default_list_form": 1
+    },
+    "App/RoamHistoryShareView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/RoamHomeTabsView.swift": {
+      "default_list_form": 2,
+      "system_blue": 1
+    },
+    "App/RoamLiveSessionView.swift": {
+      "system_blue": 1,
+      "untinted_toggle": 1
+    },
+    "App/RoamLiveTopicSheet.swift": {
+      "default_list_form": 1
+    },
+    "App/RoamLocationSettingsDestination.swift": {
+      "default_list_form": 1
+    },
+    "App/RoamMonthlyRecapDetailView.swift": {
+      "default_list_form": 1
+    },
+    "App/RoamNearbyParityExtras.swift": {
+      "unstyled_link": 1
+    },
+    "App/RoamPassportHistoryView.swift": {
+      "default_list_form": 2
+    },
+    "App/RoamPassportPrivateToolsViews.swift": {
+      "default_list_form": 4
+    },
+    "App/RoamPassportToolsViews.swift": {
+      "default_list_form": 2
+    },
+    "App/RoamPosterScanView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/RoamReceivedStampMetadataView.swift": {
+      "default_list_form": 2
+    },
+    "App/RoamRecoveryView.swift": {
+      "default_list_form": 1
+    },
+    "App/RoamSubpageFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/RoamTerritoryView.swift": {
+      "default_list_form": 1
+    },
+    "App/RoamVoucherHangoutViews.swift": {
+      "default_list_form": 1
+    },
+    "App/SearchMapDetailViews.swift": {
+      "default_list_form": 2
+    },
+    "App/SearchMapExplorerView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/SearchMapFilterSheet.swift": {
+      "untinted_toggle": 2
+    },
+    "App/SearchMapResultsCapsule.swift": {
+      "unstyled_link": 1
+    },
+    "App/SessionPublisherLifecycleView.swift": {
+      "default_list_form": 1
+    },
+    "App/SettingsFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/SocialActionViews.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/SocialGuideViews.swift": {
+      "default_list_form": 1
+    },
+    "App/SocialPublicProfileView.swift": {
+      "default_list_form": 1
+    },
+    "App/SquareCloudComposerView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/SquareCloudFeedViews.swift": {
+      "default_list_form": 3
+    },
+    "App/SquareDeletionViews.swift": {
+      "default_list_form": 1
+    },
+    "App/SquareFixtureSupport.swift": {
+      "default_list_form": 1
+    },
+    "App/SquareGovernanceViews.swift": {
+      "default_list_form": 1
+    },
+    "App/SquarePostVideoViews.swift": {
+      "default_list_form": 1
+    },
+    "App/SquareReportView.swift": {
+      "default_list_form": 1
+    },
+    "App/SquareWorkspaceView.swift": {
+      "untinted_toggle": 4
+    },
+    "App/StoryRuleEditorView.swift": {
+      "rounded_border_field": 1
+    },
+    "App/StoryWalkingAndFogSectionView.swift": {
+      "system_blue": 1
+    },
+    "App/SupportTicketReadView.swift": {
+      "default_list_form": 1
+    },
+    "App/TeamComponents.swift": {
+      "default_list_form": 2
+    },
+    "App/TeamHomeView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/TeamReformFlowViews.swift": {
+      "default_list_form": 2
+    },
+    "App/TemplateAdoptionViews.swift": {
+      "default_list_form": 1
+    },
+    "App/TemplateAdvancedGameConfigurationView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/TemplateAuthoringLaunchView.swift": {
+      "default_list_form": 1
+    },
+    "App/TemplateAuthoringMetadataSelectors.swift": {
+      "default_list_form": 2
+    },
+    "App/TemplateAuthoringMineView.swift": {
+      "default_list_form": 1
+    },
+    "App/TemplateAuthoringView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/TemplateBranchCompositionFields.swift": {
+      "untinted_toggle": 1
+    },
+    "App/TemplateChoiceMemoryFields.swift": {
+      "untinted_toggle": 1
+    },
+    "App/TemplateCreatorConfigurationView.swift": {
+      "untinted_toggle": 5
+    },
+    "App/TemplateExternalGameImportSheet.swift": {
+      "untinted_toggle": 3
+    },
+    "App/TemplateHintLadderFields.swift": {
+      "untinted_toggle": 1
+    },
+    "App/TemplateLegacyHintFields.swift": {
+      "untinted_toggle": 1
+    },
+    "App/TemplateProfileOverrideEditor.swift": {
+      "untinted_toggle": 1
+    },
+    "App/TemplateProfileQuestionFields.swift": {
+      "default_list_form": 1
+    },
+    "App/TemplateRootAuthoringView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/TemplateRootRehearsalView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/TemplateTimerRehearsalView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/TopicCreatorToolsView.swift": {
+      "default_list_form": 1
+    },
+    "App/TopicDetailView.swift": {
+      "default_list_form": 1
+    },
+    "App/TopicLocationTodosSection.swift": {
+      "default_list_form": 2
+    },
+    "App/TopicPurchaseCheckoutView.swift": {
+      "unstyled_link": 1,
+      "untinted_toggle": 1
+    },
+    "App/TopicSelfPlaySheet.swift": {
+      "unstyled_link": 2,
+      "untinted_toggle": 1
+    },
+    "App/TopicThemeRecordsView.swift": {
+      "default_list_form": 2
+    },
+    "App/TopicXcxSections.swift": {
+      "unstyled_link": 1
+    },
+    "App/UGCSafetyComponents.swift": {
+      "untinted_toggle": 1
+    },
+    "App/WalkingNavigationView.swift": {
+      "default_list_form": 1
+    },
+    "App/WalletCommerceFixtureHost.swift": {
+      "default_list_form": 1
+    },
+    "App/WalletCommerceViews.swift": {
+      "untinted_toggle": 1
+    },
+    "App/WithdrawalHistoryView.swift": {
+      "default_list_form": 1
+    },
+    "App/WithdrawalParityFixtureHost.swift": {
+      "default_list_form": 1
+    },
+    "App/WorkshopCreatorConsentView.swift": {
+      "default_list_form": 2,
+      "untinted_toggle": 1
+    },
+    "App/WorkshopCreatorPendingView.swift": {
+      "default_list_form": 1
+    },
+    "App/WorkshopModUpgradeSheetView.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 1
+    },
+    "App/WorkshopOwnedLibraryView.swift": {
+      "default_list_form": 1
+    },
+    "App/WorkshopPaidInstallView.swift": {
+      "untinted_toggle": 1
+    },
+    "App/WorkshopPaidProfessionalView.swift": {
+      "untinted_toggle": 2
+    },
+    "App/WorkshopPurchasedLibraryView.swift": {
+      "default_list_form": 1
+    },
+    "CheinUI/Sources/L03RoamLive/L03Replay.swift": {
+      "untinted_toggle": 1
+    },
+    "CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift": {
+      "bordered_button": 1,
+      "default_list_form": 1
+    },
+    "CheinUI/Sources/L06Messages/IMListView.swift": {
+      "segmented_picker": 1,
+      "untinted_toggle": 1
+    },
+    "CheinUI/Sources/L06Messages/PostComposeSheet.swift": {
+      "bordered_button": 2,
+      "default_list_form": 1
+    },
+    "CheinUI/Sources/L08Clubs/Chrome.swift": {
+      "bordered_button": 1
+    },
+    "CheinUI/Sources/L08Clubs/ClubDetail.swift": {
+      "default_list_form": 1,
+      "untinted_toggle": 3
+    },
+    "CheinUI/Sources/L09ClubOffice/DirectorScreen.swift": {
+      "segmented_picker": 1
+    },
+    "CheinUI/Sources/L10Teams/TeamLiveViews.swift": {
+      "segmented_picker": 1
+    },
+    "CheinUI/Sources/L15Account/AccountSupport.swift": {
+      "untinted_toggle": 1
+    },
+    "CheinUI/Sources/L17Topics/MyTemplates.swift": {
+      "segmented_picker": 1
+    }
+  },
+  "files_scanned": 2562,
+  "paths": [
+    "CheinUI/Sources",
+    "App"
+  ],
+  "tool": "check_default_styling.py",
+  "total": 749,
+  "totals": {
+    "bordered_button": 8,
+    "default_list_form": 454,
+    "rounded_border_field": 15,
+    "segmented_picker": 14,
+    "system_blue": 13,
+    "unstyled_link": 20,
+    "untinted_toggle": 225
+  }
+}

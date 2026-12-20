@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 
 /// A local immutable review, never a permission grant or agreement signature.
@@ -153,7 +154,7 @@ struct CoopFlowRequestPreview: View {
             }
             Section { CoopFlowSafetyNotice(); Text("coopflow.review.local") }
             submitSection
-        }.navigationTitle("coopflow.reviewAction").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("coopflow.review")
+        }.cheinListSkin().navigationTitle("coopflow.reviewAction").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("coopflow.review")
             .modifier(CoopFlowSendResultHaptics(result: sendResult))
             .navigationDestination(item: $openedConversation) { id in
                 if let conversationDestination { conversationDestination(id) }
@@ -523,7 +524,7 @@ struct CoopFlowOfferEditor: View {
             TextField("coopflow.circle.hours", text: $circle.hours)
             TextField("coopflow.circle.minPeople", text: $circle.minPeople).keyboardType(.numberPad)
             TextField("coopflow.circle.maxPeople", text: $circle.maxPeople).keyboardType(.numberPad)
-            Toggle("coopflow.circle.split", isOn: $circle.split)
+            Toggle("coopflow.circle.split", isOn: $circle.split).toggleStyle(.chein)
             Picker("coopflow.circle.action", selection: $circle.action) {
                 ForEach(CoopFlowCircleSupplyProfile.ActionType.allCases, id: \.rawValue) { value in Text(LocalizedStringKey("coopflow.circle.action." + value.rawValue)).tag(value) }
             }
@@ -566,7 +567,7 @@ struct CoopFlowOfferEditor: View {
                     LabeledContent("coopflow.field.topicId", value: String(context.topicID))
                     TextField("coopflow.field.message", text: $message, axis: .vertical)
                         .focused($focusedField, equals: .message).accessibilityIdentifier("coopflow.invite.message")
-                    Toggle("coopflow.fixed", isOn: $fixed)
+                    Toggle("coopflow.fixed", isOn: $fixed).toggleStyle(.chein)
                     if fixed {
                         TextField("coopflow.field.fixedFee", text: $fee).keyboardType(.decimalPad).focused($focusedField, equals: .fee)
                         Text("coopflow.currency")
@@ -577,7 +578,7 @@ struct CoopFlowOfferEditor: View {
                     }
                     Text("coopflow.invite.rules")
                     CoopFlowSafetyNotice()
-                }.scrollDismissesKeyboard(.interactively)
+                }.cheinListSkin().scrollDismissesKeyboard(.interactively)
             } else { Text("coopflow.invite.sessionChanged") }
         }
         .cyGroupedSurface()
@@ -661,7 +662,7 @@ struct CoopFlowReviewEditor: View {
                             } else {
                                 Text(row["name"].text ?? appLocalized("coopflow.unnamed", locale: locale))
                             }
-                        }.disabled(!model.canSelect(id: id, permit: permit))
+                        }.toggleStyle(.chein).disabled(!model.canSelect(id: id, permit: permit))
                     }
                 }
                 if model.rows.isEmpty {
@@ -683,7 +684,7 @@ struct CoopFlowReviewEditor: View {
             } else if reader.session == nil { Text("cooperation.login") }
             else { CYSkeleton(variant: .row, label: "cooperation.loading") }
             CoopFlowSafetyNotice()
-        }.navigationTitle("mpr3.coop.perkPick.title").navigationBarTitleDisplayMode(.inline)
+        }.cheinListSkin().navigationTitle("mpr3.coop.perkPick.title").navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: model.previewBinding()) { preview in
                 if model.current(preview) {
                     CoopFlowRequestPreview(operation: .attachPerks(inviteID: preview.inviteID, templateIDs: preview.templateIDs))
@@ -847,7 +848,7 @@ struct CoopFlowSupplyManagementView: View {
             }
             Text("coopflow.offer.rules")
             CoopFlowSafetyNotice()
-        }.navigationTitle("coopflow.supply").navigationBarTitleDisplayMode(.inline)
+        }.cheinListSkin().navigationTitle("coopflow.supply").navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.merchant)
     }
 }

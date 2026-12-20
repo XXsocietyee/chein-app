@@ -5,10 +5,10 @@ name: CheinUI compile check
 on:
   pull_request:
     branches: [swift/cheinui-only, 'native/launch-*']
-    paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py']
+    paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', 'Tests/ContractChecks/**']
   push:
     branches: ['crit/**', 'native/launch-*']
-    paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', '.github/workflows/cheinui-compile.yml']
+    paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py', 'Tests/ContractChecks/**', '.github/workflows/cheinui-compile.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,3 +41,14 @@ jobs:
         if: failure()
         run: |
           grep -oE "(App|CheinUI|Core)/[^ ]*: error: .*" app.log | sort -u | head -200 || true
+      - name: Native-rules and default-styling ratchets (counts only go down)
+        # Runs after the build even when it fails, so a lane sees compile errors and ratchet regressions together.
+        # A PR that lowers counts re-writes the baseline(s) in the same PR (--write-baseline), never raises them.
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          python3 Tests/ContractChecks/check_native_rules.py CheinUI/Sources App \
+            --baseline Tests/ContractChecks/native-rules-baseline.json --text || status=1
+          python3 Tests/ContractChecks/check_default_styling.py CheinUI/Sources App \
+            --baseline Tests/ContractChecks/default-styling-baseline.json --text || status=1
+          exit $status
