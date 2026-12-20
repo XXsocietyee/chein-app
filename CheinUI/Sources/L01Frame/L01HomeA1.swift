@@ -1,0 +1,866 @@
+import CheinAssets
+import CheinDesign
+import CheinRoute
+import SwiftUI
+
+/// 首页 — Direction A 朱印 (`proto/pages/home-search/zzz-a1-1219f.js` over `core/roots.js` home), reference
+/// `handoff/parity-ref-1220/home.png`: glass city capsule · 首页 · search + bell; the season passport card (count,
+/// 2 × 6 seals, 下一枚); 开始探索 capsule; 我的票夹 row; 推荐主题 stamp rail; 附近 list; 季节限定 (Debug only, owner
+/// #52); 发起 list; 发现 主题 / 活动 feed. Live data from `L01FrameData` (home-feed reader, monthly recap, inbox,
+/// ticket wallet); the prototype values only render without a provider (previews, CheinHost).
+struct HomePage: View {
+    let state: String
+    @Environment(\.l01Account) private var source
+    @Environment(\.cheinLoginHost) private var loginHost
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
+    @AppStorage("homeIndex.manualCity") private var manualCity = ""
+    @State private var citySheet = false
+    @State private var taps = 0
+    @State private var retries = 0
+    @State private var feedTab = 0
+    @State private var model = L01HomeModel()
+
+    private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
+    private var isSample: Bool { L01Live.provider == nil && CheinData.showsSample("home") }
+    private var phase: String { isSample ? state : model.phase }
+
+    var body: some View {
+        L01Scroll {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if phase == "error" {
+                    L01HomeNotice(
+                        text: CheinCopy(zh: "首页内容加载失败", en: "Couldn't load home content"),
+                        symbol: "exclamationmark.triangle.fill",
+                        tone: CheinColor.destructive,
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) { retry() }
+                    .padding(.bottom, L01A1.gap)
+                }
+                passCard
+                    .padding(.bottom, L01A1.gap)
+                exploreButton
+                    .padding(.bottom, L01A1.gap + 4)
+                ticketRow
+                recoSection
+                nearbySection
+                if isSample { seasonSection }
+                launchSection
+                discoverSection
+            }
+            .padding(.horizontal, L01A1.side)
+            .padding(.top, L01A1.barGap)
+            .redacted(reason: phase == "loading" ? .placeholder : [])
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { topBar }
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .cheinSheet(isPresented: $citySheet, kind: .tall) {
+            L01HomeCitySheet(isPresented: $citySheet)
+                .environmentObject(session)
+                .environment(\.cheinLang, lang)
+        }
+        .cheinHaptic(.light, trigger: taps)
+        .cheinHaptic(.success, trigger: retries)
+        .task { if !isSample { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) } }
+        .onChange(of: cityKey) { _, key in
+            guard !isSample else { return }
+            Task { await model.load(city: L01HomeCity.short(key, lang), lang: lang) }
+        }
+    }
+
+    private var content: L01HomeContent { isSample ? .sample : model.content }
+
+    // MARK: top bar (`.nav` · `.a1-city` · `.t` · search `.glass-btn` · `.a1-bellb` + `.a1-badge`)
+
+    private var topBar: some View {
+        ZStack {
+            Text(CheinCopy(zh: "首页", en: "Home").text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 8) {
+                Button {
+                    taps += 1
+                    citySheet = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "mappin.and.ellipse").font(.chein(.footnote, weight: .semibold))
+                        Text(L01HomeCity.short(cityKey, lang)).font(.chein(.body, weight: .semibold))
+                        Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
+                    }
+                }
+                .buttonStyle(CheinPaperGlassStyle(.capsule))
+                .accessibilityIdentifier("home.city")
+                .accessibilityLabel(Text(CheinCopy(zh: "切换城市：\(L01HomeCity.short(cityKey, .zh))", en: "Switch city: \(L01HomeCity.short(cityKey, .en))").text(lang)))
+                Spacer(minLength: 0)
+                Button {
+                    taps += 1
+                    session.open("search")
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .buttonStyle(CheinPaperGlassStyle())
+                .accessibilityIdentifier("home.search")
+                .accessibilityLabel(Text(CheinCopy(zh: "搜索", en: "Search").text(lang)))
+                Button {
+                    taps += 1
+                    session.open("notifications")
+                } label: {
+                    Image(systemName: "bell").padding(.horizontal, 4)
+                }
+                .buttonStyle(CheinPaperGlassStyle(.capsule))
+                .overlay(alignment: .topTrailing) {
+                    if let unread = content.unread, unread > 0 {
+                        Text(verbatim: unread > 99 ? "99+" : "\(unread)")
+                            .font(.chein(.caption, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(CheinPaper.onSeal)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(CheinPaper.hot, in: Capsule())
+                            .offset(x: 3, y: -4)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityIdentifier("home.notifications")
+                .accessibilityLabel(Text(CheinCopy(zh: "通知", en: "Notifications").text(lang)))
+                .accessibilityValue(Text(content.unread.map { CheinCopy(zh: "\($0) 条未读", en: "\($0) unread").text(lang) } ?? ""))
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 1)
+        .padding(.bottom, 6)
+    }
+
+    // MARK: passport card (`.a1-pass`)
+
+    private var passCard: some View {
+        let pass = content.pass
+        return Button {
+            taps += 1
+            session.open("roam-passport")
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(pass.kicker).font(.chein(.footnote, weight: .semibold))
+                    Spacer(minLength: 8)
+                    Text(CheinCopy(zh: "印章册", en: "Stamp book").text(lang)).font(.chein(.footnote, weight: .semibold))
+                }
+                .foregroundStyle(CheinPaper.ink2)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(pass.count)")
+                        .font(.cheinDisplay(64, relativeTo: .largeTitle))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinPaper.ink)
+                    Text(pass.total.map { "/ \($0) " + CheinCopy(zh: "枚", en: "stamps").text(lang) } ?? CheinCopy(zh: "枚", en: "stamps").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink2)
+                }
+                .padding(.top, 6)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 12) {
+                    ForEach(Array(pass.seals.enumerated()), id: \.offset) { index, seal in
+                        CheinPaperSeal(seal.glyph, size: 38, angle: seal.stamped ? L01A1.tilt(index) : 0, stamped: seal.stamped)
+                            .scaleEffect(seal.stamped ? 1.06 : 1)
+                            .shadow(color: seal.stamped ? .black.opacity(0.3) : .clear, radius: 2, y: 2)
+                    }
+                }
+                .padding(.top, 16)
+                .padding(.horizontal, 4)
+                Rectangle().fill(CheinPaper.line).frame(height: 0.5).padding(.top, 18)
+                HStack(spacing: 8) {
+                    Text(pass.next.map { CheinCopy(zh: "下一枚 · ", en: "Next · ").text(lang) + $0 } ?? CheinCopy(zh: "去漫游收集印章", en: "Roam to collect stamps").text(lang))
+                        .font(.chein(.subhead, weight: .medium))
+                        .foregroundStyle(CheinPaper.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let distance = pass.distance {
+                        Text(distance).font(.chein(.subhead, weight: .medium)).foregroundStyle(CheinPaper.ink2)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink3)
+                        .accessibilityHidden(true)
+                }
+                .padding(.top, 15)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(CheinPaper.card)
+                    .overlay(
+                        EllipticalGradient(colors: [CheinPaper.seal.opacity(0.2), CheinPaper.seal.opacity(0)],
+                                           center: .topTrailing, startRadiusFraction: 0, endRadiusFraction: 0.75)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CheinPaper.line, lineWidth: 0.5))
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(L01PressStyle(scale: 0.97))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("home.passport")
+        .accessibilityLabel(Text(pass.kicker + "，" + "\(pass.count)" + (pass.total.map { " / \($0)" } ?? "") + CheinCopy(zh: " 枚印章", en: " stamps").text(lang)))
+        .accessibilityHint(Text(CheinCopy(zh: "打开印章册", en: "Opens the stamp book").text(lang)))
+    }
+
+    // MARK: 开始探索 (`.a1-cta`) and 我的票夹 (`.a1-list .a1-row`)
+
+    private var exploreButton: some View {
+        Button {
+            taps += 1
+            session.select(tab: .roam)
+        } label: {
+            Label(CheinCopy(zh: "开始探索", en: "Start exploring").text(lang), systemImage: "safari")
+                .labelStyle(L01A1CenteredLabel())
+        }
+        .buttonStyle(CheinDockButtonStyle(.primary))
+        .accessibilityIdentifier("home.explore")
+    }
+
+    private var ticketRow: some View {
+        let signedOut = source.profileState(state) == "signed-out"
+        return L01A1Group {
+            L01A1Row(
+                tile: signedOut ? "person.fill" : "ticket.fill",
+                tint: CheinPaper.seal,
+                title: signedOut ? CheinCopy(zh: "登录城瘾", en: "Sign in to Chein").text(lang) : CheinCopy(zh: "我的票夹", en: "My tickets").text(lang),
+                value: signedOut ? nil : content.tickets.map { CheinCopy(zh: "\($0) 张待使用", en: "\($0) to use").text(lang) },
+                titleWeight: .regular
+            ) {
+                taps += 1
+                session.open(signedOut ? "login" : "ticket-wallet")
+            }
+            .accessibilityIdentifier(signedOut ? "home.signIn" : "home.tickets")
+        }
+    }
+
+    // MARK: 推荐主题 (`.a1-rail .a1-tcard`)
+
+    @ViewBuilder
+    private var recoSection: some View {
+        L01A1Head(title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
+                      more: CheinCopy(zh: "全部", en: "All").text(lang), identifier: "home.menu.topic-list") { session.open("topic-list") }
+                .padding(.top, L01A1.section)
+        if !content.reco.isEmpty || phase == "loading" {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 14) {
+                    ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco) { card in
+                        stampCard(card)
+                    }
+                }
+                .padding(.horizontal, L01A1.side)
+                .padding(.vertical, 4)
+            }
+            .padding(.horizontal, -L01A1.side)
+            .padding(.top, 12)
+        }
+    }
+
+    private func stampCard(_ card: L01LiveHomeCard) -> some View {
+        Button { openCard(card) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
+                    L01LivePicture(local: card.localCover, url: card.coverURL)
+                        .frame(width: L01A1.stampWidth - 12, height: L01A1.stampHeight - 12)
+                        .background(CheinPaper.well)
+                }
+                CheinPaperDot(L01A1.kind(card, lang), tint: card.beta ? CheinPaper.warn : CheinPaper.hot)
+                    .padding(.top, 12)
+                Text(card.title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .lineLimit(2)
+                    .padding(.top, 4)
+                Text(L01A1.meta(card, lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .lineLimit(2)
+                    .padding(.top, 2)
+            }
+            .frame(width: L01A1.stampWidth, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle(scale: 0.97))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: 附近 (`.a1-list` rows, 56 pt thumbs)
+
+    @ViewBuilder
+    private var nearbySection: some View {
+        if !content.nearby.isEmpty {
+            L01A1Head(title: CheinCopy(zh: "附近", en: "Nearby").text(lang),
+                      more: CheinCopy(zh: "官方活动", en: "Official events").text(lang), identifier: "home.menu.activity-list") { session.open("activity-list") }
+                .padding(.top, L01A1.section)
+            L01A1Group {
+                ForEach(Array(content.nearby.prefix(4).enumerated()), id: \.element.id) { index, card in
+                    if index > 0 { L01A1Divider(inset: 86) }
+                    Button { openCard(card) } label: {
+                        HStack(spacing: 14) {
+                            L01LivePicture(local: card.localCover, url: card.coverURL)
+                                .frame(width: 56, height: 56)
+                                .background(CheinPaper.well)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(card.title)
+                                    .font(.chein(.body, weight: .semibold))
+                                    .foregroundStyle(CheinPaper.ink)
+                                if card.isActivity, !card.time.isEmpty {
+                                    CheinPaperDot(card.time, tint: CheinPaper.warn, font: .chein(.subhead))
+                                } else {
+                                    Text(L01A1.kind(card, lang))
+                                        .font(.chein(.subhead))
+                                        .foregroundStyle(CheinPaper.ink2)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            if let distance = card.distance {
+                                Text(distance).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: 76)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L01A1RowPress())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                }
+            }
+            .padding(.top, 12)
+        }
+    }
+
+    // MARK: 季节限定 (`.a1-season` + `.a1-cities`) — Debug / review host only (owner #52)
+
+    private var seasonSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L01A1Head(title: CheinCopy(zh: "季节限定", en: "Seasonal").text(lang), more: nil, action: nil)
+                .padding(.top, L01A1.section)
+            Button { session.open("xmas-intro") } label: {
+                ZStack(alignment: .bottomLeading) {
+                    CheinPicture("home-search/fog.jpg")
+                        .frame(maxWidth: .infinity, minHeight: 300, maxHeight: 300)
+                        .clipped()
+                    LinearGradient(colors: [.clear, CheinPaper.ground.opacity(0.85)], startPoint: .center, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: "12月20日 – 12月26日").font(.chein(.footnote, weight: .semibold)).foregroundStyle(CheinPaper.ink.opacity(0.85))
+                        Text(CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol").text(lang))
+                            .font(.chein(.title1, weight: .heavy))
+                            .foregroundStyle(CheinPaper.ink)
+                        Text(CheinCopy(zh: "3 座城 · 28 棵树", en: "3 cities · 28 trees").text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink.opacity(0.85))
+                    }
+                    .padding(20)
+                }
+                .overlay(alignment: .topTrailing) { CheinPaperSeal("颂", size: 50, angle: 4).padding(16) }
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+            .buttonStyle(L01PressStyle(scale: 0.97))
+            .padding(.top, 13)
+            HStack(spacing: 10) {
+                ForEach([("上海", "12", "fe-night.jpg"), ("北京", "9", "city-camera.jpg"), ("广州", "7", "home-search/fog.jpg")], id: \.0) { city in
+                    Button { session.open("xmas-intro") } label: {
+                        HStack(spacing: 10) {
+                            CheinPicture(city.2).frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: city.0).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                                Text(verbatim: "\(city.1) 棵树").font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
+                            }
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(L01PressStyle(scale: 0.97))
+                }
+            }
+            .padding(.top, 14)
+        }
+    }
+
+    // MARK: 发起 (`.a1-list` with tiles)
+
+    private var launchSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L01A1Head(title: CheinCopy(zh: "发起", en: "Start").text(lang), more: nil, action: nil)
+                .padding(.top, L01A1.section)
+            L01A1Group {
+                L01A1Row(tile: "map.fill", tint: CheinPaper.seal,
+                         title: CheinCopy(zh: "发布城市主题", en: "Publish a city theme").text(lang),
+                         sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + play + story").text(lang)) {
+                    session.switchRoot("template", nil, nil)
+                }
+                L01A1Divider(inset: 64)
+                L01A1Row(tile: "person.2.fill", tint: CheinPaper.tileGreen,
+                         title: CheinCopy(zh: "创建俱乐部", en: "Create a club").text(lang),
+                         sub: CheinCopy(zh: "带同好走城市", en: "Lead friends around the city").text(lang)) {
+                    session.open("club-apply")
+                }
+                if loginHost.isPreview {
+                    L01A1Divider(inset: 64)
+                    L01A1Row(tile: "storefront.fill", tint: CheinPaper.tileOchre,
+                             title: CheinCopy(zh: "成为商家", en: "Become a merchant").text(lang),
+                             sub: CheinCopy(zh: "让你的店成为一站", en: "Make your shop a stop").text(lang)) {
+                        session.open("merchant-intro")
+                    }
+                }
+            }
+            .padding(.top, 12)
+        }
+    }
+
+    // MARK: 发现 (`.cyt-segmented` 主题 / 活动 + `.a1-fcard`)
+
+    private var discoverSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L01A1Head(title: CheinCopy(zh: "发现", en: "Discover").text(lang), more: nil, action: nil)
+                .padding(.top, L01A1.section)
+            CheinPaperSegmented([CheinCopy(zh: "主题", en: "Themes").text(lang), CheinCopy(zh: "活动", en: "Events").text(lang)], selection: $feedTab)
+                .padding(.top, 12)
+                .onChange(of: feedTab) { _, tab in
+                    guard !isSample else { return }
+                    Task { await model.loadFeed(tab, more: false) }
+                }
+            let cards = isSample ? L01HomeContent.sampleFeed(feedTab) : model.feeds[feedTab]
+            LazyVStack(spacing: 28) {
+                ForEach(cards) { card in feedCard(card) }
+            }
+            .padding(.top, 20)
+            feedFooter(cards.isEmpty)
+        }
+    }
+
+    private func feedCard(_ card: L01LiveHomeCard) -> some View {
+        Button { openCard(card) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                L01LivePicture(local: card.localCover, url: card.coverURL)
+                    .frame(maxWidth: .infinity, minHeight: 210, maxHeight: 210)
+                    .background(CheinPaper.well)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L01A1.kind(card, lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinPaper.hot)
+                    Text(card.title)
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .multilineTextAlignment(.leading)
+                    L01A1MetaLine(price: L01A1.price(card, lang), parts: L01A1.feedParts(card, lang))
+                }
+                .padding(.horizontal, 2)
+                .padding(.top, 17)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle(scale: 0.97))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .onAppear {
+            guard !isSample, card.id == model.feeds[feedTab].last?.id else { return }
+            Task { await model.loadFeed(feedTab, more: true) }
+        }
+    }
+
+    @ViewBuilder
+    private func feedFooter(_ empty: Bool) -> some View {
+        Group {
+            if !isSample && model.feedFailed[feedTab] {
+                Button { Task { await model.loadFeed(feedTab, more: !empty) } } label: {
+                    Text(CheinCopy(zh: "加载失败，轻点重试", en: "Couldn't load. Tap to retry").text(lang))
+                }
+                .buttonStyle(L01HomeFadeStyle())
+            } else if isSample || model.feedMore[feedTab] {
+                HStack(spacing: 8) {
+                    ProgressView().tint(CheinPaper.ink2)
+                    Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang))
+                }
+            } else if empty {
+                Text(CheinCopy(zh: "暂时没有内容", en: "Nothing here yet").text(lang))
+            } else {
+                Text(CheinCopy(zh: "已经到底了", en: "You're all caught up").text(lang))
+            }
+        }
+        .font(.chein(.subhead))
+        .foregroundStyle(CheinPaper.ink2)
+        .frame(maxWidth: .infinity, minHeight: 53)
+        .padding(.top, 28)
+    }
+
+    // MARK: actions
+
+    private func openCard(_ card: L01LiveHomeCard) {
+        taps += 1
+        session.open(card.isActivity ? "activity-detail" : "topic-detail", params: isSample ? [:] : ["id": card.id], fromCard: true)
+    }
+
+    private func retry() {
+        retries += 1
+        if isSample {
+            session.setState("home", "normal")
+        } else {
+            Task { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) }
+        }
+    }
+}
+
+// MARK: - live model
+
+@MainActor
+@Observable
+final class L01HomeModel {
+    var phase = "loading"
+    var content = L01HomeContent.empty
+    var feeds: [[L01LiveHomeCard]] = [[], []]
+    var feedMore: [Bool] = [false, false]
+    var feedFailed: [Bool] = [false, false]
+    private var nextPage = [1, 1]
+    private var busy = [false, false]
+
+    func load(city: String, lang: CheinLang) async {
+        guard let data = L01Live.provider else {
+            phase = "error"
+            return
+        }
+        if content == .empty { phase = "loading" }
+        async let reco = data.l01HomeSection(.recommended)
+        async let near = data.l01HomeSection(.nearby)
+        async let month = data.l01Month()
+        async let counts = data.l01HomeCounts()
+        let (recoLoad, nearLoad, monthLoad, countValue) = await (reco, near, month, counts)
+        var next = L01HomeContent.empty
+        if case .loaded(let rows) = recoLoad { next.reco = rows }
+        if case .loaded(let rows) = nearLoad { next.nearby = rows }
+        next.unread = countValue.unread
+        next.tickets = countValue.tickets
+        next.pass = L01HomeContent.pass(month: monthLoad, city: city, nearby: next.nearby, lang: lang)
+        content = next
+        let failed: Bool = {
+            if case .failed = recoLoad, case .failed = nearLoad { return true }
+            return false
+        }()
+        phase = failed ? "error" : "normal"
+        nextPage = [1, 1]
+        feeds = [[], []]
+        await loadFeed(0, more: false)
+    }
+
+    func loadFeed(_ tab: Int, more: Bool) async {
+        guard let data = L01Live.provider, !busy[tab] else { return }
+        if !more && !feeds[tab].isEmpty { return }
+        if more && !feedMore[tab] { return }
+        busy[tab] = true
+        defer { busy[tab] = false }
+        let result = await data.l01HomeFeed(activities: tab == 1, page: more ? nextPage[tab] : 1)
+        switch result {
+        case .loaded(let page):
+            let known = Set(feeds[tab].map(\.id))
+            feeds[tab] += page.cards.filter { !known.contains($0.id) }
+            nextPage[tab] = (more ? nextPage[tab] : 1) + 1
+            feedMore[tab] = page.hasMore
+            feedFailed[tab] = false
+        case .empty:
+            feedMore[tab] = false
+            feedFailed[tab] = false
+        case .failed:
+            feedFailed[tab] = true
+        case .loading:
+            break
+        }
+    }
+}
+
+// MARK: - content (live mapping + prototype sample)
+
+struct L01HomeSeal: Equatable {
+    let glyph: String
+    let stamped: Bool
+}
+
+struct L01HomePass: Equatable {
+    var kicker: String
+    var count: Int
+    var total: Int?
+    var seals: [L01HomeSeal]
+    var next: String?
+    var distance: String?
+}
+
+struct L01HomeContent: Equatable {
+    var pass: L01HomePass
+    var unread: Int?
+    var tickets: Int?
+    var reco: [L01LiveHomeCard]
+    var nearby: [L01LiveHomeCard]
+
+    static let empty = L01HomeContent(
+        pass: L01HomePass(kicker: " ", count: 0, total: nil, seals: Array(repeating: L01HomeSeal(glyph: "印", stamped: false), count: 6)),
+        unread: nil, tickets: nil, reco: [], nearby: []
+    )
+
+    /// Live card from the monthly recap: this month's stamps as seals (first glyph of each record), padded to a full
+    /// row; 下一枚 is the nearest place on the 附近 list.
+    static func pass(month: CheinLoad<L01LiveMonth>, city: String, nearby: [L01LiveHomeCard], lang: CheinLang) -> L01HomePass {
+        var pass = empty.pass
+        let nearest = nearby.first { $0.distance != nil }
+        pass.next = nearest?.title
+        pass.distance = nearest?.distance
+        guard case .loaded(let value) = month else {
+            pass.kicker = city
+            return pass
+        }
+        pass.kicker = CheinCopy(zh: "\(value.month)月 · \(city)", en: "\(value.month)/\(value.year) · \(city)").text(lang)
+        pass.count = value.stamps
+        var seals: [L01HomeSeal] = value.items.prefix(12).compactMap { item in
+            item.title.first.map { L01HomeSeal(glyph: String($0), stamped: true) }
+        }
+        let rows = max(1, Int((Double(seals.count) / 6).rounded(.up)))
+        while seals.count < rows * 6 { seals.append(L01HomeSeal(glyph: "印", stamped: false)) }
+        pass.seals = seals
+        return pass
+    }
+
+    /// Redacted stand-ins while 推荐主题 loads (layout only, no copy shown).
+    static let placeholders: [L01LiveHomeCard] = (0..<3).map {
+        L01LiveHomeCard(id: "placeholder-\($0)", isActivity: false, title: "推荐主题名称", eyebrow: "主题", place: "城市")
+    }
+
+    /// Prototype values (`zzz-a1-1219f.js` home) for previews and the review host only.
+    static let sample = L01HomeContent(
+        pass: L01HomePass(
+            kicker: "冬季 · 老城", count: 5, total: 12,
+            seals: ["园", "庙", "门", "文", "渡", "铺", "浜", "南", "阁", "香", "乔", "书"].enumerated().map {
+                L01HomeSeal(glyph: $0.element, stamped: [0, 1, 3, 4, 5].contains($0.offset))
+            },
+            next: "老西门", distance: "1.2 km"
+        ),
+        unread: 3, tickets: 2,
+        reco: [
+            L01LiveHomeCard(id: "flavor-tour", isActivity: false, title: "街头寻味猎人", place: "上海", productType: 2, stops: 4),
+            L01LiveHomeCard(id: "shanghai-slice", isActivity: false, title: "苏州河胶片计划", place: "上海", beta: true, stops: 4),
+            L01LiveHomeCard(id: "heat-escape", isActivity: false, title: "高温末日逃生", place: "浦东", productType: 2, stops: 4),
+            L01LiveHomeCard(id: "treasure-hunter", isActivity: false, title: "反预制人生实验", place: "上海", productType: 2, stops: 5)
+        ],
+        nearby: [
+            L01LiveHomeCard(id: "flavor-tour", isActivity: false, title: "街头寻味猎人", distance: "1.2 km", productType: 2),
+            L01LiveHomeCard(id: "shanghai-slice", isActivity: false, title: "苏州河胶片计划", distance: "2.8 km", productType: 2),
+            L01LiveHomeCard(id: "midlife-day", isActivity: false, title: "中年的一天", distance: "3.5 km", productType: 1),
+            L01LiveHomeCard(id: "treasure-hunter", isActivity: true, title: "寻宝猎人 · 豫园站", time: "3 天后开始")
+        ]
+    )
+
+    static func sampleFeed(_ tab: Int) -> [L01LiveHomeCard] {
+        if tab == 1 {
+            return [
+                L01LiveHomeCard(id: "fe-night", isActivity: true, title: "外滩夜行 · 冬夜篇", eyebrow: "官方活动", price: 0, time: "12月20日 19:30", place: "黄浦区 · 外滩"),
+                L01LiveHomeCard(id: "treasure-hunter", isActivity: true, title: "寻宝猎人 · 豫园站", eyebrow: "城市定向", price: 29, time: "12月23日 14:00", place: "黄浦区 · 豫园")
+            ]
+        }
+        return [
+            L01LiveHomeCard(id: "flavor-tour", isActivity: false, title: "街头寻味猎人", price: 39, place: "黄浦区 · 云南南路", productType: 2),
+            L01LiveHomeCard(id: "shanghai-slice", isActivity: false, title: "苏州河胶片计划", price: 49, place: "静安区 · 苏州河", productType: 2),
+            L01LiveHomeCard(id: "heat-escape", isActivity: false, title: "高温末日逃生", price: 59, time: "12月13日 10:00", place: "浦东新区 · 陆家嘴", productType: 1),
+            L01LiveHomeCard(id: "midlife-day", isActivity: false, title: "中年的一天", eyebrow: "城市剧情", price: 39, place: "徐汇区 · 武康路")
+        ]
+    }
+}
+
+extension L01LiveHomeCard {
+    /// Bundled prototype cover under the live one (sample ids are the picture names).
+    var localCover: String {
+        ["flavor-tour", "shanghai-slice", "heat-escape", "treasure-hunter", "midlife-day", "fe-night"].contains(id) ? id + ".jpg" : ""
+    }
+}
+
+// MARK: - A1 metrics and copy helpers
+
+enum L01A1 {
+    /// `.a1-sec` side margin (20 pt in the prototype).
+    static let side: CGFloat = 20
+    static let gap: CGFloat = 16
+    /// Section rhythm: 32 pt between a block and the next `.a1-head`.
+    static let section: CGFloat = 32
+    static let barGap: CGFloat = 10
+    static let stampWidth: CGFloat = 228
+    static let stampHeight: CGFloat = 270
+
+    /// Stamped seals sit slightly askew (−3° … 3°), the same angle for the same slot.
+    static func tilt(_ index: Int) -> Double { [-3, 2, 0, 3, -2, 1][index % 6] }
+
+    static func kind(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String {
+        if card.beta { return CheinCopy(zh: "Beta 试玩", en: "Beta").text(lang) }
+        switch card.productType {
+        case 1: return CheinCopy(zh: "城市定向", en: "City Orienteering").text(lang)
+        case 2: return CheinCopy(zh: "自由探索", en: "Free Explore").text(lang)
+        default:
+            if !card.eyebrow.isEmpty { return card.eyebrow }
+            return card.isActivity ? CheinCopy(zh: "活动", en: "Event").text(lang) : CheinCopy(zh: "主题", en: "Theme").text(lang)
+        }
+    }
+
+    /// `.a1-tcard .m`: 城市 · N 个据点.
+    static func meta(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String {
+        var parts: [String] = []
+        if !card.place.isEmpty { parts.append(card.place) }
+        if let stops = card.stops, stops > 0 { parts.append(CheinCopy(zh: "\(stops) 个据点", en: stops == 1 ? "1 stop" : "\(stops) stops").text(lang)) }
+        if !card.time.isEmpty { parts.append(card.time) }
+        return parts.joined(separator: " · ")
+    }
+
+    static func price(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String? {
+        guard let price = card.price else { return nil }
+        return price == 0 ? CheinCopy(zh: "免费", en: "Free").text(lang) : CheinCopy(zh: "¥\(price) 起", en: "From ¥\(price)").text(lang)
+    }
+
+    /// `.a1-fcard .r` after the price: time (or 长期开放) · place.
+    static func feedParts(_ card: L01LiveHomeCard, _ lang: CheinLang) -> [String] {
+        var parts = [card.time.isEmpty ? CheinCopy(zh: "长期开放", en: "Always open").text(lang) : card.time]
+        if !card.place.isEmpty { parts.append(card.place) }
+        return parts
+    }
+}
+
+/// `.a1-head`: 22 pt bold section title with an optional `全部 ›` link.
+struct L01A1Head: View {
+    let title: String
+    let more: String?
+    var identifier: String? = nil
+    let action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if let more, let action {
+                Button(action: action) {
+                    HStack(spacing: 4) {
+                        Text(more)
+                        Image(systemName: "chevron.right").font(.chein(.caption, weight: .semibold)).accessibilityHidden(true)
+                    }
+                    .font(.chein(.subhead, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L01HomeFadeStyle())
+                .accessibilityIdentifier(identifier ?? "")
+            }
+        }
+        .frame(minHeight: 32)
+    }
+}
+
+/// `.a1-list`: rows on the paper card, 20 pt radius.
+struct L01A1Group<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+struct L01A1Divider: View {
+    let inset: CGFloat
+
+    var body: some View {
+        Rectangle().fill(CheinPaper.line).frame(height: 0.5).padding(.leading, inset).accessibilityHidden(true)
+    }
+}
+
+/// `.a1-row`: 30 pt tinted tile, title (+ subtitle), trailing value and chevron.
+struct L01A1Row: View {
+    let tile: String
+    let tint: Color
+    let title: String
+    var sub: String? = nil
+    var value: String? = nil
+    var titleWeight: Font.Weight = .semibold
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: tile)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.onSeal)
+                    .frame(width: 30, height: 30)
+                    .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.chein(.body, weight: titleWeight)).foregroundStyle(CheinPaper.ink)
+                    if let sub { Text(sub).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let value { Text(value).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: sub == nil ? 56 : 72)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L01A1RowPress())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// `.a1-pressable` row highlight (`--a1-press`).
+struct L01A1RowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? CheinPaper.press : .clear)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// `.a1-cta`: symbol + label centred in the dock capsule.
+struct L01A1CenteredLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.font(.chein(.subhead, weight: .semibold))
+            configuration.title
+        }
+    }
+}
+
+/// `.a1-fcard .r`: bold price, then grey parts joined with ·.
+struct L01A1MetaLine: View {
+    let price: String?
+    let parts: [String]
+
+    var body: some View {
+        (priceText + Text(parts.joined(separator: " · ")).foregroundColor(CheinPaper.ink2))
+            .font(.chein(.subhead))
+            .lineLimit(2)
+    }
+
+    private var priceText: Text {
+        guard let price else { return Text("") }
+        return Text(price).fontWeight(.semibold).foregroundColor(CheinPaper.ink) + Text(" · ").foregroundColor(CheinPaper.ink2)
+    }
+}
+
+#Preview("首页 · A1") {
+    L01FrameShell(page: "home", state: "normal")
+        .environment(\.cheinLoginHost, .preview)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("首页 · loading") {
+    L01FrameShell(page: "home", state: "loading")
+        .environment(\.cheinLoginHost, .preview)
+        .preferredColorScheme(.dark)
+}

@@ -32,14 +32,14 @@ public enum CheinPaper {
     public static let primary = ink
     public static let onPrimary = ground
     /// `--r2-accent` links and the tinted button (写评价, 全部 23 条).
-    public static let accent = Color(red: 0xFF / 255, green: 0x6F / 255, blue: 0x61 / 255)
+    public static let accent = CheinPalette.player.accent
     /// `--r2-jade` open / available dots.
-    public static let jade = Color(red: 0x5F / 255, green: 0xC2 / 255, blue: 0xA4 / 255)
+    public static let jade = CheinPalette.player.success
     /// `--r2-raised` placeholder media and the timeline step discs.
-    public static let raised = Color(red: 0x2E / 255, green: 0x26 / 255, blue: 0x1F / 255)
+    public static let raised = CheinPalette.player.raised
     /// `.a1-searchf` field fill (search page) and the deeper results-bar fill.
-    public static let searchFill = Color(red: 118 / 255, green: 104 / 255, blue: 88 / 255).opacity(0.24)
-    public static let searchFillDeep = Color(red: 118 / 255, green: 104 / 255, blue: 88 / 255).opacity(0.32)
+    public static let searchFill = CheinPalette.player.systemFill
+    public static let searchFillDeep = CheinPalette.player.systemFillStrong
     /// `.a1-row .li` icon squares on the search page, in category order (城市探索 美食 摄影 夜游 骑行 书店 自然 亲子).
     public static let categoryTints: [Color] = [
         Color(red: 0xB8 / 255, green: 0x28 / 255, blue: 0x1F / 255),
@@ -54,6 +54,113 @@ public enum CheinPaper {
     /// `.a1-row .li` 在地图上找 and the warning row.
     public static let mapTint = categoryTints[4]
     public static let warnTint = categoryTints[1]
+    /// `--a1-hot` coral: selected tab, unread dot, meter fill, 自由探索 dot and eyebrow.
+    public static let hot = accent
+    /// `.a1-dot.ok` 进行中 / 免费加入.
+    public static let ok = jade
+    /// `.a1-dot.warn` Beta / 即将开始.
+    public static let warn = Color(red: 0xF0 / 255, green: 0xA2 / 255, blue: 0x4A / 255)
+    /// `.cyt-segmented` track and its selected thumb.
+    public static let segTrack = searchFill
+    public static let segThumb = Color(red: 0x5A / 255, green: 0x4E / 255, blue: 0x42 / 255)
+    /// `.cv` / `.im` photo well before the cover loads.
+    public static let well = raised
+    /// `.glass-btn` tint over the blur (rgba(40,40,44,.55)).
+    public static let glassTint = Color(red: 40 / 255, green: 40 / 255, blue: 44 / 255).opacity(0.55)
+    /// `.a1-row .li` icon tiles for 创建俱乐部 / 成为商家 (发布 uses `seal`).
+    public static let tileGreen = Color(red: 0x1F / 255, green: 0x6E / 255, blue: 0x5A / 255)
+    public static let tileOchre = Color(red: 0x7A / 255, green: 0x5E / 255, blue: 0x0E / 255)
+    /// Notification type discs (`.home-search-nrow .ic`): system green / pink / blue / purple.
+    public static let discGreen = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
+    public static let discPink = Color(red: 255 / 255, green: 55 / 255, blue: 95 / 255)
+    public static let discBlue = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
+    public static let discPurple = Color(red: 175 / 255, green: 82 / 255, blue: 222 / 255)
+}
+
+extension Font {
+    /// The 64 pt `.a1-pass-n b` count: an unregistered face name, so the system font stands in (heavy), scaling with
+    /// `style` (never a fixed size).
+    public static func cheinDisplay(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        .custom("CheinDisplay-Heavy", size: size, relativeTo: style).weight(.heavy)
+    }
+}
+
+/// `.glass-btn` (44 pt circle) and `.a1-city` / `.a1-bellb` (capsule) on the A1 root bar: blur under a 55 % dark
+/// tint and a hairline. Functional toolbar layer only, never on cards.
+public struct CheinPaperGlassStyle: ButtonStyle {
+    public enum Shape { case circle, capsule }
+    private let shape: Shape
+
+    public init(_ shape: Shape = .circle) { self.shape = shape }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        let base = configuration.label
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink)
+            .padding(.horizontal, shape == .capsule ? 14 : 0)
+            .frame(minWidth: 44, minHeight: 44)
+        return Group {
+            if shape == .circle {
+                base.background(Circle().fill(.ultraThinMaterial).overlay(Circle().fill(CheinPaper.glassTint)))
+                    .overlay(Circle().strokeBorder(CheinPaper.ink.opacity(0.10), lineWidth: 0.5))
+                    .contentShape(Circle())
+            } else {
+                base.background(Capsule().fill(.ultraThinMaterial).overlay(Capsule().fill(CheinPaper.glassTint)))
+                    .overlay(Capsule().strokeBorder(CheinPaper.ink.opacity(0.10), lineWidth: 0.5))
+                    .contentShape(Capsule())
+            }
+        }
+        .scaleEffect(configuration.isPressed ? 0.94 : 1)
+        .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// `.seg.cyt-segmented`: equal-width segments on a warm track with a sliding thumb (system segmented
+/// behaviour: one selection, `.selection` haptic, selected trait for VoiceOver).
+public struct CheinPaperSegmented: View {
+    private let titles: [String]
+    @Binding private var selection: Int
+    @Namespace private var thumb
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(_ titles: [String], selection: Binding<Int>) {
+        self.titles = titles
+        self._selection = selection
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                let on = index == selection
+                Button {
+                    if reduceMotion { selection = index } else { withAnimation(CheinMotion.glass) { selection = index } }
+                } label: {
+                    Text(title)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(CheinPaper.segThumb)
+                                    .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(minHeight: 44)
+        .cheinHaptic(.selection, trigger: selection)
+    }
 }
 
 extension Font {
@@ -386,24 +493,35 @@ public struct CheinPaperRowPress: ButtonStyle {
     }
 }
 
-/// `.r2-dot`: a 7 pt dot and a 13 pt word.
+/// `.r2-dot` / `.a1-dot`: a 7 pt status dot before a short label (dot + word, never colour alone).
 public struct CheinPaperDot: View {
     private let text: String
     private let color: Color
-    private let style: CheinTextStyle
+    private let font: Font
+    private let singleLine: Bool
+    /// `.r2-dot`: 13 pt medium word on one line.
     public init(_ text: String, color: Color = CheinPaper.jade, style: CheinTextStyle = .footnote) {
         self.text = text
         self.color = color
-        self.style = style
+        self.font = .chein(style, weight: .medium)
+        self.singleLine = true
+    }
+    /// `.a1-dot`: the 首页 rails' dot with a caller font.
+    public init(_ text: String, tint: Color, font: Font = .chein(.footnote)) {
+        self.text = text
+        self.color = tint
+        self.font = font
+        self.singleLine = false
     }
     public var body: some View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true)
             Text(text)
-                .font(.chein(style, weight: .medium))
+                .font(font)
                 .foregroundStyle(CheinPaper.ink2)
-                .lineLimit(1)
+                .lineLimit(singleLine ? 1 : nil)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

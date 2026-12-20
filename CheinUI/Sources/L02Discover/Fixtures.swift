@@ -363,6 +363,7 @@ struct L02Notice: Identifiable {
 
 extension L02Notice {
     static let seed: [L02Notice] = [
+        .init(id: "n0", kind: 1, unread: true, symbol: "person.2", title: CheinCopy(zh: "林夏 邀请你加入「三队 · 苏河」", en: "Lin Xia invited you to Team 3 · Suhe"), body: CheinCopy(zh: "「周六晚上一起走外滩，缺一个会拍照的！」", en: "\"Walking the Bund on Saturday night — we need someone who can take photos!\""), when: CheinCopy(zh: "10 分钟前", en: "10 min ago"), page: "my-teams", param: ""),
         .init(id: "n1", kind: 1, unread: true, symbol: "heart", title: CheinCopy(zh: "阿柚 赞了你的帖文", en: "Ayou liked your post"), body: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock."), when: CheinCopy(zh: "2 分钟前", en: "2 min ago"), page: "square", param: "p1"),
         .init(id: "n2", kind: 1, unread: true, symbol: "bubble.left", title: CheinCopy(zh: "林野 评论了你", en: "Lin Ye commented on your post"), body: CheinCopy(zh: "「第三个线索我也找到了！老码头那家咖啡店门口。」", en: "\"I found the third clue too! In front of the coffee shop at Old Dock.\""), when: CheinCopy(zh: "18 分钟前", en: "18 min ago"), page: "square", param: "p1"),
         .init(id: "n3", kind: 2, unread: true, symbol: "ticket", title: CheinCopy(zh: "外滩夜行 今晚 19:30 开始", en: "Bund Night Walk starts tonight at 19:30"), body: CheinCopy(zh: "记得提前 15 分钟到老码头集合，电子票在票夹里。", en: "Arrive at the Old Dock 15 minutes early. Your e-ticket is in your wallet."), when: CheinCopy(zh: "1 小时前", en: "1 hour ago"), page: "ticket-detail", param: "k1"),
