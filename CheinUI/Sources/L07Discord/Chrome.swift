@@ -5,6 +5,8 @@ import CheinAssets
 
 enum DiscordMeasure {
     static var cover: CGFloat { CheinSpace.rowHeight + CheinSpace.rowHeight }
+    /// Reference `.dce .cov`: the event card cover is 150 pt tall.
+    static let eventCover: CGFloat = 150
     static var hero: CGFloat { cover + cover + CheinSpace.rowHeight }
     static var heroBleed: CGFloat { CheinSpace.sectionTop * 10 }
     static var heroUnderlap: CGFloat { CheinSpace.rowHeight + CheinSpace.cardGap + CheinSpace.titleToContent + CheinRadius.xs }
@@ -27,6 +29,13 @@ enum DiscordMeasure {
     /// `.dcx-radio { padding: 13px 14px }` → 48 pt row (the full row is the hit target).
     static let radioRow: CGFloat = 48
     static let radioSide: CGFloat = 14
+    /// Reference `.field input`: 52 pt filled box; a textarea is 98 pt.
+    static let field: CGFloat = 52
+    static let textArea: CGFloat = 98
+    /// Reference form rhythm: ~28 pt from one field / card to the next label.
+    static let formGap: CGFloat = 28
+    /// Reference field labels and hints sit 20 pt inside the field edge (36 pt from the screen edge).
+    static let labelInset: CGFloat = 20
 }
 
 enum DiscordIconPlate {
@@ -78,31 +87,31 @@ extension View {
         cheinPresentation(full ? .tall : .medium)
     }
 
-    /// Prototype `.field input`: 58 pt box, 22 pt continuous corners, red wash on `.err`.
+    /// Reference `.field input`: 52 pt filled box, 20 pt continuous corners, red wash on `.err`.
     func discordInput(error: Bool = false) -> some View {
         font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: DiscordMeasure.field, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
             .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
 
-    /// Prototype `.dcx-prefix`: the #/🔊 prefix box keeps its own 12 pt corners inside a `.field`.
+    /// Reference `.dcx-prefix`: the #/🔊 prefix sits inside the same 52 pt field box.
     func discordPrefixInput(error: Bool = false) -> some View {
-        frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+        frame(maxWidth: .infinity, minHeight: DiscordMeasure.field, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
-            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .animation(CheinMotion.press, value: error)
     }
 
-    /// Prototype `.field>label+input`: the label sits inside the 62 pt box (pair with `DiscordField(insetLabel: true)`).
+    /// Reference `.field textarea` / padded input: the label sits above the box (`DiscordField`), the value
+    /// starts 15 pt from the top so a one-line box is 52 pt and a textarea keeps its own min height.
     func discordInsetInput(error: Bool = false) -> some View {
         font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
-            .padding(.top, CheinSpace.sectionTop)
-            .padding(.bottom, CheinRadius.s)
+            .padding(.vertical, 15)
             .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: DiscordMeasure.field, alignment: .topLeading)
             .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .animation(CheinMotion.press, value: error)
     }
@@ -342,13 +351,22 @@ struct DiscordIconButton: View {
 
 struct DiscordSectionTitle: View {
     let copy: CheinCopy
+    /// Reference small label (选择模板 / 慢速模式 / 名称与颜色): 13 pt medium, 36 pt from the screen edge.
+    /// Otherwise the reference `.group-title` (或者 / 权限 / 频道权限): 15 pt semibold, 32 pt from the edge.
+    var small = false
 
     var body: some View {
-        // `.group-title`: 15 pt semibold, 20 pt from the edge, 30 pt below the previous group.
-        DiscordText(copy: copy, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, DiscordMeasure.groupTitleSide)
-            .padding(.top, CheinSpace.sectionTop)
+        DiscordText(
+            copy: copy,
+            style: small ? .footnote : .subhead,
+            weight: small ? .medium : .semibold,
+            color: CheinColor.textSecondary
+        )
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, CheinSpace.side + (small ? DiscordMeasure.labelInset : CheinSpace.side))
+        .padding(.trailing, CheinSpace.side)
+        .padding(.top, small ? DiscordMeasure.formGap : CheinSpace.sectionTop)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -376,6 +394,8 @@ struct DiscordFoot: View {
 }
 
 struct DiscordGroup<Content: View>: View {
+    /// Space above the card: 16 pt in lists, `DiscordMeasure.formGap` between form blocks.
+    var top: CGFloat = CheinSpace.cardGap
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -384,7 +404,7 @@ struct DiscordGroup<Content: View>: View {
             .padding(.vertical, DiscordMeasure.groupInset)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.cardGap)
+            .padding(.top, top)
     }
 }
 
@@ -446,11 +466,11 @@ struct DiscordRow: View {
                     .background(CheinColor.secondaryFill, in: Circle())
             }
             VStack(alignment: .leading, spacing: 2) {
-                // `.cell b`: 17 pt medium; `.cell .tx span`: 15 pt secondary.
+                // Reference `.cell b`: 17 pt semibold; `.cell .tx span`: 15 pt secondary.
                 DiscordText(
                     copy: title,
                     style: .body,
-                    weight: .medium,
+                    weight: .semibold,
                     color: destructive ? CheinColor.destructive : CheinColor.textPrimary
                 )
                 if let subtitle {
@@ -569,6 +589,8 @@ struct DiscordPrimaryBar: View {
     let isComplete: Bool
     let missing: CheinCopy
     var saving: Bool = false
+    /// Reference pages that validate on tap (创建活动) keep the white button while the form is incomplete.
+    var dimsIncomplete = true
     var onIncomplete: () -> Void = {}
     let action: () -> Void
 
@@ -607,8 +629,8 @@ struct DiscordPrimaryBar: View {
             }
             .buttonStyle(DiscordPress())
             .disabled(saving)
-            .opacity(saving || isComplete ? 1 : 0.35)
-            .grayscale(saving || isComplete ? 0 : 1)
+            .opacity(saving || isComplete || !dimsIncomplete ? 1 : 0.35)
+            .grayscale(saving || isComplete || !dimsIncomplete ? 0 : 1)
             .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
 
             if let note, !saving {
@@ -716,44 +738,45 @@ struct DiscordSkeleton: View {
     }
 }
 
+/// Reference `.field`: a 13 pt label above the box and the helper / counter row below it, both 20 pt inside
+/// the field edge; ~28 pt from the previous block.
 struct DiscordField<Content: View>: View {
     let label: CheinCopy
     var hint: CheinCopy?
     var error: CheinCopy?
     var counter: String?
-    var insetLabel = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            if !insetLabel {
-                DiscordText(copy: label, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
-            }
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            DiscordText(copy: label, style: .footnote, weight: .medium, color: CheinColor.textSecondary)
+                .padding(.horizontal, DiscordMeasure.labelInset)
+                .accessibilityAddTraits(.isHeader)
             content()
-                .overlay(alignment: .topLeading) {
-                    if insetLabel {
-                        DiscordText(copy: label, style: .caption, weight: .medium, color: CheinColor.textTertiary)
-                            .padding(.top, CheinRadius.s)
-                            .padding(.leading, CheinSpace.side)
-                            .allowsHitTesting(false)
+            if error != nil || hint != nil || counter != nil {
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                    if let error {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .font(.chein(.footnote, weight: .semibold))
+                            DiscordText(copy: error, style: .footnote, color: CheinColor.destructive)
+                        }
+                        .foregroundStyle(CheinColor.destructive)
+                    } else if let hint {
+                        DiscordText(copy: hint, style: .footnote, color: CheinColor.textTertiary)
+                    }
+                    Spacer(minLength: CheinRadius.s)
+                    if let counter {
+                        Text(counter)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
                     }
                 }
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
-                if let error {
-                    DiscordText(copy: error, style: .footnote, color: CheinColor.destructive)
-                } else if let hint {
-                    DiscordText(copy: hint, style: .footnote, color: CheinColor.textTertiary)
-                }
-                Spacer(minLength: CheinRadius.s)
-                if let counter {
-                    Text(counter)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
+                .padding(.horizontal, DiscordMeasure.labelInset)
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.cardGap)
+        .padding(.top, DiscordMeasure.formGap)
     }
 }
 
@@ -845,17 +868,18 @@ struct DiscordSearchField: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(spacing: CheinRadius.s) {
+        // Reference `.searchf`: 48 pt pill, 15 pt magnifier, prompt in the placeholder ink.
+        HStack(spacing: CheinRadius.xs) {
             Image(systemName: "magnifyingglass")
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-            TextField(prompt.text(lang), text: $text)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+            TextField(prompt.text(lang), text: $text, prompt: Text(prompt.text(lang)).foregroundStyle(CheinColor.placeholder))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .textFieldStyle(.plain)
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.fieldHeight)
+        .frame(minHeight: CheinHit.minimum + 4)
         .background(CheinColor.surface, in: Capsule())
         .padding(.horizontal, CheinSpace.side)
         .accessibilityLabel(prompt.text(lang))
@@ -886,20 +910,24 @@ struct DiscordChoice: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: DiscordMeasure.choiceTile, height: DiscordMeasure.choiceTile)
                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs - 2))
-                VStack(alignment: .leading, spacing: 2) {
-                    DiscordText(copy: title, style: .body, weight: .semibold)
-                    DiscordText(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                // Reference: the hairline starts at the text and runs to the card's trailing edge.
+                HStack(spacing: CheinRadius.s) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        DiscordText(copy: title, style: .body, weight: .semibold)
+                        DiscordText(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, CheinRadius.s)
+                    DiscordCheck(on: selected)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, CheinRadius.s)
+                .padding(.trailing, CheinSpace.side)
                 .overlay(alignment: .top) {
                     if separator {
                         Rectangle().fill(CheinColor.separator).frame(height: 0.5).accessibilityHidden(true)
                     }
                 }
-                DiscordCheck(on: selected)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.leading, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }

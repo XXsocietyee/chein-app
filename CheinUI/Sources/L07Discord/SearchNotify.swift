@@ -15,11 +15,11 @@ struct DiscordSearchPage: View {
     @State private var viewerDrag: CGFloat = 0
     @State private var viewerTaps = 0
 
+    /// Reference segmented control: 消息 · 成员 · 媒体 · 文件 · 置顶 (no 链接 tab).
     private let tabs: [CheinCopy] = [
         CheinCopy(zh: "消息", en: "Messages"),
         CheinCopy(zh: "成员", en: "Members"),
         CheinCopy(zh: "媒体", en: "Media"),
-        CheinCopy(zh: "链接", en: "Link"),
         CheinCopy(zh: "文件", en: "File"),
         CheinCopy(zh: "置顶", en: "Pin")
     ]
@@ -112,10 +112,8 @@ struct DiscordSearchPage: View {
         case 2:
             media
         case 3:
-            links
-        case 4:
             files
-        case 5:
+        case 4:
             pins
         default:
             messages
@@ -136,18 +134,19 @@ struct DiscordSearchPage: View {
                         Button {
                             session.open("channel-chat", params: ["id": chatID(hit)])
                         } label: {
+                            // Reference `.dcx-res`: 15 pt bold name, 12 pt channel line, 14 pt body in ink.
                             HStack(alignment: .top, spacing: CheinRadius.s) {
                                 DiscordAvatar(letter: hit.letter, tint: hit.tint, size: DiscordMeasure.avatar)
-                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     (Text(hit.name.text(lang))
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.subhead, weight: .bold))
                                         .foregroundStyle(CheinColor.textPrimary)
-                                    + Text("  ")
+                                    + Text(" ")
                                     + Text(channelLine(hit).text(lang))
-                                        .font(.chein(.footnote))
+                                        .font(.chein(.caption))
                                         .foregroundStyle(CheinColor.textTertiary))
                                     .fixedSize(horizontal: false, vertical: true)
-                                    DiscordText(copy: hit.body, style: .subhead, color: CheinColor.textSecondary)
+                                    DiscordText(copy: hit.body, style: .footnote, color: CheinColor.textPrimary.opacity(0.88))
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -313,25 +312,6 @@ struct DiscordSearchPage: View {
         case "群主": roleSwatch(0)
         case "管理员": roleSwatch(1)
         default: CheinColor.textPrimary
-        }
-    }
-
-    private var links: some View {
-        VStack(spacing: 0) {
-            resource(
-                symbol: "link",
-                title: CheinCopy(zh: "chein.cn/route/bund-night", en: "chein.cn/route/bund-night"),
-                detail: CheinCopy(zh: "外滩夜行路线 · #活动通知", en: "Bund Night Walk route · #event-notices")
-            ) {
-                session.show(CheinCopy(zh: "打开链接", en: "Open link"))
-            }
-            resource(
-                symbol: "link",
-                title: CheinCopy(zh: "chein.cn/t/t3", en: "chein.cn/t/t3"),
-                detail: CheinCopy(zh: "高温末日逃生 · #公告", en: "Heat Apocalypse Escape · #announcements")
-            ) {
-                session.show(CheinCopy(zh: "打开链接", en: "Open link"))
-            }
         }
     }
 
@@ -531,15 +511,16 @@ struct DiscordNotifyPage: View {
             session.open("channel-chat", params: ["id": chatID(notice.id)])
         } label: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
+                // Reference `.dcx-nt .sv`: 44 pt server tile.
                 if let icon = serverIcon(notice.id) {
                     CheinPicture(icon)
-                        .frame(width: 40, height: 40)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .clipShape(CheinRadius.continuous(CheinRadius.s))
                 } else {
                     Text(notice.letter)
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: 40, height: 40)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(serverFill(notice.id), in: CheinRadius.continuous(CheinRadius.s))
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -560,7 +541,7 @@ struct DiscordNotifyPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, 14)
+            .padding(.vertical, 17)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
