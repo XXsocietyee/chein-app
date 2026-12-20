@@ -46,16 +46,17 @@ enum L06People {
         }
     }
 
-    /// CH.people.you uses its own rose (#C2185B), distinct from the red channel icon.
+    /// Letter-avatar colours from CH.people / CH.channels (_shared.js), all drawn from `groupColors`.
     static func color(_ id: String) -> Color {
         switch id {
-        case "you": Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255)
-        case "c3": CheinColor.sealInk
-        case "lin", "c1": CheinColor.success
-        case "bei", "c2", "mo": CheinColor.accent
-        case "host": CheinColor.warning
-        case "hub", "c4": CheinColor.secondaryFill
-        default: CheinColor.surface
+        case "you": groupColors[5]
+        case "lin", "c1": groupColors[0]
+        case "bei", "c2": groupColors[1]
+        case "c3": groupColors[2]
+        case "host": groupColors[3]
+        case "mo": groupColors[4]
+        case "hub", "c4": groupColors[6]
+        default: groupColors[6]
         }
     }
 

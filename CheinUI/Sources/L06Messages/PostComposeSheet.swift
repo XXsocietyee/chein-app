@@ -73,22 +73,12 @@ struct PostComposeView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) { requestCancel() }
+                            .tint(CheinPaper.ink)
                             .disabled(busy && !uploading)
                             .accessibilityIdentifier("post-compose.cancel")
                     }
-                    if phase != "signed-out" && phase != "success" && phase != "review" {
-                        ToolbarItem(placement: .confirmationAction) {
-                            if busy {
-                                ProgressView()
-                            } else {
-                                Button((editing ? CheinCopy(zh: "保存", en: "Save") : CheinCopy(zh: "发布", en: "Publish")).text(lang)) {
-                                    publish()
-                                }
-                                .disabled(!canPublish)
-                                .accessibilityIdentifier("post-compose.publish")
-                            }
-                        }
-                    } else if phase == "success" || phase == "review" {
+                    // 发布 / 保存 is the footer pill (`.th2-cfoot .channel-pub`), docked above the keyboard.
+                    if phase == "success" || phase == "review" {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(CheinCopy(zh: "完成", en: "Done").text(lang)) { closeComposer() }
                         }
@@ -161,7 +151,7 @@ struct PostComposeView: View {
                 Text(CheinCopy(zh: "登录后分享你的城市故事", en: "Sign in to share your city story").text(lang))
             } actions: {
                 Button(CheinCopy(zh: "登录", en: "Sign in").text(lang)) { session.go("login") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cheinPrimary)
             }
         } else if phase == "success" || phase == "review" {
             done
@@ -310,6 +300,7 @@ struct PostComposeView: View {
                 .monospacedDigit()
                 .foregroundStyle(text.count >= L06PostComposeRules.maxBody ? CheinColor.destructive : CheinPaper.ink3)
                 .accessibilityLabel(Text(CheinCopy(zh: "已输入 \(text.count) 字，最多 \(L06PostComposeRules.maxBody)", en: "\(text.count) of \(L06PostComposeRules.maxBody) characters").text(lang)))
+            publishPill
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
@@ -318,6 +309,33 @@ struct PostComposeView: View {
             Rectangle().fill(CheinPaper.line).frame(height: 0.5)
         }
         .background(CheinPaper.card.opacity(0.95))
+    }
+
+    /// `.channel-pub`: the 发布 / 保存 pill at the end of the footer — ink when it can publish, raised and dim when
+    /// it can't (`.off`), a spinner in place of the label while publishing (no second tap).
+    private var publishPill: some View {
+        let label = (editing ? CheinCopy(zh: "保存", en: "Save") : CheinCopy(zh: "发布", en: "Publish")).text(lang)
+        return Button { publish() } label: {
+            ZStack {
+                Text(label)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(canPublish ? CheinPaper.onPrimary : CheinPaper.ink3)
+                    .opacity(busy ? 0 : 1)
+                if busy {
+                    ProgressView().tint(CheinPaper.onPrimary)
+                }
+            }
+            .padding(.horizontal, 18)
+            .frame(minWidth: 66, minHeight: 36)
+            .background(canPublish || busy ? CheinPaper.primary : CheinPaper.raised, in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(L06PressStyle())
+        .disabled(!canPublish || busy)
+        .animation(CheinMotion.press, value: canPublish)
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier("post-compose.publish")
     }
 
     @ViewBuilder
@@ -392,7 +410,7 @@ struct PostComposeView: View {
                   : CheinCopy(zh: "已出现在帖文最上面", en: "Now at the top of Posts")).text(lang))
         } actions: {
             Button(CheinCopy(zh: "去广场看看", en: "Visit the Plaza").text(lang)) { goFeed() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cheinPrimary)
         }
     }
 

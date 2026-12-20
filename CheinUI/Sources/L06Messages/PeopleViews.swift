@@ -18,10 +18,12 @@ fileprivate enum L06PeopleProfileMetrics {
     static let fadeHeight: CGFloat = CheinSpace.sectionTop * 8
     /// `bindHeroTitle`: the nav title fades in after 200 pt of scroll.
     static let heroPast: CGFloat = CheinSpace.rowHeight * 3 + CheinRadius.s + 2
-    /// `.channel-pf .ring` (71 pt).
-    static let ring: CGFloat = CheinSpace.rowHeight + CheinRadius.xs + 1
+    /// `.channel-pf .ring` (84 pt, r3-pf-1219f).
+    static let ring: CGFloat = 84
+    /// `.acts .btn { height: 46px }`; `.r3-msg { width: 96px }`.
+    static let act: CGFloat = 46
+    static let message: CGFloat = 96
     static let bar: CGFloat = CheinHit.minimum + CheinRadius.xs
-    static let thumb: CGFloat = CheinRadius.l + CheinRadius.xs
 }
 
 fileprivate struct L06PeoplePost: Identifiable {
@@ -59,7 +61,6 @@ struct FriendProfileView: View {
     @State private var ready = false
     @State private var shown = false
     @State private var pulse = false
-    @Namespace private var tabSpace
 
     private var book: L06PeopleBook { .shared }
     private var empty: Bool { phase == "empty" }
@@ -178,7 +179,7 @@ struct FriendProfileView: View {
             }
             .frame(height: 0)
             identity
-                .padding(.top, CheinHit.minimum)
+                .padding(.top, CheinRadius.xs)
                 .modifier(L06PeopleRise(shown: shown, step: 0))
             stats
                 .modifier(L06PeopleRise(shown: shown, step: 1))
@@ -207,25 +208,25 @@ struct FriendProfileView: View {
     }
 
     private var identity: some View {
-        HStack(alignment: .center, spacing: CheinRadius.m - 2) {
+        HStack(alignment: .center, spacing: CheinRadius.m) {
             Button { present(.avatar) } label: { ring }
                 .buttonStyle(L06ChannelViewsPressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "查看头像", en: "View avatar").text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                L06Label(name, style: .title3, weight: .bold)
-                L06Label(empty ? CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City Explorer") : L06People.level(person), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                L06Label(name, style: .title2, weight: .bold)
+                L06Label(empty ? CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City Explorer") : L06People.level(person), style: .footnote, weight: .semibold, color: CheinColor.textTertiary)
                 HStack(spacing: CheinRadius.xs / 2) {
                     Image(systemName: "safari")
                         .font(.chein(.caption, weight: .semibold))
                         .accessibilityHidden(true)
                     L06Label(L06People.city(person), style: .caption)
                 }
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.textTertiary)
                 .padding(.top, CheinRadius.xs / 2)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private var ring: some View {
@@ -247,37 +248,42 @@ struct FriendProfileView: View {
         .frame(width: size, height: size)
     }
 
+    /// r3-pf-1219f: big left-aligned numbers (30 pt heavy, tabular), 13 pt tertiary labels, 36 pt apart, no divider.
     private var stats: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 36) {
             stat(CheinCopy(zh: "关注", en: "Following"), value: empty ? 0 : L06People.following(person), tab: "0")
-            Rectangle()
-                .fill(CheinColor.textTertiary)
-                .frame(width: 0.5, height: CheinSpace.sectionTop)
-                .accessibilityHidden(true)
             stat(CheinCopy(zh: "粉丝", en: "Followers"), value: fans, tab: "1")
+            statValue(CheinCopy(zh: "帖文", en: "Posts"), value: profilePosts.count)
+                .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.bottom, CheinRadius.m + 2)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent + 2)
+        .padding(.bottom, CheinSpace.titleToContent - 2)
     }
 
     private func stat(_ title: CheinCopy, value: Int, tab: String) -> some View {
         Button {
             session.go(CheinLink.to("follow-list"), context: ["tab": tab, "person": person])
         } label: {
-            VStack(spacing: 0) {
-                Text("\(value)")
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .contentTransition(.numericText())
-                    .animation(CheinMotion.pop, value: value)
-                L06Label(title, style: .caption, color: CheinColor.textSecondary, alignment: .center)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
+            statValue(title, value: value)
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func statValue(_ title: CheinCopy, value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(value)")
+                .font(.chein(.title1, weight: .heavy))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.textPrimary)
+                .contentTransition(.numericText())
+                .animation(CheinMotion.pop, value: value)
+            L06Label(title, style: .footnote, color: CheinColor.textTertiary)
+        }
     }
 
     private var blockedBanner: some View {
@@ -302,6 +308,7 @@ struct FriendProfileView: View {
         .padding(.bottom, CheinRadius.s)
     }
 
+    /// `.acts`: 关注 (primary, flexible) · 私信 (secondary, 96 pt) · ⋯ (46 pt glass circle), all 46 pt tall.
     private var actionRow: some View {
         HStack(spacing: CheinRadius.xs + 2) {
             Button(action: follow) {
@@ -316,26 +323,54 @@ struct FriendProfileView: View {
                         .font(.chein(.body, weight: .semibold))
                 }
                 .foregroundStyle(following ? CheinColor.textPrimary : CheinColor.primaryText)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + 2)
-                .background(following ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
+                .frame(maxWidth: .infinity, minHeight: L06PeopleProfileMetrics.act)
+                .background(following ? CheinColor.raised : CheinColor.primaryFill, in: Capsule())
                 .contentShape(Capsule())
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .animation(CheinMotion.pop, value: following)
             .accessibilityHint(Text(followHint.text(lang)))
+            Button(action: message) {
+                Text(CheinCopy(zh: "私信", en: "Message").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: L06PeopleProfileMetrics.message)
+                    .frame(minHeight: L06PeopleProfileMetrics.act)
+                    .background(CheinColor.raised, in: Capsule())
+                    .overlay(Capsule().strokeBorder(CheinColor.separator, lineWidth: 0.5))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(L06ChannelViewsPressStyle())
             Button(action: more) {
                 Image(systemName: "ellipsis")
                     .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(width: CheinHit.minimum + 2, height: CheinHit.minimum + 2)
-                    .background(CheinColor.primaryFill.opacity(0.8), in: CheinRadius.continuous(CheinRadius.s))
-                    .contentShape(Rectangle())
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: L06PeopleProfileMetrics.act, height: L06PeopleProfileMetrics.act)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.separator, lineWidth: 0.5))
+                    .contentShape(Circle())
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.bottom, CheinSpace.titleToContent)
+    }
+
+    /// `私信`: signed out → login; blocked → toast; otherwise the direct chat with this player.
+    private func message() {
+        menuToken = nil
+        if signedOut {
+            session.go(CheinLink.to("login"))
+            return
+        }
+        if blocked {
+            session.toast("已拉黑，无法发消息", "You blocked this player", haptic: .warning)
+            return
+        }
+        session.go(CheinLink.to("im-chat"), state: "normal", context: ["peer": person])
     }
 
     private var followHint: CheinCopy {
@@ -344,46 +379,11 @@ struct FriendProfileView: View {
         return CheinCopy(zh: "", en: "")
     }
 
-    /// `ui.seg(['帖文','成就','关于'], 0, 'pft')` — the mini-program cy-tabs `fill` variant: equal-width labels and a
-    /// short 36 pt bar that springs between them.
+    /// `ui.seg(['帖文','成就','关于'], 0, 'pft', 'segmented')` — the prototype segmented control (L06BoxSwitch).
     private var tabBar: some View {
         let titles = [CheinCopy(zh: "帖文", en: "Posts"), CheinCopy(zh: "成就", en: "Achievements"), CheinCopy(zh: "关于", en: "About")]
-        return HStack(spacing: 0) {
-            ForEach(0..<titles.count, id: \.self) { index in
-                Button {
-                    guard tab != index else { return }
-                    session.bump(.selection)
-                    withAnimation(CheinMotion.pop) { tab = index }
-                } label: {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        L06Label(titles[index], style: .subhead, weight: tab == index ? .bold : .semibold, color: tab == index ? CheinColor.textPrimary : CheinColor.textSecondary, lines: 1, alignment: .center)
-                            .minimumScaleFactor(0.85)
-                        Spacer(minLength: 0)
-                        ZStack {
-                            if tab == index {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: L06PeopleProfileMetrics.thumb, height: 3)
-                                    .matchedGeometryEffect(id: "thumb", in: tabSpace)
-                            }
-                        }
-                        .frame(height: 3)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(titles[index].text(lang)))
-                .accessibilityAddTraits(tab == index ? AccessibilityTraits.isSelected : AccessibilityTraits())
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.textTertiary.opacity(0.3))
-                .frame(height: 1)
-                .accessibilityHidden(true)
-        }
+        return L06BoxSwitch(titles: titles, selection: $tab)
+            .padding(.horizontal, CheinSpace.side)
     }
 
     // MARK: panes
@@ -874,7 +874,7 @@ struct BlockedUsersView: View {
                                     .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
                             }
                         }
-                        L06PeopleFoot(copy: CheinCopy(zh: "被拉黑的人不能私信你、评论你的帖文，也看不到你的漫游动态。对方不会收到通知。", en: "Blocked people can't message you, comment on your posts, or see your roam activity. They won't be notified."))
+                        L06PeopleFoot(copy: CheinCopy(zh: "对方无法私信、评论或看到你的动态", en: "They can't message you, comment, or see your activity"))
                         if deviceOnly {
                             L06PeopleFoot(copy: CheinCopy(zh: "这里只列出在这台设备上拉黑的人。", en: "Only people you blocked on this device are listed."))
                         }
@@ -1016,14 +1016,14 @@ struct SocialPrivacyView: View {
                         L06PeopleToggleCell(title: CheinCopy(zh: "在帖文里显示我的城市", en: "Show my city in posts"), separator: true, isOn: $showCity) { _ in
                             session.bump(.selection)
                         }
-                        L06PeopleToggleCell(title: CheinCopy(zh: "允许别人改编我的玩法", en: "Allow others to remix my gameplay"), subtitle: CheinCopy(zh: "改编会注明出处", en: "Remixes credit the original"), separator: true, isOn: $remix) { _ in
+                        L06PeopleToggleCell(title: CheinCopy(zh: "允许别人改编我的玩法", en: "Allow others to remix my gameplay"), subtitle: CheinCopy(zh: "注明出处", en: "With credit"), separator: true, isOn: $remix) { _ in
                             session.bump(.selection)
                         }
                     }
                     L06PeopleGroupTitle(copy: CheinCopy(zh: "漫游", en: "Roam"))
                         .padding(.top, -CheinSpace.cardGap)
                     L06PeopleGroup {
-                        L06PeopleToggleCell(title: CheinCopy(zh: "在地图上显示我的状态", en: "Show my status on the map"), subtitle: CheinCopy(zh: "关闭后不显示实时位置，打卡匿名", en: "When off, your live location isn't shown and check-ins are anonymous"), isOn: $mapStatus) { _ in
+                        L06PeopleToggleCell(title: CheinCopy(zh: "在地图上显示我的状态", en: "Show my status on the map"), subtitle: CheinCopy(zh: "关闭后打卡匿名", en: "When off, check-ins are anonymous"), isOn: $mapStatus) { _ in
                             session.bump(.selection)
                         }
                         L06PeopleToggleCell(title: CheinCopy(zh: "附近的人可以看到我", en: "People nearby can see me"), separator: true, isOn: $nearby) { _ in
