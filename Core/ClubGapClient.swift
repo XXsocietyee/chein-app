@@ -183,6 +183,14 @@ public struct ClubGapSurface: Equatable, Sendable, Identifiable {
 
     public func title(chinese: Bool) -> String { chinese ? titleZH : titleEN }
 
+    /// QA-124: the rows a screen may offer. `api/club/group-code`, `workbench`, `events`, `notices` (and the other
+    /// G7 `.missing` rows) have no backend controller (docs/parity-g7/routes-confirmed-missing.txt,
+    /// docs/parity-g2/api-ops.md): their entry points are hidden instead of offering a call that cannot succeed.
+    /// Group codes are issued through `api/verify/groupcode/issue` by the club governance flow, not this catalog.
+    public static var available: [ClubGapSurface] {
+        all.filter { !ChinaReviewedRouteCapability.isBackendMissing("/" + $0.path) }
+    }
+
     public static let all: [ClubGapSurface] = [
         .init(path: ClubGapPaths.evidence, method: "POST", titleEN: "Quality evidence", titleZH: "质量证据", fields: ["clubId": .number(1), "topicId": .number(2), "dimension": .text("DELIVERY_SAFETY"), "evidenceHash": .text(String(repeating: "a", count: 64))]),
         .init(path: ClubGapPaths.activityCancel, method: "POST", titleEN: "Cancel waitlist", titleZH: "取消候补", fields: ["activityId": .number(2)]),
