@@ -314,7 +314,7 @@ public struct CheinSealList: View {
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, row.lead.isPicture ? 8 : 14)
+        .padding(.vertical, row.lead.isPicture ? 8 : row.dense ? 10 : 14)
         .frame(maxWidth: .infinity, minHeight: row.dense ? CheinSealMetric.denseRow : CheinSealMetric.row, alignment: .leading)
         .contentShape(Rectangle())
     }
