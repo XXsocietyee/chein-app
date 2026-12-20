@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Direction A 朱印, the approved prototype's player skin (proto `a1-skin-1219f.js` / `00-r2-1219f.js`): warm paper-dark
 /// ground, cream ink, vermilion seals and perforated stamp covers. Merchant pages keep the light set (`CheinColor`).
@@ -28,6 +31,29 @@ public enum CheinPaper {
     /// `--r2-btn` / `--r2-on-btn` primary capsule.
     public static let primary = ink
     public static let onPrimary = ground
+    /// `--r2-accent` links and the tinted button (写评价, 全部 23 条).
+    public static let accent = Color(red: 0xFF / 255, green: 0x6F / 255, blue: 0x61 / 255)
+    /// `--r2-jade` open / available dots.
+    public static let jade = Color(red: 0x5F / 255, green: 0xC2 / 255, blue: 0xA4 / 255)
+    /// `--r2-raised` placeholder media and the timeline step discs.
+    public static let raised = Color(red: 0x2E / 255, green: 0x26 / 255, blue: 0x1F / 255)
+    /// `.a1-searchf` field fill (search page) and the deeper results-bar fill.
+    public static let searchFill = Color(red: 118 / 255, green: 104 / 255, blue: 88 / 255).opacity(0.24)
+    public static let searchFillDeep = Color(red: 118 / 255, green: 104 / 255, blue: 88 / 255).opacity(0.32)
+    /// `.a1-row .li` icon squares on the search page, in category order (城市探索 美食 摄影 夜游 骑行 书店 自然 亲子).
+    public static let categoryTints: [Color] = [
+        Color(red: 0xB8 / 255, green: 0x28 / 255, blue: 0x1F / 255),
+        Color(red: 0x9A / 255, green: 0x5B / 255, blue: 0x00 / 255),
+        Color(red: 0x33 / 255, green: 0x41 / 255, blue: 0x5C / 255),
+        Color(red: 0x3D / 255, green: 0x2B / 255, blue: 0x1F / 255),
+        Color(red: 0x1F / 255, green: 0x6E / 255, blue: 0x5A / 255),
+        Color(red: 0x7A / 255, green: 0x2E / 255, blue: 0x3B / 255),
+        Color(red: 0x2E / 255, green: 0x4A / 255, blue: 0x3A / 255),
+        Color(red: 0x5A / 255, green: 0x4E / 255, blue: 0x42 / 255)
+    ]
+    /// `.a1-row .li` 在地图上找 and the warning row.
+    public static let mapTint = categoryTints[4]
+    public static let warnTint = categoryTints[1]
 }
 
 extension Font {
@@ -157,6 +183,319 @@ public struct CheinDockButtonStyle: ButtonStyle {
                 }
             }
             .contentShape(kind == .primary ? AnyShape(Capsule()) : AnyShape(Circle()))
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+// MARK: - r2 grouped list kit (proto ticketing-a/00-r2-1219f.js `.r2-sec` / `.r2-list` / `.r2-row`)
+
+/// `.r2-sec`: 22 pt bold section title on the 20 pt margin, an optional trailing value (15 pt), 30 pt above, 12 below.
+public struct CheinPaperSection<Trailing: View>: View {
+    private let title: String
+    private let top: CGFloat
+    private let trailing: Trailing
+
+    public init(_ title: String, top: CGFloat = 30, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.top = top
+        self.trailing = trailing()
+    }
+
+    public var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            trailing
+                .font(.chein(.subhead, weight: .medium))
+        }
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.top, top)
+        .padding(.bottom, 12)
+    }
+}
+
+extension CheinPaperSection where Trailing == EmptyView {
+    public init(_ title: String, top: CGFloat = 30) {
+        self.init(title, top: top) { EmptyView() }
+    }
+}
+
+public enum CheinPaperMetric {
+    /// Page side margin of the 朱印 skin (`margin: 0 20px`).
+    public static let side: CGFloat = 20
+    /// `.r2-list` corner.
+    public static let listRadius: CGFloat = 22
+    /// `.a1-list` corner (search page).
+    public static let a1Radius: CGFloat = 20
+}
+
+/// `.r2-list`: card fill, 22 pt corner, 20 pt side margin. Rows inside draw their own hairline.
+public struct CheinPaperList<Content: View>: View {
+    private let radius: CGFloat
+    private let content: Content
+
+    public init(radius: CGFloat = CheinPaperMetric.listRadius, @ViewBuilder content: () -> Content) {
+        self.radius = radius
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) { content }
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .padding(.horizontal, CheinPaperMetric.side)
+    }
+}
+
+/// `.r2-row + .r2-row::before`: the 0.5 pt hairline from `inset` to the trailing edge.
+public struct CheinPaperHairline: View {
+    private let inset: CGFloat
+    public init(inset: CGFloat = 16) { self.inset = inset }
+    public var body: some View {
+        Rectangle()
+            .fill(CheinPaper.line)
+            .frame(height: 0.5)
+            .padding(.leading, inset)
+            .accessibilityHidden(true)
+    }
+}
+
+/// `.r2-lead.ic`: 40 pt rounded square tinted 16 % with the symbol in the tint.
+public struct CheinPaperLeadIcon: View {
+    private let symbol: String
+    private let tint: Color
+    private let size: CGFloat
+    private let radius: CGFloat
+    private let solid: Bool
+
+    /// `solid: true` is the search page's `.a1-row .li` (30 pt, radius 8, white glyph on the tint).
+    public init(_ symbol: String, tint: Color = CheinPaper.ink, size: CGFloat = 40, radius: CGFloat = 12, solid: Bool = false) {
+        self.symbol = symbol
+        self.tint = tint
+        self.size = size
+        self.radius = radius
+        self.solid = solid
+    }
+
+    public var body: some View {
+        Image(systemName: symbol)
+            .font(.chein(solid ? .subhead : .body, weight: .semibold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(solid ? Color.white : tint)
+            .frame(width: size, height: size)
+            .background(solid ? tint : tint.opacity(0.16), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// `.r2-row`: 68 pt minimum, 12 / 16 padding, 14 pt gap; title 17 medium, one secondary line 15 ink2,
+/// a trailing value and the ink3 chevron. Pressed rows take the 6 % ink fill.
+public struct CheinPaperRow<Lead: View, Trailing: View>: View {
+    private let title: String
+    private let subtitle: String?
+    private let chevron: Bool
+    private let separator: CGFloat?
+    private let minHeight: CGFloat
+    private let titleWeight: Font.Weight
+    private let action: (() -> Void)?
+    private let lead: Lead
+    private let trailing: Trailing
+
+    public init(
+        _ title: String,
+        subtitle: String? = nil,
+        chevron: Bool = true,
+        separator: CGFloat? = nil,
+        minHeight: CGFloat = 68,
+        titleWeight: Font.Weight = .medium,
+        action: (() -> Void)? = nil,
+        @ViewBuilder lead: () -> Lead,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.chevron = chevron
+        self.separator = separator
+        self.minHeight = minHeight
+        self.titleWeight = titleWeight
+        self.action = action
+        self.lead = lead()
+        self.trailing = trailing()
+    }
+
+    private var rowBody: some View {
+        HStack(spacing: 14) {
+            lead
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.chein(.body, weight: titleWeight))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+        .overlay(alignment: .top) {
+            if let separator { CheinPaperHairline(inset: separator) }
+        }
+        .contentShape(Rectangle())
+    }
+
+    public var body: some View {
+        if let action {
+            Button(action: action) { rowBody }
+                .buttonStyle(CheinPaperRowPress())
+        } else {
+            rowBody.accessibilityElement(children: .combine)
+        }
+    }
+}
+
+extension CheinPaperRow where Trailing == EmptyView {
+    public init(_ title: String, subtitle: String? = nil, chevron: Bool = true, separator: CGFloat? = nil, minHeight: CGFloat = 68, titleWeight: Font.Weight = .medium, action: (() -> Void)? = nil, @ViewBuilder lead: () -> Lead) {
+        self.init(title, subtitle: subtitle, chevron: chevron, separator: separator, minHeight: minHeight, titleWeight: titleWeight, action: action, lead: lead) { EmptyView() }
+    }
+}
+
+/// `.r2-row.tap:active`: 6 % ink wash, no scale.
+public struct CheinPaperRowPress: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? CheinPaper.press : Color.clear)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// `.r2-dot`: a 7 pt dot and a 13 pt word.
+public struct CheinPaperDot: View {
+    private let text: String
+    private let color: Color
+    private let style: CheinTextStyle
+    public init(_ text: String, color: Color = CheinPaper.jade, style: CheinTextStyle = .footnote) {
+        self.text = text
+        self.color = color
+        self.style = style
+    }
+    public var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true)
+            Text(text)
+                .font(.chein(style, weight: .medium))
+                .foregroundStyle(CheinPaper.ink2)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// `.r2a-stars`: five gold stars, unlit ones at 28 %.
+public struct CheinPaperStars: View {
+    private let lit: Int
+    private let size: CGFloat
+    public init(_ lit: Int = 5, size: CGFloat = 11) {
+        self.lit = lit
+        self.size = size
+    }
+    public var body: some View {
+        HStack(spacing: 1) {
+            ForEach(0..<5, id: \.self) { index in
+                Image(systemName: "star.fill")
+                    .resizable()
+                    .frame(width: size, height: size)
+                    .opacity(index < lit ? 1 : 0.28)
+            }
+        }
+        .foregroundStyle(CheinPaper.gold)
+        .accessibilityHidden(true)
+    }
+}
+
+/// `.chips button` / `.a1-recent button` on the 朱印 skin: 34 pt capsule, 14 pt sides, 15 medium; selected is
+/// cream on ink, unselected the press fill with a hairline. The hit area is padded to 44 pt.
+public struct CheinPaperChip: View {
+    private let title: String
+    private let symbol: String?
+    private let isOn: Bool
+    private let action: () -> Void
+
+    public init(_ title: String, symbol: String? = nil, isOn: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.isOn = isOn
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink3)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(.chein(.subhead, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isOn ? CheinPaper.onPrimary : CheinPaper.ink)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .background(isOn ? CheinPaper.primary : CheinPaper.press, in: Capsule())
+            .overlay { Capsule().strokeBorder(CheinPaper.line, lineWidth: isOn ? 0 : 0.5) }
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinPressStyle(.pill))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+extension Font {
+    /// `--sysd` display figures above the text-style range (the 44 pt review score): the system face at `size`,
+    /// scaled with Dynamic Type through `style`'s metrics.
+    public static func cheinFigure(_ size: CGFloat, weight: Font.Weight = .bold, relativeTo style: Font.TextStyle) -> Font {
+        #if canImport(UIKit)
+        let metric: UIFont.TextStyle = style == .largeTitle ? .largeTitle : (style == .title ? .title1 : .title2)
+        let scaled = UIFontMetrics(forTextStyle: metric).scaledValue(for: size)
+        #else
+        let scaled = size
+        #endif
+        return .system(size: scaled, weight: weight, design: .default)
+    }
+}
+
+/// `.r2-btn.tinted`: 44 pt capsule, accent at 16 % behind accent text, 15 semibold, 20 pt sides.
+public struct CheinPaperTintedButtonStyle: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinPaper.accent)
+            .lineLimit(1)
+            .padding(.horizontal, 20)
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinPaper.accent.opacity(0.16), in: Capsule())
+            .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }

@@ -806,3 +806,60 @@ extension View {
         }
     }
 }
+
+extension View {
+    /// Inline system title (a detail page, the hero carries the large title).
+    @ViewBuilder
+    func l17InlineTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
+
+    /// The toolbar row's backdrop. iOS 26 draws the system scroll edge effect under the bar by itself; before it
+    /// the bar material shows once content has scrolled under it (`edge`), and stays clear at rest.
+    @ViewBuilder
+    func l17NavEdge(_ edge: Bool) -> some View {
+        #if os(iOS)
+        if L17ScrollEdge.isSystem {
+            self
+        } else {
+            toolbarBackground(edge ? .visible : .hidden, for: .navigationBar)
+        }
+        #else
+        self
+        #endif
+    }
+
+    /// A pushed detail page hides the tab bar, so it reserves no tab-bar space at the bottom.
+    @ViewBuilder
+    func l17HidesTabBar() -> some View {
+        #if os(iOS)
+        toolbar(.hidden, for: .tabBar)
+        #else
+        self
+        #endif
+    }
+
+    /// The page's bottom action bar, pinned to the bottom safe area. On iOS 26 it is a `safeAreaBar`, so the system
+    /// scroll edge effect is its backdrop; before it a `safeAreaInset` over a fade into the page ground.
+    @ViewBuilder
+    func l17BottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            safeAreaBar(edge: .bottom, spacing: 0, content: bar)
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0) {
+                bar()
+                    .background {
+                        LinearGradient(stops: [.init(color: CheinPaper.ground.opacity(0), location: 0), .init(color: CheinPaper.ground, location: 0.36)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea(edges: .bottom)
+                            .allowsHitTesting(false)
+                    }
+            }
+        }
+    }
+}

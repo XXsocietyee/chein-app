@@ -30,8 +30,7 @@ struct L02Search: View {
     private var categoryTiles: [(CheinCopy, String)] {
         guard let liveEntry else { return L02SearchData.categories }
         return liveEntry.categories.map { item in
-            let symbol = L02SearchData.categories.first(where: { item.name.contains($0.0.zh) })?.1 ?? "square.grid.2x2"
-            return (L02Live.copy(item.name), symbol)
+            (L02Live.copy(item.name), L02SearchPaper.symbol(forCategory: item.name))
         }
     }
 
@@ -57,29 +56,43 @@ struct L02Search: View {
         }
     }
 
+    // proto zzz-a1-1219f.js `search` (Direction A, ref handoff/parity-ref-1220/search.png): large title, the
+    // `.a1-searchf` field with 筛选 inside, 最近 / 热门 chip rows, the 类别 grouped list and 在地图上找.
     var body: some View {
         ZStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     searchBar
-                        .padding(.top, CheinSpace.cardGap / 2)
                     if showHistory { historyBlock }
                     if !hotWords.isEmpty {
-                        section(CheinCopy(zh: "推荐搜索", en: "Suggested searches").l02(lang))
-                        keywordWrap(hotWords, riseFirst: false)
+                        sectionHead(CheinCopy(zh: "热门", en: "Popular").l02(lang))
+                            .padding(.top, showHistory ? 24 : 8)
+                        keywordWrap(hotWords, recent: false)
                     }
                     if catState != "no-category" {
-                        section(CheinCopy(zh: "类别", en: "Category").l02(lang))
+                        Text(CheinCopy(zh: "类别", en: "Category").l02(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .padding(.horizontal, 36)
+                            .padding(.top, 28)
+                            .padding(.bottom, 8)
+                            .accessibilityAddTraits(.isHeader)
                         categories
                     }
                     mapButton
                 }
+                .padding(.bottom, 32)
             }
             .scrollDismissesKeyboard(.interactively)
-            if confirmClear { clearDialog }
             if showFilter { filterSheet }
         }
-        .animation(CheinMotion.pop, value: confirmClear)
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .alert(CheinCopy(zh: "清除最近搜索？", en: "Clear recent searches?").l02(lang), isPresented: $confirmClear) {
+            Button(CheinCopy(zh: "清除", en: "Clear").l02(lang), role: .destructive) { clearHistory() }
+            Button(L02Copy.cancel.l02(lang), role: .cancel) {}
+        } message: {
+            Text(CheinCopy(zh: "只清除这台设备上最近 10 条搜索记录。", en: "Only clears the 10 most recent searches on this device.").l02(lang))
+        }
         .l02Screen()
         .l02SNBar(L02Copy.search.l02(lang), onBack: { invalidateSearch(); session.pop() })
         .cheinHaptic(.success, trigger: done)
@@ -92,105 +105,123 @@ struct L02Search: View {
 
     // MARK: bar
 
+    /// `.a1-searchf`: 40 pt (44 with Dynamic Type headroom), 12 pt corner, 12 pt sides, the warm translucent fill;
+    /// 16 pt magnifier, 17 pt text, the 18 pt clear disc and the 32 pt 筛选 glyph inside the field.
     private var searchBar: some View {
-        HStack(spacing: CheinSpace.cardGap / 2) {
-            HStack(spacing: CheinSpace.cardGap / 2) {
-                Image(systemName: "magnifyingglass")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .accessibilityHidden(true)
-                TextField(CheinCopy(zh: "搜索主题、活动、店铺", en: "Search themes, events, shops").l02(lang), text: Binding(
-                    get: { query },
-                    set: { invalidateSearch(); query = $0 }
-                ))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .focused($focused)
-                    .submitLabel(.search)
-                    .onSubmit { go(query) }
-                    .accessibilityLabel(Text(L02Copy.search.l02(lang)))
-                    .accessibilityIdentifier("search.query")
-                if !query.isEmpty {
-                    clearButton
-                        .transition(.scale.combined(with: .opacity))
-                }
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+                .accessibilityHidden(true)
+            TextField(
+                "",
+                text: Binding(get: { query }, set: { invalidateSearch(); query = $0 }),
+                prompt: Text(CheinCopy(zh: "主题、活动、店铺", en: "Themes, events, shops").l02(lang)).foregroundStyle(CheinPaper.ink3)
+            )
+                .font(.chein(.body))
+                .foregroundStyle(CheinPaper.ink)
+                .tint(CheinPaper.accent)
+                .focused($focused)
+                .submitLabel(.search)
+                .onSubmit { go(query) }
+                .accessibilityLabel(Text(L02Copy.search.l02(lang)))
+                .accessibilityIdentifier("search.query")
+            if !query.isEmpty {
+                eraseButton
+                    .transition(.scale.combined(with: .opacity))
             }
-            .padding(.leading, CheinRadius.s)
-            .frame(minHeight: CheinHit.minimum + 4)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
-            .animation(CheinMotion.pop, value: query.isEmpty)
             filterButton
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.leading, 12)
+        .frame(minHeight: CheinHit.minimum)
+        .background(CheinPaper.searchFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .animation(CheinMotion.pop, value: query.isEmpty)
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.top, 4)
+        .padding(.bottom, 14)
     }
 
-    /// `.home-search-sx`: 20 pt grey disc with a black ✕, hit area 44 pt; clears and keeps the keyboard up.
-    private var clearButton: some View {
+    /// `.a1-searchf .x`: the text-field erase disc (FORMS-REVOLUT trailing ⓧ while editing), not a close button;
+    /// 18 pt in 35 % ink with the dark glyph, 44 pt tall hit area, keeps the keyboard up.
+    private var eraseButton: some View {
         Button {
             invalidateSearch()
             query = ""
             focused = true
         } label: {
-            // `.home-search-sx`: a 20-pt grey disc with a small black ✕ inside the 44-pt hit area.
             Image(systemName: "xmark")
                 .font(.chein(.caption, weight: .heavy))
                 .imageScale(.small)
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinRadius.xs * 2.5, height: CheinRadius.xs * 2.5)
-                .background(CheinColor.textPrimary.opacity(0.55), in: Circle())
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .foregroundStyle(CheinPaper.ground)
+                .frame(width: 18, height: 18)
+                .background(CheinPaper.ink.opacity(0.35), in: Circle())
+                .frame(width: 32, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
         .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Remove").l02(lang)))
     }
 
+    /// `.glass-btn.plain` 筛选 inside the field: the three-line filter glyph, 44 pt hit area.
     private var filterButton: some View {
-        L02SearchFilterButton {
+        Button {
             focused = false
             invalidateSearch()
             showFilter = true
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.chein(.body, weight: .semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(CheinPaper.ink)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(L02PressStyle(scale: 0.9))
+        .accessibilityLabel(Text(CheinCopy(zh: "筛选", en: "Filter").l02(lang)))
     }
 
     // MARK: history / keywords
 
+    /// `.a1-head` 最近 (17 bold) with the quiet 清除, then the clock chips.
     private var historyBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
-            section(CheinCopy(zh: "搜索历史", en: "Search history").l02(lang)) {
+            sectionHead(CheinCopy(zh: "最近", en: "Recent").l02(lang)) {
                 Button {
                     focused = false
                     confirmClear = true
                 } label: {
-                    Text(CheinCopy(zh: "清空", en: "Clear").l02(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(168.0 / 248.0))
+                    Text(CheinCopy(zh: "清除", en: "Clear").l02(lang))
+                        .font(.chein(.subhead, weight: .medium))
+                        .foregroundStyle(CheinPaper.ink2)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L02PressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "清空搜索历史", en: "Clear search history").l02(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "清除最近搜索", en: "Clear recent searches").l02(lang)))
             }
-            keywordWrap(session.history, riseFirst: true)
+            .padding(.top, 8)
+            keywordWrap(session.history, recent: true)
         }
         .transition(.opacity)
     }
 
-    private func keywordWrap(_ words: [String], riseFirst: Bool) -> some View {
-        L02SearchFlow(spacing: CheinSpace.cardGap / 2) {
+    /// `.a1-recent`: wrapped 34 pt chips, 8 pt apart; recent ones lead with the ink3 clock.
+    private func keywordWrap(_ words: [String], recent: Bool) -> some View {
+        L02SearchFlow(spacing: 8) {
             ForEach(Array(words.enumerated()), id: \.element) { index, word in
-                L02SRKeyChip(
-                    title: CheinCopy(zh: word, en: englishWord(word)).l02(lang),
-                    label: CheinCopy(zh: "搜索\(word)", en: "Search \(englishWord(word))").l02(lang),
-                    rise: riseFirst && index == 0 && word == fresh
+                CheinPaperChip(
+                    CheinCopy(zh: word, en: englishWord(word)).l02(lang),
+                    symbol: recent ? "clock" : nil
                 ) {
                     query = word
                     go(word)
                 }
                 .brightness(flashed == word ? 0.12 : 0)
+                .modifier(L02SRRise(on: recent && index == 0 && word == fresh))
+                .accessibilityLabel(Text(CheinCopy(zh: "搜索\(word)", en: "Search \(englishWord(word))").l02(lang)))
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinPaperMetric.side)
     }
 
     private func englishWord(_ word: String) -> String {
@@ -202,89 +233,88 @@ struct L02Search: View {
     @ViewBuilder
     private var categories: some View {
         if catState == "loading" {
-            VStack(spacing: CheinRadius.s) {
-                L02SRSkeleton(height: CheinSpace.fieldHeight)
-                L02SRSkeleton(height: CheinSpace.fieldHeight)
-            }
-            .padding(.horizontal, CheinSpace.side)
-        } else if catState == "error" {
-            L02SRBanner(
-                symbol: "exclamationmark.triangle",
-                text: CheinCopy(zh: "类别加载失败", en: "Couldn’t load categories").l02(lang),
-                tone: .err,
-                actionTitle: L02Copy.retry.l02(lang),
-                busy: retrying
-            ) { retryCategories() }
-        } else {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinRadius.s - 2), GridItem(.flexible())], spacing: CheinRadius.s - 2) {
-                ForEach(Array(categoryTiles.enumerated()), id: \.offset) { _, cat in
-                    categoryTile(cat.0, symbol: cat.1)
+            CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                ForEach(0..<3, id: \.self) { index in
+                    HStack(spacing: 14) {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(CheinPaper.raised).frame(width: 30, height: 30)
+                        Capsule().fill(CheinPaper.raised).frame(width: 96, height: 12)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 56)
+                    .overlay(alignment: .top) { if index > 0 { CheinPaperHairline(inset: 60) } }
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(CheinCopy(zh: "正在加载类别", en: "Loading categories").l02(lang)))
+        } else if catState == "error" {
+            CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                CheinPaperRow(
+                    CheinCopy(zh: "类别没有加载出来", en: "Categories didn't load").l02(lang),
+                    subtitle: CheinCopy(zh: "轻点重试", en: "Tap to retry").l02(lang),
+                    chevron: false,
+                    minHeight: 56,
+                    titleWeight: .regular,
+                    action: { retryCategories() }
+                ) {
+                    CheinPaperLeadIcon("exclamationmark.triangle.fill", tint: CheinPaper.warnTint, size: 30, radius: 8, solid: true)
+                } trailing: {
+                    if retrying { ProgressView().tint(CheinPaper.ink2) }
+                }
+            }
+        } else {
+            CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                ForEach(Array(categoryTiles.enumerated()), id: \.offset) { index, cat in
+                    categoryRow(cat.0, symbol: cat.1, index: index)
+                }
+            }
         }
     }
 
-    private func categoryTile(_ name: CheinCopy, symbol: String) -> some View {
+    /// `.a1-row.dn`: 56 pt, 30 pt solid tinted square, 17 pt regular title, chevron; hairline from 60 pt.
+    private func categoryRow(_ name: CheinCopy, symbol: String, index: Int) -> some View {
         let on = pickedCat == name.zh
-        return Button { pick(name.zh) } label: {
-            HStack(spacing: CheinRadius.s - 2) {
-                Image(systemName: symbol)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .frame(width: CheinSpace.sectionTop + 2, height: CheinSpace.sectionTop + 2)
-                    .background(on ? CheinColor.textSecondary.opacity(0.25) : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
-                Text(name.zh == "城市探索" && lang == .en ? "Explore" : name.l02(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
-                    .l02Wrap()
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, CheinSpace.side - 2)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight - 2, alignment: .leading)
-            .background(on ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-            .animation(CheinMotion.press, value: on)
+        let tints = CheinPaper.categoryTints
+        return CheinPaperRow(
+            name.zh == "城市探索" && lang == .en ? "Explore" : name.l02(lang),
+            separator: index == 0 ? nil : 60,
+            minHeight: 56,
+            titleWeight: .regular,
+            action: { pick(name.zh) }
+        ) {
+            CheinPaperLeadIcon(L02SearchPaper.filled(symbol), tint: tints[index % tints.count], size: 30, radius: 8, solid: true)
         }
-        .buttonStyle(L02PressStyle(scale: 0.96))
+        .background(on ? CheinPaper.press : Color.clear)
         .accessibilityLabel(Text(CheinCopy(zh: "搜索类别\(name.zh)", en: "Search categories \(name.zh == "城市探索" ? "City exploration" : name.l02(.en))").l02(lang)))
     }
 
+    /// `.a1-sec` + `A1.list` 在地图上找: one 56 pt row with the jade map square, 20 pt below the categories.
     private var mapButton: some View {
-        L02SRPill(
-            title: CheinCopy(zh: "在地图上找", en: "Find on map").l02(lang),
-            symbol: "location.fill",
-            wide: true
-        ) {
-            invalidateSearch()
-            session.open(CheinLink.to("search-map"))
+        CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+            CheinPaperRow(
+                CheinCopy(zh: "在地图上找", en: "Find on map").l02(lang),
+                minHeight: 56,
+                titleWeight: .regular,
+                action: {
+                    invalidateSearch()
+                    session.open(CheinLink.to("search-map"))
+                }
+            ) {
+                CheinPaperLeadIcon("map.fill", tint: CheinPaper.mapTint, size: 30, radius: 8, solid: true)
+            }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.titleToContent + 2)
-        .padding(.bottom, CheinSpace.sectionTop)
+        .padding(.top, 20)
     }
 
     // MARK: overlays
 
-    private var clearDialog: some View {
-        L02ConfirmCard(
-            title: CheinCopy(zh: "清空搜索历史？", en: "Clear search history?").l02(lang),
-            message: CheinCopy(zh: "只清除这台设备上最近 10 条搜索记录。", en: "Only clears the 10 most recent searches on this device.").l02(lang),
-            confirm: CheinCopy(zh: "清空", en: "Clear").l02(lang),
-            cancel: L02Copy.cancel.l02(lang),
-            danger: true,
-            onConfirm: {
-                L02Live.data?.l02ClearSearchHistory()
-                withAnimation(CheinMotion.push) {
-                    session.history = []
-                    fresh = ""
-                    confirmClear = false
-                }
-                session.replaceState("no-history")
-            },
-            onCancel: { confirmClear = false }
-        )
-        .transition(.opacity)
-        .zIndex(2)
+    private func clearHistory() {
+        L02Live.data?.l02ClearSearchHistory()
+        withAnimation(CheinMotion.push) {
+            session.history = []
+            fresh = ""
+        }
+        session.replaceState("no-history")
     }
 
     private var filterSheet: some View {
@@ -307,22 +337,24 @@ struct L02Search: View {
 
     // MARK: sections
 
-    private func section(_ title: String) -> some View {
-        section(title) { EmptyView() }
+    private func sectionHead(_ title: String) -> some View {
+        sectionHead(title) { EmptyView() }
     }
 
-    private func section<Trail: View>(_ title: String, @ViewBuilder trailing: () -> Trail) -> some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
+    /// `.a1-head` on the search page: 17 pt bold title, trailing action, 12 pt above the chips.
+    private func sectionHead<Trail: View>(_ title: String, @ViewBuilder trailing: () -> Trail) -> some View {
+        HStack(alignment: .center, spacing: 12) {
             Text(title)
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityAddTraits(.isHeader)
                 .l02Wrap()
-            Spacer(minLength: CheinSpace.side)
+            Spacer(minLength: 12)
             trailing()
         }
-        .frame(minHeight: CheinHit.minimum)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.cardGap / 2)
+        .frame(minHeight: 32)
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.bottom, 8)
     }
 
     // MARK: actions
@@ -419,6 +451,38 @@ struct L02Search: View {
     }
 }
 
+/// SF Symbol fills for the search page's solid category squares (`.a1-row .li` draws filled glyphs).
+enum L02SearchPaper {
+    /// Server category names → the glyph of their tinted square (ref search.png). First matching keyword wins.
+    private static let categoryGlyphs: [([String], String)] = [
+        (["解谜", "谜题", "冒险", "密室"], "puzzlepiece"),
+        (["徒步", "户外", "登山"], "figure.hiking"),
+        (["咖啡"], "cup.and.saucer"),
+        (["历史", "人文", "建筑", "博物"], "building.columns"),
+        (["城市", "漫步", "探索", "定向"], "safari"),
+        (["美食", "餐", "小吃"], "bag"),
+        (["摄影", "拍照"], "camera"),
+        (["夜"], "moon"),
+        (["骑行", "单车"], "bicycle"),
+        (["书"], "book"),
+        (["自然", "公园"], "leaf"),
+        (["亲子", "家庭"], "person.2")
+    ]
+
+    static func symbol(forCategory name: String) -> String {
+        categoryGlyphs.first(where: { keys, _ in keys.contains(where: name.contains) })?.1 ?? "square.grid.2x2"
+    }
+
+    static func filled(_ symbol: String) -> String {
+        switch symbol {
+        case "safari": return "safari.fill"
+        case "bag", "camera", "moon", "book", "leaf", "person.2", "cup.and.saucer", "building.columns", "puzzlepiece": return symbol + ".fill"
+        case "square.grid.2x2": return "square.grid.2x2.fill"
+        default: return symbol
+        }
+    }
+}
+
 // MARK: - search-results (/pages/search2/result/index)
 
 struct L02SearchResults: View {
@@ -492,7 +556,7 @@ struct L02SearchResults: View {
 
     var body: some View {
         ZStack {
-            CheinAmbientGround()
+            CheinPaper.ground.ignoresSafeArea()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     header
@@ -533,11 +597,9 @@ struct L02SearchResults: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            HStack(spacing: CheinSpace.cardGap / 2) {
-                searchBar
-                filterButton
-            }
-            .padding(.horizontal, CheinSpace.side)
+            // proto `.home-search-sbar`: the field alone across the 16 pt margins (筛选 lives on the search page).
+            searchBar
+                .padding(.horizontal, CheinSpace.side)
             if showFilterChip {
                 L02SRFilterChip(text: L02SRMemo.label(session.filter, lang))
                     .padding(.horizontal, CheinSpace.side)
@@ -551,11 +613,12 @@ struct L02SearchResults: View {
         HStack(spacing: CheinSpace.cardGap / 2) {
             Image(systemName: "magnifyingglass")
                 .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinPaper.ink2)
                 .accessibilityHidden(true)
-            TextField(CheinCopy(zh: "搜索主题、活动、店铺", en: "Search themes, events, shops").l02(lang), text: queryField)
+            TextField("", text: queryField, prompt: Text(CheinCopy(zh: "主题、活动、店铺", en: "Themes, events, shops").l02(lang)).foregroundStyle(CheinPaper.ink3))
                 .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinPaper.ink)
+                .tint(CheinPaper.accent)
                 .focused($focused)
                 .submitLabel(.search)
                 .onSubmit { submit() }
@@ -569,18 +632,18 @@ struct L02SearchResults: View {
                 Image(systemName: "xmark")
                     .font(.chein(.caption, weight: .heavy))
                     .imageScale(.small)
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(width: CheinRadius.xs * 2.5, height: CheinRadius.xs * 2.5)
-                    .background(CheinColor.textPrimary.opacity(0.55), in: Circle())
+                    .foregroundStyle(CheinPaper.ground)
+                    .frame(width: 20, height: 20)
+                    .background(CheinPaper.ink.opacity(0.35), in: Circle())
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(L02PressStyle(scale: 0.9))
             .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Remove").l02(lang)))
         }
-        .padding(.leading, CheinRadius.s)
-        .frame(minHeight: CheinHit.minimum + 4)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.leading, 14)
+        .frame(minHeight: 48)
+        .background(CheinPaper.searchFillDeep, in: Capsule())
     }
 
     private var filterButton: some View {
@@ -608,9 +671,9 @@ struct L02SearchResults: View {
     /// `.home-search-rtabs`: sticky, blurred chip strip. Loading / error / empty show only 全部.
     private var tabBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinRadius.s - 2) {
+            HStack(spacing: 8) {
                 ForEach(tabs, id: \.0) { item in
-                    L02SRTabChip(title: item.1, isOn: activeTab == item.0) {
+                    CheinPaperChip(item.1, isOn: activeTab == item.0) {
                         guard tab != item.0 else { return }
                         tab = item.0
                         draw += 1
@@ -619,9 +682,9 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, 6)
-        .padding(.bottom, CheinRadius.s)
-        .background(CheinColor.ground.opacity(0.45))
+        .padding(.top, 2)
+        .padding(.bottom, 6)
+        .background(CheinPaper.ground.opacity(0.55))
         .background(.ultraThinMaterial)
         .accessibilityElement(children: .contain)
     }
@@ -738,8 +801,8 @@ struct L02SearchResults: View {
         default:
             tapCard(item, label: CheinCopy(zh: "\(item.label.zh)：\(item.title.zh)", en: "\(item.label.en): \(item.title.en)")) {
                 rowBody(item, note: item.label.l02(lang), chevron: true)
-                    .padding(CheinRadius.s)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .padding(12)
+                    .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
             }
         }
     }
@@ -748,7 +811,7 @@ struct L02SearchResults: View {
         Button { open(item) } label: {
             card()
                 .brightness(flashed == item.id ? 0.12 : 0)
-                .contentShape(CheinRadius.continuous(CheinRadius.m))
+                .contentShape(RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
         }
         // `.pcard:active` scales to .98; the result cards (`rcard` / `tcard` / `big`) to .97.
         .buttonStyle(L02PressStyle(scale: item.type == "club" ? 0.98 : 0.97))
@@ -803,11 +866,11 @@ struct L02SearchResults: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                 Text(item.title.l02(lang))
                     .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .l02Wrap()
                 Text(item.detail.l02(lang))
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(199.0 / 248.0))
+                    .foregroundStyle(CheinPaper.ink2)
                     .l02Wrap()
                 tagRow(item.tags)
                     .padding(.top, CheinRadius.xs)
@@ -817,8 +880,8 @@ struct L02SearchResults: View {
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinSpace.side + 2)
         }
-        .background(CheinColor.surface)
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .background(CheinPaper.card)
+        .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
     }
 
     /// `.home-search-big`: 190 pt photo card, bottom scrim, tag, title, detail + 查看.
@@ -854,7 +917,7 @@ struct L02SearchResults: View {
             .padding(.bottom, CheinRadius.s)
         }
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3.05, maxHeight: CheinSpace.rowHeight * 3.05)
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
     }
 
     /// `.pcard` 170 pt: the cover with the shared scrim + progressive blur, the 👥 俱乐部 chip top-right
@@ -902,7 +965,7 @@ struct L02SearchResults: View {
             .padding(.bottom, CheinRadius.s)
         }
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.75, maxHeight: CheinSpace.rowHeight * 2.75)
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
     }
 
     /// `.home-search-rcard` for a merchant: row + an inline small 到店权益 (pushes poi-detail on its own).
@@ -919,30 +982,30 @@ struct L02SearchResults: View {
             }
             .fixedSize()
         }
-        .padding(CheinRadius.s)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(12)
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
         .brightness(flashed == item.id ? 0.12 : 0)
     }
 
     private func rowBody(_ item: L02Result, note: String, chevron: Bool) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
-                .frame(width: CheinSpace.rowHeight + CheinRadius.s - 2, height: CheinSpace.rowHeight + CheinRadius.s - 2)
-                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                .frame(width: 72, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
                 Text(note)
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinPaper.ink3)
                     .l02Wrap()
                 // `.home-search-rcard b` / `.dt`: one line each, ellipsised.
                 Text(item.title.l02(lang))
                     .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinPaper.ink)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(item.detail.l02(lang))
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinPaper.ink2)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 tagRow(item.tags)
@@ -952,7 +1015,7 @@ struct L02SearchResults: View {
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.45))
+                    .foregroundStyle(CheinPaper.ink3)
                     .accessibilityHidden(true)
             }
         }
@@ -972,12 +1035,13 @@ struct L02SearchResults: View {
         if !tags.isEmpty {
             L02SearchFlow(spacing: CheinSpace.cardGap / 2 - 2) {
                 ForEach(tags, id: \.zh) { tag in
+                    // zzz-a1-1219f.js restyle: outlined tags (no fill), ink2.
                     Text(tag.l02(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .padding(.horizontal, CheinRadius.xs)
-                        .padding(.vertical, CheinRadius.xs / 4)
-                        .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(CheinPaper.line, lineWidth: 0.5))
                 }
             }
         }
@@ -1870,4 +1934,15 @@ private struct L02HoldTap: @preconcurrency ViewModifier {
                     }
             )
     }
+}
+
+// Previews use the lane's sample data (外滩 / 夜行 history, 8 hot words, 8 categories; 路线 results).
+#Preview("search · parity 1220") {
+    L02DiscoverScreen(pageID: "search")
+        .preferredColorScheme(.dark)
+}
+
+#Preview("search-results · parity 1220") {
+    L02DiscoverScreen(pageID: "search-results")
+        .preferredColorScheme(.dark)
 }

@@ -111,6 +111,8 @@ struct L17Topic: Identifiable {
     var city: CheinCopy
     var symbol: String
     var look: CheinCopy
+    /// Route length in km; 0 when the topic sends none (the 公里 stat is left out).
+    var km: Double = 0
 }
 
 enum L17Data {
