@@ -318,8 +318,7 @@ struct AddressEditScreen: View {
                 ) { hub.go(CheinLink.to("login")) }
             } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" || phase == "bound-phone" {
                 ScrollView {
-                    AccountLargeTitle(title: heading)
-                        .padding(.bottom, -AccountMetrics.hair)
+                    AccountLargeTitle(title: heading, subtitle: C("报名时选用，仅主办方可见", "Used at sign-up · only the organiser sees it"))
                     ParticipantField(
                         title: C("姓名", "Name"),
                         placeholder: C("输入姓名", "Enter your name"),
@@ -337,20 +336,10 @@ struct AddressEditScreen: View {
                         error: phoneError,
                         limit: 11,
                         phone: true,
-                        locked: boundPhone
+                        locked: boundPhone,
+                        // proto `act: 本机号码` (sample device number only exists outside the live app)
+                        deviceAction: L15ALive.data == nil && !boundPhone ? useDevice : nil
                     )
-                    if L15ALive.data == nil && !boundPhone {
-                    AccountGroup(rise: 1) {
-                        AccountDetailCell(
-                            title: C("使用本机号码", "Use this device's number"),
-                            subtitle: C("138****8001", "138****8001"),
-                            systemImage: "iphone.gen3",
-                            action: useDevice
-                        )
-                        .padding(.vertical, AccountMetrics.stackGap)
-                    }
-                    .padding(.bottom, CheinSpace.side)
-                    }
                     Group {
                         if phase == "submitting" {
                             AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
@@ -368,10 +357,9 @@ struct AddressEditScreen: View {
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    // account.js has a 100 pt spacer, then 18 pt of padding above the CTA.
-                    saveBar
-                        .padding(.top, 100 + AccountMetrics.stackGap)
                 }
+                .scrollDismissesKeyboard(.interactively)
+                .cheinFormDock { saveBar }
             }
         }
         .onAppear(perform: seed)
@@ -401,36 +389,18 @@ struct AddressEditScreen: View {
         .animation(CheinMotion.push, value: phase)
     }
 
+    /// proto `P.fk.dock`: one white primary, disabled (muted) until the form is valid, spinner while saving.
     @ViewBuilder private var saveBar: some View {
-        if phase == "submitting" || saving {
-            AccountBusyBar()
-        } else {
-            VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                CheinButton(hub.text(C("保存参与人信息", "Save participant info"))) {
-                    if complete {
-                        formNote = nil
-                        save()
-                    } else {
-                        formNote = hub.text(missing)
-                        hub.pulse(.warning)
-                    }
-                }
-                .opacity(complete ? 1 : AccountMetrics.dim)
-                if let formNote {
-                    Text(formNote)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, AccountMetrics.tight)
+        CheinCapsuleButton(hub.text(C("保存参与人信息", "Save participant info")), isLoading: phase == "submitting" || saving) {
+            formNote = nil
+            save()
         }
+        .disabled(!complete)
+        .accessibilityHint(Text(complete ? "" : hub.text(missing)))
     }
 
     private var heading: CheinCopy {
-        editing ? C("编辑参与人", "Edit participants") : C("新增参与人", "Add participant")
+        C("参与人信息", "Participant info")
     }
 
     private var nameError: Bool {
@@ -594,6 +564,7 @@ private struct ParticipantField: View {
     var phone = false
     var locked = false
     var focusEmptyHint: CheinCopy?
+    var deviceAction: (() -> Void)?
     @FocusState private var focused: Bool
 
     private var shownHint: CheinCopy {
@@ -603,70 +574,25 @@ private struct ParticipantField: View {
         return hint
     }
 
-    /// proto .field (final zz override): the label floats inside the 62 pt, 22 pt-corner field at 18/10,
-    /// the value sits on 30/18/12 padding; focus lifts the fill, an error tints it red; the hint is 12 pt, 8/6 out.
+    /// The shared kit field (`P.fk.field`): capsule, floating label, ⓧ clear, helper + counter, inline red error.
     var body: some View {
-        VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-            VStack(alignment: .leading, spacing: AccountMetrics.stackGap) {
-                HStack(spacing: 2) {
-                    Text(hub.text(title))
-                        .font(.chein(.caption, weight: .medium))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
-                    Text("*")
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.destructive)
-                }
-                .padding(.leading, CheinRadius.card - 4)
-                .padding(.top, CheinRadius.s - 2)
-                .allowsHitTesting(false)
-                Group {
-                    if locked {
-                        Text(text.isEmpty ? hub.text(placeholder) : text)
-                            .font(.chein(.body))
-                            .foregroundStyle(text.isEmpty ? CheinColor.textSecondary : CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        TextField(hub.text(placeholder), text: $text, prompt: Text(hub.text(placeholder)).foregroundColor(CheinColor.textSecondary))
-                            .focused($focused)
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            #if os(iOS)
-                            .keyboardType(phone ? .phonePad : .default)
-                            .textContentType(phone ? UITextContentType.telephoneNumber : UITextContentType.name)
-                            #endif
-                            .onChange(of: text) { _, newValue in
-                                if newValue.count > limit {
-                                    text = String(newValue.prefix(limit))
-                                }
-                            }
-                    }
-                }
-                .padding(.bottom, CheinRadius.s)
-                .padding(.horizontal, CheinRadius.card - 4)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 4, alignment: .topLeading)
-            .background(fill, in: CheinRadius.continuous(CheinRadius.card))
-            .contentShape(CheinRadius.continuous(CheinRadius.card))
-            .onTapGesture { if !locked { focused = true } }
-            .animation(CheinMotion.glass, value: focused)
-            .animation(CheinMotion.glass, value: error)
-            if !hub.text(shownHint).isEmpty {
-                Text(hub.text(shownHint))
-                    .font(.chein(.caption))
-                    .foregroundStyle(error ? CheinColor.destructive : CheinColor.textPrimary.opacity(0.72))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, AccountMetrics.stackGap)
-                    .contentTransition(.opacity)
+        CheinTextField(
+            hub.text(title),
+            text: Binding(get: { text }, set: { text = String($0.prefix(limit)) }),
+            helper: error ? nil : hub.text(shownHint),
+            limit: phone ? nil : limit,
+            error: error ? hub.text(shownHint) : nil,
+            prefix: phone ? "+86" : nil,
+            keyboard: phone ? .phone : .name,
+            focus: $focused
+        ) {
+            if let deviceAction, text.isEmpty {
+                CheinFieldAction(hub.text(C("本机号码", "This phone")), action: deviceAction)
             }
         }
+        .disabled(locked)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, hub.text(shownHint).isEmpty ? CheinSpace.titleToContent : CheinSpace.side)
-    }
-
-    private var fill: Color {
-        if error { return CheinColor.destructive.opacity(0.2) }
-        return focused ? CheinColor.textPrimary.opacity(0.14) : CheinColor.surface
+        .padding(.bottom, CheinFormMetrics.fieldGap)
     }
 }
 

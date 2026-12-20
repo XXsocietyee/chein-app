@@ -793,7 +793,8 @@ struct AccountLargeTitle: View {
     var style: CheinTextStyle = .largeTitle
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+        // Form-kit rhythm (FORMS-REVOLUT §2): title → subtitle 8 pt → first field 24 pt.
+        VStack(alignment: .leading, spacing: CheinFormMetrics.titleToSubtitle) {
             Text(hub.text(title))
                 .font(.chein(style, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -814,7 +815,7 @@ struct AccountLargeTitle: View {
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(hub.text(subtitle))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(1 - scroll.collapse)

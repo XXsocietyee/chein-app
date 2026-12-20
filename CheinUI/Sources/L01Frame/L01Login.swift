@@ -56,7 +56,7 @@ public struct L01SignInForm: View {
 
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
-    @FocusState private var focus: L01LoginFocus?
+    @FocusState private var phoneFocus: Bool
     @State private var codeBusy = false
     @State private var loginBusy = false
     @State private var appleBusy = false
@@ -67,9 +67,16 @@ public struct L01SignInForm: View {
     @AppStorage("questify.ageGate.adult.v1") private var adultConfirmed = false
     @State private var askAge = false
     @State private var ageDeclined = false
+    /// Prototype `login` (forms-1219g): phone → centred confirm card → one-time code.
+    @State private var step: L01LoginStep = .phone
+    @State private var stepSeeded = false
+    @State private var confirming = false
+    @State private var helpShown = false
+    @State private var pickingCountry = false
+    @State private var country = L01LoginCountry.all[0]
 
-    private var submitting: Bool { state == "submitting" }
-    private var failed: Bool { state == "error" }
+    private var submitting: Bool { state == "submitting" || state == "code-loading" }
+    private var failed: Bool { state == "error" || state == "code-error" }
 
     public var body: some View {
         if ageDeclined {
@@ -112,51 +119,72 @@ public struct L01SignInForm: View {
         .background { CheinAmbientGround() }
     }
 
+    // MARK: bindings
+
+    private var phone: Binding<String> { channel?.phone ?? $session.loginPhone }
+    private var code: Binding<String> { channel?.code ?? $session.loginCode }
+    private var locked: Bool { channel?.locked == true }
+    private var sending: Bool { channel?.sending ?? codeBusy }
+    private var signingIn: Bool { channel?.signingIn ?? (submitting || loginBusy) }
+    private var cooldown: Int { channel?.cooldown ?? 0 }
+    private var phoneValid: Bool { CheinFieldRule.mobile.isValid(phone.wrappedValue) }
+    private var help: (title: CheinCopy, body: CheinCopy) {
+        step == .code
+            ? (CheinCopy(zh: "收不到验证码？", en: "No code yet?"),
+               CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送，也可以改用 Apple 登录。", en: "Check whether the SMS was filtered. You can resend after 60 seconds or sign in with Apple instead."))
+            : (CheinCopy(zh: "为什么要手机号", en: "Why a phone number"),
+               CheinCopy(zh: "手机号只用于登录和活动当天的联系，不会展示给其他玩家。", en: "Your number is only used to sign in and to reach you on event day. Other players never see it."))
+    }
+
+    private var phoneError: String? {
+        guard step == .phone else { return nil }
+        if let error = channel?.error { return error }
+        if failed && channel == nil { return CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number").text(lang) }
+        return nil
+    }
+
+    private var codeError: String? {
+        guard step == .code else { return nil }
+        if let error = channel?.error { return error }
+        if failed && channel == nil { return CheinCopy(zh: "验证码不对，请重新输入", en: "That code is wrong. Try again.").text(lang) }
+        return nil
+    }
+
+    // MARK: pages
+
     private var form: some View {
-        L01Scroll {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    CheinBackButton { session.back() }
-                    Spacer()
-                }
-                .padding(.horizontal, CheinRadius.xs)
-                L01Text(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
-                    .accessibilityAddTraits(.isHeader)
-                // `.subtitle`: 15 px, ink2.
-                L01Text(CheinCopy(zh: "同步你的票夹、俱乐部和城市印记", en: "Sync your wallet, clubs, and city stamps"))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s)
-                    .padding(.bottom, CheinSpace.titleToContent)
-                phoneField.disabled(channel?.locked == true)
-                codeField.disabled(channel?.locked == true)
-                if let error = channel?.error {
-                    Text(error)
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.destructive)
-                        .padding(.horizontal, CheinSpace.side)
-                        .accessibilityIdentifier("auth.error")
-                }
+        Group {
+            switch step {
+            case .phone: phonePage
+            case .code: codePage
             }
-            .padding(.bottom, CheinSpace.sectionTop)
         }
-        .scrollDismissesKeyboard(.interactively)
-        // `.dock`: the legal line, then 登录 and Apple, pinned at the bottom (rides above the keyboard).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            actions
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, CheinRadius.s)
+        .transition(.opacity)
+        .animation(CheinMotion.push, value: step)
+        .safeAreaInset(edge: .top, spacing: 0) { topBar }
+        .cheinConfirmCard(isPresented: $confirming, spec: confirmSpec) { sendCode() }
+        .cheinInfoSheet(isPresented: $helpShown, title: help.title.text(lang), message: help.body.text(lang), button: CheinCopy(zh: "知道了", en: "Got it").text(lang))
+        .sheet(isPresented: $pickingCountry) {
+            CheinSearchSheet(
+                title: CheinCopy(zh: "国家或地区", en: "Country or region").text(lang),
+                options: (channel == nil ? L01LoginCountry.all : [L01LoginCountry.all[0]]).map { CheinPickerOption(id: $0.code, title: $0.name.text(lang), code: $0.code) },
+                selectedID: country.code
+            ) { picked in
+                if let match = L01LoginCountry.all.first(where: { $0.code == picked.id }) { country = match }
+            }
         }
-        .background { CheinAmbientGround() }
+        .environment(\.openURL, OpenURLAction { url in
+            openLegal(privacy: url.host == "privacy")
+            return .handled
+        })
         .cheinHaptic(.success, trigger: successes)
         .onAppear {
-            if (failed || submitting) && session.loginPhone.isEmpty {
-                session.loginPhone = "138 0000 0000"
+            if !stepSeeded {
+                stepSeeded = true
+                if state.hasPrefix("code") { step = .code }
+            }
+            if (failed || submitting || state.hasPrefix("code")) && session.loginPhone.isEmpty {
+                session.loginPhone = failed && !state.hasPrefix("code") ? "138 0000 00" : "138 0000 0000"
             }
         }
         .onChange(of: channel?.authenticated, initial: true) { _, verified in
@@ -171,6 +199,135 @@ public struct L01SignInForm: View {
         }
     }
 
+    private var topBar: some View {
+        HStack {
+            CheinBackButton {
+                if step == .code {
+                    step = .phone
+                } else {
+                    session.back()
+                }
+            }
+            Spacer()
+            CheinHelpButton { helpShown = true }
+        }
+        .padding(.horizontal, CheinRadius.xs)
+    }
+
+    private var phonePage: some View {
+        CheinFormPage(
+            CheinCopy(zh: "登录城瘾", en: "Sign in to Chein").text(lang),
+            subtitle: CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your wallet, clubs and stamps").text(lang),
+            glow: true
+        ) {
+            CheinPickerField(
+                CheinCopy(zh: "国家或地区", en: "Country or region").text(lang),
+                value: country.name.text(lang),
+                code: country.code
+            ) { pickingCountry = true }
+            .disabled(locked)
+            CheinTextField(
+                CheinCopy(zh: "手机号", en: "Phone number").text(lang),
+                text: phone,
+                helper: CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices").text(lang),
+                rule: .mobile,
+                error: phoneError,
+                prefix: country.code,
+                keyboard: .phone,
+                submitLabel: .send,
+                focus: $phoneFocus,
+                onSubmit: requestCode
+            )
+            .disabled(locked)
+            .accessibilityIdentifier("auth.phone")
+        } dock: {
+            CheinCapsuleButton(sendTitle.text(lang), isLoading: sending, haptic: .light) { requestCode() }
+                .disabled(!phoneValid || locked || cooldown > 0)
+                .accessibilityIdentifier("auth.sendCode")
+            if let channel {
+                channel.apple
+            } else {
+                CheinCapsuleButton(
+                    CheinCopy(zh: "通过 Apple 登录", en: "Sign in with Apple").text(lang),
+                    kind: .secondary,
+                    isLoading: appleBusy,
+                    systemImage: "apple.logo"
+                ) { signIn(apple: true) }
+            }
+            CheinLegalLine(CheinCopy(
+                zh: "继续即表示你同意 [用户协议](chein-legal://terms) 和 [隐私政策](chein-legal://privacy)",
+                en: "By continuing you agree to the [User Agreement](chein-legal://terms) and [Privacy Policy](chein-legal://privacy)"
+            ).text(lang))
+        }
+    }
+
+    private var codePage: some View {
+        CheinFormPage(
+            CheinCopy(zh: "输入验证码", en: "Enter the code").text(lang),
+            subtitle: CheinCopy(zh: "已发送到 \(country.code) \(Self.grouped(phone.wrappedValue))", en: "Sent to \(country.code) \(Self.grouped(phone.wrappedValue))").text(lang),
+            glow: true
+        ) {
+            CheinOneTimeCode(code: code, error: codeError) { _ in signIn(apple: false) }
+                .disabled(locked)
+                .accessibilityIdentifier("auth.code")
+            if channel == nil {
+                CheinResendRow(hint: CheinCopy(zh: "没收到？", en: "Didn't get it?").text(lang), seconds: 57) { sendCode() }
+            } else {
+                CheinResendRow(hint: CheinCopy(zh: "没收到？", en: "Didn't get it?").text(lang), remaining: cooldown, isSending: sending) { sendCode() }
+            }
+        } dock: {
+            CheinCapsuleButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), isLoading: signingIn) { signIn(apple: false) }
+                .disabled(code.wrappedValue.count != 6 || channel?.phoneEnabled == false || channel?.authenticated == true)
+                .accessibilityIdentifier("auth.signIn")
+            CheinCapsuleButton(CheinCopy(zh: "更换手机号", en: "Change number").text(lang), kind: .secondary, haptic: .light) {
+                code.wrappedValue = ""
+                step = .phone
+            }
+        }
+    }
+
+    private var confirmSpec: CheinConfirmSpec {
+        CheinConfirmSpec(
+            title: CheinCopy(zh: "把验证码发到这个号码？", en: "Send the code to this number?").text(lang),
+            value: "\(country.code) \(Self.grouped(phone.wrappedValue))",
+            badge: country.badge,
+            legal: CheinCopy(zh: "我们会发送一条短信验证码，可能产生运营商短信费用。", en: "We'll text you a code. Your carrier may charge for the SMS.").text(lang),
+            confirm: CheinCopy(zh: "确认", en: "Confirm").text(lang),
+            back: CheinCopy(zh: "返回", en: "Go back").text(lang),
+            confirmID: "auth.confirmSend"
+        )
+    }
+
+    private var sendTitle: CheinCopy {
+        if cooldown > 0 {
+            return CheinCopy(zh: "\(cooldown) 秒后可重新获取", en: "Resend in \(cooldown)s")
+        }
+        return CheinCopy(zh: "获取验证码", en: "Get code")
+    }
+
+    /// 138 0000 0000
+    static func grouped(_ raw: String) -> String {
+        let digits = raw.filter(\.isNumber)
+        guard digits.count > 3 else { return digits }
+        var out = ""
+        for (index, char) in digits.enumerated() {
+            if index == 3 || index == 7 { out.append(" ") }
+            out.append(char)
+        }
+        return out
+    }
+
+    private func openLegal(privacy: Bool) {
+        if let channel { channel.legal(privacy) }
+        else { session.open(CheinLink.to("legal")) }
+    }
+
+    private func requestCode() {
+        guard phoneValid, !locked, cooldown <= 0, !sending else { return }
+        phoneFocus = false
+        confirming = true
+    }
+
     private func cancelSignIn() {
         codeTask?.cancel()
         codeTask = nil
@@ -181,137 +338,10 @@ public struct L01SignInForm: View {
         appleBusy = false
     }
 
-    // MARK: fields
-
-    private var phoneField: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            L01LoginField(
-                label: CheinCopy(zh: "手机号", en: "Phone number"),
-                placeholder: CheinCopy(zh: "请输入手机号", en: "Enter a phone number"),
-                text: channel?.phone ?? $session.loginPhone,
-                error: failed,
-                kind: .phone
-            )
-            .focused($focus, equals: .phone)
-            .submitLabel(.next)
-            .onSubmit { focus = .code }
-            L01Text(failed
-                ? CheinCopy(zh: "验证码错误，请重新获取", en: "Wrong verification code. Request a new one")
-                : CheinCopy(zh: "我们会发送 6 位验证码", en: "We'll send a 6-digit code"))
-                .font(.chein(.caption))
-                .foregroundStyle(failed ? CheinColor.destructive : CheinColor.textSecondary)
-                .padding(.horizontal, CheinRadius.xs)
-                .accessibilityAddTraits(failed ? .isStaticText : [])
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
-    }
-
-    private var codeField: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
-            L01LoginField(
-                label: CheinCopy(zh: "验证码", en: "Verification code"),
-                placeholder: CheinCopy(zh: "6 位验证码", en: "6-digit code"),
-                text: channel?.code ?? $session.loginCode,
-                error: false,
-                kind: .code
-            )
-            .focused($focus, equals: .code)
-            .submitLabel(.go)
-            .onSubmit { signIn(apple: false) }
-            L01LoginPill(
-                title: codeTitle,
-                primary: false,
-                compact: true,
-                busy: channel?.sending ?? codeBusy,
-                identifier: "auth.sendCode"
-            ) { sendCode() }
-            .disabled((channel?.cooldown ?? 0) > 0)
-            .fixedSize(horizontal: true, vertical: false)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
-    }
-
-    // MARK: actions
-
-    private var actions: some View {
-        VStack(spacing: CheinRadius.s) {
-            legal
-            L01LoginPill(
-                title: CheinCopy(zh: "登录", en: "Sign in"),
-                primary: true,
-                compact: false,
-                busy: channel?.signingIn ?? (submitting || loginBusy),
-                busyLabel: CheinCopy(zh: "正在登录", en: "Signing in"),
-                identifier: "auth.signIn"
-            ) { signIn(apple: false) }
-            .disabled(channel?.locked == true)
-            if let channel {
-                channel.apple
-            } else {
-                L01LoginPill(
-                    title: CheinCopy(zh: "通过 Apple 登录", en: "Sign in with Apple"),
-                    symbol: "apple.logo",
-                    primary: false,
-                    compact: false,
-                    busy: appleBusy
-                ) { signIn(apple: true) }
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private var legal: some View {
-        let head = Text(CheinCopy(zh: "登录即表示同意", en: "By logging in, you agree to").text(lang))
-            .font(.chein(.caption))
-            .foregroundStyle(CheinColor.textTertiary)
-        let links = HStack(spacing: CheinRadius.xs / 2) {
-            legalLink(CheinCopy(zh: "用户协议", en: "User Agreement"))
-            Text(lang == .en ? "and" : "和")
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-            legalLink(CheinCopy(zh: "隐私政策", en: "Privacy policy"), privacy: true)
-        }
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: CheinRadius.xs / 2) {
-                head
-                links
-            }
-            VStack(spacing: 0) {
-                head.multilineTextAlignment(.center)
-                links
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func legalLink(_ title: CheinCopy, privacy: Bool = false) -> some View {
-        Button {
-            if let channel { channel.legal(privacy) }
-            else { session.open(CheinLink.to("legal")) }
-        } label: {
-            Text(title.text(lang))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .underline()
-                .frame(minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(L01PressStyle(scale: 0.94))
-    }
-
-    private var codeTitle: CheinCopy {
-        if let seconds = channel?.cooldown, seconds > 0 {
-            return CheinCopy(zh: "\(seconds) 秒后重发", en: "Resend in \(seconds)s")
-        }
-        return CheinCopy(zh: "获取验证码", en: "Get verification code")
-    }
-
     private func codeSent() {
         successes += 1
         session.toast(CheinCopy(zh: "验证码已发送", en: "Verification code sent"))
-        focus = .code
+        step = .code
     }
 
     private func sendCode() {
@@ -336,12 +366,10 @@ public struct L01SignInForm: View {
     private func signIn(apple: Bool) {
         if let channel {
             guard !apple, !channel.locked else { return }
-            focus = nil
             channel.submit()
             return
         }
         guard !submitting, !loginBusy, !appleBusy else { return }
-        focus = nil
         if apple { appleBusy = true } else { loginBusy = true }
         signInTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: L01LoginTiming.busy)
@@ -354,7 +382,6 @@ public struct L01SignInForm: View {
             session.finishLogin(authenticated: true)
         }
     }
-
 }
 
 fileprivate enum L01LoginTiming {
@@ -362,119 +389,27 @@ fileprivate enum L01LoginTiming {
     static let busy: UInt64 = 900_000_000
 }
 
-fileprivate enum L01LoginFocus: Hashable {
+fileprivate enum L01LoginStep: Hashable {
     case phone
     case code
 }
 
-/// The prototype's `.field`: label floats inside the 62 pt box at the top-left, 22 pt continuous radius,
-/// red-tinted fill when `.err`.
-fileprivate struct L01LoginField: View {
-    enum Kind { case phone, code }
-    let label: CheinCopy
-    let placeholder: CheinCopy
-    @Binding var text: String
-    let error: Bool
-    let kind: Kind
-    @Environment(\.cheinLang) private var lang
+/// Prototype COUNTRY list. The live channel signs in mainland numbers only, so it offers just the first row.
+fileprivate struct L01LoginCountry: Hashable {
+    let name: CheinCopy
+    let code: String
+    let badge: String
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label.text(lang))
-                .font(.chein(.caption, weight: .medium))
-                .foregroundStyle(CheinColor.textTertiary)
-            field
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .tint(CheinColor.textPrimary)
-        }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.vertical, CheinRadius.xs + 2)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-        .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .animation(CheinMotion.glass, value: error)
-    }
-
-    @ViewBuilder
-    private var field: some View {
-        rawField
-            .accessibilityLabel(Text(label.text(lang)))
-            .accessibilityIdentifier(kind == .phone ? "auth.phone" : "auth.code")
-    }
-
-    @ViewBuilder
-    private var rawField: some View {
-        switch kind {
-        case .phone:
-            #if os(iOS)
-            TextField(placeholder.text(lang), text: $text)
-                .keyboardType(.phonePad)
-                .textContentType(.telephoneNumber)
-            #else
-            TextField(placeholder.text(lang), text: $text)
-            #endif
-        case .code:
-            #if os(iOS)
-            TextField(placeholder.text(lang), text: $text)
-                .keyboardType(.numberPad)
-                .textContentType(.oneTimeCode)
-            #else
-            TextField(placeholder.text(lang), text: $text)
-            #endif
-        }
-    }
-}
-
-/// White (primary) or grey (secondary) pill that swaps its label for the prototype's spinner while busy.
-fileprivate struct L01LoginPill: View {
-    let title: CheinCopy
-    var symbol: String? = nil
-    let primary: Bool
-    let compact: Bool
-    let busy: Bool
-    var busyLabel: CheinCopy? = nil
-    var identifier: String? = nil
-    let action: () -> Void
-    @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
-
-    var body: some View {
-        Button {
-            guard !busy else { return }
-            taps += 1
-            action()
-        } label: {
-            ZStack {
-                HStack(spacing: CheinRadius.xs) {
-                    if let symbol {
-                        Image(systemName: symbol)
-                            .font(.chein(.body, weight: .semibold))
-                    }
-                    Text(title.text(lang))
-                        .font(.chein(compact ? .footnote : .body, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .opacity(busy ? 0 : 1)
-                if busy {
-                    ProgressView()
-                        .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                }
-            }
-            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .padding(.horizontal, compact ? CheinSpace.side : CheinSpace.side + 6)
-            .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? CheinHit.minimum : CheinSpace.cta)
-            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-            .contentShape(Capsule())
-            .animation(CheinMotion.glass, value: busy)
-        }
-        .buttonStyle(L01PressStyle(scale: 0.96))
-        .allowsHitTesting(!busy)
-        .cheinHaptic(compact ? .light : .medium, trigger: taps)
-        .accessibilityLabel(Text((busy ? (busyLabel ?? title) : title).text(lang)))
-        .modifier(L01OptionalIdentifier(id: identifier))
-        .accessibilityAddTraits(busy ? .updatesFrequently : [])
-    }
+    static let all: [L01LoginCountry] = [
+        L01LoginCountry(name: CheinCopy(zh: "中国大陆", en: "Mainland China"), code: "+86", badge: "CN"),
+        L01LoginCountry(name: CheinCopy(zh: "中国香港", en: "Hong Kong"), code: "+852", badge: "HK"),
+        L01LoginCountry(name: CheinCopy(zh: "中国澳门", en: "Macao"), code: "+853", badge: "MO"),
+        L01LoginCountry(name: CheinCopy(zh: "中国台湾", en: "Taiwan"), code: "+886", badge: "TW"),
+        L01LoginCountry(name: CheinCopy(zh: "新加坡", en: "Singapore"), code: "+65", badge: "SG"),
+        L01LoginCountry(name: CheinCopy(zh: "日本", en: "Japan"), code: "+81", badge: "JP"),
+        L01LoginCountry(name: CheinCopy(zh: "美国", en: "United States"), code: "+1", badge: "US"),
+        L01LoginCountry(name: CheinCopy(zh: "英国", en: "United Kingdom"), code: "+44", badge: "GB"),
+    ]
 }
 
 #Preview("login") {
@@ -487,4 +422,8 @@ fileprivate struct L01LoginPill: View {
 
 #Preview("login · submitting") {
     L01FrameShell(page: "login", state: "submitting").environment(\.cheinLoginHost, .preview)
+}
+
+#Preview("login · code") {
+    L01FrameShell(page: "login", state: "code").environment(\.cheinLoginHost, .preview)
 }

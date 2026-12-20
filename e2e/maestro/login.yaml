@@ -44,6 +44,9 @@ env:
 # phonePad has no dismiss key; 获取验证码 stays above the keyboard.
 - tapOn:
     id: "auth.sendCode"
+# The centred confirm card shows the number the code goes to (forms kit 12-20).
+- tapOn:
+    id: "auth.confirmSend"
 # Do not pass E2E_SMS_CODE. An unset Maestro var becomes the text "undefined",
 # and the script would skip the Redis bridge and type that.
 - runScript:

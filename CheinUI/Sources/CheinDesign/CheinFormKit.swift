@@ -119,11 +119,14 @@ public struct CheinFieldRule: Sendable {
 
 public enum CheinFieldKeyboard: Sendable {
     case text, name, phone, number, decimal, email, url, address
+    /// Codes such as a tax ID: capitals, no autocorrect.
+    case capitals
 
     #if os(iOS)
     var keyboardType: UIKeyboardType {
         switch self {
         case .text, .name, .address: .default
+        case .capitals: .asciiCapable
         case .phone: .phonePad
         case .number: .numberPad
         case .decimal: .decimalPad
@@ -421,7 +424,7 @@ public struct CheinTextField<Trailing: View>: View {
         #if os(iOS)
         .keyboardType(keyboard.keyboardType)
         .textContentType(keyboard.contentType)
-        .textInputAutocapitalization(keyboard == .email || keyboard == .url ? .never : .sentences)
+        .textInputAutocapitalization(keyboard == .capitals ? .characters : (keyboard == .email || keyboard == .url ? .never : .sentences))
         .autocorrectionDisabled(keyboard != .text && keyboard != .address)
         #endif
     }
@@ -538,8 +541,8 @@ public struct CheinPickerField: View {
                             .font(.chein(.subhead))
                             .foregroundStyle(palette.textSecondary)
                     }
-                    Image(systemName: "chevron.down")
-                        .font(.chein(.footnote, weight: .semibold))
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(palette.textTertiary)
                         .accessibilityHidden(true)
                 }
@@ -869,50 +872,87 @@ public struct CheinOneTimeCode: View {
     }
 }
 
-/// "没有收到？ · 重新发送 00:57" (`.fk-rs`): counts down from `seconds`, then enables resend.
+/// "没收到？ · 重新发送 00:57" (`.fk-rs`). Either counts down by itself from `seconds`, or shows a live cooldown the
+/// caller owns (`remaining`, e.g. the server's next-SMS time).
 public struct CheinResendRow: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
     private let hint: String?
     private let seconds: Int
+    private let remaining: Int?
+    private let isSending: Bool
     private let onResend: () -> Void
     @State private var deadline: Date
 
     public init(hint: String? = nil, seconds: Int = 60, onResend: @escaping () -> Void) {
         self.hint = hint
         self.seconds = seconds
+        self.remaining = nil
+        self.isSending = false
         self.onResend = onResend
         _deadline = State(initialValue: Date().addingTimeInterval(TimeInterval(seconds)))
     }
 
+    public init(hint: String? = nil, remaining: Int, isSending: Bool = false, onResend: @escaping () -> Void) {
+        self.hint = hint
+        self.seconds = 0
+        self.remaining = remaining
+        self.isSending = isSending
+        self.onResend = onResend
+        _deadline = State(initialValue: Date())
+    }
+
     public var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let left = max(0, Int(deadline.timeIntervalSince(context.date).rounded(.up)))
-            HStack {
-                if let hint { Text(hint).foregroundStyle(palette.textSecondary) }
-                Spacer(minLength: 8)
-                Button {
-                    deadline = Date().addingTimeInterval(TimeInterval(seconds))
-                    onResend()
-                } label: {
+        if let remaining {
+            row(left: remaining)
+        } else {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                row(left: max(0, Int(deadline.timeIntervalSince(context.date).rounded(.up))))
+            }
+        }
+    }
+
+    private func row(left: Int) -> some View {
+        HStack {
+            if let hint { Text(hint).foregroundStyle(palette.textSecondary) }
+            Spacer(minLength: 8)
+            Button {
+                if remaining == nil { deadline = Date().addingTimeInterval(TimeInterval(seconds)) }
+                onResend()
+            } label: {
+                ZStack {
                     Text(left > 0
                         ? CheinCopy(zh: "重新发送 \(Self.clock(left))", en: "Resend \(Self.clock(left))").text(lang)
                         : CheinCopy(zh: "重新发送", en: "Resend").text(lang))
                         .font(.chein(.subhead, weight: left > 0 ? .regular : .semibold))
                         .monospacedDigit()
                         .foregroundStyle(left > 0 ? palette.textTertiary : palette.textPrimary)
-                        .frame(minHeight: CheinHit.minimum)
+                        .opacity(isSending ? 0 : 1)
+                    if isSending { ProgressView().tint(palette.textSecondary) }
                 }
-                .buttonStyle(.plain)
-                .disabled(left > 0)
+                .frame(minHeight: CheinHit.minimum)
             }
-            .font(.chein(.subhead))
-            .padding(.horizontal, 4)
+            .buttonStyle(.plain)
+            .disabled(left > 0 || isSending)
         }
+        .font(.chein(.subhead))
+        .padding(.horizontal, 4)
     }
 
     static func clock(_ seconds: Int) -> String {
         String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+/// Round glass circle for the help action top-right (`fk-help`), the same look as the system toolbar circles.
+public struct CheinHelpButton: View {
+    @Environment(\.cheinLang) private var lang
+    private let action: () -> Void
+
+    public init(action: @escaping () -> Void) { self.action = action }
+
+    public var body: some View {
+        CheinRoundButton(systemName: "questionmark", label: CheinCopy(zh: "帮助", en: "Help").text(lang), action: action)
     }
 }
 
@@ -1269,14 +1309,17 @@ public struct CheinConfirmSpec: Sendable {
     public var legal: String
     public var confirm: String
     public var back: String
+    /// UI-test identifier on the confirm button.
+    public var confirmID: String?
 
-    public init(title: String, value: String, badge: String? = nil, legal: String, confirm: String, back: String) {
+    public init(title: String, value: String, badge: String? = nil, legal: String, confirm: String, back: String, confirmID: String? = nil) {
         self.title = title
         self.value = value
         self.badge = badge
         self.legal = legal
         self.confirm = confirm
         self.back = back
+        self.confirmID = confirmID
     }
 }
 
@@ -1343,6 +1386,7 @@ private struct CheinConfirmCardModifier: ViewModifier {
                 isPresented = false
                 onConfirm()
             }
+            .accessibilityIdentifier(spec.confirmID ?? "form.confirm")
             CheinCapsuleButton(spec.back, kind: .secondary, haptic: .light) {
                 isPresented = false
             }

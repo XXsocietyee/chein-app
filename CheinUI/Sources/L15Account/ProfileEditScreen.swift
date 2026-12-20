@@ -680,14 +680,13 @@ private struct ProfileEditor<Fields: View>: View {
     private var fieldStack: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.tight) {
             fields()
-            CheinButton(hub.text(C("完成", "Done")), enabled: !saving) {
-                if !isComplete, let missing {
-                    hub.say(missing, haptic: .warning)
-                } else {
-                    onConfirm()
-                }
+            CheinCapsuleButton(hub.text(C("完成", "Done")), isLoading: saving) {
+                onConfirm()
             }
+            .disabled(!isComplete)
+            .accessibilityHint(Text(isComplete ? "" : (missing.map { hub.text($0) } ?? "")))
             .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.dockTop - AccountMetrics.tight)
         }
         .padding(.bottom, CheinHit.minimum)
     }
@@ -705,19 +704,13 @@ private struct IntroSheet: View {
             hub.dismissOverlays()
             hub.say(value.isEmpty ? C("已清空个人介绍", "Bio cleared") : C("个人介绍已更新", "Bio updated"))
         }) {
-            TextField(hub.text(C("介绍一下你自己", "Introduce yourself")), text: $text, axis: .vertical)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(4...8)
-                .frame(minHeight: CheinSpace.fieldHeight * 2)
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .padding(.horizontal, CheinSpace.side)
-            Text("\(text.count)/140")
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, CheinSpace.side)
+            CheinTextField(
+                hub.text(C("个人介绍（选填）", "Bio (optional)")),
+                text: $text,
+                limit: 140,
+                multiline: true
+            )
+            .padding(.horizontal, CheinSpace.side)
         }
         .onAppear {
             guard !seeded else { return }
@@ -804,18 +797,16 @@ private struct NameSheet: View {
                 }
             }
         ) {
-            TextField(hub.text(C("请输入昵称", "Enter a nickname")), text: $text)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinSpace.fieldHeight)
-                .padding(.horizontal, CheinSpace.side)
-                .background((issue == nil ? CheinColor.surface : CheinColor.destructive.opacity(AccountMetrics.dim)), in: CheinRadius.continuous(CheinRadius.m))
-                .padding(.horizontal, CheinSpace.side)
-            Text(hub.text(hint))
-                .font(.chein(.footnote))
-                .foregroundStyle(hintIsError ? CheinColor.destructive : (hintIsReady ? CheinColor.success : CheinColor.textTertiary))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
+            CheinTextField(
+                hub.text(C("昵称", "Nickname")),
+                text: $text,
+                helper: hintIsError ? nil : hub.text(hint),
+                limit: 24,
+                error: hintIsError ? hub.text(hint) : nil,
+                keyboard: .name,
+                submitLabel: .done
+            )
+            .padding(.horizontal, CheinSpace.side)
             if checkFailed {
                 Button(action: startCheck) {
                     Text(hub.text(C("重新检查", "Recheck")))

@@ -778,20 +778,17 @@ struct L14InvoiceTitleEdit: View {
     private var locked: Bool { session.invoiceWriteLocked }
 
     private func form(_ state: String) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 6))
+        // proto invoice-title-edit (forms-1219g): segmented 单位 / 个人 → 名称 → 税号 (单位 only) → 设为默认 → 保存.
         return VStack(alignment: .leading, spacing: 0) {
-            layout {
-                (Text(session.t(L14Copy.titleType)).foregroundStyle(CheinColor.textPrimary.opacity(0.68)) + Text(" *").foregroundStyle(CheinColor.destructive))
-                    .font(.chein(.caption, weight: .medium))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinRadius.xs)
-                L14Choice(titles: [session.t(L14Copy.company), session.t(L14Copy.personal)], selected: company ? 0 : 1, locked: locked, compact: true) { [token = session.route.token] index in
-                    withAnimation(CheinMotion.pop) { company = index == 0 }
-                    if session.route.token == token { session.newTitleDraft?.company = company }
-                }
-            }
+            CheinSegmentedChoice(
+                session.t(L14Copy.titleType),
+                selection: Binding(get: { company }, set: { [token = session.route.token] value in
+                    withAnimation(CheinMotion.pop) { company = value }
+                    if session.route.token == token { session.newTitleDraft?.company = value }
+                }),
+                options: [(true, session.t(L14Copy.company)), (false, session.t(L14Copy.personal))]
+            )
+            .disabled(locked)
             .padding(.horizontal, CheinSpace.side)
 
             L14FieldBlock(
@@ -826,23 +823,13 @@ struct L14InvoiceTitleEdit: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
-            L14Group(radius: CheinRadius.m) {
-                Toggle(isOn: Binding(get: { isDefault }, set: { [token = session.route.token] value in
-                    isDefault = value
-                    if session.route.token == token { session.newTitleDraft?.isDefault = value }
-                })) {
-                    Text(session.t(L14Copy.setDefault))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .tint(CheinColor.success)
-                .disabled(locked)
-                .cheinHaptic(.selection, trigger: isDefault)
-                .frame(minHeight: 57)
-                .padding(.horizontal, CheinSpace.side)
-            }
-            .padding(.top, CheinSpace.side)
+            CheinToggleField(session.t(L14Copy.setDefault), isOn: Binding(get: { isDefault }, set: { [token = session.route.token] value in
+                isDefault = value
+                if session.route.token == token { session.newTitleDraft?.isDefault = value }
+            }))
+            .disabled(locked)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.fieldGap)
 
             if state == "unknown" {
                 L14Banner(title: session.t(L14Copy.saveResultUnconfirmed), detail: session.t(L14Copy.dontSaveAgain), actionTitle: session.t(L14Copy.queryResult), busy: session.busyKey == "edit-query", compact: true) { session.confirmEdit() }
@@ -856,18 +843,13 @@ struct L14InvoiceTitleEdit: View {
                 Color.clear.frame(height: 12)
             }
 
-            L14Footer {
-                L14PrimaryButton(
-                    title: session.t(L14Copy.save),
-                    busy: state == "submitting",
-                    compact: true,
-                    enabled: missing == nil,
-                    missing: session.t(missing ?? L14Copy.needName),
-                    action: {
-                        session.beginTitleSave(name: name, tax: tax, company: company, isDefault: isDefault, missing: missing)
-                    }
-                )
+            CheinCapsuleButton(session.t(L14Copy.save), isLoading: state == "submitting") {
+                session.beginTitleSave(name: name, tax: tax, company: company, isDefault: isDefault, missing: missing)
             }
+            .disabled(missing != nil || locked)
+            .accessibilityHint(Text(missing.map { session.t($0) } ?? ""))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.dockTop)
             if !session.isLive {
                 L14DevButton(title: session.t(L14Copy.simSaveFailed)) { session.setState("failed") }
                     .disabled(session.invoiceWriteLocked)

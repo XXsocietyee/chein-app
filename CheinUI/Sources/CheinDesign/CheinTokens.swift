@@ -101,6 +101,8 @@ public struct CheinPalette: Sendable, Equatable {
     /// `--fk-err` error text and icon.
     public let destructive: Color
     public let success: Color
+    /// `--orange` / `--warn` pending and caution states.
+    public let warning: Color
     /// `--fk-pri` / `--fk-on-pri` the one primary capsule.
     public let primaryFill: Color
     public let primaryText: Color
@@ -134,7 +136,7 @@ public struct CheinPalette: Sendable, Equatable {
         strong: rgb(0x3A3128), fieldError: rgb(0x3A1714),
         textPrimary: rgb(0xF2EBDF), textSecondary: rgb(0xB3A797), textTertiary: rgb(0x9C9081),
         placeholder: rgb(0x8C8070), separator: rgb(0xF2EBDF, 0.10),
-        accent: rgb(0xFF6F61), destructive: rgb(0xFF6961), success: rgb(0x5FC2A4),
+        accent: rgb(0xFF6F61), destructive: rgb(0xFF6961), success: rgb(0x5FC2A4), warning: rgb(0xFF9F0A),
         primaryFill: rgb(0xF2EBDF), primaryText: rgb(0x15110D), secondaryButton: rgb(0x2E261F),
         disabledFill: rgb(0x2E261F), disabledText: rgb(0x7A6F62),
         systemFill: rgb(0x766858, 0.24), systemFillStrong: rgb(0x766858, 0.32),
@@ -148,7 +150,7 @@ public struct CheinPalette: Sendable, Equatable {
         strong: rgb(0xE2D9C8), fieldError: rgb(0xF8E1DD),
         textPrimary: rgb(0x1F1A15), textSecondary: rgb(0x6A5F53), textTertiary: rgb(0x7D7265),
         placeholder: rgb(0x8A7F72), separator: rgb(0x1F1A15, 0.12),
-        accent: rgb(0xB3202C), destructive: rgb(0xB3202C), success: rgb(0x1F6E5A),
+        accent: rgb(0xB3202C), destructive: rgb(0xB3202C), success: rgb(0x1F6E5A), warning: rgb(0x9A5B00),
         primaryFill: rgb(0x1F1A15), primaryText: rgb(0xFFF7EE), secondaryButton: rgb(0xEDE6D8),
         disabledFill: rgb(0xE2D9C8), disabledText: rgb(0x8A7F72),
         systemFill: rgb(0x766858, 0.14), systemFillStrong: rgb(0x766858, 0.24),
@@ -196,7 +198,7 @@ public enum CheinColor {
     public static let swipeDelete = Color(red: 255 / 255, green: 59 / 255, blue: 48 / 255)
     public static let accent = p.accent
     public static let success = p.success
-    public static let warning = Color(red: 255 / 255, green: 159 / 255, blue: 10 / 255)
+    public static let warning = p.warning
     // v36 zz-replay.js, shared by the route and its moving head.
     public static let replayRoute = Color(red: 127 / 255, green: 212 / 255, blue: 198 / 255)
     public static let replayPaper = Color(red: 239 / 255, green: 230 / 255, blue: 210 / 255)

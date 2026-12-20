@@ -76,58 +76,42 @@ struct DeregisterScreen: View {
                 content
             }
             if showsConfirm {
-                if phase == "submitting" {
-                    AccountSpinner(color: CheinColor.destructive, size: CheinRadius.m + 2)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.sealInk.opacity(0.16), in: Capsule())
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.vertical, AccountMetrics.tight)
-                } else {
-                    VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                        agreeRow
-                        Button {
-                            guard deck.layers.isEmpty else { return }
-                            if complete {
-                                formNote = nil
-                                deck.dialog(
-                                    C("确认注销账号？", "Delete your account?"),
-                                    message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
-                                    confirm: C("确认注销", "Confirm deletion"),
-                                    destructive: true
-                                ) {
-                                    guard ["normal", "wechat", "sms-error", "apply-error"].contains(phase), complete else { return }
-                                    formPhase = phase
-                                    withAnimation(CheinMotion.glass) { phase = "submitting" }
-                                }
-                            } else {
-                                formNote = hub.text(missing)
-                                hub.pulse(.warning)
+                // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
+                VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
+                    agreeRow
+                        .disabled(phase == "submitting")
+                    CheinCapsuleButton(
+                        hub.text(wechat ? (liveApple ? C("通过 Apple 确认并申请注销", "Confirm with Apple and request account deletion") : C("微信确认并申请注销", "Confirm with WeChat and request account deletion")) : C("确认申请注销", "Confirm account deletion request")),
+                        kind: .destructive,
+                        isLoading: phase == "submitting",
+                        haptic: .warning
+                    ) {
+                        guard deck.layers.isEmpty else { return }
+                        if complete {
+                            formNote = nil
+                            deck.dialog(
+                                C("确认注销账号？", "Delete your account?"),
+                                message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
+                                confirm: C("确认注销", "Confirm deletion"),
+                                destructive: true
+                            ) {
+                                guard ["normal", "wechat", "sms-error", "apply-error"].contains(phase), complete else { return }
+                                formPhase = phase
+                                withAnimation(CheinMotion.glass) { phase = "submitting" }
                             }
-                        } label: {
-                            Text(hub.text(wechat ? (liveApple ? C("通过 Apple 确认并申请注销", "Confirm with Apple and request account deletion") : C("微信确认并申请注销", "Confirm with WeChat and request account deletion")) : C("确认申请注销", "Confirm account deletion request")))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.destructive)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                                .padding(.horizontal, CheinSpace.side)
-                                // proto .btn.danger: rgba(255,69,58,.16) fill, #FF6961 label, 52 pt.
-                                .background(CheinColor.sealInk.opacity(0.16), in: Capsule())
-                                .opacity(complete ? 1 : AccountMetrics.dim)
-                        }
-                        .buttonStyle(LanePressStyle())
-                        .disabled(phase == "verify-unavailable")
-                        if let formNote {
-                            Text(formNote)
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            formNote = hub.text(missing)
                         }
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, AccountMetrics.tight)
+                    .opacity(complete || phase == "submitting" ? 1 : AccountMetrics.dim)
+                    .disabled(phase == "verify-unavailable")
+                    if let formNote {
+                        CheinFieldFooter(error: formNote)
+                    }
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinFormMetrics.buttonGap)
+                .padding(.bottom, CheinFormMetrics.dockBottom)
             }
         }
         .modifier(LaneChrome())
@@ -413,8 +397,8 @@ struct DeregisterScreen: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .frame(maxWidth: .infinity, minHeight: CheinFormMetrics.buttonHeight)
+                    .background(CheinColor.raised, in: Capsule())
             }
             .buttonStyle(LanePressStyle())
         }
@@ -633,17 +617,10 @@ struct DeregisterScreen: View {
                         retryForm(to: "normal")
                     }
                 }
-                HStack(spacing: AccountMetrics.tight) {
-                    TextField(hub.text(C("短信验证码", "SMS verification code")), text: $code)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityLabel(Text(hub.text(C("短信验证码", "SMS verification code"))))
-                        // proto .member-in: 50 pt, 12 pt corners, 7 % white fill, 14 pt inset.
-                        .frame(minHeight: CheinSpace.cta - 2)
-                        .padding(.horizontal, CheinRadius.s + 2)
-                        .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
+                HStack(alignment: .top, spacing: AccountMetrics.tight) {
+                    // Kit field (capsule, floating label, ⓧ clear) beside the 获取验证码 pill, as the prototype draws it.
+                    CheinTextField(hub.text(C("短信验证码", "SMS verification code")), text: $code, keyboard: .number, submitLabel: .done)
                         #if os(iOS)
-                        .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
                         #endif
                         .onChange(of: code) { _, newValue in
@@ -665,9 +642,9 @@ struct DeregisterScreen: View {
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinSpace.cta - 2)
-                        .padding(.horizontal, CheinRadius.s + 2)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinFormMetrics.fieldHeight)
+                        .padding(.horizontal, CheinSpace.side)
+                        .background(CheinColor.raised, in: Capsule())
                         .opacity(cooldown > 0 ? AccountMetrics.dim : 1)
                     }
                     .buttonStyle(LanePressStyle())
