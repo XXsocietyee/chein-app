@@ -159,8 +159,12 @@ public struct L01LiveActivity: Sendable, Equatable, Identifiable {
     /// Nil when the server omits the distance.
     public let distanceMeters: Double?
     public let coverURL: String?
+    /// `productType` as sent: 1 城市定向, 2 自由探索 (the `.xcx-ac .tag` chip); nil when omitted.
+    public let productType: Int?
 
-    public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?) {
+    public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?,
+                productType: Int? = nil) {
+        self.productType = productType
         self.id = id
         self.title = title
         self.startDate = startDate

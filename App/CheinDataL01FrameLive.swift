@@ -221,7 +221,8 @@ final class L01FrameLive: L01FrameData {
                     startDate: row.startDate ?? "",
                     place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
                     distanceMeters: row.distanceMeters,
-                    coverURL: L01FrameLive.nonempty(row.imageURL)
+                    coverURL: L01FrameLive.nonempty(row.imageURL),
+                    productType: row.productType
                 )
             }
             activitiesRead = true

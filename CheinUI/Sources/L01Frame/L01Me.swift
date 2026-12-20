@@ -914,3 +914,11 @@ struct L01MeLevelCard: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("主页 · shell") {
+    L01FrameShell(page: "me", state: "normal")
+        .environment(\.cheinLoginHost, .preview)
+        .preferredColorScheme(.dark)
+}
+#endif

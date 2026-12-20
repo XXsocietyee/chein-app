@@ -23,6 +23,11 @@ extension CheinPaper {
     public static let tintJade = Color(red: 0x1F / 255, green: 0x6E / 255, blue: 0x5A / 255)
     public static let tintGold = Color(red: 0x7A / 255, green: 0x5E / 255, blue: 0x0E / 255)
     public static let tintSlate = Color(red: 0x33 / 255, green: 0x41 / 255, blue: 0x5C / 255)
+    /// 漫游 root ticket stubs (`.xcx-ticket .stub.roam / .map / .team`) and the activity chip (`.xcx-ac .tag`).
+    public static let roamGreen = Color(red: 0x5D / 255, green: 0xBE / 255, blue: 0x6E / 255)
+    public static let roamBlue = Color(red: 0x5B / 255, green: 0x8F / 255, blue: 0xE0 / 255)
+    public static let roamOrange = Color(red: 0xDD / 255, green: 0x94 / 255, blue: 0x47 / 255)
+    public static let roamTag = Color(red: 0x5A / 255, green: 0x90 / 255, blue: 0xD6 / 255)
     /// The 20 pt page margin of the 朱印 pages (`.a1-list` / `.a1-head` margin).
     public static let side: CGFloat = 20
 }
