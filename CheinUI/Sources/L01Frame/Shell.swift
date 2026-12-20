@@ -148,6 +148,7 @@ struct L01ShellBody: View {
             // Edge swipe-back runs alongside the page's own controls. The old 44 pt hit strip over
             // the leading edge swallowed every tap on the back buttons that sit there.
             .simultaneousGesture(edgeSwipe(width: geo.size.width), including: session.stack.isEmpty || innerNavigation ? .subviews : .all)
+            .simultaneousGesture(TapGesture().onEnded { session.menuExpanded = false }, including: session.menuExpanded ? .all : .subviews)
         }
     }
 
