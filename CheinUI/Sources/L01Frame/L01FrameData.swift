@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import Foundation
 
@@ -158,8 +159,12 @@ public struct L01LiveActivity: Sendable, Equatable, Identifiable {
     /// Nil when the server omits the distance.
     public let distanceMeters: Double?
     public let coverURL: String?
+    /// `productType` as sent: 1 城市定向, 2 自由探索 (the `.xcx-ac .tag` chip); nil when omitted.
+    public let productType: Int?
 
-    public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?) {
+    public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?,
+                productType: Int? = nil) {
+        self.productType = productType
         self.id = id
         self.title = title
         self.startDate = startDate
@@ -284,14 +289,49 @@ public struct L01LivePassport: Sendable, Equatable {
 
 /// One 我的订单 cover card on 主页.
 public struct L01LiveOrderCard: Sendable, Equatable, Identifiable {
+    public enum Tone: Sendable, Equatable { case ok, warn, off }
     public let id: String
     public let title: String
     public let coverURL: String?
+    /// 主页 `订单` row sub line pieces, as sent: start day ("yyyy-MM-dd…") and the amount paid.
+    public let startDate: String?
+    public let amount: Decimal?
+    /// The order-history status word (已完成 / 待开始 …) and its dot tone; nil when it could not be derived.
+    public let status: CheinCopy?
+    public let tone: Tone
 
-    public init(id: String, title: String, coverURL: String?) {
+    public init(id: String, title: String, coverURL: String?, startDate: String? = nil, amount: Decimal? = nil,
+                status: CheinCopy? = nil, tone: Tone = .off) {
         self.id = id
         self.title = title
         self.coverURL = coverURL
+        self.startDate = startDate
+        self.amount = amount
+        self.status = status
+        self.tone = tone
+    }
+}
+
+/// A season stamp book (冬季 · 老城): seal glyphs in order and whether each is stamped. Season stamps are not served
+/// in v1 (owner decision 52), so the live profile sends nil and the 主页 strip stays out of the page.
+public struct L01LiveStampBook: Sendable, Equatable {
+    public let id: String
+    public let title: String
+    public let seals: [Seal]
+    public struct Seal: Sendable, Equatable {
+        public let glyph: String
+        public let stamped: Bool
+        public init(glyph: String, stamped: Bool) {
+            self.glyph = glyph
+            self.stamped = stamped
+        }
+    }
+    public var stamped: Int { seals.filter(\.stamped).count }
+
+    public init(id: String, title: String, seals: [Seal]) {
+        self.id = id
+        self.title = title
+        self.seals = seals
     }
 }
 
@@ -311,10 +351,13 @@ public struct L01LiveProfile: Sendable, Equatable {
     public let badgeCount: Int?
     /// Nil when the order history could not be read.
     public let orders: [L01LiveOrderCard]?
+    /// The current season stamp book; nil while season stamps are not served (owner decision 52).
+    public let stampBook: L01LiveStampBook?
 
     public init(level: Int?, city: String?, following: Int?, followers: Int?, intro: String, joinDate: String?,
                 streakDays: Int?, experience: Int?, points: Int?, pointsRank: Int?, badgeCount: Int?,
-                orders: [L01LiveOrderCard]?) {
+                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil) {
+        self.stampBook = stampBook
         self.level = level
         self.city = city
         self.following = following

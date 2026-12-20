@@ -19,6 +19,9 @@ enum L01Fixtures {
         let place: CheinCopy
         /// Live cover (L01FrameData); nil for sample data.
         var coverURL: String? = nil
+        /// `.xcx-ac .tag`: 城市定向 (blue) / 自由探索 (green `.free`); nil hides the chip.
+        var tag: CheinCopy? = nil
+        var tagFree = false
     }
 
     struct Club: Identifiable {

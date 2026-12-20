@@ -717,7 +717,9 @@ struct AccountScreen<Content: View>: View {
         .coordinateSpace(.named(AccountScrollModel.space))
         .environmentObject(scroll)
         .offset(x: dragX)
-        .cheinGround(ground)
+        // R5 · direction A (proto member/zzz-r5a-apply.js + bets-passport/00-r5a-kit.js): every account page sits on
+        // the 朱印 paper ground (`--paper` #15110D); `ground` is kept for callers.
+        .background(CheinPaper.ground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         .tint(CheinColor.textPrimary)
@@ -842,8 +844,10 @@ struct AccountGroup<Content: View>: View {
         VStack(spacing: 0) {
             content()
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
+        // `.r5a .group`: --card #231D17, 26 pt corners, 20 pt margins.
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .padding(.horizontal, CheinPaper.side)
         .accountRise(rise)
     }
 }
@@ -854,14 +858,15 @@ struct AccountSectionTitle: View {
 
     var body: some View {
         Text(hub.text(title))
-            .font(.chein(.subhead, weight: .semibold))
-            .foregroundStyle(CheinColor.textSecondary)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinPaper.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // proto .group-title (zz override): margin var(--sec-top) 20 12, 600 15 pt --ink2.
-            .padding(.horizontal, CheinSpace.side + 4)
-            .padding(.top, CheinSpace.sectionTop)
-            .padding(.bottom, AccountMetrics.tight)
+            // `.r5a .group-title`: margin 30 36 8, 13 pt --ink2.
+            .padding(.horizontal, 36)
+            .padding(.top, 30)
+            .padding(.bottom, 8)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -872,11 +877,12 @@ struct AccountFoot: View {
     var body: some View {
         Text(hub.text(text))
             .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textTertiary)
+            .foregroundStyle(CheinPaper.ink3)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, AccountMetrics.tight)
+            // `.r5a .group-foot`: margin 8 36 0, --ink3.
+            .padding(.horizontal, 36)
+            .padding(.top, 8)
     }
 }
 
@@ -888,28 +894,31 @@ struct AccountRow: View {
     var systemImage: String?
     var showsChevron: Bool = true
     var destructive: Bool = false
+    /// `ui.cell({ tint })`: the 30 pt rounded icon well colour (iOS Settings style); nil is the neutral well.
+    var tint: Color? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            HStack(alignment: .center, spacing: 12) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Circle())
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 30, height: 30)
+                        .background(tint ?? CheinPaper.well, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(title))
                         .font(.chein(.body))
-                        .foregroundStyle(destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                        .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                     if let subtitle {
                         Text(hub.text(subtitle))
                             .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .foregroundStyle(CheinPaper.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
                     }
@@ -918,18 +927,21 @@ struct AccountRow: View {
                 if let value {
                     Text(hub.text(value))
                         .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.trailing)
                 }
                 if showsChevron {
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinPaper.ink3)
+                        .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
+            // `.r5a .cell`: 56 pt rows, 12 / 18 padding.
+            .frame(minHeight: 56)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 18)
             .contentShape(Rectangle())
         }
         .buttonStyle(AccountPressStyle())
@@ -1210,28 +1222,30 @@ struct AccountToggleRow: View {
     let offText: CheinCopy
     /// When set, turning the switch on asks first and does not flip until that call does.
     var requestEnable: (() -> Void)? = nil
+    /// `M.tcell({ tint })`: icon well colour; nil is the neutral well.
+    var tint: Color? = nil
 
     var body: some View {
-        HStack(spacing: AccountMetrics.tight) {
+        HStack(spacing: 12) {
             Button(action: flip) {
-                HStack(spacing: AccountMetrics.tight) {
+                HStack(spacing: 12) {
                     if let systemImage {
                         Image(systemName: systemImage)
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Circle())
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .frame(width: 30, height: 30)
+                            .background(tint ?? CheinPaper.well, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         Text(hub.text(title))
                             .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinPaper.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
                         if let subtitle {
                             Text(hub.text(subtitle))
                                 .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
+                                .foregroundStyle(CheinPaper.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .multilineTextAlignment(.leading)
                         }
@@ -1265,8 +1279,9 @@ struct AccountToggleRow: View {
                     .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
             }
         }
-        .frame(minHeight: CheinSpace.rowHeight)
-        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: 56)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 18)
     }
 
     private func flip() {
