@@ -260,6 +260,8 @@ struct DirectorScreen: View {
             } dock: {
                 CheinButton(CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), haptic: .light) {
                     sheet = nil
+                    // Release carries no sample members: never index past an empty list.
+                    guard L09DirFixture.members.indices.contains(member), L09DirFixture.roles.indices.contains(role) else { return }
                     let name = L09DirFixture.members[member]
                     let job = L09DirFixture.roles[role]
                     office.report(CheinCopy(zh: "已分配：\(name.zh) · \(job.zh)", en: "Assigned: \(name.en) · \(job.en)"), .success)

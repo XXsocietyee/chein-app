@@ -402,21 +402,35 @@ struct TopicDetailView: View {
     private var prep: some View {
         VStack(alignment: .leading, spacing: 0) {
             L10SectionTitle(title: CheinCopy(zh: "准备总览", en: "Prep overview"))
-            L10Foot(copy: CheinCopy(zh: "节点状态 · 6/7 站已就绪", en: "Stop status · 6/7 stops ready"))
-            L10Card {
-                valueRow(CheinCopy(zh: "和平饭店门廊", en: "Peace Hotel porch"), CheinCopy(zh: "已就绪", en: "Ready"), .ok, note: .text(CheinCopy(zh: "和平饭店门廊 · 已就绪", en: "Peace Hotel porch · Ready")))
-                valueRow(CheinCopy(zh: "外滩观景平台", en: "Bund viewing deck"), CheinCopy(zh: "已就绪", en: "Ready"), .ok, note: .text(CheinCopy(zh: "外滩观景平台 · 已就绪", en: "Bund viewing deck · Ready")))
-                valueRow(CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), CheinCopy(zh: "商家未确认", en: "Merchant hasn't confirmed"), .warn, note: .text(CheinCopy(zh: "外白渡桥 · 商家未确认", en: "Garden Bridge · Merchant hasn't confirmed")))
+            // QA-138: stop and team rows come from `console` (no live read on this page yet → honest empty lines).
+            if console.prepStops.isEmpty {
+                L10Foot(copy: CheinCopy(zh: "节点状态 · 暂无节点准备数据", en: "Stop status · No stop prep data yet"))
+            } else {
+                L10Foot(copy: console.prepStopSummary ?? CheinCopy(zh: "节点状态", en: "Stop status"))
+                L10Card {
+                    ForEach(console.prepStops) { stop in
+                        valueRow(
+                            stop.name,
+                            stop.status,
+                            stop.ready ? .ok : .warn,
+                            note: .text(CheinCopy(zh: "\(stop.name.zh) · \(stop.status.zh)", en: "\(stop.name.en) · \(stop.status.en)"))
+                        )
+                    }
+                }
             }
-            L10Foot(copy: CheinCopy(zh: "队伍进度 · 3 支队伍已签到", en: "Team progress · 3 teams checked in"))
-            L10Card {
-                valueRow(CheinCopy(zh: "霓虹一队", en: "Neon Team 1"), CheinCopy(zh: "4/4 人已签到", en: "4/4 checked in"), .neutral, note: .none) { present(.teams) }
-                valueRow(CheinCopy(zh: "夜航小分队", en: "Night Flight Squad"), CheinCopy(zh: "3/4 人已签到", en: "3/4 checked in"), .neutral, note: .none) { present(.teams) }
+            if console.prepTeams.isEmpty {
+                L10Foot(copy: CheinCopy(zh: "队伍进度 · 暂无队伍签到", en: "Team progress · No teams checked in yet"))
+            } else {
+                L10Foot(copy: console.prepTeamSummary ?? CheinCopy(zh: "队伍进度", en: "Team progress"))
+                L10Card {
+                    ForEach(console.prepTeams) { team in
+                        valueRow(team.name, team.checkin, .neutral, note: .none) { present(.teams) }
+                    }
+                }
             }
-            L10Foot(
-                copy: CheinCopy(zh: "外白渡桥的商家还没确认承接，开始前请联系商家", en: "The Waibaidu Bridge merchant hasn't confirmed yet. Contact the merchant before starting"),
-                tone: .warn
-            )
+            if let warning = console.prepWarning {
+                L10Foot(copy: warning, tone: .warn)
+            }
             L10Card {
                 Button { present(.merchants) } label: {
                     labeled(CheinCopy(zh: "联系商家", en: "Contact merchant"), chevron: true)
@@ -2030,6 +2044,29 @@ struct TopicMerchant: Identifiable {
 struct TopicConsoleData {
     var merchants: [TopicMerchant] = []
     var guests: [Guest] = []
+    /// 准备总览 stop rows and their summary line (QA-138); empty → an honest "no data" line.
+    var prepStops: [TopicPrepStop] = []
+    var prepStopSummary: CheinCopy? = nil
+    /// 准备总览 checked-in team rows and their summary line; empty → an honest "no data" line.
+    var prepTeams: [TopicPrepTeam] = []
+    var prepTeamSummary: CheinCopy? = nil
+    /// The merchant warning under the prep rows; nil hides it.
+    var prepWarning: CheinCopy? = nil
+}
+
+/// One stop in the topic console's 准备总览 (name, readiness text, whether it is ready).
+struct TopicPrepStop: Identifiable {
+    let id = UUID()
+    let name: CheinCopy
+    let status: CheinCopy
+    let ready: Bool
+}
+
+/// One checked-in team in the topic console's 准备总览.
+struct TopicPrepTeam: Identifiable {
+    let id = UUID()
+    let name: CheinCopy
+    let checkin: CheinCopy
 }
 
 private struct TopicConsoleKey: EnvironmentKey {
@@ -2046,7 +2083,26 @@ extension EnvironmentValues {
 #if DEBUG
 /// Preview-only sample rows (`#Preview("club-topic-detail")`). Never read by the live app.
 enum TopicConsolePreview {
-    static let data = TopicConsoleData(merchants: merchants, guests: guests)
+    static let data = TopicConsoleData(
+        merchants: merchants,
+        guests: guests,
+        prepStops: prepStops,
+        prepStopSummary: CheinCopy(zh: "节点状态 · 6/7 站已就绪", en: "Stop status · 6/7 stops ready"),
+        prepTeams: prepTeams,
+        prepTeamSummary: CheinCopy(zh: "队伍进度 · 3 支队伍已签到", en: "Team progress · 3 teams checked in"),
+        prepWarning: CheinCopy(zh: "外白渡桥的商家还没确认承接，开始前请联系商家", en: "The Waibaidu Bridge merchant hasn't confirmed yet. Contact the merchant before starting")
+    )
+
+    static let prepStops: [TopicPrepStop] = [
+        TopicPrepStop(name: CheinCopy(zh: "和平饭店门廊", en: "Peace Hotel porch"), status: CheinCopy(zh: "已就绪", en: "Ready"), ready: true),
+        TopicPrepStop(name: CheinCopy(zh: "外滩观景平台", en: "Bund viewing deck"), status: CheinCopy(zh: "已就绪", en: "Ready"), ready: true),
+        TopicPrepStop(name: CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), status: CheinCopy(zh: "商家未确认", en: "Merchant hasn't confirmed"), ready: false)
+    ]
+
+    static let prepTeams: [TopicPrepTeam] = [
+        TopicPrepTeam(name: CheinCopy(zh: "霓虹一队", en: "Neon Team 1"), checkin: CheinCopy(zh: "4/4 人已签到", en: "4/4 checked in")),
+        TopicPrepTeam(name: CheinCopy(zh: "夜航小分队", en: "Night Flight Squad"), checkin: CheinCopy(zh: "3/4 人已签到", en: "3/4 checked in"))
+    ]
 
     static let merchants: [TopicMerchant] = [
         TopicMerchant(name: CheinCopy(zh: "巷屿咖啡", en: "Xiangyu Coffee"),
