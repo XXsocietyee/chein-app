@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 
 @MainActor struct TemplateAuthoringCompletionFields: View {
@@ -29,7 +30,7 @@ import SwiftUI
             }
             if model.draft.validationMethod == .photo {
                 TemplateAuthoringField("photoRequireDesc", text: model.optional(\.photoRequireDesc), multiline: true)
-                Toggle("templateAuthor.photoReview", isOn: .init(get: { model.draft.photoReview == 1 }, set: { model.draft.photoReview = $0 ? 1 : 0 }))
+                Toggle("templateAuthor.photoReview", isOn: .init(get: { model.draft.photoReview == 1 }, set: { model.draft.photoReview = $0 ? 1 : 0 })).toggleStyle(.chein)
             }
         }
     }
@@ -224,11 +225,11 @@ import SwiftUI
                 .cyText(.cardTitle)
                 .foregroundStyle(CYDS.Tone.text)
                 .accessibilityAddTraits(.isHeader)
-            Toggle("templateAuthor.moduleEnabled", isOn: rewards.moduleEnabled())
+            Toggle("templateAuthor.moduleEnabled", isOn: rewards.moduleEnabled()).toggleStyle(.chein)
                 .cyText(.body)
                 .foregroundStyle(CYDS.Tone.text)
             if model.draft.rewardEnabled {
-                Toggle("templateRewardKinds.coupon", isOn: rewards.toggle(.coupon))
+                Toggle("templateRewardKinds.coupon", isOn: rewards.toggle(.coupon)).toggleStyle(.chein)
                     .cyText(.body)
                     .foregroundStyle(CYDS.Tone.text)
                     .accessibilityIdentifier("templateRewardKinds.coupon")
@@ -236,13 +237,13 @@ import SwiftUI
                     couponField
                 }
                 if rewards.isEnabled(.feedback) {
-                    Toggle("templateRewardKinds.feedback", isOn: rewards.toggle(.feedback))
+                    Toggle("templateRewardKinds.feedback", isOn: rewards.toggle(.feedback)).toggleStyle(.chein)
                         .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text)
                         .accessibilityIdentifier("templateRewardKinds.feedback")
                     TemplateAuthoringField("feedbackText", text: rewards.text(.feedback), multiline: true)
                 }
-                Toggle("templateRewardKinds.medal", isOn: rewards.toggle(.medal))
+                Toggle("templateRewardKinds.medal", isOn: rewards.toggle(.medal)).toggleStyle(.chein)
                     .cyText(.body)
                     .foregroundStyle(CYDS.Tone.text)
                     .accessibilityIdentifier("templateRewardKinds.medal")
@@ -291,7 +292,7 @@ import SwiftUI
                 .cyText(.cardTitle)
                 .foregroundStyle(CYDS.Tone.text)
                 .accessibilityAddTraits(.isHeader)
-            Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.storyEnabled)
+            Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.storyEnabled).toggleStyle(.chein)
                 .cyText(.body)
                 .foregroundStyle(CYDS.Tone.text)
             if model.draft.storyEnabled {
@@ -348,7 +349,7 @@ import SwiftUI
                 .cyText(.cardTitle)
                 .foregroundStyle(CYDS.Tone.text)
                 .accessibilityAddTraits(.isHeader)
-            Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.voiceEnabled)
+            Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.voiceEnabled).toggleStyle(.chein)
                 .cyText(.body)
                 .foregroundStyle(CYDS.Tone.text)
             if model.draft.voiceEnabled {
@@ -494,7 +495,7 @@ import SwiftUI
             }
             .listRowBackground(CYDS.Tone.card)
             Section("templateAuthor.timer") {
-                Toggle("templateAuthor.moduleEnabled", isOn: .init(get: { model.draft.advanced.enabled("timer") }, set: { model.draft.advanced.set("timer", "enabled", .bool($0)) }))
+                Toggle("templateAuthor.moduleEnabled", isOn: .init(get: { model.draft.advanced.enabled("timer") }, set: { model.draft.advanced.set("timer", "enabled", .bool($0)) })).toggleStyle(.chein)
                     .accessibilityIdentifier("creatorComposition.timerEnabled")
                 if model.draft.advanced.enabled("timer") { field("timer", "durationSeconds") }
                 NavigationLink { TemplateTimerOutcomeEditorView(model: model) } label: {
