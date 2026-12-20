@@ -445,10 +445,10 @@ struct L04StampSetPage: View {
     }
 
     private var shownStops: [(Int, L04SeasonStamp)] {
-        let all = Array(stamps.enumerated())
+        let all: [(Int, L04SeasonStamp)] = stamps.enumerated().map { ($0.offset, $0.element) }
         switch filter {
-        case 1: return all.filter { !guest && $0.element.got != nil }
-        case 2: return all.filter { guest || $0.element.got == nil }
+        case 1: return all.filter { !guest && $0.1.got != nil }
+        case 2: return all.filter { guest || $0.1.got == nil }
         default: return all
         }
     }
