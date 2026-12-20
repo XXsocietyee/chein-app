@@ -985,6 +985,8 @@ enum ReviewedPlayerReadRoute {
         "api/common/uploadOSS"
     ]
     static let wp06MoneyPaths: Set<String> = ["api/coupon/publish", "api/coupon/stop"]
+    /// 投诉建议 topics and 我的投诉 progress: JSON POST reads (`CooperationFlowResource.usesGet` is false).
+    static let wp06ComplaintReads: Set<String> = ["api/coop/complaint/topics", "api/coop/complaint/mine"]
     /// Nil leaves the request to the other player-write rules. False refuses it.
     /// Address and the other dedicated reads return nil so the generic root still cannot borrow them.
     static func wp06PartialPageDecision(method: String, relative: String, request: URLRequest, url: URL) -> Bool? {
@@ -999,6 +1001,13 @@ enum ReviewedPlayerReadRoute {
         }
         if relative == "api/coop/complaint/report" {
             guard method == "POST", let body = request.httpBody, !body.isEmpty else { return false }
+            return true
+        }
+        if wp06ComplaintReads.contains(relative) {
+            guard method == "POST",
+                  request.value(forHTTPHeaderField: "Content-Type") == "application/json",
+                  let body = request.httpBody, !body.isEmpty,
+                  (try? JSONSerialization.jsonObject(with: body)) is [String: Any] else { return false }
             return true
         }
         return nil
