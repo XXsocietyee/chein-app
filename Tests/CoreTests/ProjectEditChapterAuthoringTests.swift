@@ -24,7 +24,11 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
         let chapter = snapshot.draft.chapters[0]
         XCTAssertEqual(chapter.preserved["futureFlag"], .string("keep"))
         XCTAssertEqual(chapter.preserved["rewardText"], .string("通关印章"))
-        let again = try XCTUnwrap(try ProjectEditContract.payload(snapshot.draft, topicID: 71, scope: .full)["chapters"]?.array?.first?.object)
+        // QA-219: the decoded fixture is not publishable (no cover, dates or ticket times), so payload() rightly throws
+        // invalidDraft; carry its chapter fields onto a valid draft to check the round trip.
+        var valid = ProjectEditSyntheticFixtures.draft()
+        valid.chapters[0].preserved.merge(chapter.preserved) { _, decoded in decoded }
+        let again = try XCTUnwrap(try ProjectEditContract.payload(valid, topicID: 71, scope: .full)["chapters"]?.array?.first?.object)
         XCTAssertEqual(again["futureFlag"], .string("keep"))
         XCTAssertEqual(again["rewardText"], .string("通关印章"))
     }
@@ -80,8 +84,8 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
         XCTAssertEqual(rations.count, 2)
         XCTAssertNil(ProjectEditChapterAuthoring.saveBackpack(capacity: 6, allowDiscard: true, grants: [], chapterIndex: 0, in: &draft))
         let bag = try JSONDecoder().decode(ProjectEditJSON.self, from: Data(draft.preserved["themeRuntimeConfig"]!.text!.utf8))
-        // The source document already stored allowDiscard, so the explicit true stays.
-        XCTAssertEqual(bag.object?["allowDiscard"], .bool(true))
+        // QA-219 / MP theme-runtime.js _saveRuntime: a stored document without allowDiscard drops the default true.
+        XCTAssertNil(bag.object?["allowDiscard"])
         XCTAssertEqual(bag.object?["capacity"], .number(6))
         var fresh = ProjectEditSyntheticFixtures.draft()
         XCTAssertNil(ProjectEditChapterAuthoring.saveBackpack(capacity: 6, allowDiscard: true, grants: [], chapterIndex: 0, in: &fresh))

@@ -65,8 +65,8 @@ import SwiftUI
                 case .place:
                     return AnyView(RoamItemDetailView(item: item, reader: session.roamReader,
                         mediaScope: session.platformConsumers.scope, makeExternalMaps: session.platformConsumers.mapsFactory,
-                        stampDestination: { AnyView(SessionRoamStampCameraView()) },
-                        posterDestination: { AnyView(SessionRoamPosterView(node: $0)) },
+                        stampDestination: { [session] in AnyView(SessionRoamStampCameraView().environmentObject(session)) },
+                        posterDestination: { [session] in AnyView(SessionRoamPosterView(node: $0).environmentObject(session)) },
                         eventDestination: { AnyView(RoamNearbyEventsDetailHost(target: $0, session: session)) },
                         couponWalletDestination: session.makeRoamCouponWalletDestination(reader: session.roamReader)))
                 case .event(let event):

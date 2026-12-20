@@ -1,3 +1,4 @@
+import Security
 import SwiftUI
 
 /// Explicit read-only recovery on the existing login form, never a new login/SMS route.
@@ -43,10 +44,17 @@ import SwiftUI
 /// Re-reading a scoped Keychain item does not alter its access controls or prompt
 /// for new authority. Malformed/missing credentials and configuration stay closed.
 enum SessionRestorationRetryPolicy {
+    /// QA-205: only a locked device (errSecInteractionNotAllowed) means "a kept login is unreachable for now".
+    /// Any other Keychain status at launch (e.g. -34018 on an unsigned simulator build with an empty keychain)
+    /// proves no readable session, so the launch stays a quiet guest: no restore alert, no storage error.
+    static func isUnreadableKeychainAtLaunch(_ error: Error) -> Bool {
+        guard case .status(let status)? = error as? KeychainTokenStore.StoreError else { return false }
+        return status != errSecInteractionNotAllowed
+    }
     static func permits(_ error: Error) -> Bool {
         if error is CancellationError || error is URLError { return true }
         if let storage = error as? KeychainTokenStore.StoreError {
-            if case .status = storage { return true }
+            if case .status(let status) = storage { return status == errSecInteractionNotAllowed }
             return false
         }
         // QA-082: any other server answer (e.g. 409 machine_cooldown) is a connection problem, not a sign-out.

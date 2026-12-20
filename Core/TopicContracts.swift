@@ -576,6 +576,14 @@ public extension TopicDetail {
         return totalChapterCount > unlocked ? totalChapterCount - unlocked : 0
     }
     var showStoryPaywall: Bool { storyLocked && lockedChapterCount > 0 }
+    /// QA-207 (MP pages/topic/index story cards): without a ticket only server-unlocked chapters are readable,
+    /// i.e. a chapter not flagged `locked` and, while `storyLocked`, inside `unlockedChapterCount`.
+    func chapterReadable(at index: Int) -> Bool {
+        guard chapters.indices.contains(index) else { return false }
+        if isSignUp { return true }
+        if chapters[index].locked { return false }
+        return !storyLocked || index < max(0, unlockedChapterCount ?? chapters.count)
+    }
     /// Purchased state takes priority. Merchant-closed notice is separately visible even here.
     var availability: TopicAvailability {
         if isSignUp { return .purchased }

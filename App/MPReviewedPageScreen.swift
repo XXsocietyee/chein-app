@@ -51,11 +51,23 @@ import SwiftUI
     var body: some View {
         Group {
             // Lane G: merchant-center, merchant-onboarding and coop pages are hidden in Release; open player home.
-            if PlayerLaunch.isHidden(page: page) { playerHomeFallback } else { screen }
+            // QA-214: a guest is asked to sign in before any editor (publish, club create / edit / notify).
+            if session.account == nil, Self.guestSignInPages.contains(page) {
+                CYSignInRequiredState(identifier: "mp.deepLink.signIn")
+            } else {
+                if PlayerLaunch.isHidden(page: page) { playerHomeFallback } else { screen }
+            }
         }
         .environment(\.rootSignIn, entrySignIn)
         .accessibilityIdentifier("mp.deepLink.screen")
     }
+
+    /// Editor pages that write as the signed-in author; a guest never sees the form (QA-214).
+    private static let guestSignInPages: Set<String> = [
+        "pages/publish/fabu/index", "pages/publish/topicadd/topicadd", "pages/publish/simple/index",
+        "pages/publish/activity/index", "pages/publish/templateadd/templateadd",
+        "pages/club/create/index", "pages/club/edit/index", "pages/club/notify/index"
+    ]
 
     /// Lane G fallback for a hidden page: the same handoff as `pages/index/index`.
     @ViewBuilder private var playerHomeFallback: some View {
@@ -231,7 +243,8 @@ import SwiftUI
             } else if let account = session.account {
                 AccountView(account: account).environmentObject(session)
             } else {
-                unavailable
+                // QA-215: a guest gets the honest sign-in state, not 该页面暂未开放.
+                CYSignInRequiredState(identifier: "member.signIn")
             }
         case "pages/roam/index":
             if rootTabSwitch.isAvailable {
@@ -1277,7 +1290,8 @@ import SwiftUI
     }
 
     @ViewBuilder private func invoice<V: View>(@ViewBuilder _ make: (InvoiceLaunchPresentation) -> V) -> some View {
-        if let model = session.makeInvoiceLaunchPresentation() { make(model) } else { unavailable }
+        // QA-215: invoices need an account; a guest is asked to sign in instead of 该页面暂未开放.
+        if let model = session.makeInvoiceLaunchPresentation() { make(model) } else if session.account == nil { CYSignInRequiredState(identifier: "invoice.signIn") } else { unavailable }
     }
 
     /// `free-explore?registrationId=` opens that order (its 自由探索权益 entry hosts the bundle read);

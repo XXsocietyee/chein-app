@@ -156,10 +156,8 @@ struct L08LiveClubDetail: View {
     }
 
     private func load() async {
-        guard data.isSignedIn else {
-            phase = "signed-out"
-            return
-        }
+        // QA-231: a guest reads the club like chein://mp/pages/club/detail (加入 then asks to sign in);
+        // only a refused read falls back to the sign-in card.
         guard let clubID, !clubID.isEmpty else {
             phase = "gone"
             return
@@ -173,7 +171,9 @@ struct L08LiveClubDetail: View {
                     people = members.members.map { (member: L08LiveMember) -> L08Person in L08LiveMap.person(member) }
                 }
             }
-            let postLoad: CheinLoad<[L08LivePost]> = await data.clubPosts(clubID: clubID)
+            // The club community feed needs a session; a guest gets no posts rather than a posts error.
+            var postLoad: CheinLoad<[L08LivePost]> = .empty
+            if data.isSignedIn { postLoad = await data.clubPosts(clubID: clubID) }
             let eventLoad: CheinLoad<[L08LiveEvent]> = await data.clubEvents(clubID: clubID)
             switch postLoad {
             case .loaded(let rows):
@@ -196,7 +196,7 @@ struct L08LiveClubDetail: View {
             phase = "ready"
         case .failed(let message):
             switch message {
-            case L08LiveFail.signedOut: phase = "signed-out"
+            case _ where !data.isSignedIn, L08LiveFail.signedOut: phase = "signed-out"
             case L08LiveFail.gone, L08LiveFail.forbidden: phase = "gone"
             default: phase = "error"
             }

@@ -238,14 +238,18 @@ public struct L17LiveChapter: Sendable, Identifiable {
     public let minutes: Int?
     /// First chapter picture (`imgArr`); nil when none.
     public let coverURL: String?
+    /// QA-207: the server keeps this chapter locked for the viewer (chapter `locked`, or past `unlockedChapterCount`
+    /// while `storyLocked`, without a ticket). Its story arrives empty and the row shows the lock.
+    public let locked: Bool
 
-    public init(id: Int, title: String, story: String, stops: [L17LiveStop], minutes: Int? = nil, coverURL: String? = nil) {
+    public init(id: Int, title: String, story: String, stops: [L17LiveStop], minutes: Int? = nil, coverURL: String? = nil, locked: Bool = false) {
         self.id = id
         self.title = title
         self.story = story
         self.stops = stops
         self.minutes = minutes
         self.coverURL = coverURL
+        self.locked = locked
     }
 }
 
@@ -488,6 +492,7 @@ enum L17LiveCache {
                 id: "\(prefix)-ch\(chapter.id)",
                 title: copy(chapter.title),
                 story: copy(chapter.story),
+                locked: chapter.locked,
                 nodes: chapter.stops.enumerated().map { index, stop in
                     L17Node(
                         id: "\(prefix)-ch\(chapter.id)-n\(index)",

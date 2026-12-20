@@ -145,8 +145,11 @@ import L02Discover
         guard let session else { return .failed(message: "notConfigured") }
         let reader = session.searchMapReader
         guard reader.isConfigured else { return .failed(message: "notConfigured") }
-        // The old map waited for the player to choose an area; without one it shows the area prompt.
-        guard let area = session.roamArea else { return .loaded(L02LiveMap(points: [], needsArea: true)) }
+        // QA-223: MP pages/searchmap/index.js opens centred on 上海 (31.230416, 121.473701) without asking for an area;
+        // a chosen area still wins. Only if that point cannot be built does the area prompt show.
+        guard let area = session.roamArea
+                ?? RoamCoordinate(latitude: 31.230416, longitude: 121.473701).map({ RoamSearchArea(coordinate: $0, label: "上海") })
+        else { return .loaded(L02LiveMap(points: [], needsArea: true)) }
         let filter = Self.query(query)
         do {
             try filter.validate()

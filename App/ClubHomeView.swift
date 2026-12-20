@@ -93,7 +93,8 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         } else {
-        ClubReadScreen(reader: reader, accessibilityPrefix: "club.home", usesClubTabStates: true, onSignIn: onSignIn,
+        // QA-212: 我的俱乐部 needs the signed-in home read; a guest gets 登录后查看 + 登录 (MP talent/list loginRequired), not a load failure.
+        ClubReadScreen(reader: reader, accessibilityPrefix: "club.home", requiresSignIn: true, usesClubTabStates: true, onSignIn: onSignIn,
                        load: { try await loadTab() }) { loaded in
             let home = loaded.home
             let page = loaded.page

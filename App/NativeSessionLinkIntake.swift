@@ -59,6 +59,17 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = request
+        } else if case .miniProgramPage(let link) = entry.intent, link.page == PlayerLaunch.playerHomePage {
+            // QA-232 / QA-231: a home link (and a hidden merchant/coop link that Lane G rewrote to home) selects the
+            // native 首页 tab instead of opening the legacy home shell in the landing sheet.
+            session.dismissNativeEntry()
+            landing = nil
+            open = CheinOpenRequest(page: "home")
+        } else if case .miniProgramPage(let link) = entry.intent, link.page == "subpackageJourney/pages/xmas/index" {
+            // QA-233: chein://mp/subpackageJourney/pages/xmas/index opens the same page as the home entry.
+            session.dismissNativeEntry()
+            landing = nil
+            open = CheinOpenRequest(page: "journey-xmas")
         } else {
             landing = entry
         }

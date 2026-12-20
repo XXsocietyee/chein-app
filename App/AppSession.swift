@@ -6611,7 +6611,9 @@ final class AppSession: ObservableObject {
     /// a reissued lease or a role A -> B -> A identity with the same account/token.
     var messagingReader: MessagingSessionReader {
         guard let context = currentRuntimeDependencyContext, let approval = currentMessagingHistoryReadApproval else {
-            return MessagingSessionReader(service: nil, currentSession: { nil })
+            // QA-230: a guest is "signed out", not "unconfigured": with no session the reader throws unauthorized before
+            // any request, so the screen shows its 登录后查看消息 state instead of 消息暂不可用.
+            return MessagingSessionReader(service: account == nil ? messagingService : nil, currentSession: { nil })
         }
         let viewerRevision = compositionViewerRevision
         let available: () -> Bool = { [weak self] in
@@ -7484,6 +7486,7 @@ final class AppSession: ObservableObject {
         } catch {
             retryableRestoration = Task.isCancelled || SessionRestorationRetryPolicy.permits(error)
             guard !Task.isCancelled, !(error is CancellationError), gate.isCurrent(operation) else { return }
+            if SessionRestorationRetryPolicy.isUnreadableKeychainAtLaunch(error) { return }
             if error as? APIError == .unauthorized {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
                 storedRoles?.clear(); cachedSessionAccount?.clear()

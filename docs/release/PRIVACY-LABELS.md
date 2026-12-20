@@ -48,7 +48,7 @@ All of these rows are linked to the account and not used for tracking. The purpo
 
 - **Report**: the target (post, comment, club post, club, event, topic or member ID), the policy reason code, a short description, and a request ID. This is Other User Content and Customer Support, linked.
 - **Block**: the blocked member ID goes to `api/im/block`. The phone also keeps the IDs blocked on that phone and their display names in `UserDefaults`, per account. That local copy powers the 黑名单 list and hides content before the server's filtered feed returns.
-- **Age question**: the answer is stored only on the phone (`questify.ageGate.adult.v1` in `UserDefaults`). It is not sent to the server, so it is not collected.
+- **Age question**: the answer is stored only on the phone (`questify.ageGate.adult.v1` and, after a decline, `questify.ageGate.declined.v1` in `UserDefaults`). It is not sent to the server, so it is not collected.
 
 ## Differences from the manifest to resolve before filing
 

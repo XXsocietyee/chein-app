@@ -810,7 +810,7 @@ extension ToolbarContent {
     /// the whole item in one shared glass capsule.
     @ToolbarContentBuilder
     func l11OwnGlass() -> some ToolbarContent {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             self.sharedBackgroundVisibility(.hidden)
         } else {
             self
@@ -823,7 +823,7 @@ extension View {
     /// blurs and darkens the top scroll edge, which drew a hard band across the top of the hero.
     @ViewBuilder
     func l11ClearTopEdge(_ active: Bool = true) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             self.scrollEdgeEffectHidden(active, for: .top)
         } else {
             self

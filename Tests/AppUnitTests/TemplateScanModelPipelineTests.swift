@@ -22,7 +22,10 @@ import XCTest
         return output
     }
     private func file(_ name: String, _ data: Data) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + name)
+        // QA-220: the upload keeps the source file name, so the fixture lives in a unique folder under its own name.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name)
         try data.write(to: url)
         return url
     }

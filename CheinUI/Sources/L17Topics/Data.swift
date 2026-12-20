@@ -18,6 +18,8 @@ struct L17Chapter: Identifiable {
     let id: String
     var title: CheinCopy
     var story: CheinCopy
+    /// Live topics only: the server keeps this chapter locked for the viewer (QA-207).
+    var locked = false
     var nodes: [L17Node]
 }
 

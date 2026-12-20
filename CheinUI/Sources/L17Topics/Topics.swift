@@ -1482,7 +1482,9 @@ struct L17TopicDetail: View {
     /// `.r2a-ch`: 44 pt art, chapter title, N 站 · 约 M 分钟; opens its story under the row (rotating chevron);
     /// the last chapter stays locked (🔒 → buy) until a ticket is held.
     private func storyChapterRow(_ index: Int, _ chapter: L17Chapter) -> some View {
-        let locked = !liveMode && !applied && index == L17Data.chapters.count - 1 && L17Data.chapters.count > 1
+        // QA-207: a live topic locks exactly the chapters the server keeps locked for this viewer (their story is empty).
+        let locked = liveMode ? (!applied && chapter.locked)
+                              : (!applied && index == L17Data.chapters.count - 1 && L17Data.chapters.count > 1)
         let isOpen = openChapters.contains(chapter.id)
         return VStack(alignment: .leading, spacing: 0) {
             CheinPaperRow(
@@ -1492,7 +1494,9 @@ struct L17TopicDetail: View {
                 separator: index == 0 ? nil : 76,
                 action: {
                     if locked {
-                        session.present(signedOut ? .loginHint : .buy)
+                        // v1 sells nothing in the app (OD #2): a guest is asked to sign in; a ticketless viewer is told how it unlocks.
+                        if liveMode && !signedOut { session.report(L17Copy("持票后可阅读这一章", "Hold a ticket to read this chapter")) }
+                        else { session.present(signedOut ? .loginHint : .buy) }
                     } else {
                         withAnimation(reduceMotion ? nil : CheinMotion.push) {
                             if isOpen { openChapters.remove(chapter.id) } else { openChapters.insert(chapter.id) }

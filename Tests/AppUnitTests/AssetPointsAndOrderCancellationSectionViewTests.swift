@@ -311,12 +311,10 @@ final class G1ProductionGatesEndToEndTests: XCTestCase {
         XCTAssertEqual(coordinator.state.step, .review)
 
         await coordinator.apply(explicitlyConfirmed: true)
-        // B: 2dfd1c4ca keeps a successful apply on the PENDING (注销申请已提交) card, signed in, like the MP
-        // scene-settings-deregister page; it no longer switches to freshLogin or clears the session.
-        XCTAssertEqual(coordinator.state.step, .pending)
+        // QA-220: 313da5799 (owner 12-15, 注销受理后重新登录) supersedes 2dfd1c4ca: an accepted application revokes the
+        // submitting session, so the screen asks for a fresh login while the status stays PENDING.
+        XCTAssertEqual(coordinator.state.step, .freshLogin)
         XCTAssertEqual(coordinator.state.status?.status, "PENDING")
-        XCTAssertEqual(session.account?.id, 7)
-        XCTAssertEqual(vault.value, "synthetic-7")
         XCTAssertTrue(wire.requests.contains { $0.url?.path == "/api/user/deregister/apply" })
     }
 

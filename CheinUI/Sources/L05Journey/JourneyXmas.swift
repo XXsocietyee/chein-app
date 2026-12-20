@@ -206,7 +206,7 @@ struct JourneyXmasPage: View {
 
     /// Prototype: 2 on the first card; live: cards collected on this device for the city.
     private func litCount(_ city: L05City, index: Int) -> Int {
-        guard let liveCities else { return index == 0 ? 2 : 0 }
+        guard let liveCities else { return CheinData.samplesAllowed && index == 0 ? 2 : 0 }
         return liveCities[city.id]?.lit ?? 0
     }
 
@@ -219,6 +219,10 @@ struct JourneyXmasPage: View {
         )
     }
 }
+
+/// QA-211: the prototype "2 lit" on the city page and collection sheet is preview-only; Release shows 0
+/// (there is no live per-tree record yet).
+private var l05XmasSampleLit: Int { CheinData.samplesAllowed ? 2 : 0 }
 
 struct JourneyXmasCityPage: View {
     @Environment(\.cheinSessionPage) private var sessionPage
@@ -384,7 +388,7 @@ struct JourneyXmasCityPage: View {
         HStack(alignment: .center, spacing: L05XmsGap.ten) {
             L05XmsTap(scale: 0.96) { book = true } label: {
                 VStack(spacing: 0) {
-                    Text("2 / \(city.trees.count)")
+                    Text("\(l05XmasSampleLit) / \(city.trees.count)")
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     L05Text(copy: CheinCopy(zh: "图鉴", en: "Collection"), style: .caption, color: CheinColor.textPrimary)
@@ -395,8 +399,8 @@ struct JourneyXmasCityPage: View {
                 .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
             }
             .accessibilityLabel(Text(lang == .en
-                ? "Collection, 2 of \(city.trees.count) lit"
-                : "图鉴，已点亮 2 / \(city.trees.count)"))
+                ? "Collection, \(l05XmasSampleLit) of \(city.trees.count) lit"
+                : "图鉴，已点亮 \(l05XmasSampleLit) / \(city.trees.count)"))
             L05Text(copy: CheinCopy(zh: "点地图上的路线，或下面的一条", en: "Tap a route on the map, or one below"), style: .caption, color: CheinColor.textSecondary)
             Spacer(minLength: 0)
         }
@@ -658,7 +662,7 @@ fileprivate struct L05XmsBookSheet: View {
         ScrollView {
             VStack(spacing: 0) {
                 L05Text(
-                    copy: CheinCopy(zh: "2 / \(city.trees.count) 棵已点亮", en: "2 / \(city.trees.count) trees lit"),
+                    copy: CheinCopy(zh: "\(l05XmasSampleLit) / \(city.trees.count) 棵已点亮", en: "\(l05XmasSampleLit) / \(city.trees.count) trees lit"),
                     style: .footnote,
                     color: CheinColor.textSecondary,
                     align: .center
@@ -684,7 +688,7 @@ fileprivate struct L05XmsBookSheet: View {
     }
 
     private func cell(_ tree: L05Tree, index: Int) -> some View {
-        let lit = index < 2
+        let lit = index < l05XmasSampleLit
         let status: CheinCopy = lit
             ? CheinCopy(zh: "已点亮", en: "Lit up")
             : (tree.paid ? CheinCopy(zh: "需购票", en: "Ticket required") : CheinCopy(zh: "未点亮", en: "Not lit"))

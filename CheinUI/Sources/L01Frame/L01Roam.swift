@@ -33,7 +33,7 @@ struct RoamPage: View {
     /// (the old roam root asks for location itself; L03 owns the live map).
     private var shown: String {
         guard let live else { return state }
-        if !liveSignedIn { return "signed-out" }
+        // QA-206: a guest browses 开始漫游 (public routes and activities); only 漫游护照 asks to sign in.
         switch live {
         case .loading: return "loading"
         case .empty: return "empty"
@@ -83,13 +83,10 @@ struct RoamPage: View {
             return
         }
         liveSignedIn = provider.l01IsSignedIn
-        guard liveSignedIn else {
-            live = .empty
-            return
-        }
         if live == nil { live = .loading }
         let result = await provider.l01Roam()
-        let passportResult = await provider.l01Passport()
+        var passportResult: CheinLoad<L01LivePassport> = .empty
+        if liveSignedIn { passportResult = await provider.l01Passport() }
         guard !Task.isCancelled else { return }
         live = result
         if case .loaded(let value) = passportResult { livePassport = value } else { livePassport = nil }
@@ -179,6 +176,17 @@ struct RoamPage: View {
                     if session.roamTab == 0 {
                         startPane
                             .transition(.opacity)
+                    } else if live != nil && !liveSignedIn {
+                        L01RoamStateBox(
+                            symbol: "person.fill",
+                            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                            detail: CheinCopy(zh: "登录后开始漫游，点亮你走过的城市", en: "Sign in to start roaming and light up the cities you’ve walked"),
+                            actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+                        ) {
+                            taps += 1
+                            session.open("login")
+                        }
+                        .transition(.opacity)
                     } else if shown == "passport-error" {
                         passportError
                             .transition(.opacity)

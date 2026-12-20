@@ -138,7 +138,8 @@ final class ProjectStoryVariableInsertionTests: XCTestCase {
         let chapter = try XCTUnwrap(payload["chapters"]?.array?.first?.object), block = try XCTUnwrap(chapter["blocks"]?.array?.first?.object)
         XCTAssertEqual(block["content"], .string(original.chapters[0].blocks![0].content + "{name}"))
         let node = try XCTUnwrap(chapter["nodes"]?.array?.first?.object)
-        XCTAssertNil(node["templateInfo"]); XCTAssertNil(node["advancedConfigJson"]); XCTAssertEqual(node["templateId"], .number(41))
+        // QA-219: MP fabu _buildSubmitChapters posts the whole node (`...node`), templateInfo included.
+        XCTAssertNil(node["advancedConfigJson"]); XCTAssertEqual(node["templateId"], .number(41))
     }
 
 }

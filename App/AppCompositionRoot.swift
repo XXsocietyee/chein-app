@@ -126,7 +126,8 @@ extension KeychainTokenStore: AppTokenStorage {}
     var nativeAttributeAuthorConfiguration: @MainActor (RuntimeDependencyContext) -> NativeAttributeAuthorRuntimeConfiguration? = { _ in nil }
     var nativeAttributeAuthorConfigurationRevision: @MainActor (RuntimeDependencyContext) -> UInt64? = { _ in nil }
     var profileFollowListApproval: @MainActor (RuntimeDependencyContext) -> ProfileFollowListApproval? = { _ in nil }
-    /// Default empty. No deployment, login or another read grant issues this source.
+    /// Default empty. Only `RegionalLaunchConfiguration.composition` selects it, for a China deployment that holds
+    /// the official-event read grant (OD #1, QA-201); login and other read grants never issue it.
     let officialPublicEventReadSelection = OfficialPublicEventReadSelection()
     // Proposed read-only wiring. No grant is issued by shipped composition.
     var freeExploreBundleReadApproval: @MainActor (RuntimeDependencyContext) -> FreeExploreBundleReadApproval? = { _ in nil }

@@ -14,7 +14,12 @@ enum E2ETestHostOverride {
 
     /// True when this DEBUG process was launched against the TEST host. Requests still name the production base URL
     /// and are rewritten in `E2ETestHostTransport`, so host-based switches use this to judge the real target.
-    static var active: Bool { usesTestHost(arguments: ProcessInfo.processInfo.arguments) }
+    static var active: Bool { !hostedByXCTest && usesTestHost(arguments: ProcessInfo.processInfo.arguments) }
+
+    /// QA-202: XCTest hosts the DEBUG app with no launch arguments, so the QA-001 TEST default would swap the
+    /// shipped composition and the production gates under every unit test. Hosted unit tests keep the shipped
+    /// composition; XCUITest / Maestro app processes carry no XCTest configuration and still use TEST.
+    static var hostedByXCTest: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
     /// QA 2026-12-19 (QA-001): a DEBUG build talks to TEST by default, so tapping the icon, a Maestro relaunch
     /// without arguments or a cold-start deep link can never reach production. Production from DEBUG needs the
@@ -28,7 +33,7 @@ enum E2ETestHostOverride {
     }
 
     @MainActor static func selected(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppCompositionRoot? {
-        guard usesTestHost(arguments: arguments) else { return nil }
+        guard !hostedByXCTest, usesTestHost(arguments: arguments) else { return nil }
         let build = RegionalLaunchConfiguration.BuildMetadata(
             market: RegionalMarket.china.rawValue,
             baseURL: ReviewedMarketLaunch.chinaProductionBaseURL,
@@ -44,6 +49,8 @@ struct E2ETestHostTransport: HTTPTransport {
     let underlying: any HTTPTransport
 
     func send(_ request: URLRequest) async throws -> (Data, Int) {
+        // QA-210: --e2e-force-offline simulates offline for the transport too, not only the banner.
+        if ProcessInfo.processInfo.arguments.contains("--e2e-force-offline") { throw URLError(.notConnectedToInternet) }
         var outgoing = request
         if let url = request.url?.absoluteString, url.hasPrefix(ReviewedMarketLaunch.chinaProductionBaseURL) {
             let rest = url.dropFirst(ReviewedMarketLaunch.chinaProductionBaseURL.count)

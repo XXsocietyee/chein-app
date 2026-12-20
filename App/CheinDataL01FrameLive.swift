@@ -22,6 +22,17 @@ final class L01FrameLive: L01FrameData {
 
     func l01Clubs() async -> CheinLoad<L01LiveClubs> {
         guard let session, session.isClubConfigured else { return .failed(message: "") }
+        // QA-206: a guest browses the public directory (api/club/list is a guest read); 我加入的 / 附近 need the
+        // signed-in home read, so the page asks a guest to sign in on those tabs only.
+        guard session.isSignedIn else {
+            do {
+                let listed: [ClubRecord] = try await session.clubDirectory(name: nil)
+                let value = L01LiveClubs(recommended: listed.map { L01FrameLive.club($0, groups: [:]) }, joined: [], nearby: [])
+                return value.isEmpty ? .empty : .loaded(value)
+            } catch {
+                return .failed(message: "")
+            }
+        }
         let home: ClubHome
         do {
             home = try await session.clubHome()
