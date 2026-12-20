@@ -72,7 +72,8 @@ struct JourneySeatsPage: View {
                 case "transfer":
                     TransferSheet(
                         nameSeed: state == "transfer-pending" ? CheinCopy(zh: "小北", en: "Xiao Bei").text(lang) : "",
-                        phoneSeed: state == "transfer-pending" ? "13800138000" : "",
+                        // QA-139: never seed a phone number; the recipient types their own.
+                        phoneSeed: "",
                         pendingNote: state == "transfer-pending" ? CheinCopy(zh: "结果还没确认，请再点一次", en: "The result isn't confirmed. Tap once more.") : nil,
                         notice: { toast = $0 }
                     ) { toast = $0 }

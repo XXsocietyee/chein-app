@@ -138,7 +138,7 @@ struct L14InvoiceList: View {
                         .padding(.top, 6)
                     meta("clock", session.t(L14Copy.appliedOn) + " " + session.t(invoice.created))
                         .padding(.top, 6)
-                    meta("doc.text.fill", session.t(invoice.issuer) + " · " + session.ordersLong(invoice.orderCount ?? invoice.orders.count))
+                    meta("doc.text.fill", [session.t(invoice.issuer), session.ordersLong(invoice.orderCount ?? invoice.orders.count)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -531,7 +531,9 @@ struct L14InvoiceDetail: View {
                 if let masked = title?.masked {
                     L14InvoiceRow(key: session.t(L14Copy.taxID), value: masked, rule: true)
                 }
-                L14InvoiceRow(key: session.t(L14Copy.issuer), value: session.t(invoice.issuer), rule: true)
+                if !session.t(invoice.issuer).isEmpty {
+                    L14InvoiceRow(key: session.t(L14Copy.issuer), value: session.t(invoice.issuer), rule: true)
+                }
                 if let number = session.displayedNumber(for: invoice, key: key) {
                     L14InvoiceRow(key: session.t(L14Copy.invoiceNumber), value: number, showsCopy: true, rule: true) {
                         session.copyText(number, outcome: L14Copy.numberCopied)

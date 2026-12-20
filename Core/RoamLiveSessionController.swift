@@ -152,6 +152,10 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     /// First-seen collection times for tiles of the current walk. Memory only; never written to the journal.
     private var tileSeenAt: [String: Int64] = [:]
     private var lastReveal: Date?
+    /// QA-108: a missed sample (poor/stale fix, provider timeout) is skipped; the walk pauses only once no fix was
+    /// accepted for `sampleMissWindow` seconds. The distance anchor survives a skipped sample.
+    public var sampleMissWindow: TimeInterval = RoamLiveSampleGate.defaultWindow
+    private var sampleGate = RoamLiveSampleGate()
     private var lastPresence: Date?
     private var lastPlaces: Date?
     public init(service: (any RoamLiveServing)? = nil, location: (any RoamDeviceLocationProviding)? = nil,
@@ -239,9 +243,8 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         do {
             try checkForeground(); guard let location, let identity = boundIdentity else { throw RoamLiveFailure.unavailable }
             phase = .acquiring; error = nil; changed()
-            let raw = try await location.currentFix(); try check(token)
-            let fix = try accepted(raw)
-            tileSeenAt = [:]
+            let fix = try await firstAcceptedFix(location, token: token)
+            tileSeenAt = [:]; sampleGate.reset()
             let draft = RoamLiveRecord(scope: identity.scope, clientSessionKey: key(), startedAt: now())
             try journal.write(draft); record = draft
             presenceEnabled = presenceAccepted && presenceAvailable
@@ -256,8 +259,18 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         defer { end(token) }
         do {
             try checkForeground(); guard let location else { throw RoamLiveFailure.unavailable }
-            let raw = try await location.currentFix(); try check(token)
-            let fix = try accepted(raw); guard try accumulate(fix) else { return }
+            let fix: RoamDeviceFix
+            do {
+                let raw = try await location.currentFix(); try check(token)
+                fix = try accepted(raw)
+            } catch where RoamLiveSampleGate.isSampleMiss(error) {
+                try check(token)
+                // QA-108: one poor or late sample is not a reason to stop the walk; keep the anchor and wait.
+                guard sampleGate.missed(at: monotonicNow(), window: sampleMissWindow) else { return }
+                throw error
+            }
+            sampleGate.accepted()
+            guard try accumulate(fix) else { return }
             if lastReveal == nil || now().timeIntervalSince(lastReveal!) >= 10 || (record?.pendingTiles.count ?? 0) >= 50 { try await flushReveal(token) }
             if lastPlaces == nil || now().timeIntervalSince(lastPlaces!) >= 30 { try await refreshPlaces(fix, token: token) }
             if presenceEnabled, let id = record?.sessionID, lastPresence == nil || now().timeIntervalSince(lastPresence!) >= 30 {
@@ -298,6 +311,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         guard purposeAccepted else { error = RoamLiveFailure.consentRequired; changed(); return }
         guard record?.pendingWrite == nil else { phase = .recoveryRequired; changed(); return }
         presenceEnabled = presenceAccepted && presenceAvailable; previousFix = nil; phase = .active
+        sampleGate.reset()
         resumeLocalElapsed()
         await pulse()
     }
@@ -509,6 +523,20 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         } catch { guard operation == token else { return }; self.error = error }
     }
     private func actionKey(_ place: RoamPlace, shop: Bool) -> String { "\(shop ? "shop:1" : "poi"):\(place.id)" }
+    /// QA-108: the first sample after the location hold starts is often the cached one (older than 30 s); the start
+    /// reads a few more samples within `RoamLiveSampleGate.startAttempts` before calling the location unusable.
+    private func firstAcceptedFix(_ location: any RoamDeviceLocationProviding, token: UUID) async throws -> RoamDeviceFix {
+        var attempt = 0
+        while true {
+            attempt += 1
+            do {
+                let raw = try await location.currentFix(); try check(token)
+                return try accepted(raw)
+            } catch where RoamLiveSampleGate.isSampleMiss(error) && attempt < RoamLiveSampleGate.startAttempts {
+                try check(token)
+            }
+        }
+    }
     private func accepted(_ raw: RoamDeviceFix) throws -> RoamDeviceFix {
         guard raw.accuracyMeters <= 80, (-2...30).contains(now().timeIntervalSince(raw.measuredAt)) else { throw RoamLiveFailure.locationQuality }
         return try RuntimeLocationProjection.gcj02(raw, now: now())
@@ -516,8 +544,8 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     private func accumulate(_ fix: RoamDeviceFix) throws -> Bool {
         guard var draft = record, let tile = RoamExperienceMath.tileKey(fix.coordinate), draft.allTiles.count < 10_000 else { throw RoamLiveFailure.capacityReached }
         if let previous = previousFix {
-            guard fix.measuredAt >= previous.measuredAt else { throw RoamLiveFailure.locationQuality }
-            if fix.measuredAt == previous.measuredAt { return false }
+            // An out-of-order or repeated sample is skipped, never a reason to pause (QA-108).
+            if fix.measuredAt <= previous.measuredAt { return false }
             let distance = RoamExperienceMath.distanceMeters(previous.coordinate, fix.coordinate)
             if distance < 3 { lastFix = fix; return false }
             if distance > 120 { previousFix = fix; lastFix = nil; return false } // Reset anchor; do not turn a GPS jump into distance/reveals.
@@ -697,5 +725,34 @@ public enum RoamLiveTrackBudget {
         return kept.compactMap { point in
             RoamCoordinate(latitude: point.latitude, longitude: point.longitude).map(RoamHistoryPoint.init(coordinate:))
         }
+    }
+}
+
+/// QA-108: when a live walk stops by itself. A single missed sample (accuracy over 80 m, a cached or late fix, the
+/// provider's 30 s timeout) is skipped; only a window with no accepted fix pauses the walk. A revoked hold
+/// (`PlayExperienceError.disabled`), cancellation or an identity change are not sample misses and still stop at once.
+public struct RoamLiveSampleGate: Equatable, Sendable {
+    /// Seconds without an accepted fix before the walk pauses.
+    public static let defaultWindow: TimeInterval = 60
+    /// Samples the start reads before it reports the location as unusable.
+    public static let startAttempts = 3
+    public private(set) var firstMissAt: TimeInterval?
+    public init() {}
+
+    public static func isSampleMiss(_ error: Error) -> Bool {
+        if let failure = error as? RoamLiveFailure { return failure == .locationQuality }
+        if let failure = error as? APIError { return failure == .invalidRequest } // projection: poor or stale fix
+        if let failure = error as? PlayExperienceError { return failure == .unsupported } // provider timeout
+        return false
+    }
+
+    public mutating func accepted() { firstMissAt = nil }
+    public mutating func reset() { firstMissAt = nil }
+
+    /// Records a missed sample at monotonic `now`; true when the miss window is used up and the walk should pause.
+    public mutating func missed(at now: TimeInterval, window: TimeInterval = defaultWindow) -> Bool {
+        guard now.isFinite else { return true }
+        guard let first = firstMissAt, now >= first else { firstMissAt = now; return window <= 0 }
+        return now - first >= window
     }
 }

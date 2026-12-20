@@ -1508,7 +1508,7 @@ struct ClubEnrollPage: View {
                     L08Thumb(path: team.picture, width: 91, height: 91, radius: CheinRadius.s)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L08Text(copy: team.name, style: .body, weight: .bold)
-                        L08Text(copy: CheinCopy(zh: "\(team.date) · 已报名 \(signupText(team)) 人", en: "\(team.date) · \(signupText(team)) signed up"), style: .footnote, color: CheinPaper.ink3)
+                        L08Text(copy: team.signups >= 0 ? CheinCopy(zh: "\(team.date) · 已报名 \(signupText(team)) 人", en: "\(team.date) · \(signupText(team)) signed up") : CheinCopy(zh: team.date, en: team.date), style: .footnote, color: CheinPaper.ink3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")

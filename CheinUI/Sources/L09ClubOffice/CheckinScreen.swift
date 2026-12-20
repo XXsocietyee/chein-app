@@ -40,7 +40,7 @@ struct CheckinScreen: View {
 
     @MainActor private var live: L09CheckinData? { L09CheckinLiveMap.data }
 
-    /// What the page shows: the live record, or the prototype's 林夏 fixture.
+    /// What the page shows: the live record, or (DEBUG previews only) the prototype's fixture.
     private struct Shown {
         let name: String
         let nameEn: String
@@ -74,7 +74,32 @@ struct CheckinScreen: View {
                 memberID: record.memberID, topicID: record.topicID
             )
         }
+        #if DEBUG
+        // Prototype lane only (no `L09CheckinData` registered — #Preview / CheinHost): the 林夏 fixture.
+        if live == nil { return Self.prototypeShown }
+        #endif
+        // Live without a record: the body shows the loading / missing state, never a sample person.
+        return Self.blankShown
+    }
+
+    /// No record yet: every field empty (the live body never renders `detail` in this case).
+    private static var blankShown: Shown {
+        let none = CheinCopy(zh: "", en: "")
         return Shown(
+            name: "", nameEn: "", avatar: "", avatarURL: nil,
+            session: "", phone: "", callable: false,
+            topic: none, coverURL: nil,
+            orderLine: none, orderNo: "",
+            ticket: none, orderTime: "", paid: "",
+            store: none, operatorName: nil,
+            memberID: nil, topicID: nil
+        )
+    }
+
+    #if DEBUG
+    /// Preview-only sample record (the approved prototype's 林夏 order).
+    private static var prototypeShown: Shown {
+        Shown(
             name: "林夏", nameEn: "Lin Xia", avatar: OfficeAvatar.linXia, avatarURL: nil,
             session: "2026-08-31 14:00", phone: "138****5621", callable: true,
             topic: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), coverURL: nil,
@@ -83,6 +108,16 @@ struct CheckinScreen: View {
             store: CheinCopy(zh: "巷屿咖啡 · 老城店", en: "Xiangyu Coffee · Old Town store"), operatorName: nil,
             memberID: 41, topicID: 9
         )
+    }
+    #endif
+
+    /// A record to show: the live read, or (preview builds without a provider) the prototype fixture.
+    private var hasDetail: Bool {
+        if record != nil { return true }
+        #if DEBUG
+        if live == nil { return true }
+        #endif
+        return false
     }
 
     private var shownName: CheinCopy { CheinCopy(zh: shown.name, en: shown.nameEn) }
@@ -104,6 +139,17 @@ struct CheckinScreen: View {
 
     private var stage: Stage {
         if let record { return liveStage(record) }
+        #if DEBUG
+        if live == nil { return Self.prototypeStage(state) }
+        #endif
+        // Live without a record: nothing lit, no sample time (the body shows loading / missing instead).
+        let none = CheinCopy(zh: "", en: "")
+        return Stage(text: none, time: "", step: -1, verify: none, verifyOK: false, canRefund: false, tone: CheinColor.textTertiary)
+    }
+
+    #if DEBUG
+    /// Preview-only prototype stages (sample times from the approved HTML prototype).
+    private static func prototypeStage(_ state: String) -> Stage {
         let base: String
         switch state {
         case "refunding", "refund-failed", "refund-unknown": base = "pending"
@@ -121,6 +167,16 @@ struct CheckinScreen: View {
         default:
             return Stage(text: CheinCopy(zh: "已核销", en: "Redeemed"), time: "14:08", step: 2, verify: CheinCopy(zh: "08-31 14:08", en: "08-31 14:08"), verifyOK: true, canRefund: false, tone: CheinColor.success)
         }
+    }
+    #endif
+
+    /// 操作人: the record's operator; the preview prototype keeps its 阿沐 sample; live never invents one.
+    private func operatorText(_ person: Shown, step: Int) -> String {
+        if let name = person.operatorName { return name.text(lang) }
+        #if DEBUG
+        if live == nil { return step >= 2 ? CheinCopy(zh: "阿沐", en: "A-Mu").text(lang) : "—" }
+        #endif
+        return ""
     }
 
     private let rail: [(CheinCopy, Bool)] = [
@@ -181,8 +237,18 @@ struct CheckinScreen: View {
                 if live != nil, record == nil {
                     // Live: never flash the sample record before the first read lands.
                     L09CheckinSkeleton(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
-                } else {
+                } else if hasDetail {
                     detail
+                } else {
+                    // No provider and no record outside a preview build: an honest empty state, never a sample.
+                    OfficeStatus(
+                        symbol: "doc.text.magnifyingglass",
+                        title: CheinCopy(zh: "暂无核销记录", en: "No redemption record"),
+                        actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                        primary: false,
+                        hugAction: true,
+                        action: { office.back() }
+                    )
                 }
             }
         }
@@ -193,8 +259,8 @@ struct CheckinScreen: View {
         )
         .officeAlert(isPresented: Binding(get: { sheet == .refund }, set: { if !$0 { sheet = nil } })) {
             OfficeDialog(
-                title: CheinCopy(zh: "取消「林夏」的报名？", en: "Cancel Lin Xia's sign-up?"),
-                message: CheinCopy(zh: "原路退还 ¥128.00，对方从本团名册移出。此操作不可撤销。", en: "Refund ¥128.00 to the original method, and remove them from this group's roster. This can't be undone."),
+                title: CheinCopy(zh: "取消「\(shown.name)」的报名？", en: "Cancel \(shown.nameEn)'s sign-up?"),
+                message: CheinCopy(zh: "原路退还 \(shown.paid)，对方从本团名册移出。此操作不可撤销。", en: "Refund \(shown.paid) to the original method, and remove them from this group's roster. This can't be undone."),
                 confirm: CheinCopy(zh: "退款并清退", en: "Refund and remove"),
                 destructive: true,
                 onConfirm: { withAnimation(CheinMotion.glass) { state = "refunding" } }
@@ -392,7 +458,7 @@ struct CheckinScreen: View {
                     OfficeKV(key: CheinCopy(zh: "核销门店", en: "Redemption store").text(lang), value: person.store.text(lang), tall: false, keyColor: CheinColor.textTertiary)
                     OfficeKV(
                         key: CheinCopy(zh: "操作人", en: "Operator").text(lang),
-                        value: person.operatorName?.text(lang) ?? (current.step >= 2 ? CheinCopy(zh: "阿沐", en: "A-Mu").text(lang) : "—"),
+                        value: operatorText(person, step: current.step),
                         tall: false, keyColor: CheinColor.textTertiary
                     )
                 }
@@ -493,7 +559,7 @@ struct CheckinScreen: View {
                     action: { sheet = .refund }
                 )
                 .allowsHitTesting(!locked)
-                .accessibilityLabel(Text(CheinCopy(zh: "清退并退款给 林夏", en: "Remove and refund Lin Xia").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "清退并退款给 \(shown.name)", en: "Remove and refund \(shown.nameEn)").text(lang)))
                 .accessibilityHint(locked ? Text(lockedReason.text(lang)) : Text(""))
                 if locked {
                     // Disabled actions still explain themselves on tap.

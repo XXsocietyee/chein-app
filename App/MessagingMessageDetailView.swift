@@ -405,13 +405,16 @@ private struct MessagingCardContent: View {
         }
         .accessibilityElement(children: .contain)
     }
-    /// Live `num.n(totalMileage) km · num.n(locationCount) 个点`. A missing side stays an em dash.
-    private var routeStatLine: some View {
-        Text(verbatim: IMChatRouteCountLine.text(extraJSON: extraJSON))
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("im.card.route.stats")
+    /// Live `num.n(totalMileage) km · num.n(locationCount) 个点`. A missing side is left out (QA-114).
+    @ViewBuilder private var routeStatLine: some View {
+        let stats = IMChatRouteCountLine.text(extraJSON: extraJSON)
+        if !stats.isEmpty {
+            Text(verbatim: stats)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("im.card.route.stats")
+        }
     }
     private var symbol: String {
         switch card.kind {

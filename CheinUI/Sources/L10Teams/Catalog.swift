@@ -352,7 +352,12 @@ struct L10StateBrowser: View {
 #Preview("team-detail") { L10StateBrowser(pageID: "team-detail") }
 #Preview("team-join") { L10StateBrowser(pageID: "team-join") }
 #Preview("my-teams") { L10StateBrowser(pageID: "my-teams") }
-#Preview("club-topic-detail") { L10StateBrowser(pageID: "club-topic-detail") }
+#if DEBUG
+#Preview("club-topic-detail") {
+    L10StateBrowser(pageID: "club-topic-detail")
+        .environment(\.l10TopicConsole, TopicConsolePreview.data)
+}
+#endif
 #Preview("club-topic-story") { L10StateBrowser(pageID: "club-topic-story") }
 #Preview("team-detail en") {
     L10TeamsRoot(pageID: "team-detail", state: "normal")

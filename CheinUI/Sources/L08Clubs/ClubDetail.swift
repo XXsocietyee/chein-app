@@ -1485,7 +1485,9 @@ struct ClubDetailPage: View {
             .accessibilityAddTraits(.isButton)
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 L08WrapLayout(spacing: CheinRadius.s) {
-                    eventStat(event.signup, before: nil, after: CheinCopy(zh: "已报名", en: "Signed up"))
+                    if !event.signup.isEmpty {
+                        eventStat(event.signup, before: nil, after: CheinCopy(zh: "已报名", en: "Signed up"))
+                    }
                     if !event.stations.isEmpty {
                         eventStat(event.stations, before: nil, after: CheinCopy(zh: "个节点", en: "nodes"))
                     }
@@ -2062,11 +2064,14 @@ struct ClubDetailPage: View {
                                 L08Thumb(path: event.picture, width: 56, height: 56, radius: CheinRadius.s)
                                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                                     L08Text(copy: event.name, style: .body, weight: .semibold)
+                                    // QA-114: an unknown sign-up count drops its segment instead of reading "— 人报名".
                                     L08Text(
-                                        copy: CheinCopy(
-                                            zh: "\(event.whenLabel.zh) · \(event.signupCount) 人报名",
-                                            en: "\(event.whenLabel.en) · \(event.signupCount) signed up"
-                                        ),
+                                        copy: event.signupCount.isEmpty
+                                            ? event.whenLabel
+                                            : CheinCopy(
+                                                zh: "\(event.whenLabel.zh) · \(event.signupCount) 人报名",
+                                                en: "\(event.whenLabel.en) · \(event.signupCount) signed up"
+                                            ),
                                         style: .footnote,
                                         color: CheinPaper.ink2
                                     )

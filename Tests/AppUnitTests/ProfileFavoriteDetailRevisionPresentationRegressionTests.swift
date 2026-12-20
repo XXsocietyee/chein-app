@@ -62,7 +62,9 @@ import Observation
         let wire = Wire(), access = PublishedAccess(), config = try APIConfiguration(baseURL: context.baseURL)
         let listAccess = try ProfileFavoritesReadAccess(context: context, approval: .init(baseURL: context.baseURL,
             namespace: context.session.namespace, accountID: 7, paths: ProfileFavoritesReadRoute.paths))
-        let lists = ProfileFavoritesReader(service: .init(configuration: config, transport: wire), current: { context },
+        // QA-119: this regression is about the legacy detail route (`api/creativesquare/info`), so the list keeps the
+        // legacy wire explicitly; the app's default service reads the v1 bookmarks instead.
+        let lists = ProfileFavoritesReader(service: .init(configuration: config, transport: wire, legacyFavoritesList: true), current: { context },
             viewerRevision: { 1 }, access: { _ in listAccess })
         _ = try await lists.favoritePosts(pageNumber: 1, pageSize: 10)
         let selection = try XCTUnwrap(lists.selectPost(.init(id: 101, generation: .legacySquare), renderedScope: lists.scope))

@@ -181,8 +181,26 @@ final class SquareTests: XCTestCase {
         let t = SquareTransport(#"{"code":401}"#)
         var expired = 0
         let reader = SquareSessionReader(service: try service(t), currentSession: { nil }, onUnauthorized: { _ in expired += 1 })
-        do { _ = try await reader.squareFeed(query: .init(), cursor: nil); XCTFail() } catch { XCTAssertEqual(error as? APIError, .unauthorized) }
+        do { _ = try await reader.squareFeed(query: .init(mode: .featured), cursor: nil); XCTFail() } catch { XCTAssertEqual(error as? APIError, .unauthorized) }
         XCTAssertEqual(expired, 0); XCTAssertFalse(reader.isSignedIn)
+    }
+    /// QA-121: LATEST before the session exists is refused locally; repeated appears send nothing.
+    @MainActor func testGuestLatestFeedIsRefusedWithoutARequest() async throws {
+        let t = SquareTransport(#"{"code":401}"#)
+        var session: SquareReadSession?
+        let reader = SquareSessionReader(service: try service(t), currentSession: { session })
+        for _ in 0..<14 {
+            do { _ = try await reader.squareFeed(query: .init(), cursor: nil); XCTFail() }
+            catch { XCTAssertEqual(error as? SquareReadFailure, .signInRequired) }
+        }
+        do { _ = try await reader.relationCreativeSquare(cursor: nil); XCTFail() }
+        catch { XCTAssertEqual(error as? SquareReadFailure, .signInRequired) }
+        XCTAssertTrue(t.requests.isEmpty)
+        session = try SquareReadSession(accountID: 1, epoch: 1, token: "synthetic")
+        t.response = #"{"code":200,"data":{"items":[],"hasMore":false}}"#
+        _ = try await reader.squareFeed(query: .init(), cursor: nil)
+        XCTAssertEqual(t.requests.count, 1)
+        XCTAssertEqual(t.requests.first?.url?.path.hasSuffix("/api/v1/community/feeds/LATEST"), true)
     }
     @MainActor func testMatchingUnauthorizedExpiresCapturedAccountOnly() async throws {
         let session = try SquareReadSession(accountID: 1, epoch: 2, token: "synthetic")

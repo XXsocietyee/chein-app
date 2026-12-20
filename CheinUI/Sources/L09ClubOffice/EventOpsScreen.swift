@@ -88,11 +88,7 @@ struct EventOpsScreen: View {
     @State private var customDates = [L09EventOpsDay("2026-12-13"), L09EventOpsDay("2026-12-20")]
     @State private var count = "4"
     @State private var time = "19:30"
-    @State private var leads: [CheinCopy] = [
-        CheinCopy(zh: "主理人（默认）", en: "Club host (default)"),
-        CheinCopy(zh: "林夏", en: "Lin Xia"),
-        CheinCopy(zh: "阿柚", en: "A-You")
-    ]
+    @State private var leads: [CheinCopy]
     @State private var lead = 0
     @State private var capacity = ""
     @State private var waitlist = true
@@ -130,8 +126,42 @@ struct EventOpsScreen: View {
 
     init(state: String) {
         _mode = State(initialValue: state)
-        _editingID = State(initialValue: state == "editing" ? "s1" : nil)
-        _roster = State(initialValue: [
+        // Live (a provider registered) and Release: every block starts empty and is filled only by `applyLive`.
+        let emptyRoster: [String: [Person]] = ["registered": [], "waitlist": [], "arrived": [], "noShow": []]
+        let defaultLeads: [CheinCopy] = [CheinCopy(zh: "主理人（默认）", en: "Club host (default)")]
+        #if DEBUG
+        // Preview / CheinHost prototype lane only (no provider registered): the approved prototype's sample seed.
+        let prototype: Bool = L09EventOpsLive.data == nil && L09Live.data == nil
+        let seedRoster: [String: [Person]] = prototype ? Self.prototypeRoster : emptyRoster
+        let seedTopics: [TopicChoice] = prototype ? Self.prototypeTopics : []
+        let seedSeries: [Series] = prototype ? Self.prototypeSeries : []
+        let seedLeads: [CheinCopy] = prototype ? Self.prototypeLeads : defaultLeads
+        #else
+        let seedRoster: [String: [Person]] = emptyRoster
+        let seedTopics: [TopicChoice] = []
+        let seedSeries: [Series] = []
+        let seedLeads: [CheinCopy] = defaultLeads
+        #endif
+        _editingID = State(initialValue: state == "editing" && !seedSeries.isEmpty ? seedSeries[0].id : nil)
+        _roster = State(initialValue: seedRoster)
+        _topics = State(initialValue: seedTopics)
+        _series = State(initialValue: seedSeries)
+        _leads = State(initialValue: seedLeads)
+    }
+
+    #if DEBUG
+    // MARK: - Preview-only prototype seed (no provider registered: #Preview / CheinHost)
+
+    private static var prototypeLeads: [CheinCopy] {
+        [
+            CheinCopy(zh: "主理人（默认）", en: "Club host (default)"),
+            CheinCopy(zh: "林夏", en: "Lin Xia"),
+            CheinCopy(zh: "阿柚", en: "A-You")
+        ]
+    }
+
+    private static var prototypeRoster: [String: [Person]] {
+        [
             "registered": [
                 Person(id: 1, name: CheinCopy(zh: "林夏", en: "Lin Xia"), phone: CheinCopy(zh: "138****5621", en: "138****5621")),
                 Person(id: 2, name: CheinCopy(zh: "阿柚", en: "A-You"), phone: CheinCopy(zh: "139****0218", en: "139****0218")),
@@ -145,12 +175,18 @@ struct EventOpsScreen: View {
                 Person(id: 6, name: CheinCopy(zh: "小鹿", en: "Xiao Lu"), phone: CheinCopy(zh: "186****3321", en: "186****3321"))
             ],
             "noShow": []
-        ])
-        _topics = State(initialValue: [
+        ]
+    }
+
+    private static var prototypeTopics: [TopicChoice] {
+        [
             TopicChoice(id: 0, name: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), range: CheinCopy(zh: "8月2日–8月16日", en: "Aug 2–Aug 16"), source: CheinCopy(zh: "自有", en: "Own"), facts: CheinCopy(zh: "票价 ¥128 · 集合点 外滩信号台", en: "Ticket price ¥128 · Meet-up point Bund Signal Station"), tickets: 1, pay: nil),
             TopicChoice(id: 1, name: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), range: CheinCopy(zh: "9月1日–9月30日", en: "Sep 1–Sep 30"), source: CheinCopy(zh: "合作", en: "Collaboration"), facts: CheinCopy(zh: "票价 ¥88 · 集合点 四行仓库", en: "Ticket price ¥88 · Meet-up point Sihang Warehouse"), tickets: 2, pay: CheinCopy(zh: "这个主题暂不能在线收款，玩家无法在线报名付费场次", en: "This theme can't take online payments yet, so players can't sign up for paid sessions online"))
-        ])
-        _series = State(initialValue: [
+        ]
+    }
+
+    private static var prototypeSeries: [Series] {
+        [
             Series(id: "s1", title: CheinCopy(zh: "外滩夜行 · 霓虹拾光 · 每周", en: "Bund Night Walk · Neon Glow · Weekly"), from: CheinCopy(zh: "12月13日起", en: "From Dec 13"), waitlist: true, occurrences: [
                 Occurrence(id: "a", when: CheinCopy(zh: "12月6日 周六 19:30", en: "Sat, Dec 6 19:30"), meta: CheinCopy(zh: "12 人已报名 · 不可编辑", en: "12 signed up · Can't edit"), badge: CheinCopy(zh: "已锁定", en: "Locked"), tone: CheinColor.textSecondary),
                 Occurrence(id: "b", when: CheinCopy(zh: "12月13日 周六 19:30", en: "Sat, Dec 13 19:30"), meta: CheinCopy(zh: "8 人已报名", en: "8 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success),
@@ -160,8 +196,9 @@ struct EventOpsScreen: View {
             Series(id: "s2", title: CheinCopy(zh: "苏州河夜航 · 自定义日期", en: "Suzhou Creek night cruise · custom dates"), from: CheinCopy(zh: "12月14日起", en: "From Dec 14"), waitlist: false, occurrences: [
                 Occurrence(id: "e", when: CheinCopy(zh: "12月14日 周日 20:00", en: "Sun, Dec 14 20:00"), meta: CheinCopy(zh: "3 人已报名", en: "3 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success)
             ])
-        ])
+        ]
     }
+    #endif
 
     @MainActor private var live: L09EventOpsData? { L09EventOpsLive.data }
     @MainActor private var office09: L09ClubOfficeData? { L09Live.data }
@@ -1301,16 +1338,22 @@ struct EventOpsScreen: View {
 
     /// The correction-window caption: the roster's own window when live (hidden when the server sent none).
     private var correctionCaption: CheinCopy? {
-        if liveLoaded { return liveCorrection }
+        if liveLoaded || live != nil || office09 != nil { return liveCorrection }
+        #if DEBUG
         return CheinCopy(zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30", en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: Dec 13, 19:30 – Dec 15, 22:30")
+        #else
+        return nil
+        #endif
     }
 
     private var cancelledSubtitle: CheinCopy {
-        if liveLoaded {
-            guard let reason = liveCancelReason else { return CheinCopy(zh: "本场已取消", en: "This session canceled") }
-            return CheinCopy(zh: "原因：\(reason)", en: "Reason: \(reason)")
+        #if DEBUG
+        if !liveLoaded, live == nil, office09 == nil {
+            return CheinCopy(zh: "原因：讲解员临时生病\n退款任务已受理；通知已进入队列", en: "Reason: Guide suddenly ill\nRefunds accepted; notices queued")
         }
-        return CheinCopy(zh: "原因：讲解员临时生病\n退款任务已受理；通知已进入队列", en: "Reason: Guide suddenly ill\nRefunds accepted; notices queued")
+        #endif
+        guard let reason = liveCancelReason else { return CheinCopy(zh: "本场已取消", en: "This session canceled") }
+        return CheinCopy(zh: "原因：\(reason)", en: "Reason: \(reason)")
     }
 
     private func beginEdit(_ item: Series) {

@@ -9,7 +9,8 @@ struct ClubGapBoardView: View {
     @State private var replies: [String: ClubGapReply] = [:]
 
     var body: some View {
-        List(ClubGapSurface.all) { surface in
+        // QA-124: rows whose route has no backend controller are not offered.
+        List(ClubGapSurface.available) { surface in
             ClubGapSurfaceRow(surface: surface, chinese: chinese, reply: replies[surface.path],
                               merchantReply: replies[ClubGapPaths.merchantCooperationWrite],
                               send: submit)

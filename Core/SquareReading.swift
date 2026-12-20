@@ -67,11 +67,20 @@ public struct SquareCommunityFeatures: Equatable {
         snapshot = currentSession()
     }
     public func squareFeed(query: SquareQuery, cursor: SquareCursor?) async throws -> SquareFeedPage {
-        try await read { try await $0.feed(query: query, cursor: cursor, token: $1) }
+        try requireSessionForLatest(query.mode)
+        return try await read { try await $0.feed(query: query, cursor: cursor, token: $1) }
+    }
+    /// QA-121: the backend refuses `GET api/v1/community/feeds/LATEST` without a signed-in session. A LATEST read
+    /// before the session exists is refused here, with no request, so a screen that reloads on every appear can
+    /// never turn into a stream of refused requests.
+    private func requireSessionForLatest(_ mode: SquareFeedMode) throws {
+        guard mode == .latest, currentSession() == nil else { return }
+        throw SquareReadFailure.signInRequired
     }
     /// Relation feed lane: GET `api/v1/community/feeds/LATEST` with `limit=20`, the rewrite of
     /// `/api/creativesquare/list` when `is_my` is 0.
     public func relationCreativeSquare(cursor: Int?) async throws -> SquareFeedPage {
+        try requireSessionForLatest(.latest)
         let feedCursor = cursor.map { SquareCursor(id: $0) }
         return try await read { try await $0.feed(query: .init(mode: .latest), cursor: feedCursor, token: $1, limit: 20) }
     }

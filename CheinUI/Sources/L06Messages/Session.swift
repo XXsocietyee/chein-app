@@ -239,8 +239,15 @@ struct L06PushedRoute<Page: View>: View {
     @ObservedObject var session: L06Session
     @ViewBuilder let page: (L06Route) -> Page
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        if let route = session.stack.first(where: { $0.id == push.id }) { page(route) }
+        if let route = session.stack.first(where: { $0.id == push.id }) {
+            page(route)
+        } else {
+            // QA-109: the page already left the session (popped); never leave a blank page that needs a second back.
+            Color.clear.onAppear { dismiss() }
+        }
     }
 }
 

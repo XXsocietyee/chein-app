@@ -190,7 +190,6 @@ enum L13Copy {
     static let name = CheinCopy(zh: "姓名", en: "Name")
     static let explorer = CheinCopy(zh: "探索者", en: "Explorer")
     static let phone = CheinCopy(zh: "手机", en: "Phone")
-    static let maskedPhone = CheinCopy(zh: "138****0000", en: "138****0000")
     static let signupDate = CheinCopy(zh: "报名日期", en: "Sign-up date")
     static let dec10 = CheinCopy(zh: "12月10日", en: "Dec 10")
     static let voucher = CheinCopy(zh: "凭证与有效期", en: "Voucher and validity")

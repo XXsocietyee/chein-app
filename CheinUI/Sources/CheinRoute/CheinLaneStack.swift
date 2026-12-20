@@ -90,6 +90,14 @@ enum CheinLanePath {
         guard hostCount < base + pushed.count else { return nil }
         return Array(pushed.prefix(max(0, hostCount - base)))
     }
+
+    /// QA-109: a system pop reached the shared path before the lane path heard of it. While the lane path still lists
+    /// the popped pages (`previous`), it follows the pop (`left`) and keeps only routes pushed after `previous`;
+    /// re-appending the popped pages left a blank page that needed a second back.
+    static func following<Route: Equatable>(pop left: [Route], previous: [Route], path: [Route]) -> [Route] {
+        guard path.starts(with: previous) else { return path }
+        return left + path.dropFirst(previous.count)
+    }
 }
 
 /// A lane's navigation root. Owns a `NavigationStack` only when nothing above it does; inside another
@@ -265,7 +273,11 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
 
     private func sync() {
         // A pop and the lane's own path change can land in either order.
-        if let left = CheinLanePath.trimmed(pushed: pushed, hostCount: host.path.count, base: base) { pushed = left }
+        if let left = CheinLanePath.trimmed(pushed: pushed, hostCount: host.path.count, base: base) {
+            let next = CheinLanePath.following(pop: left, previous: pushed, path: path)
+            pushed = left
+            if next != path { path = next }
+        }
         let step = CheinLanePath.plan(pushed: pushed, next: path, hostCount: host.path.count, base: base)
         guard step.drop > 0 || !step.append.isEmpty else { return }
         if step.drop > 0 { host.path.removeLast(min(step.drop, host.path.count)) }

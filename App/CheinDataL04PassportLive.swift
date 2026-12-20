@@ -70,6 +70,8 @@ import L04Passport
             runs = facts.map { Self.run($0, local: RoamPassportHistoryContract.localRecord(for: $0, in: records)) }
             runs += RoamPassportHistoryContract.pendingSync(records, facts: facts).map(Self.syncing)
         case .failure(let error)?:
+            // QA-109: a cancelled transfer (-999) is an interrupted read, not a failure; the page keeps its rows.
+            if Self.isCancellation(error) { return .loading }
             // An unread server history is a read failure, not "no roams yet".
             return .failed(message: Self.describe(error))
         case nil:
@@ -424,6 +426,12 @@ import L04Passport
         case .expired: return "已过期 / Expired"
         case .readFailed: return "读取失败 / Could not load"
         }
+    }
+
+    private static func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if let url = error as? URLError { return url.code == .cancelled }
+        return (error as NSError).domain == NSURLErrorDomain && (error as NSError).code == NSURLErrorCancelled
     }
 
     private static func describe(_ error: Error) -> String {

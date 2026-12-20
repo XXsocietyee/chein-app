@@ -50,6 +50,8 @@ struct L09DirRank: Identifiable {
 }
 
 enum L09DirFixture {
+    #if DEBUG
+    // Preview / prototype-lane samples only (`proto/pages/clubs-b/club-director.js`).
     static let neon = CheinCopy(zh: "霓虹一队", en: "Neon Team 1")
     static let night = CheinCopy(zh: "夜航小分队", en: "Night Flight Squad")
     static let river = CheinCopy(zh: "江边慢慢走", en: "Walk slowly by the river")
@@ -106,16 +108,28 @@ enum L09DirFixture {
         CheinCopy(zh: "林夏", en: "Lin Xia"), CheinCopy(zh: "阿柚", en: "Ayou"), CheinCopy(zh: "周一一", en: "Mon Mon")
     ]
 
-    static let roles: [CheinCopy] = [
-        CheinCopy(zh: "侦探", en: "Detective"), CheinCopy(zh: "记录员", en: "Recorder"),
-        CheinCopy(zh: "向导", en: "Guide"), CheinCopy(zh: "摄影师", en: "Photographer")
-    ]
-
     static let incidents: [L09DirPair] = [
         L09DirPair(id: 0, title: CheinCopy(zh: "霓虹一队 · 第 4 站", en: "Neon Team 1 · Stop 4"),
                    detail: CheinCopy(zh: "商家临时闭店，玩家无法核验", en: "Merchant closed temporarily. Players can't verify")),
         L09DirPair(id: 1, title: CheinCopy(zh: "夜航小分队 · 第 3 站", en: "Night Flight Squad · Stop 3"),
                    detail: CheinCopy(zh: "玩家申请跳过本题", en: "Player requests to skip this question"))
+    ]
+    #else
+    // Release: no sample teams, stations, members or incidents (this page has no live provider yet).
+    static let title = CheinCopy(zh: "", en: "")
+    static let ready: [L09DirTeam] = []
+    static let live: [L09DirTeam] = []
+    static let stations: [L09DirStation] = []
+    static let board: [L09DirRank] = []
+    static let teamDetail: [L09DirPair] = []
+    static let chapters: [L09DirPair] = []
+    static let members: [CheinCopy] = []
+    static let incidents: [L09DirPair] = []
+    #endif
+
+    static let roles: [CheinCopy] = [
+        CheinCopy(zh: "侦探", en: "Detective"), CheinCopy(zh: "记录员", en: "Recorder"),
+        CheinCopy(zh: "向导", en: "Guide"), CheinCopy(zh: "摄影师", en: "Photographer")
     ]
 
     /// The last mode (暂停本站) opens the pause-station sheet instead of selecting.
@@ -130,6 +144,7 @@ enum L09DirFixture {
         CheinCopy(zh: "全部玩家", en: "All players"), CheinCopy(zh: "定向队伍", en: "One team"), CheinCopy(zh: "定向角色", en: "One role")
     ]
 
+    #if DEBUG
     static let recapStats: [(String, CheinCopy)] = [
         ("24", CheinCopy(zh: "参与玩家", en: "Participating players")),
         ("6", CheinCopy(zh: "完赛队伍", en: "Finished teams")),
@@ -146,6 +161,11 @@ enum L09DirFixture {
         L09DirRank(id: 0, rank: "1", name: neon, value: "01:12:08"),
         L09DirRank(id: 1, rank: "2", name: night, value: "01:20:44")
     ]
+    #else
+    static let recapStats: [(String, CheinCopy)] = []
+    static let recapNodes: [L09DirRank] = []
+    static let recapBoard: [L09DirRank] = []
+    #endif
 }
 
 /// The six console pills (`clubs-b-mini`), wrapped. Disabled while offline.

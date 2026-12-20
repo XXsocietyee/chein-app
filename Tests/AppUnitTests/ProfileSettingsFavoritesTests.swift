@@ -36,19 +36,20 @@ import UIKit
         await model.refresh(reader: route.access.reader, pageSize: 10)
         XCTAssertNotNil(model.state.issue)
         XCTAssertTrue(h.wire.requests.isEmpty)
-        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session)))
+        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session)))
         XCTAssertFalse(owner.openTopic(201, from: route, current: .current(h.session)))
     }
     func testOnlyAcceptedCollectionRowsCanOpenExistingDetailSelections() async throws {
         let h = try ProfileFavoritesHarness(); await h.login()
         let (owner, route) = try opened(h)
-        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session)))
+        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session)))
         XCTAssertFalse(owner.openTopic(201, from: route, current: .current(h.session)))
         try await loadBoth(h)
-        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session)))
-        XCTAssertFalse(owner.openPost(.init(id: 999, generation: .legacySquare), from: route, current: .current(h.session)))
+        // QA-119: saved posts are v1 bookmarks; the same id under the legacy generation was never loaded.
+        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session)))
+        XCTAssertFalse(owner.openPost(.init(id: 999, generation: .communityV1), from: route, current: .current(h.session)))
         XCTAssertFalse(owner.openTopic(999, from: route, current: .current(h.session)))
-        XCTAssertTrue(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session)))
+        XCTAssertTrue(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session)))
         let post = try XCTUnwrap(owner.posts.selection)
         XCTAssertEqual(post.route.id, 101)
         XCTAssertFalse(owner.openPost(post.route, from: route, current: .current(h.session)))
@@ -74,7 +75,7 @@ import UIKit
         XCTAssertNil(binding.wrappedValue)
         binding.wrappedValue = nil
         XCTAssertEqual(owner.route?.id, second.id)
-        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .legacySquare), from: first, current: .current(h.session)))
+        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .communityV1), from: first, current: .current(h.session)))
         XCTAssertFalse(owner.openTopic(201, from: first, current: .current(h.session)))
         XCTAssertTrue(owner.openTopic(201, from: second, current: .current(h.session)))
     }
@@ -82,7 +83,7 @@ import UIKit
         for post in [true, false] {
             let h = try ProfileFavoritesHarness(); await h.login(); try await loadBoth(h)
             let (owner, route) = try opened(h)
-            if post { XCTAssertTrue(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session))) }
+            if post { XCTAssertTrue(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session))) }
             else { XCTAssertTrue(owner.openTopic(201, from: route, current: .current(h.session))) }
             let oldPost = owner.posts.selection, oldTopic = owner.topics.selection
             owner.binding(for: route).wrappedValue = nil
@@ -104,7 +105,7 @@ import UIKit
                 viewerRevision: original.key.viewerRevision + (mutation == "viewer" ? 1 : 0),
                 reader: mutation == "dependency" ? other.session.profileFavoritesReader : original.reader))
             XCTAssertFalse(owner.accepts(route, current: changed), mutation)
-            XCTAssertFalse(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: changed), mutation)
+            XCTAssertFalse(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: changed), mutation)
             XCTAssertFalse(owner.openTopic(201, from: route, current: changed), mutation)
         }
         let accountID = try XCTUnwrap(original.key.identity.accountID)
@@ -124,7 +125,7 @@ import UIKit
         gated.appear(current: accessA, foreground: true)
         XCTAssertTrue(gated.open(accessA))
         let gatedRoute = try XCTUnwrap(gated.route)
-        XCTAssertTrue(gated.openPost(.init(id: 101, generation: .legacySquare), from: gatedRoute, current: accessA))
+        XCTAssertTrue(gated.openPost(.init(id: 101, generation: .communityV1), from: gatedRoute, current: accessA))
         XCTAssertTrue(gated.posts.close(id: try XCTUnwrap(gated.posts.selection?.id)))
         gated.setForeground(false)
         XCTAssertFalse(gated.openTopic(201, from: gatedRoute, current: accessA))
@@ -132,7 +133,7 @@ import UIKit
         gated.synchronize(accessB)
         XCTAssertNil(gated.route)
         XCTAssertFalse(gated.accepts(gatedRoute, current: accessB))
-        XCTAssertFalse(gated.openPost(.init(id: 101, generation: .legacySquare), from: gatedRoute, current: accessB))
+        XCTAssertFalse(gated.openPost(.init(id: 101, generation: .communityV1), from: gatedRoute, current: accessB))
         XCTAssertFalse(gated.openTopic(201, from: gatedRoute, current: accessB))
         let gateA2 = SettingsFavoritesGateStub(scope: gateA.scope)
         let accessA2 = try XCTUnwrap(access(gateA2))
@@ -141,12 +142,12 @@ import UIKit
         XCTAssertTrue(gated.open(accessA2))
         XCTAssertNotEqual(gated.route?.id, gatedRoute.id)
         XCTAssertFalse(gated.openTopic(201, from: gatedRoute, current: accessA2))
-        XCTAssertFalse(gated.openPost(.init(id: 101, generation: .legacySquare), from: gatedRoute, current: accessA2))
+        XCTAssertFalse(gated.openPost(.init(id: 101, generation: .communityV1), from: gatedRoute, current: accessA2))
     }
     func testApprovalRevocationRetiresCollectionAndSelection() async throws {
         let h = try ProfileFavoritesHarness(); await h.login(); try await loadBoth(h)
         let (owner, route) = try opened(h)
-        XCTAssertTrue(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session)))
+        XCTAssertTrue(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session)))
         let post = try XCTUnwrap(owner.posts.selection)
         h.grants.list?.revoke()
         XCTAssertFalse(owner.accepts(route, current: .current(h.session)))
@@ -188,21 +189,21 @@ import UIKit
         owner.retire(); owner.appear(current: .current(h.session), foreground: true)
         owner.setForeground(true); owner.synchronize(.current(h.session))
         XCTAssertNil(owner.route); XCTAssertFalse(owner.open(.current(h.session)))
-        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session)))
+        XCTAssertFalse(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session)))
         XCTAssertFalse(owner.openTopic(201, from: route, current: .current(h.session)))
     }
     func testHeldPostReplyAfterCollectionPopCannotReachNewRoute() async throws {
         let h = try ProfileFavoritesHarness(); await h.login(); try await loadBoth(h)
         let (owner, route) = try opened(h)
-        XCTAssertTrue(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session)))
+        XCTAssertTrue(owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session)))
         let selection = try XCTUnwrap(owner.posts.selection), reader = h.session.makeProfileFavoriteDetailReader(selection)
-        h.wire.holdPath = "info"
+        h.wire.holdPath = "101" // `GET api/v1/community/posts/101`
         let held = expectation(description: "Old Settings post detail"); h.wire.onHeld = { held.fulfill() }
         let task = Task { try await reader.squareDetail(id: 101) }
         await fulfillment(of: [held], timeout: 2)
         XCTAssertTrue(owner.close(route.id)); XCTAssertTrue(owner.open(.current(h.session)))
         let next = try XCTUnwrap(owner.route)
-        h.wire.finish(body: #"{"code":200,"data":{"id":101,"memberId":991,"content":"Old reply"}}"#)
+        h.wire.finish(body: ProfileFavoritesWire.detailBody("Old reply"))
         do { _ = try await task.value; XCTFail("A retired detail must reject the late response") }
         catch { XCTAssertTrue(error is CancellationError) }
         XCTAssertEqual(owner.route?.id, next.id); XCTAssertNil(owner.posts.selection)
@@ -240,22 +241,22 @@ import UIKit
             try await Task.sleep(for: .milliseconds(20))
         }
         let route = try XCTUnwrap(owner.route)
-        for _ in 0..<100 where !h.wire.paths.contains("list") { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertTrue(h.wire.paths.contains("list"))
+        for _ in 0..<100 where !h.wire.paths.contains("bookmarks") { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(h.wire.paths.contains("bookmarks"))
         trace.record("test.post.open.request")
-        // C: "list" only proves the request left; the saved row is accepted after the reply lands on the main actor.
+        // C: "bookmarks" only proves the request left; the saved row is accepted after the reply lands on the main actor.
         // Retry the same original open until the reader has accepted post 101 (fails exactly as before if it never does).
-        var opened = owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session))
+        var opened = owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session))
         for _ in 0..<100 where !opened {
             RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             try await Task.sleep(for: .milliseconds(20))
-            opened = owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session))
+            opened = owner.openPost(.init(id: 101, generation: .communityV1), from: route, current: .current(h.session))
         }
         XCTAssertTrue(opened)
         trace.record("test.post.selected")
         let selection = try XCTUnwrap(owner.posts.selection)
-        for _ in 0..<100 where !h.wire.paths.contains("info") { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertTrue(h.wire.paths.contains("info")); XCTAssertTrue(selection.isCurrent)
+        for _ in 0..<100 where !h.wire.routes.contains(ProfileFavoritesWire.detailRoute) { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(h.wire.routes.contains(ProfileFavoritesWire.detailRoute)); XCTAssertTrue(selection.isCurrent)
         XCTAssertEqual(owner.route?.id, route.id)
         let beforeInactive = sceneEvents.events.count
         phase.phase = .inactive

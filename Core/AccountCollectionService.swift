@@ -8,8 +8,11 @@ public struct AccountCollectionService {
     /// Favorite topics and posts share one in-flight body. Coupon reads stay outside the join.
     private let reads = InFlightReadCoalescer<InFlightHTTPBody>()
     private let bookmarkPages = AccountCollectionBookmarkCursors()
-    public init(configuration: APIConfiguration, transport: any HTTPTransport) {
-        self.configuration = configuration; self.transport = transport
+    /// QA-119: the backend retired `api/creativesquare/list` (HTTP 410). Saved posts read
+    /// `api/v1/community/me/bookmarks` directly; the legacy list is only for contract tests of the old wire.
+    private let legacyFavoritesList: Bool
+    public init(configuration: APIConfiguration, transport: any HTTPTransport, legacyFavoritesList: Bool = false) {
+        self.configuration = configuration; self.transport = transport; self.legacyFavoritesList = legacyFavoritesList
     }
     public func favorites(pageNumber: Int = 1, pageSize: Int = 10, token: String) async throws -> TopicPage {
         guard pageNumber > 0, (1...100).contains(pageSize) else { throw APIError.invalidRequest }
@@ -19,7 +22,7 @@ public struct AccountCollectionService {
     }
     public func favoritePosts(pageNumber: Int = 1, pageSize: Int = 10, token: String) async throws -> AccountCollectionPostPage {
         guard pageNumber > 0, (1...100).contains(pageSize) else { throw APIError.invalidRequest }
-        if !bookmarkPages.legacyRetired {
+        if legacyFavoritesList, !bookmarkPages.legacyRetired {
             do {
                 let data = try await post("api/creativesquare/list", fields: ["favorite_only": "1", "pageNum": String(pageNumber), "pageSize": String(pageSize)], token: token)
                 let envelope = try decode(FavoritePostsEnvelope.self, data)

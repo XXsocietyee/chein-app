@@ -39,6 +39,15 @@ import Testing
     #expect(CheinLanePath.trimmed(pushed: ["a", "b"], hostCount: 3, base: 1) == nil)
 }
 
+/// QA-109: the root reappears (sync) before the lane path hears of the system back. The popped DM must not be pushed
+/// again as a blank page; a route pushed after the pop survives.
+@Test func syncAfterSystemBackFollowsThePopInsteadOfPushingAgain() {
+    #expect(CheinLanePath.following(pop: [], previous: ["chat"], path: ["chat"]) == [])
+    #expect(CheinLanePath.following(pop: ["a"], previous: ["a", "chat"], path: ["a", "chat", "next"]) == ["a", "next"])
+    #expect(CheinLanePath.following(pop: ["a"], previous: ["a", "chat"], path: ["a"]) == ["a"])
+    #expect(CheinLanePath.following(pop: [], previous: ["chat"], path: ["other"]) == ["other"])
+}
+
 /// A hosted lane pops one level at a time, whatever pushed the page below its root.
 @Test func hostedPopKeepsOnlyThePagesBelow() {
     #expect(CheinLanePath.popped(["a", "b", "c"], at: 1) == ["a"])

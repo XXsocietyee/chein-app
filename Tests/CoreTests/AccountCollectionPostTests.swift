@@ -45,7 +45,19 @@ private actor RetiredLegacyBookmarkTransport: HTTPTransport {
 
 final class AccountCollectionPostTests: XCTestCase {
     private func service(_ transport: any HTTPTransport) throws -> AccountCollectionService {
-        try AccountCollectionService(configuration: APIConfiguration(baseURL: URL(string: "https://example.com/test/")!), transport: transport)
+        try AccountCollectionService(configuration: APIConfiguration(baseURL: URL(string: "https://example.com/test/")!), transport: transport,
+                                     legacyFavoritesList: true)
+    }
+    /// QA-119: the app's service never asks the retired legacy list (410); saved posts read the v1 bookmarks.
+    func testDefaultServiceReadsV1BookmarksWithoutTheRetiredLegacyList() async throws {
+        let transport = RetiredLegacyBookmarkTransport()
+        let api = try AccountCollectionService(configuration: APIConfiguration(baseURL: URL(string: "https://example.com/test/")!), transport: transport)
+        let first = try await api.favoritePosts(pageNumber: 1, pageSize: 2, token: "synthetic-token")
+        XCTAssertEqual(first.rows.map(\.id), [41, 40])
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertTrue(requests.allSatisfy { $0.url?.path.hasSuffix("/api/v1/community/me/bookmarks") == true })
+        XCTAssertFalse(requests.contains { $0.url?.path.hasSuffix("/api/creativesquare/list") == true })
     }
     private func post(_ id: Int, generation: SquareContentGeneration = .legacySquare) throws -> SquarePost {
         try JSONDecoder().decode(SquarePost.self, from: Data("{\"id\":\(id),\"contents\":\"Synthetic saved post\"}".utf8)).qualified(as: generation)

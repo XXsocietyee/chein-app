@@ -2383,8 +2383,8 @@ struct L17CheckoutSheet: View {
 
     private func bindPhone() {
         if phone.isEmpty {
-            withAnimation(reduceMotion ? nil : CheinMotion.glass) { phone = "138****6620" }
-            session.report(L17Copy("已绑定手机号", "Phone number linked"))
+            // QA-139: binding happens on the account's own profile page; never show an invented number as bound.
+            session.go("profile-edit")
         } else {
             session.report(L17Copy("手机号已绑定", "Phone number already linked"))
         }
