@@ -3278,12 +3278,7 @@ struct PlayLeadGatherAvatars: View {
             }
         }
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
-        .cySheet(isPresented: Binding(get: { session.playNativeDeviceProvider.showingCamera }, set: { if !$0 { session.playNativeDeviceProvider.cancel() } })) {
-            PlayNativeCameraSheet(provider: session.playNativeDeviceProvider).ignoresSafeArea().cySheet(detents: [.large])
-        }
-        .cySheet(isPresented: Binding(get: { session.playNativeDeviceProvider.showingLibraryPicker }, set: { if !$0 { session.playNativeDeviceProvider.cancel() } })) {
-            PlayKitNativePhotoLibrarySheet(provider: session.playNativeDeviceProvider).cySheet(detents: [.large])
-        }
+        .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider))
         .onDisappear { session.playNativeDeviceProvider.cancel() }
     }
 }
