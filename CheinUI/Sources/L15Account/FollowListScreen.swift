@@ -53,10 +53,13 @@ struct FollowListScreen: View {
             } else {
                 ScrollView {
                     AccountLargeTitle(title: who)
-                    AccountTabs(
-                        titles: tabTitles,
-                        selection: $tab
+                    // follow-list reference 12-20: a full-width segmented control (seam rule: the system control).
+                    CheinSegmentedChoice(
+                        hub.text(C("关注与粉丝", "Following and followers")),
+                        selection: $tab,
+                        options: tabTitles.indices.map { ($0, hub.text(tabTitles[$0])) }
                     )
+                    .padding(.horizontal, CheinSpace.side)
                     search
                     list(fans: tab == 1)
                         .id(tab)
@@ -276,7 +279,7 @@ struct FollowListScreen: View {
             followButton(person, fans: fans)
                 .layoutPriority(1)
         }
-        .padding(.vertical, CheinRadius.s - 2)
+        .padding(.vertical, CheinRadius.s - 1)
         .padding(.horizontal, CheinSpace.side)
         .overlay(alignment: .bottom) {
             // proto .member-urow .tx: .5 pt --line under the text column only.
@@ -284,6 +287,7 @@ struct FollowListScreen: View {
                 .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5))
                 .frame(height: AccountMetrics.rule / 2)
                 .padding(.leading, CheinSpace.side + AccountMetrics.rowPhoto + AccountMetrics.tight)
+                .padding(.trailing, CheinSpace.side)
         }
     }
 
@@ -306,14 +310,15 @@ struct FollowListScreen: View {
             }
         } label: {
             // proto .member-fbtn: 32 pt pill, 600 13 pt, 14 pt sides; .on = 10 % white; .busy dims to 60 %.
+            // follow-list reference 12-20: 32 pt pill, 14 pt semibold, 18 pt sides.
             Text(hub.text(title))
-                .font(.chein(.footnote, weight: .semibold))
+                .font(.chein(.subhead, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.center)
                 .contentTransition(.opacity)
                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: CheinSpace.hit - CheinRadius.s)
-                .padding(.horizontal, CheinRadius.s + 2)
+                .padding(.horizontal, 18)
                 .background(on ? CheinColor.textPrimary.opacity(0.1) : CheinColor.primaryFill, in: Capsule())
                 .opacity(busy ? 0.6 : 1)
                 .padding(.vertical, AccountMetrics.stackGap)

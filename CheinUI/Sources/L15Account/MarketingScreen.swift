@@ -37,11 +37,8 @@ struct MarketingScreen: View {
             AccountNav()
                 .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             ScrollView {
-                AccountLargeTitle(
-                    title: C("营销消息与优惠券", "Marketing messages and coupons"),
-                    subtitle: C("按商家选择是否接收活动消息与优惠券", "Choose per merchant whether to receive event messages and coupons"),
-                    style: .title1
-                )
+                // marketing reference 12-20: one large title, no subtitle.
+                AccountLargeTitle(title: C("营销消息", "Marketing messages"))
                 .padding(.bottom, phase == "failed" ? -CheinRadius.xs : 0)
                 content
             }
@@ -119,8 +116,9 @@ struct MarketingScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, CheinSpace.side + 4)
-                .padding(.top, index == 0 ? (phase == "failed" ? 18 : 0) : CheinSpace.sectionTop)
-                .padding(.bottom, AccountMetrics.tight)
+                // reference rhythm: 22 pt above each merchant label, 4 pt to its card.
+                .padding(.top, index == 0 ? (phase == "failed" ? 18 : 0) : CheinSpace.sectionTop - 8)
+                .padding(.bottom, 4)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 AccountGroup(rise: index) {
@@ -160,7 +158,6 @@ struct MarketingScreen: View {
         let onText = merchantReceipt(name, coupon: coupon, on: true)
         let offText = merchantReceipt(name, coupon: coupon, on: false)
         return AccountToggleRow(title: title, isOn: binding, onText: onText, offText: offText)
-            .padding(.vertical, 3)
     }
 }
 

@@ -20,13 +20,15 @@ enum AccountMetrics {
     static let profilePhoto = CheinSpace.rowHeight + CheinSpace.fieldHeight
     static let personPhoto = CheinSpace.rowHeight + CheinRadius.l
     static let listPhoto = CheinSpace.cta
-    /// proto .member-urow img: 46 pt.
-    static let rowPhoto: CGFloat = 46
+    /// proto .member-urow img: 48 pt in the 12-20 follow-list reference.
+    static let rowPhoto: CGFloat = 48
     /// proto `.r5a .cell` icon well (settings / about / privacy references, 12-20): 40 pt, 10 pt corners.
     static let rowIcon: CGFloat = 40
     static let rowIconRadius: CGFloat = 10
     /// proto `.r5a .cell`: 64 pt row pitch (52 pt min + 6 / 6).
     static let rowMin: CGFloat = 52
+    /// crop reference: the zoom stepper pill is 32 pt tall.
+    static let zoomPill: CGFloat = 32
     /// proto .member-about img: 80 pt tile.
     static let aboutLogo: CGFloat = 80
     static let dim = 0.35
@@ -864,11 +866,11 @@ struct AccountSectionTitle: View {
 
     var body: some View {
         Text(hub.text(title))
-            .font(.chein(.footnote))
+            .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinPaper.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // `.r5a .group-title`: margin 30 36 8, 13 pt --ink2.
+            // `.r5a .group-title`: margin 30 36 8; 15 pt semibold --ink2 in the 12-20 settings / privacy references.
             .padding(.horizontal, 36)
             .padding(.top, 30)
             .padding(.bottom, 8)
@@ -1265,7 +1267,7 @@ struct AccountToggleRow: View {
             ZStack {
                 Toggle(hub.text(title), isOn: .constant(isOn))
                     .labelsHidden()
-                    .tint(CheinColor.success)
+                    .tint(CheinPaper.discGreen)
                     .allowsHitTesting(false)
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)

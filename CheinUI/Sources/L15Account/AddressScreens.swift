@@ -137,7 +137,7 @@ struct AddressListScreen: View {
                 }
             }
             .animation(CheinMotion.push, value: hub.addresses)
-            AccountFoot(text: C("报名活动时可直接选择，手机号仅用于活动联系", "Choose one when signing up. Phone number is only used for event contact"))
+            AccountFoot(text: C("报名时一键选用", "Pick one with a tap at sign-up"))
         }
     }
 
@@ -148,16 +148,25 @@ struct AddressListScreen: View {
                 hub.say(selectedCopy(person.name), haptic: .selection)
                 if choosing { hub.back() }
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
-                    // proto .member-row .main b: 500 15 pt name, the phone 15 pt --ink2 10 pt after it.
-                    Text(person.name)
-                        .font(.chein(.subhead, weight: .medium))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(person.phone)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: true, vertical: false)
+                // address-list reference 12-20: 40 pt seal disc with the first character, name over the masked phone.
+                HStack(spacing: AccountMetrics.tight) {
+                    Text(verbatim: person.name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0) } ?? "·")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: AccountMetrics.rowIcon, height: AccountMetrics.rowIcon)
+                        .background(CheinPaper.seal, in: Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(person.name)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: Self.masked(person.phone))
+                            .font(.chein(.subhead))
+                            .monospacedDigit()
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 .contentShape(Rectangle())
@@ -166,16 +175,13 @@ struct AddressListScreen: View {
             Button {
                 hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
             } label: {
-                // proto .btn.secondary.small: 36 pt pill, 16 pt sides, 600 13 pt, 8 % white with a 0.5 pt 14 % rim; 44 pt hit.
+                // reference: 编辑 is an accent text action (no pill); 44 pt hit.
                 Text(hub.text(C("编辑", "Edit")))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.accent)
                     .fixedSize(horizontal: true, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.sectionTop + AccountMetrics.tight / 2)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
-                    .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: AccountMetrics.rule / 2))
-                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.horizontal, AccountMetrics.hair)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(LanePressStyle())
@@ -195,9 +201,17 @@ struct AddressListScreen: View {
             .accessibilityLabel(Text(hub.text(deleteName(person.name))))
         }
         .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.vertical, 6)
         .padding(.horizontal, CheinSpace.side)
         .background(picked == person.id ? CheinColor.accent.opacity(0.14) : Color.clear)
         .animation(CheinMotion.glass, value: picked)
+    }
+
+    /// 138 **** 8001 for an 11-digit mainland mobile; anything else is shown as stored.
+    static func masked(_ phone: String) -> String {
+        let digits = phone.filter(\.isNumber)
+        guard digits.count == 11, digits == phone.trimmingCharacters(in: .whitespaces) else { return phone }
+        return "\(digits.prefix(3)) **** \(digits.suffix(4))"
     }
 
     /// 报名页 ?mode=participant (and the older pick=1 link) hands the row back and closes.
@@ -266,7 +280,7 @@ struct AddressEditScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
-            AccountNav(trailing: editing && phase != "missing-param" && phase != "signed-out" ? AnyView(AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)) : nil)
+            AccountNav(trailing: navTrailing)
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             if phase == "loading" {
                 AccountLargeTitle(title: heading)
@@ -401,6 +415,22 @@ struct AddressEditScreen: View {
 
     private var heading: CheinCopy {
         C("参与人信息", "Participant info")
+    }
+
+    /// Edit: 删除. Add (address-edit reference 12-20): a help circle explaining who sees the info.
+    private var navTrailing: AnyView? {
+        if phase == "missing-param" || phase == "signed-out" { return nil }
+        if editing {
+            return AnyView(AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove))
+        }
+        return AnyView(AccountIconButton(systemImage: "questionmark.circle", label: C("说明", "Help")) {
+            deck.dialog(
+                C("参与人信息", "Participant info"),
+                message: C("报名时可直接选用；姓名和手机号只有主办方可见，仅用于活动当天联系。", "Pick it when you sign up. Only the organiser sees the name and phone number, used only to reach you on the event day."),
+                confirm: C("知道了", "Got it"),
+                cancel: nil
+            ) {}
+        })
     }
 
     private var nameError: Bool {

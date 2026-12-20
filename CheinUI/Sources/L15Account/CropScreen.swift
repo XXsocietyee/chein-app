@@ -58,6 +58,7 @@ struct CropScreen: View {
     var body: some View {
         GeometryReader { geo in
             AccountScreen(ground: .settings) {
+                VStack(spacing: 0) {
                 // proto .member-crop .title: 600 17 pt, 62 pt from the top, 10 pt above the stage.
                 Text(hub.text(title))
                     .font(.chein(.body, weight: .semibold))
@@ -69,6 +70,10 @@ struct CropScreen: View {
                     .padding(.bottom, CheinRadius.s - 2)
                 stage
                 bar
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // crop reference 12-20: the photo editor sits on black, edge to edge.
+                .background(Color.black.ignoresSafeArea())
             }
         }
         .onAppear {
@@ -282,10 +287,15 @@ struct CropScreen: View {
             zoomButton("−", C("缩小", "Zoom out"), -1)
             Rectangle()
                 .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
-                .frame(width: AccountMetrics.rule, height: CheinHit.minimum)
+                .frame(width: AccountMetrics.rule, height: AccountMetrics.zoomPill)
             zoomButton("+", C("放大", "Zoom in"), 1)
         }
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+        // crop reference 12-20: a 32 pt pill drawn inside the 44 pt hit row.
+        .background {
+            CheinRadius.continuous(CheinRadius.xs)
+                .fill(CheinColor.secondaryFill)
+                .frame(height: AccountMetrics.zoomPill)
+        }
     }
 
     private func zoomButton(_ symbol: String, _ label: CheinCopy, _ direction: CGFloat) -> some View {
@@ -300,7 +310,7 @@ struct CropScreen: View {
             hub.pulse(.selection)
         } label: {
             Text(symbol)
-                .font(.chein(.title2, weight: .semibold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
@@ -382,16 +392,17 @@ struct CropScreen: View {
         Button(action: action) {
             HStack(spacing: AccountMetrics.hair) {
                 if phase == "submitting" {
-                    AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m)
+                    AccountSpinner(color: Color.black, size: CheinRadius.m)
                 }
                 Text(hub.text(title))
                     .font(.chein(.body, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(CheinColor.primaryText)
+            .foregroundStyle(Color.black)
             .frame(minHeight: CheinHit.minimum)
             .padding(.horizontal, CheinRadius.card)
-            .background(CheinColor.primaryFill, in: Capsule())
+            // crop reference 12-20: a white pill on the black editor.
+            .background(Color.white, in: Capsule())
         }
         .buttonStyle(AccountPressStyle())
         .disabled(phase == "submitting")

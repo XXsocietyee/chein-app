@@ -86,7 +86,13 @@ struct UserProfileScreen: View {
                             header(dimmed: false)
                             stats
                             actions
-                            AccountTabs(titles: [C("帖文", "Posts"), C("成就", "Achievements"), C("关于", "About")], selection: $tab)
+                            // user-profile reference 12-20: the system segmented control, 16 pt margins.
+                            CheinSegmentedChoice(
+                                hub.text(C("主页内容", "Profile sections")),
+                                selection: $tab,
+                                options: [(0, hub.text(C("帖文", "Posts"))), (1, hub.text(C("成就", "Achievements"))), (2, hub.text(C("关于", "About")))]
+                            )
+                            .padding(.horizontal, CheinSpace.side)
                             pane
                         }
                     }
@@ -163,7 +169,7 @@ struct UserProfileScreen: View {
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
                 if let city = cityCopy {
-                    Label(hub.text(city), systemImage: "mappin.circle.fill")
+                    Label(hub.text(city), systemImage: "mappin")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
                 }
@@ -199,12 +205,13 @@ struct UserProfileScreen: View {
 
     private var followed: Bool { hub.following[person.id] == true }
 
-    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = CheinProfile.statSize
+    /// user-profile reference 12-20: 30 pt counts (digit height 22 pt), left-aligned over 13 pt labels.
+    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = 30
 
     private var statLayout: AnyLayout {
         typeSize.isAccessibilitySize
             ? AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
     }
 
     private var stats: some View {
@@ -213,9 +220,7 @@ struct UserProfileScreen: View {
             : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             stat(isSelf ? (liveSelf != nil ? count(liveSelf?.following) : "12") : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": whoName]) }
-            if !typeSize.isAccessibilitySize { hairline }
             stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": whoName, "tab": "1"]) }
-            if !typeSize.isAccessibilitySize { hairline }
             statLayout {
                 Text(isSelf && liveSelf != nil ? count(liveSelf?.likes) : "1,024")
                     .font(CheinProfile.statFont(size: statSize))
@@ -226,9 +231,9 @@ struct UserProfileScreen: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.leading)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -263,9 +268,9 @@ struct UserProfileScreen: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.leading)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
         .buttonStyle(AccountPressStyle())
         // MP cy-profile shows counts only; the server has no follow-list route (QA-173: also while the live profile loads).

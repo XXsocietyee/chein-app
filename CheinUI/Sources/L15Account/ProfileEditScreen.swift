@@ -84,10 +84,11 @@ struct ProfileEditScreen: View {
                     .overlay(CheinColor.primaryText.opacity(0.28))
                     .opacity(0.9)
                     .overlay {
+                        // profile-edit reference 12-20: the ambient cover fades out under the name (~260 pt), cards sit on ground.
                         LinearGradient(stops: [
                             .init(color: CheinColor.ground.opacity(0.15), location: 0),
-                            .init(color: CheinColor.ground.opacity(0.45), location: 0.38),
-                            .init(color: CheinColor.ground, location: 0.78)
+                            .init(color: CheinColor.ground.opacity(0.55), location: 0.2),
+                            .init(color: CheinColor.ground, location: 0.36)
                         ], startPoint: .top, endPoint: .bottom)
                     }
                     .clipped()
