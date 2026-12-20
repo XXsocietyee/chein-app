@@ -62,6 +62,18 @@ public enum L05Journey {
             id: "p3-object-cards",
             title: "藏品",
             states: ["normal", "gathered", "filtered", "filtered-empty", "loading", "empty", "error", "signed-out", "no-permission", "cat-failed", "rename-fail", "rename-net"]
+        ),
+        // 回顾 (proto bets-passport/recaps.js, owner bet 4). No recap-story or weekly-diary route in the data layer, and
+        // owner decision 58 keeps the weekly crew diary unstarted: live sessions show the unavailable state.
+        CheinPageSpec(
+            id: "game-recap",
+            title: "本局回顾",
+            states: ["normal", "stations", "stamps", "photos", "numbers", "persona"]
+        ),
+        CheinPageSpec(
+            id: "crew-diary",
+            title: "本周城市日记",
+            states: ["normal", "friends", "empty", "not-sharing", "loading", "signed-out"]
         )
     ]
 }

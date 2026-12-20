@@ -16,7 +16,9 @@ enum L05JourneyContract {
         "p3-badge-3d",
         "p3-stamp-album",
         "p3-stamp-camera",
-        "p3-object-cards"
+        "p3-object-cards",
+        "game-recap",
+        "crew-diary"
     ]
 }
 

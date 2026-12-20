@@ -20,12 +20,13 @@ import L17Topics
 import L18Publish
 import L19Games
 import L20Play
+import L21Collect
 import SwiftUI
 
 /// Which lane owns a page id. Built from every lane's `pages` catalogue (copied from `proto/pages`).
 public enum CheinLane: String, CaseIterable, Sendable {
     case frame, discover, roamLive, passport, journey, messages, discord, clubs, clubOffice, teams
-    case checkout, passes, orders, wallet, account, growth, topics, publish, games, play
+    case checkout, passes, orders, wallet, account, growth, topics, publish, games, play, collect
 
     public var pages: [CheinPageSpec] {
         switch self {
@@ -49,6 +50,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .publish: L18Publish.pages
         case .games: L19Games.pages
         case .play: L20Play.pages
+        case .collect: L21Collect.pages
         }
     }
 
@@ -115,6 +117,9 @@ public enum CheinLane: String, CaseIterable, Sendable {
                 pageID: id, state: state,
                 params: id == "play-merchant" ? params.filter { $0.key == "id" } : [:]
             ))
+        case .collect:
+            // 收藏品: only the collectible id crosses lanes (sc-item / sc-find).
+            AnyView(L21CollectScreen(pageID: id, state: state, params: params.filter { $0.key == "id" }))
         }
     }
 }

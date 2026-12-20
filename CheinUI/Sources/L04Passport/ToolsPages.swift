@@ -134,6 +134,9 @@ struct MonthlyPage: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, CheinSpace.sectionTop + CheinSpace.side)
                 }
+                // proto recaps.js: 更多回顾 → 本周城市日记 / 最近一局回顾. Review host only: neither page has a live
+                // reader yet, and owner decision 58 keeps the weekly diary unstarted.
+                if mode == "normal" && CheinData.showsSample("crew-diary") { L04MoreRecaps() }
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }

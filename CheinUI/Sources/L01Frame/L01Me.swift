@@ -73,7 +73,7 @@ struct MeRoot: View {
                     )
                     .opacity(reduce ? 1 : Double(max(0, 1 - sink / L01MeSize.sink * 1.1)))
                     CheinPaperStats(stats)
-                    L01MeA1Strip(title: t("冬季 · 老城", "Winter · Old Town"), seals: seals) { session.open("roam-passport") }
+                    L01MeA1Strip(title: t("冬季 · 老城", "Winter · Old Town"), seals: seals) { session.open("stamp-set") }
                         .padding(.top, 20)
                     L01MeA1TicketButton(title: t("票夹", "Tickets")) { session.open("ticket-wallet") }
                         .padding(.top, 16)

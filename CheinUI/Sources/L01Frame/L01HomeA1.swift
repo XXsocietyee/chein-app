@@ -157,7 +157,9 @@ struct HomePage: View {
         let out = signedOut
         return Button {
             taps += 1
-            session.open(out ? "login" : "roam-passport")
+            // A season book card (冬季 · 老城, with a total) opens that book (proto zzz-a1-roots-1219f.js `push: 'stamp-set'`);
+            // the live card shows this month's roam stamps and keeps opening the roam passport.
+            session.open(out ? "login" : (pass.total != nil ? "stamp-set" : "roam-passport"))
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {

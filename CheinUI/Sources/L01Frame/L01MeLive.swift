@@ -120,7 +120,7 @@ struct L01MeLive: View {
 
     /// `.a1-me-strip` (L01MeA1Strip).
     private func strip(_ book: L01LiveStampBook) -> some View {
-        L01MeA1Strip(title: book.title, seals: book.seals) { session.open("roam-passport") }
+        L01MeA1Strip(title: book.title, seals: book.seals) { session.open("stamp-set") }
     }
 
     /// `A1.cta('票夹', …, { icon: 'ticket' })`.

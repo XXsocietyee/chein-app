@@ -29,11 +29,12 @@ let package = Package(
         .library(name: "L18Publish", targets: ["L18Publish"]),
         .library(name: "L19Games", targets: ["L19Games"]),
         .library(name: "L20Play", targets: ["L20Play"]),
+        .library(name: "L21Collect", targets: ["L21Collect"]),
     ],
     targets: [
         .target(name: "CheinAssets", path: "Sources/CheinAssets", resources: [.copy("assets")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "CheinRoute", dependencies: ["CheinDesign"], path: "Sources/CheinRoute", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "CheinApp", dependencies: ["CheinDesign", "CheinRoute", "L01Frame", "L02Discover", "L03RoamLive", "L04Passport", "L05Journey", "L06Messages", "L07Discord", "L08Clubs", "L09ClubOffice", "L10Teams", "L11Checkout", "L12Passes", "L13Orders", "L14Wallet", "L15Account", "L16Growth", "L17Topics", "L18Publish", "L19Games", "L20Play"], path: "Sources/CheinApp", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "CheinApp", dependencies: ["CheinDesign", "CheinRoute", "L01Frame", "L02Discover", "L03RoamLive", "L04Passport", "L05Journey", "L06Messages", "L07Discord", "L08Clubs", "L09ClubOffice", "L10Teams", "L11Checkout", "L12Passes", "L13Orders", "L14Wallet", "L15Account", "L16Growth", "L17Topics", "L18Publish", "L19Games", "L20Play", "L21Collect"], path: "Sources/CheinApp", swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CheinAppTests", dependencies: ["CheinApp"], path: "Tests/CheinAppTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "CheinDesign", path: "Sources/CheinDesign", resources: [.copy("Fonts")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CheinRouteTests", dependencies: ["CheinRoute"], path: "Tests/CheinRouteTests", swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -43,9 +44,9 @@ let package = Package(
         .testTarget(name: "L02DiscoverTests", dependencies: ["L02Discover"], path: "Tests/L02DiscoverTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L03RoamLive", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L03RoamLive", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L03RoamLiveTests", dependencies: ["L03RoamLive"], path: "Tests/L03RoamLiveTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L04Passport", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L04Passport", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L04Passport", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L04Passport", exclude: ["pages.txt"], resources: [.copy("Badges")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L04PassportTests", dependencies: ["L04Passport"], path: "Tests/L04PassportTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L05Journey", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L05Journey", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L05Journey", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L05Journey", exclude: ["pages.txt"], resources: [.copy("RecapBadges")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L05JourneyTests", dependencies: ["L05Journey"], path: "Tests/L05JourneyTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L06Messages", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L06Messages", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L06MessagesTests", dependencies: ["L06Messages"], path: "Tests/L06MessagesTests", swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -77,5 +78,7 @@ let package = Package(
         .testTarget(name: "L19GamesTests", dependencies: ["L19Games"], path: "Tests/L19GamesTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L20Play", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L20Play", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L20PlayTests", dependencies: ["L20Play"], path: "Tests/L20PlayTests", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L21Collect", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L21Collect", exclude: ["pages.txt"], resources: [.copy("Stickers")], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .testTarget(name: "L21CollectTests", dependencies: ["L21Collect"], path: "Tests/L21CollectTests", swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )
