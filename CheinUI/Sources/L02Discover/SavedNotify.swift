@@ -17,15 +17,12 @@ struct L02MyLikes: View {
     @State private var postMenu: String?
     @State private var recommend = false
     @State private var liked: Set<String> = []
-    @State private var scrolled = false
-    @State private var offset: CGFloat = 0
     @State private var likeTaps = 0
     @State private var successTaps = 0
     /// Live 我的收藏 (nil = prototype sample data).
     @State private var livePosts: [L02PostCard]?
     @State private var liveTopics: [L02Fav]?
 
-    private let space = "l02sn.likes"
     private var live: String { phase.isEmpty ? state : phase }
     private var showNote: Bool { live == "normal" || live == "refreshing" || live == "partial" }
     private var tabs: [String] {
@@ -36,13 +33,10 @@ struct L02MyLikes: View {
         ZStack(alignment: .top) {
             CheinAmbientGround()
             scroll
-            L02SNNav(title: L02SNCopy.saved.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
-                EmptyView()
-            }
-            .padding(.top, -CheinRadius.xs)
             overlays
         }
         .l02Screen()
+        .l02SNBar(L02SNCopy.saved.text(lang), onBack: { session.pop() })
         .onAppear(perform: openTab)
         .cheinHaptic(.light, trigger: likeTaps)
         .cheinHaptic(.success, trigger: successTaps)
@@ -59,21 +53,15 @@ struct L02MyLikes: View {
     private var scroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L02SNScrollProbe(space: space, scrolled: $scrolled)
-                L02SNOffsetProbe(space: space, offset: $offset)
-                L02SNLargeTitle(title: L02SNCopy.saved.text(lang), space: space, offset: offset)
                 L02SNTabs(titles: tabs, selection: $tab, inactiveInk: CheinColor.textPrimary.opacity(0.72))
-                    .padding(.top, CheinSpace.titleToContent)
                     .padding(.bottom, showNote ? 0 : CheinRadius.xs)
                 if showNote { noteButton }
                 pane
                     .id(tab)
                     .animation(CheinMotion.push, value: session.hiddenFavs)
             }
-            .padding(.top, CheinHit.minimum)
             .padding(.bottom, CheinSpace.sectionTop * 2)
         }
-        .coordinateSpace(.named(space))
         .refreshable { await pullRefresh() }
     }
 
@@ -502,12 +490,9 @@ struct L02Notifications: View {
     @State private var menu = false
     @State private var rowMenu: String?
     @State private var askPush = false
-    @State private var scrolled = false
-    @State private var offset: CGFloat = 0
     @State private var successTaps = 0
     @State private var selectTaps = 0
 
-    private let space = "l02sn.notifications"
     private var live: String { phase.isEmpty ? state : phase }
     private var tabs: [String] {
         [L02Copy.all.text(lang), CheinCopy(zh: "互动", en: "Social").text(lang), L02Copy.events.text(lang), CheinCopy(zh: "系统", en: "System").text(lang)]
@@ -521,15 +506,15 @@ struct L02Notifications: View {
     var body: some View {
         ZStack(alignment: .top) {
             scroll
-            L02SNNav(title: L02SNCopy.notifications.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
-                L02SNGlassButton(system: "gearshape", label: L02SNCopy.settings) {
-                    session.open(CheinLink.to("notify-settings"))
-                }
-                L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
-            }
             overlays
         }
         .l02Screen()
+        .l02SNBar(L02SNCopy.notifications.text(lang), onBack: { session.pop() }) {
+            L02SNGlassButton(system: "gearshape", label: L02SNCopy.settings) {
+                session.open(CheinLink.to("notify-settings"))
+            }
+            L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
+        }
         .cheinHaptic(.success, trigger: successTaps)
         .cheinHaptic(.selection, trigger: selectTaps)
         .task { await loadLive(first: true) }
@@ -538,11 +523,6 @@ struct L02Notifications: View {
     private var scroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L02SNScrollProbe(space: space, scrolled: $scrolled)
-                L02SNOffsetProbe(space: space, offset: $offset)
-                L02SNLargeTitle(title: L02SNCopy.notifications.text(lang), space: space, offset: offset)
-                    .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, CheinSpace.titleToContent)
                 if live == "signed-out" {
                     L02SNStateBox(
                         symbol: "person",
@@ -568,7 +548,6 @@ struct L02Notifications: View {
             .padding(.bottom, CheinSpace.sectionTop * 2)
             .animation(CheinMotion.push, value: showPushCard)
         }
-        .coordinateSpace(.named(space))
         .refreshable { await pullRefresh() }
     }
 
@@ -1093,13 +1072,10 @@ struct L02NotifySettings: View {
     @State private var phase = ""
     @State private var quietSheet = false
     @State private var askSystem = false
-    @State private var scrolled = false
-    @State private var offset: CGFloat = 0
     @State private var warnTaps = 0
     @State private var successTaps = 0
     @State private var busy = false
 
-    private let space = "l02sn.notify-settings"
     private var live: String { phase.isEmpty ? state : phase }
     private var denied: Bool { live == "denied" }
     private var quietValue: CheinCopy { session.quietLabel ?? L02Copy.off }
@@ -1109,10 +1085,6 @@ struct L02NotifySettings: View {
             CheinAmbientGround()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L02SNScrollProbe(space: space, scrolled: $scrolled)
-                    L02SNOffsetProbe(space: space, offset: $offset)
-                    L02SNLargeTitle(title: L02SNCopy.settings.text(lang), space: space, offset: offset)
-                        .padding(.bottom, CheinSpace.titleToContent)
                     if live == "signed-out" || live == "loading" || live == "error" {
                         gapState
                     } else {
@@ -1133,18 +1105,13 @@ struct L02NotifySettings: View {
                         .padding(.horizontal, CheinSpace.side * 2)
                     }
                 }
-                .padding(.top, CheinHit.minimum)
                 .padding(.bottom, CheinSpace.sectionTop * 2)
                 .animation(CheinMotion.push, value: denied)
             }
-            .coordinateSpace(.named(space))
-            L02SNNav(title: L02SNCopy.settings.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            }
-            .padding(.top, -CheinRadius.xs)
             overlays
         }
         .l02Screen(.settings)
+        .l02SNBar(L02SNCopy.settings.text(lang), large: false, onBack: { session.pop() })
         .cheinHaptic(.warning, trigger: warnTaps)
         .cheinHaptic(.success, trigger: successTaps)
         .onAppear(perform: seed)

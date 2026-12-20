@@ -141,28 +141,6 @@ struct L02ChipButton: View {
     }
 }
 
-struct L02LargeTitle: View {
-    let title: String
-    var subtitle: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Text(title)
-                .font(.chein(.largeTitle, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l02Wrap()
-            if let subtitle {
-                Text(subtitle)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l02Wrap()
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
-    }
-}
-
 struct L02StateBox: View {
     let title: String
     var detail: String?

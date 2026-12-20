@@ -763,9 +763,7 @@ struct L02CityPicker: View {
     @State private var scrubTaps = 0
     @State private var pickTaps = 0
     @State private var choosing = false
-    @State private var offset: CGFloat = 0
 
-    private let space = "l02mc.city"
     private var live: String { mode.isEmpty ? state : mode }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -787,29 +785,15 @@ struct L02CityPicker: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        L02SNOffsetProbe(space: space, offset: $offset)
-                        // proto.js bindLargeTitle: 选择城市 starts big top-left and glides into the centred nav title
-                        L02SNLargeTitle(title: L02MCCopy.chooseCity.l02(lang), space: space, offset: offset)
-                            .padding(.bottom, CheinRadius.s + 2)
                         content
                     }
-                    .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
                 }
-                .coordinateSpace(.named(space))
                 .scrollDismissesKeyboard(.immediately)
                 // The A–Z index sits in its own 44 pt column, grey, centred on the screen height (as the prototype shot shows).
                 .overlay(alignment: .trailing) {
                     indexStrip(proxy)
                         .padding(.top, CheinSpace.sectionTop)
                 }
-            }
-            L02SNNav(
-                title: L02MCCopy.chooseCity.l02(lang),
-                titleShown: L02SNLargeTitle.navShown(offset),
-                scrolled: offset > 4,
-                onBack: { session.pop() }
-            ) {
-                EmptyView()
             }
             if ask {
                 L02ConfirmCard(

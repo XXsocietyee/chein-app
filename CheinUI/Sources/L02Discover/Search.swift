@@ -61,7 +61,6 @@ struct L02Search: View {
         ZStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L02LargeTitle(title: L02Copy.search.l02(lang))
                     searchBar
                         .padding(.top, CheinSpace.cardGap / 2)
                     if showHistory { historyBlock }
@@ -77,14 +76,12 @@ struct L02Search: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                L02SRNavBar { invalidateSearch(); session.pop() }
-            }
             if confirmClear { clearDialog }
             if showFilter { filterSheet }
         }
         .animation(CheinMotion.pop, value: confirmClear)
         .l02Screen()
+        .l02SNBar(L02Copy.search.l02(lang), onBack: { invalidateSearch(); session.pop() })
         .cheinHaptic(.success, trigger: done)
         .cheinHaptic(.selection, trigger: picks)
         .onDisappear { invalidateSearch() }
