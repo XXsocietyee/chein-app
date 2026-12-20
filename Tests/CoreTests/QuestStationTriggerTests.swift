@@ -44,6 +44,19 @@ final class QuestStationTriggerTests: XCTestCase {
         XCTAssertEqual(rule.hint(in: state, method: .scan, attempts: 0), .canAttempt(.scan))
     }
 
+    func testIndexedLookupFollowsVisibilityAcrossSnapshotsAndRejectsDuplicates() throws {
+        func load(_ nodes: String) throws -> PlaySnapshot {
+            let raw = Data(#"{"playable":true,"nodes":[\#(nodes)]}"#.utf8)
+            return try PlaySnapshot(scope: .topic(71), result: JSONDecoder().decode(PlayNodesResult.self, from: raw))
+        }
+        let a = try load(#"{"nodeId":7,"done":false},{"nodeId":9,"done":false}"#)
+        let b = try load(#"{"nodeId":7,"done":false,"routeNodeState":"HIDDEN"},{"nodeId":9,"done":false}"#)
+        XCTAssertEqual(a.visibleNode(id: 7)?.id, 7)
+        XCTAssertNil(b.visibleNode(id: 7))
+        XCTAssertEqual(b.visibleNode(id: 9), b.visibleNodes.first)
+        XCTAssertThrowsError(try load(#"{"nodeId":7},{"nodeId":7}"#))
+    }
+
     func testNorthWrap() throws {
         XCTAssertEqual(try gps(heading: 359), .canAttempt(.gps))
         XCTAssertEqual(try gps(heading: 358), .refused(.wrongDirection))

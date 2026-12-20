@@ -89,7 +89,7 @@ public struct QuestRuntime {
               snapshot.result.themeFacts.look?.style == style, snapshot.result.leadSpectator != true,
               snapshot.availability == .active || snapshot.availability == .completed,
               let (chapterID, station) = stations[nodeID],
-              let node = snapshot.visibleNodes.first(where: { $0.id == nodeID }), !snapshot.isLocked(node),
+              let node = snapshot.visibleNode(id: nodeID), !snapshot.isLocked(node),
               !snapshot.isStoryLocked(node) else { return nil }
         if snapshot.isDone(node) {
             return Step(chapterID: chapterID, task: station.task, text: station.after, trigger: nil)

@@ -33,7 +33,7 @@ public struct QuestStationTrigger {
     public func hint(in snapshot: PlaySnapshot, method: Method, attempts: Int, nextNodeID: Int? = nil,
                      clock: (anchor: ServerClockAnchor, uptime: TimeInterval)? = nil,
                      fix: RoamDeviceFix? = nil, deviceNow: Date? = nil, heading: Double? = nil, speed: Double? = nil) -> Hint {
-        guard snapshot.availability == .active, snapshot.result.leadSpectator != true, let node = snapshot.visibleNodes.first(where: { $0.id == nodeID }),
+        guard snapshot.availability == .active, snapshot.result.leadSpectator != true, let node = snapshot.visibleNode(id: nodeID),
               node.done == false, !snapshot.isDone(node), !snapshot.isLocked(node) else { return .refused(.unavailable) }
         if ordered && nextNodeID != nodeID { return .refused(.outOfOrder) }
         guard attempts >= 0 else { return .refused(.invalidRule) }

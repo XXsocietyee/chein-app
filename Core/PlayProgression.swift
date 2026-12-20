@@ -24,13 +24,28 @@ public struct PlaySnapshot: Equatable {
                   readVersion >= firstVersion else { throw APIError.malformedResponse }
         }
         self.scope = scope; self.result = result; self.authority = authority
+        let route = authority ?? result.routeState
+        // Derive the list and its lookup from the same immutable visibility decision.
+        if route?.isBranch == true {
+            let states: Set<String> = ["DISCOVERED_LOCKED", "PLAYABLE", "COMPLETED"]
+            visibleNodes = result.nodes.filter { states.contains(route?.nodeStates[$0.id] ?? "") }
+        } else if result.nodes.contains(where: { $0.routeNodeState == "HIDDEN" }) {
+            visibleNodes = result.nodes.filter { $0.routeNodeState != "HIDDEN" }
+        } else {
+            visibleNodes = result.nodes
+        }
+        var index = [Int: Int](minimumCapacity: visibleNodes.count)
+        for i in visibleNodes.indices {
+            guard index.updateValue(i, forKey: visibleNodes[i].id) == nil else { throw APIError.malformedResponse }
+        }
+        visibleIndex = index
     }
     public var route: PlayRouteState? { authority ?? result.routeState }
-    public var visibleNodes: [PlayNode] {
-        guard route?.isBranch == true else { return result.nodes.filter { $0.routeNodeState != "HIDDEN" } }
-        // Missing/future branch state cannot reveal an undiscovered task.
-        let visible: Set<String> = ["DISCOVERED_LOCKED", "PLAYABLE", "COMPLETED"]
-        return result.nodes.filter { visible.contains(route?.nodeStates[$0.id] ?? "") }
+    public let visibleNodes: [PlayNode]
+    private let visibleIndex: [Int: Int]
+    func visibleNode(id: Int) -> PlayNode? {
+        guard let i = visibleIndex[id] else { return nil }
+        return visibleNodes[i]
     }
     public var availability: PlaySessionAvailability {
         // MP loadData: a lead spectator (运营身份) is never stopped by the 未报名 state.
@@ -65,7 +80,7 @@ public struct PlaySnapshot: Equatable {
     /// A downloaded package alone confers no permission to start a scored stop.
     public func playableExternalGame(at nodeID: Int) -> PlayNodeExternalGameBinding? {
         guard availability == .active, result.leadSpectator != true,
-              let node = visibleNodes.first(where: { $0.id == nodeID }),
+              let node = visibleNode(id: nodeID),
               node.done == false, !isDone(node), !isLocked(node),
               (node.needScan != true && node.needGPS != true) || node.arrived == true,
               let binding = node.externalGame, ExternalGameValidator.isValidPackageID(binding.gameID) else { return nil }
@@ -73,7 +88,7 @@ public struct PlaySnapshot: Equatable {
     }
 
     public func answerAvailability(for node: PlayNode) -> PlayAnswerAvailability {
-        guard visibleNodes.contains(where: { $0.id == node.id }) else { return .locked }
+        guard visibleIndex[node.id] != nil else { return .locked }
         if isDone(node) { return .completed }
         if isLocked(node) { return .locked }
         guard availability == .active, node.done == false else { return .sessionUnavailable }
@@ -94,7 +109,7 @@ public struct PlaySnapshot: Equatable {
         return .text
     }
     public func validateAnswer(nodeID: Int, answer: String) throws {
-        guard let node = visibleNodes.first(where: { $0.id == nodeID }),
+        guard let node = visibleNode(id: nodeID),
               !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw APIError.invalidRequest }
         let availability = answerAvailability(for: node)
         guard availability.canAnswer else { throw APIError.invalidRequest }
