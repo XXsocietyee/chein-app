@@ -69,14 +69,18 @@ struct L14PointsHistory: View {
                         L14SectionTitle(text: session.t(group.month))
                         L14FundsRows {
                             ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
+                                // `.xm-ph-row + .xm-ph-row`: a full-width 1 px white 8 % rule.
                                 if index > 0 {
-                                    Divider().padding(.leading, CheinSpace.side)
+                                    Rectangle()
+                                        .fill(CheinColor.textPrimary.opacity(0.08))
+                                        .frame(height: 1)
+                                        .accessibilityHidden(true)
                                 }
                                 L14FundsRow(
                                     title: session.t(L14FundsCopy.reason(row)),
                                     subtitle: session.t(row.time),
                                     value: session.pointDeltaText(row),
-                                    valueColor: row.delta > 0 ? CheinColor.success : CheinColor.textPrimary,
+                                    valueColor: CheinColor.textPrimary,
                                     meta: session.pointBalanceLabel(row)
                                 ) {
                                     session.pickedPointID = row.id
@@ -166,20 +170,19 @@ struct L14WithdrawHistory: View {
 
     private func history(_ state: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L14FundsRows {
+            // `.xm-wd-card`: #141416, 16 pt radius, 8 pt padding; `.xm-wd-li` 68 pt rows, 12 pt padding, 4 pt apart, no rules.
+            L14FundsRows(history: true) {
                 ForEach(Array(session.withdrawals().enumerated()), id: \.element.id) { index, item in
                     let status = session.withdrawStatus(item.status)
                     VStack(spacing: 0) {
-                        if index > 0 {
-                            Divider().padding(.leading, CheinSpace.side)
-                        }
                         L14FundsRow(
                             title: session.t(L14Copy.withdraw),
                             subtitle: item.time,
                             value: session.withdrawAmountText(item),
                             valueColor: CheinColor.textPrimary,
                             meta: session.t(status.0),
-                            metaColor: toneColor(status.1)
+                            metaColor: toneColor(status.1),
+                            history: true
                         ) {
                             session.pickedWithdrawID = item.id
                             session.present(.withdrawal)
@@ -463,26 +466,32 @@ private struct L14FundsRow: View {
     let value: String
     let valueColor: Color
     let meta: String
-    var metaColor = CheinColor.textTertiary
+    var metaColor = L14FundsRow.key
+    /// 提现记录 (`.xm-wd-li`): 700 18 amount, 68 pt row, 12 pt padding. Otherwise 积分明细 (`.xm-ph-row`): 700 14, 12 16.
+    var history = false
     let action: () -> Void
+
+    /// `#C7C7C7` secondary lines.
+    static let key = CheinColor.textPrimary.opacity(0.78)
 
     var body: some View {
         L14FundsButton(action: action) {
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                VStack(alignment: .leading, spacing: history ? 3 : 2) {
                     Text(title)
-                        .font(.chein(.subhead, weight: .medium))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l14Wrap()
                     Text(subtitle)
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .monospacedDigit()
+                        .foregroundStyle(Self.key)
                         .l14Wrap()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: CheinRadius.xs) {
+                VStack(alignment: .trailing, spacing: 2) {
                     Text(value)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(history ? .body : .subhead, weight: .bold))
                         .foregroundStyle(valueColor)
                         .monospacedDigit()
                         .l14Wrap(.trailing)
@@ -493,9 +502,9 @@ private struct L14FundsRow: View {
                 }
                 .layoutPriority(1)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, history ? CheinRadius.s : CheinSpace.side)
             .padding(.vertical, CheinRadius.s)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: history ? 68 : CheinHit.minimum, alignment: .leading)
             .contentShape(Rectangle())
         }
     }
@@ -592,15 +601,25 @@ private extension View {
     }
 }
 
+/// `.xm-ph-card`: #1C1C1E, 1 px white 8 % border, 16 pt radius. `history` = `.xm-wd-card`: #141416, 8 pt padding, rows 4 pt apart.
 private struct L14FundsRows<Content: View>: View {
+    var history = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: history ? 4 : 0) {
             content()
         }
+        .padding(history ? CheinRadius.xs : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(history ? CheinColor.textPrimary.opacity(0.04) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .overlay {
+            if !history {
+                CheinRadius.continuous(CheinRadius.m)
+                    .strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 1)
+            }
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 }
