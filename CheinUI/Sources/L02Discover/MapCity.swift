@@ -1022,14 +1022,18 @@ struct L02CityPicker: View {
             )
             .padding(.trailing, CheinHit.minimum)
         } else {
-            ForEach(found, id: \.0) { group in
-                // The title itself is the scroll target; the index jump anchors it below the nav (proto offsetTop − 110),
-                // so no tall anchor view sits between the letter and its card.
-                VStack(alignment: .leading, spacing: 0) {
-                    groupTitle(group.0, top: 22)
-                    cityGroup(group.1)
+            // One container: a modifier on a bare ForEach (the caller's bottom padding) would repeat on every group
+            // and open a ~30 pt gap between letters (parity 12-20 round 2).
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(found, id: \.0) { group in
+                    // The title itself is the scroll target; the index jump anchors it below the nav (proto offsetTop − 110),
+                    // so no tall anchor view sits between the letter and its card.
+                    VStack(alignment: .leading, spacing: 0) {
+                        groupTitle(group.0, top: 22)
+                        cityGroup(group.1)
+                    }
+                    .id(group.0)
                 }
-                .id(group.0)
             }
         }
     }

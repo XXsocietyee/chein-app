@@ -228,7 +228,7 @@ final class L01Session: ObservableObject {
         guard stack.isEmpty, !rootID.hasPrefix("onb-") else { return false }
         if rootID == "roam", roamTab == 1 { return false }
         if dockCollapsed { return true }
-        if rootID == "roam" { return true }
+        // 漫游 shows no bar over 附近活动 in the approved page (parity 12-20 round 2); it appears with the collapsed dock.
         if rootID == "home" { return homeInFeed }
         return false
     }

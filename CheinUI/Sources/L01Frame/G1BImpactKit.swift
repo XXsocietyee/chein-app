@@ -127,6 +127,7 @@ struct G1BRow<Lead: View>: View {
     var action: (() -> Void)? = nil
     @ViewBuilder var lead: () -> Lead
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var taps = 0
 
     var body: some View {
@@ -151,10 +152,11 @@ struct G1BRow<Lead: View>: View {
                     .foregroundStyle(destructive ? CheinColor.destructive : CheinColor.textPrimary)
                     .lineLimit(2)
                 if let subtitle {
+                    // `.r5-row .s`: one line, ellipsis (reference); accessibility sizes reflow.
                     L01Text(subtitle)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,6 +166,7 @@ struct G1BRow<Lead: View>: View {
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
             }
             if tappable && chevron {
                 Image(systemName: "chevron.right")
