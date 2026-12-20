@@ -3,6 +3,9 @@ import SwiftUI
 import CheinRoute
 
 struct L19ThemePicker: View {
+    /// orient-world (城市定向 · 主题世界, proto core/zz-games.js `def('orient-world', 'orient')`): the same hero + strips
+    /// with the world bar (back · 主题 · 组件库), 开始导航 on the hero and 更多 instead of the game grid.
+    var world = false
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,8 +26,14 @@ struct L19ThemePicker: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 12) {
                 CheinBackButton { model.back(quietly: true) }
+                if world {
+                    Text(screenTitle("theme-picker"))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 Spacer()
                 Button { model.go(CheinLink.to("play-kit")) } label: {
                     Text(L19Copy.library.text(lang))
@@ -43,10 +52,12 @@ struct L19ThemePicker: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("theme-top")
-                        L19Text(text: screenTitle("theme-picker"), style: .largeTitle, weight: .bold)
-                            .accessibilityAddTraits(.isHeader)
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.bottom, stateBox ? 0 : CheinSpace.titleToContent)
+                        if !world {
+                            L19Text(text: screenTitle("theme-picker"), style: .largeTitle, weight: .bold)
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, CheinSpace.side)
+                                .padding(.bottom, stateBox ? 0 : CheinSpace.titleToContent)
+                        }
                         if model.state == "offline" {
                             L19Banner(text: L19Proto.text(L19Copy.offline, lang), tone: CheinColor.destructive, icon: "wifi.slash")
                                 .padding(.horizontal, CheinSpace.side)
@@ -58,7 +69,7 @@ struct L19ThemePicker: View {
                     .padding(.bottom, CheinSpace.sectionTop)
                 }
                 .onChange(of: model.selectedTheme) { _, _ in
-                    guard model.pageID == "theme-picker" else { return }
+                    guard model.pageID == "theme-picker" || model.pageID == "orient-world" else { return }
                     if reduceMotion || model.look.reduceMotion {
                         proxy.scrollTo("theme-top", anchor: .top)
                     } else {
@@ -112,6 +123,32 @@ struct L19ThemePicker: View {
                     .padding(.bottom, L19PickerMetric.stripGap)
                 }
             }
+            if world {
+                worldMore
+            } else {
+                games
+            }
+        }
+    }
+
+    /// `··· 更多`: the full theme list.
+    private var worldMore: some View {
+        Button { model.go(CheinLink.to("theme-picker")) } label: {
+            Label(CheinCopy(zh: "更多", en: "More").text(lang), systemImage: "ellipsis")
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.surface.opacity(0.55), in: Capsule())
+                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+        }
+        .buttonStyle(L19Press())
+        .padding(.top, L19PickerMetric.heroGap)
+    }
+
+    @ViewBuilder
+    private var games: some View {
+        Group {
             sectionTitle(L19Copy.cityGames.text(lang))
             LazyVGrid(
                 columns: [
@@ -237,6 +274,20 @@ struct L19ThemePicker: View {
             }
             .buttonStyle(L19PressStyle())
             .accessibilityLabel(Text(theme.name.text(lang)))
+            .overlay(alignment: .topTrailing) {
+                if world {
+                    Button { startNav(index) } label: {
+                        Text(L19Copy.startNav.text(lang))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.primaryFill, in: Capsule())
+                    }
+                    .buttonStyle(L19PressStyle())
+                    .padding(CheinSpace.side / 2)
+                }
+            }
 
             VStack(alignment: .leading, spacing: L19PickerMetric.heroGap) {
                 L19Text(text: theme.subtitle.text(lang), style: .footnote, color: CheinColor.textPrimary.opacity(0.8))
@@ -414,6 +465,14 @@ struct L19ThemePicker: View {
         model.authorLook = L19Look.author(for: theme)
         model.look = model.authorLook
         model.go(CheinLink.to("theme-editor"))
+    }
+
+    /// 开始导航 (zz-games.js `pinStart`): the turn-by-turn page for this theme's route (orient key).
+    private func startNav(_ index: Int) {
+        let theme = L19Content.theme(index)
+        model.themeIndex = index
+        model.selectedTheme = index
+        model.go(CheinLink.to("play-nav"), params: ["theme": theme.id, "tn": "orient"])
     }
 
     /// 选择 pushes play-session in the intro state. The prototype does not toast.

@@ -16,7 +16,11 @@ public enum L15Account {
         CheinPageSpec(id: "marketing", title: "营销消息与优惠券", states: ["normal", "loading", "empty", "error", "failed", "signed-out"]),
         CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out", "agree-error", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
-        CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"])
+        CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"]),
+        // proto member/zz-1219c-minor.js + zzzzz-forms-1219g/10-forms.js (f-* form states).
+        CheinPageSpec(id: "age-gate", title: "确认年龄", states: ["normal", "adult", "minor", "unknown", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
+        CheinPageSpec(id: "minor-mode", title: "未成年模式", states: ["normal", "minor", "minor-none", "unknown", "loading"]),
+        CheinPageSpec(id: "guardian-auth", title: "监护授权", states: ["guardian", "guardian-code", "guardian-active", "child-enter", "code-invalid", "child-confirm", "child-active", "revoked", "loading", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"])
     ]
 }
 
@@ -149,6 +153,12 @@ struct AccountPageBody: View {
             LegalScreen(state: route.state, params: route.params)
         case "deregister":
             DeregisterScreen(state: route.state)
+        case "age-gate":
+            AgeGateScreen(state: route.state, params: route.params)
+        case "minor-mode":
+            MinorModeScreen(state: route.state)
+        case "guardian-auth":
+            GuardianAuthScreen(state: route.state)
         default:
             ExternalPage(pageID: route.pageID, state: route.state, params: route.params)
         }
@@ -168,4 +178,35 @@ struct AccountPageBody: View {
 #Preview("privacy") { L15AccountScreen(pageID: "privacy") }
 #Preview("legal") { L15AccountScreen(pageID: "legal") }
 #Preview("deregister") { L15AccountScreen(pageID: "deregister") }
+#Preview("age-gate · normal") { L15AccountScreen(pageID: "age-gate", state: "normal") }
+#Preview("age-gate · adult") { L15AccountScreen(pageID: "age-gate", state: "adult") }
+#Preview("age-gate · minor") { L15AccountScreen(pageID: "age-gate", state: "minor") }
+#Preview("age-gate · unknown") { L15AccountScreen(pageID: "age-gate", state: "unknown") }
+#Preview("age-gate · submitting") { L15AccountScreen(pageID: "age-gate", state: "submitting") }
+#Preview("age-gate · error") { L15AccountScreen(pageID: "age-gate", state: "error") }
+#Preview("age-gate · f-empty") { L15AccountScreen(pageID: "age-gate", state: "f-empty") }
+#Preview("age-gate · f-focused") { L15AccountScreen(pageID: "age-gate", state: "f-focused") }
+#Preview("age-gate · f-filled") { L15AccountScreen(pageID: "age-gate", state: "f-filled") }
+#Preview("age-gate · f-error") { L15AccountScreen(pageID: "age-gate", state: "f-error") }
+#Preview("age-gate · f-loading") { L15AccountScreen(pageID: "age-gate", state: "f-loading") }
+#Preview("minor-mode · normal") { L15AccountScreen(pageID: "minor-mode", state: "normal") }
+#Preview("minor-mode · minor") { L15AccountScreen(pageID: "minor-mode", state: "minor") }
+#Preview("minor-mode · minor-none") { L15AccountScreen(pageID: "minor-mode", state: "minor-none") }
+#Preview("minor-mode · unknown") { L15AccountScreen(pageID: "minor-mode", state: "unknown") }
+#Preview("minor-mode · loading") { L15AccountScreen(pageID: "minor-mode", state: "loading") }
+#Preview("guardian-auth · guardian") { L15AccountScreen(pageID: "guardian-auth", state: "guardian") }
+#Preview("guardian-auth · guardian-code") { L15AccountScreen(pageID: "guardian-auth", state: "guardian-code") }
+#Preview("guardian-auth · guardian-active") { L15AccountScreen(pageID: "guardian-auth", state: "guardian-active") }
+#Preview("guardian-auth · child-enter") { L15AccountScreen(pageID: "guardian-auth", state: "child-enter") }
+#Preview("guardian-auth · code-invalid") { L15AccountScreen(pageID: "guardian-auth", state: "code-invalid") }
+#Preview("guardian-auth · child-confirm") { L15AccountScreen(pageID: "guardian-auth", state: "child-confirm") }
+#Preview("guardian-auth · child-active") { L15AccountScreen(pageID: "guardian-auth", state: "child-active") }
+#Preview("guardian-auth · revoked") { L15AccountScreen(pageID: "guardian-auth", state: "revoked") }
+#Preview("guardian-auth · loading") { L15AccountScreen(pageID: "guardian-auth", state: "loading") }
+#Preview("guardian-auth · signed-out") { L15AccountScreen(pageID: "guardian-auth", state: "signed-out") }
+#Preview("guardian-auth · f-empty") { L15AccountScreen(pageID: "guardian-auth", state: "f-empty") }
+#Preview("guardian-auth · f-focused") { L15AccountScreen(pageID: "guardian-auth", state: "f-focused") }
+#Preview("guardian-auth · f-filled") { L15AccountScreen(pageID: "guardian-auth", state: "f-filled") }
+#Preview("guardian-auth · f-error") { L15AccountScreen(pageID: "guardian-auth", state: "f-error") }
+#Preview("guardian-auth · f-loading") { L15AccountScreen(pageID: "guardian-auth", state: "f-loading") }
 #endif

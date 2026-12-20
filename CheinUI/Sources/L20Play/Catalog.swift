@@ -22,7 +22,13 @@ public enum L20Play {
             "too-far-block", "offline-poi", "node-offline", "no-location", "unconfigured", "pending", "wrong",
             "photo-missing", "photo-addr", "photo-account", "photo-check"
         ]),
-        CheinPageSpec(id: "playkit-holder", title: "玩法", states: ["normal"])
+        CheinPageSpec(id: "playkit-holder", title: "玩法", states: ["normal"]),
+        // proto topic-template/ar-3d.js (R2 rebuild zzz-r2-1219f-b.js; f-* import form zzzzz-forms-1219g).
+        CheinPageSpec(id: "station-reveal", title: "显形", states: [
+            "normal", "off", "marker", "privacy", "uploading", "converting", "review", "usdz", "heavy", "too-big",
+            "approved", "rejected", "shared", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"
+        ]),
+        CheinPageSpec(id: "ar-reveal", title: "显形 · AR", states: ["normal", "plane-find", "plane-found", "plane-placed", "marker-find", "marker-tracked", "fallback"])
     ]
 
     /// L20 has prototype shop indexes, not authenticated activity, team or order IDs.

@@ -16,7 +16,9 @@ enum L20PlayContract {
         "fe-play",
         "free-explore",
         "poi-challenge",
-        "playkit-holder"
+        "playkit-holder",
+        "station-reveal",
+        "ar-reveal"
     ]
 }
 

@@ -12,3 +12,5 @@ fe-play
 free-explore
 poi-challenge
 playkit-holder
+station-reveal
+ar-reveal

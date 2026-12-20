@@ -14,7 +14,10 @@ enum L15AccountContract {
         "marketing",
         "privacy",
         "legal",
-        "deregister"
+        "deregister",
+        "age-gate",
+        "minor-mode",
+        "guardian-auth"
     ]
 }
 

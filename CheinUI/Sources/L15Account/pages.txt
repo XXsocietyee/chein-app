@@ -10,3 +10,6 @@ marketing
 privacy
 legal
 deregister
+age-gate
+minor-mode
+guardian-auth

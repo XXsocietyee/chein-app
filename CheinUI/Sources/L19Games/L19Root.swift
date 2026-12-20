@@ -157,6 +157,8 @@ struct L19Stage: View {
             L19PlayNavPage()
         case "theme-picker":
             L19ThemePicker()
+        case "orient-world":
+            L19ThemePicker(world: true)
         case "theme-editor":
             L19ThemeEditor()
         case "xmas-intro":
@@ -171,6 +173,10 @@ struct L19Stage: View {
 
 #Preview("Themes") {
     L19GamesRoot(pageID: "theme-picker", state: "normal")
+}
+
+#Preview("orient-world · normal") {
+    L19GamesRoot(pageID: "orient-world", state: "normal")
 }
 
 #Preview("Look") {
