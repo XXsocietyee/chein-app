@@ -241,7 +241,8 @@ import SwiftUI
             } else if let account = session.account {
                 AccountView(account: account).environmentObject(session)
             } else {
-                unavailable
+                // QA-215: a guest gets the honest sign-in state, not 该页面暂未开放.
+                CYSignInRequiredState(identifier: "member.signIn")
             }
         case "pages/roam/index":
             if rootTabSwitch.isAvailable {
@@ -1287,7 +1288,8 @@ import SwiftUI
     }
 
     @ViewBuilder private func invoice<V: View>(@ViewBuilder _ make: (InvoiceLaunchPresentation) -> V) -> some View {
-        if let model = session.makeInvoiceLaunchPresentation() { make(model) } else { unavailable }
+        // QA-215: invoices need an account; a guest is asked to sign in instead of 该页面暂未开放.
+        if let model = session.makeInvoiceLaunchPresentation() { make(model) } else if session.account == nil { CYSignInRequiredState(identifier: "invoice.signIn") } else { unavailable }
     }
 
     /// `free-explore?registrationId=` opens that order (its 自由探索权益 entry hosts the bundle read);
