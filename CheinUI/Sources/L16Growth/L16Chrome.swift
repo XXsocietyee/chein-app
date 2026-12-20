@@ -203,127 +203,59 @@ struct L16GlassPress: ButtonStyle {
     }
 }
 
-struct L16ScrollKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 struct L16Page<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
     @Environment(\.l16Pushed) private var pushed
     let title: CheinCopy
     var large: Bool
-    var collapses: Bool
     private let trail: () -> AnyView
     private let footer: () -> AnyView
     private let content: () -> Content
-    @State private var scroll: CGFloat = 0
 
-    init(title: CheinCopy, large: Bool = true, collapses: Bool = true, @ViewBuilder content: @escaping () -> Content) {
+    init(title: CheinCopy, large: Bool = true, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.large = large
-        self.collapses = collapses
         self.trail = { AnyView(EmptyView()) }
         self.footer = { AnyView(EmptyView()) }
         self.content = content
     }
 
-    init<Trail: View>(title: CheinCopy, large: Bool = true, collapses: Bool = true, @ViewBuilder trail: @escaping () -> Trail, @ViewBuilder content: @escaping () -> Content) {
+    init<Trail: View>(title: CheinCopy, large: Bool = true, @ViewBuilder trail: @escaping () -> Trail, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.large = large
-        self.collapses = collapses
         self.trail = { AnyView(trail()) }
         self.footer = { AnyView(EmptyView()) }
         self.content = content
     }
 
-    init<Footer: View>(title: CheinCopy, large: Bool = true, collapses: Bool = true, @ViewBuilder footer: @escaping () -> Footer, @ViewBuilder content: @escaping () -> Content) {
+    init<Footer: View>(title: CheinCopy, large: Bool = true, @ViewBuilder footer: @escaping () -> Footer, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.large = large
-        self.collapses = collapses
         self.trail = { AnyView(EmptyView()) }
         self.footer = { AnyView(footer()) }
         self.content = content
     }
 
+    /// The title is the system bar's; a pushed page has the system back, the lane root draws one that leaves the lane.
     var body: some View {
-        if pushed {
-            page
-                .navigationTitle(title.text(lang))
-                .l16TitleMode(large: large)
-                .toolbar {
-                    ToolbarItem(placement: .l16Trail) { trail() }
-                }
-        } else {
-            VStack(spacing: 0) {
-                nav
-                page
-            }
-        }
-    }
-
-    /// A pushed page's title is the system bar's; the lane root draws its own nav row and large title.
-    private var page: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    GeometryReader { proxy in
-                        Color.clear.preference(
-                            key: L16ScrollKey.self,
-                            value: proxy.frame(in: .named("l16")).minY
-                        )
-                    }
-                    .frame(height: 0)
-                    if large && !pushed {
-                        Text(title.text(lang))
-                            .font(.chein(.largeTitle, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .opacity(collapses ? max(0, 1 - scroll) : 1)
-                            .accessibilityAddTraits(.isHeader)
-                    }
                     content()
                     Color.clear.frame(height: CheinSpace.sectionTop)
                 }
             }
-            .coordinateSpace(name: "l16")
-            .onPreferenceChange(L16ScrollKey.self) { value in
-                let y = max(0, -value)
-                scroll = min(1, y / CheinSpace.fieldHeight)
-            }
             footer()
         }
         .background { CheinAmbientGround() }
-    }
-
-    private var nav: some View {
-        ZStack {
-            Text(title.text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.rowHeight)
-                .opacity(large ? (collapses ? scroll : 0) : 1)
-        }
-        // Full width, so the back chevron and trailing actions sit at the screen edges, not around the title.
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
-        .background {
-            if collapses && scroll > 0 {
-                Rectangle().fill(.ultraThinMaterial)
+        .navigationTitle(title.text(lang))
+        .l16TitleMode(large: large)
+        .toolbar {
+            if !pushed {
+                ToolbarItem(placement: .l16Lead) { CheinBackButton { bus.pop() } }
             }
-        }
-        .overlay(alignment: .leading) {
-            CheinBackButton { bus.pop() }
-                .padding(.leading, CheinSpace.side)
-        }
-        .overlay(alignment: .trailing) {
-            HStack(spacing: 0) { trail() }
-                .padding(.trailing, CheinSpace.side)
+            ToolbarItem(placement: .l16Trail) { trail() }
         }
     }
 }
@@ -1483,6 +1415,14 @@ extension EnvironmentValues {
 }
 
 extension ToolbarItemPlacement {
+    static var l16Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
     static var l16Trail: ToolbarItemPlacement {
         #if os(iOS)
         .topBarTrailing
