@@ -49,6 +49,8 @@ import Observation
         guard let reviewed, let api = reviewed.regional.apiConfiguration, reviewed.regional.market == context.market,
               api.baseURL.absoluteString.utf8.elementsEqual(context.baseURL.absoluteString.utf8),
               reviewed.storageScope.service.utf8.elementsEqual(context.session.namespace.utf8) else { return nil }
-        return memberScoreReadSelection.approval(for: context)
+        if let selected = memberScoreReadSelection.approval(for: context) { return selected }
+        guard let issued = memberScoreReadApproval(context), issued.matches(context) else { return nil }
+        return issued
     }
 }
