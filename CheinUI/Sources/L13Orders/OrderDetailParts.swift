@@ -77,10 +77,15 @@ struct L13ODSectionTitle: View {
 /// `.xm-od-card`: rows on #1C1C1E, 0 16 padding (`.pad`: 16 all round), 20 pt radius, 12 pt below.
 struct L13ODCard<Content: View>: View {
     var padded = false
-    @ViewBuilder var content: () -> Content
+    let content: Content
+
+    init(padded: Bool = false, @ViewBuilder content: () -> Content) {
+        self.padded = padded
+        self.content = content()
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content() }
+        VStack(alignment: .leading, spacing: 0) { content }
             // `.xm-od-row:first-child` has no rule above it: cover the first row's hairline.
             .overlay(alignment: .top) {
                 CheinColor.surface

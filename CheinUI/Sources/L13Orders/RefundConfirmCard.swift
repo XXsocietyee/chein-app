@@ -136,7 +136,7 @@ struct L13RefundConfirmCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if on {
                         Text(L13RefundCopy.current.text(lang))
-                            .font(.chein(.caption2, weight: .semibold))
+                            .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.primaryText)
                             .padding(.horizontal, 6)
                             .background(CheinColor.primaryFill, in: Capsule())
