@@ -98,7 +98,7 @@ public struct CheinPerforatedEdge: Shape {
 }
 
 /// A picture framed as a postage stamp: paper border, perforated edge and a soft drop shadow.
-public struct CheinStamp<Picture: View>: View {
+public struct CheinPaperStamp<Picture: View>: View {
     private let border: CGFloat
     private let hole: CGFloat
     private let pitch: CGFloat
@@ -126,7 +126,7 @@ public struct CheinStamp<Picture: View>: View {
 
 /// `.r2-seal`: a square vermilion seal with an inner rule and one serif glyph; `stamped: false` is the dashed
 /// outline of a stop not reached yet.
-public struct CheinSeal: View {
+public struct CheinPaperSeal: View {
     private let glyph: String
     private let size: CGFloat
     private let angle: Double

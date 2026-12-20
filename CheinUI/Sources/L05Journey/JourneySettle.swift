@@ -721,7 +721,7 @@ struct L05RptTrophy: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     private var size: CGFloat { 150 }
-    private let gold = Color(red: 1, green: 214 / 255, blue: 10 / 255)
+    private let gold = Color.yellow
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduce)) { timeline in

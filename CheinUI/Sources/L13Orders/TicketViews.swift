@@ -1351,7 +1351,7 @@ private struct L13TicketFace: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .contentShape(Rectangle())
-                .onTapGesture(perform: onFlip)
+                .cheinTapButton(action: onFlip)
             codeBox
                 .padding(.top, CheinSpace.titleToContent)
             if let expiry = ticket.expiry {
@@ -1361,7 +1361,7 @@ private struct L13TicketFace: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, CheinSpace.side)
-                    .onTapGesture(perform: onFlip)
+                    .cheinTapButton(action: onFlip)
             }
             if !ticket.completed {
                 Button(action: onFull) {
@@ -1384,7 +1384,7 @@ private struct L13TicketFace: View {
         .background {
             CheinColor.primaryFill
                 .clipShape(CheinRadius.continuous(CheinRadius.l))
-                .onTapGesture(perform: onFlip)
+                .cheinTapButton(action: onFlip)
         }
     }
 
@@ -1407,7 +1407,7 @@ private struct L13TicketFace: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(CheinColor.success.opacity(0.15))
                 .contentShape(Rectangle())
-                .onTapGesture(perform: onFlip)
+                .cheinTapButton(action: onFlip)
             } else if qr == "loading" {
                 Text(L13Copy.generating.text(lang))
                     .font(.chein(.subhead))
@@ -1416,7 +1416,7 @@ private struct L13TicketFace: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: onFlip)
+                    .cheinTapButton(action: onFlip)
             } else if qr == "error" {
                 Button(action: onRetry) {
                     Text(L13Copy.regenerate.text(lang))
@@ -1439,11 +1439,11 @@ private struct L13TicketFace: View {
                 }
                     .padding(CheinRadius.xs)
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: onFlip)
+                    .cheinTapButton(action: onFlip)
             } else {
                 Color.clear
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: onFlip)
+                    .cheinTapButton(action: onFlip)
             }
         }
     }

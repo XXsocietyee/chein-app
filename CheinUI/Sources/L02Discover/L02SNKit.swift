@@ -546,7 +546,7 @@ struct L02SNSwipe<Content: View>: View {
                 if offset != 0 {
                     Color.clear
                         .contentShape(Rectangle())
-                        .onTapGesture { settle(0) }
+                        .cheinScrimButton { settle(0) }
                 }
             }
             .background { actions }
