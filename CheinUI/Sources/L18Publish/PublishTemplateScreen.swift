@@ -11,7 +11,7 @@ struct PublishTemplateScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title1) private var introSize: CGFloat = 32
+    @ScaledMetric(relativeTo: .title) private var introSize: CGFloat = 32
     @State private var live: String
     @State private var toast: CheinCopy?
     @State private var morph = false
@@ -256,7 +256,7 @@ struct PublishTemplateScreen: View {
             L18Label(copy: CheinCopy(zh: "节点玩法", en: "Stop games"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 .padding(.bottom, CheinRadius.xs)
             introLine(CheinCopy(zh: "把走过的一段路\n做成玩法", en: "Turn a walk you love\ninto a game"))
-                .font(.cheinSerif(introSize, relativeTo: .title1))
+                .font(.cheinSerif(introSize, relativeTo: .title))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineSpacing(4)
                 .accessibilityAddTraits(.isHeader)
