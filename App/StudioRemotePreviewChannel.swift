@@ -42,6 +42,11 @@ import SwiftUI
                             play(room).id("\(room.roomId).\(room.scene)")
                         }
                     }
+                    StudioSignalsPanel(room: room) { slot, kind in
+                        perform(.signal(.init(teamId: source.teamID, roomId: room.roomId,
+                                              revision: room.revision, requestId: UUID(),
+                                              toSlot: slot, kind: kind)))
+                    }
                 }
                 if leader && retry == nil && room?.finished != false {
                     Section("选择本机冻结版") {
@@ -141,7 +146,11 @@ import SwiftUI
                 guard current, !Task.isCancelled else { invalidate(); return }
                 guard updated.follows(previous, for: route) else { throw APIError.malformedResponse }
                 room = updated
-                order = []
+                if case .signal = route, previous?.revision == updated.revision {
+                    message = "互动已送达"
+                } else { order = [] }
+            } catch APIError.businessCode(429), APIError.httpStatus(429) {
+                message = "发送太频繁或已达本局上限，请稍后再试"
             } catch APIError.businessCode(422) {
                 message = "请再核对一下线索"
             } catch APIError.businessCode(404) {
@@ -253,6 +262,124 @@ import SwiftUI
     private func pulse() {
         pulses += 1
         if pulses == 3 { pulses = 0; submit("continue") }
+    }
+}
+
+/// P2 本局队友互动。仅供 TEST 试局使用，正式 UI 待设计。
+@MainActor private struct StudioSignalsPanel: View {
+    let room: StudioChannelState
+    let send: (Int, String) -> Void
+
+    private enum SignalKind: String, CaseIterable {
+        case thanks
+        case help
+        case hint
+        case ready
+
+        var title: String {
+            switch self {
+            case .thanks: return "送感谢星"
+            case .help: return "求助"
+            case .hint: return "请提示"
+            case .ready: return "准备好"
+            }
+        }
+    }
+
+    private var availableKinds: [SignalKind] {
+        room.finished ? [.thanks] : SignalKind.allCases
+    }
+
+    private var recipients: [StudioChannelState.Peer] {
+        guard let mine = room.mySlot else { return [] }
+        return (room.peers ?? [])
+            .filter { $0.slot != mine }
+            .sorted { $0.slot < $1.slot }
+    }
+
+    private var visibleSignals: [StudioChannelState.Interaction] {
+        guard let mine = room.mySlot else { return [] }
+        return (room.signals ?? []).filter {
+            $0.fromSlot == mine || $0.toSlot == mine
+        }
+    }
+
+    var body: some View {
+        if let mine = room.mySlot {
+            Section {
+                Text(verbatim: "我的席位 \(mine) 号")
+
+                if recipients.isEmpty {
+                    Text(verbatim: "暂无可互动的队友")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(recipients, id: \.slot) { peer in
+                        Menu {
+                            ForEach(availableKinds, id: \.rawValue) { kind in
+                                Button {
+                                    guard peer.slot != mine,
+                                          !room.finished || kind == .thanks
+                                    else { return }
+                                    send(peer.slot, kind.rawValue)
+                                } label: {
+                                    Text(verbatim: kind.title)
+                                }
+                                .accessibilityIdentifier(
+                                    "studio.channel.signal.\(peer.slot).\(kind.rawValue)"
+                                )
+                            }
+                        } label: {
+                            HStack {
+                                Text(verbatim: "\(peer.slot) 号席位 · \(peer.role) 角")
+                                Spacer()
+                                Text(verbatim: room.finished ? "送感谢星" : "发送互动")
+                                Image(systemName: "chevron.down")
+                                    .font(.caption)
+                            }
+                        }
+                        .accessibilityIdentifier(
+                            "studio.channel.signal.menu.\(peer.slot)"
+                        )
+                    }
+                }
+            } header: {
+                Text(verbatim: "本局队友互动")
+            } footer: {
+                Text(verbatim: room.finished
+                     ? "本局已结束，仅可向队友送感谢星。"
+                     : "选择队友发送互动。求助和请提示仅表达请求，不会代替队友作答。")
+            }
+
+            Section {
+                if visibleSignals.isEmpty {
+                    Text(verbatim: "暂无收发记录")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(visibleSignals, id: \.id) { signal in
+                        let outgoing = signal.fromSlot == mine
+                        let otherSlot = outgoing ? signal.toSlot : signal.fromSlot
+                        let title = SignalKind(rawValue: signal.kind)?.title ?? "互动"
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: outgoing
+                                 ? "我 → \(otherSlot) 号席位 · \(title)"
+                                 : "\(otherSlot) 号席位 → 我 · \(title)")
+                            Text(verbatim: signal.scene == 0 ? "结束后" : "第 \(signal.scene) 场")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier(
+                            "studio.channel.signal.record.\(signal.id.uuidString)"
+                        )
+                    }
+                }
+            } header: {
+                Text(verbatim: "我的互动记录")
+            } footer: {
+                Text(verbatim: "仅显示本局与我有关的最近 24 条互动。感谢星不能消费或兑换。")
+            }
+        }
     }
 }
 #endif

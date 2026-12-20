@@ -24,6 +24,83 @@ import XCTest
     }
 
     #if targetEnvironment(simulator)
+    func testStationLessonBothEndingsFromHome() {
+        continueAfterFailure = false
+        for leave in [true, false] {
+            openStudio()
+            press("studio.example.0")
+            let editor = app.textFields["studio.title"].firstMatch
+            XCTAssertTrue(editor.waitForExistence(timeout: 8))
+            XCTAssertEqual(editor.value as? String, "半张票的早晨 · 公开教学（室内虚构档案）")
+            press("studio.freeze")
+            press("studio.play.1")
+            press(app.buttons["studio.scratch.read"].waitForExistence(timeout: 1)
+                  ? "studio.scratch.read" : "playkit.scratchCard.revealDirect")
+            press("studio.next")
+            press("studio.director.ask")
+            press("studio.field.continue")
+            press("studio.next")
+            // The underlying radio episode also has a replay control behind the full-screen sheet.
+            let sound = app.buttons.matching(identifier: "radio.sound.replay")
+            let visible = sound.allElementsBoundByIndex.last(where: { $0.isHittable })
+            XCTAssertNotNil(visible)
+            visible?.tap()
+            let take = app.buttons["studio.field.continue"].firstMatch
+            XCTAssertTrue(take.isHittable)
+            take.tap()
+            press("studio.next")
+            readBothCards()
+            press("studio.next")
+            for _ in 1...2 {
+                press("studio.site.archive")
+                XCTAssertFalse(app.buttons["studio.site.field"].exists)
+                XCTAssertFalse(app.staticTexts["studio.site.evidence"].firstMatch.label.contains("答案："))
+                let answer = app.textFields["studio.site.answer"].firstMatch
+                answer.tap()
+                answer.typeText("2")
+                press("studio.site.submit")
+                press("studio.next")
+            }
+            for name in ["桥", "雨", "灯"] { press("radio.beacons." + name) }
+            press("studio.next")
+            press("radio.filter.manual")
+            for _ in 1...3 { press("radio.filter.right") }
+            press("radio.filter.confirm")
+            press("studio.next")
+            press("左")
+            press("studio.next")
+            press(leave ? "下车" : "留下")
+            press("studio.next")
+            if leave {
+                press("星")
+                press("studio.next")
+                readBothCards()
+            } else {
+                for card in ["甲", "乙", "丙", "丁"] { press(card) }
+                press("studio.next")
+                press("日")
+            }
+            XCTAssertTrue(app.staticTexts[leave ? "月台亮起" : "列车启程"].waitForExistence(timeout: 8))
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = leave ? "Station platform" : "Station departure"
+            picture.lifetime = .keepAlways
+            add(picture)
+            press("studio.next")
+            XCTAssertTrue(app.staticTexts["studio.finished"].waitForExistence(timeout: 8))
+            press("完成")
+            press("studio.close")
+            app.terminate()
+        }
+    }
+
+    private func readBothCards() {
+        for clue in ["甲的线索", "乙的线索"] {
+            press(clue)
+            press("收起并交给搭档")
+        }
+        press("红")
+    }
+
     func testBundledStoryOpensAsEditableCopyThenPlaysLockedEdition() throws {
         continueAfterFailure = false
         openStudio()

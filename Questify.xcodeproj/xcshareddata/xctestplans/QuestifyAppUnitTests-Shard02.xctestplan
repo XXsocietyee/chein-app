@@ -605,6 +605,7 @@
         "StoreKit2SubscriptionAndRefundSectionViewTests",
         "StoryWalkingFogAndWorkshopUpgradeViewTests",
         "StudioLookMatrixTests",
+        "StudioRehearsalPlanTests",
         "StudioRemotePreviewTests",
         "SupportTicketR463HostTests",
         "TeamInviteCopyTests",

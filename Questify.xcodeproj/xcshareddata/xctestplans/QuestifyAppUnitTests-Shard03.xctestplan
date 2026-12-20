@@ -603,6 +603,7 @@
         "StoreKit2SubscriptionAndRefundSectionViewTests",
         "StudioChannelProjectionTests",
         "StudioLookMatrixTests",
+        "StudioRehearsalPlanTests",
         "StudioRemotePreviewTests",
         "StudioSiteTests",
         "StudioVaultTests",

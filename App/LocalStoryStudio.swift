@@ -288,3 +288,109 @@ extension StudioStory {
         ])
     }
 }
+
+/// Editor-only projection. Keep the original scene numbers, without copying prompts or answer keys.
+struct StudioRehearsalPlan: Equatable {
+    struct Path: Equatable, Identifiable {
+        let id: StudioStory.Route
+        let name: String
+        var numbers: [Int] = []
+        var cooperative: [Int] = []
+        var fieldCandidates: [Int] = []
+        var archiveOnly: [Int] = []
+        var spatial: [Int] = []
+    }
+
+    let routes: [Path]
+
+    init(story: StudioStory) {
+        let fork = story.scenes.firstIndex { $0.game == .fork && $0.route == .both }
+        func path(_ route: StudioStory.Route, _ name: String) -> Path {
+            var result = Path(id: route, name: name)
+            for (index, scene) in story.scenes.enumerated() {
+                if scene.route != .both {
+                    guard let fork, index > fork, scene.route == route else { continue }
+                }
+                let number = index + 1
+                result.numbers.append(number)
+                switch (scene.game, scene.items) {
+                case (.partners, _), (.field, "duet"): result.cooperative.append(number)
+                case (.field, "beacon"): result.spatial.append(number)
+                case (.field, "site"):
+                    if StudioSitePuzzle.allowsVisit(scene.clueA) { result.fieldCandidates.append(number) }
+                    else { result.archiveOnly.append(number) }
+                default: break
+                }
+            }
+            return result
+        }
+        if let fork {
+            let names = story.scenes[fork].choices
+            routes = [path(.first, names.first ?? "第一条路线"),
+                      path(.second, names.count > 1 ? names[1] : "第二条路线")]
+        } else {
+            routes = [path(.both, "主线")]
+        }
+    }
+}
+
+struct StudioRevisionDiff: Equatable {
+    let added: Int
+    let removed: Int
+    let modified: Int
+    let moved: Int
+    let titleChanged: Bool
+    let styleChanged: Bool
+
+    init(old: StudioStory, new: StudioStory) {
+        titleChanged = old.title != new.title
+        styleChanged = old.style != new.style
+
+        // 相同 UUID 按各自版本中的出现次序一一配对，避免重复键崩溃。
+        var oldIndices: [UUID: [Int]] = [:]
+        for (index, scene) in old.scenes.enumerated() {
+            oldIndices[scene.id, default: []].append(index)
+        }
+
+        var occurrences: [UUID: Int] = [:]
+        var newRanks = [Int?](repeating: nil, count: old.scenes.count)
+        var commonCount = 0
+        var modifiedCount = 0
+
+        for scene in new.scenes {
+            let occurrence = occurrences[scene.id, default: 0]
+            occurrences[scene.id] = occurrence + 1
+
+            guard let indices = oldIndices[scene.id],
+                  occurrence < indices.count else {
+                continue
+            }
+
+            let oldIndex = indices[occurrence]
+            newRanks[oldIndex] = commonCount
+            commonCount += 1
+
+            if old.scenes[oldIndex] != scene {
+                modifiedCount += 1
+            }
+        }
+
+        added = new.scenes.count - commonCount
+        removed = old.scenes.count - commonCount
+        modified = modifiedCount
+
+        // 仅比较共同场景的相对排名，交换两个场景计为移动两个。
+        // 同一场景可以同时计入修改和移动。
+        var oldRank = 0
+        var movedCount = 0
+
+        for case let newRank? in newRanks {
+            if oldRank != newRank {
+                movedCount += 1
+            }
+            oldRank += 1
+        }
+
+        moved = movedCount
+    }
+}

@@ -2,6 +2,25 @@ import XCTest
 @testable import Questify
 
 final class LocalStoryStudioTests: XCTestCase {
+    func testDiffUsesStableSceneIDsWithinOneProjectAndIgnoresInsertedOffsets() {
+        let old = StudioStory.ferry()
+        var next = old
+        next.scenes.insert(.init(game: .shake, prompt: "新场", payoff: "回应"), at: 0)
+        let inserted = StudioRevisionDiff(old: old, new: next)
+        XCTAssertEqual(inserted.added, 1)
+        XCTAssertEqual(inserted.moved, 0)
+        next.scenes[1].payoff += "新线索"
+        next.scenes.swapAt(1, 2)
+        next.title += "新稿"
+        next.style = .cyber
+        let changed = StudioRevisionDiff(old: old, new: next)
+        XCTAssertEqual(changed.moved, 2)
+        XCTAssertEqual(changed.modified, 1)
+        XCTAssertTrue(changed.titleChanged && changed.styleChanged)
+        next.scenes.append(next.scenes[1])
+        XCTAssertEqual(StudioRevisionDiff(old: next, new: old).removed, 2)
+    }
+
     func testBothOriginalThemesHaveDistinctPlayableBranches() throws {
         let ferry = StudioStory.ferry(), greenhouse = StudioStory.greenhouse()
         XCTAssertNotEqual(ferry.style, greenhouse.style)

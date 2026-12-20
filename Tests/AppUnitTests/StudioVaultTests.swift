@@ -105,3 +105,55 @@ final class StudioVaultTests: XCTestCase {
     }
 }
 #endif
+
+#if DEBUG
+extension StudioVaultTests {
+    func testPublisherPagesUseDescendingExclusiveCursor() throws {
+        let rows = (1...20).reversed().map { StudioPublisherPage.Topic(topicId: $0, title: "发布作品") }
+        let page = StudioPublisherPage(topics: rows, hasMore: true)
+        XCTAssertTrue(page.valid(before: nil))
+        XCTAssertTrue(page.valid(before: 21))
+        XCTAssertFalse(page.valid(before: 20))
+        XCTAssertFalse(StudioPublisherPage(topics: [rows[0], rows[0]], hasMore: false).valid(before: nil))
+        XCTAssertFalse(StudioPublisherPage(topics: [rows[1], rows[0]], hasMore: false).valid(before: nil))
+        XCTAssertFalse(StudioPublisherPage(topics: [], hasMore: true).valid(before: nil))
+        XCTAssertTrue(StudioPublisherPage(topics: [], hasMore: false).valid(before: nil))
+        let cases: [(StudioRemoteRoute, String)] = [
+            (.topics(before: nil), "topics"), (.topics(before: 13), "topics?beforeTopicId=13"),
+            (.metrics(29), "metrics?topicId=29")
+        ]
+        for (route, path) in cases {
+            var request = try route.request(baseURL: base, token: "unit")
+            XCTAssertTrue(request.url?.absoluteString.hasSuffix("/api/studio/publisher/" + path) == true)
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertNil(request.httpBody)
+            XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+            request.httpMethod = "POST"
+            XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base))
+        }
+        XCTAssertThrowsError(try StudioRemoteRoute.metrics(0).request(baseURL: base, token: "unit"))
+        XCTAssertThrowsError(try StudioRemoteRoute.topics(before: -1).request(baseURL: base, token: "unit"))
+    }
+
+    func testPublisherMetricsRejectMismatchedScopeAndInvalidDenominators() throws {
+        typealias M = StudioPublisherMetrics
+        func snapshot(_ completed: Int, count: Int = 0, rating: Double? = nil, nodes: [M.Node] = []) -> M {
+            M(topicId: 7, title: "线路", participantCount: 4, playerCount: 2, runCount: 3,
+              completedRunCount: completed, ratingCount: count, averageRating: rating, nodes: nodes)
+        }
+        let hint = M.Node(nodeId: 8, title: "灯", answerCount: 0, wrongCount: 0, hintCount: 1)
+        XCTAssertTrue(snapshot(1, count: 2, rating: 4.5, nodes: [hint]).valid(for: 7))
+        XCTAssertFalse(snapshot(1).valid(for: 8))
+        XCTAssertFalse(snapshot(4).valid(for: 7))
+        XCTAssertFalse(snapshot(1, count: 1).valid(for: 7))
+        XCTAssertFalse(snapshot(1, rating: 4).valid(for: 7))
+        XCTAssertFalse(snapshot(1, count: 3, rating: .nan).valid(for: 7))
+        XCTAssertFalse(snapshot(1, nodes: [hint, hint]).valid(for: 7))
+        XCTAssertFalse(snapshot(1, nodes: [
+            .init(nodeId: 1, title: "门", answerCount: 1, wrongCount: 2, hintCount: 0)
+        ]).valid(for: 7))
+        let data = Data(#"{"topicId":7,"title":"空","participantCount":0,"playerCount":0,"runCount":0,"completedRunCount":0,"ratingCount":0,"averageRating":null,"nodes":[]}"#.utf8)
+        XCTAssertTrue(try JSONDecoder().decode(M.self, from: data).valid(for: 7))
+    }
+}
+#endif

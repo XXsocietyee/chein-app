@@ -5,10 +5,15 @@ import Foundation
 struct StudioSitePuzzle {
     enum Route { case field, archive }
 
-    /// Authors can disable directions for indoor scripts and fictional landmarks.
+    /// A search candidate is not verified field access. Keep fictional and unbound labels
+    /// indoors even when an author adds a city name before the marker.
     static func allowsVisit(_ place: String) -> Bool {
-        let value = place.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !value.hasPrefix("虚构") && !value.hasPrefix("仅查档")
+        let value = place.precomposedStringWithCompatibilityMapping.lowercased()
+            .components(separatedBy: CharacterSet.whitespacesAndNewlines.union(.controlCharacters)).joined()
+        let indoor = ["虚构", "仅查档", "只查档", "仅室内", "示例城", "示例地点", "示例站点",
+                      "虚拟地点", "待绑定", "待核实", "未核验", "占位", "测试地点",
+                      "fictional", "archiveonly", "archive-only", "placeholder", "examplesite"]
+        return !value.isEmpty && !indoor.contains(where: { value.contains($0) })
     }
 
     let landmark: String

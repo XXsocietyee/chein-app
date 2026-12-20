@@ -49,6 +49,11 @@ private struct StudioPlay: Identifiable {
                         if let vaultAPI, vaultAPI.current {
                             Button("TEST 我的云端版本") { vaultVisit = StudioVaultVisit(api: vaultAPI) }
                                 .accessibilityIdentifier("studio.vault.open")
+                            NavigationLink("TEST 我的主题数据") {
+                                StudioPublisherView(session: vaultAPI.session, api: vaultAPI)
+                                    .id(vaultAPI.revision)
+                            }
+                            .accessibilityIdentifier("studio.publisher.open")
                         }
                         #endif
                         Button("导入 JSON 草稿") { importing = true }.accessibilityIdentifier("studio.import")
@@ -133,6 +138,13 @@ private struct StudioPlay: Identifiable {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: "\(edition.story.title) · v\(edition.id)" + (current ? " · 当前" : ""))
                         .accessibilityIdentifier("studio.edition.\(edition.id)")
+                    if edition.story != project.draft {
+                        let delta = StudioRevisionDiff(old: edition.story, new: project.draft)
+                        Text(verbatim: "草稿相对本版　新增 \(delta.added)　移除 \(delta.removed)　修改 \(delta.modified)　移动 \(delta.moved)"
+                             + (delta.titleChanged ? "　标题已改" : "") + (delta.styleChanged ? "　风格已改" : ""))
+                            .font(.footnote)
+                            .accessibilityIdentifier("studio.diff.\(edition.id)")
+                    }
                     HStack {
                         Button(resume ? "继续试玩" : "试玩") {
                             if edition.run.index == edition.story.scenes.count, let first = edition.story.scenes.first {
@@ -291,6 +303,23 @@ private struct StudioDocument: FileDocument {
                             Button(kind.label) {
                                 draft.scenes.append(.init(game: kind, prompt: "", payoff: ""))
                             }
+                        }
+                    }
+                }
+                if !draft.scenes.isEmpty {
+                    Section("路线排练") {
+                        ForEach(StudioRehearsalPlan(story: draft).routes) { route in
+                            DisclosureGroup {
+                                Text(verbatim: route.numbers.map(String.init).joined(separator: " → "))
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                                LabeledContent("合作", value: "\(route.cooperative.count) 场")
+                                LabeledContent("可选实地观察", value: "\(route.fieldCandidates.count) 场")
+                                LabeledContent("仅查档", value: "\(route.archiveOnly.count) 场")
+                                LabeledContent("空间信标", value: "\(route.spatial.count) 场")
+                            } label: {
+                                Text(verbatim: "\(route.name) · \(route.numbers.count) 场").lineLimit(2)
+                            }
+                            .accessibilityIdentifier("studio.rehearsal.\(route.id.rawValue)")
                         }
                     }
                 }

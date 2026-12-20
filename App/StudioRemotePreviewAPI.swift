@@ -19,6 +19,18 @@ enum StudioRemoteRoute {
         }
     }
 
+    struct Signal: Codable {
+        let teamId: Int
+        let roomId: UUID
+        let revision: Int
+        let requestId: UUID
+        let toSlot: Int
+        let kind: String
+        static let kinds = ["thanks", "help", "ready", "hint"]
+    }
+    case signal(Signal)
+    case topics(before: Int?)
+    case metrics(Int)
     case preview(StudioStory)
     case start(Int, UUID, StudioStory)
     case state(Int)
@@ -30,6 +42,24 @@ enum StudioRemoteRoute {
     func request(baseURL: URL, token: String) throws -> URLRequest {
         let path: String, body: Data?, type: String?
         switch self {
+        case .topics(let before):
+            if let before, before <= 0 { throw APIError.invalidRequest }
+            path = "publisher/topics" + (before.map { "?beforeTopicId=\($0)" } ?? "")
+            body = nil
+            type = nil
+        case .metrics(let topic):
+            guard topic > 0 else { throw APIError.invalidRequest }
+            path = "publisher/metrics?topicId=\(topic)"
+            body = nil
+            type = nil
+        case .signal(let event):
+            guard event.teamId > 0, event.revision >= 0, event.toSlot > 0,
+                  Signal.kinds.contains(event.kind) else { throw APIError.invalidRequest }
+            path = "channel/signal"
+            type = "application/json"
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            body = try encoder.encode(event)
         case .preview(let story):
             path = "preview"
             type = Self.media
@@ -58,7 +88,7 @@ enum StudioRemoteRoute {
         else { throw APIError.invalidRequest }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         switch self {
-        case .state, .vault(.read): request.httpMethod = "GET"
+        case .topics, .metrics, .state, .vault(.read): request.httpMethod = "GET"
         default: request.httpMethod = "POST"
         }
         request.httpShouldHandleCookies = false
@@ -82,6 +112,17 @@ enum StudioRemoteRoute {
         case "open", "save", "read", "restore", "delete":
             guard let vault = StudioVaultRoute.parse(url.lastPathComponent, query, request.httpBody) else { return false }
             route = .vault(vault)
+        case "topics":
+            if query.isEmpty { route = .topics(before: nil) }
+            else if query.count == 1, let cursor = Int(query[0].value ?? "") { route = .topics(before: cursor) }
+            else { return false }
+        case "metrics":
+            guard query.count == 1, let topic = Int(query[0].value ?? "") else { return false }
+            route = .metrics(topic)
+        case "signal":
+            guard let data = request.httpBody, data.count < 1024,
+                  let event = try? JSONDecoder().decode(Signal.self, from: data) else { return false }
+            route = .signal(event)
         case "state":
             guard query.count == 1, let team = Int(query[0].value ?? "") else { return false }
             route = .state(team)
@@ -171,6 +212,27 @@ struct StudioChannelState: Decodable {
     var directorA: String? = nil
     var directorB: String? = nil
 
+    struct Peer: Decodable { let slot: Int, role: String }
+    struct Interaction: Decodable { let id: UUID, fromSlot: Int, toSlot: Int, kind: String, scene: Int }
+    var mySlot: Int? = nil
+    var peers: [Peer]? = nil
+    var signals: [Interaction]? = nil
+
+    private var validSignals: Bool {
+        if mySlot == nil && peers == nil && signals == nil { return true }
+        guard let mySlot, mySlot > 0, let peers, let signals, signals.count <= 24 else { return false }
+        let slots = Set(peers.map(\.slot))
+        guard slots.count == peers.count, !slots.contains(mySlot),
+              peers.allSatisfy({ $0.slot > 0 && ["A", "B"].contains($0.role) }),
+              Set(signals.map(\.id)).count == signals.count else { return false }
+        return signals.allSatisfy { event in
+            let mine = event.fromSlot == mySlot && slots.contains(event.toSlot)
+            let theirs = event.toSlot == mySlot && slots.contains(event.fromSlot)
+            return (mine || theirs) && StudioRemoteRoute.Signal.kinds.contains(event.kind) &&
+                ((1...128).contains(event.scene) || (event.scene == 0 && event.kind == "thanks" && finished))
+        }
+    }
+
     /// Site evidence is projected without the final answer line. Never synthesize a local key.
     var site: (landmark: String, evidence: String)? {
         guard kind == .field, field == "site", let clue else { return nil }
@@ -192,7 +254,7 @@ struct StudioChannelState: Decodable {
 
     var kind: StudioStory.Game? { game.flatMap(StudioStory.Game.init(rawValue:)) }
     var valid: Bool {
-        guard revision >= 0 else { return false }
+        guard revision >= 0, validSignals else { return false }
         if kind != .field && !(field ?? "").isEmpty { return false }
         if field != "director" && (!(directorA ?? "").isEmpty || !(directorB ?? "").isEmpty) { return false }
         if finished {
@@ -226,7 +288,9 @@ struct StudioChannelState: Decodable {
         switch route {
         case .answer(let input): return roomId == input.roomId && revision > input.revision
         case .state, .start: return true
-        case .preview, .vault: return false
+        case .signal(let input):
+            return roomId == input.roomId && revision >= input.revision && mySlot != nil
+        case .topics, .metrics, .preview, .vault: return false
         }
     }
 }

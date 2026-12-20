@@ -55,6 +55,31 @@ final class StudioRemotePreviewTests: XCTestCase {
         XCTAssertFalse(StudioRemoteRoute.accepts(invalid, baseURL: base))
     }
 
+    func testSignalsUseFixedCommandsAndRejectForeignReceipts() throws {
+        let room = UUID()
+        let event = StudioRemoteRoute.Signal(teamId: 7, roomId: room, revision: 3,
+                                             requestId: UUID(), toSlot: 2, kind: "thanks")
+        let route = StudioRemoteRoute.signal(event)
+        var request = try route.request(baseURL: base, token: "unit")
+        XCTAssertTrue(StudioRemoteRoute.accepts(request, baseURL: base))
+        XCTAssertEqual(request.httpBody, try route.request(baseURL: base, token: "unit").httpBody)
+        let data = try XCTUnwrap(request.httpBody)
+        request.httpBody = Data(data.dropLast()) + Data(#","fromSlot":9}"#.utf8)
+        XCTAssertFalse(StudioRemoteRoute.accepts(request, baseURL: base))
+        XCTAssertThrowsError(try StudioRemoteRoute.signal(.init(teamId: 7, roomId: room, revision: 3,
+                              requestId: UUID(), toSlot: 2, kind: "cash")).request(baseURL: base, token: "unit"))
+        var state = StudioChannelState(roomId: room, revision: 3, scene: 1, game: "shake",
+            prompt: "试一试", options: [], clue: nil, waiting: false, finished: false,
+            feedback: nil, field: nil)
+        XCTAssertTrue(state.valid)
+        state.mySlot = 1
+        state.peers = [.init(slot: 2, role: "B"), .init(slot: 3, role: "B")]
+        state.signals = [.init(id: UUID(), fromSlot: 1, toSlot: 2, kind: "thanks", scene: 1)]
+        XCTAssertTrue(state.follows(nil, for: route))
+        state.signals = [.init(id: UUID(), fromSlot: 3, toSlot: 2, kind: "help", scene: 1)]
+        XCTAssertFalse(state.valid)
+    }
+
     func testOrderAnswerPreservesExactLinesAndRejectsInjectedFields() throws {
         let answer = StudioRemoteRoute.Answer(teamId: 7, roomId: UUID(), revision: 3, requestId: UUID(), answer: "甲\n乙")
         let route = StudioRemoteRoute.answer(answer)

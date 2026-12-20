@@ -613,6 +613,7 @@
         "StoryWalkingFogAndWorkshopUpgradeViewTests",
         "StudioChannelProjectionTests",
         "StudioLookMatrixTests",
+        "StudioRehearsalPlanTests",
         "StudioRemotePreviewTests",
         "StudioSiteTests",
         "StudioVaultTests",
