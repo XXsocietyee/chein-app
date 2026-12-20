@@ -76,6 +76,11 @@ struct OfficeShareItem: Identifiable, Equatable {
     let text: String
 }
 
+struct OfficePush: Hashable, Identifiable {
+    let id = UUID()
+    let page: String
+}
+
 struct OfficeHost<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.isPresented) private var isPresented
@@ -83,17 +88,11 @@ struct OfficeHost<Content: View>: View {
     @State private var notice: CheinCopy?
     @State private var noticeHaptic = CheinHaptic.success
     @State private var noticeTick = 0
-    @State private var pushed: [String] = []
+    @State private var pushed: [OfficePush] = []
     @State private var savedRemark: (id: Int, value: CheinCopy)?
     @State private var shareItem: OfficeShareItem?
-    @State private var arrived = false
-    @State private var drag: CGFloat = 0
-    @State private var leaving = false
-    @State private var trackingEdge = false
-    @State private var swipeTick = 0
-    @State private var swipeHaptic = CheinHaptic.selection
-    @State private var snapArmed = false
-    @State private var backToken = 0
+    @State private var cover: OfficePush?
+    @Environment(\.officeParams) private var params
 
     var body: some View {
         let actions = OfficeActions(
@@ -103,19 +102,16 @@ struct OfficeHost<Content: View>: View {
                 noticeTick += 1
             },
             open: { id in
-                backToken += 1
-                arrived = false
-                drag = 0
-                leaving = false
-                trackingEdge = false
-                snapArmed = false
                 let route = OfficeRoutes.parse(id)
                 if route.id == "club-customer-detail", savedRemark?.id != (route.memberId ?? 41) { savedRemark = nil }
-                pushed.append(CheinLink.to(id))
+                if OfficeRoutes.isModal(route.id) {
+                    cover = OfficePush(page: CheinLink.to(id))
+                } else {
+                    pushed.append(OfficePush(page: CheinLink.to(id)))
+                }
             },
             back: {
-                // L08 pushes this host as a NavigationStack destination. The frame renders it inline.
-                if !pushed.isEmpty { beginBack(CheinMotion.push) }
+                if !pushed.isEmpty { pushes.wrappedValue = Array(pushed.dropLast()) }
                 else if isPresented { dismiss() }
                 else { CheinRoute.exitRoute() }
             },
@@ -123,44 +119,28 @@ struct OfficeHost<Content: View>: View {
             customerRemark: { savedRemark?.id == $0 ? savedRemark?.value : nil },
             saveCustomerRemark: { savedRemark = ($0, $1) }
         )
-        GeometryReader { geo in
-            let width = max(geo.size.width, 1)
-            ZStack {
-                content()
-                    .environment(\.office, actions)
-                    .offset(x: behindX(width))
-                    .brightness(behindDim(width))
-                    .allowsHitTesting(pushed.isEmpty)
-                    .accessibilityHidden(!pushed.isEmpty)
-                ForEach(Array(pushed.enumerated()), id: \.offset) { index, page in
-                    OfficeLinkedPage(pageID: page)
-                        .environment(\.office, actions)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .background(CheinColor.ground.ignoresSafeArea())
-                        .offset(x: index == pushed.count - 1 ? frontX(width) : behindX(width))
-                        .brightness(index == pushed.count - 1 ? 0 : behindDim(width))
-                        .allowsHitTesting(index == pushed.count - 1)
-                        .accessibilityHidden(index != pushed.count - 1)
-                        .simultaneousGesture(edgeSwipe(width))
-                        .onAppear {
-                            withAnimation(CheinMotion.push) { arrived = true }
-                        }
+        // Each linked page is a real navigation push: the system back and edge swipe pop exactly one.
+        CheinLaneStack(path: pushes) {
+            content()
+                .environment(\.office, actions)
+        } destination: { push in
+            OfficeLinkedPage(pageID: push.page)
+                .environment(\.office, actions)
+        } chrome: { page in
+            page.overlay(alignment: .bottom) {
+                if let notice {
+                    OfficeText(copy: notice, style: .footnote, weight: .semibold)
+                        .padding(CheinSpace.side)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinSpace.sectionTop)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !pushed.isEmpty) }
-        .cheinHidesSystemBack()
-        .overlay(alignment: .bottom) {
-            if let notice {
-                OfficeText(copy: notice, style: .footnote, weight: .semibold)
-                    .padding(CheinSpace.side)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.sectionTop)
-            }
-        }
+        .officeCover(item: $cover, params: params)
         .sheet(item: $shareItem) { item in
             OfficeShareSheet(text: item.text) { copy, haptic in
                 notice = copy
@@ -176,87 +156,41 @@ struct OfficeHost<Content: View>: View {
             notice = nil
         }
         .cheinHaptic(noticeHaptic, trigger: noticeTick)
-        .cheinHaptic(swipeHaptic, trigger: swipeTick)
     }
 
-    private func beginBack(_ motion: Animation, velocity: CGFloat = 0, response: Double = 0.36, damping: Double = 0.86) {
-        guard !pushed.isEmpty else { return }
-        backToken += 1
-        let token = backToken
-        withAnimation(L09Feel.release(motion, response: response, dampingFraction: damping, velocity: velocity)) {
-            leaving = true
-        } completion: {
-            guard token == backToken else { return }
-            if pushed.isEmpty == false, OfficeRoutes.parse(pushed.removeLast()).id == "club-customers" { savedRemark = nil }
-            leaving = false
-            arrived = !pushed.isEmpty
-            drag = 0
-            trackingEdge = false
-            snapArmed = false
+    /// The linked pages as the lane path; a pop (system or the page's own back) drops them, and leaving the
+    /// customer list forgets the remark saved on it.
+    private var pushes: Binding<[OfficePush]> {
+        Binding(
+            get: { pushed },
+            set: { next in
+                let kept = Set(next.map(\.id))
+                if pushed.contains(where: { !kept.contains($0.id) && OfficeRoutes.parse($0.page).id == "club-customers" }) {
+                    savedRemark = nil
+                }
+                pushed = next
+            }
+        )
+    }
+}
+
+private extension View {
+    /// A modal task opened from this lane: its own host and stack, Cancel to leave (a sheet on macOS).
+    @ViewBuilder
+    func officeCover(item: Binding<OfficePush?>, params: [String: String]) -> some View {
+        #if os(iOS)
+        fullScreenCover(item: item) { push in
+            CheinNavigationRoot { OfficeHost { OfficeLinkedPage(pageID: push.page) } }
+                .environment(\.officeParams, params)
+                .cheinOwnsNavigation()
         }
-    }
-
-    private func frontX(_ width: CGFloat) -> CGFloat {
-        if leaving { return width }
-        if !arrived { return width }
-        return drag
-    }
-
-    private func behindX(_ width: CGFloat) -> CGFloat {
-        guard !pushed.isEmpty else { return 0 }
-        let traveled = min(max(frontX(width), 0), width)
-        return -width * 0.3 * (1 - traveled / width)
-    }
-
-    private func behindDim(_ width: CGFloat) -> Double {
-        guard !pushed.isEmpty else { return 0 }
-        let traveled = min(max(frontX(width), 0), width)
-        return -0.2 * (1 - traveled / width)
-    }
-
-    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
-            .onChanged { value in
-                if !trackingEdge {
-                    guard value.startLocation.x <= CheinSpace.titleToContent else { return }
-                    trackingEdge = true
-                    if leaving {
-                        backToken += 1
-                        leaving = false
-                    }
-                }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L09Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = value.translation.width > width / 2
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    swipeHaptic = .selection
-                    swipeTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard trackingEdge else { return }
-                trackingEdge = false
-                let projected = value.predictedEndTranslation.width
-                if projected > width / 2 {
-                    if snapArmed == false {
-                        swipeHaptic = .selection
-                        swipeTick += 1
-                    }
-                    snapArmed = false
-                    beginBack(CheinMotion.swipeBackFinish, velocity: value.velocity.width, response: 0.32, damping: 1)
-                } else {
-                    snapArmed = false
-                    withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
-                        drag = 0
-                    }
-                }
-            }
+        #else
+        sheet(item: item) { push in
+            CheinNavigationRoot { OfficeHost { OfficeLinkedPage(pageID: push.page) } }
+                .environment(\.officeParams, params)
+                .cheinOwnsNavigation()
+        }
+        #endif
     }
 }
 
@@ -288,7 +222,6 @@ struct OfficeLinkedPage: View {
     /// Previews and unit tests run without the app resolver: a titled page with a back button.
     private func laneFallback(_ id: String) -> some View {
         return VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
-            CheinBackButton { office.back() }
             OfficeText(copy: OfficeRoutes.title(id), style: .largeTitle, weight: .bold)
         }
         .padding(CheinSpace.side)
@@ -298,6 +231,9 @@ struct OfficeLinkedPage: View {
 }
 
 enum OfficeRoutes {
+    /// Editing tasks open modally (Cancel / discard), not as pushes.
+    static func isModal(_ id: String) -> Bool { id == "club-event-ops" }
+
     static func parse(_ raw: String) -> (id: String, memberId: Int?) {
         let parts = raw.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
         let id = String(parts.first ?? "")
@@ -370,7 +306,10 @@ struct OfficePage<Content: View>: View {
     let title: CheinCopy
     var navTitle: CheinCopy?
     var showsLargeTitle: Bool = true
+    /// The lane root's back (a pushed page uses the system back).
     var onBack: (() -> Void)?
+    /// A modal task (a cover): Cancel at `.cancellationAction` instead of a back; it asks before dropping edits.
+    var onCancel: (() -> Void)?
     var trailing: AnyView?
     var titleAccessory: AnyView?
     @ViewBuilder var content: () -> Content
@@ -378,56 +317,72 @@ struct OfficePage<Content: View>: View {
     @Environment(\.cheinLang) private var lang
 
     @Environment(\.officeEventOps) private var eventOps
+    @Environment(\.cheinPushedPage) private var pushed
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                if let navTitle {
-                    OfficeText(copy: navTitle, style: .body, weight: .semibold)
-                }
-                HStack(spacing: 0) {
-                    CheinBackButton { (onBack ?? office.back)() }
-                        .background {
-                            if eventOps {
-                                Circle().fill(CheinColor.secondaryFill)
-                                    .overlay { Circle().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 1) }
-                            }
-                        }
-                    Spacer(minLength: 0)
-                    if let trailing {
-                        trailing
-                    }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if showsLargeTitle {
-                        HStack(alignment: .center, spacing: CheinSpace.side) {
-                            // `.clubs-b-pt`: 700 28px, margin 4px 16px 14px — the club host tools use a
-                            // 28 pt page title, not the 34 pt `.lt` large title.
-                            OfficeText(copy: title, style: .title1, weight: .bold)
-                                .accessibilityAddTraits(.isHeader)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            if let titleAccessory {
-                                titleAccessory
-                            }
-                        }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if showsLargeTitle, let titleAccessory {
+                    titleAccessory
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, eventOps ? 0 : CheinRadius.xs / 2)
-                        .padding(.bottom, eventOps ? 0 : CheinRadius.s + CheinRadius.xs / 4)
-                    }
-                    content()
-                    Color.clear.frame(height: CheinSpace.sectionTop)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                content()
+                Color.clear.frame(height: CheinSpace.sectionTop)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             if eventOps { CheinAmbientGround().ignoresSafeArea() }
             else { CheinColor.ground.ignoresSafeArea() }
         }
+        .navigationTitle((showsLargeTitle ? title : navTitle)?.text(lang) ?? "")
+        .officeTitleMode(large: showsLargeTitle)
+        .navigationBarBackButtonHidden(onCancel != nil)
+        .toolbar {
+            if let onCancel {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { onCancel() } label: { OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body) }
+                }
+            } else if !pushed {
+                ToolbarItem(placement: .officeLead) {
+                    CheinBackButton { (onBack ?? office.back)() }
+                }
+            }
+            if let trailing {
+                ToolbarItem(placement: .officeTrail) { trailing }
+            }
+        }
+    }
+}
+
+extension ToolbarItemPlacement {
+    static var officeLead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var officeTrail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func officeTitleMode(large: Bool) -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(large ? .large : .inline)
+        #else
+        self
+        #endif
     }
 }
 

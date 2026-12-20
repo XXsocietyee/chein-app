@@ -50,7 +50,6 @@ struct TopicMerchantApplyScreen: View {
     @State private var deleteTick = 0
     @State private var pickTick = 0
     @State private var doneTick = 0
-    @State private var pastTitle = false
     @State private var checkShown = false
     @State private var pushed: L18Route?
     /// Live: the topic / chapter / node this sign-up is for and the merchant's store (`l18MerchantApplyTarget`).
@@ -164,15 +163,12 @@ struct TopicMerchantApplyScreen: View {
     var body: some View {
         ZStack(alignment: .top) {
             CheinAmbientGround().ignoresSafeArea()
-            VStack(spacing: 0) {
-                L18TpmNav(title: pastTitle ? navTitle : nil, solid: pastTitle, onBack: goBack)
-                    .padding(.top, -6)
-                content
-            }
+            content
         }
+        .l18TpmNav(navTitle, large: true, onBack: goBack)
         .l18Stage(item: $sheet, kind: { _ in .fitted }) { sheetBody($0) }
         .l18TpmToast($toast, bottom: isForm ? CheinSpace.cta + CheinSpace.sectionTop : CheinSpace.sectionTop, onUndo: undoDelete)
-        .l18SwipeBack(enabled: sheet == nil && pushed == nil) { goBack() }
+        .l18SwipeGuard(sheet == nil && pushed == nil)
         .onChange(of: state) { _, next in
             withAnimation(CheinMotion.pop) { live = next }
             if L18TpmApplyEdit.requested {
@@ -215,17 +211,6 @@ struct TopicMerchantApplyScreen: View {
         }
     }
 
-    private var pageTitle: some View {
-        L18Label(copy: navTitle, style: .largeTitle, weight: .bold)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.titleToContent)
-            .accessibilityAddTraits(.isHeader)
-            .onGeometryChange(for: Bool.self) { proxy in
-                proxy.frame(in: .scrollView).maxY < 0
-            } action: { pastTitle = $0 }
-    }
-
     // MARK: states
 
     @ViewBuilder
@@ -236,7 +221,6 @@ struct TopicMerchantApplyScreen: View {
                 .transition(.l18TpmInsert)
         case "loading", "error", "signed-out", "missing-param", "not-merchant":
             ScrollView {
-                pageTitle
                 stateContent
                     .padding(.top, live == "loading" ? 0 : -(CheinSpace.sectionTop + CheinRadius.s))
             }
@@ -309,7 +293,6 @@ struct TopicMerchantApplyScreen: View {
     private var success: some View {
         let edit = live == "review"
         return ScrollView {
-            pageTitle
             VStack(spacing: CheinRadius.s - 2) {
                 ZStack {
                     Circle().fill(CheinColor.success.opacity(0.16))
@@ -364,7 +347,6 @@ struct TopicMerchantApplyScreen: View {
 
     private var form: some View {
         ScrollView {
-            pageTitle
             VStack(alignment: .leading, spacing: 0) {
                 target
                     .padding(.top, CheinRadius.xs / 2)

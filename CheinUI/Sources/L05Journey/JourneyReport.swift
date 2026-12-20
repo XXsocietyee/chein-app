@@ -212,16 +212,9 @@ struct JourneyReportPage: View {
     }
 
     var body: some View {
-        L05Screen(title: pageTitle, showsLargeTitle: !typeSize.isAccessibilitySize, overImage: typeSize.isAccessibilitySize) {
+        L05Screen(title: pageTitle, showsLargeTitle: false) {
             ScrollView {
                 VStack(spacing: 0) {
-                    if typeSize.isAccessibilitySize {
-                        L05Text(copy: pageTitle, style: .largeTitle, weight: .bold)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.bottom, CheinSpace.cardGap)
-                            .accessibilityAddTraits(.isHeader)
-                    }
                     if showsReplay {
                         L05ReplayCard(
                             share: { present("share", full: false, title: CheinCopy(zh: "分享", en: "Share")) },

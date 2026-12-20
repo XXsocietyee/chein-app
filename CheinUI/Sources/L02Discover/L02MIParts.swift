@@ -425,52 +425,6 @@ struct L02MIStreet: View {
     }
 }
 
-/// Scroll offset of the merchant wizard / status scroll view (drives the nav scrim).
-struct L02MIScrollKey: PreferenceKey {
-    static let space = "l02mi-scroll"
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
-/// proto `.screen.scrolled > .nav::before`: blurred glass that fades out 22 pt below the bar; transparent at rest.
-struct L02MINavScrim: View {
-    let shown: Bool
-
-    var body: some View {
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .overlay(
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.ground.opacity(0.72), location: 0),
-                        .init(color: CheinColor.ground.opacity(0.5), location: 0.45),
-                        .init(color: CheinColor.ground.opacity(0), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-            .mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.ground, location: 0),
-                        .init(color: CheinColor.ground.opacity(0.6), location: 0.75),
-                        .init(color: CheinColor.ground.opacity(0), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .padding(.bottom, -(CheinSpace.side + CheinRadius.xs * 0.75))
-            .ignoresSafeArea(edges: .top)
-            .opacity(shown ? 1 : 0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-}
-
 /// proto `.glass-btn` (clear nav over a hero): 44 pt round glass back button, `:active` scale .9.
 struct L02MIGlassBack: View {
     let label: String

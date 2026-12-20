@@ -426,7 +426,6 @@ enum L04Entry: Equatable {
 
 struct L04Router: View {
     @Environment(\.cheinLocalBack) private var localBack
-    @Environment(\.l04Pushed) private var pushed
     @EnvironmentObject private var session: L04Session
     @Environment(\.cheinSessionPage) private var sessionPage
     let pageID: String
@@ -479,8 +478,6 @@ struct L04Router: View {
             default: CheinRoutedPage(id: pageID, params: params) { PassportPage(state: "error") }
             }
         }
-        // A pushed step keeps the system bar and back; the lane root draws its own header.
-        .cheinHidesSystemBar(!pushed)
     }
 }
 
@@ -492,42 +489,71 @@ struct L04Header: View {
     var back: (() -> Void)? = nil
     var titleSpacing: CGFloat = CheinSpace.side
     @Environment(\.cheinLang) private var lang
-    @Environment(\.l04Pushed) private var pushed
+    @Environment(\.l04HasSystemBack) private var hasSystemBack
     @EnvironmentObject private var session: L04Session
 
     var body: some View {
-        VStack(alignment: .leading, spacing: titleSpacing) {
-            HStack(spacing: CheinSpace.side) {
-                if showsBack && !pushed {
-                    CheinBackButton { if let back { back() } else { session.pop() } }
-                }
-                Spacer(minLength: 0)
-                if showsShare {
-                    L04Hit(haptic: .light) { session.presentShare() } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            // The prototype's nav share control is a dark round button with a hairline rim.
-                            .background(CheinColor.surface.opacity(0.72), in: Circle())
-                            .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.10), lineWidth: 0.5))
-                            .contentShape(Circle())
-                    }
-                    .accessibilityLabel(Text(L04Copy.share.text(lang)))
-                }
-            }
-            Text(title.text(lang))
-                .font(.chein(.largeTitle, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l04Wrap()
+        Group {
             if let subtitle {
                 Text(subtitle.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap()
+                    .padding(.horizontal, CheinSpace.side)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .navigationTitle(title.text(lang))
+        .l04LargeTitle()
+        .toolbar {
+            if showsBack && !hasSystemBack {
+                ToolbarItem(placement: .l04Lead) {
+                    CheinBackButton { if let back { back() } else { session.pop() } }
+                }
+            }
+            if showsShare {
+                ToolbarItem(placement: .l04Trail) {
+                    Button { session.presentShare() } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel(Text(L04Copy.share.text(lang)))
+                }
+            }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The page sits on a navigation stack above another page, so the system bar already has a back.
+    var l04HasSystemBack: Bool { l04Pushed || cheinPushedPage }
+}
+
+extension ToolbarItemPlacement {
+    static var l04Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var l04Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func l04LargeTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.large)
+        #else
+        self
+        #endif
     }
 }
 

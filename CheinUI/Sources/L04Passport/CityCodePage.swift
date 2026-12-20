@@ -38,6 +38,7 @@ struct CityCodePage: View {
     let params: [String: String]
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.l04HasSystemBack) private var hasSystemBack
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var seed = 7
@@ -77,7 +78,6 @@ struct CityCodePage: View {
             CheinColor.ground.ignoresSafeArea()
             content
         }
-        .l04SwipeBack { closeCode() }
         // Keyed on the mode too, so the 30 s countdown starts again after 出码失败 → 重试 or 正在出码 → 立即刷新.
         .task(id: "\(mode)-\(cycle)") {
             guard mode == "normal" else { return }
@@ -131,11 +131,13 @@ struct CityCodePage: View {
 
     private func gate(symbol: String, title: CheinCopy, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
         VStack(spacing: CheinSpace.sectionTop) {
-            HStack {
-                CheinBackButton { closeCode() }
-                Spacer()
+            if !hasSystemBack {
+                HStack {
+                    CheinBackButton { closeCode() }
+                    Spacer()
+                }
+                .padding(.horizontal, CheinSpace.side)
             }
-            .padding(.horizontal, CheinSpace.side)
             L04StateBox(symbol: symbol, title: title, detail: detail, actionTitle: action, action: run)
             Spacer(minLength: 0)
         }

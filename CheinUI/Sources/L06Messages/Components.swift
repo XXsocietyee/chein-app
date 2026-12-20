@@ -33,13 +33,43 @@ struct L06Label: View {
 }
 
 @MainActor
+extension ToolbarItemPlacement {
+    static var l06Lead: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var l06Trail: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func l06TitleMode(large: Bool) -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(large ? .large : .inline)
+        #else
+        self
+        #endif
+    }
+}
+
 struct L06Page<Content: View>: View {
     @EnvironmentObject private var session: L06Session
+    @Environment(\.cheinPushedPage) private var systemBack
+    @Environment(\.cheinLang) private var lang
     let title: CheinCopy
     var settings = false
     var large = true
-    /// The 消息 root list keeps title and buttons on one row (`.dc-ph`); every other page is a
-    /// pushed page in the prototype: nav row first, large title underneath.
+    /// The 消息 root list. Every page, root or pushed, carries its title and buttons in the system bar.
     var root = false
     private let trailing: AnyView
     private let content: Content
@@ -54,46 +84,22 @@ struct L06Page<Content: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if large && (!root || pushed) {
-                // Prototype pushed page: bare chevron + trailing glass buttons on the nav row,
-                // the large title on its own line below (`.page .nav` + `.large-title`).
-                HStack(alignment: .center, spacing: CheinRadius.xs) {
-                    if pushed {
-                        CheinBackButton { session.back() }
-                    }
-                    Spacer(minLength: CheinRadius.xs)
-                    trailing
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .cheinGround(settings ? .settings : .content)
+            .navigationTitle(title.text(lang))
+            .l06TitleMode(large: large)
+            .toolbar {
+                // A pushed page has the system back; the lane root draws one only when it can leave the lane.
+                if canGoBack && !systemBack {
+                    ToolbarItem(placement: .l06Lead) { CheinBackButton { session.back() } }
                 }
-                .padding(.leading, pushed ? 0 : CheinSpace.side)
-                .padding(.trailing, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                L06Label(title, style: .largeTitle, weight: .bold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, CheinSpace.titleToContent)
-            } else {
-                HStack(alignment: .center, spacing: CheinRadius.xs) {
-                    if pushed {
-                        CheinBackButton { session.back() }
-                    }
-                    L06Label(title, style: large ? .largeTitle : .title2, weight: .bold)
-                    Spacer(minLength: CheinRadius.xs)
-                    trailing
-                }
-                .padding(.leading, pushed ? 0 : CheinSpace.side)
-                .padding(.trailing, CheinSpace.side)
-                .padding(.bottom, CheinSpace.titleToContent)
+                ToolbarItem(placement: .l06Trail) { trailing }
             }
-            content
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .cheinGround(settings ? .settings : .content)
     }
 
     /// Something to go back to: this lane's own stack, or the page that opened it from another lane.
-    private var pushed: Bool { session.canGoBack }
+    private var canGoBack: Bool { session.canGoBack }
 }
 
 @MainActor

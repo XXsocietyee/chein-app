@@ -34,6 +34,7 @@ struct L02MerchantIntro: View {
 /// zz-fix.js illustration and the "why is 继续 disabled" note). Full-bleed intro → 4-step wizard → 提交成功
 /// with a review timeline → status mode (审核中 / 未通过 / 已通过) and the 主理人身份处理 block (has-clubs).
 private struct L02MerchantPreview: View {
+    @Environment(\.l02Pushed) private var pushed
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
@@ -45,8 +46,6 @@ private struct L02MerchantPreview: View {
     @State private var menu: PhotoMenu?
     @State private var dialog: Dialog?
     @State private var rechecking = false
-    /// proto `.screen.scrolled > .nav::before`: the nav gets its blurred gradient only once the page scrolls.
-    @State private var scrolled = false
     /// proto `<label class="mi-row">`: tapping anywhere on the row focuses its input.
     @FocusState private var focus: String?
     @State private var nextTaps = 0
@@ -142,25 +141,13 @@ private struct L02MerchantPreview: View {
                 // Keep the wizard and status branches out of the surrounding scroll view’s generic type.
                 AnyView(content)
                     .padding(.bottom, inlineCTA ? 0 : CheinSpace.side)
-                    .background(alignment: .top) {
-                        GeometryReader { proxy in
-                            Color.clear.preference(key: L02MIScrollKey.self, value: proxy.frame(in: .named(L02MIScrollKey.space)).minY)
-                        }
-                    }
                 if inlineCTA {
                     // merchant.js appends 28 pt below the description or 60 pt below the photo grid.
                     cta.padding(.top, inlineStatus || step == 2 ? 28 : 60)
                 }
             }
-            .coordinateSpace(.named(L02MIScrollKey.space))
-            .onPreferenceChange(L02MIScrollKey.self) { y in
-                let next = y < -1
-                if next != scrolled {
-                    withAnimation(CheinMotion.glass) { scrolled = next }
-                }
-            }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .top, spacing: 0) { bar.padding(.top, -CheinRadius.xs) }
+            .l02SNBar(navTitle?.text(lang) ?? "", large: false, onBack: leave)
             .safeAreaInset(edge: .bottom, spacing: 0) { if !inlineCTA { cta } }
         }
     }
@@ -197,29 +184,6 @@ private struct L02MerchantPreview: View {
         if mode == "success" { return CheinCopy(zh: "提交成功", en: "Submitted") }
         if ["applied", "rejected", "approved"].contains(mode) { return CheinCopy(zh: "审核状态", en: "Review status") }
         return nil
-    }
-
-    private var bar: some View {
-        ZStack {
-            if let navTitle {
-                Text(navTitle.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
-                    .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            HStack {
-                L02Back { leave() }
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs / 2)
-        .frame(maxWidth: .infinity)
-        .background(alignment: .top) {
-            L02MINavScrim(shown: scrolled)
-        }
     }
 
     @ViewBuilder
@@ -289,7 +253,7 @@ private struct L02MerchantPreview: View {
         VStack(alignment: .leading, spacing: 0) {
             // proto `nav.clear`: the back button is a round glass button over the hero.
             HStack {
-                L02MIGlassBack(label: L02Copy.back.text(lang)) { leave() }
+                if !pushed { L02MIGlassBack(label: L02Copy.back.text(lang)) { leave() } }
                 Spacer(minLength: 0)
             }
             // `.intro .t`: 800 34/1.25, 150 pt from the top of the screen (under the 106-pt clear nav), 20-pt sides.

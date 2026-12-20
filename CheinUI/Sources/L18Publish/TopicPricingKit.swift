@@ -114,55 +114,36 @@ extension AnyTransition {
 
 // MARK: - Navigation bar
 
-/// Back on the left, an optional ⋯ on the right. Over a hero the controls sit in glass circles and the bar turns
-/// solid once the hero scrolls away. The inline title fades in when the large title leaves the screen.
-struct L18TpmNav: View {
+/// The pricing pages' chrome on the system bar: the title (inline unless `large`), the lane back only where there is
+/// no system back, and the ellipsis menu.
+struct L18TpmNavBar: ViewModifier {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.l18HasSystemBack) private var hasSystemBack
     var title: CheinCopy?
-    var showTitle: Bool = true
-    var clear: Bool = false
-    var solid: Bool = false
+    var large = false
     var onBack: () -> Void
-    var onMore: (() -> Void)? = nil
+    var onMore: (() -> Void)?
 
-    var body: some View {
-        ZStack {
-            HStack {
-                glass(CheinBackButton(action: onBack))
-                Spacer(minLength: CheinSpace.side)
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title?.text(lang) ?? "")
+            .l18TitleMode(large: large)
+            .toolbar {
+                if !hasSystemBack {
+                    ToolbarItem(placement: .l18Lead) { CheinBackButton(action: onBack) }
+                }
                 if let onMore {
-                    glass(L18IconButton(system: "ellipsis", label: L18Copy.more, action: onMore))
-                } else {
-                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    ToolbarItem(placement: .l18Trail) {
+                        L18IconButton(system: "ellipsis", label: L18Copy.more, action: onMore)
+                    }
                 }
             }
-            if let title {
-                L18Label(copy: title, style: .body, weight: .semibold, align: .center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
-                    .opacity(showTitle ? 1 : 0)
-                    .accessibilityAddTraits(.isHeader)
-            }
-        }
-        .padding(.horizontal, CheinRadius.xs)
-        .frame(minHeight: CheinHit.minimum)
-        .background {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .ignoresSafeArea(edges: .top)
-                .opacity(solid ? 1 : 0)
-        }
-        .animation(CheinMotion.glass, value: showTitle)
-        .animation(CheinMotion.glass, value: solid)
     }
+}
 
-    @ViewBuilder
-    private func glass<V: View>(_ view: V) -> some View {
-        if clear && !solid {
-            view.background(.ultraThinMaterial, in: Circle())
-        } else {
-            view
-        }
+extension View {
+    func l18TpmNav(_ title: CheinCopy?, large: Bool = false, onBack: @escaping () -> Void, onMore: (() -> Void)? = nil) -> some View {
+        modifier(L18TpmNavBar(title: title, large: large, onBack: onBack, onMore: onMore))
     }
 }
 

@@ -155,7 +155,7 @@ struct PostDetailView: View {
             .padding(.horizontal, CheinSpace.side + CheinHit.minimum * 2 + CheinRadius.xs)
             HStack(spacing: CheinRadius.xs) {
                 if session.canGoBack {
-                    CheinBackButton { session.back() }
+                    L06Back { session.back() }
                 }
                 Spacer()
                 L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: true) {

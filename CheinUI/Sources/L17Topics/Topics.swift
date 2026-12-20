@@ -2864,7 +2864,6 @@ struct L17TopicTickets: View {
     @State private var retrying = false
     @State private var pulse = false
     @State private var shown = false
-    @State private var compactTitle = false
     @State private var narrow = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
@@ -2910,35 +2909,21 @@ struct L17TopicTickets: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                L17BackButton()
-                Spacer(minLength: L17Metric.tight)
-                L17IconButton(name: "magnifyingglass", label: L17Copy("搜索", "Search")) { session.go(CheinLink.to("topic-list")) }
-                    .background(.ultraThinMaterial, in: Circle())
-            }
-            .overlay {
-                if compactTitle && !largeText {
-                    L17Text(L17Copy("主题", "Themes"), style: .body, weight: .semibold, alignment: .center)
-                        .accessibilityAddTraits(.isHeader)
-                        .allowsHitTesting(false)
-                }
-            }
-            .padding(.leading, L17Metric.tight)
-            .padding(.trailing, L17Metric.inset)
-            .frame(minHeight: CheinHit.minimum)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L17Text(L17Copy("主题", "Themes"), style: .largeTitle, weight: .bold)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityHidden(compactTitle && !largeText)
-                        .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY <= 0 } action: { compactTitle = $0 }
-                        .padding(.horizontal, L17Metric.inset)
-                        .padding(.bottom, L17Metric.block - gap)
                     ticketContent
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .navigationTitle(L17Copy("主题", "Themes").text(lang))
+        .l17LargeTitle()
+        .toolbar {
+            ToolbarItem(placement: .l17Lead) { L17BackButton() }
+            ToolbarItem(placement: .l17Trail) {
+                L17IconButton(name: "magnifyingglass", label: L17Copy("搜索", "Search")) { session.go(CheinLink.to("topic-list")) }
+            }
+        }
         .l17Chrome($session)
         .task { await load() }
     }

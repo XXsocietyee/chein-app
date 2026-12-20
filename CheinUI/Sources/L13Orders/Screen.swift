@@ -85,8 +85,6 @@ struct L13Page: View {
             L13OrderListView(state: state)
         case CheinLink.to("order-detail"):
             L13OrderDetailView(state: state, ref: ref)
-                // L13Chrome hides the system back for its own chevron; this page has no edge drag of its own.
-                .cheinSystemSwipeBack()
         case CheinLink.to("refund"):
             L13RefundView(state: state, ref: ref)
         case CheinLink.to("ticket-wallet"):
@@ -120,6 +118,7 @@ struct L13Page: View {
 
 struct L13Chrome: ViewModifier {
     @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinPushedPage) private var pushed
     var title: CheinCopy
     var showsHeading = true
     var clear = false
@@ -131,27 +130,29 @@ struct L13Chrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .navigationBarBackButtonHidden(true)
             // Prototype pushed pages: large title under the back chevron, gliding to 17 pt on scroll.
             .navigationTitle(showsHeading ? title.text(lang) : "")
             .navigationBarTitleDisplayMode(showsHeading ? .large : .inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    CheinBackButton {
-                        if session.path.isEmpty, let localBack {
-                            localBack()
-                        } else {
-                            session.back()
+                // A pushed page has the system back; the stack root draws one only to leave the lane.
+                if !pushed {
+                    ToolbarItem(placement: .topBarLeading) {
+                        CheinBackButton {
+                            if session.path.isEmpty, let localBack {
+                                localBack()
+                            } else {
+                                session.back()
+                            }
                         }
+                            .background {
+                                Circle()
+                                    .fill(.ultraThinMaterial)
+                                    .opacity(glassBack ? 1 : 0)
+                                    .animation(CheinMotion.glass, value: glassBack)
+                            }
                     }
-                        .background {
-                            Circle()
-                                .fill(.ultraThinMaterial)
-                                .opacity(glassBack ? 1 : 0)
-                                .animation(CheinMotion.glass, value: glassBack)
-                        }
+                    .l13OwnGlass()
                 }
-                .l13OwnGlass()
                 if let trailing {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {

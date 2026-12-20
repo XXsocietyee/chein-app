@@ -385,14 +385,13 @@ struct ClubDetailPage: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 0) {
                 if !isRoot || CheinRoute.hasExit {
-                    CheinBackButton { session.back() }
+                    L08Back { session.back() }
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, CheinRadius.xs)
             .frame(height: CheinHit.minimum)
         }
-        .toolbar(.hidden, for: .navigationBar)
         .background { CheinAmbientGround() }
     }
 
@@ -432,7 +431,7 @@ struct ClubDetailPage: View {
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
         .overlay(alignment: .topLeading) {
-            if !isRoot || CheinRoute.hasExit { CheinBackButton { session.back() } }
+            if !isRoot || CheinRoute.hasExit { L08Back { session.back() } }
         }
     }
 
@@ -448,7 +447,7 @@ struct ClubDetailPage: View {
                 .clipped()
                 .accessibilityElement()
                 .accessibilityLabel(Text(CheinCopy(zh: "俱乐部封面（已解散）", en: "Club cover (disbanded)").text(lang)))
-                if !isRoot || CheinRoute.hasExit { CheinBackButton { session.back() } }
+                if !isRoot || CheinRoute.hasExit { L08Back { session.back() } }
             }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L08StateBox(
@@ -480,7 +479,7 @@ struct ClubDetailPage: View {
             // The cover extends under the status bar. Keep navigation and the offline notice in the safe area.
             HStack(spacing: CheinRadius.xs) {
                 if !isRoot || CheinRoute.hasExit {
-                    CheinBackButton { session.back() }
+                    L08Back { session.back() }
                         .background(.ultraThinMaterial, in: Circle())
                 }
                 if state == "offline", !typeSize.isAccessibilitySize {
@@ -491,7 +490,6 @@ struct ClubDetailPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .toolbar(.hidden, for: .navigationBar)
     }
 
     private var contentList: some View {

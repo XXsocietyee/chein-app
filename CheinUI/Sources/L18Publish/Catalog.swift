@@ -81,8 +81,10 @@ public struct L18PublishScreen: View {
 
     public var body: some View {
         // Preserve an explicit L18 push. A NavigationStack destination must pop before the frame.
-        page.environment(\.l18PopAction, popAction ?? (isPresented ? L18PopAction(run: { dismiss() }) : nil))
-            .cheinHidesSystemBack()
+        CheinNavigationRoot { page }
+            .environment(\.l18PopAction, popAction ?? (isPresented ? L18PopAction(run: { dismiss() }) : nil))
+            // An editor leaves through its Cancel, which asks before dropping edits; every other page has the system back.
+            .navigationBarBackButtonHidden(L18Publish.isEditor(pageID))
     }
 
     @ViewBuilder private var page: some View {

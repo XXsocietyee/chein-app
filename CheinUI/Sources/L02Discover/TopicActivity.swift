@@ -97,7 +97,6 @@ struct L02TopicList: View {
     var body: some View {
         L02TAPage(
             title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
-            titleGap: L02TALayout.subtitleGap,
             onBack: { session.pop() },
             trailing: {
                 HStack(spacing: CheinSpace.cardGap / 2) {
@@ -114,7 +113,6 @@ struct L02TopicList: View {
         )
         // Only the list scrolls to refresh (not the city sheet overlay below).
         .refreshable { await refreshLive() }
-        .padding(.top, -12)
         .background(CheinAmbientGround().ignoresSafeArea())
         .overlay {
             // zz-citysheet.js: every push to city-picker opens the compact 切换城市 sheet instead.
@@ -440,7 +438,6 @@ struct L02ActivityList: View {
     var body: some View {
         L02TAPage(
             title: CheinCopy(zh: "官方活动", en: "Official events").text(lang),
-            titleGap: CheinSpace.titleToContent,
             onBack: { session.pop() },
             trailing: { EmptyView() },
             content: {
@@ -785,16 +782,6 @@ fileprivate enum L02TATone {
 }
 
 fileprivate enum L02TALayout {
-    /// `.nav` content row: 46 pt under the status bar.
-    static let nav: CGFloat = CheinHit.minimum + CheinRadius.xs / 4
-    /// bindLargeTitle `D = 56`: scroll distance over which the large title collapses.
-    static let collapse: CGFloat = CheinSpace.cta + CheinRadius.xs / 2
-    /// `.screen:not(.is-root) > .lt { margin-top: 8px }`.
-    static let titleTop: CGFloat = CheinRadius.xs
-    /// Placeholder height of the 34 pt / 1.1 large title before it is measured.
-    static let titleFallback: CGFloat = CheinSpace.sectionTop + CheinRadius.s
-    /// `.nav .t { left: 72px; right: 72px }`.
-    static let navTitleInset: CGFloat = CheinSpace.cta + CheinSpace.side + CheinRadius.xs / 2
     /// `.subtitle { margin: -6px 16px 18px }` after the 24 pt `.lt` margin.
     static let subtitleGap: CGFloat = CheinSpace.titleToContent - CheinRadius.xs * 0.75
     /// `.chips { gap: 10px; padding: 6px 16px }`.
@@ -830,158 +817,20 @@ fileprivate enum L02TAStagger {
     static let event: Double = 0.05
 }
 
-/// Reports how far the scroll content has moved up (positive when scrolled).
-fileprivate struct L02TAOffsetProbe: View {
-    let space: String
-    @Binding var offset: CGFloat
-
-    var body: some View {
-        GeometryReader { geo in
-            let y = geo.frame(in: .named(space)).minY
-            Color.clear
-                .onAppear { offset = -y }
-                .onChange(of: y) { _, next in offset = -next }
-        }
-        .frame(height: 0)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Pushed-page scaffold for both lists: pinned nav (plain back chevron, glass right buttons, centred title),
-/// iOS 26 scroll edge (blur + tint fading out ~56 pt below the bar once scrolled), and the large title that
-/// travels from the top-left into the nav title while shrinking to half size (proto.js bindLargeTitle).
+/// Pushed-page scaffold for both lists: the title on the system bar, the glass trailing buttons in its toolbar.
 fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
     let title: String
-    let titleGap: CGFloat
     let onBack: () -> Void
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
-    @Environment(\.cheinLang) private var lang
-    @State private var offset: CGFloat = 0
-    @State private var titleSize: CGSize = .zero
-    private let space = "l02ta.scroll"
-
-    private var progress: CGFloat { min(1, max(0, offset / L02TALayout.collapse)) }
-    private var titleHeight: CGFloat { titleSize.height > 0 ? titleSize.height : L02TALayout.titleFallback }
-
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        L02TAOffsetProbe(space: space, offset: $offset)
-                        Color.clear
-                            .frame(height: L02TALayout.nav + L02TALayout.titleTop + titleHeight + titleGap)
-                            .accessibilityHidden(true)
-                        content()
-                    }
-                    .padding(.bottom, CheinSpace.sectionTop)
-                }
-                .coordinateSpace(.named(space))
-                .scrollDismissesKeyboard(.interactively)
-                navBar
-                floatingTitle(width: geo.size.width)
-            }
+        ScrollView {
+            content()
+                .padding(.bottom, CheinSpace.sectionTop)
         }
-    }
-
-    private var navBar: some View {
-        let shown = progress >= 0.92
-        return HStack(spacing: CheinSpace.cardGap / 2) {
-            L02Back(action: onBack)
-                .accessibilityLabel(Text(L02Copy.back.text(lang)))
-            Spacer(minLength: CheinSpace.side)
-            trailing()
-        }
-        .padding(.horizontal, CheinSpace.side / 2)
-        .frame(minHeight: L02TALayout.nav)
-        .overlay {
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
-                .padding(.horizontal, L02TALayout.navTitleInset)
-                .opacity(shown ? 1 : 0)
-                .animation(CheinMotion.glass, value: shown)
-                .accessibilityHidden(true)
-        }
-        .background(alignment: .top) {
-            L02TAScrollEdge(on: offset > 4)
-                .frame(height: L02TALayout.nav + L02TALayout.collapse)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
-        }
-    }
-
-    private func floatingTitle(width: CGFloat) -> some View {
-        let p = progress
-        let box = max(width - CheinSpace.side * 2, 1)
-        let w = min(max(titleSize.width, 1), box)
-        let h = titleHeight
-        let dx = (width / 2 - (CheinSpace.side + w / 2)) * p
-        let naturalTop = L02TALayout.nav + L02TALayout.titleTop - offset
-        let endCentre = L02TALayout.nav + L02TALayout.titleTop + h / 2 - L02TALayout.collapse
-        let dy = (L02TALayout.nav / 2 - endCentre) * p
-        let fade = p < 0.92 ? 1.0 : Double(max(0, (1 - p) / 0.08))
-        return Text(title)
-            .font(.chein(.largeTitle, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .background {
-                GeometryReader { g in
-                    Color.clear
-                        .onAppear { titleSize = g.size }
-                        .onChange(of: g.size) { _, next in titleSize = next }
-                }
-            }
-            .frame(width: box, alignment: .leading)
-            .scaleEffect(1 - 0.5 * p, anchor: UnitPoint(x: (w / 2) / box, y: 0.5))
-            .offset(x: CheinSpace.side + dx, y: naturalTop + dy)
-            .opacity(fade)
-            .allowsHitTesting(false)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// proto.css `.screen.scrolled > .nav::before/::after`: blur plus a dark tint (72 % → 50 % → 0) that fades out
-/// below the bar. Reduce Transparency swaps it for a solid ground.
-fileprivate struct L02TAScrollEdge: View {
-    let on: Bool
-    @Environment(\.accessibilityReduceTransparency) private var solid
-
-    var body: some View {
-        ZStack {
-            if solid {
-                CheinColor.ground
-            } else {
-                Rectangle().fill(.ultraThinMaterial)
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.ground.opacity(0.72), location: 0),
-                        .init(color: CheinColor.ground.opacity(0.5), location: 0.45),
-                        .init(color: CheinColor.ground.opacity(0), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-        }
-        .mask {
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground, location: 0),
-                    .init(color: CheinColor.ground, location: 0.5),
-                    .init(color: CheinColor.ground.opacity(0), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .opacity(on ? 1 : 0)
-        .animation(CheinMotion.glass, value: on)
-        .accessibilityHidden(true)
+        .scrollDismissesKeyboard(.interactively)
+        .l02SNBar(title, onBack: onBack, trailing: trailing)
     }
 }
 

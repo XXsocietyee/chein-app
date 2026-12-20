@@ -4,6 +4,7 @@ import CheinDesign
 import CheinRoute
 
 struct PublishTemplateScreen: View {
+    @Environment(\.l18HasSystemBack) private var hasSystemBack
     var state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -113,7 +114,7 @@ struct PublishTemplateScreen: View {
         .animation(CheinMotion.push, value: morph)
         .animation(CheinMotion.pop, value: toast?.zh)
         .animation(CheinMotion.pop, value: info)
-        .l18SwipeBack(enabled: !info) { leave() }
+        .l18SwipeGuard(!info)
         .onChange(of: state) { _, new in
             live = new
             retrying = false
@@ -138,7 +139,7 @@ struct PublishTemplateScreen: View {
 
     private var nav: some View {
         HStack {
-            CheinBackButton { leave() }
+            if !hasSystemBack { CheinBackButton { leave() } }
             Spacer(minLength: CheinSpace.side)
             L18IconButton(system: "info.circle", label: CheinCopy(zh: "说明", en: "Description"), glass: true) {
                 info = true

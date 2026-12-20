@@ -27,11 +27,15 @@ struct SettlementScreen: View {
     @State private var signingIn = false
     @State private var askSettle = false
     @Environment(\.office) private var office
+    @Environment(\.officeParams) private var params
     @Environment(\.cheinLang) private var lang
 
     init(state: String) {
         _mode = State(initialValue: state)
     }
+
+    /// The club picked on the pushing page (`settleClub`); the picker pushes one club's settlement.
+    private var pickedClub: Int? { L09Params.int(params, "settleClub") }
 
     @MainActor private var live: L09ClubOfficeData? { L09Live.data }
     private var isLive: Bool { liveSummary != nil }
@@ -73,7 +77,7 @@ struct SettlementScreen: View {
     }
 
     var body: some View {
-        OfficePage(title: CheinCopy(zh: "俱乐部结算", en: "Club settlement"), onBack: back) {
+        OfficePage(title: CheinCopy(zh: "俱乐部结算", en: "Club settlement")) {
             content
                 .id(mode)
                 .transition(.opacity)
@@ -127,16 +131,6 @@ struct SettlementScreen: View {
     }
 
     /// Back from one club's settlement returns to the club list when there is more than one club.
-    private func back() {
-        if liveClub != nil, liveClubs.count > 1 {
-            liveClub = nil
-            liveSummary = nil
-            mode = "clubs"
-        } else {
-            office.back()
-        }
-    }
-
     // MARK: live reads
 
     @MainActor private func loadLive() async {
@@ -160,7 +154,7 @@ struct SettlementScreen: View {
             fail(message)
         case .loaded(let clubs):
             liveClubs = clubs
-            if clubs.count == 1, let only = clubs.first {
+            if let only = clubs.first(where: { $0.id == pickedClub }) ?? (clubs.count == 1 ? clubs.first : nil) {
                 liveClub = only
                 await loadClub(only, live: live)
             } else {
@@ -318,14 +312,13 @@ struct SettlementScreen: View {
                 if liveClubs.isEmpty {
                     ForEach(Array(L09SettlementData.clubs.enumerated()), id: \.offset) { index, club in
                         L09SettlementRow(title: club, divided: index > 0) {
-                            mode = "normal"
+                            office.open("club-settlement?state=normal")
                         }
                     }
                 } else {
                     ForEach(Array(liveClubs.enumerated()), id: \.offset) { index, club in
                         L09SettlementRow(title: L09Live.server(club.name), divided: index > 0) {
-                            liveClub = club
-                            liveRun += 1
+                            office.open("club-settlement?settleClub=\(club.id)")
                         }
                     }
                 }
@@ -833,86 +826,6 @@ struct ClubFrontSheetModifier<Item: Identifiable, Sheet: View>: ViewModifier {
     }
 }
 
-struct ClubSwipeBack: ViewModifier {
-    var confirms: Bool
-    let onBack: () -> Void
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var width: CGFloat = 1
-    @State private var snapArmed = false
-    @State private var snapTick = 0
-    @State private var popTask: Task<Void, Never>?
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: drag)
-            .background {
-                GeometryReader { geo in
-                    CheinColor.ground.opacity(0)
-                        .onAppear { width = max(geo.size.width, 1) }
-                        .onChange(of: geo.size.width) { _, new in width = max(new, 1) }
-                }
-            }
-            .simultaneousGesture(edge)
-            .preference(key: CheinInnerNavigation.self, value: true)
-            .cheinHaptic(.selection, trigger: snapTick)
-    }
-
-    private var edge: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .local)
-            .onChanged { value in
-                let starting = dragging == false
-                if starting {
-                    guard value.startLocation.x < CheinSpace.titleToContent + CheinSpace.xsSpace else { return }
-                    popTask?.cancel()
-                }
-                dragging = true
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = L09Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
-                }
-                let inZone = value.translation.width > width * 0.5
-                if inZone, snapArmed == false {
-                    snapArmed = true
-                    snapTick += 1
-                } else if inZone == false {
-                    snapArmed = false
-                }
-            }
-            .onEnded { value in
-                guard dragging else { return }
-                dragging = false
-                let projected = value.predictedEndTranslation.width
-                if projected > width * 0.5 {
-                    if snapArmed == false { snapTick += 1 }
-                    snapArmed = false
-                    if confirms {
-                        withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
-                            drag = 0
-                        }
-                        onBack()
-                    } else {
-                        withAnimation(L09Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: value.velocity.width)) {
-                            drag = width
-                        }
-                        popTask?.cancel()
-                        popTask = Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 320_000_000)
-                            guard Task.isCancelled == false else { return }
-                            onBack()
-                        }
-                    }
-                } else {
-                    snapArmed = false
-                    withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
-                        drag = 0
-                    }
-                }
-            }
-    }
-}
-
 struct ClubPushSettle: ViewModifier {
     var leaving: Bool
     @State private var width: CGFloat = 1
@@ -964,10 +877,6 @@ extension View {
         @ViewBuilder content: @escaping (Item) -> V
     ) -> some View {
         modifier(ClubFrontSheetModifier(item: item, kind: kind, sheet: content))
-    }
-
-    func clubSwipeBack(confirms: Bool = false, onBack: @escaping () -> Void) -> some View {
-        modifier(ClubSwipeBack(confirms: confirms, onBack: onBack))
     }
 
     func clubPushSettle(_ leaving: Bool) -> some View {

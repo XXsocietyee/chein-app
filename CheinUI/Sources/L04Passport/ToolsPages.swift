@@ -138,7 +138,6 @@ struct MonthlyPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .l04Fill(CheinColor.ground)
-        .l04SwipeBack { session.pop() }
         .task(id: "\(month)-\(kind)-\(liveTick)") { await loadLive() }
     }
 
@@ -616,7 +615,6 @@ struct GoalsPage: View {
         .overlay { cancelLayer }
         .overlay { goalDateLayer }
         .animation(CheinMotion.pop, value: askCancel)
-        .l04SwipeBack { session.pop() }
         .task(id: liveTick) { await loadLive() }
     }
 
@@ -1173,7 +1171,6 @@ struct AnniversaryPage: View {
                 }
             }
         }
-        .l04SwipeBack { session.pop() }
         .task(id: liveTick) { await loadLive() }
     }
 
@@ -1431,7 +1428,6 @@ struct ExportPage: View {
         .l04Fill(CheinColor.ground)
         .overlay { exportDateLayer }
         .overlay { shareLayer }
-        .l04SwipeBack { session.pop() }
         .task(id: mode) { await readForward() }
         .task { setUpLive() }
         .animation(CheinMotion.push, value: mode)
@@ -1935,12 +1931,6 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
-    func l04SwipeBack(back: @escaping () -> Void) -> some View {
-        modifier(L04SwipeBack(back: back))
-    }
-}
-
 struct L04MotionSheet<Content: View>: View {
     let onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
@@ -1976,88 +1966,6 @@ struct L04ShareSurface: View {
             }
         }
         .padding(CheinSpace.side)
-    }
-}
-
-private struct L04SwipeBack: ViewModifier {
-    let back: () -> Void
-    @State private var drag: CGFloat = 0
-    @State private var dragging = false
-    @State private var tracking = false
-    @State private var finishing = false
-    @State private var width: CGFloat = 390
-    @State private var releaseV: CGFloat = 0
-    @State private var snapIn = false
-    @State private var snapTick = 0
-    @State private var popTask: Task<Void, Never>?
-
-    func body(content: Content) -> some View {
-        content
-            .offset(x: drag)
-            .preference(key: CheinInnerNavigation.self, value: true)
-            .animation(dragging ? nil : swipeMotion, value: drag)
-            .cheinHaptic(.selection, trigger: snapTick)
-            .background {
-                GeometryReader { geo in
-                    Color.clear
-                        .onAppear { width = geo.size.width }
-                        .onChange(of: geo.size.width) { _, next in width = next }
-                }
-            }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8, coordinateSpace: .local)
-                    .onChanged { value in
-                        guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
-                        if tracking == false && abs(value.translation.width) < abs(value.translation.height) { return }
-                        popTask?.cancel()
-                        let limit = max(width, 1)
-                        let inside = value.translation.width > limit * 0.5
-                        if inside && !snapIn {
-                            snapIn = true
-                            snapTick += 1
-                        } else if !inside {
-                            snapIn = false
-                        }
-                        var tx = Transaction()
-                        tx.disablesAnimations = true
-                        withTransaction(tx) {
-                            tracking = true
-                            dragging = true
-                            finishing = false
-                            drag = L04Feel.resist(value.translation.width, range: 0...limit)
-                        }
-                    }
-                    .onEnded { value in
-                        guard tracking else { return }
-                        let limit = max(width, 1)
-                        dragging = false
-                        tracking = false
-                        snapIn = false
-                        releaseV = value.velocity.width
-                        let go = value.predictedEndTranslation.width > limit * 0.5
-                        if go {
-                            finishing = true
-                            drag = limit
-                            popTask = Task { @MainActor in
-                                try? await Task.sleep(for: .milliseconds(360))
-                                guard !Task.isCancelled else { return }
-                                back()
-                            }
-                        } else {
-                            finishing = false
-                            drag = 0
-                        }
-                    }
-            )
-    }
-
-    private var swipeMotion: Animation {
-        if releaseV == 0 {
-            return finishing ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel
-        }
-        return finishing
-            ? L04Feel.spring(response: 0.32, dampingFraction: 1, velocity: releaseV)
-            : L04Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: releaseV)
     }
 }
 

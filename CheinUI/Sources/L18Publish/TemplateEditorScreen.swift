@@ -68,7 +68,6 @@ struct TemplateEditorScreen: View {
         ZStack {
             CheinAmbientGround()
             VStack(spacing: 0) {
-                nav
                 switch live {
                 case "loading":
                     loadingSkeleton
@@ -116,7 +115,7 @@ struct TemplateEditorScreen: View {
             if !now, lift != nil { withAnimation(CheinMotion.pop) { lift = nil } }
         }
         .l18Stage(item: $overlay, kind: { self.sheetKind($0) }) { sheet($0) }
-        .l18SwipeBack(enabled: overlay == nil && ask == nil && lift == nil, perform: back)
+        .l18SwipeGuard(overlay == nil && ask == nil && lift == nil)
         .animation(CheinMotion.pop, value: ask)
         .cheinHaptic(.medium, trigger: liftTick)
         .cheinHaptic(.selection, trigger: picks)
@@ -136,40 +135,33 @@ struct TemplateEditorScreen: View {
         .task(id: undoToken) { await expireUndo() }
         .task { liveGate() }
         .accessibilityIdentifier(opened ?? "template-editor")
+        .navigationTitle(live == "review" ? "" : CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template").text(lang))
+        .l18TitleMode(large: true)
+        .toolbar { toolbarItems }
+        .l18EditorCancel(dirty: guardedBack && dirty) { back() }
         .l18Push($pushed)
     }
 
-    private var nav: some View {
-        HStack(spacing: CheinRadius.xs) {
-            CheinBackButton { back() }
-                .background(.ultraThinMaterial, in: Circle())
-            Spacer(minLength: CheinSpace.side)
-            if live == "draft" {
-                HStack(spacing: 4) {
-                    Image(systemName: "doc")
-                        .font(.chein(.caption, weight: .semibold))
-                    L18Label(copy: CheinCopy(zh: "草稿", en: "Draft"), style: .caption, weight: .semibold, color: CheinColor.warning)
-                }
-                .foregroundStyle(CheinColor.warning)
-                .padding(.horizontal, CheinRadius.xs + 2)
-                .frame(minHeight: CheinSpace.cardGap + CheinRadius.s)
-                .background(CheinColor.warning.opacity(0.18), in: CheinRadius.continuous(CheinRadius.s))
-                .transition(.opacity.combined(with: .scale(scale: 0.9)))
-            }
-            if ["normal", "draft", "rejected", "failed"].contains(live) {
+    private var editing: Bool { ["normal", "draft", "submitting", "rejected", "failed"].contains(live) }
+
+    @ToolbarContentBuilder
+    private var toolbarItems: some ToolbarContent {
+        if ["normal", "draft", "rejected", "failed"].contains(live) {
+            ToolbarItem(placement: .l18Trail) {
                 L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { overlay = .more }
             }
         }
-        .frame(minHeight: CheinHit.minimum)
-        .overlay {
-            if !guardedBack && live != "review" {
-                L18Label(copy: CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template"), style: .body, weight: .semibold, align: .center)
-                    .padding(.horizontal, CheinHit.minimum * 2 + CheinSpace.side)
-                    .allowsHitTesting(false)
+        if editing {
+            ToolbarItem(placement: .confirmationAction) {
+                if busy {
+                    ProgressView()
+                } else {
+                    Button(action: publish) {
+                        L18Label(copy: live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布", en: "Publish"), style: .body, weight: .semibold)
+                    }
+                }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .animation(CheinMotion.pop, value: live)
     }
 
     private var editor: some View {
@@ -177,10 +169,6 @@ struct TemplateEditorScreen: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        L18Label(copy: CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template"), style: .largeTitle, weight: .bold)
-                            .accessibilityAddTraits(.isHeader)
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.bottom, live == "draft" || live == "rejected" || busy ? CheinSpace.titleToContent - 4 : 0)
                         if live == "draft" { draftBanner }
                         if live == "rejected" { rejectedBanner }
                         if busy { submittingBanner }
@@ -843,19 +831,16 @@ struct TemplateEditorScreen: View {
         }
     }
 
-    /// Prototype bar: 保存草稿 and 查看预览 hug their labels, 发布玩法 takes the rest. Busy buttons keep their label and add a spinner.
+    /// Secondary actions under the form (发布 is the bar's `.confirmationAction`). Busy buttons keep their label and add a spinner.
     private var bar: some View {
         let stacked = typeSize > .large
         let layout = stacked ? AnyLayout(VStackLayout(spacing: CheinRadius.xs)) : AnyLayout(HStackLayout(spacing: CheinRadius.xs + 2))
         return VStack(alignment: .leading, spacing: 6) {
             layout {
                 L18TplBarButton(title: CheinCopy(zh: "保存草稿", en: "Save draft"), primary: false, busy: saving, enabled: !busy, action: saveDraft)
-                    .fixedSize(horizontal: !stacked, vertical: false)
                 L18TplBarButton(title: CheinCopy(zh: "查看预览", en: "View preview"), primary: false, busy: false, enabled: !busy) {
                     openPreview(game: draft.game, start: "arrival")
                 }
-                .fixedSize(horizontal: !stacked, vertical: false)
-                L18TplBarButton(title: live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布玩法", en: "Publish game"), primary: true, busy: busy, enabled: true, action: publish)
             }
             if busy {
                 L18Label(copy: CheinCopy(zh: "正在提交审核，草稿和预览稍后可用", en: "Submitting for review. Draft and preview will be back shortly"), style: .footnote, color: CheinColor.textSecondary)
