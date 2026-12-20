@@ -254,11 +254,90 @@ public protocol L01FrameData: AnyObject {
     /// 漫游护照 pane: server totals (`GET api/roam/passport/summary`, so they survive a reinstall) plus the growth
     /// center's streak, level and EXP.
     func l01Passport() async -> CheinLoad<L01LivePassport>
+    /// 首页 推荐主题 rail and 附近 list (home-feed reader sections).
+    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]>
+    /// 首页 发现: one page of the 主题 (`activities: false`) or 活动 stream, 1-based.
+    func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage>
+    /// 首页 bell badge (unread inbox rows) and 我的票夹 (usable tickets).
+    func l01HomeCounts() async -> L01LiveHomeCounts
 }
 
 public extension L01FrameData {
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
     func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
+    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
+    func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> { .failed(message: "") }
+    func l01HomeCounts() async -> L01LiveHomeCounts { L01LiveHomeCounts(unread: nil, tickets: nil) }
+}
+
+/// 首页 rails read through the same home-feed reader as the old home (`HomeFeedSection`).
+public enum L01HomeSection: String, Sendable, Equatable {
+    /// 推荐主题 rail.
+    case recommended
+    /// 附近 list.
+    case nearby
+}
+
+/// One 推荐主题 stamp, 附近 row or 发现 card on 首页, already in display text.
+public struct L01LiveHomeCard: Sendable, Equatable, Identifiable {
+    public let id: String
+    /// Opens `activity-detail` when true, otherwise `topic-detail`.
+    public let isActivity: Bool
+    public let title: String
+    /// Category / club label (发现 eyebrow, 附近 subtitle).
+    public let eyebrow: String
+    /// Lowest price in yuan; nil unknown, 0 free.
+    public let price: Int?
+    /// Start time display text; empty = long-term open.
+    public let time: String
+    public let place: String
+    public let coverURL: String?
+    /// "1.2 km" style, nil when not sent.
+    public let distance: String?
+    public let beta: Bool
+    /// 1 城市定向, 2 自由探索; nil when not sent.
+    public let productType: Int?
+    /// Stop count (`locationCount`), nil when not sent.
+    public let stops: Int?
+
+    public init(id: String, isActivity: Bool, title: String, eyebrow: String = "", price: Int? = nil, time: String = "",
+                place: String = "", coverURL: String? = nil, distance: String? = nil, beta: Bool = false,
+                productType: Int? = nil, stops: Int? = nil) {
+        self.id = id
+        self.isActivity = isActivity
+        self.title = title
+        self.eyebrow = eyebrow
+        self.price = price
+        self.time = time
+        self.place = place
+        self.coverURL = coverURL
+        self.distance = distance
+        self.beta = beta
+        self.productType = productType
+        self.stops = stops
+    }
+}
+
+/// One page of the 发现 主题 / 活动 stream.
+public struct L01LiveHomePage: Sendable, Equatable {
+    public let cards: [L01LiveHomeCard]
+    public let hasMore: Bool
+
+    public init(cards: [L01LiveHomeCard], hasMore: Bool) {
+        self.cards = cards
+        self.hasMore = hasMore
+    }
+}
+
+/// The bell badge and the 我的票夹 value; nil = not read (badge hidden, no value).
+public struct L01LiveHomeCounts: Sendable, Equatable {
+    public let unread: Int?
+    public let tickets: Int?
+
+    public init(unread: Int?, tickets: Int?) {
+        self.unread = unread
+        self.tickets = tickets
+    }
 }
 
 /// 漫游护照 readings; nil = not sent (shown as "—").

@@ -48,7 +48,7 @@ struct L01Dock: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    .foregroundStyle(on ? CheinColor.accent : CheinColor.textPrimary)
+                    .foregroundStyle(on ? CheinPaper.hot : CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 2)
                     .background {
                         if on {
