@@ -96,11 +96,20 @@ The rules sheet (退款规则) now lists the 50 % and after-start tiers. The old
 | 查看报名凭证 full panel width, 32 pt, r8, #2C2C2E, 600 12, +10 | ✓ (was 44 pt capsule beside the thumb gap) | ✓ | ✓ | textPrimary 12 % | — |
 | AX sizes: cover above the text (no squeeze) | ✓ | — | — | — | — |
 
+### 参与详情 (participation-detail) — ref `ref/participation-detail.png`
+| Element | Present | Order | Size ±4 | Token | Image |
+|---|---|---|---|---|---|
+| Large title 参与详情, then the name 700 28 (`.xm-pd-top`) | ✓ (was title2 + date capsule) | ✓ | ✓ | textPrimary | — |
+| soon: 距离路线开始还剩2天 badge 24 pt r8 amber | ✓ | above name | ✓ | warning | — |
+| Card 12 pad r16: 91×85 r8 cover + 城市定向 accent capsule with pin + status capsule (22 pt, 600 12) + 13 px #C7C7C7 description | ✓ (was progress bar card, r22) | ✓ | ✓ | surface / accent | record cover |
+| 我的角色卡 / 定向成绩 link cards (16 pad, r16, 600 16, 10 apart) | ✓ (was clue / receipt / order / badge cells + tile grid) | ✓ | ✓ | surface | — |
+| Exit rule (soon / cancel): ⓘ + 14 px #C7C7C7 | ✓ | ✓ | ✓ | textPrimary 78 % | — |
+| Bar: black, 开始游戏 (white, 1.35) + 联系客服 (#3A3A3C) / 取消参与 (red outline) / 去修改; host adds 核验扫码; 44 pt r10 600 15 | ✓ (was 52 pt CheinButtons over a gradient) | ✓ | ✓ | primaryFill / destructive | — |
+
 ### 结算 (checkout) — ref `ref/checkout.png`, `@1`
 I checked it against the reference. It was already at parity: notice, 参与人信息, 活动信息 64 pt cover, 费用明细 card, 包含内容, 退款规则 three tiers, 优惠码, consent + docked ¥ / 付款. The only change is the 50 % row's English. The refund confirm card now uses the same tier wording.
 
 ### Not done in this PR (next pass)
-- 参与详情 (participation-detail): the prototype is title → name → one cover / tags / description card → 我的角色卡 / 定向成绩 rows → 开始游戏 + 联系客服. Native still has the older progress card, clue / receipt / order cells and the on-site tile grid. It needs a rebuild.
 - L12 market / pass / membership / library / gift / reveal: only checked against the references, not rebuilt (most of the prototype's product art is missing in the render).
 - 申请开票 / 发票详情 / 发票抬头 / 编辑抬头, 结算成功, 选择参与人: not re-checked in this pass.
 
