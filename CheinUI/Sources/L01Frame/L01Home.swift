@@ -380,11 +380,11 @@ struct HomePage: View {
                 CheinSealRowModel(id: "make.publish", lead: .icon("doc.badge.plus", tint: CheinSealTone.seal), title: t("发布城市主题", "Publish a city theme"),
                                   subtitle: AnyView(Text(t("地点 + 玩法 + 故事", "Places + games + story")))) { go("template") },
                 CheinSealRowModel(id: "make.club", lead: .icon("person.2.fill", tint: CheinSealTone.tileJade), title: t("创建俱乐部", "Create a club"),
-                                  subtitle: AnyView(Text(t("带同好走城市", "Walk the city with your people")))) { go("club-apply") }
-            ] + (preview ? [
+                                  subtitle: AnyView(Text(t("带同好走城市", "Walk the city with your people")))) { go("club-apply") },
+                // Owner decision #3: 成为商家 stays on the live home and opens the mini-program intro.
                 CheinSealRowModel(id: "make.merchant", lead: .icon("storefront.fill", tint: CheinSealTone.tileGold), title: t("成为商家", "Become a merchant"),
                                   subtitle: AnyView(Text(t("让你的店成为一站", "Make your shop a stop")))) { go("merchant-intro") }
-            ] : []))
+            ])
         }
     }
 
