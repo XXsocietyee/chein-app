@@ -162,10 +162,6 @@ private struct L06RouteStack: View {
         return VStack(alignment: .leading, spacing: 0) {
             if let back { L06Back(action: back) }
             ScrollView {
-                L06Label(title, style: .largeTitle, weight: .bold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
-                    .accessibilityAddTraits(.isHeader)
                 L06PeopleEmpty(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"),
@@ -177,6 +173,8 @@ private struct L06RouteStack: View {
             }
         }
         .cheinGround(.content)
+        .navigationTitle(title.text(lang))
+        .l06TitleMode(large: true)
     }
 
     private func unavailable(_ title: CheinCopy, pageID: String) -> some View {

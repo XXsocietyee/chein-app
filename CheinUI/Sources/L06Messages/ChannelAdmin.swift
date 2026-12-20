@@ -672,7 +672,6 @@ fileprivate struct L06ChannelCreated {
 
 @MainActor
 struct ChannelCreateView: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
@@ -680,7 +679,6 @@ struct ChannelCreateView: View {
     @State private var phase: String
     @State private var name = ""
     @State private var showingExample: Bool
-    @State private var scrolled = false
     @State private var issue: L06ChannelNameIssue
     @State private var colorIndex = 0
     @State private var picks: [String] = []
@@ -710,24 +708,16 @@ struct ChannelCreateView: View {
     var body: some View {
         Group {
             if showsForm {
-                VStack(spacing: 0) {
-                    HStack(spacing: CheinRadius.xs) {
-                        if session.canGoBack { L06Back { session.back() } }
-                        Spacer(minLength: CheinRadius.xs)
-                        navCreate
-                    }
-                    .padding(.trailing, CheinSpace.side)
-                    .overlay {
-                        if scrolled && !typeSize.isAccessibilitySize {
-                            L06Label(title, weight: .semibold, lines: 1)
-                                .padding(.horizontal, CheinSpace.rowHeight + CheinSpace.sectionTop)
-                                .accessibilityAddTraits(.isHeader)
-                                .allowsHitTesting(false)
+                form
+                    .background(CheinAmbientGround().ignoresSafeArea())
+                    .navigationTitle(title.text(lang))
+                    .l06TitleMode(large: true)
+                    .toolbar {
+                        if session.canGoBack {
+                            ToolbarItem(placement: .l06Lead) { L06Back { session.back() } }
                         }
+                        ToolbarItem(placement: .l06Trail) { navCreate }
                     }
-                    form
-                }
-                .background(CheinAmbientGround().ignoresSafeArea())
             } else {
                 L06Page(title: title) { content }
             }
@@ -821,16 +811,6 @@ struct ChannelCreateView: View {
     private var form: some View {
         ScrollView {
             VStack(spacing: 0) {
-                L06Label(title, style: .largeTitle, weight: .bold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.titleToContent)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityHidden(scrolled && !typeSize.isAccessibilitySize)
-                    .onGeometryChange(for: Bool.self) { proxy in
-                        // proto.js bindLargeTitle switches at 92% of 56 pt.
-                        proxy.frame(in: .named("channel-create")).minY <= -52
-                    } action: { scrolled = $0 }
                 if phase == "failed" {
                     failBanner.padding(.bottom, CheinRadius.s)
                 }
@@ -844,7 +824,6 @@ struct ChannelCreateView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .coordinateSpace(name: "channel-create")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ctaButton
         }
