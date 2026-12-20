@@ -1686,7 +1686,7 @@ struct ReportListPage: View {
             liveReports = []
             phase = "empty"
         case .failed(let message):
-            phase = message == "signed-out" ? "signed-out" : "error"
+            phase = message == "signed-out" || message == "not-open" ? message : "error"
         case .loading:
             break
         }
@@ -1702,6 +1702,8 @@ struct ReportListPage: View {
                     }
                 case "loading":
                     L16RepSkeleton(cards: false)
+                case "not-open":
+                    CheinUnavailable()
                 case "error":
                     L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Report history failed to load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if L16Live.data != nil, state == "normal" { liveTick += 1; return }
@@ -1927,7 +1929,7 @@ struct ReportDetailPage: View {
         case .empty:
             phase = "missing-param"
         case .failed(let message):
-            phase = message == "no-permission" || message == "signed-out" ? "no-permission" : "error"
+            phase = message == "not-open" ? message : (message == "no-permission" || message == "signed-out" ? "no-permission" : "error")
         case .loading:
             break
         }
@@ -1947,6 +1949,8 @@ struct ReportDetailPage: View {
                     L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
                 case "no-permission":
                     L16RepStateBox(symbol: "lock", title: CheinCopy(zh: "暂时不能查看这条举报", en: "Can't view this report right now"), detail: CheinCopy(zh: "仅举报人可查看", en: "Visible only to the reporter"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
+                case "not-open":
+                    CheinUnavailable()
                 case "error":
                     L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Report progress failed to load"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if Self.readsLive { liveTick += 1; return }
