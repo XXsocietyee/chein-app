@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 private struct L13PublishedCoupon: Identifiable {
     let id: String
@@ -42,7 +43,7 @@ private enum L13PublishedSamples {
             type: L13Copy.spendSave,
             status: L13Copy.batchInProgress,
             danger: false,
-            desc: L13Copy.overFifty,
+            desc: L13Copy.noDescription,
             validity: L13Copy.visitRange,
             got: 18,
             total: 50,
@@ -94,7 +95,8 @@ struct L13PublishedCouponsView: View {
     }
 
     private var rows: [L13PublishedCoupon] {
-        L13PublishedSamples.rows.map { coupon in
+        guard CheinData.samplesAllowed else { return [] }
+        return L13PublishedSamples.rows.map { coupon in
             guard issuedStopped, coupon.id == "c1" else { return coupon }
             return coupon.stopped()
         }
@@ -143,7 +145,11 @@ struct L13PublishedCouponsView: View {
         case "empty":
             L13StatusBlock(title: L13Copy.noPublishedCoupons, symbol: "gift")
         default:
-            list
+            if rows.isEmpty {
+                L13StatusBlock(title: L13Copy.noPublishedCoupons, symbol: "gift")
+            } else {
+                list
+            }
         }
     }
 
@@ -336,7 +342,7 @@ struct L13PublishedCouponsView: View {
 
     private func openEntry() {
         session.lang = lang
-        if state == "detail" {
+        if state == "detail", CheinData.samplesAllowed {
             openID = "c1"
         }
         guard state == "stopped", announcedStop == false else { return }

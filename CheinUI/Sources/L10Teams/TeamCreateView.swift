@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct TeamCreateView: View {
     @Environment(\.cheinLang) private var lang
@@ -250,6 +251,7 @@ struct TeamCreateView: View {
             .padding(.top, CheinSpace.side)
             .l10Settle()
 
+            if CheinData.samplesAllowed {
             L10Card(radius: CheinRadius.m) {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     L10Text(copy: CheinCopy(zh: "你的队伍邀请码", en: "Your team invite code"), style: .footnote, color: CheinColor.textSecondary)
@@ -268,6 +270,7 @@ struct TeamCreateView: View {
                     }
                 }
                 .padding(CheinSpace.side)
+            }
             }
         }
     }
@@ -341,7 +344,7 @@ struct TeamCreateView: View {
                 session.say(CheinCopy(zh: "\(count) 人队伍 · 准备创建", en: "\(count)-person team · Ready to create"), lang)
             }
         case .invite:
-            L10InviteSheet(code: L10Word.teamCode, onCopy: {}, onLeave: {
+            L10InviteSheet(code: CheinData.samplesAllowed ? L10Word.teamCode : "", onCopy: {}, onLeave: {
                 sheet = nil
                 showsPoster = false
                 showsPosterShare = false

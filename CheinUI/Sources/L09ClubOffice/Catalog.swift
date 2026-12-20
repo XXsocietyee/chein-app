@@ -137,7 +137,11 @@ private struct OfficeEntry: View {
             }
             .environment(\.officeParams, params)
         } else if let sessionPage {
-            if let destination = L09ClubOffice.hostedDestination(for: id),
+            if id == "club-director",
+               let activityID = params["activityId"].flatMap(Int.init), activityID > 0,
+               let desk = CheinData.resolve(CheinDirectorDesk.self) {
+                desk.page(activityID: activityID)
+            } else if let destination = L09ClubOffice.hostedDestination(for: id),
                let path = CheinSessionPage.path(for: destination) {
                 sessionPage(path)
             } else {

@@ -1980,8 +1980,7 @@ struct ClubDetailPage: View {
                         }
                         .buttonStyle(L08PressStyle())
                         HStack(spacing: CheinSpace.side) {
-                            // The director console has no live provider; a live club hides the entry.
-                            if perms.director && event.game && live == nil {
+                            if perms.director && event.game {
                                 miniCapsule(CheinCopy(zh: "活动导演台", en: "Event director desk")) {
                                     openDirector(event)
                                 }
@@ -2107,9 +2106,15 @@ struct ClubDetailPage: View {
         scrollTarget = "fold-\(key)"
     }
 
-    /// 活动导演台 on a game project (fixtures only): sheet 选择场次 → `club-director`.
+    /// 活动导演台 on a game project. Live uses the real activity id and the live director desk;
+    /// fixtures still pick a sample session before `club-director`.
     private func openDirector(_ event: L08Event) {
         directorTopic = event.id
+        if live != nil, let activityID = Int(event.id), activityID > 0 {
+            go("club-director", state: event.live ? "live" : "not-started",
+               params: ["clubId": club.id, "topicId": event.id, "activityId": event.id])
+            return
+        }
         sheet = .directorPick
     }
 

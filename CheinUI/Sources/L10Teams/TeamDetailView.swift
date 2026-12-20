@@ -2,6 +2,7 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct TeamDetailView: View {
     @Environment(\.cheinLang) private var lang
@@ -281,7 +282,7 @@ struct TeamDetailView: View {
 
     @ViewBuilder
     private var codeBlock: some View {
-        if team.codeOpen {
+        if team.codeOpen, CheinData.samplesAllowed {
             L10Card(radius: CheinRadius.m) {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     Button { withAnimation(CheinMotion.pop) { team.codeOpen = false } } label: {
@@ -308,7 +309,7 @@ struct TeamDetailView: View {
                 .padding(CheinSpace.side)
             }
             .padding(.top, CheinRadius.s)
-        } else {
+        } else if CheinData.samplesAllowed {
             Button { withAnimation(CheinMotion.pop) { team.codeOpen = true } } label: {
                 HStack {
                     L10Text(copy: CheinCopy(zh: "队伍邀请码已生成", en: "Team invite code generated"), style: .body)
@@ -747,7 +748,7 @@ struct TeamDetailView: View {
     private func sheetBody(_ item: DetailSheet) -> some View {
         switch item {
         case .invite:
-            L10InviteSheet(code: L10Word.teamCode, onCopy: {}, onLeave: {
+            L10InviteSheet(code: CheinData.samplesAllowed ? L10Word.teamCode : "", onCopy: {}, onLeave: {
                 sheets = []
                 showsPoster = false
                 showsPosterShare = false
@@ -811,7 +812,14 @@ struct TeamDetailView: View {
     private var qrSheet: some View {
         VStack(spacing: CheinSpace.side) {
             L10SheetTitle(title: CheinCopy(zh: "队伍二维码", en: "Team QR code"))
-            if let code = Self.joinQR {
+            if !CheinData.samplesAllowed {
+                L10Text(
+                    copy: CheinCopy(zh: "加入码以队伍详情里的服务器邀请码为准", en: "Use the invite code on the live team page"),
+                    style: .footnote,
+                    color: CheinColor.textSecondary,
+                    alignment: .center
+                )
+            } else if let code = Self.joinQR {
                 let title = CheinCopy(zh: "分享或保存加入码图片", en: "Share or save the join code image").text(lang)
                 let preview = SharePreview(title, image: code)
                 ShareLink(item: code, preview: preview) {
@@ -843,6 +851,7 @@ struct TeamDetailView: View {
                     alignment: .center
                 )
             }
+            if CheinData.samplesAllowed {
             Button {
                 L10Pasteboard.copy(L10Word.teamCode)
                 qrCopied = true
@@ -880,6 +889,7 @@ struct TeamDetailView: View {
             .buttonStyle(L10Press())
             .padding(.horizontal, CheinSpace.side)
             .accessibilityLabel(Text(CheinCopy(zh: "复制加入码 \(L10Word.teamCode)", en: "Copy join code \(L10Word.teamCode)").text(lang)))
+            }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

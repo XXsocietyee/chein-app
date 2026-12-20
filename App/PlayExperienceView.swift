@@ -797,9 +797,12 @@ struct PlayThemeMusicKey: Equatable {
                                 sourceIsCurrent: { source.accepts(model, summary: summary, currentSummary: { factory(topicID) }) })
                         }.accessibilityIdentifier("playx.os.open")
                     }
-                    if PrefabPreviewState.isPrefabTopic(name: model.snapshot?.result.topicName), let prefabModel {
+                    #if DEBUG
+                    if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1",
+                       PrefabPreviewState.isPrefabTopic(name: model.snapshot?.result.topicName), let prefabModel {
                         NavigationLink("playx.prefab.title") { PlayPrefabRuntimeView(model: prefabModel) }
                     }
+                    #endif
                     if let playerModel { NavigationLink("playx.player.entry") { PlayPlayerSessionView(model: playerModel, deviceModel: deviceModel) } }
                     if case .activity(let activityID) = model.scope, model.hasCurrentMediaSnapshot {
                         NavigationLink("共同方案") {
@@ -2389,7 +2392,11 @@ struct PlayThemeMusicKey: Equatable {
             nodeBriefCard(node: node)
             PlatformChapterAudioHost(selection: PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: model.hasCurrentMediaSnapshot), scope: mediaScope, makeModel: makeAudio)
             if model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false {
-                if let audio = node.questionAudio, !audio.isEmpty { PlatformAudioHost(rawURL: audio, scope: mediaScope, makeModel: makeAudio) }
+                if PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: true) == nil,
+                   let audio = model.extras[nodeID]?.audioURL?.trimmingCharacters(in: .whitespacesAndNewlines), !audio.isEmpty {
+                    NodeNarrationAVPlayer(rawURL: audio)
+                }
+                if let audio = node.questionAudio, !audio.isEmpty { NodeNarrationAVPlayer(rawURL: audio) }
                 PlatformExternalMapHost(destination: .init(name: node.name ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
             }
             if let snapshot = model.snapshot {

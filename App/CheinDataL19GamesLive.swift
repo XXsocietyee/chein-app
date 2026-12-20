@@ -229,9 +229,10 @@ import QuestifyCore
     }
 
     /// MP pages/play `startGame`: a station with `advancedConfig` opens advanced-game first; photo, preference and
-    /// sensor tasks have their own task page. City story only; the rest stays on the L19 sheet.
+    /// sensor tasks have their own task page. Tasks the L19 sheet cannot finish also open that page so the
+    /// player is never left on a banner with no action. Full task-type UI stays with feat/all-task-types-1219.
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
-        guard mode == 1 else { return false }
+        _ = mode
         return node.hasAdvancedPrerequisite || ![.answer, .arrive, .scan].contains(task)
     }
 

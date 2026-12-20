@@ -18,6 +18,7 @@ import CheinRoute
         L05JourneyLiveRegistration.register(session)
         L06MessagesLiveRegistration.register(session)
         L08ClubsLiveRegistration.register(session)
+        CheinData.register(CheinDirectorDesk.self, CheinDirectorDeskLive(session: session))
         L09ClubOfficeLiveRegistration.register(session)
         L10TeamsLiveRegistration.register(session)
         L12PassesLiveRegistration.register(session)

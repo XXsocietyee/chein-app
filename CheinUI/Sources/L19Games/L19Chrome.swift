@@ -490,10 +490,7 @@ struct L19HUD: View {
                 }
                 L19Text(text: title, style: .footnote, weight: .semibold)
                     .layoutPriority(1)
-                L19IconButton(system: "music.note", label: L19Copy.music.text(lang)) {
-                    model.sheet = .music
-                    model.pulse()
-                }
+                // Decision #57: no background-music control in play chrome.
             }
             HStack(spacing: CheinSpace.side) {
                 Spacer(minLength: 0)

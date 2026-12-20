@@ -185,6 +185,13 @@ public extension EnvironmentValues {
     }
 }
 
+/// Live 活动导演台 (`PlayDirectorView` / `SessionPlayRuntimeView(.director)`). Club detail and
+/// `club-director` resolve this when a signed-in session is registered; previews keep the sample console.
+@MainActor
+public protocol CheinDirectorDesk: AnyObject {
+    func page(activityID: Int) -> AnyView
+}
+
 /// Drop-in for a lane's "unknown page" branch: renders the owning lane's screen, or `fallback`
 /// when no lane owns `id` (previews and unit tests run without the app resolver).
 public struct CheinRoutedPage<Fallback: View>: View {
