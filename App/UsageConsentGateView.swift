@@ -57,14 +57,19 @@ struct UsageConsentGateView: View {
 
     var body: some View {
         // The sheet carries its own in-page title, so it has no navigation stack and no bar to hide.
-        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-            header
-            bullets
-            terms
-            agreeButton
-            declineButton
+        // QA-209: scrolls only when the content is taller than the sheet (AX sizes), so both buttons stay reachable.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                header
+                bullets
+                terms
+                agreeButton
+                declineButton
+            }
+            .padding(CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .padding(CYDS.Space.x4)
+        .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CYDS.Tone.bg)
         .themeDomain(.player)
