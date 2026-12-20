@@ -50,7 +50,8 @@ struct OrientScorePage: View {
     let state: String
     @State private var phase: String
     @State private var settledOnce = false
-    @ScaledMetric(relativeTo: .largeTitle) private var totalSize: CGFloat = 56
+    /// Reference 12-20 total: ~80 pt display figure (scales with the large title).
+    private let totalSize: CGFloat = 80
     @State private var showBoard = false
     @State private var appealed: [Int] = []
     @State private var dispute: String?
@@ -70,8 +71,24 @@ struct OrientScorePage: View {
     private var title: CheinCopy { CheinCopy(zh: "本局计分", en: "This round's scoring") }
     private var settled: Bool { phase == "settled" || settledOnce }
 
+    /// Reference 12-20: 同步任务 / 结算本局 are docked at the bottom while the round is unsettled.
+    private var docksActions: Bool {
+        !settled && ["normal", "pending", "board-empty", "board-error"].contains(phase)
+    }
+
     var body: some View {
-        L16Page(title: title) {
+        L16Page(title: title, footer: {
+            if docksActions {
+                HStack(spacing: CheinRadius.s) {
+                    CheinButton(CheinCopy(zh: "同步任务", en: "Sync tasks").text(lang), kind: .secondary) { askSync() }
+                    CheinButton(CheinCopy(zh: "结算本局", en: "Settle round").text(lang)) { askSettle() }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinRadius.xs)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 switch phase {
                 case "loading":
@@ -166,7 +183,12 @@ struct OrientScorePage: View {
                 pendingCard
                     .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
             }
-            settleCard
+            sectionHeader(CheinCopy(zh: "成绩流程", en: "Results flow"))
+            flowCard
+            if settled { settleCard }
+            sectionHeader(CheinCopy(zh: "本场榜单", en: "This session's board"), trailing: CheinCopy(zh: "完整榜单", en: "Full board"), action: {
+                bus.push(CheinLink.to("leaderboard"), lang: lang)
+            })
             boardCard
             timelineCard
             appealCard
@@ -198,27 +220,164 @@ struct OrientScorePage: View {
             (CheinCopy(zh: "任务", en: "Task"), 15),
             (CheinCopy(zh: "时间", en: "Time"), -5),
         ]
+        // Reference 12-20: no card — accent 「外滩夜行 · 12月10日」, the total at display size with 分, the
+        // 「● 进行中」 line, then the four parts in equal columns.
+        return VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Text(CheinCopy(zh: "外滩夜行 · 12月10日", en: "Bund Night Walk · Dec 10").text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.accent)
+            HStack(alignment: .lastTextBaseline, spacing: CheinRadius.xs) {
+                Text("60")
+                    .font(.cheinDisplay(totalSize, relativeTo: .largeTitle).monospacedDigit())
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text(CheinCopy(zh: "分", en: "pts").text(lang))
+                    .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(CheinCopy(zh: "总分 60", en: "Total 60").text(lang)))
+            L16DotLine(
+                dot: settled ? CheinColor.success : CheinColor.accent,
+                parts: [settled ? CheinCopy(zh: "已结束", en: "Ended").text(lang) : CheinCopy(zh: "进行中", en: "In progress").text(lang)]
+            )
+            .contentTransition(.opacity)
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                ForEach(parts.indices, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(parts[i].1 > 0 ? "+\(parts[i].1)" : "−\(abs(parts[i].1))")
+                            .font(.chein(.title1, weight: .bold).monospacedDigit())
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Text(parts[i].0.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.top, CheinSpace.side)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func sectionHeader(_ title: CheinCopy, trailing: CheinCopy? = nil, action: (() -> Void)? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: CheinSpace.side)
+            if let trailing, let action {
+                Button(action: action) {
+                    HStack(spacing: 2) {
+                        Text(trailing.text(lang))
+                            .font(.chein(.subhead))
+                        Image(systemName: "chevron.forward")
+                            .font(.chein(.caption, weight: .semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L16Press())
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent - CheinRadius.s)
+    }
+
+    /// Reference 12-20 `成绩流程`: 结算 → 公示 → 争议 → 最终名次, square marks joined by a dotted rail; the current
+    /// step is a seal-red mark with its note, 公示 carries its deadline.
+    private var flowCard: some View {
+        let steps: [(CheinCopy, String?, String?)] = [
+            (CheinCopy(zh: "结算", en: "Settle"), settled ? nil : CheinCopy(zh: "还有 1 项任务在审核", en: "1 task still under review").text(lang), nil),
+            (CheinCopy(zh: "公示", en: "Public notice"), nil, CheinCopy(zh: "截止 12–13 21:05", en: "Until 12–13 21:05").text(lang)),
+            (CheinCopy(zh: "争议", en: "Disputes"), nil, nil),
+            (CheinCopy(zh: "最终名次", en: "Final rank"), nil, nil),
+        ]
+        let current = settled ? 1 : 0
         return L16Card {
             VStack(alignment: .leading, spacing: 0) {
-                Text(CheinCopy(zh: settled ? "本局计分 · 已结束" : "本局计分 · 进行中", en: settled ? "This round's scoring · Ended" : "This round's scoring · In progress").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                ForEach(steps.indices, id: \.self) { i in
+                    HStack(alignment: .top, spacing: CheinRadius.s) {
+                        VStack(spacing: 0) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .strokeBorder(i == current ? CheinColor.sealInk : CheinColor.textTertiary, lineWidth: 1.5)
+                                if i < current {
+                                    Image(systemName: "checkmark")
+                                        .font(.chein(.caption, weight: .bold))
+                                        .foregroundStyle(CheinColor.success)
+                                } else if i == current {
+                                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                        .fill(CheinColor.sealInk)
+                                        .padding(5)
+                                }
+                            }
+                            .frame(width: OrientMetric.mark, height: OrientMetric.mark)
+                            if i < steps.count - 1 {
+                                Rectangle()
+                                    .fill(CheinColor.textTertiary.opacity(0.5))
+                                    .frame(width: 1)
+                                    .frame(maxHeight: .infinity)
+                                    .mask(
+                                        VStack(spacing: 3) {
+                                            ForEach(0..<8, id: \.self) { _ in Rectangle().frame(height: 2) }
+                                        }
+                                    )
+                            }
+                        }
+                        .frame(width: OrientMetric.mark)
+                        .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(steps[i].0.text(lang))
+                                    .font(.chein(.body, weight: i == current ? .bold : .regular))
+                                    .foregroundStyle(i == current ? CheinColor.textPrimary : CheinColor.textSecondary)
+                                Spacer(minLength: CheinRadius.s)
+                                if let side = steps[i].2 {
+                                    Text(side)
+                                        .font(.chein(.footnote).monospacedDigit())
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                }
+                            }
+                            if let note = steps[i].1, i == current {
+                                Text(note)
+                                    .font(.chein(.subhead))
+                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(.bottom, i < steps.count - 1 ? CheinSpace.side + 2 : 0)
+                    }
                     .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.opacity)
-                Text("60")
-                    .font(.system(size: totalSize, weight: .heavy))
-                    .monospacedDigit()
-                    .fontWidth(.compressed)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, 14)
-                    .accessibilityLabel(Text(CheinCopy(zh: "总分 60", en: "Total 60").text(lang)))
-                ForEach(parts.indices, id: \.self) { i in
-                    L16CharKV(name: parts[i].0.text(lang), value: parts[i].1 > 0 ? "+\(parts[i].1)" : "\(parts[i].1)", nameTone: CheinColor.textPrimary)
-                        .padding(.vertical, 2)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(i == current ? .isSelected : [])
                 }
             }
         }
+    }
+
+    private func askSync() {
+        bus.ask(L16DialogSpec(
+            title: CheinCopy(zh: "同步已通过任务", en: "Sync completed tasks"),
+            message: CheinCopy(zh: "将本局已通过任务同步入账，已结算的对局不再入账。", en: "Syncs this round's approved tasks to your balance; settled rounds aren't credited again."),
+            confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
+            onConfirm: { phase = "pending" }
+        ))
+    }
+
+    private func askSettle() {
+        bus.ask(L16DialogSpec(
+            title: CheinCopy(zh: "结算本局成绩", en: "Settle this round’s score"),
+            message: CheinCopy(zh: "按本局已记录的成绩结算，积分与探索值以结算结果为准。", en: "Settled by the results recorded in this round. Points and exploration value follow the settlement."),
+            confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
+            onConfirm: settle
+        ))
     }
 
     private var pendingCard: some View {
@@ -332,7 +491,6 @@ struct OrientScorePage: View {
             (CheinCopy(zh: "参赛玩家", en: "Competing players").text(lang), 52, "1:40:11", false),
         ]
         return L16Card {
-            cardTitle(CheinCopy(zh: "本场榜单", en: "This session's leaderboard"))
             if phase == "board-empty" {
                 Text(CheinCopy(zh: "本场暂无成绩", en: "No scores for this session yet").text(lang))
                     .font(.chein(.subhead))
@@ -370,9 +528,29 @@ struct OrientScorePage: View {
                 }
                 .transition(.opacity)
             } else {
-                L16CharBusyButton(title: CheinCopy(zh: "看本场榜单", en: "View this round’s leaderboard").text(lang)) {
+                // Reference 12-20: a trophy row, not a button pill.
+                Button {
                     withAnimation(reduceMotion ? nil : CheinMotion.push) { showBoard = true }
+                } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        Image(systemName: "trophy.fill")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: OrientMetric.well, height: OrientMetric.well)
+                            .background(CheinPaper.tileOchre, in: CheinRadius.continuous(CheinRadius.s))
+                            .accessibilityHidden(true)
+                        Text(CheinCopy(zh: "看本场榜单", en: "View this round’s leaderboard").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Spacer(minLength: CheinRadius.s)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(L16Press())
                 .transition(.opacity)
             }
         }
@@ -603,4 +781,10 @@ struct OrientScorePage: View {
         field
         #endif
     }
+}
+
+private enum OrientMetric {
+    /// Reference 12-20: 20 pt step marks and the 40 pt trophy well.
+    static let mark: CGFloat = 20
+    static let well: CGFloat = 40
 }

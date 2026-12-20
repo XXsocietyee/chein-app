@@ -100,21 +100,21 @@ struct AppealPage: View {
                 showRep = true
             } label: {
                 HStack(spacing: CheinRadius.s) {
-                    // `.cell .ic`: 40 pt circle on a faint fill, `m-shield` (shield with an exclamation mark).
-                    Image(systemName: "exclamationmark.shield")
-                        .font(.chein(.body))
+                    // Reference 12-20: 40 pt rounded well in the deep green tile colour, shield glyph.
+                    Image(systemName: "exclamationmark.shield.fill")
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
-                        .background(CheinColor.secondaryFill, in: Circle())
-                    // `.cell .tx b { font: 500 17px }`
+                        .frame(width: 40, height: 40)
+                        .background(CheinPaper.tileGreen, in: CheinRadius.continuous(CheinRadius.s))
+                        .accessibilityHidden(true)
                     Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
-                        .font(.chein(.body, weight: .medium))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinSpace.side)
-                    L16Tag(
-                        text: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
-                        tone: restricted ? .secondary : .success
+                    L16DotLine(
+                        dot: restricted ? CheinColor.textTertiary : CheinColor.success,
+                        parts: [restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang)]
                     )
                     .animation(CheinMotion.pop, value: restricted)
                     Image(systemName: "chevron.right")
@@ -172,47 +172,41 @@ struct AppealPage: View {
                         }
                     }
                 }
-                L16ComplEnd()
             }
         }
     }
 
+    /// Reference 12-20: semibold title, then 「● 状态 · 活动 · 日期」 (the result replaces 处理中 once decided).
     private func row(_ item: L16AppealItem) -> some View {
         let adopted = item.result?.zh == "已采纳"
-        let subtitle = item.result == nil ? item.sub.text(lang) : "\(item.sub.text(lang)) · \(item.result?.text(lang) ?? "")"
+        let status: String = item.decided
+            ? (item.result?.text(lang) ?? CheinCopy(zh: "已有结论", en: "Concluded").text(lang))
+            : CheinCopy(zh: "处理中", en: "Processing").text(lang)
+        let dot: Color = item.decided ? (adopted ? CheinColor.success : CheinColor.textTertiary) : CheinColor.warning
         return Button {
             bus.push(CheinLink.to("orient-score"), param: item.session, lang: lang)
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                        Text(item.title.text(lang))
-                            .font(.chein(.body, weight: .medium))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        L16Tag(
-                            text: item.decided
-                                ? CheinCopy(zh: "已有结论", en: "Concluded").text(lang)
-                                : CheinCopy(zh: "处理中", en: "Processing").text(lang),
-                            tone: item.decided ? (adopted ? .success : .secondary) : .warning
-                        )
-                    }
-                    Text(subtitle)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Text(item.title.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                    L16DotLine(dot: dot, parts: [status, item.sub.text(lang)])
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
             }
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s)
+            .padding(.vertical, CheinRadius.xs)
             .contentShape(Rectangle())
         }
         .buttonStyle(L16ComplRowPress())
+        .accessibilityElement(children: .combine)
         .l16Settle()
     }
 

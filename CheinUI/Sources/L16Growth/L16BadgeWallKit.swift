@@ -154,43 +154,14 @@ struct L16BadgeWallTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { i in
-                Button {
-                    guard index != i else { return }
-                    taps += 1
-                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { index = i }
-                } label: {
-                    Text(titles[i].text(lang))
-                        .font(.chein(.subhead, weight: index == i ? .bold : .semibold))
-                        .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
-                        .overlay(alignment: .bottom) {
-                            if index == i {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs / 2, height: CheinRadius.xs * 0.375)
-                                    .matchedGeometryEffect(id: "l16-badge-wall-thumb", in: thumb)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L16BadgeWallPress())
-                .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
-            }
-        }
-        .background(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.secondaryFill)
-                .frame(height: 1)
-        }
-        .cheinHaptic(.selection, trigger: taps)
+        // Reference 12-20: the HTML shows a segmented control (warm track, sliding thumb), not an underline strip.
+        L16SegTrack(titles: titles, index: $index)
+            .padding(.horizontal, CheinSpace.side)
     }
 }
 
-/// `.member-ring`: 96 pt progress ring that draws itself in once it appears.
+/// `.member-ring` (reference 12-20): a 68 pt accent ring with the lit count inside, then 「4 / 7」 and 已点亮 beside it.
+/// The arc draws itself in once it appears.
 struct L16BadgeWallRing: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -199,28 +170,34 @@ struct L16BadgeWallRing: View {
     @State private var shown = false
 
     private var fraction: Double { total == 0 ? 0 : Double(lit) / Double(total) }
-    private var side: CGFloat { CheinSpace.cta + CheinSpace.hit }
-    private var line: CGFloat { CheinRadius.xs * 0.625 }
+    private var side: CGFloat { 68 }
+    private var line: CGFloat { 6 }
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(CheinColor.secondaryFill, lineWidth: line)
-            Circle()
-                .trim(from: 0, to: shown || reduceMotion ? fraction : 0)
-                .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: CheinRadius.xs / 2) {
+        HStack(spacing: CheinSpace.side + CheinRadius.xs) {
+            ZStack {
+                Circle()
+                    .stroke(CheinColor.secondaryFill, lineWidth: line)
+                Circle()
+                    .trim(from: 0, to: shown || reduceMotion ? fraction : 0)
+                    .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
                 Text("\(lit)")
-                    .font(.chein(.title1, weight: .heavy))
+                    .font(.chein(.subhead, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
-                Text(lang == .en ? "of \(total)" : "共 \(total)")
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .frame(width: side, height: side)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(lit) / \(total)")
+                    .font(.chein(.largeTitle, weight: .bold).monospacedDigit())
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .contentTransition(.numericText())
+                Text(CheinCopy(zh: "已点亮", en: "Lit").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
             }
         }
-        .frame(width: side, height: side)
         .padding(.top, CheinRadius.xs)
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -92,6 +92,7 @@ struct CollectionBookPage: View {
                     actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                 ) { bus.push(CheinLink.to("login"), lang: lang) }
             case "normal":
+                counts
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { index, item in
                     L16Arrive(index: index) {
                         deckView(item)
@@ -103,6 +104,28 @@ struct CollectionBookPage: View {
                 EmptyView()
             }
         }
+    }
+
+    /// Reference 12-20: the four deck totals in equal columns above the decks (9 印章 · 6 徽章 · 6 明信片 · 4 角色卡).
+    private var counts: some View {
+        HStack(alignment: .top, spacing: CheinRadius.s) {
+            ForEach(decks) { item in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(item.names.count)")
+                        .font(.chein(.title1, weight: .bold).monospacedDigit())
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Text(item.title.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
     }
 
     private func reload() {
@@ -125,15 +148,15 @@ struct CollectionBookPage: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(item.title.text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: CheinSpace.side)
                 Text("\(item.names.count) / \(item.names.count + item.locked)")
-                    .font(.chein(.footnote))
+                    .font(.chein(.subhead, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .accessibilityLabel(Text(lang == .en
                         ? "\(item.names.count) collected, \(item.locked) locked"
                         : "已收集 \(item.names.count) 个，未解锁 \(item.locked) 个"))
@@ -164,19 +187,20 @@ struct CollectionBookPage: View {
                 bus.say(name, lang: lang)
             }
         } label: {
-            ZStack(alignment: .bottomLeading) {
+            ZStack(alignment: deck.seal ? .bottom : .bottomLeading) {
                 if deck.seal {
-                    sealFace(name)
+                    sealFace(name, index: index)
                 } else {
                     photoFace(deck: deck, index: index)
                 }
                 Text(name.text(lang))
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(deck.seal ? CheinColor.primaryText.opacity(0.72) : CheinColor.textPrimary)
+                    .foregroundStyle(deck.seal ? CheinColor.textSecondary : CheinColor.textPrimary)
                     .shadow(color: deck.seal ? Color.clear : CheinColor.ground.opacity(0.7), radius: CheinRadius.xs / 2, y: 1)
                     .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
+                    .multilineTextAlignment(deck.seal ? .center : .leading)
                     .padding(CheinRadius.xs * 0.75)
+                    .padding(.bottom, deck.seal ? CheinRadius.s : 0)
             }
             .frame(maxWidth: .infinity)
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
@@ -186,21 +210,16 @@ struct CollectionBookPage: View {
         .accessibilityLabel(Text(lang == .en ? "\(deck.one.en) \(name.en)" : "\(deck.one.zh) \(name.zh)"))
     }
 
-    /// `.cb-seal`: paper ground, a red square seal rotated −6° centred on the card at 58 % of its width, 20 pt serif glyph.
-    private func sealFace(_ name: CheinCopy) -> some View {
+    /// Reference 12-20 `.cb-seal`: the dark card surface with a 朱砂方印 (46 % of the card width, slight tilt) above
+    /// the centred place name.
+    private func sealFace(_ name: CheinCopy, index: Int) -> some View {
         GeometryReader { geo in
-            let w = geo.size.width * 0.58
+            let w = geo.size.width * 0.46
+            let tilts: [Double] = [-4, 3, -2, 4, -3]
             ZStack {
-                CheinColor.collectionPaper
-                Text(String(name.zh.prefix(1)))
-                    .font(.chein(.title3, weight: .bold))
-                    .fontDesign(.serif)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: w, height: w)
-                    .background(CheinColor.collectionInk, in: CheinRadius.continuous(CheinRadius.xs))
-                    .rotationEffect(.degrees(-6))
-                    .accessibilityHidden(true)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CheinColor.surface
+                CheinSeal(String(name.zh.prefix(1)), size: w, rotation: tilts[index % tilts.count])
+                    .offset(y: -geo.size.height * 0.08)
             }
         }
     }

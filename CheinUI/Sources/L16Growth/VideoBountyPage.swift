@@ -38,39 +38,8 @@ private struct L16BountyTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { i in
-                Button {
-                    guard index != i else { return }
-                    taps += 1
-                    withAnimation(CheinMotion.pop) { index = i }
-                } label: {
-                    Text(titles[i].text(lang))
-                        .font(.chein(.subhead, weight: index == i ? .bold : .semibold))
-                        .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinRadius.xs / 4)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .overlay(alignment: .bottom) {
-                            if index == i {
-                                Capsule()
-                                    .fill(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: 3)
-                                    .matchedGeometryEffect(id: "bar", in: bar)
-                                    .offset(y: 1)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L16Press())
-                .accessibilityAddTraits(index == i ? AccessibilityTraits.isSelected : AccessibilityTraits())
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(CheinColor.secondaryFill).frame(height: 1)
-        }
-        .cheinHaptic(.selection, trigger: taps)
+        // Reference 12-20: the HTML shows a segmented control (warm track, sliding thumb), not an underline strip.
+        L16SegTrack(titles: titles, index: $index)
     }
 }
 
@@ -331,10 +300,18 @@ struct VideoBountyPage: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: CheinRadius.s)
                 if !live || liveCampaign != nil {
-                    L16Tag(text: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: .success)
+                    L16DotLine(dot: CheinColor.success, parts: [CheinCopy(zh: "进行中", en: "In progress").text(lang)])
                 }
             }
-            if let formDetail {
+            if !live {
+                // Reference 12-20: the sample rates read as two figures (¥8 每千次有效播放 · ¥400 单条上限).
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    bountyFigure("¥8", CheinCopy(zh: "每千次有效播放", en: "Per 1,000 valid plays"))
+                    bountyFigure("¥400", CheinCopy(zh: "单条上限", en: "Cap per video"))
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, -4)
+            } else if let formDetail {
                 Text(formDetail.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -364,6 +341,19 @@ struct VideoBountyPage: View {
             submit
                 .padding(.top, -4)
         }
+    }
+
+    private func bountyFigure(_ figure: String, _ label: CheinCopy) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(figure)
+                .font(.chein(.title1, weight: .bold).monospacedDigit())
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(label.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private var formTitle: CheinCopy {
