@@ -1166,6 +1166,13 @@ struct L02Square: View {
             }
             return
         }
+        // QA-166: the timed success is for previews only; a live screen without a server post must not claim a report.
+        guard CheinData.samplesAllowed else {
+            reportBusy = false
+            buzz(.warning)
+            say(CheinCopy(zh: "这条内容暂时不能举报", en: "This post can't be reported right now"))
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02SQTime.busy)
             reportBusy = false

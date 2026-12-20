@@ -47,4 +47,34 @@ public enum TestHostOnlyRouteAdmission {
         let relative = String(url.path.dropFirst(base.count + 1))
         return admitsCommunityRead(relative: relative, method: request.httpMethod, body: request.httpBody)
     }
+
+    /// QA round 13 (12-20): signed-in player routes the mini-program calls and the TEST backend serves (controller checked
+    /// in XXsocietyee/chengyin), which the production lease table refused on the TEST host with `notConfigured`. Each entry
+    /// is `METHOD /normalized/path` (numeric segments are `{}`). Admitted only on the TEST host, only with the signed-in
+    /// viewer's own token; Release compiles `testHostActive` to false, so production never admits these. No path moves money.
+    public static let signedInRawRoutes: [String] = [
+        // QA-166 post / comment report (ApiCommunityPostController @PostMapping("/reports"); MP square report sheet).
+        "POST /api/v1/community/reports",
+    ]
+    public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
+        let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return nil }
+        return parts[0] + " " + ChinaReviewedRouteCapability.normalized(parts[1])
+    })
+
+    /// `relative` is the path below the API base, without a leading slash.
+    public static func admitsSignedInRoute(relative: String, method: String?) -> Bool {
+        guard testHostActive, let method, !relative.contains(".."), !relative.contains("//") else { return false }
+        return signedInRoutes.contains(method.uppercased() + " " + ChinaReviewedRouteCapability.normalized(relative))
+    }
+
+    /// The request as the app sends it against the production base (rewritten to TEST later). Needs an Authorization header.
+    public static func admitsSignedInRoute(_ request: URLRequest, baseURL: URL) -> Bool {
+        guard testHostActive, let url = request.url, url.fragment == nil, url.user == nil, url.password == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              request.value(forHTTPHeaderField: "Authorization")?.isEmpty == false else { return false }
+        let base = baseURL.path.hasSuffix("/") ? String(baseURL.path.dropLast()) : baseURL.path
+        guard url.path.hasPrefix(base + "/") else { return false }
+        return admitsSignedInRoute(relative: String(url.path.dropFirst(base.count + 1)), method: request.httpMethod ?? "GET")
+    }
 }

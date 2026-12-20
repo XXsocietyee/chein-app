@@ -2623,6 +2623,15 @@ extension KeychainTokenStore: AppTokenStorage {}
             guard current() == captured else { throw CancellationError() }
             return result
         }
+        // QA round 13: TEST-host signed-in routes (`TestHostOnlyRouteAdmission.signedInRoutes`); the viewer's own token must be the one sent.
+        if deployment.regional.market == .china, TestHostOnlyRouteAdmission.admitsSignedInRoute(request, baseURL: api.baseURL) {
+            guard let captured = current(), let token = captured.token else { throw APIError.notConfigured }
+            guard request.value(forHTTPHeaderField: "Authorization").map({ Data($0.utf8) }) == Data(token.utf8) else { throw CancellationError() }
+            try Task.checkCancellation()
+            let result = try await underlying.send(request)
+            guard current() == captured else { throw CancellationError() }
+            return result
+        }
         let merchantGamePlayer = MerchantGamePlayerReadRoute(request: request, baseURL: api.baseURL)
         let merchantOverview = MerchantOverviewScope.accepts(request, baseURL: api.baseURL)
         guard !merchantOverviewOnly || merchantOverview else { throw APIError.notConfigured }
