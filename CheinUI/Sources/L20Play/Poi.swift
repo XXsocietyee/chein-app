@@ -23,7 +23,7 @@ struct PoiChallengePage: View {
                 switch session.state {
                 case "loading":
                     FidADetailSkeleton()
-                        .padding(.top, CheinSpace.rowHeight + CheinSpace.titleToContent * 2)
+                        .padding(.top, CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s)
                 case "missing-param":
                     VStack(spacing: CheinSpace.cardGap / 2) {
                         Txt("挑战暂时打不开", style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
@@ -37,20 +37,23 @@ struct PoiChallengePage: View {
                             retry: data == nil || live.loadRetryable)
                 case "signed-out":
                     // State-gap lane (play): the medal goes to the player's badge wall, so a guest logs in first.
-                    VStack(spacing: 0) {
-                        StateBox(system: "person", title: "登录后开始挑战", detail: "完成挑战的勋章会放进你的徽章墙", action: "登录") {
-                            session.open(CheinLink.to("login"))
+                    StateBox(
+                        system: "person", title: "登录后开始挑战", detail: "完成挑战的勋章会放进你的徽章墙", action: "登录",
+                        go: { session.open(CheinLink.to("login")) },
+                        link: "返回地图",
+                        linkGo: {
+                            cancelRetry()
+                            session.back()
                         }
-                        mapBack
-                    }
-                    .padding(.top, CheinSpace.sectionTop * 2)
+                    )
+                    .padding(.top, PlayMeasure.tile - CheinRadius.s - CheinSpace.sectionTop - CheinRadius.s + 2)
                     .onAppear {
                         // Back from 登录 with an account: load the place instead of staying on the guest box.
                         guard let data, data.l20SignedIn, session.pageID == "poi-challenge" else { return }
                         Task { @MainActor in await load(data) }
                     }
                 case "offline":
-                    failure(system: "wifi.slash", detail: "网络异常，请重试", retry: true)
+                    failure(system: "exclamationmark.triangle", detail: "网络异常，请重试", retry: true)
                 case "too-far-block", "offline-poi", "node-offline", "no-location", "pending",
                      "photo-missing", "photo-addr", "photo-account", "photo-check":
                     failure(system: "exclamationmark.triangle", detail: blockedDetail(session.state), retry: true)
@@ -282,45 +285,46 @@ struct PoiChallengePage: View {
 
     /// `ui.error` box: 重试 runs busy for 0.9 s, plays success, then reopens the photo step.
     /// Live: 重试 reloads the place; a non-retryable reason offers only 返回地图.
+    /// `ui.error` 160 pt down: the c7 state box (warn tile, 挑战暂时打不开, the reason, 重试) and 返回地图 under it.
     private func failure(system: String, detail: String, retry: Bool) -> some View {
-        VStack(spacing: CheinSpace.cardGap / 2) {
-            Image(systemName: system)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            Txt("挑战暂时打不开", style: .title3, weight: .bold, align: .center)
-                .frame(maxWidth: .infinity)
-            Txt(detail, role: .secondary, align: .center)
-                .frame(maxWidth: .infinity)
-            if retry {
-                FidABusyButton(title: "重试", busy: retryTask != nil) {
-                    guard retryTask == nil else { return }
-                    let failedState = session.state
-                    if let data {
-                        retryTask = Task { @MainActor in
-                            await load(data)
-                            retryTask = nil
-                            if session.state != "offline" { retried += 1 }
-                        }
-                        return
-                    }
-                    retryTask = Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 900_000_000)
-                        guard !Task.isCancelled else { return }
-                        retryTask = nil
-                        guard session.pageID == "poi-challenge", session.state == failedState else { return }
-                        retried += 1
-                        session.setState("photo")
-                    }
-                }
-                .padding(.top, CheinSpace.cardGap / 2)
+        let retryAction: (() -> Void)? = retry ? { retryFailed() } : nil
+        return StateBox(
+            system: system,
+            title: "挑战暂时打不开",
+            detail: detail,
+            action: retry ? "重试" : nil,
+            busy: retryTask != nil,
+            go: retryAction,
+            link: "返回地图",
+            linkGo: {
+                cancelRetry()
+                session.back()
             }
-            mapBack
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, PlayMeasure.tile - CheinSpace.cardGap)
+        )
+        .padding(.top, PlayMeasure.tile - CheinRadius.s)
         .cheinHaptic(.success, trigger: retried)
         .onDisappear { cancelRetry() }
+    }
+
+    private func retryFailed() {
+        guard retryTask == nil else { return }
+        let failedState = session.state
+        if let data {
+            retryTask = Task { @MainActor in
+                await load(data)
+                retryTask = nil
+                if session.state != "offline" { retried += 1 }
+            }
+            return
+        }
+        retryTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled else { return }
+            retryTask = nil
+            guard session.pageID == "poi-challenge", session.state == failedState else { return }
+            retried += 1
+            session.setState("photo")
+        }
     }
 
     private func cancelRetry() {

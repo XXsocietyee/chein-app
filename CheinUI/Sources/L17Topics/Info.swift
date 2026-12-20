@@ -119,7 +119,7 @@ struct L17InfoGuide: View {
     private var templates: some View {
         switch templatesState {
         case "loading":
-            L17ProjListBones(rows: 3)
+            L17ProjListBones()
                 .transition(.opacity)
         case "error":
             L17ProjNoticeRow(
@@ -132,7 +132,7 @@ struct L17InfoGuide: View {
             }
         case "empty":
             L17ProjNoticeRow(
-                symbol: "sparkles",
+                symbol: "sparkle",
                 title: L17Copy("还没有上架的现成玩法", "No ready-made games yet"),
                 subtitle: L17Copy("去发布广场", "Go to Publish")
             ) { session.go("template") }
@@ -290,7 +290,7 @@ struct L17InfoDetail: View {
                     ) { session.go("info-guide") }
                     .padding(.top, CheinSpace.rowHeight * 2)
                 case "error":
-                    L17ProjStateBox.failure(L17Copy("玩法说明加载失败", "Couldn't load this game guide")) {
+                    L17ProjStateBox.failure(L17Copy("加载失败", "Couldn’t load")) {
                         if provider != nil {
                             L17LiveCache.docs = nil
                             Task { await load() }
@@ -342,19 +342,9 @@ struct L17InfoDetail: View {
         }
     }
 
+    /// `R.skeleton('detail')` without the hero.
     private var loading: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17ProjBone(height: L17Metric.block + L17Metric.tight / 2, fraction: 0.7)
-            L17ProjBone(height: CheinRadius.m - CheinRadius.xs / 4, fraction: 0.4)
-            L17ProjBone(height: CheinRadius.m)
-            L17ProjBone(height: CheinRadius.m)
-            L17ProjBone(height: CheinRadius.m, fraction: 0.85)
-            L17ProjBone(height: CheinSpace.rowHeight * 2 + CheinRadius.m)
-        }
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.top, L17Metric.tight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
+        L17R2Skeleton(kind: .detail, hero: false)
     }
 
     /// `2026-11-20 10:00` → `2026-11-20` (proto `d.time.slice(0, 10)`).

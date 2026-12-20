@@ -178,7 +178,6 @@ struct L17TopicDetail: View {
     @State private var showsPoster = false
     @State private var favTaps = 0
     @State private var didJump = false
-    @State private var pulse = false
     @State private var railIn = false
     @State private var selfPlay: L17SelfPlayPage?
     @State private var selfPlayRefusal: CheinCopy?
@@ -255,8 +254,7 @@ struct L17TopicDetail: View {
                 loadingView
             case "error":
                 VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    L17ErrorState(title: L17Copy("主题详情加载失败", "Theme details failed to load"), detail: L17Copy("主题详情暂时无法加载，请稍后重试。", "Theme details are unavailable right now. Try again in a moment."), retry: L17Copy("重新加载", "Try again")) {
+                    L17ErrorState(title: L17Copy("主题没能打开", "Couldn’t open this topic")) {
                         if liveMode { Task { await loadLive() } }
                         else { withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" } }
                     }
@@ -297,36 +295,11 @@ struct L17TopicDetail: View {
     // MARK: states
 
     private var loadingView: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CheinColor.secondaryFill
-                .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                CheinColor.secondaryFill
-                    .frame(height: CheinRadius.l)
-                    .containerRelativeFrame(.horizontal, alignment: .leading) { length, _ in length * 0.7 }
-                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                CheinColor.secondaryFill
-                    .frame(height: CheinSpace.side)
-                    .containerRelativeFrame(.horizontal, alignment: .leading) { length, _ in length * 0.5 }
-                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                CheinColor.secondaryFill
-                    .frame(height: CheinSpace.rowHeight * 2 - 4)
-                    .clipShape(CheinRadius.continuous(CheinRadius.m))
-                CheinColor.secondaryFill
-                    .frame(height: CheinSpace.rowHeight * 2 - 4)
-                    .clipShape(CheinRadius.continuous(CheinRadius.m))
-            }
-            .padding(L17Metric.inset)
-            .padding(.top, CheinSpace.side)
+        // `R.skeleton('detail')`: hero, title bar, line and a three-row card.
+        VStack(spacing: 0) {
+            L17R2Skeleton(kind: .detail)
             Spacer(minLength: 0)
         }
-        .opacity(pulse ? 0.55 : 1)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(CheinMotion.push.speed(0.4).repeatForever(autoreverses: true)) { pulse = true }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
     }
 
     private var missingView: some View {
@@ -2059,7 +2032,8 @@ struct L17SessionSheet: View {
                     L17EmptyState(
                         symbol: "calendar",
                         title: L17Copy("场次暂未开放", "Sessions not available yet"),
-                        detail: L17Copy("这个主题的场次还没有在 App 里开放，开放后会在这里出现。", "This theme's sessions aren't open in the app yet. They'll appear here once they open.")
+                        detail: L17Copy("这个主题的场次还没有在 App 里开放，开放后会在这里出现。", "This theme's sessions aren't open in the app yet. They'll appear here once they open."),
+                        compact: true
                     )
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, CheinSpace.sectionTop)

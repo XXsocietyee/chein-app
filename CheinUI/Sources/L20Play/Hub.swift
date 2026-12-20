@@ -21,8 +21,10 @@ struct PlayHubPage: View {
                 StateBox(system: "person", title: "登录后查看", detail: "登录后开始漫游，三种玩法共用一本漫游护照", action: "登录") {
                     session.open("login")
                 }
+                .padding(.top, CheinRadius.xs)
             case "loading":
-                SkeletonBlock(rows: 3)
+                // `skeleton('cards')`: the three game cards' footprint.
+                StateSkeleton(kind: .cards(3))
             default:
                 hub
             }

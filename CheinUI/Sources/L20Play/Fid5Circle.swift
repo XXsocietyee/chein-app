@@ -83,7 +83,7 @@ enum L20Fid5CircleLink {
     }
 }
 
-/// `.state-box`: 16 pt side margins, 32/22 pt padding, 22 pt radius, hairline border, 14 pt gaps.
+/// `.state-box`: 16 pt side margins, 32/22 pt padding, 14 pt gaps; the c7 kit drops the card border and fill.
 fileprivate struct L20Fid5CircleBox<Content: View>: View {
     private let content: Content
 
@@ -98,12 +98,8 @@ fileprivate struct L20Fid5CircleBox<Content: View>: View {
         .padding(.vertical, CheinSpace.side * 2)
         .padding(.horizontal, CheinSpace.side + 6)
         .frame(maxWidth: .infinity)
-        .overlay(
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5)
-        )
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.titleToContent + 4)
+        .padding(.vertical, CheinSpace.bannerInset)
     }
 }
 

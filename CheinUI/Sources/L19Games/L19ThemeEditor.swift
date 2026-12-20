@@ -45,7 +45,7 @@ struct L19ThemeEditor: View {
                         L19Banner(text: sessionPage == nil ? L19Proto.text(L19Copy.lookSaved, lang) : CheinCopy(zh: "外观已保存到本机", en: "Look saved on this device").text(lang), tone: CheinColor.success, icon: "checkmark")
                             .padding(.bottom, CheinRadius.s)
                     } else if model.state == "error" {
-                        L19Banner(text: L19Proto.text(L19Copy.lookFailed, lang), tone: CheinColor.destructive, icon: "exclamationmark.triangle", actionTitle: L19Copy.retry.text(lang)) {
+                        L19Banner(text: L19Proto.text(L19Copy.lookFailed, lang), tone: CheinColor.destructive, icon: "exclamationmark.triangle.fill", actionTitle: L19Copy.retry.text(lang)) {
                             model.beginSave()
                         }
                         .padding(.bottom, CheinRadius.s)

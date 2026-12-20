@@ -53,15 +53,9 @@ struct L17Earnings: View {
                     if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
                 }
             case "signed-out":
-                L17SignedOut(title: L17Copy("登录后查看账户收益", "Log in to view account earnings")) { session.go("login") }
+                L17SignedOut { session.go("login") }
             case "no-permission":
-                L17ProjStateBox(
-                    symbol: "lock.fill",
-                    title: L17Copy("当前身份不能查看收益", "This account can't view earnings."),
-                    detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
-                    actionTitle: L17Copy("返回", "Back"),
-                    bordered: false
-                ) { session.pageState = "normal" }
+                L17Cuv.noPermission(L17Copy("当前身份不能查看收益", "You can’t see earnings")) { session.go("me") }
             default:
                 content
             }
@@ -81,17 +75,18 @@ struct L17Earnings: View {
     // `R2` loading: the label and amount bars on the leading edge, then the list skeleton, with the `.sk` sweep.
     private var loading: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: L17Metric.tight) {
-                CheinColor.secondaryFill
-                    .frame(width: L17Metric.cover + CheinSpace.titleToContent, height: L17Metric.stack)
-                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                CheinColor.secondaryFill
-                    .frame(width: L17Metric.hero - CheinSpace.titleToContent, height: CheinSpace.cta)
-                    .clipShape(CheinRadius.continuous(CheinRadius.s))
+            // `.r2a-big`: a 110 × 14 label bar, then the 230 × 56 amount bar 6 pt below; 26 pt to the list.
+            VStack(alignment: .leading, spacing: 6) {
+                CheinRadius.continuous(CheinRadius.xs)
+                    .fill(CheinColor.textPrimary.opacity(0.08))
+                    .frame(width: 110, height: 14)
+                CheinRadius.continuous(CheinRadius.xs)
+                    .fill(CheinColor.textPrimary.opacity(0.08))
+                    .frame(width: 230, height: 56)
             }
             .padding(.horizontal, L17Metric.inset)
-            .padding(.top, L17Metric.tight)
-            .padding(.bottom, L17Metric.block)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, 26 - CheinRadius.xs)
             L17Skeleton()
         }
         .l17EarnShimmer()
@@ -103,7 +98,7 @@ struct L17Earnings: View {
         VStack(alignment: .leading, spacing: 0) {
             hero
             if empty {
-                L17EmptyState(symbol: "dollarsign.circle", title: L17Copy("还没有收益", "No earnings yet"), actionTitle: L17Copy("去发布路线", "Publish a route")) { session.go("publish") }
+                L17EmptyState(symbol: "dollarsign.circle.fill", title: L17Copy("还没有收益", "No earnings yet"), actionTitle: L17Copy("去发布路线", "Publish a route")) { session.go("publish-topic") }
             } else {
                 chart
                 month
@@ -506,35 +501,23 @@ struct L17IncomeDetail: View {
             VStack(alignment: .leading, spacing: 0) {
                 if session.pageState == "signed-out" {
                     // State gap (create area): income is the creator's own ledger; guests sign in first.
-                    L17SignedOut(title: L17Copy("登录后查看你的收益和分佣明细", "Log in to view your earnings and commission details")) { session.go("login") }
+                    L17SignedOut { session.go("login") }
                 } else if session.pageState == "no-permission" {
-                    L17ProjStateBox(
-                        symbol: "lock.fill",
-                        title: L17Copy("当前身份不能查看收益明细", "This account can't view earnings details"),
-                        detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
-                        actionTitle: L17Copy("返回", "Back"),
-                        bordered: false
-                    ) { session.pageState = "normal" }
+                    L17Cuv.noPermission(L17Copy("当前身份不能查看收益明细", "You can’t see earnings")) { session.go("me") }
                 } else if session.pageState == "profit-denied" {
-                    L17ProjStateBox(
-                        symbol: "lock.fill",
-                        title: L17Copy("当前身份不能查看分润", "This account can't view the revenue share"),
-                        detail: L17Copy("请联系管理员开通", "Ask an admin for access"),
-                        actionTitle: L17Copy("返回", "Back"),
-                        bordered: false
-                    ) { session.pageState = "normal" }
+                    L17Cuv.noPermission(L17Copy("当前身份不能查看分润", "You can’t see host shares")) { session.go("me") }
                 } else if session.pageState == "profit-error" {
-                    L17ErrorState(title: L17Copy("分润没能加载", "Couldn't load host shares")) { session.pageState = "normal" }
+                    L17ErrorState(title: L17Copy("分润没能加载", "Couldn’t load host shares")) { session.pageState = "profit-empty" }
                 } else if session.pageState == "profit-login" {
-                    L17SignedOut(title: L17Copy("登录后查看主办分润", "Log in to view host revenue share")) { session.go("login") }
+                    L17SignedOut { session.go("login") }
                 } else {
                 L17EarnSegment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment, filled: true)
                     .padding(.horizontal, L17Metric.inset)
                 if signedOut {
-                    L17SignedOut(title: L17Copy("登录后查看收益明细", "Log in to view earnings details")) { session.go("login") }
+                    L17SignedOut { session.go("login") }
                 } else if state == "error" {
                     filterBar
-                    L17ErrorState(title: L17Copy("收益明细没能加载", "Couldn't load earnings activity")) {
+                    L17ErrorState(title: L17Copy("加载失败", "Couldn’t load")) {
                         if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
                     }
                 } else if session.pageState == "loading" {
@@ -849,19 +832,21 @@ struct L17Analysis: View {
     var body: some View {
         L17Screen(title: L17Copy("分析", "Insights")) {
             VStack(alignment: .leading, spacing: 0) {
-                L17EarnSegment(titles: [L17Copy("收入", "Income"), L17Copy("提现", "Withdrawals")], selection: $mode, filled: true)
-                    .padding(.horizontal, L17Metric.inset)
+                // proto `ean.render`: signed-out returns before the strip.
+                if state != "signed-out" {
+                    L17EarnSegment(titles: [L17Copy("收入", "Income"), L17Copy("提现", "Withdrawals")], selection: $mode, filled: true)
+                        .padding(.horizontal, L17Metric.inset)
+                }
                 switch state {
                 case "loading":
-                    L17Skeleton()
-                        .l17EarnShimmer()
-                        .padding(.top, L17Metric.inset)
+                    L17R2Skeleton(kind: .cards)
+                        .padding(.top, 18)
                 case "error":
-                    L17ErrorState(title: L17Copy("分析没能加载", "Couldn't load insights")) {
+                    L17ErrorState(title: L17Copy("分析没能加载", "Couldn’t load insights")) {
                         if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
                     }
                 case "signed-out":
-                    L17SignedOut(title: L17Copy("登录后查看", "Log in to view")) { session.go("login") }
+                    L17SignedOut { session.go("login") }
                 default:
                     VStack(alignment: .leading, spacing: 0) {
                         L17EarnBarCard(months: months, values: series, withdraw: mode == 1, selection: $picks[mode])
@@ -902,7 +887,7 @@ struct L17Analysis: View {
     private var sources: some View {
         L17EarnSection(title: L17Copy("收入来源", "Where it came from"))
         if state == "empty" || sourceRows.isEmpty {
-            L17EmptyState(symbol: "chart.bar", title: L17Copy("这个月还没有收入", "No income this month"))
+            L17EmptyState(symbol: "chart.xyaxis.line", title: L17Copy("这个月还没有收入", "No income this month"), compact: true)
         } else {
             let rows = sourceRows
             let total = Swift.max(rows.reduce(0) { $0 + $1.1 }, 0.01)

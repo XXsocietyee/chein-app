@@ -151,7 +151,7 @@ struct PlayArrivePage: View {
                 .padding(.horizontal, CheinSpace.side)
             VerificationCard {
                 Txt("网络没连上", style: .title3, weight: .bold)
-                Txt("到达需要联网核验。你的位置已暂存，恢复网络后点重试会自动提交，不会丢。", style: .subhead, role: .secondary)
+                Txt("离线 · 位置已暂存，联网后提交", style: .subhead, role: .secondary)
                     .lineSpacing(4)
                     .padding(.top, PlayMeasure.visitSmallGap)
             }

@@ -214,7 +214,7 @@ struct L19ThemePicker: View {
             title: L19Proto.text(L19Copy.themeFailed, lang),
             detail: L19Proto.text(L19Copy.networkBlip, lang),
             actionTitle: L19Copy.retry.text(lang),
-            icon: "exclamationmark.triangle",
+            icon: "exclamationmark.triangle.fill",
             busy: model.busy
         ) {
             retryThemes()

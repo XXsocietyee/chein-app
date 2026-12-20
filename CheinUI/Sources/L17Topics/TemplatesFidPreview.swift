@@ -48,9 +48,9 @@ struct L17TopicPreview: View {
             case "error":
                 L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
                     L17TplStateBlock(
-                        symbol: "exclamationmark.triangle",
+                        symbol: "wifi.slash",
                         title: L17Copy("主题模板没能加载", "Couldn’t load this template"),
-                        detail: L17Copy("网络异常，请稍后重试。", "Network error. Try again in a moment."),
+                        detail: L17Copy("检查网络后重试", "Check your connection and try again"),
                         actionTitle: L17Copy("重试", "Try again")
                     ) {
                         if liveMode { Task { await loadLive() } }

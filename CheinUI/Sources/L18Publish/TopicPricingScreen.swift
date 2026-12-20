@@ -81,25 +81,14 @@ struct TopicPricingScreen: View {
     private var content: some View {
         switch live {
         case "loading":
-            scroll {
-                // `.sk` 130 pt and 180 pt, radius 22, 12 pt apart.
-                VStack(spacing: CheinRadius.s) {
-                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 2 + 6)
-                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 3 - 6)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(CheinCopy(zh: "定价信息加载中", en: "Loading pricing").text(lang))
-            }
+            // Prototype r2: R.skeleton('cards') under the 确认终价 large title.
+            scroll { L18R2Skeleton(kind: .cards) }
+                .scrollDisabled(true)
         case "error":
             scroll {
-                L18TpmStateBox(
-                    icon: "exclamationmark.triangle",
-                    title: CheinCopy(zh: "定价信息加载失败", en: "Couldn't load pricing"),
-                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later"),
-                    action: L18Copy.retry,
-                    busyRetry: true
-                ) { withAnimation(CheinMotion.pop) { live = "normal" } }
+                L18Cuv.error(CheinCopy(zh: "定价没能加载", en: "Couldn’t load pricing")) {
+                    withAnimation(CheinMotion.pop) { live = "normal" }
+                }
             }
         case "missing-param":
             scroll {
@@ -642,19 +631,23 @@ struct TopicPricingPartnerScreen: View {
                 action: L18TpmCopy.backPrevious
             ) { back() }
         case "error":
-            L18TpmStateBox(
-                icon: "exclamationmark.triangle",
-                title: CheinCopy(zh: "合作信息加载失败", en: "Couldn't load collaboration info"),
-                detail: liveMessage.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "合作条款加载失败，请重试。", en: "Couldn't load collaboration terms. Please try again."),
-                action: L18Copy.retry,
-                busyRetry: true
-            ) {
-                if onClose == nil, state == "normal", CheinData.resolve(L18PublishData.self) != nil {
-                    Task { @MainActor in await loadLivePartner() }
-                } else {
-                    withAnimation(CheinMotion.pop) { live = "normal" }
+            // Prototype r2: R.error(合作条款没能加载); a live failure keeps the server's message as the detail.
+            ScrollView {
+                L18Cuv.error(
+                    CheinCopy(zh: "合作条款没能加载", en: "Couldn’t load the terms"),
+                    detail: liveMessage.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")
+                ) {
+                    if onClose == nil, state == "normal", CheinData.resolve(L18PublishData.self) != nil {
+                        Task { @MainActor in await loadLivePartner() }
+                    } else {
+                        withAnimation(CheinMotion.pop) { live = "normal" }
+                    }
                 }
             }
+        case "loading":
+            // Prototype r2: R.skeleton('list') — five icon rows, nothing under them.
+            ScrollView { L18R2Skeleton(kind: .list) }
+                .scrollDisabled(true)
         default:
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

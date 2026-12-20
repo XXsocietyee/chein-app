@@ -18,6 +18,7 @@ enum L20ENStatesPlay {
         "照片校验暂不可用，请稍后重试": "Photo check isn't available. Try again later.",
         "这个地点还没有配置挑战": "This place has no challenge set up",
         "答案不正确": "That answer isn't right",
-        "开始导航": "Start navigation"
+        "开始导航": "Start navigation",
+        "离线 · 位置已暂存，联网后提交": "Offline · location saved, sent when you reconnect"
     ]
 }

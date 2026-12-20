@@ -122,41 +122,36 @@ struct TopicEditorScreen: View {
             VStack(spacing: 0) {
                 Group {
                     if live == "loading" {
-                        ScrollView { L18TopicEdSkeleton() }
+                        // Prototype r2: R.skeleton('detail').
+                        ScrollView { L18R2Skeleton(kind: .detail) }
                             .scrollDisabled(true)
                     } else if live == "signed-out" {
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 0) {
-                                L18Label(copy: pageTitle, style: .largeTitle, weight: .bold)
-                                    .padding(.horizontal, CheinSpace.side)
-                                L18TopicEdStateBox(
-                                    icon: "person",
-                                    title: c("登录后创建主题", "Log in to create a theme"),
-                                    detail: c("登录城瘾，创建你的城市路线主题", "Log in to Chein to create your city route theme"),
-                                    button: c("去登录", "Log in")
-                                ) {
-                                    openPage("login")
-                                }
-                            }
+                            L18Cuv.signedOut { openPage("login") }
                         }
                     } else if live == "no-permission" {
                         ScrollView {
-                            L18TopicEdStateBox(
-                                icon: "lock",
-                                title: c("当前请求无法读取主题", "This request can't read the theme"),
-                                detail: c("这份主题不属于当前账号，或已被转交给其他主理人", "This theme doesn't belong to the current account, or was handed to another club manager"),
-                                button: c("返回我的项目", "Back to My projects")
+                            L18Cuv(
+                                icon: "lock.fill",
+                                title: c("无法打开这份主题", "Can’t open this topic"),
+                                detail: c("它不属于当前账号", "It belongs to another account"),
+                                button: c("我的项目", "My projects")
                             ) {
                                 openPage("my-projects")
                             }
                         }
                     } else if live == "error" {
                         ScrollView {
-                            L18TopicEdStateBox(
-                                icon: "exclamationmark.triangle",
-                                title: c("这份主题加载失败", "Couldn't load this theme"),
-                                detail: c("网络开小差了，内容没有丢失", "Network hiccup; your content isn’t lost")
-                            )
+                            L18Cuv.error(
+                                c("这份主题没加载出来", "Couldn’t load this topic"),
+                                button: c("重新加载", "Reload"),
+                                busy: busy == "reload"
+                            ) {
+                                runBusy("reload", nanos: 900_000_000) {
+                                    go("normal")
+                                    report(c("主题已重新加载", "Theme reloaded"))
+                                }
+                            }
                         }
                     } else if live == "step2" {
                         VStack(alignment: .leading, spacing: 0) {
@@ -378,7 +373,7 @@ struct TopicEditorScreen: View {
     }
 
     private var showsBar: Bool {
-        !["signed-out", "no-permission", "loading", "step2"].contains(live)
+        !["signed-out", "no-permission", "loading", "error", "step2"].contains(live)
     }
 
     private var isLocked: Bool {

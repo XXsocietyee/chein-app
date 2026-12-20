@@ -89,9 +89,9 @@ struct L17TemplateShelf: View {
                     .padding(.top, 18)
             case "error":
                 L17TplStateBlock(
-                    symbol: "exclamationmark.triangle",
-                    title: session.shelfTab == 0 ? L17Copy("主题加载失败", "Couldn't load topics") : L17Copy("玩法加载失败", "Couldn't load games"),
-                    detail: L17Copy("网络开小差了，请稍后重试", "The network blinked. Try again in a moment"),
+                    symbol: "wifi.slash",
+                    title: L17Copy("加载失败", "Couldn’t load"),
+                    detail: L17Copy("检查网络后重试", "Check your connection and try again"),
                     actionTitle: L17Copy("重试", "Try again")
                 ) {
                     if provider != nil {
@@ -102,9 +102,8 @@ struct L17TemplateShelf: View {
                 }
             case "empty":
                 L17TplStateBlock(
-                    symbol: "sparkles",
+                    symbol: "sparkle",
                     title: session.shelfTab == 0 ? L17Copy("还没有主题", "No topics yet") : L17Copy("还没有玩法", "No games yet"),
-                    detail: L17Copy("上新后会出现在这里，也可以自己发布一个", "New ones show up here, or you can publish your own"),
                     actionTitle: L17Copy("发布一个", "Publish one")
                 ) {
                     if session.shelfTab == 0 {

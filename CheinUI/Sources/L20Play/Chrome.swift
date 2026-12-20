@@ -602,32 +602,188 @@ struct Banner: View {
     }
 }
 
+/// `.state-box` (core c7 kit, proto `P.ui.empty/error/signedOut`): no card, a 64 pt raised tile with two hairline rings,
+/// 20 pt bold title, 15 pt secondary line, one auto-width 44 pt white pill, optional plain text link under it.
+/// Rings are drawn as an overlay so `.padding(.top)` places the tile itself.
 struct StateBox: View {
     let system: String
     let title: String
     var detail: String?
     var action: String?
+    var busy: Bool
     var go: (() -> Void)?
+    var link: String?
+    var linkGo: (() -> Void)?
+
+    /// `go` stays ahead of the link so a trailing closure binds to the pill action.
+    init(system: String, title: String, detail: String? = nil, action: String? = nil, busy: Bool = false,
+         go: (() -> Void)? = nil, link: String? = nil, linkGo: (() -> Void)? = nil) {
+        self.system = system
+        self.title = title
+        self.detail = detail
+        self.action = action
+        self.busy = busy
+        self.link = link
+        self.linkGo = linkGo
+        self.go = go
+    }
 
     @ViewBuilder var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            Image(systemName: system)
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        VStack(spacing: CheinRadius.xs) {
+            StateTile(system: system)
+                .padding(.bottom, CheinRadius.xs + 2)
             Txt(title, style: .title3, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
             if let detail {
-                Txt(detail, role: .secondary, align: .center)
-                    .frame(maxWidth: .infinity)
+                Txt(detail, style: .subhead, role: .secondary, align: .center)
+                    .frame(maxWidth: StateMeasure.detailWidth)
             }
             if let action, let go {
-                PButton(action, action: go)
+                StatePill(title: action, busy: busy, action: go)
+                    .padding(.top, CheinRadius.s + 2)
+            }
+            if let link, let linkGo {
+                Tap(action: linkGo, haptic: .light) {
+                    Txt(link, weight: .semibold, role: .secondary, align: .center)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .padding(.top, CheinSpace.cta + 4)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + 4)
         .frame(maxWidth: .infinity)
         .padding(.top, CheinSpace.sectionTop)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+enum StateMeasure {
+    static let tile: CGFloat = 64
+    static let innerRing: CGFloat = 104
+    static let outerRing: CGFloat = 148
+    static let detailWidth: CGFloat = 300
+    static let card: CGFloat = 180
+    static let thumbWidth: CGFloat = 112
+    static let thumbHeight: CGFloat = 70
+    static let barLong: CGFloat = 200
+    static let barShort: CGFloat = 136
+}
+
+/// `.state-box .ico`: 64 pt tile, 20 pt radius, raised-to-surface gradient, two concentric hairline rings.
+struct StateTile: View {
+    let system: String
+
+    @ViewBuilder var body: some View {
+        Image(systemName: system)
+            .font(.chein(.title2, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: StateMeasure.tile, height: StateMeasure.tile)
+            .background(
+                LinearGradient(colors: [CheinColor.raised, CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: CheinRadius.continuous(CheinRadius.card)
+            )
+            .overlay(
+                CheinRadius.continuous(CheinRadius.card)
+                    .strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+            )
+            .background {
+                ZStack {
+                    Circle().strokeBorder(CheinColor.textPrimary.opacity(0.07), lineWidth: 1)
+                        .frame(width: StateMeasure.innerRing, height: StateMeasure.innerRing)
+                    Circle().strokeBorder(CheinColor.textPrimary.opacity(0.035), lineWidth: 1)
+                        .frame(width: StateMeasure.outerRing, height: StateMeasure.outerRing)
+                }
+                .allowsHitTesting(false)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// `.state-box .btn`: auto-width white capsule, 22 pt side padding, 44 pt tall, spinner while busy.
+struct StatePill: View {
+    @Environment(\.cheinLang) private var lang
+    let title: String
+    var busy: Bool = false
+    let action: () -> Void
+    @State private var taps = 0
+
+    @ViewBuilder var body: some View {
+        Button {
+            guard !busy else { return }
+            taps += 1
+            action()
+        } label: {
+            ZStack {
+                Text(L20Copy.s(title).text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .opacity(busy ? 0 : 1)
+                if busy {
+                    ProgressView().tint(CheinColor.primaryText)
+                }
+            }
+            .foregroundStyle(CheinColor.primaryText)
+            .padding(.horizontal, CheinSpace.side + 6)
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinColor.primaryFill, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PlayPressStyle())
+        .cheinHaptic(.medium, trigger: taps)
+        .accessibilityValue(Text(busy ? L20Copy.s("正在加载").text(lang) : ""))
+    }
+}
+
+/// Loading placeholders (`ui.skeleton(kind)`): shapes only, the page's own layout; pulses unless Reduce Motion.
+struct StateSkeleton: View {
+    enum Kind {
+        /// `skeleton('cards')`: full-width 180 pt cards, 12 pt apart.
+        case cards(Int)
+        /// `skeleton('list')`: 112 × 70 thumbnails with a long and a short bar, 12 pt apart.
+        case rows(Int)
+    }
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var dim = false
+    let kind: Kind
+
+    @ViewBuilder var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            switch kind {
+            case .cards(let count):
+                ForEach(0..<count, id: \.self) { _ in
+                    CheinRadius.continuous(CheinRadius.m)
+                        .fill(CheinColor.surface)
+                        .frame(height: StateMeasure.card)
+                }
+            case .rows(let count):
+                ForEach(0..<count, id: \.self) { _ in
+                    HStack(spacing: CheinRadius.xs + 2) {
+                        CheinRadius.continuous(CheinRadius.s)
+                            .fill(CheinColor.surface)
+                            .frame(width: StateMeasure.thumbWidth, height: StateMeasure.thumbHeight)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
+                            Capsule().fill(CheinColor.surface)
+                                .frame(width: StateMeasure.barLong, height: CheinSpace.bannerInset)
+                            Capsule().fill(CheinColor.surface)
+                                .frame(width: StateMeasure.barShort, height: CheinRadius.s - 2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(dim ? 0.55 : 1)
+        .onAppear {
+            guard !reduce else { return }
+            withAnimation(CheinMotion.sheet.speed(0.3).repeatForever(autoreverses: true)) { dim = true }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text(L20Copy.s("正在加载").text(lang)))
     }
 }
 

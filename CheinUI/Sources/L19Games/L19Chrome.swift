@@ -83,7 +83,7 @@ struct L19Banner: View {
                 Button(action: action) {
                     Text(actionTitle)
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(tone)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
@@ -97,8 +97,9 @@ struct L19Banner: View {
     }
 }
 
-/// proto.js `stateBox`: a centred 22 pt hairline card — 56 pt icon disc, title, detail (≤ 28ch), and a primary pill
-/// (44 pt, hugging its label) unless `primary` is false. Used for every empty / error / missing state in this lane.
+/// proto.js `stateBox` on the c7 kit (core/c7-kit-1219e.js `.state-box`): no card — a 64 pt rounded tile (radius 20,
+/// raised gradient, hairline) inside two faint rings (104 / 148 pt), a 20 pt title, the detail line (≤ 26ch) and a
+/// primary pill (44 pt, hugging its label) unless `primary` is false. Used for every empty / error / missing state here.
 struct L19Empty: View {
     let title: String
     let detail: String
@@ -127,34 +128,72 @@ struct L19Empty: View {
     }
 
     var body: some View {
-        VStack(spacing: CheinRadius.s + 2) {
-            Image(systemName: icon)
-                .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
-                .background(CheinColor.surface, in: Circle())
-                .accessibilityHidden(true)
+        VStack(spacing: L19StateMetric.gap) {
+            L19StateGlyph(icon: icon)
+                .padding(.bottom, L19StateMetric.glyphBottom)
             L19Text(text: title, style: .title3, weight: .bold, align: .center)
             if !detail.isEmpty {
                 L19Text(text: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
-                    .frame(maxWidth: CheinSpace.rowHeight * 4)
+                    .frame(maxWidth: L19StateMetric.detailWidth)
             }
             if let actionTitle, let action {
                 L19StateBoxButton(title: actionTitle, primary: primary, busy: busy, action: action)
-                    .padding(.top, CheinRadius.xs + 2)
+                    .padding(.top, L19StateMetric.actionTop)
             }
         }
-        .padding(.horizontal, CheinSpace.side + 6)
-        .padding(.vertical, CheinSpace.sectionTop + 2)
-        .frame(maxWidth: .infinity)
-        .overlay(
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5)
-        )
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.titleToContent + 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .padding(.horizontal, L19StateMetric.side)
+        .padding(.top, L19StateMetric.top)
+        .padding(.bottom, L19StateMetric.bottom)
+        .frame(maxWidth: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// c7 `.state-box` measures (CSS px = pt).
+enum L19StateMetric {
+    static let tile: CGFloat = 64
+    static let tileRadius: CGFloat = 20
+    static let innerRing: CGFloat = 104
+    static let outerRing: CGFloat = 148
+    static let gap: CGFloat = 8
+    static let glyphBottom: CGFloat = 10
+    static let actionTop: CGFloat = 14
+    static let detailWidth: CGFloat = 26 * 15 * 0.66
+    static let side: CGFloat = 20
+    static let top: CGFloat = 56
+    static let bottom: CGFloat = 28
+}
+
+/// `.state-box .ico` with its `::before` / `::after` rings; the rings are decoration and never take layout space.
+struct L19StateGlyph: View {
+    let icon: String
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.chein(.title3, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: L19StateMetric.tile, height: L19StateMetric.tile)
+            .background(
+                LinearGradient(colors: [CheinColor.raised, CheinColor.surface], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(L19StateMetric.tileRadius)
+            )
+            .overlay(
+                CheinRadius.continuous(L19StateMetric.tileRadius)
+                    .strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+            )
+            .shadow(color: CheinColor.ground.opacity(0.4), radius: 12, y: 8)
+            .background {
+                Circle()
+                    .strokeBorder(CheinColor.textPrimary.opacity(0.07), lineWidth: 1)
+                    .frame(width: L19StateMetric.innerRing, height: L19StateMetric.innerRing)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(CheinColor.textPrimary.opacity(0.035), lineWidth: 1)
+                            .frame(width: L19StateMetric.outerRing, height: L19StateMetric.outerRing)
+                    }
+                    .allowsHitTesting(false)
+            }
+            .accessibilityHidden(true)
     }
 }
 
