@@ -1160,7 +1160,7 @@ struct TopicDetailView: View {
         }()
         let excerpt: String = {
             let trimmed = chapter.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !trimmed.isEmpty, trimmed != "null" {
+            if !trimmed.isEmpty, trimmed != "null", topic.chapterReadable(at: index - 1) {
                 return TopicXcxFacts.chapterGuide(description: trimmed)
             }
             return PlayCloseCopy.text("解锁章节查看完整剧情与探索线索。", "Unlock to reveal the full story and clues.", locale)

@@ -488,11 +488,12 @@ enum L17TopicsLiveFormat {
     static func topic(_ detail: TopicDetail) -> L17LiveTopic {
         let prices: [Int] = detail.tickets.compactMap { $0.price }.map { yuan($0) }.filter { $0 > 0 }
         let price: Int = prices.min() ?? yuan(detail.selfPlayPrice)
-        let chapters: [L17LiveChapter] = detail.chapters.map { chapter in
-            L17LiveChapter(
+        let chapters: [L17LiveChapter] = detail.chapters.enumerated().map { index, chapter in
+            let readable: Bool = detail.chapterReadable(at: index)
+            return L17LiveChapter(
                 id: chapter.id,
                 title: trimmed(chapter.title),
-                story: trimmed(chapter.description),
+                story: readable ? trimmed(chapter.description) : "",
                 stops: chapter.nodes.map { node in
                     let duration: Int = node.template?.duration ?? 0
                     return L17LiveStop(name: trimmed(node.name),
@@ -502,7 +503,8 @@ enum L17TopicsLiveFormat {
                                        nodeID: node.id)
                 },
                 minutes: chapter.totalTimeSeconds.flatMap { $0 > 0 ? Int((Double($0) / 60).rounded()) : nil },
-                coverURL: chapter.imageSources.first { $0.hasPrefix("https://") }
+                coverURL: chapter.imageSources.first { $0.hasPrefix("https://") },
+                locked: !readable
             )
         }
         let visibleStops: Int = detail.chapters.reduce(0) { $0 + $1.nodes.count }
